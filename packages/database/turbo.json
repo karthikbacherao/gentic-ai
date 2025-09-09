@@ -1,0 +1,8 @@
+{
+	"extends": ["//"],
+	"tasks": {
+    "build": {
+      "passThroughEnv": ["DATABASE_URL", "DIRECT_URL", "CP_DATABASE_URL", "CP_DIRECT_URL", "PRISMA_API_KEY", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"]
+    }
+  }
+}
