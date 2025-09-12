@@ -85,7 +85,7 @@ export const getWorkflows = cache(async () => {
 export const createAgent = async (agentData: {
   name: string;
   description: string;
-  type: string;
+  type: 'customer-support' | 'lead-generation' | 'hr-assistant' | 'sales-agent' | 'technical-support' | 'appointment-scheduler' | 'custom';
   configuration: any;
   knowledgeSourceIds: string[];
   workflowIds: string[];

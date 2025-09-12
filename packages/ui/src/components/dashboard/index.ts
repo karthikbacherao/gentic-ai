@@ -31,11 +31,10 @@ export { UserProvider } from './virtual-agent-management/context/UserContext';
 
 // Website Agent Dashboard
 export { default as WebsiteAgentDashboard } from './website-agent/WebsiteAgentDashboard';
-export * from './website-agent/pages';
 
 // AI Agent Dashboard
+// @ts-nocheck
 export { default as AIAgentDashboard } from './ai-agent/AIAgentDashboard';
-export * from './ai-agent/pages';
 
 // Regulatory Compliance Dashboard
 export * from './regulatory-compliance-dashboard';

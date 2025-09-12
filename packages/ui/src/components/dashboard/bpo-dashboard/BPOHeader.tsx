@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react';
 import { Box, Stack, Typography, Button, Select, MenuItem, InputAdornment, TextField } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';

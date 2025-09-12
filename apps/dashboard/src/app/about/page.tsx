@@ -23,9 +23,11 @@ export default function About() {
           Material UI - Next.js example in TypeScript
         </Typography>
         <Box sx={{ maxWidth: 'sm' }}>
-          <Button variant="contained" href="/" LinkComponent={NextLink}>
-            Go to the home page
-          </Button>
+          <NextLink href="/" style={{ textDecoration: 'none' }}>
+            <Button variant="contained">
+              Go to the home page
+            </Button>
+          </NextLink>
         </Box>
         <ProTip />
         <Copyright />

@@ -1,5 +1,5 @@
-import { WebsiteAgentDashboard } from "@repo/ui/dashboard/website-agent";
+import WebsiteAgentWrapper from "@/components/WebsiteAgentWrapper";
 
 export default function WorkflowBuilderPage() {
-  return <WebsiteAgentDashboard />;
+  return <WebsiteAgentWrapper />;
 } 

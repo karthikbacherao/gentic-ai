@@ -1,4 +1,4 @@
-import { RegulatoryComplianceDashboard, SettingsPage } from "@repo/ui/dashboard/regulatory-compliance-dashboard";
+import { RegulatoryComplianceDashboard, SettingsPage } from "@repo/ui/dashboard";
 
 export default function SettingsPageRoute() {
 	return (

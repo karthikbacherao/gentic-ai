@@ -22,7 +22,7 @@ export const getTemplates = cache(async () => {
       estimatedSetupTime: getSetupTime(agent.type),
       useCases: getUseCases(agent.type),
       isCustom: agent.status === 'draft', // Draft agents are considered custom
-      createdBy: agent.userId,
+      createdBy: (agent as any).userId || '',
       createdAt: agent.createdAt ? new Date(agent.createdAt).toISOString() : new Date().toISOString(),
       usageCount: getUsageCount(agent), // Mock usage count for now
       // Add database-specific fields

@@ -133,6 +133,7 @@ function ColorSchemeControls() {
   const icon = {
     light: <LightModeOutlined />,
     dark: <DarkModeOutlined />,
+    system: <LightModeOutlined />,
   }[mode || 'light'];
 
   return (
@@ -171,7 +172,7 @@ function ColorSchemeControls() {
   );
 }
 
-export function ThemeSelector({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function ThemeSelector({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <Select
       size="small"
@@ -721,7 +722,7 @@ export default function AIAgentLayout({
               boxSizing: 'border-box',
             }}
           >
-            {children}
+            {children as any}
           </Stack>
         </Box>
       </Box>

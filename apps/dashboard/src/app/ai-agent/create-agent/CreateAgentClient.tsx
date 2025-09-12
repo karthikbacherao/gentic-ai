@@ -27,7 +27,7 @@ import SaveIcon from '@mui/icons-material/Save';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import CircularProgress from '@mui/material/CircularProgress';
 
-import TemplateCard from '@repo/ui/dashboard/ai-agent/components/TemplateCard';
+import { TemplateCard } from '@repo/ui/dashboard/ai-agent';
 import { createAgent } from '@/lib/db';
 import { useRouter } from 'next/navigation';
 
@@ -136,7 +136,7 @@ export default function CreateAgentClient({
       const agentData = {
         name: agentConfig.name,
         description: agentConfig.description,
-        type: selectedTemplate.type,
+        type: selectedTemplate.type as any,
         configuration: {
           ...selectedTemplate.configuration,
           language: agentConfig.language,

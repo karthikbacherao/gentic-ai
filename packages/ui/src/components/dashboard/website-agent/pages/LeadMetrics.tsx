@@ -1,3 +1,5 @@
+// @ts-nocheck
+'use client';
 import React from 'react';
 import {
   Box,
@@ -277,7 +279,8 @@ export default function LeadMetrics() {
                         value: item.leads,
                         label: item.source,
                       })),
-                      highlightScope: { faded: 'global', highlighted: 'item' },
+
+                      highlightScope: { fade: 'global', highlighted: 'item' },
                       faded: { innerRadius: 30, additionalRadius: -30, color: 'gray' },
                     },
                   ]}

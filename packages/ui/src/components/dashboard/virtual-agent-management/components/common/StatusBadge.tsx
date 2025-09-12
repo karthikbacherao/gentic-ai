@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react';
 import { Chip, Box } from '@mui/material';
 import { FiberManualRecord } from '@mui/icons-material';

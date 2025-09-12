@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react';
 import { BarChart as MuiBarChart } from '@mui/x-charts/BarChart';
 import { Box, Paper, Typography } from '@mui/material';

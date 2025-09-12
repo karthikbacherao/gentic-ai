@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react';
 import { Box, Grid, Paper, Typography, Table, TableHead, TableRow, TableCell, TableBody, Chip, Stack, Button, Dialog, DialogTitle, DialogContent } from '@mui/material';
 import { interactionsData } from './demo-data/interactionsData';

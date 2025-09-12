@@ -7,8 +7,6 @@ import {
   CardHeader,
   Typography,
   Chip,
-  DataGrid,
-  GridColDef,
   AppBar,
   Toolbar,
   Drawer,
@@ -29,6 +27,7 @@ import {
   Paper,
   Divider,
 } from '@mui/material';
+import { DataGrid, GridColDef } from '@mui/x-data-grid';
 import {
   Dashboard as DashboardIcon,
   Analytics as AnalyticsIcon,
@@ -284,10 +283,10 @@ export function DashboardExample({ sizing = 'comfortable' }: DashboardExamplePro
                 <DataGrid
                   rows={sampleData}
                   columns={columns}
-                  pageSize={5}
-                  rowsPerPageOptions={[5, 10, 25]}
+                  paginationModel={{ pageSize: 5, page: 0 }}
+                  pageSizeOptions={[5, 10, 25]}
                   checkboxSelection
-                  disableSelectionOnClick
+                  disableRowSelectionOnClick
                   sx={{ height: 400 }}
                 />
               </Box>

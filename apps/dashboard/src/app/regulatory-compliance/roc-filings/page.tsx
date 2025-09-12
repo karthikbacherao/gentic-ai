@@ -1,4 +1,4 @@
-import { RegulatoryComplianceDashboard, ROCFilingPage } from "@repo/ui/dashboard/regulatory-compliance-dashboard";
+import { RegulatoryComplianceDashboard, ROCFilingPage } from "@repo/ui/dashboard";
 
 export default function ROCFilingsPageRoute() {
 	return (

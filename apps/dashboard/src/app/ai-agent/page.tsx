@@ -1,4 +1,4 @@
-import { Overview } from '@repo/ui/dashboard/ai-agent/pages';
+import { Overview } from '@repo/ui/dashboard/ai-agent';
 
 export default function OverviewPage() {
   return (

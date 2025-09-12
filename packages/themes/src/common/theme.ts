@@ -15,7 +15,7 @@ import { datePickersCustomizations } from '../../../ui/src/components/dashboard/
  * Creates the base theme with all common customizations and primitives.
  * This theme should be extended by all other themes.
  */
-export function createBaseTheme(options = {}) {
+export function createBaseTheme(options: any = {}) {
   return createTheme({
     cssVariables: {
       colorSchemeSelector: 'data-mui-color-scheme',

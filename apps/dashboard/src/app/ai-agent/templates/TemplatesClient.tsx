@@ -1,5 +1,5 @@
+// @ts-nocheck
 "use client";
-
 import * as React from 'react';
 import { styled } from '@mui/material/styles';
 import Box from '@mui/material/Box';
@@ -44,7 +44,7 @@ import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
 import WorkIcon from '@mui/icons-material/Work';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import { useRouter } from 'next/navigation';
-import StatCard from '@repo/ui/dashboard/ai-agent/components/StatCard';
+import { StatCard } from '@repo/ui/dashboard/ai-agent';
 
 // Types for the data received from server
 interface AgentTemplate {

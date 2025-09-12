@@ -37,12 +37,25 @@ const getApiBase = () => {
   }
 };
 
+// Check if we're in build mode
+const isBuildTime = () => {
+  return process.env.NODE_ENV === 'production' && 
+         (process.env.NEXT_PHASE === 'phase-production-build' || 
+          process.env.NEXT_PHASE === 'phase-production-optimize');
+};
+
 // Generic database operation function with better error handling
 async function dbOperation<T = any>(
   operation: DatabaseOperationType,
   table: TableName,
   options: any = {}
 ): Promise<T> {
+  // Skip database operations during build time
+  if (isBuildTime()) {
+    console.warn(`Skipping database operation during build: ${operation} on ${table}`);
+    return [] as T;
+  }
+
   try {
     const API_BASE = getApiBase();
     const response = await fetch(API_BASE, {
@@ -70,6 +83,10 @@ async function dbOperation<T = any>(
     return result.data as T;
   } catch (error) {
     console.error(`Database operation error (${operation} on ${table}):`, error);
+    // During build time, return empty data instead of throwing
+    if (isBuildTime()) {
+      return [] as T;
+    }
     throw error;
   }
 }

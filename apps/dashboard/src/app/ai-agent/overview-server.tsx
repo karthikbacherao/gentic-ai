@@ -50,7 +50,7 @@ export default async function OverviewServer() {
         title: 'Total Agents',
         value: agents.length.toString(),
         interval: 'Last 30 days',
-        trend: 'up',
+        trend: 'up' as const,
         trendValue: '+15%',
         data: Array.from({ length: 30 }, () => agents.length),
         color: '#1976d2',
@@ -59,7 +59,7 @@ export default async function OverviewServer() {
         title: 'Active Conversations',
         value: conversations.length.toLocaleString(),
         interval: 'Last 30 days',
-        trend: 'up',
+        trend: 'up' as const,
         trendValue: '+8%',
         data: Array.from({ length: 30 }, () => conversations.length),
         color: '#2e7d32',
@@ -68,7 +68,7 @@ export default async function OverviewServer() {
         title: 'Avg. Response Time',
         value: '2.3s',
         interval: 'Last 30 days',
-        trend: 'down',
+        trend: 'down' as const,
         trendValue: '-12%',
         data: Array.from({ length: 30 }, () => 2.3),
         color: '#ed6c02',
@@ -77,7 +77,7 @@ export default async function OverviewServer() {
         title: 'Customer Satisfaction',
         value: '94.2%',
         interval: 'Last 30 days',
-        trend: 'up',
+        trend: 'up' as const,
         trendValue: '+3%',
         data: Array.from({ length: 30 }, () => 94.2),
         color: '#9c27b0',
@@ -171,7 +171,7 @@ export default async function OverviewServer() {
       }, {} as Record<string, number>)
     ).map(([type, count], index) => ({
       id: index,
-      value: (count / agents.length) * 100,
+      value: ((count as number) / Math.max(agents.length, 1)) * 100,
       label: formatAgentType(type),
       color: ['#1976d2', '#2e7d32', '#ed6c02', '#9c27b0', '#d32f2f'][index % 5]
     }));

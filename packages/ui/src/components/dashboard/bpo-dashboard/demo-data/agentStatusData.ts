@@ -11,4 +11,6 @@ export const agentStatusData = [
   { agentId: 'A008', name: 'Henry Ford', status: 'available', timeInStatus: '00:05', currentAHT: '00:03:40', team: 'Tech' },
   { agentId: 'A009', name: 'Ivy Chen', status: 'wrap_up', timeInStatus: '00:01', currentAHT: '00:03:45', team: 'Sales' },
   { agentId: 'A010', name: 'Jack Brown', status: 'break', timeInStatus: '00:20', currentAHT: '00:03:50', team: 'Support' },
-]; 
+];
+
+export const agentPerformanceData = agentStatusData; 

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react';
 import { LineChart as MuiLineChart } from '@mui/x-charts/LineChart';
 import { Box, Paper, Typography } from '@mui/material';

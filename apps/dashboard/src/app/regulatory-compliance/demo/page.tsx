@@ -1,4 +1,4 @@
-import { RegulatoryComplianceDashboard, OverviewPage } from "@repo/ui/dashboard/regulatory-compliance-dashboard";
+import { RegulatoryComplianceDashboard, OverviewPage } from "@repo/ui/dashboard";
 
 export default function RegulatoryComplianceDemoPage() {
 	return (

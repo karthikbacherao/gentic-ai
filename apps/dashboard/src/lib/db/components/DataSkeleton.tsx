@@ -57,7 +57,7 @@ export default function DataSkeleton({
     return (
       <Grid container spacing={2}>
         {Array.from({ length: rows }).map((_, index) => (
-          <Grid item xs={12} sm={6} md={4} key={index}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }} key={index}>
             <Card>
               <CardContent>
                 <Box display="flex" alignItems="center" mb={2}>
@@ -110,10 +110,10 @@ export default function DataSkeleton({
   if (type === 'form') {
     return (
       <Box>
-        <Skeleton variant="text" width="60%" height={32} mb={3} />
+        <Skeleton variant="text" width="60%" height={32} sx={{ mb: 3 }} />
         {Array.from({ length: rows }).map((_, index) => (
           <Box key={index} mb={3}>
-            <Skeleton variant="text" width="30%" height={20} mb={1} />
+            <Skeleton variant="text" width="30%" height={20} sx={{ mb: 1 }} />
             <Skeleton variant="rectangular" width="100%" height={40} />
           </Box>
         ))}
@@ -171,7 +171,7 @@ export function ConversationListSkeleton() {
 export function AnalyticsChartSkeleton() {
   return (
     <Box>
-      <Skeleton variant="text" width="40%" height={24} mb={2} />
+      <Skeleton variant="text" width="40%" height={24} sx={{ mb: 2 }} />
       <Skeleton variant="rectangular" width="100%" height={300} />
       <Box display="flex" gap={2} mt={2}>
         <Skeleton variant="rectangular" width={100} height={20} />

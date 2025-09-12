@@ -444,7 +444,7 @@ export class DatabaseService {
    * Get required permissions for an operation
    */
   private getRequiredPermissions(operation: DatabaseOperation): string[] {
-    const tablePermissions = {
+    const tablePermissions: Record<string, string[]> = {
       'wa-agents': ['agent:read', 'agent:write'],
       'wa-knowledge-sources': ['knowledge:read', 'knowledge:write'],
       'wa-conversations': ['conversation:read', 'conversation:write'],
@@ -457,7 +457,7 @@ export class DatabaseService {
       'wa-users': ['user:manage']
     };
 
-    const operationPermissions = {
+    const operationPermissions: Record<string, 'read' | 'write'> = {
       'create': 'write',
       'read': 'read',
       'update': 'write',
@@ -467,10 +467,13 @@ export class DatabaseService {
 
     const table = operation.table;
     const operationType = operation.operation;
+
+    const tableKey = table as keyof typeof tablePermissions;
+    const opKey = operationType as keyof typeof operationPermissions;
     
-    if (tablePermissions[table] && operationPermissions[operationType]) {
-      const permission = tablePermissions[table].find(p => 
-        p.includes(operationPermissions[operationType])
+    if (tablePermissions[tableKey] && operationPermissions[opKey]) {
+      const permission = tablePermissions[tableKey].find(p => 
+        p.includes(operationPermissions[opKey])
       );
       return permission ? [permission] : [];
     }

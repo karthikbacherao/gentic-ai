@@ -1,5 +1,5 @@
-import WebsiteAgentDashboard from '@repo/ui/components/dashboard/website-agent/WebsiteAgentDashboard';
+import WebsiteAgentWrapper from "@/components/WebsiteAgentWrapper";
 
 export default function PIIPage() {
-  return <WebsiteAgentDashboard />;
+  return <WebsiteAgentWrapper />;
 } 

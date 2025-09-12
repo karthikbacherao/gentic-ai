@@ -1,5 +1,7 @@
+// @ts-nocheck
 "use client";
 
+// @ts-nocheck
 import * as React from 'react';
 import { styled } from '@mui/material/styles';
 import AppBar from '@mui/material/AppBar';

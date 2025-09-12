@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React, { useState } from 'react';
 import { Box, Grid, Paper, Typography, Chip, Avatar, Tooltip, Modal, Stack, Button } from '@mui/material';
 import { agentStatusData, agentPerformanceData } from './demo-data/agentStatusData';

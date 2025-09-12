@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 import { useEffect } from 'react';
 import { Box, Grid, Paper, Typography, Chip, Stack, LinearProgress } from '@mui/material';

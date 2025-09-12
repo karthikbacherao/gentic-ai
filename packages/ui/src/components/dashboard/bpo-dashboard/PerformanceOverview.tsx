@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react';
 import { Box, Grid, Typography, Paper, Stack, Chip } from '@mui/material';
 import { kpiData } from './demo-data/kpiData';

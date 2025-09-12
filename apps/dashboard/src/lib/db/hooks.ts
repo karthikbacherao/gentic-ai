@@ -145,7 +145,7 @@ export function useAgents(options?: QueryOptions, swrConfig?: SWRConfiguration):
       where: { id },
       data: agentData,
     });
-    mutate(data?.map(agent => agent.id === id ? updatedAgent : agent));
+    mutate(data?.map((agent: WAAgent) => agent.id === id ? updatedAgent : agent));
     return updatedAgent;
   };
 
@@ -155,7 +155,7 @@ export function useAgents(options?: QueryOptions, swrConfig?: SWRConfiguration):
       table: 'wa-agents',
       where: { id },
     });
-    mutate(data?.filter(agent => agent.id !== id));
+    mutate(data?.filter((agent: WAAgent) => agent.id !== id));
   };
 
   return {
@@ -174,7 +174,7 @@ export function useAgents(options?: QueryOptions, swrConfig?: SWRConfiguration):
 export function useAgent(id: string, swrConfig?: SWRConfiguration): UseQueryResult<WAAgent> & {
   updateAgent: (agentData: Partial<WAAgent>) => Promise<WAAgent>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     id ? `agent-${id}` : null,
     () => fetcher(`${API_BASE}?table=wa-agents&operation=read&where=${JSON.stringify({ id })}`),
     {
@@ -195,6 +195,8 @@ export function useAgent(id: string, swrConfig?: SWRConfiguration): UseQueryResu
     return updatedAgent;
   };
 
+  const revalidate = () => mutate();
+
   return {
     data,
     error,
@@ -212,15 +214,16 @@ export function useKnowledgeSources(options?: QueryOptions, swrConfig?: SWRConfi
   updateKnowledgeSource: (id: string, knowledgeData: Partial<WAKnowledgeSource>) => Promise<WAKnowledgeSource>;
   deleteKnowledgeSource: (id: string) => Promise<void>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     options ? [`knowledge-sources`, options] : 'knowledge-sources',
-    () => fetcher(`${API_BASE}?table=wa-knowledge-sources&operation=list&${new URLSearchParams(options).toString()}`),
+    () => fetcher(`${API_BASE}?table=wa-knowledge-sources&operation=list&${new URLSearchParams(options as unknown as Record<string, string>).toString()}`),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const createKnowledgeSource = async (knowledgeData: Partial<WAKnowledgeSource>) => {
     const newKnowledgeSource = await postFetcher(API_BASE, {
@@ -239,7 +242,7 @@ export function useKnowledgeSources(options?: QueryOptions, swrConfig?: SWRConfi
       where: { id },
       data: knowledgeData,
     });
-    mutate(data?.map(ks => ks.id === id ? updatedKnowledgeSource : ks));
+    mutate(data?.map((ks: WAKnowledgeSource) => ks.id === id ? updatedKnowledgeSource : ks));
     return updatedKnowledgeSource;
   };
 
@@ -249,7 +252,7 @@ export function useKnowledgeSources(options?: QueryOptions, swrConfig?: SWRConfi
       table: 'wa-knowledge-sources',
       where: { id },
     });
-    mutate(data?.filter(ks => ks.id !== id));
+    mutate(data?.filter((ks: WAKnowledgeSource) => ks.id !== id));
   };
 
   return {
@@ -271,15 +274,16 @@ export function useConversations(options?: QueryOptions, swrConfig?: SWRConfigur
   updateConversation: (id: string, conversationData: Partial<WAConversation>) => Promise<WAConversation>;
   deleteConversation: (id: string) => Promise<void>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     options ? [`conversations`, options] : 'conversations',
-    () => fetcher(`${API_BASE}?table=wa-conversations&operation=list&${new URLSearchParams(options).toString()}`),
+    () => fetcher(`${API_BASE}?table=wa-conversations&operation=list&${new URLSearchParams(options as unknown as Record<string, string>).toString()}`),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const createConversation = async (conversationData: Partial<WAConversation>) => {
     const newConversation = await postFetcher(API_BASE, {
@@ -298,7 +302,7 @@ export function useConversations(options?: QueryOptions, swrConfig?: SWRConfigur
       where: { id },
       data: conversationData,
     });
-    mutate(data?.map(conv => conv.id === id ? updatedConversation : conv));
+    mutate(data?.map((conv: WAConversation) => conv.id === id ? updatedConversation : conv));
     return updatedConversation;
   };
 
@@ -308,7 +312,7 @@ export function useConversations(options?: QueryOptions, swrConfig?: SWRConfigur
       table: 'wa-conversations',
       where: { id },
     });
-    mutate(data?.filter(conv => conv.id !== id));
+    mutate(data?.filter((conv: WAConversation) => conv.id !== id));
   };
 
   return {
@@ -330,15 +334,16 @@ export function useWorkflows(options?: QueryOptions, swrConfig?: SWRConfiguratio
   updateWorkflow: (id: string, workflowData: Partial<WAWorkflow>) => Promise<WAWorkflow>;
   deleteWorkflow: (id: string) => Promise<void>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     options ? [`workflows`, options] : 'workflows',
-    () => fetcher(`${API_BASE}?table=wa-workflows&operation=list&${new URLSearchParams(options).toString()}`),
+    () => fetcher(`${API_BASE}?table=wa-workflows&operation=list&${new URLSearchParams(options as unknown as Record<string, string>).toString()}`),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const createWorkflow = async (workflowData: Partial<WAWorkflow>) => {
     const newWorkflow = await postFetcher(API_BASE, {
@@ -357,7 +362,7 @@ export function useWorkflows(options?: QueryOptions, swrConfig?: SWRConfiguratio
       where: { id },
       data: workflowData,
     });
-    mutate(data?.map(wf => wf.id === id ? updatedWorkflow : wf));
+    mutate(data?.map((wf: WAWorkflow) => wf.id === id ? updatedWorkflow : wf));
     return updatedWorkflow;
   };
 
@@ -367,7 +372,7 @@ export function useWorkflows(options?: QueryOptions, swrConfig?: SWRConfiguratio
       table: 'wa-workflows',
       where: { id },
     });
-    mutate(data?.filter(wf => wf.id !== id));
+    mutate(data?.filter((wf: WAWorkflow) => wf.id !== id));
   };
 
   return {
@@ -387,15 +392,16 @@ export function useWorkflows(options?: QueryOptions, swrConfig?: SWRConfiguratio
 export function useAnalytics(options?: QueryOptions, swrConfig?: SWRConfiguration): UseQueryResult<WAAnalytics[]> & {
   createAnalytics: (analyticsData: Partial<WAAnalytics>) => Promise<WAAnalytics>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     options ? [`analytics`, options] : 'analytics',
-    () => fetcher(`${API_BASE}?table=wa-analytics&operation=list&${new URLSearchParams(options).toString()}`),
+    () => fetcher(`${API_BASE}?table=wa-analytics&operation=list&${new URLSearchParams(options as unknown as Record<string, string>).toString()}`),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const createAnalytics = async (analyticsData: Partial<WAAnalytics>) => {
     const newAnalytics = await postFetcher(API_BASE, {
@@ -420,7 +426,7 @@ export function useAnalytics(options?: QueryOptions, swrConfig?: SWRConfiguratio
 
 // Performance Metrics
 export function usePerformanceMetrics(agentId?: string, days: number = 30, swrConfig?: SWRConfiguration): UseQueryResult<WAAnalytics[]> {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     agentId ? `performance-metrics-${agentId}-${days}` : null,
     () => {
       const endDate = new Date();
@@ -439,6 +445,7 @@ export function usePerformanceMetrics(agentId?: string, days: number = 30, swrCo
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   return {
     data,
@@ -456,15 +463,16 @@ export function useRoles(options?: QueryOptions, swrConfig?: SWRConfiguration): 
   updateRole: (id: string, roleData: Partial<WARole>) => Promise<WARole>;
   deleteRole: (id: string) => Promise<void>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     options ? [`roles`, options] : 'roles',
-    () => fetcher(`${API_BASE}?table=wa-roles&operation=list&${new URLSearchParams(options).toString()}`),
+    () => fetcher(`${API_BASE}?table=wa-roles&operation=list&${new URLSearchParams(options as unknown as Record<string, string>).toString()}`),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const createRole = async (roleData: Partial<WARole>) => {
     const newRole = await postFetcher(API_BASE, {
@@ -483,7 +491,7 @@ export function useRoles(options?: QueryOptions, swrConfig?: SWRConfiguration): 
       where: { id },
       data: roleData,
     });
-    mutate(data?.map(role => role.id === id ? updatedRole : role));
+    mutate(data?.map((role: WARole) => role.id === id ? updatedRole : role));
     return updatedRole;
   };
 
@@ -493,7 +501,7 @@ export function useRoles(options?: QueryOptions, swrConfig?: SWRConfiguration): 
       table: 'wa-roles',
       where: { id },
     });
-    mutate(data?.filter(role => role.id !== id));
+    mutate(data?.filter((role: WARole) => role.id !== id));
   };
 
   return {
@@ -514,7 +522,7 @@ export function useUserRoles(userId?: string, swrConfig?: SWRConfiguration): Use
   assignRole: (roleData: Partial<WAUserRole>) => Promise<WAUserRole>;
   removeRole: (id: string) => Promise<void>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     userId ? `user-roles-${userId}` : null,
     () => fetcher(`${API_BASE}?table=wa-user-roles&operation=list&where=${JSON.stringify({ userId })}`),
     {
@@ -523,6 +531,7 @@ export function useUserRoles(userId?: string, swrConfig?: SWRConfiguration): Use
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const assignRole = async (roleData: Partial<WAUserRole>) => {
     const newUserRole = await postFetcher(API_BASE, {
@@ -540,7 +549,7 @@ export function useUserRoles(userId?: string, swrConfig?: SWRConfiguration): Use
       table: 'wa-user-roles',
       where: { id },
     });
-    mutate(data?.filter(ur => ur.id !== id));
+    mutate(data?.filter((ur: WAUserRole) => ur.id !== id));
   };
 
   return {
@@ -561,15 +570,16 @@ export function useCompanies(options?: QueryOptions, swrConfig?: SWRConfiguratio
   updateCompany: (id: string, companyData: Partial<WACompany>) => Promise<WACompany>;
   deleteCompany: (id: string) => Promise<void>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     options ? [`companies`, options] : 'companies',
-    () => fetcher(`${API_BASE}?table=wa-companies&operation=list&${new URLSearchParams(options).toString()}`),
+    () => fetcher(`${API_BASE}?table=wa-companies&operation=list&${new URLSearchParams(options as unknown as Record<string, string>).toString()}`),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const createCompany = async (companyData: Partial<WACompany>) => {
     const newCompany = await postFetcher(API_BASE, {
@@ -588,7 +598,7 @@ export function useCompanies(options?: QueryOptions, swrConfig?: SWRConfiguratio
       where: { id },
       data: companyData,
     });
-    mutate(data?.map(company => company.id === id ? updatedCompany : company));
+    mutate(data?.map((company: WACompany) => company.id === id ? updatedCompany : company));
     return updatedCompany;
   };
 
@@ -598,7 +608,7 @@ export function useCompanies(options?: QueryOptions, swrConfig?: SWRConfiguratio
       table: 'wa-companies',
       where: { id },
     });
-    mutate(data?.filter(company => company.id !== id));
+    mutate(data?.filter((company: WACompany) => company.id !== id));
   };
 
   return {
@@ -617,7 +627,7 @@ export function useCompanies(options?: QueryOptions, swrConfig?: SWRConfiguratio
 export function useCompany(id: string, swrConfig?: SWRConfiguration): UseQueryResult<WACompany> & {
   updateCompany: (companyData: Partial<WACompany>) => Promise<WACompany>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     id ? `company-${id}` : null,
     () => fetcher(`${API_BASE}?table=wa-companies&operation=read&where=${JSON.stringify({ id })}`),
     {
@@ -626,6 +636,7 @@ export function useCompany(id: string, swrConfig?: SWRConfiguration): UseQueryRe
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const updateCompany = async (companyData: Partial<WACompany>) => {
     const updatedCompany = await postFetcher(API_BASE, {
@@ -655,15 +666,16 @@ export function useUsers(options?: QueryOptions, swrConfig?: SWRConfiguration): 
   updateUser: (id: string, userData: Partial<WAUser>) => Promise<WAUser>;
   deleteUser: (id: string) => Promise<void>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     options ? [`users`, options] : 'users',
-    () => fetcher(`${API_BASE}?table=wa-users&operation=list&${new URLSearchParams(options).toString()}`),
+    () => fetcher(`${API_BASE}?table=wa-users&operation=list&${new URLSearchParams(options as unknown as Record<string, string>).toString()}`),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const createUser = async (userData: Partial<WAUser>) => {
     const newUser = await postFetcher(API_BASE, {
@@ -682,7 +694,7 @@ export function useUsers(options?: QueryOptions, swrConfig?: SWRConfiguration): 
       where: { id },
       data: userData,
     });
-    mutate(data?.map(user => user.id === id ? updatedUser : user));
+    mutate(data?.map((user: WAUser) => user.id === id ? updatedUser : user));
     return updatedUser;
   };
 
@@ -692,7 +704,7 @@ export function useUsers(options?: QueryOptions, swrConfig?: SWRConfiguration): 
       table: 'wa-users',
       where: { id },
     });
-    mutate(data?.filter(user => user.id !== id));
+    mutate(data?.filter((user: WAUser) => user.id !== id));
   };
 
   return {
@@ -711,7 +723,7 @@ export function useUsers(options?: QueryOptions, swrConfig?: SWRConfiguration): 
 export function useUser(id: string, swrConfig?: SWRConfiguration): UseQueryResult<WAUser> & {
   updateUser: (userData: Partial<WAUser>) => Promise<WAUser>;
 } {
-  const { data, error, isLoading, isValidating, mutate, revalidate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     id ? `user-${id}` : null,
     () => fetcher(`${API_BASE}?table=wa-users&operation=read&where=${JSON.stringify({ id })}`),
     {
@@ -720,6 +732,7 @@ export function useUser(id: string, swrConfig?: SWRConfiguration): UseQueryResul
       ...swrConfig,
     }
   );
+  const revalidate = () => mutate();
 
   const updateUser = async (userData: Partial<WAUser>) => {
     const updatedUser = await postFetcher(API_BASE, {

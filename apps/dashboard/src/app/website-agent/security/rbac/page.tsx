@@ -1,5 +1,5 @@
-import WebsiteAgentDashboard from '@repo/ui/components/dashboard/website-agent/WebsiteAgentDashboard';
+import WebsiteAgentWrapper from "@/components/WebsiteAgentWrapper";
 
 export default function RBACPage() {
-  return <WebsiteAgentDashboard />;
+  return <WebsiteAgentWrapper />;
 } 

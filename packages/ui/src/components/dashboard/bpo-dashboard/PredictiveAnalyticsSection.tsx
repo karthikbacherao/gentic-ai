@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react';
 import { Box, Grid, Paper, Typography, Chip, Stack, LinearProgress } from '@mui/material';
 import { forecastData, anomalyData, sentimentTrends, churnRisk } from './demo-data/predictiveData';

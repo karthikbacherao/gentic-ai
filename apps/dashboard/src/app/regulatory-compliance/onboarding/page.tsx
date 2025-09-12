@@ -1,4 +1,4 @@
-import { RegulatoryComplianceDashboard, OnboardingPage } from "@repo/ui/dashboard/regulatory-compliance-dashboard";
+import { RegulatoryComplianceDashboard, OnboardingPage } from "@repo/ui/dashboard";
 
 export default function OnboardingPageRoute() {
 	return (

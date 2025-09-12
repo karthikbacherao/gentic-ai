@@ -1,5 +1,4 @@
 import { Suspense } from 'react';
-import { AIAgentDashboard } from "@repo/ui/dashboard/ai-agent";
 import { getTemplates, getTemplateCategories, getTemplateStats } from '@/lib/db';
 import TemplatesClient from '@/app/ai-agent/templates/TemplatesClient';
 import { TemplatesSkeleton } from '@/lib/db';

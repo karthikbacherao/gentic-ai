@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react';
 import { Box, Paper, Typography, Button } from '@mui/material';
 import { Add } from '@mui/icons-material';

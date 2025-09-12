@@ -1,4 +1,4 @@
-import { WebsiteAgentDashboard } from "@repo/ui/dashboard/website-agent";
+import WebsiteAgentWrapper from "@/components/WebsiteAgentWrapper";
 
 interface AgentPageProps {
   params: Promise<{
@@ -10,9 +10,6 @@ export default async function AgentPage({ params }: AgentPageProps) {
   const { 'agent-id': agentId } = await params;
   
   return (
-    <WebsiteAgentDashboard 
-      agentId={agentId}
-      selectedPage="preview"
-    />
+    <WebsiteAgentWrapper />
   );
 } 

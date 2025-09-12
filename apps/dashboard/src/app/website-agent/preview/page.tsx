@@ -1,7 +1,7 @@
-import { WebsiteAgentDashboard } from "@repo/ui/dashboard/website-agent";
+import WebsiteAgentWrapper from "@/components/WebsiteAgentWrapper";
 
 export default function PreviewPage() {
 	return (
-		<WebsiteAgentDashboard />
+		<WebsiteAgentWrapper />
 	);
 } 
