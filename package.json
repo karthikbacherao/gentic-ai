@@ -9,6 +9,7 @@
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev",
+    "start": "turbo start",
     "clean": "rm -rf dist .next node_modules",
     "/*later-lint": "turbo lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
