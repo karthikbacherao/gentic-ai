@@ -17,5 +17,6 @@ RUN npx turbo run build --filter=dashboard
 
 # Set the command to run the production server for the specific app
 # Cloud Run will use this command as the entrypoint
-CMD npx turbo run start --filter=dashboard
+#CMD npx turbo run start --filter=dashboard
+CMD npm start --workspace=apps/dashboard
 
