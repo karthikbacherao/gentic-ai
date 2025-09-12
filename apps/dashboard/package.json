@@ -18,7 +18,7 @@
     "@mui/material-nextjs": "^7.2.0",
     "@repo/themes": "*",
     "@repo/ui": "*",
-    "next": "14.2.19",
+    "next": "15.4.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "swr": "^2.3.5"
@@ -28,7 +28,7 @@
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "eslint": "latest",
-    "eslint-config-next": "^14.2.19",
+    "eslint-config-next": "^15.4.2",
     "typescript": "latest"
   }
 }
