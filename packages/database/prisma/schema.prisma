@@ -693,3 +693,85 @@ model WAUser {
   @@index([role])
   @@index([status])
 }
+
+/// Askable: Simple Website Agent Builder tables (multi-tenant)
+model AskbWebsite {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  url       String
+  status    String   @default("active") // active, inactive
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([userId])
+  @@unique([tenantId, url])
+}
+
+model AskbKnowledgeSource {
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  name        String
+  type        String   // URL | File
+  status      String   @default("Processing") // Ready | Processing | Error
+  lastIndexed DateTime?
+  isEnabled   Boolean  @default(true)
+  source      Json?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([status])
+}
+
+model AskbAgent {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  userId             String
+  name               String
+  type               String   // qna | support
+  status             String   @default("draft") // draft | active | inactive
+  knowledgeSourceIds String[]
+  configuration      Json?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([status])
+}
+
+model AskbSettings {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  key       String
+  value     String   // JSON string
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, userId, key])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+/// RBAC: Role-based access control for email -> role -> tenantId mapping
+model AskbUserRole {
+  id        String   @id @default(cuid())
+  email     String   // User's email address
+  role      String   // admin, user, viewer
+  tenantId  String   // Tenant identifier (app, website, etc.)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([email, tenantId])
+  @@index([email])
+  @@index([tenantId])
+  @@index([role])
+}

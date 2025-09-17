@@ -3,9 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
+    ".": "./src/index.ts",
+    "./core": "./src/core/index.ts",
     "./core/": "./src/core/",
+    "./core/*": "./src/core/*",
+    "./components": "./src/components/index.ts",
     "./components/": "./src/components/",
+    "./components/*": "./src/components/*",
+    "./layouts": "./src/layouts/index.ts",
     "./layouts/": "./src/layouts/",
+    "./layouts/*": "./src/layouts/*",
     "./dashboard": "./src/components/dashboard/index.ts",
     "./dashboard/": "./src/components/dashboard/",
     "./dashboard/website-agent": "./src/components/dashboard/website-agent/index.ts",
@@ -62,9 +69,11 @@
     "react": "^18.2.0",
     "react-color": "^2.19.3",
     "react-dom": "^18.2.0",
+    "react-markdown": "^10.1.0",
     "react-speech-recognition": "^3.10.0",
     "react-syntax-highlighter": "^15.6.1",
     "regenerator-runtime": "^0.14.1",
+    "remark-gfm": "^4.0.1",
     "zustand": "^5.0.7"
   }
 }

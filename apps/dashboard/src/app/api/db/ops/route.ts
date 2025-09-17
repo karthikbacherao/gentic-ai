@@ -1,16 +1,66 @@
 import { NextRequest, NextResponse } from 'next/server';
 import DatabaseService, { DatabaseOperation, SecurityContext } from '@repo/database/service';
+import { createClient } from '@supabase/supabase-js';
+import prisma from '@repo/database';
 
-// Demo user configuration
-const DEMO_USER = {
-  id: 'demo-user-123',
-  tenantId: 'gentic',
-  email: 'demo@gentic.com',
-  name: 'Demo User',
-  permissions: ['*:manage'], // Admin access for demo
-  userRole: 'admin',
-  companyId: 'gentic'
-};
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+// Helper function to get user from request
+async function getUserFromRequest(request: NextRequest): Promise<SecurityContext | null> {
+  try {
+    // Try to get auth token from Authorization header
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader?.startsWith('Bearer ')) {
+      console.log('No valid authorization header found');
+      return null;
+    }
+
+    const token = authHeader.substring(7);
+    console.log('Token received:', token.substring(0, 20) + '...');
+    
+    // For now, let's use a simpler approach - check if we have a valid session
+    // by calling our session endpoint
+    try {
+      const sessionResponse = await fetch(`${request.nextUrl.origin}/api/auth/session`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!sessionResponse.ok) {
+        console.log('Session validation failed:', sessionResponse.status);
+        return null;
+      }
+
+      const sessionData = await sessionResponse.json();
+      if (!sessionData.success || !sessionData.user) {
+        console.log('Session data invalid:', sessionData);
+        return null;
+      }
+
+      const user = sessionData.user;
+      console.log('User found:', user.email, 'tenantId:', user.tenantId);
+
+      return {
+        userId: user.id,
+        tenantId: user.tenantId,
+        permissions: ['*:manage'], // Admin access for now
+        isAuthenticated: true,
+        userRole: user.role,
+        companyId: user.tenantId
+      };
+    } catch (sessionError) {
+      console.error('Session validation error:', sessionError);
+      return null;
+    }
+  } catch (error) {
+    console.error('Error getting user from request:', error);
+    return null;
+  }
+}
+
 
 // Initialize database service
 const dbService = new DatabaseService();
@@ -28,15 +78,14 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Create security context (for now, always use demo user)
-    const securityContext: SecurityContext = {
-      userId: DEMO_USER.id,
-      tenantId: DEMO_USER.tenantId,
-      permissions: DEMO_USER.permissions,
-      isAuthenticated: true,
-      userRole: DEMO_USER.userRole,
-      companyId: DEMO_USER.companyId
-    };
+    // Get user from request
+    const securityContext = await getUserFromRequest(request);
+    if (!securityContext) {
+      return NextResponse.json({
+        success: false,
+        error: 'Authentication required'
+      }, { status: 401 });
+    }
 
     // Validate operation
     const operation: DatabaseOperation = {
@@ -44,6 +93,7 @@ export async function POST(request: NextRequest) {
       table: body.table,
       data: body.data,
       where: body.where,
+      updateData: body.updateData,
       include: body.include,
       orderBy: body.orderBy,
       take: body.take,
@@ -92,15 +142,14 @@ export async function GET(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Create security context
-    const securityContext: SecurityContext = {
-      userId: DEMO_USER.id,
-      tenantId: DEMO_USER.tenantId,
-      permissions: DEMO_USER.permissions,
-      isAuthenticated: true,
-      userRole: DEMO_USER.userRole,
-      companyId: DEMO_USER.companyId
-    };
+    // Get user from request
+    const securityContext = await getUserFromRequest(request);
+    if (!securityContext) {
+      return NextResponse.json({
+        success: false,
+        error: 'Authentication required'
+      }, { status: 401 });
+    }
 
     // Build operation object
     const operationObj: DatabaseOperation = {
@@ -155,7 +204,13 @@ async function validateOperation(operation: DatabaseOperation): Promise<{ valid:
     'wa-permissions',
     'wa-user-roles',
     'wa-companies',
-    'wa-users'
+    'wa-users',
+    // Askable tables
+    'askb-websites',
+    'askb-knowledge-sources',
+    'askb-agents',
+    'askb-settings',
+    'askb-user-roles'
   ];
 
   if (!allowedTables.includes(operation.table)) {
@@ -213,6 +268,20 @@ async function validateOperation(operation: DatabaseOperation): Promise<{ valid:
       }
       break;
 
+    case 'upsert':
+      if (!operation.where || typeof operation.where !== 'object') {
+        return {
+          valid: false,
+          error: 'Upsert operation requires where clause'
+        };
+      }
+      if (!operation.data || typeof operation.data !== 'object') {
+        return {
+          valid: false,
+          error: 'Upsert operation requires data object'
+        };
+      }
+      break;
     default:
       return {
         valid: false,
@@ -266,6 +335,39 @@ function validateCreateData(table: string, data: any): { valid: boolean; error?:
       }
       if (!data.type || typeof data.type !== 'string') {
         return { valid: false, error: 'Workflow type is required and must be a string' };
+      }
+      return { valid: true };
+    },
+    'askb-websites': (data) => {
+      if (!data.url || typeof data.url !== 'string') {
+        return { valid: false, error: 'Website url is required and must be a string' };
+      }
+      return { valid: true };
+    },
+    'askb-knowledge-sources': (data) => {
+      if (!data.name || typeof data.name !== 'string') {
+        return { valid: false, error: 'Knowledge source name is required and must be a string' };
+      }
+      if (!data.type || typeof data.type !== 'string') {
+        return { valid: false, error: 'Knowledge source type is required and must be a string' };
+      }
+      return { valid: true };
+    },
+    'askb-agents': (data) => {
+      if (!data.name || typeof data.name !== 'string') {
+        return { valid: false, error: 'Agent name is required and must be a string' };
+      }
+      if (!data.type || typeof data.type !== 'string') {
+        return { valid: false, error: 'Agent type is required and must be a string' };
+      }
+      return { valid: true };
+    },
+    'askb-settings': (data) => {
+      if (!data.key || typeof data.key !== 'string') {
+        return { valid: false, error: 'Settings key is required and must be a string' };
+      }
+      if (typeof data.value !== 'string') {
+        return { valid: false, error: 'Settings value must be a stringified JSON' };
       }
       return { valid: true };
     }

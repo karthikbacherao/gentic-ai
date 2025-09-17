@@ -43,6 +43,9 @@ export * from './feedback/Policy';
 // Dashboard Components (existing)
 export * from './dashboard';
 
+// Askable dashboard building blocks
+export * from './dashboard/components';
+
 // Auth Components (existing)
 export * from './auth';
 

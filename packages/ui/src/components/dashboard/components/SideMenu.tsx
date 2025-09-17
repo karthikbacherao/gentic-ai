@@ -35,7 +35,10 @@ export interface SideMenuProps {
     name: string;
     email: string;
     avatar?: string;
+    role?: string;
+    tenantId?: string;
   };
+  onLogout?: () => void;
 }
 
 export default function SideMenu({ 
@@ -46,7 +49,8 @@ export default function SideMenu({
     name: 'John Doe',
     email: 'john@doe.com',
     avatar: '/static/images/avatar/7.jpg'
-  }
+  },
+  onLogout
 }: SideMenuProps) {
   return (
     <Drawer
@@ -94,17 +98,34 @@ export default function SideMenu({
             sizes="small"
             alt={userProfile.name}
             src={userProfile.avatar}
-            sx={{ width: 36, height: 36 }}
-          />
-          <Box sx={{ mr: 'auto' }}>
-            <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: '16px' }}>
+            sx={{ 
+              width: 36, 
+              height: 36,
+              bgcolor: userProfile.avatar ? 'transparent' : 'primary.main',
+              color: userProfile.avatar ? 'inherit' : 'primary.contrastText',
+              fontSize: '0.875rem',
+              fontWeight: 600
+            }}
+          >
+            {!userProfile.avatar && userProfile.name
+              ? userProfile.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+              : null
+            }
+          </Avatar>
+          <Box sx={{ mr: 'auto', minWidth: 0, flex: 1 }}>
+            <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: '16px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {userProfile.name}
             </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
               {userProfile.email}
             </Typography>
+            {userProfile.role && (
+              <Typography variant="caption" sx={{ color: 'primary.main', fontSize: '0.7rem', fontWeight: 500 }}>
+                {userProfile.role.toUpperCase()}
+              </Typography>
+            )}
           </Box>
-          <OptionsMenu />
+          <OptionsMenu onLogout={onLogout} />
         </Stack>
       )}
     </Drawer>

@@ -1,0 +1,31 @@
+{
+  "extends": "@repo/typescript-config/nextjs.json",
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "baseUrl": ".",
+    "paths": {
+      "@repo/ui/*": ["../../packages/ui/*"],
+      "@repo/ui/components/*": ["../../packages/ui/src/components/*"],
+      "@repo/lib/*": ["../../packages/lib/*"],
+      "@repo/lib/hooks/*": ["../../packages/lib/src/hooks/*"],
+      "@repo/themes/*": ["../../packages/themes/*"]
+    },
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "next-env.d.ts",
+    "src/**/*",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

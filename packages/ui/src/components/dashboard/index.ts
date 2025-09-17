@@ -41,3 +41,11 @@ export * from './regulatory-compliance-dashboard';
 
 // Export types
 export type { StatCardProps } from './components/StatCard'; 
+
+// Askable building blocks
+export { default as PageHeader } from './components/PageHeader';
+export { default as OnboardingStepCard } from './components/OnboardingStepCard';
+export { default as KnowledgeSourceTable } from './components/KnowledgeSourceTable';
+export { default as StatusChip } from './components/StatusChip';
+export type { KnowledgeSource } from './components/KnowledgeSourceTable';
+export { default as AddSourceDialog } from './components/AddSourceDialog';

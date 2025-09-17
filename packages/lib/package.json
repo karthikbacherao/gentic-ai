@@ -12,6 +12,9 @@
     "./mods/": "./src/mods/",
     "./utils/": "./src/utils/",
     "./hooks/": "./src/hooks/",
+    "./services": "./src/services/index.ts",
+    "./services/": "./src/services/",
+    "./services/*": "./src/services/*",
     "./streams": "./src/streams/index.js"
   },
   "scripts": {

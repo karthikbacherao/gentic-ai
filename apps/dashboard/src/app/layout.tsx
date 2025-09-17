@@ -9,6 +9,7 @@ import { baseTheme } from '@repo/themes';
 import { gradientModernTheme } from '@repo/themes';
 import ThemeSelector from '@/components/ModeSwitch';
 import { AppTheme } from '@repo/themes';
+import { AuthProvider } from '@/contexts/AuthContext';
 
 export default function RootLayout(props: { children: React.ReactNode }) {
   return (
@@ -19,7 +20,9 @@ export default function RootLayout(props: { children: React.ReactNode }) {
           <ThemeProvider theme={baseTheme}>
             {/* CssBaseline kickstart an elegant, consistent, and simple baseline to build upon. */}
             {<CssBaseline /> as any}
-            {props.children}
+            <AuthProvider>
+              {props.children}
+            </AuthProvider>
           </ThemeProvider>
         </AppRouterCacheProvider>
       </body>

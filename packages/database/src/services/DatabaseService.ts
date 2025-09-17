@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import prisma from '../../prisma/prisma';
 
 export interface DatabaseOperation {
-  operation: 'create' | 'read' | 'update' | 'delete' | 'list';
+  operation: 'create' | 'read' | 'update' | 'delete' | 'list' | 'upsert';
   table: string;
   data?: any;
   where?: any;
@@ -10,6 +10,7 @@ export interface DatabaseOperation {
   orderBy?: any;
   take?: number;
   skip?: number;
+  updateData?: any;
 }
 
 export interface DatabaseResponse<T = any> {
@@ -53,17 +54,24 @@ export class DatabaseService {
    * Map API table names to Prisma model names
    */
   private getPrismaModelName(tableName: string): string {
+    // Map API table keys to Prisma Client property names (camelCase of model)
     const tableMapping: Record<string, string> = {
-      'wa-agents': 'WAAgent',
-      'wa-knowledge-sources': 'WAKnowledgeSource',
-      'wa-conversations': 'WAConversation',
-      'wa-workflows': 'WAWorkflow',
-      'wa-analytics': 'WAAnalytics',
-      'wa-roles': 'WARole',
-      'wa-permissions': 'WAPermission',
-      'wa-user-roles': 'WAUserRole',
-      'wa-companies': 'WACompany',
-      'wa-users': 'WAUser'
+      'wa-agents': 'wAAgent',
+      'wa-knowledge-sources': 'wAKnowledgeSource',
+      'wa-conversations': 'wAConversation',
+      'wa-workflows': 'wAWorkflow',
+      'wa-analytics': 'wAAnalytics',
+      'wa-roles': 'wARole',
+      'wa-permissions': 'wAPermission',
+      'wa-user-roles': 'wAUserRole',
+      'wa-companies': 'wACompany',
+      'wa-users': 'wAUser',
+      // Askable mappings
+        'askb-websites': 'askbWebsite',
+        'askb-knowledge-sources': 'askbKnowledgeSource',
+        'askb-agents': 'askbAgent',
+        'askb-settings': 'askbSettings',
+        'askb-user-roles': 'askbUserRole'
     };
 
     return tableMapping[tableName] || tableName;
@@ -106,6 +114,8 @@ export class DatabaseService {
           return await this.deleteRecord(operation, securityContext) as DatabaseResponse<T>;
         case 'list':
           return await this.listRecords(operation, securityContext) as DatabaseResponse<T>;
+        case 'upsert':
+          return await this.upsertRecord(operation, securityContext) as DatabaseResponse<T>;
         default:
           return {
             success: false,
@@ -117,6 +127,60 @@ export class DatabaseService {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error occurred'
+      };
+    }
+  }
+
+  /**
+   * Upsert a record (update if exists, else create)
+   */
+  private async upsertRecord<T = any>(
+    operation: DatabaseOperation,
+    securityContext: SecurityContext
+  ): Promise<DatabaseResponse<T>> {
+    try {
+      // Build unique where for upsert. Prefer compound unique if available.
+      const modelName = this.getPrismaModelName(operation.table);
+      let whereUnique: any = {
+        ...operation.where,
+      };
+      // Special-case AskbSettings: unique on (tenantId,userId,key)
+      if (modelName === 'askbSettings' && operation.where?.key) {
+        whereUnique = {
+          tenantId_userId_key: {
+            tenantId: securityContext.tenantId,
+            userId: securityContext.userId,
+            key: operation.where.key,
+          },
+        };
+      } else {
+        // fallback: include context fields directly
+        whereUnique = {
+          ...operation.where,
+          tenantId: securityContext.tenantId,
+          userId: securityContext.userId,
+        };
+      }
+
+      const dataWithContext = {
+        ...operation.data,
+        tenantId: securityContext.tenantId,
+        userId: securityContext.userId,
+      };
+
+      const updateData = operation.updateData ?? operation.data ?? {};
+
+      const result = await (this.prisma as any)[modelName].upsert({
+        where: whereUnique,
+        create: dataWithContext,
+        update: updateData,
+      });
+
+      return { success: true, data: result };
+    } catch (error) {
+      return {
+        success: false,
+        error: `Failed to upsert record: ${error instanceof Error ? error.message : 'Unknown error'}`
       };
     }
   }
@@ -332,7 +396,7 @@ export class DatabaseService {
       return false;
     }
 
-    const validOperations = ['create', 'read', 'update', 'delete', 'list'];
+    const validOperations = ['create', 'read', 'update', 'delete', 'list', 'upsert'];
     if (!validOperations.includes(operation.operation)) {
       return false;
     }
@@ -347,6 +411,8 @@ export class DatabaseService {
         return !!operation.where && typeof operation.where === 'object';
       case 'list':
         return true;
+      case 'upsert':
+        return !!operation.where && typeof operation.where === 'object' && !!operation.data && typeof operation.data === 'object';
       default:
         return false;
     }
@@ -361,7 +427,44 @@ export class DatabaseService {
       return { allowed: true };
     }
 
-    // Check if user exists and is active
+    // For Askable tables, use simplified permission checking
+    if (operation.table.startsWith('askb-')) {
+      // Check if user has access to this tenant via askbUserRole
+      const userRole = await this.prisma.askbUserRole.findFirst({
+        where: {
+          email: context.userId, // This should be email, not userId
+          tenantId: context.tenantId,
+          isActive: true
+        }
+      });
+
+      if (!userRole) {
+        // Try to find by userId if email lookup fails
+        const user = await this.prisma.user.findUnique({
+          where: { id: context.userId }
+        });
+        
+        if (user) {
+          const userRoleByEmail = await this.prisma.askbUserRole.findFirst({
+            where: {
+              email: user.email,
+              tenantId: context.tenantId,
+              isActive: true
+            }
+          });
+          
+          if (userRoleByEmail) {
+            return { allowed: true }; // User has access to this tenant
+          }
+        }
+        
+        return { allowed: false, reason: 'No role assigned for this tenant' };
+      }
+
+      return { allowed: true }; // User has access to this tenant
+    }
+
+    // For other tables, use the existing permission system
     const user = await this.prisma.user.findFirst({
       where: { 
         id: context.userId,
@@ -454,7 +557,13 @@ export class DatabaseService {
       'wa-permissions': ['rbac:manage'],
       'wa-user-roles': ['rbac:manage'],
       'wa-companies': ['company:manage'],
-      'wa-users': ['user:manage']
+      'wa-users': ['user:manage'],
+      // Askable permissions (simple)
+      'askb-websites': ['agent:write'],
+      'askb-knowledge-sources': ['knowledge:write'],
+      'askb-agents': ['agent:write'],
+      'askb-settings': ['agent:write'],
+      'askb-user-roles': ['user:manage']
     };
 
     const operationPermissions: Record<string, 'read' | 'write'> = {
