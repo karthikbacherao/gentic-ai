@@ -37,9 +37,9 @@ export default function KnowledgeSourceTable({ sources, onToggleEnabled }: { sou
       headerName: 'Source',
       flex: 1,
       renderCell: (params: GridRenderCellParams) => (
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ width: '100%' }}>
           {params.row.type === 'URL' ? <LanguageIcon fontSize="small" /> : <DescriptionIcon fontSize="small" />}
-          <Typography variant="body2">{params.value}</Typography>
+          <Typography variant="body2" noWrap>{params.value}</Typography>
         </Stack>
       ),
     },
@@ -47,7 +47,7 @@ export default function KnowledgeSourceTable({ sources, onToggleEnabled }: { sou
       field: 'status',
       headerName: 'Status',
       width: 140,
-      renderCell: (params: GridRenderCellParams) => <StatusChip status={params.value} />,
+      renderCell: (params: GridRenderCellParams) => <Box sx={{ display: 'flex', alignItems: 'center', height: 1 }}><StatusChip status={params.value} /></Box>,
     },
     {
       field: 'lastIndexed',
@@ -64,11 +64,13 @@ export default function KnowledgeSourceTable({ sources, onToggleEnabled }: { sou
       headerName: 'Enabled',
       width: 120,
       renderCell: (params: GridRenderCellParams<boolean>) => (
-        <Switch
-          checked={Boolean(params.value)}
-          onChange={(e) => onToggleEnabled?.(params.row.id, e.target.checked)}
-          inputProps={{ 'aria-label': 'Enable knowledge source' }}
-        />
+        <Box sx={{ display: 'flex', alignItems: 'center', height: 1 }}>
+          <Switch
+            checked={Boolean(params.value)}
+            onChange={(e) => onToggleEnabled?.(params.row.id, e.target.checked)}
+            inputProps={{ 'aria-label': 'Enable knowledge source' }}
+          />
+        </Box>
       ),
       sortable: false,
       filterable: false,
@@ -78,11 +80,11 @@ export default function KnowledgeSourceTable({ sources, onToggleEnabled }: { sou
       headerName: 'Actions',
       width: 100,
       renderCell: (params: GridRenderCellParams) => (
-        <>
+        <Box sx={{ display: 'flex', alignItems: 'center', height: 1 }}>
           <IconButton size="small" onClick={(e) => openMenu(e as any, params.row.id)}>
             <MoreVertIcon />
           </IconButton>
-        </>
+        </Box>
       ),
       sortable: false,
       filterable: false,
@@ -90,8 +92,21 @@ export default function KnowledgeSourceTable({ sources, onToggleEnabled }: { sou
   ];
 
   return (
-    <Box sx={{ height: 520, width: '100%' }}>
-      <DataGrid rows={sources} columns={columns} pageSizeOptions={[5, 10, 25]} initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }} disableRowSelectionOnClick />
+    <Box sx={{ width: '100%' }}>
+      <DataGrid
+        rows={sources}
+        columns={columns}
+        pageSizeOptions={[5, 10, 25]}
+        initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+        disableRowSelectionOnClick
+        rowHeight={44}
+        columnHeaderHeight={44}
+        sx={{
+          '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' },
+          '& .MuiDataGrid-row': { alignItems: 'center' },
+          '& .MuiDataGrid-columnHeaders': { alignItems: 'center' },
+        }}
+      />
 
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
         <MenuItem onClick={closeMenu}>Re-index</MenuItem>

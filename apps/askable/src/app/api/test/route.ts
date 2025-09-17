@@ -14,7 +14,7 @@ async function generateWithFallback(prompt: string) {
   for (const modelId of CANDIDATE_MODELS) {
     try {
       const result = await generateText({
-        model: google(modelId),
+        model: google(modelId) as any,
         prompt,
       });
       return { modelId, text: result.text };

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Box, Button, Step, StepLabel, Stepper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography, Chip, Skeleton } from '@mui/material';
 import { PageHeader } from '@repo/ui/dashboard';
 import { useAuth } from '@/contexts/AuthContext';
+import { askbKnowledgeSources, askbAgents } from '@/lib/db/operations';
 
 const steps = ['Name & Website', 'Select Knowledge Sources', 'Choose Template', 'Review & Create'];
 
@@ -19,30 +20,20 @@ export default function CreateAgentPage() {
 
   React.useEffect(() => {
     const authHeaders = getAuthHeaders();
-    // Only make API calls if we have auth headers
     if (Object.keys(authHeaders).length === 0) {
       setLoading(false);
       return;
     }
-    
-    fetch('/api/db/ops?table=askb-knowledge-sources&operation=list&take=50', { 
-      cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-        ...authHeaders
-      }
-    })
-      .then((r) => r.json())
+
+    askbKnowledgeSources
+      .list({ take: 50 }, authHeaders)
       .then((j) => {
-        if (j?.success && Array.isArray(j.data)) {
-          setAvailableSources(j.data.map((d: any) => ({ id: d.id, name: d.name })));
+        if (Array.isArray(j)) {
+          setAvailableSources(j.map((d: any) => ({ id: d.id, name: d.name })));
         }
         setLoading(false);
       })
-      .catch((error) => {
-        console.error('Error loading knowledge sources:', error);
-        setLoading(false);
-      });
+      .catch(() => setLoading(false));
   }, [getAuthHeaders]);
 
   const [creating, setCreating] = React.useState(false);
@@ -135,30 +126,18 @@ export default function CreateAgentPage() {
           ) : (
             <Button
               variant="contained"
-              color="success"
               onClick={async () => {
                 try {
                   setCreating(true);
                   setCreated(false);
-                  const response = await fetch('/api/db/ops', {
-                    method: 'POST',
-                    headers: { 
-                      'Content-Type': 'application/json',
-                      ...getAuthHeaders()
-                    },
-                    body: JSON.stringify({
-                      operation: 'create',
-                      table: 'askb-agents',
-                      data: {
-                        name,
-                        type: template === 'qna' ? 'qna' : 'support',
-                        status: 'active',
-                        knowledgeSourceIds: selectedSources,
-                        configuration: { website },
-                      },
-                    }),
-                  });
-                  if (response.ok) {
+                  const response = await askbAgents.create({
+                    name,
+                    type: template === 'qna' ? 'qna' : 'support',
+                    status: 'active',
+                    knowledgeSourceIds: selectedSources,
+                    configuration: { website },
+                  }, getAuthHeaders());
+                  if (response) {
                     setCreated(true);
                   }
                 } finally {
@@ -166,7 +145,6 @@ export default function CreateAgentPage() {
                 }
               }}
               disabled={creating}
-              color={created ? 'success' : 'success'}
             >
               {creating ? 'Creating…' : created ? 'Done!' : 'Create'}
             </Button>

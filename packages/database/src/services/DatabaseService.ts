@@ -71,7 +71,8 @@ export class DatabaseService {
         'askb-knowledge-sources': 'askbKnowledgeSource',
         'askb-agents': 'askbAgent',
         'askb-settings': 'askbSettings',
-        'askb-user-roles': 'askbUserRole'
+        'askb-user-roles': 'askbUserRole',
+        'askb-discovered-urls': 'askbDiscoveredUrl'
     };
 
     return tableMapping[tableName] || tableName;
@@ -563,7 +564,8 @@ export class DatabaseService {
       'askb-knowledge-sources': ['knowledge:write'],
       'askb-agents': ['agent:write'],
       'askb-settings': ['agent:write'],
-      'askb-user-roles': ['user:manage']
+      'askb-user-roles': ['user:manage'],
+      'askb-discovered-urls': ['agent:write']
     };
 
     const operationPermissions: Record<string, 'read' | 'write'> = {

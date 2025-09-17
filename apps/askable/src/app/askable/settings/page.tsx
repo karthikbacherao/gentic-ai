@@ -20,24 +20,29 @@ export default function SettingsPage() {
   const [saved, setSaved] = React.useState(false);
   React.useEffect(() => {
     const authHeaders = getAuthHeaders();
-    // Only make API calls if we have auth headers
     if (Object.keys(authHeaders).length === 0) {
       setLoading(false);
       return;
     }
-    
-    loadAskableSettings(authHeaders).then((s: any) => {
-      setModel(s.model);
-      setVoiceEnabled(s.voiceEnabled);
-      setShowVideos(s.showVideos);
-      setShowFollowups(s.showFollowups);
-      setTheme(s.theme);
-      setCustomCss(s.customCss);
-      setLoading(false);
-    }).catch((error) => {
-      console.error('Error loading settings:', error);
-      setLoading(false);
-    });
+    loadAskableSettings(authHeaders)
+      .then((s: any) => {
+        setModel(s.model);
+        setVoiceEnabled(s.voiceEnabled);
+        setShowVideos(s.showVideos);
+        setShowFollowups(s.showFollowups);
+        // Map any legacy theme values to supported ids
+        const incomingTheme = s.theme;
+        const mapped = incomingTheme === 'modern' ? 'material'
+          : incomingTheme === 'simple' ? 'base'
+          : incomingTheme;
+        setTheme(mapped);
+        setCustomCss(s.customCss);
+        setLoading(false);
+      })
+      .catch((error) => {
+        console.error('Error loading settings:', error);
+        setLoading(false);
+      });
   }, [getAuthHeaders]);
 
   return (
@@ -47,11 +52,11 @@ export default function SettingsPage() {
         <Box>
           <Typography variant="h6" sx={{ mb: 1 }}>Model Settings</Typography>
           {loading ? <Skeleton variant="rounded" width={260} height={40} /> : (
-          <TextField select label="Model" value={model} onChange={(e) => setModel(e.target.value)} sx={{ minWidth: 260 }}>
-            <MenuItem value="gpt-4o-mini">GPT-4o Mini</MenuItem>
-            <MenuItem value="gemini-1.5-pro">Gemini 1.5 Pro</MenuItem>
-            <MenuItem value="claude-3-haiku">Claude 3 Haiku</MenuItem>
-          </TextField>
+            <TextField select label="Model" value={model} onChange={(e) => setModel(e.target.value)} sx={{ minWidth: 260 }}>
+              <MenuItem value="gpt-4o-mini">GPT-4o Mini</MenuItem>
+              <MenuItem value="gemini-1.5-pro">Gemini 1.5 Pro</MenuItem>
+              <MenuItem value="claude-3-haiku">Claude 3 Haiku</MenuItem>
+            </TextField>
           )}
         </Box>
 
@@ -79,25 +84,34 @@ export default function SettingsPage() {
         <Box>
           <Typography variant="h6" sx={{ mb: 1 }}>Theme</Typography>
           {loading ? <Skeleton variant="rounded" width={260} height={40} /> : (
-          <TextField select label="Theme" value={theme} onChange={(e) => setTheme(e.target.value)} sx={{ minWidth: 260 }}>
-            <MenuItem value="modern">Modern</MenuItem>
-            <MenuItem value="simple">Simple</MenuItem>
-            <MenuItem value="dashboard">Dashboard</MenuItem>
-            <MenuItem value="custom">Custom CSS</MenuItem>
-          </TextField>
-          )}
-          {theme === 'custom' && (
-            loading ? <Skeleton variant="rounded" width="100%" height={120} /> : (
-            <TextField
-              label="Custom CSS"
-              placeholder={'.chat-root { border-radius: 12px; }'}
-              value={customCss}
-              onChange={(e) => setCustomCss(e.target.value)}
-              fullWidth
-              multiline
-              minRows={4}
-              sx={{ mt: 2 }}
-            />)
+            <Stack spacing={2}>
+              <TextField select label="Theme" value={theme} onChange={(e) => setTheme(e.target.value)} sx={{ minWidth: 260 }}>
+                <MenuItem value="base">Base Theme</MenuItem>
+                <MenuItem value="material">Material Theme</MenuItem>
+                <MenuItem value="dashboard">Dashboard Theme</MenuItem>
+                <MenuItem value="grayscale">Grayscale Theme</MenuItem>
+                <MenuItem value="gradient">Gradient Modern Theme</MenuItem>
+                <MenuItem value="radix">Radix Theme</MenuItem>
+                <MenuItem value="shadcn">Shadcn Theme</MenuItem>
+                <MenuItem value="custom">Custom CSS</MenuItem>
+              </TextField>
+              {theme === 'custom' && (
+                loading ? <Skeleton variant="rounded" width="100%" height={120} /> : (
+                  <TextField
+                    label="Custom CSS"
+                    placeholder={'.chat-root { border-radius: 12px; }'}
+                    value={customCss}
+                    onChange={(e) => setCustomCss(e.target.value)}
+                    fullWidth
+                    multiline
+                    minRows={4}
+                  />
+                )
+              )}
+              <Typography variant="caption" color="text.secondary">
+                Themes affect chat and dashboard components. Base/Material/Dashboard/Grayscale/Gradient/Radix/Shadcn are supported. Use Custom CSS to fine-tune styles.
+              </Typography>
+            </Stack>
           )}
         </Box>
 
@@ -110,7 +124,7 @@ export default function SettingsPage() {
                 setSaved(false);
                 await saveAskableSettings({ model, voiceEnabled, showVideos, showFollowups, theme, customCss }, getAuthHeaders());
                 setSaved(true);
-                setTimeout(() => setSaved(false), 2000); // Hide "Done" after 2 seconds
+                setTimeout(() => setSaved(false), 2000);
               } finally {
                 setSaving(false);
               }

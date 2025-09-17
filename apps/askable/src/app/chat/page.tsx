@@ -6,6 +6,26 @@ import { VoiceOrb } from '@repo/ui/components/VoiceOrb';
 import { useSpeech } from '@repo/lib/hooks/useSpeech';
 import { useGeminiLiveText } from '@repo/lib/hooks/useGeminiLive';
 import { useGeminiLiveVoice } from '@repo/lib/hooks/useGeminiLiveVoice';
+import { AppTheme } from '@repo/themes/common';
+import { useAuth } from '@/contexts/AuthContext';
+import { askbSettings } from '@/lib/db/operations';
+
+// Map theme to default spacing variant used by UI components
+function getSpacingForTheme(themeId: string): 'compact' | 'dense' | 'standard' {
+  switch (themeId) {
+    case 'dashboard':
+    case 'grayscale':
+    case 'gradient':
+      return 'compact';
+    case 'radix':
+    case 'shadcn':
+      return 'dense';
+    case 'material':
+    case 'base':
+    default:
+      return 'standard';
+  }
+}
 
 export default function ChatPage() {
   const [answer, setAnswer] = React.useState<string | null>(null);
@@ -14,6 +34,32 @@ export default function ChatPage() {
   const { isRecording, start: startVoiceRecording, stop: stopVoiceRecording, toggle: toggleVoiceRecording, status: voiceStatus, error: voiceError } = useGeminiLiveVoice({ 
     onChunk: (blob) => sendRealtimeMedia(blob) 
   });
+
+  const { getAuthHeaders } = useAuth();
+  const [themeId, setThemeId] = React.useState<string>('dashboard');
+  const [customCss, setCustomCss] = React.useState<string>('');
+  const [showVideos, setShowVideos] = React.useState<boolean>(true);
+  const [showFollowups, setShowFollowups] = React.useState<boolean>(true);
+
+  React.useEffect(() => {
+    // Load settings for theming
+    const headers = getAuthHeaders();
+    if (!headers || Object.keys(headers).length === 0) return;
+    askbSettings
+      .list({ where: { key: { in: ['theme', 'customCss', 'showVideos', 'showFollowups'] } } }, headers)
+      .then((rows: any[]) => {
+        rows?.forEach((r: any) => {
+          try {
+            const val = JSON.parse(r.value);
+            if (r.key === 'theme' && typeof val === 'string') setThemeId(val);
+            if (r.key === 'customCss' && typeof val === 'string') setCustomCss(val);
+            if (r.key === 'showVideos') setShowVideos(Boolean(val));
+            if (r.key === 'showFollowups') setShowFollowups(Boolean(val));
+          } catch {}
+        });
+      })
+      .catch(() => {});
+  }, [getAuthHeaders]);
 
   React.useEffect(() => {
     connect();
@@ -28,31 +74,23 @@ export default function ChatPage() {
     }
   }, [responseText]);
 
-  // Auto-send audioStreamEnd after 2 seconds of recording (voice activity detection)
   React.useEffect(() => {
     if (isRecording) {
       const timeout = setTimeout(() => {
-        // eslint-disable-next-line no-console
         console.debug('[ChatPage] Auto-sending audioStreamEnd after timeout');
         sendAudioStreamEnd();
-      }, 2000); // 2 seconds timeout
-
+      }, 2000);
       return () => clearTimeout(timeout);
     }
   }, [isRecording, sendAudioStreamEnd]);
 
   const handleVoiceToggle = React.useCallback(() => {
-    // eslint-disable-next-line no-console
     console.debug('[ChatPage] Voice toggle clicked', { isRecording, voiceStatus, liveStatus: status });
-    
     if (isRecording) {
-      // eslint-disable-next-line no-console
       console.debug('[ChatPage] Stopping voice recording');
       stopVoiceRecording();
-      // Send audioStreamEnd to signal completion of audio input
       sendAudioStreamEnd();
     } else {
-      // eslint-disable-next-line no-console
       console.debug('[ChatPage] Starting voice recording');
       startVoiceRecording();
     }
@@ -61,12 +99,9 @@ export default function ChatPage() {
   async function handleSend(text: string) {
     setAnswer(null);
     await sendText(text);
-    // responseText will update via hook; mirrored into answer in effect
   }
 
-  // Generate knowledge-based follow-ups when we have an answer
   const [knowledgeFollowUps, setKnowledgeFollowUps] = React.useState<string[]>([]);
-  
   React.useEffect(() => {
     if (answer && getKnowledgeBasedFollowUps) {
       getKnowledgeBasedFollowUps(answer).then(setKnowledgeFollowUps);
@@ -86,25 +121,30 @@ export default function ChatPage() {
     { id: '2', title: 'Customize Chat', thumbnailUrl: 'https://placehold.co/96x64', url: 'https://example.com/video2' }
   ];
 
+  const spacingVariant = getSpacingForTheme(themeId);
+
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Stack spacing={2}>
-        <Typography variant="h5" fontWeight={600}>Askable Chat</Typography>
-        <VoiceOrb isActive={isRecording || status === 'open'} />
-        <AskableQnA
-          spacing="standard"
-          onAsk={handleSend}
-          onFollowUp={handleSend}
-          onToggleVoice={handleVoiceToggle}
-          isRecording={isRecording}
-          answer={answer ? { content: answer } : null}
-          showFollowUps
-          followUps={knowledgeFollowUps.length > 0 ? knowledgeFollowUps : demoFollowUps}
-          showVideos
-          videos={demoVideos}
-        />
-      </Stack>
-    </Container>
+    <AppTheme themeId={themeId} disableCustomTheme={false}>
+      {customCss ? <style dangerouslySetInnerHTML={{ __html: customCss }} /> : null}
+      <Container maxWidth="md" sx={{ py: 4 }}>
+        <Stack spacing={2}>
+          <Typography variant="h5" fontWeight={600}>Askable Chat</Typography>
+          <VoiceOrb isActive={isRecording || status === 'open'} />
+          <AskableQnA
+            spacing={spacingVariant}
+            onAsk={handleSend}
+            onFollowUp={handleSend}
+            onToggleVoice={handleVoiceToggle}
+            isRecording={isRecording}
+            answer={answer ? { content: answer } : null}
+            showFollowUps={showFollowups}
+            followUps={knowledgeFollowUps.length > 0 ? knowledgeFollowUps : demoFollowUps}
+            showVideos={showVideos}
+            videos={demoVideos}
+          />
+        </Stack>
+      </Container>
+    </AppTheme>
   );
 }
 

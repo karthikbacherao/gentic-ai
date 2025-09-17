@@ -1,22 +1,17 @@
 "use client";
 
 import * as React from 'react';
-import { Button, Skeleton, Stack } from '@mui/material';
+import { Box, Button, Card, CardContent, Grid, Skeleton, Stack, Typography } from '@mui/material';
+import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import AddIcon from '@mui/icons-material/Add';
 import { KnowledgeSourceTable, PageHeader, AddSourceDialog, type KnowledgeSource } from '@repo/ui/dashboard';
 import { useAuth } from '@/contexts/AuthContext';
+import { askbKnowledgeSources, askbDiscoveredUrls } from '@/lib/db/operations';
 
 async function listKnowledgeSources(authHeaders: Record<string, string> = {}): Promise<KnowledgeSource[]> {
-  const res = await fetch('/api/db/ops?table=askb-knowledge-sources&operation=list', { 
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders
-    }
-  });
-  const json = await res.json();
-  if (json?.success && Array.isArray(json.data)) {
-    return json.data.map((r: any) => ({
+  const json = await askbKnowledgeSources.list({}, authHeaders);
+  if (Array.isArray(json)) {
+    return json.map((r: any) => ({
       id: r.id,
       name: r.name,
       type: (r.type === 'File' ? 'File' : 'URL') as KnowledgeSource['type'],
@@ -28,27 +23,33 @@ async function listKnowledgeSources(authHeaders: Record<string, string> = {}): P
   return [];
 }
 
+type DiscoveredUrl = { id: string; url: string; status: 'discovered' | 'processing' | 'ready' | 'error'; isEnabled: boolean; lastSeen?: string };
+
+async function listDiscovered(authHeaders: Record<string, string> = {}): Promise<DiscoveredUrl[]> {
+  const rows = await askbDiscoveredUrls.list({ orderBy: { lastSeen: 'desc' }, take: 200 }, authHeaders);
+  if (Array.isArray(rows)) {
+    return rows.map((r: any) => ({ id: r.id, url: r.url, status: r.status, isEnabled: Boolean(r.isEnabled), lastSeen: r.lastSeen || r.updatedAt }));
+  }
+  return [];
+}
+
 export default function KnowledgePage() {
   const { getAuthHeaders } = useAuth();
-  const [rows, setRows] = React.useState<KnowledgeSource[]>([]);
+  const [primary, setPrimary] = React.useState<KnowledgeSource[]>([]);
+  const [discovered, setDiscovered] = React.useState<DiscoveredUrl[]>([]);
   const [open, setOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
 
   const refresh = React.useCallback(async () => {
     setLoading(true);
     try {
-      const authHeaders = getAuthHeaders();
-      // Only make API calls if we have auth headers
-      if (Object.keys(authHeaders).length === 0) {
-        setLoading(false);
-        return;
-      }
-      
-      const data = await listKnowledgeSources(authHeaders);
-      setRows(data);
-    } catch (error) {
-      console.error('Error refreshing knowledge sources:', error);
-      setRows([]);
+      const headers = getAuthHeaders();
+      const [p, d] = await Promise.all([
+        listKnowledgeSources(headers),
+        listDiscovered(headers),
+      ]);
+      setPrimary(p);
+      setDiscovered(d);
     } finally {
       setLoading(false);
     }
@@ -58,61 +59,120 @@ export default function KnowledgePage() {
     refresh();
   }, [refresh]);
 
+  const stats = React.useMemo(() => {
+    const totalPrimary = primary.length;
+    const readyPrimary = primary.filter((s) => s.status === 'Ready').length;
+    const totalDiscovered = discovered.length;
+    const enabledDiscovered = discovered.filter((d) => d.isEnabled).length;
+    return { totalPrimary, readyPrimary, totalDiscovered, enabledDiscovered };
+  }, [primary, discovered]);
+
+  const discoveredColumns: GridColDef[] = [
+    { field: 'url', headerName: 'URL', flex: 1, renderCell: (p: GridRenderCellParams<string>) => (
+      <Typography variant="body2" noWrap sx={{ maxWidth: '100%' }}>{p.value}</Typography>
+    )},
+    { field: 'status', headerName: 'Status', width: 140 },
+    { field: 'isEnabled', headerName: 'Enabled', width: 120, renderCell: (p: GridRenderCellParams<boolean>) => (
+      <Typography variant="body2">{p.value ? 'Yes' : 'No'}</Typography>
+    )},
+    { field: 'actions', headerName: 'Actions', width: 120, sortable: false, filterable: false, renderCell: (p) => (
+      <Button size="small" variant={p.row.isEnabled ? 'outlined' : 'contained'} color={p.row.isEnabled ? 'warning' : 'primary'} onClick={async () => {
+        const next = !p.row.isEnabled;
+        setDiscovered((prev) => prev.map((x) => (x.id === p.row.id ? { ...x, isEnabled: next } : x)));
+        await askbDiscoveredUrls.update(String(p.row.id), { isEnabled: next }, getAuthHeaders());
+      }}>
+        {p.row.isEnabled ? 'Disable' : 'Enable'}
+      </Button>
+    )},
+  ];
+
   return (
     <>
       <PageHeader
         title="Knowledge Sources"
         actionButton={<Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add Source</Button>}
       />
+
       {loading ? (
-        <Stack spacing={1}>
+        <Stack spacing={2}>
+          <Skeleton variant="rounded" height={80} />
           <Skeleton variant="rounded" height={36} />
           <Skeleton variant="rounded" height={420} />
         </Stack>
       ) : (
-        <KnowledgeSourceTable
-          sources={rows}
-          onToggleEnabled={async (id, next) => {
-            setRows((prev) => prev.map((r) => (r.id === id ? { ...r, isEnabled: next } : r)));
-            await fetch('/api/db/ops', {
-              method: 'POST',
-              headers: { 
-                'Content-Type': 'application/json',
-                ...getAuthHeaders()
-              },
-              body: JSON.stringify({
-                operation: 'update',
-                table: 'askb-knowledge-sources',
-                where: { id },
-                data: { isEnabled: next },
-              }),
-            });
-          }}
-        />
+        <Stack spacing={3}>
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6} md={3}>
+              <Card variant="outlined"><CardContent>
+                <Typography variant="overline" color="text.secondary">Primary Sources</Typography>
+                <Typography variant="h5">{stats.totalPrimary}</Typography>
+              </CardContent></Card>
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <Card variant="outlined"><CardContent>
+                <Typography variant="overline" color="text.secondary">Ready</Typography>
+                <Typography variant="h5">{stats.readyPrimary}</Typography>
+              </CardContent></Card>
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <Card variant="outlined"><CardContent>
+                <Typography variant="overline" color="text.secondary">Discovered URLs</Typography>
+                <Typography variant="h5">{stats.totalDiscovered}</Typography>
+              </CardContent></Card>
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <Card variant="outlined"><CardContent>
+                <Typography variant="overline" color="text.secondary">Enabled URLs</Typography>
+                <Typography variant="h5">{stats.enabledDiscovered}</Typography>
+              </CardContent></Card>
+            </Grid>
+          </Grid>
+
+          <Box>
+            <Typography variant="h6" sx={{ mb: 1 }}>Primary Knowledge Sources</Typography>
+            <Box sx={{ '& .MuiTableCell-root': { py: 0.75, verticalAlign: 'middle' }, '& .MuiTableRow-root': { height: 44 } }}>
+              <KnowledgeSourceTable
+                sources={primary}
+                onToggleEnabled={async (id, next) => {
+                  setPrimary((prev) => prev.map((r) => (r.id === id ? { ...r, isEnabled: next } : r)));
+                  await askbKnowledgeSources.update(String(id), { isEnabled: next }, getAuthHeaders());
+                }}
+              />
+            </Box>
+          </Box>
+
+          <Box>
+            <Typography variant="h6" sx={{ mb: 1 }}>Discovered URLs</Typography>
+            <Box sx={{ width: '100%' }}>
+              <DataGrid
+                rows={discovered}
+                columns={discoveredColumns}
+                pageSizeOptions={[5, 10, 25]}
+                initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+                rowHeight={44}
+                columnHeaderHeight={44}
+                autoHeight
+                disableRowSelectionOnClick
+                sx={{ '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' } }}
+              />
+            </Box>
+          </Box>
+        </Stack>
       )}
+
       <AddSourceDialog
         open={open}
         onClose={() => setOpen(false)}
         onAdd={(payload) => {
-          // Persist to DB, then refresh
-          fetch('/api/db/ops', {
-            method: 'POST',
-            headers: { 
-              'Content-Type': 'application/json',
-              ...getAuthHeaders()
-            },
-            body: JSON.stringify({
-              operation: 'create',
-              table: 'askb-knowledge-sources',
-              data: {
-                name: payload.value,
-                type: payload.type,
-                status: 'Processing',
-                isEnabled: true,
-                source: payload.type === 'URL' ? { url: payload.value } : { filename: payload.value },
-              },
-            }),
-          }).then(() => refresh());
+          askbKnowledgeSources
+            .create({
+              name: payload.value,
+              type: payload.type,
+              status: 'Processing',
+              isEnabled: true,
+              source: payload.type === 'URL' ? { url: payload.value } : { filename: payload.value },
+            }, getAuthHeaders())
+            .then(() => refresh());
         }}
       />
     </>

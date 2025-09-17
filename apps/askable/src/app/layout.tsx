@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { AppTheme } from '@repo/themes/common';
+import { AuthProvider } from '../contexts/AuthContext';
 
 export const metadata: Metadata = {
   title: 'Askable',
@@ -15,7 +16,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <AppTheme>{children}</AppTheme>
+        <AppTheme>
+          <AuthProvider>
+            {children}
+          </AuthProvider>
+        </AppTheme>
       </body>
     </html>
   );

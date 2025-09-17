@@ -88,7 +88,7 @@ export function parseKnowledgeMarkdown(content: string): KnowledgeBase {
         // Start new episode
         currentEpisode = {
           title: line,
-          episodeNumber: episodes.length + 1,
+          episodeNumber: String(episodes.length + 1),
           keyInsights: [],
           timestamps: [],
           tags: [],

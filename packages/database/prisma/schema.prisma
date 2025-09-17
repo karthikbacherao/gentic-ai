@@ -775,3 +775,24 @@ model AskbUserRole {
   @@index([tenantId])
   @@index([role])
 }
+
+/// Discovered URLs from crawlers/sitemaps per tenant and user
+model AskbDiscoveredUrl {
+  id            String   @id @default(cuid())
+  tenantId      String
+  userId        String
+  url           String
+  sourceWebsiteId String? // optional reference to AskbWebsite.id
+  status        String   @default("discovered") // discovered | processing | ready | error
+  isEnabled     Boolean  @default(true)
+  firstSeen     DateTime @default(now())
+  lastSeen      DateTime @updatedAt
+  metadata      Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([tenantId, url])
+  @@index([tenantId])
+  @@index([userId])
+  @@index([status])
+}

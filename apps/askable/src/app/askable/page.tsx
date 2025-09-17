@@ -4,41 +4,21 @@ import * as React from 'react';
 import { Button, Stack, Box, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Skeleton } from '@mui/material';
 import { PageHeader, OnboardingStepCard } from '@repo/ui/dashboard';
 import { useAuth } from '@/contexts/AuthContext';
+import { askbWebsites, askbKnowledgeSources, askbAgents } from '@/lib/db/operations';
 
 async function getWebsiteCount(authHeaders: Record<string, string> = {}): Promise<number> {
-  const res = await fetch('/api/db/ops?table=askb-websites&operation=list&take=1', { 
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders
-    }
-  });
-  const json = await res.json();
-  return json?.metadata?.totalCount || 0;
+  const rows = await askbWebsites.list({ take: 1 }, authHeaders);
+  return Array.isArray(rows) ? rows.length : 0;
 }
 
 async function getKnowledgeSourceCount(authHeaders: Record<string, string> = {}): Promise<number> {
-  const res = await fetch('/api/db/ops?table=askb-knowledge-sources&operation=list&take=1', { 
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders
-    }
-  });
-  const json = await res.json();
-  return json?.metadata?.totalCount || 0;
+  const rows = await askbKnowledgeSources.list({ take: 1 }, authHeaders);
+  return Array.isArray(rows) ? rows.length : 0;
 }
 
 async function getAgentCount(authHeaders: Record<string, string> = {}): Promise<number> {
-  const res = await fetch('/api/db/ops?table=askb-agents&operation=list&take=1', { 
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders
-    }
-  });
-  const json = await res.json();
-  return json?.metadata?.totalCount || 0;
+  const rows = await askbAgents.list({ take: 1 }, authHeaders);
+  return Array.isArray(rows) ? rows.length : 0;
 }
 
 export default function AskableHomePage() {
@@ -54,23 +34,19 @@ export default function AskableHomePage() {
     setLoading(true);
     try {
       const authHeaders = getAuthHeaders();
-      // Only make API calls if we have auth headers
       if (Object.keys(authHeaders).length === 0) {
         setLoading(false);
         return;
       }
-      
       const [websiteCount, knowledgeCount, agentCount] = await Promise.all([
         getWebsiteCount(authHeaders),
         getKnowledgeSourceCount(authHeaders),
-        getAgentCount(authHeaders)
+        getAgentCount(authHeaders),
       ]);
       setHasWebsite(websiteCount > 0);
       setHasKnowledgeSources(knowledgeCount > 0);
       setHasAgent(agentCount > 0);
-    } catch (error) {
-      console.error('Error refreshing data:', error);
-      // Set defaults on error
+    } catch (_) {
       setHasWebsite(false);
       setHasKnowledgeSources(false);
       setHasAgent(false);
@@ -84,26 +60,26 @@ export default function AskableHomePage() {
   }, [refresh]);
 
   const steps = [
-    { 
-      step: '1', 
-      title: 'Add a Website', 
-      description: 'Enter the primary website URL you want the agent to learn from.', 
+    {
+      step: '1',
+      title: 'Add a Website',
+      description: 'Enter the primary website URL you want the agent to learn from.',
       disabled: false,
-      completed: hasWebsite
+      completed: hasWebsite,
     },
-    { 
-      step: '2', 
-      title: 'Connect Knowledge Sources', 
-      description: 'Upload additional files like FAQs, product manuals, or other URLs.', 
+    {
+      step: '2',
+      title: 'Connect Knowledge Sources',
+      description: 'Upload additional files like FAQs, product manuals, or other URLs.',
       disabled: !hasWebsite,
-      completed: hasKnowledgeSources
+      completed: hasKnowledgeSources,
     },
-    { 
-      step: '3', 
-      title: 'Create Your Agent', 
-      description: 'Choose a template and launch your agent on your website.', 
+    {
+      step: '3',
+      title: 'Create Your Agent',
+      description: 'Choose a template and launch your agent on your website.',
       disabled: !hasWebsite,
-      completed: hasAgent
+      completed: hasAgent,
     },
   ];
 
@@ -154,18 +130,10 @@ export default function AskableHomePage() {
         ))}
       </Stack>
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
+      <Dialog open={open} onClose={() => setOpen(false)}>
         <DialogTitle>Add Website</DialogTitle>
         <DialogContent>
-          <TextField
-            autoFocus
-            margin="dense"
-            label="Website URL"
-            placeholder="https://example.com"
-            fullWidth
-            value={websiteUrl}
-            onChange={(e) => setWebsiteUrl(e.target.value)}
-          />
+          <TextField fullWidth label="Website URL" value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setOpen(false)}>Cancel</Button>
@@ -173,18 +141,7 @@ export default function AskableHomePage() {
             variant="contained"
             onClick={async () => {
               if (!websiteUrl) return;
-              await fetch('/api/db/ops', {
-                method: 'POST',
-                headers: { 
-                  'Content-Type': 'application/json',
-                  ...getAuthHeaders()
-                },
-                body: JSON.stringify({
-                  operation: 'create',
-                  table: 'askb-websites',
-                  data: { url: websiteUrl, status: 'active' },
-                }),
-              });
+              await askbWebsites.create({ url: websiteUrl, status: 'active' }, getAuthHeaders());
               setWebsiteUrl('');
               setOpen(false);
               refresh();

@@ -210,7 +210,8 @@ async function validateOperation(operation: DatabaseOperation): Promise<{ valid:
     'askb-knowledge-sources',
     'askb-agents',
     'askb-settings',
-    'askb-user-roles'
+    'askb-user-roles',
+    'askb-discovered-urls'
   ];
 
   if (!allowedTables.includes(operation.table)) {
