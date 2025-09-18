@@ -42,21 +42,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     }
   }, [user, loading, router]);
 
-  if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
-  if (!user) {
-    return null; // Will redirect to login
-  }
+  const showContent = !loading && !!user;
 
   return (
     <DashboardLayout 
       menuItems={menuItems} 
+      debug={false}
       logoHref="/askable"
       userProfile={user ? {
         name: user.name || 'User',
@@ -64,9 +55,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         role: user.role,
         tenantId: user.tenantId
       } : undefined}
-      onLogout={logout}
+      onLogout={user ? logout : undefined}
     >
-      {children}
+      {showContent ? (
+        children
+      ) : (
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+          <CircularProgress />
+        </Box>
+      )}
     </DashboardLayout>
   );
 }

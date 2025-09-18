@@ -35,6 +35,10 @@ export type DashboardLayoutProps = {
   children: React.ReactNode;
   menuItems: MenuItemType[];
   logoHref?: string;
+  websites?: { id: string; url: string }[];
+  selectedWebsiteId?: string;
+  onSelectWebsite?: (id: string) => void;
+  onAddWebsite?: () => void;
   userProfile?: {
     name: string;
     email: string;
@@ -43,10 +47,11 @@ export type DashboardLayoutProps = {
     tenantId?: string;
   };
   onLogout?: () => void;
+  debug?: boolean; // if false, show minimal appbar
 };
 
 const StyledAppBar = styled(AppBar)(({ theme }) => ({
-  position: 'relative',
+  position: 'fixed',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -59,7 +64,7 @@ const StyledAppBar = styled(AppBar)(({ theme }) => ({
   zIndex: theme.zIndex.drawer + 1,
   flex: '0 0 auto',
   'html:has(&)': {
-    '--template-frame-height': '72px',
+    '--template-frame-height': '56px',
     '& [data-screenshot="toggle-mode"]': { display: 'none' },
     '& .MuiInputBase-root:has(> [data-screenshot="toggle-mode"])': { display: 'none' },
   },
@@ -141,7 +146,7 @@ function ThemeSelector({ value, onChange }: { value: string; onChange: (value: s
   );
 }
 
-export default function DashboardLayout({ children, menuItems, logoHref = '/', userProfile, onLogout }: DashboardLayoutProps) {
+export default function DashboardLayout({ children, menuItems, logoHref = '/', websites = [], selectedWebsiteId, onSelectWebsite, onAddWebsite, userProfile, onLogout, debug = true }: DashboardLayoutProps) {
   const [sizing, setSizing] = React.useState<'dense' | 'compact' | 'comfortable'>('compact');
   const [primaryColor, setPrimaryColor] = React.useState('#1976d2');
   const [secondaryColor, setSecondaryColor] = React.useState('#9c27b0');
@@ -160,63 +165,73 @@ export default function DashboardLayout({ children, menuItems, logoHref = '/', u
   return (
     <>
       <StyledAppBar className="Docs-templateFrame">
-        <Toolbar variant="dense" disableGutters sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', p: '8px 12px', gap: 1, minHeight: 'var(--template-frame-height)' }}>
+        <Toolbar variant="dense" disableGutters sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', p: '4px 8px', gap: 1, minHeight: 'var(--template-frame-height)' }}>
           <Box sx={{ width: { xs: 'auto', sm: 0 }, '& > *': { width: 'max-content' }, display: 'flex', alignItems: 'center' }}>
             <Box component="a" href={logoHref} sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', textDecoration: 'none', cursor: 'pointer' }}>
-              <Image src="/gentic-logo.png" alt="Gentic Logo" width={150} height={60} style={{ objectFit: 'contain' }} />
+              <Image src="/gentic-logo.png" alt="Gentic Logo" width={120} height={40} style={{ objectFit: 'contain' }} />
             </Box>
             <Box component="a" href={logoHref} sx={{ display: { xs: 'flex', sm: 'none' }, alignItems: 'center', textDecoration: 'none', cursor: 'pointer' }}>
-              <Image src="/gentic-logo.png" alt="Gentic Logo" width={150} height={50} style={{ objectFit: 'contain' }} />
+              <Image src="/gentic-logo.png" alt="Gentic Logo" width={120} height={36} style={{ objectFit: 'contain' }} />
             </Box>
           </Box>
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, width: { xs: 'auto', sm: 0 }, '& > *': { flexShrink: 0 } }}>
-            <Select size="small" value={sizing} onChange={(e) => setSizing(e.target.value as any)} sx={{ minWidth: 100 }} startAdornment={<InputAdornment position="start" sx={{ display: { sm: 'none' } }}><PaletteOutlined fontSize="small" color="primary" /></InputAdornment>}>
-              <MenuItem value="dense">Dense</MenuItem>
-              <MenuItem value="compact">Compact</MenuItem>
-              <MenuItem value="comfortable">Comfortable</MenuItem>
-            </Select>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ fontSize: 12 }}>Primary</span>
-                <input type="color" value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} style={{ width: 28, height: 28, border: 'none', background: 'none', padding: 0 }} aria-label="Primary color" />
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ fontSize: 12 }}>Secondary</span>
-                <input type="color" value={secondaryColor} onChange={(e) => setSecondaryColor(e.target.value)} style={{ width: 28, height: 28, border: 'none', background: 'none', padding: 0 }} aria-label="Secondary color" />
-              </label>
+          {debug ? (
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, width: { xs: 'auto', sm: 0 }, '& > *': { flexShrink: 0 } }}>
+              <Select size="small" value={sizing} onChange={(e) => setSizing(e.target.value as any)} sx={{ minWidth: 96 }} startAdornment={<InputAdornment position="start" sx={{ display: { sm: 'none' } }}><PaletteOutlined fontSize="small" color="primary" /></InputAdornment>}>
+                <MenuItem value="dense">Dense</MenuItem>
+                <MenuItem value="compact">Compact</MenuItem>
+                <MenuItem value="comfortable">Comfortable</MenuItem>
+              </Select>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ fontSize: 11 }}>Primary</span>
+                  <input type="color" value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} style={{ width: 24, height: 24, border: 'none', background: 'none', padding: 0 }} aria-label="Primary color" />
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ fontSize: 11 }}>Secondary</span>
+                  <input type="color" value={secondaryColor} onChange={(e) => setSecondaryColor(e.target.value)} style={{ width: 24, height: 24, border: 'none', background: 'none', padding: 0 }} aria-label="Secondary color" />
+                </label>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 110, maxWidth: 160 }}>
+                <span style={{ fontSize: 11, marginRight: 6 }}>Radius</span>
+                <Slider size="small" min={0} max={32} step={1} value={borderRadius} onChange={(_, v) => setBorderRadius(Number(v))} valueLabelDisplay="off" sx={{ width: 72, mx: 1 }} aria-label="Border radius" />
+                <span style={{ fontSize: 11, minWidth: 20, textAlign: 'right' }}>{borderRadius}px</span>
+              </Box>
+              <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+              <ThemeSelector value={selectedTheme} onChange={(v: string) => setSelectedTheme(v)} />
+              <ColorSchemeControls />
+              {userProfile && onLogout && (
+                <>
+                  <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+                  <Tooltip title="Logout">
+                    <IconButton onClick={onLogout} size="small" color="error">
+                      <LogoutRounded />
+                    </IconButton>
+                  </Tooltip>
+                </>
+              )}
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 120, maxWidth: 180 }}>
-              <span style={{ fontSize: 12, marginRight: 8 }}>Radius</span>
-              <Slider size="small" min={0} max={32} step={1} value={borderRadius} onChange={(_, v) => setBorderRadius(Number(v))} valueLabelDisplay="auto" sx={{ width: 80, mx: 1 }} aria-label="Border radius" />
-              <span style={{ fontSize: 12, minWidth: 24, textAlign: 'right' }}>{borderRadius}px</span>
-            </Box>
-            <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-            <ThemeSelector value={selectedTheme} onChange={(v: string) => setSelectedTheme(v)} />
-            <ColorSchemeControls />
-            {userProfile && onLogout && (
-              <>
-                <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
-                <Tooltip title="Logout">
-                  <IconButton onClick={onLogout} size="small" color="error">
-                    <LogoutRounded />
-                  </IconButton>
-                </Tooltip>
-              </>
-            )}
-          </Box>
+          ) : (
+            <Box />
+          )}
         </Toolbar>
       </StyledAppBar>
 
       <AppTheme themeId={selectedTheme} disableCustomTheme={false} customVars={customVars}>
         <CssBaseline enableColorScheme />
-        <Box sx={{ display: 'flex', height: '100vh' }}>
+        <Box sx={{ display: 'flex', height: '100vh', pt: 'var(--template-frame-height)' }}>
           <SideMenu 
             menuItems={menuItems} 
+            websites={websites}
+            showSelectSection={true}
+            showOfferSection={false}
+            selectedWebsiteId={selectedWebsiteId}
+            onSelectWebsite={onSelectWebsite}
+            onAddWebsite={onAddWebsite}
             userProfile={userProfile}
             onLogout={onLogout}
           />
           <Box component="main" sx={(theme) => ({ flexGrow: 1, backgroundColor: theme.vars ? `rgba(${theme.vars.palette.background.defaultChannel} / 1)` : alpha(theme.palette.background.default, 1), overflow: 'auto', height: '100vh', display: 'flex', flexDirection: 'column', minWidth: 0 })}>
-            <Stack spacing={2} sx={{ flex: 1, px: { xs: 2, sm: 3 }, pb: 5, mt: { xs: 8, md: 0 }, width: '100%', overflowY: 'auto', overflowX: 'hidden', minHeight: 0, boxSizing: 'border-box' }}>
+            <Stack spacing={2} sx={{ flex: 1, px: { xs: 2, sm: 3 }, pb: 4, mt: 0, pt: 5, width: '100%', overflowY: 'auto', overflowX: 'hidden', minHeight: 0, boxSizing: 'border-box' }}>
               {children}
             </Stack>
           </Box>

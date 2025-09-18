@@ -31,6 +31,15 @@ export interface SideMenuProps {
   menuItems?: MenuItem[];
   defaultMenuItems?: MenuItem[];
   showUserProfile?: boolean;
+  websites?: { id: string; url: string }[];
+  selectedWebsiteId?: string;
+  onSelectWebsite?: (id: string) => void;
+  onAddWebsite?: () => void;
+  // New optional sections
+  showSelectSection?: boolean; // default true
+  selectSectionContent?: React.ReactNode; // override SelectContent
+  showOfferSection?: boolean; // default true
+  offerSectionContent?: React.ReactNode; // override default CardAlert
   userProfile?: {
     name: string;
     email: string;
@@ -45,6 +54,14 @@ export default function SideMenu({
   menuItems, 
   defaultMenuItems, 
   showUserProfile = true,
+  websites = [],
+  selectedWebsiteId,
+  onSelectWebsite,
+  onAddWebsite,
+  showSelectSection = true,
+  selectSectionContent,
+  showOfferSection = true,
+  offerSectionContent,
   userProfile = {
     name: 'John Doe',
     email: 'john@doe.com',
@@ -62,16 +79,25 @@ export default function SideMenu({
         },
       }}
     >
-      <Box
-        sx={{
-          display: 'flex',
-          mt: 'calc(var(--template-frame-height, 0px) + 4px)',
-          p: 1.5,
-        }}
-      >
-        <SelectContent />
-      </Box>
-      <Divider />
+      {showSelectSection && (
+        <Box
+          sx={{
+            display: 'flex',
+            mt: 'calc(var(--template-frame-height, 0px) + 4px)',
+            p: 1.5,
+          }}
+        >
+          {selectSectionContent ?? (
+            <SelectContent 
+              websites={websites}
+              selectedWebsiteId={selectedWebsiteId}
+              onSelectWebsite={onSelectWebsite}
+              onAddWebsite={onAddWebsite}
+            />
+          )}
+        </Box>
+      )}
+      {showSelectSection && <Divider />}
       <Box
         sx={{
           overflow: 'auto',
@@ -81,7 +107,9 @@ export default function SideMenu({
         }}
       >
         <MenuContent menuItems={menuItems} defaultMenuItems={defaultMenuItems} />
-        <CardAlert />
+        {showOfferSection && (
+          offerSectionContent ?? <CardAlert />
+        )}
       </Box>
       {showUserProfile && (
         <Stack
