@@ -25,10 +25,12 @@ export async function POST(request: NextRequest) {
     const website = await db.askbWebsite.create({
       data: {
         url,
-        tenantId
+        tenantId,
+        userId: tenantId
       }
     })
 
+    console.log('trigginer website indexing')
     // Trigger the indexing job
     await tasks.trigger('index-website', {
       websiteId: website.id,
@@ -52,7 +54,7 @@ export async function POST(request: NextRequest) {
         { 
           success: false, 
           error: 'Validation error', 
-          details: error.errors 
+          details: error.issues 
         },
         { status: 400 }
       )

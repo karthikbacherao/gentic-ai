@@ -13,17 +13,17 @@ const rerankerConfigSchema = z.object({
   model: z.string().optional(),
   topK: z.number().min(1).max(1000).optional(),
   boostFactors: z.object({
-    recency: z.number().min(0).max(1).optional(),
-    popularity: z.number().min(0).max(1).optional(),
-    contentLength: z.number().min(0).max(1).optional(),
-    metadataRichness: z.number().min(0).max(1).optional()
-  }).optional(),
+    recency: z.number().min(0).max(1).default(0),
+    popularity: z.number().min(0).max(1).default(0),
+    contentLength: z.number().min(0).max(1).default(0),
+    metadataRichness: z.number().min(0).max(1).default(0)
+  }).partial().optional(),
   customWeights: z.object({
-    similarity: z.number().min(0).max(1).optional(),
-    keywordMatch: z.number().min(0).max(1).optional(),
-    titleMatch: z.number().min(0).max(1).optional(),
-    contentMatch: z.number().min(0).max(1).optional()
-  }).optional()
+    similarity: z.number().min(0).max(1).default(1),
+    keywordMatch: z.number().min(0).max(1).default(1),
+    titleMatch: z.number().min(0).max(1).default(1),
+    contentMatch: z.number().min(0).max(1).default(1)
+  }).partial().optional()
 })
 
 /**
@@ -78,7 +78,26 @@ export async function POST(req: NextRequest) {
     }
     
     const validatedConfig = rerankerConfigSchema.parse(config)
-    const updatedConfig = await updateRerankerConfig(tenantId, validatedConfig)
+    const normalizedConfig = {
+      ...validatedConfig,
+      boostFactors: validatedConfig.boostFactors
+        ? {
+            recency: validatedConfig.boostFactors.recency ?? 0,
+            popularity: validatedConfig.boostFactors.popularity ?? 0,
+            contentLength: validatedConfig.boostFactors.contentLength ?? 0,
+            metadataRichness: validatedConfig.boostFactors.metadataRichness ?? 0,
+          }
+        : undefined,
+      customWeights: validatedConfig.customWeights
+        ? {
+            similarity: validatedConfig.customWeights.similarity ?? 1,
+            keywordMatch: validatedConfig.customWeights.keywordMatch ?? 1,
+            titleMatch: validatedConfig.customWeights.titleMatch ?? 1,
+            contentMatch: validatedConfig.customWeights.contentMatch ?? 1,
+          }
+        : undefined,
+    }
+    const updatedConfig = await updateRerankerConfig(tenantId, normalizedConfig)
     
     return NextResponse.json({
       success: true,
@@ -92,7 +111,7 @@ export async function POST(req: NextRequest) {
         { 
           success: false, 
           error: 'Validation error', 
-          details: error.errors 
+          details: error.issues 
         },
         { status: 400 }
       )

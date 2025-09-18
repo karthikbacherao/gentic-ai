@@ -1,6 +1,6 @@
 import { task } from '@trigger.dev/sdk'
 import { db } from '@/lib/db'
-import { scrapeUrl } from '@/lib/services/scraper'
+// import { scrapeUrl } from '@/lib/services/scraper'
 import { createEmbeddingsBatch, isValidForEmbedding } from '@/lib/services/embeddings'
 import { upsertDocuments } from '@/lib/supabase'
 import { getIndexingConfig } from '@/lib/services/indexing-config'
@@ -24,8 +24,8 @@ export const processSingleUrl = task({
         data: { status: 'PROCESSING' }
       })
 
-      // Step 2: Scrape the URL content
-      const scrapeResult = await scrapeUrl(url)
+      // Step 2: Scrape the URL content via internal scraper API (full_markdown)
+      const scrapeResult = await fetchViaScraperApi(url)
 
       if (!scrapeResult.content || scrapeResult.content.trim().length === 0) {
         throw new Error('No content found in scraped URL')
@@ -105,7 +105,7 @@ export const processSingleUrl = task({
         },
         tenantId,
         urlId,
-        websiteId: urlRecord.websiteId,
+        websiteId: urlRecord.websiteId as unknown as string,
         provider: embeddings[index].provider
       }))
 
@@ -135,3 +135,29 @@ export const processSingleUrl = task({
     }
   },
 })
+
+async function fetchViaScraperApi(targetUrl: string): Promise<{ content: string; metadata: { title?: string; description?: string; url: string; scrapedAt: string } }> {
+  const base = process.env.KNOWLEDGE_SERVICE_BASE_URL || 'http://localhost:3001'
+  const endpoint = `${base}/api/scraper`
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: targetUrl, mode: 'full_markdown' }),
+  })
+  if (!res.ok) {
+    throw new Error(`Scraper API error: ${res.status}`)
+  }
+  const data = await res.json()
+  if (!data.success) {
+    throw new Error(`Scraper API failed: ${data.error || 'Unknown error'}`)
+  }
+  return {
+    content: data.content || '',
+    metadata: {
+      title: data.metadata?.title,
+      description: data.metadata?.description,
+      url: targetUrl,
+      scrapedAt: new Date().toISOString(),
+    },
+  }
+}

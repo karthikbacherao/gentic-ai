@@ -15,10 +15,10 @@ const bm25ConfigSchema = z.object({
   minTermFreq: z.number().min(1).optional(),
   maxTerms: z.number().min(1).max(1000).optional(),
   boostFields: z.object({
-    title: z.number().min(0).optional(),
-    content: z.number().min(0).optional(),
-    metadata: z.number().min(0).optional()
-  }).optional()
+    title: z.number().min(0).default(1),
+    content: z.number().min(0).default(1),
+    metadata: z.number().min(0).default(1)
+  }).partial().optional()
 })
 
 /**
@@ -73,7 +73,17 @@ export async function POST(req: NextRequest) {
     }
     
     const validatedConfig = bm25ConfigSchema.parse(config)
-    const updatedConfig = await updateBM25Config(tenantId, validatedConfig)
+    const normalizedConfig = {
+      ...validatedConfig,
+      boostFields: validatedConfig.boostFields
+        ? {
+            title: validatedConfig.boostFields.title ?? 1,
+            content: validatedConfig.boostFields.content ?? 1,
+            metadata: validatedConfig.boostFields.metadata ?? 1,
+          }
+        : undefined,
+    }
+    const updatedConfig = await updateBM25Config(tenantId, normalizedConfig)
     
     return NextResponse.json({
       success: true,
@@ -87,7 +97,7 @@ export async function POST(req: NextRequest) {
         { 
           success: false, 
           error: 'Validation error', 
-          details: error.errors 
+          details: error.issues 
         },
         { status: 400 }
       )

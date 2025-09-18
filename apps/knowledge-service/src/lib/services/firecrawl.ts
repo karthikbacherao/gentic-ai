@@ -20,56 +20,94 @@ export interface DiscoveredUrl {
 export async function discoverAndStoreUrls({
   url,
   websiteId,
-  tenantId
+  tenantId,
+  userId,
 }: {
   url: string
   websiteId: string
   tenantId: string
+  userId: string
 }): Promise<DiscoveredUrl[]> {
   try {
     // Use Firecrawl to discover URLs from the website
     const crawlResult = await firecrawl.crawl(url, {
+      // Firecrawl v2: supported body per docs – keep it strict to avoid 400s
+      limit: 100,
       scrapeOptions: {
-        includes: ['*'], // Include all pages
-        excludes: ['*.pdf', '*.jpg', '*.png', '*.gif', '*.svg'], // Exclude binary files
-        limit: 1000 // Limit to 1000 pages to avoid overwhelming the system
-      }
+        formats: ['links'],
+      },
     })
 
     if (!crawlResult || !crawlResult.data) {
       throw new Error('Failed to crawl website with Firecrawl')
     }
+    console.log(`found ${crawlResult.data.length} links`);
 
-    // Extract URLs from the crawl result
-    const discoveredUrls = crawlResult.data.map((page: any) => ({
-      url: page.metadata?.sourceURL || page.url,
-      tenantId,
-      websiteId,
-      status: 'DISCOVERED' as const
-    }))
+    // Build frequency map for discovered URLs (simple normalization)
+    const urlCounts = new Map<string, number>()
+    for (const page of crawlResult.data) {
+      const pageUrl: string = page?.metadata?.sourceURL || page?.url
+      if (!pageUrl) continue
+      const key = pageUrl
+      urlCounts.set(key, (urlCounts.get(key) || 0) + 1)
+    }
 
-    // Store URLs in database with skipDuplicates to avoid conflicts
-    const result = await db.askbDiscoveredUrl.createMany({
-      data: discoveredUrls,
-      skipDuplicates: true
-    })
+    const uniqueUrls = Array.from(urlCounts.keys())
 
-    // Fetch the created records to return them
-    const createdUrls = await db.askbDiscoveredUrl.findMany({
+    // Find which URLs already exist
+    const existing = await db.askbDiscoveredUrl.findMany({
       where: {
-        websiteId,
         tenantId,
-        url: {
-          in: discoveredUrls.map(u => u.url)
-        }
-      }
+        url: { in: uniqueUrls },
+      },
+      select: { id: true, url: true },
+    })
+    const existingSet = new Set(existing.map(e => e.url))
+
+    // Create new URLs with initial weight = count
+    const newUrlsData = uniqueUrls
+      .filter(u => !existingSet.has(u))
+      .map(u => ({
+        url: u,
+        tenantId,
+        userId,
+        websiteId,
+        status: 'DISCOVERED' as const,
+        weight: urlCounts.get(u) || 1,
+      }))
+
+    console.log(`added ${newUrlsData.length} unique urls`);
+
+    if (newUrlsData.length > 0) {
+      await db.askbDiscoveredUrl.createMany({ data: newUrlsData })
+    }
+
+    // Increment weight for existing URLs by their count
+    if (existing.length > 0) {
+      await db.$transaction(
+        existing.map(e =>
+          db.askbDiscoveredUrl.update({
+            where: { id: e.id },
+            data: { weight: { increment: urlCounts.get(e.url) || 1 } },
+          })
+        )
+      )
+    }
+
+    // Return all affected records
+    const affected = await db.askbDiscoveredUrl.findMany({
+      where: {
+        tenantId,
+        url: { in: uniqueUrls },
+      },
+      select: { id: true, url: true, tenantId: true, websiteId: true },
     })
 
-    return createdUrls.map((url: any) => ({
-      id: url.id,
-      url: url.url,
-      tenantId: url.tenantId,
-      websiteId: url.websiteId
+    return affected.map((u: any) => ({
+      id: u.id,
+      url: u.url,
+      tenantId: u.tenantId,
+      websiteId: u.websiteId,
     }))
   } catch (error) {
     console.error('Error discovering URLs with Firecrawl:', error)
@@ -104,7 +142,8 @@ export async function discoverNewUrls({
     return await discoverAndStoreUrls({
       url: website.url,
       websiteId,
-      tenantId
+      tenantId,
+      userId: website.userId,
     })
   } catch (error) {
     console.error('Error discovering new URLs:', error)

@@ -4,6 +4,7 @@
  */
 
 import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/db'
 import { createEmbedding } from '@/lib/services/embeddings'
 import { rerankResults, getRerankerConfig, RerankerConfig } from './reranker'
 import { searchWithBM25, getBM25Config, combineSearchResults, BM25Config } from './bm25-search'
@@ -194,7 +195,7 @@ export async function searchDocuments(config: SearchConfig): Promise<SearchRespo
         content: config.includeContent ? doc.content : doc.content.substring(0, 200) + '...',
         metadata: config.includeMetadata ? doc.metadata : undefined,
         score,
-        url: doc.AskbDiscoveredUrl?.url || '',
+        url: Array.isArray((doc as any).AskbDiscoveredUrl) ? (doc as any).AskbDiscoveredUrl[0]?.url ?? '' : (doc as any).AskbDiscoveredUrl?.url ?? '',
         websiteId: doc.websiteId,
         urlId: doc.urlId,
         provider: doc.provider,
@@ -453,24 +454,72 @@ export async function getSearchSuggestions(tenantId: string, query: string, limi
  */
 export async function getSearchAnalytics(tenantId: string, timeRange?: { start: Date; end: Date }) {
   try {
-    let query = supabase
-      .from('AskbDocument')
-      .select('id, "createdAt", provider, "websiteId", "urlId"')
-      .eq('tenantId', tenantId)
-    
+    // First attempt: Supabase (if configured with service role key)
+    try {
+      let query = supabase
+        .from('AskbDocument')
+        .select('id, "createdAt", provider, "websiteId", "urlId"')
+        .eq('tenantId', tenantId)
+
+      if (timeRange) {
+        query = query
+          .gte('createdAt', timeRange.start.toISOString())
+          .lte('createdAt', timeRange.end.toISOString())
+      }
+
+      const { data, error } = await query
+      if (error) throw error
+
+      if (!data) {
+        return {
+          totalDocuments: 0,
+          documentsByProvider: {},
+          documentsByWebsite: {},
+          recentActivity: []
+        }
+      }
+
+      // Calculate statistics from Supabase results
+      const totalDocuments = data.length
+      const documentsByProvider: Record<string, number> = {}
+      const documentsByWebsite: Record<string, number> = {}
+
+      for (const doc of data as any[]) {
+        documentsByProvider[doc.provider] = (documentsByProvider[doc.provider] || 0) + 1
+        documentsByWebsite[doc.websiteId] = (documentsByWebsite[doc.websiteId] || 0) + 1
+      }
+
+      const recentActivity = (data as any[])
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 10)
+        .map(doc => ({
+          id: doc.id,
+          websiteId: doc.websiteId,
+          urlId: doc.urlId,
+          provider: doc.provider,
+          createdAt: doc.createdAt
+        }))
+
+      return { totalDocuments, documentsByProvider, documentsByWebsite, recentActivity }
+    } catch (e) {
+      // Fall back to Prisma if Supabase denies access (e.g., wrong key/RLS)
+    }
+
+    // Fallback: Prisma
+    const prismaWhere: any = { tenantId }
     if (timeRange) {
-      query = query
-        .gte('createdAt', timeRange.start.toISOString())
-        .lte('createdAt', timeRange.end.toISOString())
+      prismaWhere.createdAt = {
+        gte: timeRange.start,
+        lte: timeRange.end,
+      }
     }
-    
-    const { data, error } = await query
-    
-    if (error) {
-      throw new Error(`Failed to get analytics: ${error.message}`)
-    }
-    
-    if (!data) {
+
+    const docs = await db.askbDocument.findMany({
+      where: prismaWhere,
+      select: { id: true, createdAt: true, provider: true, websiteId: true, urlId: true },
+    })
+
+    if (!docs || docs.length === 0) {
       return {
         totalDocuments: 0,
         documentsByProvider: {},
@@ -478,27 +527,26 @@ export async function getSearchAnalytics(tenantId: string, timeRange?: { start: 
         recentActivity: []
       }
     }
-    
-    // Calculate statistics
-    const totalDocuments = data.length
+
+    // Calculate statistics from Prisma results
+    const totalDocuments = docs.length
     const documentsByProvider: Record<string, number> = {}
     const documentsByWebsite: Record<string, number> = {}
-    
-    for (const doc of data) {
-      documentsByProvider[doc.provider] = (documentsByProvider[doc.provider] || 0) + 1
+
+    for (const doc of docs) {
+      documentsByProvider[doc.provider ?? 'unknown'] = (documentsByProvider[doc.provider ?? 'unknown'] || 0) + 1
       documentsByWebsite[doc.websiteId] = (documentsByWebsite[doc.websiteId] || 0) + 1
     }
-    
-    // Get recent activity (last 10 documents)
-    const recentActivity = data
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+    const recentActivity = docs
+      .sort((a, b) => a.createdAt > b.createdAt ? -1 : 1)
       .slice(0, 10)
       .map(doc => ({
         id: doc.id,
         websiteId: doc.websiteId,
         urlId: doc.urlId,
-        provider: doc.provider,
-        createdAt: doc.createdAt
+        provider: doc.provider ?? 'unknown',
+        createdAt: doc.createdAt.toISOString()
       }))
     
     return {

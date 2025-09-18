@@ -44,14 +44,15 @@ export async function POST(req: NextRequest) {
     const validatedData = searchSchema.parse(body)
     
     // Convert date strings to Date objects if provided
+    const searchConfig: any = { ...validatedData }
     if (validatedData.dateRange) {
-      validatedData.dateRange = {
+      searchConfig.dateRange = {
         start: new Date(validatedData.dateRange.start),
         end: new Date(validatedData.dateRange.end)
       }
     }
     
-    const results = await searchDocuments(validatedData)
+    const results = await searchDocuments(searchConfig)
     
     return NextResponse.json({
       success: true,
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
         { 
           success: false, 
           error: 'Validation error', 
-          details: error.errors 
+          details: error.issues 
         },
         { status: 400 }
       )

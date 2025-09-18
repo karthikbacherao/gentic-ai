@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { tasks } from '@trigger.dev/sdk'
 
@@ -6,12 +6,9 @@ import { tasks } from '@trigger.dev/sdk'
  * POST /api/urls/[urlId]/reindex
  * Re-indexes a single URL by triggering the process-single-url job
  */
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { urlId: string } }
-) {
+export async function POST(request: Request, context: { params: Promise<{ urlId: string }> }) {
   try {
-    const { urlId } = params
+    const { urlId } = await context.params
 
     // TODO: Add authentication/authorization here
     // Verify that the user owns this URL

@@ -279,7 +279,7 @@ export default function Home() {
                 </Box>
                 
                 <Grid container spacing={2} alignItems="center">
-                  <Grid item xs={12} sm={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <FormControl fullWidth>
                       <InputLabel>Current Provider</InputLabel>
                       <Select
@@ -297,7 +297,7 @@ export default function Home() {
                     </FormControl>
                   </Grid>
                   
-                  <Grid item xs={12} sm={6}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                       <Chip 
                         label={`Model: ${aiProviderStatus.config.model}`} 
@@ -400,7 +400,7 @@ export default function Home() {
           ) : (
             <Grid container spacing={3}>
               {websites.map((website) => (
-                <Grid item xs={12} key={website.id}>
+                <Grid size={{ xs: 12 }} key={website.id}>
                   <Card variant="outlined">
                     <CardContent>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -512,7 +512,7 @@ export default function Home() {
                 </Box>
                 
                 <Grid container spacing={2} alignItems="center">
-                  <Grid item xs={12} sm={6}>
+                <Grid size={{ xs: 12, sm: 6 }}>
                     <FormControl fullWidth>
                       <InputLabel>Current Provider</InputLabel>
                       <Select
@@ -530,7 +530,7 @@ export default function Home() {
                     </FormControl>
                   </Grid>
                   
-                  <Grid item xs={12} sm={6}>
+                <Grid size={{ xs: 12, sm: 6 }}>
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                       <Chip 
                         label={`Model: ${aiProviderStatus.config.model}`} 

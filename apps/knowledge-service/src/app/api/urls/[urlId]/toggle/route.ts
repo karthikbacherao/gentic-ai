@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 
@@ -11,12 +11,9 @@ const toggleUrlSchema = z.object({
  * PATCH /api/urls/[urlId]/toggle
  * Toggles the enabled/disabled status of a URL
  */
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: { urlId: string } }
-) {
+export async function PATCH(request: Request, context: any) {
   try {
-    const { urlId } = params
+    const { urlId } = context.params
     const body = await request.json()
     const { isEnabled } = toggleUrlSchema.parse(body)
 

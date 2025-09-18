@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { tasks } from '@trigger.dev/sdk'
 import { deleteDocumentsByWebsite } from '@/lib/supabase'
@@ -7,12 +7,9 @@ import { deleteDocumentsByWebsite } from '@/lib/supabase'
  * POST /api/websites/[websiteId]/reindex
  * Re-indexes an entire website by deleting existing documents and re-triggering indexing
  */
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { websiteId: string } }
-) {
+export async function POST(request: Request, context: { params: Promise<{ websiteId: string }> }) {
   try {
-    const { websiteId } = params
+    const { websiteId } = await context.params
 
     // TODO: Add authentication/authorization here
     // Verify that the user owns this website
@@ -48,17 +45,41 @@ export async function POST(
       }
     })
 
-    // Trigger the indexing job
-    await tasks.trigger('index-website', {
-      websiteId: website.id,
-      tenantId: website.tenantId,
-      url: website.url
+    // Bypass crawling: trigger processing for existing discovered URLs only
+    const urls = await db.askbDiscoveredUrl.findMany({
+      where: {
+        websiteId,
+        tenantId: website.tenantId,
+        isEnabled: true,
+      },
+      select: { id: true, url: true },
+      orderBy: { firstSeen: 'asc' },
     })
+
+    if (urls.length === 0) {
+      return NextResponse.json(
+        {
+          success: true,
+          message: 'No discovered URLs to reindex',
+        },
+        { status: 200 }
+      )
+    }
+
+    await Promise.all(
+      urls.map((u) =>
+        tasks.trigger('process-single-url', {
+          urlId: u.id,
+          url: u.url,
+          tenantId: website.tenantId,
+        })
+      )
+    )
 
     return NextResponse.json(
       { 
         success: true, 
-        message: 'Website reindexing job queued successfully' 
+        message: `Queued reindex for ${urls.length} discovered URLs`
       },
       { status: 202 }
     )
