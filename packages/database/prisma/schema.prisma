@@ -817,7 +817,7 @@ model AskbDiscoveredUrl {
 model AskbDocument {
   id          String   @id @default(cuid())
   content     String
-  embedding   Unsupported("vector(1536)")? // Vector column for embeddings (OpenAI: 1536, Google: 768)
+  embedding   Float[] // Vector column for embeddings (OpenAI: 1536, Google: 768)
   metadata    Json?    // Store additional metadata like chunk index, source URL, provider, etc.
   tenantId    String   // Tenant identifier
   urlId       String   // Reference to AskbDiscoveredUrl

@@ -75,7 +75,7 @@ export const processSingleUrl = task({
 
       // Step 6: Create embeddings for all chunks
       const embeddings = await createEmbeddingsBatch(chunks)
-
+      console.log(embeddings)
       if (embeddings.length !== chunks.length) {
         throw new Error('Mismatch between chunks and embeddings count')
       }

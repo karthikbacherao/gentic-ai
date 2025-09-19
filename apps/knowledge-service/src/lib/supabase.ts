@@ -24,6 +24,10 @@ export async function upsertDocuments(
   }>
 ) {
   // Try RPC first
+  console.log('📄 Upserting documents:', documents.length)
+  console.log('📄 Sample embedding length:', documents[0]?.embedding?.length)
+  console.log('📄 Sample embedding type:', typeof documents[0]?.embedding)
+  console.log('📄 Sample embedding first 5 values:', documents[0]?.embedding?.slice(0, 5))
   try {
     const { data, error } = await supabase.rpc('upsert_documents', {
       documents: documents.map(doc => ({
@@ -54,11 +58,13 @@ export async function upsertDocuments(
           provider: doc.provider,
         })))
       if (!insertError) return
-      // Fallback 2: Prisma insert (omit embedding if not supported/permission denied)
-      await db.askbDocument.createMany({
+      // Fallback 2: Prisma insert with native embedding support
+      console.log('📄 Using Prisma fallback for document insertion')
+      console.log('📄 Prisma embedding length:', documents[0]?.embedding?.length)
+      const result = await db.askbDocument.createMany({
         data: documents.map(doc => ({
           content: doc.content,
-          // embedding omitted in Prisma fallback
+          embedding: doc.embedding, // Now supported as Float[]
           metadata: doc.metadata,
           tenantId: doc.tenantId,
           urlId: doc.urlId,
@@ -66,6 +72,7 @@ export async function upsertDocuments(
           provider: doc.provider,
         }))
       })
+      console.log('📄 Prisma createMany result:', result)
       return
     }
     throw new Error(`Failed to upsert documents: ${message}`)

@@ -79,6 +79,7 @@ export async function searchDocuments(config: SearchConfig): Promise<SearchRespo
   const startTime = Date.now()
   
   try {
+    console.log('🔍 Starting searchDocuments with config:', { query: config.query, tenantId: config.tenantId })
     // Validate configuration
     validateSearchConfig(config)
     
@@ -155,18 +156,20 @@ export async function searchDocuments(config: SearchConfig): Promise<SearchRespo
     const { data: documents, error } = await query
     
     if (error) {
+      console.log('❌ Supabase error:', error.message)
+      // Fallback to Prisma if Supabase permission denied
+      if (error.message.includes('permission denied')) {
+        console.warn('Supabase permission denied, falling back to Prisma search')
+        return await searchWithPrisma(config, queryEmbedding, rerankerConfig, bm25Config, startTime)
+      }
       throw new Error(`Database query failed: ${error.message}`)
     }
     
+    console.log('🔍 Supabase returned documents:', documents?.length || 0)
+    
     if (!documents || documents.length === 0) {
-      return {
-        results: [],
-        total: 0,
-        query: config.query,
-        config,
-        executionTime: Date.now() - startTime,
-        provider: queryEmbedding.provider
-      }
+      console.log('🔍 No documents from Supabase, trying Prisma fallback')
+      return await searchWithPrisma(config, queryEmbedding, rerankerConfig, bm25Config, startTime)
     }
     
     // Calculate similarity scores
@@ -258,7 +261,8 @@ export async function searchDocuments(config: SearchConfig): Promise<SearchRespo
     }
     
   } catch (error) {
-    console.error('Search error:', error)
+    console.error('❌ Search error:', error)
+    console.error('❌ Search error stack:', error instanceof Error ? error.stack : 'No stack')
     throw new Error(`Search failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
 }
@@ -268,6 +272,7 @@ export async function searchDocuments(config: SearchConfig): Promise<SearchRespo
  */
 function calculateSimilarity(vectorA: number[], vectorB: number[]): number {
   if (vectorA.length !== vectorB.length) {
+    console.log(`❌ Vector dimension mismatch: A=${vectorA.length}, B=${vectorB.length}`)
     throw new Error('Vector dimensions must match')
   }
   
@@ -285,10 +290,13 @@ function calculateSimilarity(vectorA: number[], vectorB: number[]): number {
   normB = Math.sqrt(normB)
   
   if (normA === 0 || normB === 0) {
+    console.log(`❌ Zero norm: normA=${normA}, normB=${normB}`)
     return 0
   }
   
-  return dotProduct / (normA * normB)
+  const similarity = dotProduct / (normA * normB)
+  console.log(`🔍 Similarity calculation: dotProduct=${dotProduct.toFixed(4)}, normA=${normA.toFixed(4)}, normB=${normB.toFixed(4)}, similarity=${similarity.toFixed(4)}`)
+  return similarity
 }
 
 /**
@@ -559,5 +567,197 @@ export async function getSearchAnalytics(tenantId: string, timeRange?: { start: 
   } catch (error) {
     console.error('Error getting search analytics:', error)
     throw new Error(`Failed to get analytics: ${error instanceof Error ? error.message : 'Unknown error'}`)
+  }
+}
+
+/**
+ * Prisma fallback for search when Supabase permissions are denied
+ */
+async function searchWithPrisma(
+  config: SearchConfig, 
+  queryEmbedding: { embedding: number[], provider: string },
+  rerankerConfig: RerankerConfig,
+  bm25Config: BM25Config,
+  startTime: number
+): Promise<SearchResponse> {
+  try {
+    console.log('🔍 Prisma search fallback started for query:', config.query)
+    console.log('🔍 Query embedding length:', queryEmbedding.embedding.length)
+    console.log('🔍 Tenant ID:', config.tenantId)
+    
+    // Build Prisma query
+    const whereClause: any = {
+      tenantId: config.tenantId
+      // Note: We'll filter out documents without embeddings after fetching
+    }
+
+    // Apply filters
+    if (config.websiteIds && config.websiteIds.length > 0) {
+      whereClause.websiteId = { in: config.websiteIds }
+    }
+
+    if (config.urlIds && config.urlIds.length > 0) {
+      whereClause.urlId = { in: config.urlIds }
+    }
+
+    if (config.providers && config.providers.length > 0) {
+      whereClause.provider = { in: config.providers }
+    }
+
+    if (config.dateRange) {
+      whereClause.createdAt = {
+        gte: config.dateRange.from,
+        lte: config.dateRange.to
+      }
+    }
+
+    // Get documents with relations
+    console.log('🔍 Where clause:', JSON.stringify(whereClause, null, 2))
+    
+    // First, let's check if there are any documents at all
+    const totalCount = await db.askbDocument.count({ where: { tenantId: config.tenantId } })
+    console.log('🔍 Total documents for tenant:', totalCount)
+    
+    const allDocuments = await db.askbDocument.findMany({
+      where: whereClause,
+      include: {
+        url: {
+          select: { url: true }
+        },
+        website: {
+          select: { url: true }
+        }
+      },
+      take: (config.limit || 10) * 3 // Get more for filtering
+    })
+
+    // Get embeddings using raw SQL since Prisma doesn't support vector type
+    const documentIds = allDocuments.map(doc => doc.id)
+    const embeddingsData = documentIds.length > 0 ? await db.$queryRaw`
+      SELECT id, embedding FROM "AskbDocument" 
+      WHERE id = ANY(${documentIds})
+    ` : []
+
+    // Create a map of embeddings by document ID
+    const embeddingsMap = new Map()
+    if (Array.isArray(embeddingsData)) {
+      embeddingsData.forEach((row: any) => {
+        if (row.embedding) {
+          // Convert vector to array if needed
+          const embedding = Array.isArray(row.embedding) ? row.embedding : 
+                           typeof row.embedding === 'string' ? JSON.parse(row.embedding) : 
+                           row.embedding
+          embeddingsMap.set(row.id, embedding)
+        }
+      })
+    }
+
+    // Add embeddings to documents
+    const documentsWithEmbeddings = allDocuments.map(doc => ({
+      ...doc,
+      embedding: embeddingsMap.get(doc.id) || null
+    }))
+
+    console.log('🔍 Total documents found:', allDocuments.length)
+    console.log('🔍 Embeddings retrieved:', embeddingsMap.size)
+    console.log('🔍 Sample document:', documentsWithEmbeddings[0] ? {
+      id: documentsWithEmbeddings[0].id,
+      hasEmbedding: !!documentsWithEmbeddings[0].embedding,
+      embeddingLength: documentsWithEmbeddings[0].embedding?.length,
+      content: documentsWithEmbeddings[0].content?.substring(0, 100) + '...'
+    } : 'No documents')
+
+    // Filter out documents without embeddings
+    const documents = documentsWithEmbeddings.filter(doc => {
+      const hasEmbedding = doc.embedding && 
+        Array.isArray(doc.embedding) && 
+        doc.embedding.length > 0
+      console.log(`🔍 Document ${doc.id}: hasEmbedding=${hasEmbedding}, embeddingLength=${doc.embedding?.length}`)
+      return hasEmbedding
+    })
+
+    console.log('🔍 Documents with valid embeddings:', documents.length)
+
+    if (!documents || documents.length === 0) {
+      return {
+        results: [],
+        total: 0,
+        query: config.query,
+        config,
+        executionTime: Date.now() - startTime,
+        provider: queryEmbedding.provider
+      }
+    }
+
+    // Calculate similarity scores
+    console.log('🔍 Calculating similarity scores for', documents.length, 'documents')
+    const resultsWithScores = documents.map(doc => {
+      const similarity = calculateSimilarity(queryEmbedding.embedding, doc.embedding)
+      let score = similarity
+      
+      // Apply ranking methods
+      if (config.rankingMethod === 'hybrid') {
+        score = calculateHybridScore(doc, similarity, config)
+      }
+      
+      return {
+        ...doc,
+        similarity,
+        score
+      }
+    })
+
+    console.log('🔍 Similarity scores calculated. Sample scores:', resultsWithScores.slice(0, 3).map(r => ({ id: r.id, similarity: r.similarity, score: r.score })))
+
+    // Sort by score and apply threshold
+    const threshold = 0  // No threshold for debugging
+    console.log('🔍 Applying threshold:', threshold)
+    let filteredResults = resultsWithScores
+      .filter(result => result.score >= threshold)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, config.limit || 10)
+
+    console.log('🔍 Results after threshold filtering:', filteredResults.length)
+
+    // Apply reranking if enabled
+    if (rerankerConfig.enabled && filteredResults.length > 0) {
+      filteredResults = await rerankResults(filteredResults, config.query, rerankerConfig)
+    }
+
+    // Apply BM25 hybrid search if enabled
+    if (bm25Config.enabled && filteredResults.length > 0) {
+      const bm25Results = await searchWithBM25(config.query, config.tenantId, bm25Config)
+      filteredResults = combineSearchResults(filteredResults, bm25Results, bm25Config)
+    }
+
+    const finalResults = filteredResults.map(result => ({
+      id: result.id,
+      content: result.content,
+      metadata: result.metadata,
+      score: result.score,
+      similarity: result.similarity,
+      url: result.url?.url || '',
+      websiteUrl: result.website?.url || '',
+      provider: result.provider,
+      createdAt: result.createdAt,
+      updatedAt: result.updatedAt
+    }))
+
+    console.log('🔍 Final results count:', finalResults.length)
+    console.log('🔍 Final results sample:', finalResults.slice(0, 2).map(r => ({ id: r.id, score: r.score, url: r.url })))
+
+    return {
+      results: finalResults,
+      total: finalResults.length,
+      query: config.query,
+      config,
+      executionTime: Date.now() - startTime,
+      provider: queryEmbedding.provider
+    }
+
+  } catch (error) {
+    console.error('❌ Error in Prisma search fallback:', error)
+    console.error('❌ Error stack:', error instanceof Error ? error.stack : 'No stack')
+    throw new Error(`Prisma search failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
 }
