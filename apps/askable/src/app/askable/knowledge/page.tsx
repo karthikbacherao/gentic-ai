@@ -68,11 +68,11 @@ export default function KnowledgePage() {
   }, [primary, discovered]);
 
   const discoveredColumns: GridColDef[] = [
-    { field: 'url', headerName: 'URL', flex: 1, renderCell: (p: GridRenderCellParams<string>) => (
+    { field: 'url', headerName: 'URL', flex: 1, renderCell: (p: GridRenderCellParams) => (
       <Typography variant="body2" noWrap sx={{ maxWidth: '100%' }}>{p.value}</Typography>
     )},
     { field: 'status', headerName: 'Status', width: 140 },
-    { field: 'isEnabled', headerName: 'Enabled', width: 120, renderCell: (p: GridRenderCellParams<boolean>) => (
+    { field: 'isEnabled', headerName: 'Enabled', width: 120, renderCell: (p: GridRenderCellParams) => (
       <Typography variant="body2">{p.value ? 'Yes' : 'No'}</Typography>
     )},
     { field: 'actions', headerName: 'Actions', width: 120, sortable: false, filterable: false, renderCell: (p) => (
@@ -102,25 +102,25 @@ export default function KnowledgePage() {
       ) : (
         <Stack spacing={3}>
           <Grid container spacing={2}>
-            <Grid item xs={12} sm={6} md={3}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <Card variant="outlined"><CardContent>
                 <Typography variant="overline" color="text.secondary">Primary Sources</Typography>
                 <Typography variant="h5">{stats.totalPrimary}</Typography>
               </CardContent></Card>
             </Grid>
-            <Grid item xs={12} sm={6} md={3}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <Card variant="outlined"><CardContent>
                 <Typography variant="overline" color="text.secondary">Ready</Typography>
                 <Typography variant="h5">{stats.readyPrimary}</Typography>
               </CardContent></Card>
             </Grid>
-            <Grid item xs={12} sm={6} md={3}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <Card variant="outlined"><CardContent>
                 <Typography variant="overline" color="text.secondary">Discovered URLs</Typography>
                 <Typography variant="h5">{stats.totalDiscovered}</Typography>
               </CardContent></Card>
             </Grid>
-            <Grid item xs={12} sm={6} md={3}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <Card variant="outlined"><CardContent>
                 <Typography variant="overline" color="text.secondary">Enabled URLs</Typography>
                 <Typography variant="h5">{stats.enabledDiscovered}</Typography>

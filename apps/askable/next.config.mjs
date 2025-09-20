@@ -1,8 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  experimental: {
-    appDir: true
-  }
+  output: 'standalone',
+  transpilePackages: ['@repo/lib', '@repo/ui', '@repo/themes']
 };
 
 export default nextConfig;
