@@ -1,28 +1,24 @@
 # Use a base image with Node.js
 FROM node:18-alpine
 
-# Set the working directory to your application's folder within the monorepo
+# Set the working directory inside the container to your app's location
 WORKDIR /app/apps/knowledge-source
 
 # Copy the app-specific package files first to leverage Docker's build cache
+# These paths are relative to the Docker build context (root of your monorepo)
 COPY apps/knowledge-source/package.json ./
-#COPY apps/knowledge-source/package-lock.json ./
+COPY apps/knowledge-source/package-lock.json ./
 
-# Copy the entire app and its dependencies (including the prisma folder)
-# This assumes your project has the following structure:
-# /
-# ├── apps/
-# │   └── knowledge-source/
-# │       ├── prisma/
-# │       └── package.json
-COPY apps/knowledge-source/. .
+# Copy the ENTIRE content of your 'knowledge-source' app into the current WORKDIR
+# This includes the 'prisma' directory, your source code, etc.
+# The source path is relative to the build context, destination is relative to WORKDIR (which is './')
+COPY apps/knowledge-source/ . .
 
-# Run npm install and the postinstall script
-# The `prisma generate` command will now find the schema
+# Run npm install (this will trigger the postinstall script with prisma generate)
 RUN npm install
 
-# Build your application
-RUN npm run build
+# Build your application (if applicable)
+# RUN npm run build
 
 # Expose the port your app runs on
 EXPOSE 3000
