@@ -6,7 +6,7 @@ WORKDIR /app/apps/knowledge-source
 
 # Copy the app-specific package files first to leverage Docker's build cache
 COPY apps/knowledge-source/package.json ./
-COPY apps/knowledge-source/package-lock.json ./
+#COPY apps/knowledge-source/package-lock.json ./
 
 # Copy the entire app and its dependencies (including the prisma folder)
 # This assumes your project has the following structure:
