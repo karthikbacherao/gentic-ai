@@ -67,7 +67,7 @@ export async function POST(request: Request, context: { params: Promise<{ websit
     }
 
     await Promise.all(
-      urls.map((u) =>
+      urls.map((u: { id: string; url: string }) =>
         tasks.trigger('process-single-url', {
           urlId: u.id,
           url: u.url,

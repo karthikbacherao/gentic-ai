@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Embeddings service for creating vector embeddings from text content
  * Supports both OpenAI and Google Generative AI

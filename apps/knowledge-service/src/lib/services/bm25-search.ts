@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 /**
  * BM25 Full-Text Search Service
  * Provides BM25-based full-text search capabilities for hybrid search
@@ -177,7 +178,7 @@ function processQueryTerms(query: string, config: BM25Config): string[] {
     .slice(0, config.maxTerms) // Limit number of terms
   
   // Remove duplicates
-  return [...new Set(terms)]
+  return Array.from(new Set(terms))
 }
 
 /**

@@ -135,7 +135,6 @@ export default function CreateAgentPage() {
           ) : (
             <Button
               variant="contained"
-              color="success"
               onClick={async () => {
                 try {
                   setCreating(true);
@@ -166,7 +165,7 @@ export default function CreateAgentPage() {
                 }
               }}
               disabled={creating}
-              color={created ? 'success' : 'success'}
+              color={created ? 'success' : 'primary'}
             >
               {creating ? 'Creating…' : created ? 'Done!' : 'Create'}
             </Button>

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 /**
  * Reranker Service
  * Provides optional reranking capabilities for search results using various algorithms

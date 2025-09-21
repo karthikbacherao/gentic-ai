@@ -21,10 +21,10 @@ export default defineConfig({
   dirs: ["./src/jobs"],
   
   // Next.js App Router endpoint config
-  next: {
-    appDir: "./src/app",
-    endpoint: "/api/trigger",
-  },
+  // next: {
+  //   appDir: "./src/app",
+  //   endpoint: "/api/trigger",
+  // },
 
   // Optional: include additional files or globs your jobs need
   // includeFiles: ["./src/lib/**/*"],

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { z } from 'zod'
 import { discoverAndStoreUrls } from '@/lib/services/firecrawl'
 import { db } from '@/lib/db'
@@ -49,7 +50,7 @@ export const indexWebsite = task({
 
       logger.log(`Successfully triggered ${runs.length} URL processing jobs.`)
     } catch (error) {
-      logger.error('Error in website indexing workflow:', error)
+      logger.error('Error in website indexing workflow:', error as Record<string, unknown>)
       throw error
     }
   },

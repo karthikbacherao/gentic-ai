@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment, prefer-rest-params */
 /*
  * from langchain github
  * The MIT License
@@ -44,7 +45,7 @@ import fetchAdapter from "../util/axios-fetch-adapter";
 import { formatDocumentsAsString } from "../util/document";
 
 export const parseInputs = (inputs: string): [string, string] => {
-  const [baseUrl, task, question] = inputs.split(",").map((input) => {
+  const [baseUrl, task] = inputs.split(",").map((input) => {
     let t = input.trim();
     t = t.startsWith('"') ? t.slice(1) : t;
     t = t.endsWith('"') ? t.slice(0, -1) : t;
@@ -53,7 +54,7 @@ export const parseInputs = (inputs: string): [string, string] => {
     return t.trim();
   });
 
-  return [baseUrl, task, question];
+  return [baseUrl, task];
 };
 
 export const getText = (
@@ -262,7 +263,7 @@ export class WebBrowser extends Tool {
   /** @ignore */
   async _call(inputs: string, runManager?: CallbackManagerForToolRun) {
 		console.log('browsing url');
-    const [baseUrl, task, question] = parseInputs(inputs);
+    const [baseUrl, task] = parseInputs(inputs);
     const doSummary = !task;
 
     let text;
@@ -279,7 +280,7 @@ export class WebBrowser extends Tool {
 
     const texts = await this.textSplitter.splitText(text);
 
-    let context;
+    let context: string | undefined;
 
 		console.log('performing task: ', task);
     // if we want a summary grab first 4
@@ -310,8 +311,8 @@ export class WebBrowser extends Tool {
       context = formatDocumentsAsString(results);
     }
 
-		const ctx = question ? context : text;
-		const performTask = doSummary ? "a summary" : `${task} ${question}`;
+		const ctx = context || text;
+		const performTask = doSummary ? "a summary" : `${task}`;
     const input = `Text:${ctx}\n\n Task:${performTask} from the above text, also provide up to 5 markdown links from within that would be of interest (always including URL and text). Links should be provided, if present, in markdown syntax as a list under the heading "Relevant Links:".`;
 
     const chain = RunnableSequence.from([this.model, new StringOutputParser()]);

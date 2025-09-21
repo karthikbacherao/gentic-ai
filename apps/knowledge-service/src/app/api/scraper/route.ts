@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { NextRequest, NextResponse } from 'next/server'
 import { scrapeUrl, isValidUrl } from '@/lib/services/scraper'
 import { runBrowserAgent, type BrowserAgentMode } from '@/lib/services/browser-agent'

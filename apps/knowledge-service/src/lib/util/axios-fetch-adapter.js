@@ -1,10 +1,4 @@
-/* eslint-disable no-plusplus */
-/* eslint-disable prefer-template */
-/* eslint-disable prefer-arrow-callback */
-/* eslint-disable no-var */
-/* eslint-disable vars-on-top */
-/* eslint-disable no-param-reassign */
-/* eslint-disable import/no-extraneous-dependencies */
+/* eslint-disable no-plusplus, prefer-template, prefer-arrow-callback, no-var, vars-on-top, no-param-reassign, import/no-extraneous-dependencies */
 
 /*
  * from langchain github
@@ -218,11 +212,8 @@ function isFormData(val) {
 function isStandardBrowserEnv() {
   if (
     typeof navigator !== "undefined" &&
-    // eslint-disable-next-line no-undef
     (navigator.product === "ReactNative" ||
-      // eslint-disable-next-line no-undef
       navigator.product === "NativeScript" ||
-      // eslint-disable-next-line no-undef
       navigator.product === "NS")
   ) {
     return false;
@@ -243,7 +234,7 @@ export default async function fetchAdapter(config) {
     if (data instanceof Error) {
       reject(data);
     } else {
-      // eslint-disable-next-line no-unused-expressions
+      // eslint-disable-next-line @typescript-eslint/no-unused-expressions
       Object.prototype.toString.call(config.settle) === "[object Function]"
         ? config.settle(resolve, reject, data)
         : settle(resolve, reject, data);

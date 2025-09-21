@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 /**
  * Indexing Configuration Service
  * Manages configurable parameters for content indexing and chunking

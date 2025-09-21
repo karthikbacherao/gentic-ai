@@ -1,7 +1,7 @@
 /* eslint-disable */
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   Box,
   Card,
@@ -149,15 +149,7 @@ export default function SearchInterface({ tenantId }: { tenantId: string }) {
   const [activeTab, setActiveTab] = useState(0)
   const [searchStats, setSearchStats] = useState<any>(null)
 
-  // Load initial configuration
-  useEffect(() => {
-    loadIndexingConfig()
-    loadRerankerConfig()
-    loadBM25Config()
-    loadSearchStats()
-  }, [tenantId])
-
-  const loadIndexingConfig = async () => {
+  const loadIndexingConfig = useCallback(async () => {
     try {
       const response = await fetch(`/api/config/indexing?tenantId=${tenantId}`)
       const data = await response.json()
@@ -167,9 +159,9 @@ export default function SearchInterface({ tenantId }: { tenantId: string }) {
     } catch (err) {
       console.error('Failed to load indexing config:', err)
     }
-  }
+  }, [tenantId])
 
-  const loadRerankerConfig = async () => {
+  const loadRerankerConfig = useCallback(async () => {
     try {
       const response = await fetch(`/api/config/reranker?tenantId=${tenantId}`)
       const data = await response.json()
@@ -179,9 +171,9 @@ export default function SearchInterface({ tenantId }: { tenantId: string }) {
     } catch (err) {
       console.error('Failed to load reranker config:', err)
     }
-  }
+  }, [tenantId])
 
-  const loadBM25Config = async () => {
+  const loadBM25Config = useCallback(async () => {
     try {
       const response = await fetch(`/api/config/bm25?tenantId=${tenantId}`)
       const data = await response.json()
@@ -191,9 +183,9 @@ export default function SearchInterface({ tenantId }: { tenantId: string }) {
     } catch (err) {
       console.error('Failed to load BM25 config:', err)
     }
-  }
+  }, [tenantId])
 
-  const loadSearchStats = async () => {
+  const loadSearchStats = useCallback(async () => {
     try {
       const response = await fetch(`/api/search?tenantId=${tenantId}&action=analytics`)
       const data = await response.json()
@@ -203,7 +195,15 @@ export default function SearchInterface({ tenantId }: { tenantId: string }) {
     } catch (err) {
       console.error('Failed to load search stats:', err)
     }
-  }
+  }, [tenantId])
+
+  // Load initial configuration
+  useEffect(() => {
+    loadIndexingConfig()
+    loadRerankerConfig()
+    loadBM25Config()
+    loadSearchStats()
+  }, [tenantId, loadIndexingConfig, loadRerankerConfig, loadBM25Config, loadSearchStats])
 
   const performSearch = async () => {
     if (!searchQuery.trim()) return

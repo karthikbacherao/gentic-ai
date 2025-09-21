@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Helper function to get auth headers for API calls
-  const getAuthHeaders = () => {
+  const getAuthHeaders = (): Record<string, string> => {
     const authData = localStorage.getItem('auth');
     if (!authData) return {};
     

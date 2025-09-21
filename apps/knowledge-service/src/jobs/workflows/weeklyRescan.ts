@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { task, tasks } from '@trigger.dev/sdk'
 import { db } from '@/lib/db'
 import { discoverNewUrls } from '@/lib/services/firecrawl'

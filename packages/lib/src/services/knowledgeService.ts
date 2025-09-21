@@ -128,7 +128,7 @@ Tags: ${episode.tags?.join(', ') || 'N/A'}
     followUps.push('Tell me more about personal development strategies');
     followUps.push('What are the key insights from successful entrepreneurs?');
     
-    return [...new Set(followUps)].slice(0, 3); // Remove duplicates and limit to 3
+    return Array.from(new Set(followUps)).slice(0, 3); // Remove duplicates and limit to 3
   }
 }
 

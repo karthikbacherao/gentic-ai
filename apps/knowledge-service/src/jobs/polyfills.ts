@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // Polyfill AbortSignal.any for environments that don't support it
 // See: https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any
 // Trigger.dev worker may rely on this API.

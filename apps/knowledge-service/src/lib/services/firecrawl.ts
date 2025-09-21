@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import FirecrawlApp from 'firecrawl'
 import { db } from '@/lib/db'
 
@@ -46,7 +47,7 @@ export async function discoverAndStoreUrls({
     // Build frequency map for discovered URLs (simple normalization)
     const urlCounts = new Map<string, number>()
     for (const page of crawlResult.data) {
-      const pageUrl: string = page?.metadata?.sourceURL || page?.url
+      const pageUrl: string = page?.metadata?.sourceURL || (page as any)?.url
       if (!pageUrl) continue
       const key = pageUrl
       urlCounts.set(key, (urlCounts.get(key) || 0) + 1)

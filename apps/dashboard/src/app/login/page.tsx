@@ -56,14 +56,12 @@ export default function LoginPage() {
         <Grid container spacing={4} sx={{ minHeight: '80vh' }}>
           {/* Left side - Welcome message and branding */}
           <Grid 
-            item 
-            xs={12} 
-            md={6} 
+            size={{ xs: 12, md: 6 }}
             sx={{ 
               display: 'flex', 
               flexDirection: 'column', 
-              justifyContent: 'center',
-              order: { xs: 2, md: 1 }
+              justifyContent: 'center', 
+              order: { xs: 2, md: 1 } 
             }}
           >
             <Box sx={{ textAlign: { xs: 'center', md: 'left' } }}>
@@ -164,9 +162,7 @@ export default function LoginPage() {
 
           {/* Right side - Login/Signup form */}
           <Grid 
-            item 
-            xs={12} 
-            md={6} 
+            size={{ xs: 12, md: 6 }}
             sx={{ 
               display: 'flex', 
               alignItems: 'center',

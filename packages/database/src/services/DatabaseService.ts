@@ -445,7 +445,7 @@ export class DatabaseService {
           where: { id: context.userId }
         });
         
-        if (user) {
+        if (user && user.email) {
           const userRoleByEmail = await this.prisma.askbUserRole.findFirst({
             where: {
               email: user.email,
