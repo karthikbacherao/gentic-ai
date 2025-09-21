@@ -1,1 +1,1 @@
-web: npm install --prefix ../..
+web: npm run build --workspace=knowledge-source && npm run start --workspace=knowledge-source
