@@ -1,22 +1,31 @@
-# Use a Node.js base image
+# Use a base image with Node.js
 FROM node:18-alpine
 
-# Set the working directory in the container
-WORKDIR /app
+# Set the working directory to your application's folder within the monorepo
+WORKDIR /app/apps/knowledge-source
 
-# Copy the entire monorepo to the container
-COPY . .
+# Copy the app-specific package files first to leverage Docker's build cache
+COPY apps/knowledge-source/package.json ./
+COPY apps/knowledge-source/package-lock.json ./
 
-# Install dependencies using the package manager of your choice (e.g., npm, yarn, pnpm)
-# This command installs all dependencies for the entire monorepo
+# Copy the entire app and its dependencies (including the prisma folder)
+# This assumes your project has the following structure:
+# /
+# ├── apps/
+# │   └── knowledge-source/
+# │       ├── prisma/
+# │       └── package.json
+COPY apps/knowledge-source/. .
+
+# Run npm install and the postinstall script
+# The `prisma generate` command will now find the schema
 RUN npm install
 
-# Build the specific app you want to deploy
-# The `turbo run build` command uses Turborepo's caching to only build what's necessary
-RUN npx turbo run build --filter=knowledge-source
+# Build your application
+RUN npm run build
 
-# Set the command to run the production server for the specific app
-# Cloud Run will use this command as the entrypoint
-#CMD npx turbo run start --filter=dashboard
-CMD npm start --workspace=apps/knowledge-source
+# Expose the port your app runs on
+EXPOSE 3000
 
+# Start the application
+CMD ["npm", "start"]
