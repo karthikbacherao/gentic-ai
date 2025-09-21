@@ -7,7 +7,6 @@ WORKDIR /app/apps/knowledge-source
 # Copy the app-specific package files first to leverage Docker's build cache
 # These paths are relative to the Docker build context (root of your monorepo)
 COPY apps/knowledge-source/package.json ./
-COPY apps/knowledge-source/package-lock.json ./
 
 # Copy the ENTIRE content of your 'knowledge-source' app into the current WORKDIR
 # This includes the 'prisma' directory, your source code, etc.
