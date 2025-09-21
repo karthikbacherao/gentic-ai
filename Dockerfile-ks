@@ -11,6 +11,8 @@ COPY apps/knowledge-source/package.json ./
 # This includes the 'prisma' directory, your source code, etc.
 COPY apps/knowledge-source/ ./.
 
+COPY apps/knowledge-source/prisma ./prisma
+
 # Run npm install (this will trigger the postinstall script with prisma generate)
 RUN npm install
 
