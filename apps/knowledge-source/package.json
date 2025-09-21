@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",
     "setup": "./scripts/setup.sh",
@@ -25,8 +26,6 @@
     "@mui/icons-material": "^7.3.2",
     "@mui/material": "^7.2.0",
     "@mui/material-nextjs": "^7.2.0",
-    "@repo/database": "*",
-    "@repo/themes": "*",
     "@supabase/supabase-js": "^2.57.4",
     "@trigger.dev/nextjs": "^3.3.12",
     "@trigger.dev/sdk": "^3.3.12",
