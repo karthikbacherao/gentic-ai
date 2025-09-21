@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postinstall": "npx prisma generate --schema=prisma/schema.prisma",
+    "postinstall": "npx prisma generate --schema=apps/knowledge-source/prisma/schema.prisma",
     "start": "next start",
     "lint": "eslint",
     "setup": "./scripts/setup.sh",
