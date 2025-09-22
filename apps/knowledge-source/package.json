@@ -5,7 +5,6 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postinstall": "npx prisma generate --schema=./prisma/schema.prisma",
     "start": "next start",
     "lint": "eslint",
     "setup": "./scripts/setup.sh",
@@ -37,7 +36,8 @@
     "react-dom": "^18.2.0",
     "zod": "^3.25.67",
     "@prisma/client": "^6.13.0",
-    "prisma": "^6.13.0"
+    "prisma": "^6.13.0",
+		"@repo/database": "*"
   },
 	"devDependencies": {
     "@types/node": "latest",
