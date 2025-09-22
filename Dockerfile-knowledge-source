@@ -1,6 +1,13 @@
 # Use a Node.js base image
 FROM node:18-alpine
 
+# Use ARG to accept a build argument for the DB URL
+ARG DATABASE_URL
+
+# Set the environment variable for the build stage
+ENV DATABASE_URL=${DATABASE_URL:-postgres://postgres.ghhdcwtankrxyyiqvcot:QJDr6b*B8nU!mcJ@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?pgbouncer=true&connection_limit=1}
+# The above line provides a default dummy URL if none is passed via --build-arg
+
 # Set the working directory in the container
 WORKDIR /app
 
