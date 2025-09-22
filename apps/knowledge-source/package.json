@@ -36,8 +36,7 @@
     "react-dom": "^18.2.0",
     "zod": "^3.25.67",
     "@prisma/client": "^6.13.0",
-    "prisma": "^6.13.0",
-		"@repo/database": "*"
+    "prisma": "^6.13.0"
   },
 	"devDependencies": {
     "@types/node": "latest",
