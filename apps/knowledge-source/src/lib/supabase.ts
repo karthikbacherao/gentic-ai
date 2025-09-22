@@ -2,8 +2,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { db } from '@/lib/db'
 
-const supabaseUrl = process.env.SUPABASE_URL!
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY!
+const supabaseUrl = process.env.SUPABASE_URL || "https://ghhdcwtankrxyyiqvcot.supabase.co";
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdoaGRjd3RhbmtyeHl5aXF2Y290Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MTkzMTM4NjcsImV4cCI6MjAzNDg4OTg2N30.f46FmolqsVd2WhcDaZ530XcZXYhDuh1DSZ4Y41MdjUA";
 
 export const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   auth: {
