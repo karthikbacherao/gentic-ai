@@ -9,9 +9,9 @@ ARG SUPABASE_SERVICE_KEY
 
 # Set the environment variable for the build stage
 ENV DATABASE_URL=${DATABASE_URL:-postgres://postgres.ghhdcwtankrxyyiqvcot:QJDr6b*B8nU!mcJ@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?pgbouncer=true&connection_limit=1}
-ENV SUPABASE_URL=${SUPABASE_URL:-https://ghhdcwtankrxyyiqvcot.supabase.co}
-ENV SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdoaGRjd3RhbmtyeHl5aXF2Y290Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MTkzMTM4NjcsImV4cCI6MjAzNDg4OTg2N30.f46FmolqsVd2WhcDaZ530XcZXYhDuh1DSZ4Y41MdjUA}
-ENV SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdoaGRjd3RhbmtyeHl5aXF2Y290Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MTkzMTM4NjcsImV4cCI6MjAzNDg4OTg2N30.f46FmolqsVd2WhcDaZ530XcZXYhDuh1DSZ4Y41MdjUA}
+ENV SUPABASE_URL=${SUPABASE_URL}
+ENV SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
+ENV SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
 
 # The above line provides a default dummy URL if none is passed via --build-arg
 
