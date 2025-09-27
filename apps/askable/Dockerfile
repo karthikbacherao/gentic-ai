@@ -1,23 +1,65 @@
-# Use Node.js 18 Alpine image
-FROM node:18-alpine
-
-# Set working directory
+# Step 1: Base image
+FROM node:20-alpine AS base
 WORKDIR /app
 
-# Copy the entire monorepo from the parent directory
+
+# Define build-time args
+ARG SUPABASE_URL
+ARG SUPABASE_ANON_KEY
+
+# Set them as environment variables for build and runtime
+ENV SUPABASE_URL=$SUPABASE_URL
+ENV SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
+
+# Install turbo globally
+RUN npm install -g turbo
+
+# Copy manifests needed for pruning
+COPY package.json turbo.json ./
+COPY apps/askable/package.json apps/askable/
+COPY packages/lib/package.json packages/lib/
+COPY packages/ui/package.json packages/ui/
+COPY packages/themes/package.json packages/themes/
+COPY packages/database/package.json packages/database/
+
+# Step 2: Prune monorepo for only askable and deps
+FROM base AS pruner
 COPY . .
+RUN turbo prune --scope=askable --docker
 
-# Install dependencies
-RUN npm install
+# Step 3: Install dependencies & build
+FROM node:20-alpine AS installer
+WORKDIR /app
 
-# Build the askable app
-RUN npx turbo run build --filter=askable
+# Copy pruned lockfile + manifests
+COPY --from=pruner /app/out/json/ ./
+COPY --from=pruner /app/out/package-lock.json ./package-lock.json
 
-# Set working directory to the askable app
-WORKDIR /app/apps/askable
+# Install dependencies (prod only)
+RUN npm ci --omit=dev
 
-# Expose port
-EXPOSE 3000
+# Copy full source to build
+COPY --from=pruner /app/out/full/ ./
+COPY packages/database/prisma ./packages/database/prisma
+RUN ls -la /app/packages/database/prisma
 
-# Start the application
-CMD ["npm", "start"]
+WORKDIR /app/packages/database
+# Generate prisma client
+RUN npx prisma generate 
+
+WORKDIR /app
+# Build Next.js app
+RUN npm run build --workspace=askable
+
+# Step 4: Runner
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=8080
+
+# Copy production deps + built app
+COPY --from=installer /app ./
+
+# Start Next.js
+CMD ["npm", "run", "start", "--workspace=askable"]
+

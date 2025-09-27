@@ -1,22 +1,69 @@
-# Use a Node.js base image
-FROM node:18-alpine
-
-# Set the working directory in the container
+# Step 1: Base image
+FROM node:20-alpine AS base
 WORKDIR /app
 
-# Copy the entire monorepo to the container
+## Build-time args
+#ARG _NEXT_PUBLIC_SUPABASE_URL
+#ARG _NEXT_PUBLIC_SUPABASE_ANON_KEY
+#
+## Set as env for build
+#ENV NEXT_PUBLIC_SUPABASE_URL=$_NEXT_PUBLIC_SUPABASE_URL
+#ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$_NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+# Install turbo globally
+RUN npm install -g turbo
+
+# Copy manifests needed for pruning
+COPY package.json turbo.json ./
+COPY apps/knowledge-source/package.json apps/knowledge-source/
+COPY packages/database/package.json packages/database/
+#COPY packages/lib/package.json packages/lib/
+#COPY packages/ui/package.json packages/ui/
+#COPY packages/themes/package.json packages/themes/
+
+# Step 2: Prune monorepo for only knowledge-source and deps
+FROM base AS pruner
 COPY . .
+RUN turbo prune --scope=knowledge-source --docker
 
-# Install dependencies using the package manager of your choice (e.g., npm, yarn, pnpm)
-# This command installs all dependencies for the entire monorepo
-RUN npm install
+# Step 3: Install dependencies & build
+FROM node:20-alpine AS installer
+WORKDIR /app
 
-# Build the specific app you want to deploy
-# The `turbo run build` command uses Turborepo's caching to only build what's necessary
-RUN npx turbo run build --filter=dashboard
+# Copy pruned lockfile + manifests
+COPY --from=pruner /app/out/json/ ./
+COPY --from=pruner /app/out/package-lock.json ./package-lock.json
 
-# Set the command to run the production server for the specific app
-# Cloud Run will use this command as the entrypoint
-#CMD npx turbo run start --filter=dashboard
-CMD npm start --workspace=apps/dashboard
+# Install dependencies (prod only)
+RUN npm ci --omit=dev
+
+# Copy full source to build
+COPY --from=pruner /app/out/full/ ./
+COPY packages/database/prisma ./packages/database/prisma
+RUN ls -la /app/packages/database/prisma
+
+RUN ls -la /app/apps/knowledge-source/
+COPY apps/knowledge-source/.env.production ./apps/knowledge-source/.env.production
+RUN ls -la apps/knowledge-source/
+#COPY /app/apps/knowledge-source/.env.production ./apps/askable/.env.production
+
+WORKDIR /app/packages/database
+# Generate prisma client
+RUN npx prisma generate 
+
+WORKDIR /app
+# Build Next.js app
+RUN npm run build --workspace=knowledge-source
+
+# Step 4: Runner
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=8080
+
+# Copy production deps + built app
+COPY --from=installer /app ./
+
+# Start Next.js
+CMD ["npm", "run", "start", "--workspace=knowledge-source"]
 

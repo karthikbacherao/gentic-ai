@@ -52,13 +52,13 @@ export interface IndexingStats {
  */
 export const DEFAULT_INDEXING_CONFIG: IndexingConfig = {
   // Chunking parameters
-  chunkSize: 1000,
-  chunkOverlap: 200,
+  chunkSize: 6000,
+  chunkOverlap: 600,
   separators: ['\n\n', '\n', ' ', ''],
   
   // Content filtering
   minChunkLength: 50,
-  maxChunkLength: 2000,
+  maxChunkLength: 7500,
   removeHtml: true,
   removeMarkdown: false,
   
@@ -70,7 +70,7 @@ export const DEFAULT_INDEXING_CONFIG: IndexingConfig = {
   
   // Quality filters
   minWordCount: 10,
-  maxWordCount: 500,
+  maxWordCount: 1500,
   removeEmptyChunks: true,
   removeDuplicateChunks: true,
   
@@ -94,10 +94,10 @@ export async function getIndexingConfig(tenantId: string): Promise<IndexingConfi
   return {
     ...DEFAULT_INDEXING_CONFIG,
     // Override with environment variables if set
-    chunkSize: parseInt(process.env.INDEXING_CHUNK_SIZE || '1000'),
-    chunkOverlap: parseInt(process.env.INDEXING_CHUNK_OVERLAP || '200'),
+    chunkSize: parseInt(process.env.INDEXING_CHUNK_SIZE || '6000'),
+    chunkOverlap: parseInt(process.env.INDEXING_CHUNK_OVERLAP || '600'),
     minChunkLength: parseInt(process.env.INDEXING_MIN_CHUNK_LENGTH || '50'),
-    maxChunkLength: parseInt(process.env.INDEXING_MAX_CHUNK_LENGTH || '2000'),
+    maxChunkLength: parseInt(process.env.INDEXING_MAX_CHUNK_LENGTH || '7500'),
     language: process.env.INDEXING_LANGUAGE || 'en'
   }
 }
@@ -214,7 +214,7 @@ export function calculateOptimalChunkSize(content: string, targetChunks: number 
   const optimalSize = Math.floor(contentLength / targetChunks)
   
   // Ensure it's within reasonable bounds
-  return Math.max(200, Math.min(optimalSize, 2000))
+  return Math.max(200, Math.min(optimalSize, 7500))
 }
 
 /**

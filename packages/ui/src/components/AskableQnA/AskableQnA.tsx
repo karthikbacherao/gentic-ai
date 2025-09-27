@@ -78,7 +78,7 @@ export function AskableQnA(props: AskableQnAProps) {
             '& table': { borderCollapse: 'collapse', width: '100%' },
             '& th, & td': { border: '1px solid', borderColor: 'divider', px: 1, py: 0.5 }
           }}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer.content}</ReactMarkdown>
+            {(ReactMarkdown as any)({ remarkPlugins: [remarkGfm], children: answer.content })}
           </Box>
         ) : (
           <Typography variant="body2" color="text.secondary">Your answer will appear here.</Typography>

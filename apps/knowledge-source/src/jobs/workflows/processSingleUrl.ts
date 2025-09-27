@@ -26,6 +26,8 @@ export const processSingleUrl = task({
 
       // Step 2: Scrape the URL content via internal scraper API (full_markdown)
       const scrapeResult = await fetchViaScraperApi(url)
+      const scrapeWordCount = scrapeResult.content.trim().split(/\s+/).length
+      console.log(`[process-single-url] Scrape stats | chars=${scrapeResult.content.length} words=${scrapeWordCount}`)
 
       if (!scrapeResult.content || scrapeResult.content.trim().length === 0) {
         throw new Error('No content found in scraped URL')
@@ -41,23 +43,65 @@ export const processSingleUrl = task({
         separators: indexingConfig.separators
       })
 
+      console.log('scrape result')
+      console.log(scrapeResult)
       const splitTexts = await textSplitter.splitText(scrapeResult.content)
 
+      console.log(indexingConfig)
+      // Raw chunk word count stats (before filtering)
+      if (splitTexts.length > 0) {
+        const wordCounts = splitTexts.map(c => c.trim().length ? c.trim().split(/\s+/).length : 0)
+        const wordsTotal = wordCounts.reduce((a,b)=>a+b,0)
+        const wordsMin = Math.min(...wordCounts)
+        const wordsMax = Math.max(...wordCounts)
+        const wordsAvg = Math.round(wordsTotal / splitTexts.length)
+        console.log(`[process-single-url] Raw chunks | count=${splitTexts.length} wordsTotal=${wordsTotal} min=${wordsMin} avg=${wordsAvg} max=${wordsMax}`)
+        console.log(`[process-single-url] Alignment (raw) | scrapeWords=${scrapeWordCount} rawChunkWords=${wordsTotal}`)
+      }
       // Step 5: Apply content filtering based on configuration
       let chunks = splitTexts.filter(chunk => {
         // Apply length filters
-        if (chunk.length < indexingConfig.minChunkLength) return false
-        if (chunk.length > indexingConfig.maxChunkLength) return false
+        console.log(`chunk length = ${chunk.length}`)
+        if (chunk.length < indexingConfig.minChunkLength) {
+          console.log(`Chunk too short: ${chunk.length} < ${indexingConfig.minChunkLength}`)
+          return false
+        }
+        if (chunk.length > indexingConfig.maxChunkLength) {
+          console.log(`Chunk too long: ${chunk.length} > ${indexingConfig.maxChunkLength}`) 
+          return false
+        }
         
         // Apply word count filters
         const wordCount = chunk.split(/\s+/).length
-        if (wordCount < indexingConfig.minWordCount) return false
-        if (wordCount > indexingConfig.maxWordCount) return false
+        if (wordCount < indexingConfig.minWordCount) {
+          console.log(`Too few words: ${wordCount} < ${indexingConfig.minWordCount}`)
+          return false
+        }
+        if (wordCount > indexingConfig.maxWordCount) {
+          console.log(`Too many words: ${wordCount} > ${indexingConfig.maxWordCount}`)
+          return false
+        }
         
         // Apply embedding validation
-        return isValidForEmbedding(chunk)
+        const isValid = isValidForEmbedding(chunk)
+        if (!isValid) {
+          console.log('Failed embedding validation')
+          return false
+        }
+        return true
       })
 
+      console.log(chunks)
+      // Final chunk word count stats (after filtering)
+      if (chunks.length > 0) {
+        const finalWordCounts = chunks.map(c => c.trim().length ? c.trim().split(/\s+/).length : 0)
+        const finalWordsTotal = finalWordCounts.reduce((a,b)=>a+b,0)
+        const finalWordsMin = Math.min(...finalWordCounts)
+        const finalWordsMax = Math.max(...finalWordCounts)
+        const finalWordsAvg = Math.round(finalWordsTotal / chunks.length)
+        console.log(`[process-single-url] Final chunks | count=${chunks.length} wordsTotal=${finalWordsTotal} min=${finalWordsMin} avg=${finalWordsAvg} max=${finalWordsMax}`)
+        console.log(`[process-single-url] Alignment (final) | scrapeWords=${scrapeWordCount} finalChunkWords=${finalWordsTotal}`)
+      }
       // Remove empty chunks if configured
       if (indexingConfig.removeEmptyChunks) {
         chunks = chunks.filter(chunk => chunk.trim().length > 0)
@@ -136,28 +180,112 @@ export const processSingleUrl = task({
   },
 })
 
-async function fetchViaScraperApi(targetUrl: string): Promise<{ content: string; metadata: { title?: string; description?: string; url: string; scrapedAt: string } }> {
-  const base = process.env.KNOWLEDGE_SERVICE_BASE_URL || 'http://localhost:3001'
-  const endpoint = `${base}/api/scraper`
-  const res = await fetch(endpoint, {
+function isContentValid(content: string | null | undefined): boolean {
+  if (!content) return false
+  const text = String(content).trim()
+  if (text.length < 200) return false
+  const lower = text.toLowerCase()
+  const errorIndicators = [
+    'access denied',
+    'forbidden',
+    'not authorized',
+    'error',
+    'captcha',
+    'cloudflare',
+    'bot detection',
+    'request blocked',
+    'temporarily unavailable'
+  ]
+  if (errorIndicators.some(k => lower.includes(k))) return false
+  return true
+}
+
+async function firecrawlDirectScrape(targetUrl: string): Promise<string> {
+  const base = (process.env.FIRECRAWL_BASE_URL || 'http://localhost:3002').replace(/\/$/, '')
+  // Allow self-signed certs for localhost https if explicitly enabled
+  if (base.startsWith('https://') && ((process.env.FIRECRAWL_INSECURE_SSL || '').toLowerCase() === 'true' || base.includes('localhost'))) {
+    // eslint-disable-next-line no-process-env
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
+  }
+  const start = await fetch(`${base}/v1/scrape`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: targetUrl, mode: 'full_markdown' }),
-  })
-  if (!res.ok) {
-    throw new Error(`Scraper API error: ${res.status}`)
-  }
-  const data = await res.json()
-  if (!data.success) {
-    throw new Error(`Scraper API failed: ${data.error || 'Unknown error'}`)
-  }
-  return {
-    content: data.content || '',
-    metadata: {
-      title: data.metadata?.title,
-      description: data.metadata?.description,
-      url: targetUrl,
-      scrapedAt: new Date().toISOString(),
+    headers: {
+      'Content-Type': 'application/json',
+      ...(process.env.FIRECRAWL_API_KEY ? { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}` } : {}),
     },
+    body: JSON.stringify({ url: targetUrl, formats: ['markdown'] }),
+  })
+  if (!start.ok) {
+    const t = await start.text()
+    throw new Error(`Firecrawl direct scrape start failed: ${start.status} ${t}`)
+  }
+  const startJson = await start.json()
+  if (Array.isArray(startJson?.data)) {
+    const first = startJson.data[0]
+    return (first?.markdown as string) || ''
+  }
+  const jobId: string | undefined = startJson?.id
+  if (!jobId) throw new Error('Firecrawl direct scrape returned no data and no job id')
+  const begin = Date.now()
+  const maxMs = 120_000
+  const intervalMs = 1500
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    if (Date.now() - begin > maxMs) throw new Error(`Firecrawl direct scrape timed out after ${maxMs}ms for ${jobId}`)
+    const r = await fetch(`${base}/v1/scrape/${jobId}`)
+    if (!r.ok) {
+      const tt = await r.text()
+      throw new Error(`Firecrawl direct scrape poll failed: ${r.status} ${tt}`)
+    }
+    const j = await r.json()
+    if (j?.status === 'completed' && Array.isArray(j?.data)) {
+      const first = j.data[0]
+      return (first?.markdown as string) || ''
+    }
+    if (j?.status === 'failed') throw new Error(`Firecrawl direct job failed for ${jobId}`)
+    await new Promise(res => setTimeout(res, intervalMs))
+  }
+}
+
+async function fetchViaScraperApi(targetUrl: string): Promise<{ content: string; metadata: { title?: string; description?: string; url: string; scrapedAt: string } }> {
+  const base = (process.env.KNOWLEDGE_SOURCE_BASE_URL || process.env.KNOWLEDGE_SERVICE_BASE_URL || 'http://localhost:3001').replace(/\/$/, '')
+  const endpoint = `${base}/api/scraper`
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: targetUrl, mode: 'full_markdown' }),
+    })
+    if (!res.ok) {
+      throw new Error(`Scraper API error: ${res.status}`)
+    }
+    const data = await res.json()
+    if (!data.success) {
+      throw new Error(`Scraper API failed: ${data.error || 'Unknown error'}`)
+    }
+    let content: string = data.content || ''
+    if (!isContentValid(content)) {
+      console.warn('[process-single-url] Scraper content invalid, using Firecrawl direct fallback')
+      content = await firecrawlDirectScrape(targetUrl)
+    }
+    return {
+      content,
+      metadata: {
+        title: data.metadata?.title,
+        description: data.metadata?.description,
+        url: targetUrl,
+        scrapedAt: new Date().toISOString(),
+      },
+    }
+  } catch (err) {
+    console.warn('[process-single-url] Scraper API failed, using Firecrawl direct fallback', err)
+    const content = await firecrawlDirectScrape(targetUrl)
+    return {
+      content,
+      metadata: {
+        url: targetUrl,
+        scrapedAt: new Date().toISOString(),
+      },
+    }
   }
 }

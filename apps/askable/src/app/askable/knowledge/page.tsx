@@ -39,6 +39,8 @@ export default function KnowledgePage() {
   const [discovered, setDiscovered] = React.useState<DiscoveredUrl[]>([]);
   const [open, setOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
+  const [addingSource, setAddingSource] = React.useState(false);
+  const [addSourceMessage, setAddSourceMessage] = React.useState<string | null>(null);
 
   const refresh = React.useCallback(async () => {
     setLoading(true);
@@ -162,17 +164,103 @@ export default function KnowledgePage() {
 
       <AddSourceDialog
         open={open}
-        onClose={() => setOpen(false)}
-        onAdd={(payload) => {
-          askbKnowledgeSources
-            .create({
+        loading={addingSource}
+        message={addSourceMessage}
+        onClose={() => {
+          setOpen(false);
+          setAddSourceMessage(null);
+        }}
+        onAdd={async (payload) => {
+          setAddingSource(true);
+          setAddSourceMessage(null);
+          
+          try {
+            // For URL sources, trigger indexing in knowledge source
+            if (payload.type === 'URL') {
+              setAddSourceMessage('Triggering website indexing...');
+              
+              const response = await fetch('/api/knowledge/v2/index', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...getAuthHeaders(),
+                },
+                body: JSON.stringify({ url: payload.value }),
+              });
+              
+              const data = await response.json();
+              
+              if (data.success) {
+                setAddSourceMessage('Website indexing job queued successfully!');
+                
+                // Also create the knowledge source record locally
+                await askbKnowledgeSources.create({
+                  name: payload.value,
+                  type: payload.type,
+                  status: 'Processing',
+                  isEnabled: true,
+                  source: { url: payload.value },
+                }, getAuthHeaders());
+                
+                // Refresh the data
+                await refresh();
+                
+                // Close dialog after a short delay
+                setTimeout(() => {
+                  setOpen(false);
+                  setAddSourceMessage(null);
+                }, 2000);
+              } else {
+                console.error('Failed to index URL:', data.error);
+                setAddSourceMessage(`Error: ${data.error}`);
+                
+                // Still create the local record but with error status
+                await askbKnowledgeSources.create({
+                  name: payload.value,
+                  type: payload.type,
+                  status: 'Error',
+                  isEnabled: true,
+                  source: { url: payload.value },
+                }, getAuthHeaders());
+                await refresh();
+              }
+            } else {
+              setAddSourceMessage('Adding file source...');
+              
+              // For file sources, just create the local record
+              await askbKnowledgeSources.create({
+                name: payload.value,
+                type: payload.type,
+                status: 'Processing',
+                isEnabled: true,
+                source: { filename: payload.value },
+              }, getAuthHeaders());
+              
+              setAddSourceMessage('File source added successfully!');
+              await refresh();
+              
+              // Close dialog after a short delay
+              setTimeout(() => {
+                setOpen(false);
+                setAddSourceMessage(null);
+              }, 1500);
+            }
+          } catch (error) {
+            console.error('Error adding knowledge source:', error);
+            setAddSourceMessage('Error adding knowledge source');
+            
+            // Create record with error status
+            await askbKnowledgeSources.create({
               name: payload.value,
               type: payload.type,
-              status: 'Processing',
+              status: 'Error',
               isEnabled: true,
               source: payload.type === 'URL' ? { url: payload.value } : { filename: payload.value },
-            }, getAuthHeaders())
-            .then(() => refresh());
+            }, getAuthHeaders());
+            await refresh();
+          } finally {
+            setAddingSource(false);
+          }
         }}
       />
     </>

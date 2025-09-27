@@ -14,7 +14,7 @@ const toggleUrlSchema = z.object({
  */
 export async function PATCH(request: Request, context: any) {
   try {
-    const { urlId } = context.params
+    const { urlId } = await context.params
     const body = await request.json()
     const { isEnabled } = toggleUrlSchema.parse(body)
 

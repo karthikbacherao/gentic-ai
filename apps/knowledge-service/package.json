@@ -28,8 +28,8 @@
     "@repo/database": "*",
     "@repo/themes": "*",
     "@supabase/supabase-js": "^2.57.4",
-    "@trigger.dev/nextjs": "^3.3.12",
-    "@trigger.dev/sdk": "^3.3.12",
+    "@trigger.dev/nextjs": "3.3.12",
+    "@trigger.dev/sdk": "3.3.17",
     "firecrawl": "^4.3.5",
     "langchain": "^0.3.34",
     "next": "15.4.2",
@@ -38,7 +38,7 @@
     "react-dom": "^18.2.0",
     "zod": "^3.25.67"
   },
-	"devDependencies": {
+  "devDependencies": {
     "@types/node": "latest",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",

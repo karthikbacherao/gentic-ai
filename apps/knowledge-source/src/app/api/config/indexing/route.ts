@@ -11,7 +11,7 @@ import {
 // Validation schema for indexing configuration
 const indexingConfigSchema = z.object({
   // Chunking parameters
-  chunkSize: z.number().min(100).max(5000).optional(),
+  chunkSize: z.number().min(100).max(7500).optional(),
   chunkOverlap: z.number().min(0).max(1000).optional(),
   separators: z.array(z.string()).optional(),
   

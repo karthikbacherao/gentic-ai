@@ -1,3 +1,10 @@
+import { NextResponse } from 'next/server';
+
+export async function POST() {
+  // We store Supabase session on the client only. Server just acknowledges.
+  return NextResponse.json({ success: true });
+}
+/*
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
@@ -28,3 +35,4 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+*/

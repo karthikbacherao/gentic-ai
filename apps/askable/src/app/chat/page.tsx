@@ -4,7 +4,7 @@ import { Container, Stack, Typography } from '@mui/material';
 import { AskableQnA } from '@repo/ui/components/AskableQnA';
 import { VoiceOrb } from '@repo/ui/components/VoiceOrb';
 import { useSpeech } from '@repo/lib/hooks/useSpeech';
-import { useGeminiLiveText } from '@repo/lib/hooks/useGeminiLive';
+import { useGeminiLiveTextV2 } from '@repo/lib/hooks/useGeminiLiveV2';
 import { useGeminiLiveVoice } from '@repo/lib/hooks/useGeminiLiveVoice';
 import { AppTheme } from '@repo/themes/common';
 import { useAuth } from '@/contexts/AuthContext';
@@ -30,7 +30,7 @@ function getSpacingForTheme(themeId: string): 'compact' | 'dense' | 'standard' {
 export default function ChatPage() {
   const [answer, setAnswer] = React.useState<string | null>(null);
   const { isSpeaking } = useSpeech();
-  const { status, responseText, error, knowledgeBase, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd, getKnowledgeBasedFollowUps } = useGeminiLiveText('gemini-2.0-flash-live-001');
+  const { status, responseText, error, knowledgeBase, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd, getKnowledgeBasedFollowUps } = useGeminiLiveTextV2('gemini-2.0-flash-live-001');
   const { isRecording, start: startVoiceRecording, stop: stopVoiceRecording, toggle: toggleVoiceRecording, status: voiceStatus, error: voiceError } = useGeminiLiveVoice({ 
     onChunk: (blob) => sendRealtimeMedia(blob) 
   });

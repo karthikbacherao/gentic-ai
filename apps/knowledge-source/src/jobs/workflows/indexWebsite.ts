@@ -13,7 +13,7 @@ export const indexWebsite = task({
     tenantId: string
     url: string
   }, { ctx }) => {
-    console.log(`Starting indexing for website: ${payload.url} ${ctx}`)
+    console.log(`Starting indexing for website: ${payload.url} ${payload.tenantId}`)
 
     try {
       // Step 1: Use Firecrawl to discover all URLs

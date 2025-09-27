@@ -21,16 +21,22 @@ export async function POST(request: NextRequest) {
     // TODO: Add authentication/authorization here
     // For now, we'll assume the tenantId is provided and valid
 
-    // Create the website record
-    const website = await db.askbWebsite.create({
-      data: {
-        url,
-        tenantId,
-        userId: tenantId
-      }
+    // Try to find existing website for this tenant/url
+    const existing = await db.askbWebsite.findFirst({
+      where: { tenantId, url }
     })
 
-    console.log('trigginer website indexing')
+    const website = existing
+      ? existing
+      : await db.askbWebsite.create({
+          data: {
+            url,
+            tenantId,
+            userId: tenantId
+          }
+        })
+
+    console.log('trigginer website indexing - ', website.tenantId)
     // Trigger the indexing job
     await tasks.trigger('index-website', {
       websiteId: website.id,
@@ -38,19 +44,28 @@ export async function POST(request: NextRequest) {
       url: website.url
     })
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       { 
         success: true, 
         websiteId: website.id,
-        message: 'Website indexing job queued successfully' 
+        message: existing
+          ? 'Website exists; indexing job queued successfully'
+          : 'Website created; indexing job queued successfully' 
       },
       { status: 202 }
     )
+    
+    // Add CORS headers
+    response.headers.set('Access-Control-Allow-Origin', '*')
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+    
+    return response
   } catch (error) {
     console.error('Error creating website:', error)
     
     if (error instanceof z.ZodError) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { 
           success: false, 
           error: 'Validation error', 
@@ -58,15 +73,43 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 }
       )
+      
+      // Add CORS headers
+      response.headers.set('Access-Control-Allow-Origin', '*')
+      response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+      
+      return response
     }
 
-    return NextResponse.json(
-      { 
-        success: false, 
-        error: 'Failed to create website' 
-      },
-      { status: 500 }
-    )
+    // Handle unique constraint errors gracefully
+    // If two parallel requests race, fall back to finding the existing record
+    try {
+      const body = await request.json()
+      const { url, tenantId } = createWebsiteSchema.parse(body)
+      const fallback = await db.askbWebsite.findFirst({ where: { tenantId, url } })
+      if (fallback) {
+        // Trigger indexing and return success
+        await tasks.trigger('index-website', {
+          websiteId: fallback.id,
+          tenantId: fallback.tenantId,
+          url: fallback.url
+        })
+        return NextResponse.json(
+          { success: true, websiteId: fallback.id, message: 'Website exists; indexing job queued successfully' },
+          { status: 202 }
+        )
+      }
+    } catch {}
+
+    const response = NextResponse.json({ success: false, error: 'Failed to create website' }, { status: 500 })
+    
+    // Add CORS headers
+    response.headers.set('Access-Control-Allow-Origin', '*')
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+    
+    return response
   }
 }
 
@@ -80,13 +123,20 @@ export async function GET(request: NextRequest) {
     const tenantId = searchParams.get('tenantId')
 
     if (!tenantId) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { 
           success: false, 
           error: 'Tenant ID is required' 
         },
         { status: 400 }
       )
+      
+      // Add CORS headers
+      response.headers.set('Access-Control-Allow-Origin', '*')
+      response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+      
+      return response
     }
 
     // TODO: Add authentication/authorization here
@@ -107,18 +157,32 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: 'desc' }
     })
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       websites
     })
+    
+    // Add CORS headers
+    response.headers.set('Access-Control-Allow-Origin', '*')
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+    
+    return response
   } catch (error) {
     console.error('Error fetching websites:', error)
-    return NextResponse.json(
+    const response = NextResponse.json(
       { 
         success: false, 
         error: 'Failed to fetch websites' 
       },
       { status: 500 }
     )
+    
+    // Add CORS headers
+    response.headers.set('Access-Control-Allow-Origin', '*')
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+    
+    return response
   }
 }

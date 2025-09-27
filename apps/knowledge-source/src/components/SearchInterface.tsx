@@ -581,37 +581,29 @@ export default function SearchInterface({ tenantId }: { tenantId: string }) {
                 <List>
                   {searchResults.map((result, index) => (
                     <ListItem key={result.id} divider>
-                      <ListItemText
-                        primary={
-                          <Box>
-                            <Typography variant="subtitle1" component="span">
-                              {result.metadata?.title || `Result ${index + 1}`}
-                            </Typography>
-                            <Chip
-                              label={`Score: ${result.score.toFixed(3)}`}
-                              size="small"
-                              color="primary"
-                              sx={{ ml: 1 }}
-                            />
-                            <Chip
-                              label={result.provider}
-                              size="small"
-                              color="secondary"
-                              sx={{ ml: 1 }}
-                            />
+                      <Box sx={{ flex: 1, pr: 8 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+                          <Box component="div" sx={{ fontWeight: 500, fontSize: '1rem', lineHeight: 1.5 }}>
+                            {result.metadata?.title || `Result ${index + 1}`}
                           </Box>
-                        }
-                        secondary={
-                          <Box>
-                            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                              {result.content}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              {result.url} • {new Date(result.createdAt).toLocaleDateString()}
-                            </Typography>
-                          </Box>
-                        }
-                      />
+                          <Chip
+                            label={`Score: ${result.score.toFixed(3)}`}
+                            size="small"
+                            color="primary"
+                          />
+                          <Chip
+                            label={result.provider}
+                            size="small"
+                            color="secondary"
+                          />
+                        </Box>
+                        <Box component="div" sx={{ fontSize: '0.875rem', color: 'text.secondary', mb: 1, lineHeight: 1.4 }}>
+                          {result.content}
+                        </Box>
+                        <Box component="div" sx={{ fontSize: '0.75rem', color: 'text.secondary', lineHeight: 1.3 }}>
+                          {result.url} • {new Date(result.createdAt).toLocaleDateString()}
+                        </Box>
+                      </Box>
                       <ListItemSecondaryAction>
                         <IconButton
                           onClick={() => copyToClipboard(result.content)}
@@ -728,14 +720,16 @@ export default function SearchInterface({ tenantId }: { tenantId: string }) {
                   value={indexingConfig.chunkSize}
                   onChange={(_, value) => updateIndexingConfig({ chunkSize: value as number })}
                   min={100}
-                  max={2000}
+                  max={7500}
                   step={50}
                   marks={[
                     { value: 100, label: '100' },
                     { value: 500, label: '500' },
                     { value: 1000, label: '1000' },
                     { value: 1500, label: '1500' },
-                    { value: 2000, label: '2000' }
+                    { value: 2000, label: '2000' },
+                    { value: 5000, label: '5000' },
+                    { value: 7500, label: '7500' },
                   ]}
                 />
               </Grid>
@@ -745,14 +739,16 @@ export default function SearchInterface({ tenantId }: { tenantId: string }) {
                   value={indexingConfig.chunkOverlap}
                   onChange={(_, value) => updateIndexingConfig({ chunkOverlap: value as number })}
                   min={0}
-                  max={500}
+                  max={1000}
                   step={25}
                   marks={[
                     { value: 0, label: '0' },
                     { value: 100, label: '100' },
                     { value: 200, label: '200' },
                     { value: 300, label: '300' },
-                    { value: 500, label: '500' }
+                    { value: 500, label: '500' },
+                    { value: 750, label: '750' },
+                    { value: 1000, label: '1000' }
                   ]}
                 />
               </Grid>
@@ -772,7 +768,7 @@ export default function SearchInterface({ tenantId }: { tenantId: string }) {
                   value={indexingConfig.maxChunkLength}
                   onChange={(_, value) => updateIndexingConfig({ maxChunkLength: value as number })}
                   min={500}
-                  max={5000}
+                  max={7500}
                   step={100}
                 />
               </Grid>

@@ -1,5 +1,18 @@
 import React from 'react';
-import { Box } from '@mui/material';
+import { Box, keyframes } from '@mui/material';
+
+// Define keyframes using MUI's keyframes utility
+const voWave = keyframes`
+  0% { transform: scale(1); opacity: 0.45; }
+  60% { opacity: 0.2; }
+  100% { transform: scale(1.8); opacity: 0; }
+`;
+
+const voPulse = keyframes`
+  0% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.25); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+`;
 
 export type VoiceOrbProps = {
   isActive?: boolean;
@@ -37,7 +50,7 @@ export function VoiceOrb({ isActive = false, size = 96, colorA = '#22c1c3', colo
           inset: 0,
           borderRadius: '50%',
           border: `2px solid rgba(14,165,233,0.35)`,
-          animation: isActive ? 'vo-wave 1.8s ease-out infinite' : 'none',
+          animation: isActive ? `${voWave} 1.8s ease-out infinite` : 'none',
         }}
       />
       <Box
@@ -46,7 +59,7 @@ export function VoiceOrb({ isActive = false, size = 96, colorA = '#22c1c3', colo
           inset: 0,
           borderRadius: '50%',
           border: `2px solid rgba(34,193,195,0.35)`,
-          animation: isActive ? 'vo-wave 2.4s ease-out 0.5s infinite' : 'none',
+          animation: isActive ? `${voWave} 2.4s ease-out 0.5s infinite` : 'none',
         }}
       />
 
@@ -62,22 +75,9 @@ export function VoiceOrb({ isActive = false, size = 96, colorA = '#22c1c3', colo
           borderRadius: '50%',
           background: 'rgba(255,255,255,0.75)',
           boxShadow: '0 0 12px rgba(255,255,255,0.6)',
-          animation: isActive ? 'vo-pulse 1000ms ease-in-out infinite' : 'none',
+          animation: isActive ? `${voPulse} 1000ms ease-in-out infinite` : 'none',
         }}
       />
-
-      <style jsx global>{`
-        @keyframes vo-wave {
-          0% { transform: scale(1); opacity: 0.45; }
-          60% { opacity: 0.2; }
-          100% { transform: scale(1.8); opacity: 0; }
-        }
-        @keyframes vo-pulse {
-          0% { transform: translate(-50%, -50%) scale(1); }
-          50% { transform: translate(-50%, -50%) scale(1.25); }
-          100% { transform: translate(-50%, -50%) scale(1); }
-        }
-      `}</style>
     </Box>
   );
 }

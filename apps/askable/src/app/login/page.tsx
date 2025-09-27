@@ -60,6 +60,7 @@ export default function LoginPage() {
           <Box sx={{ flex: 1, order: { xs: 2, md: 1 } }}>
             <Box sx={{ textAlign: { xs: 'center', md: 'left' } }}>
               <Box sx={{ mb: 4, display: 'flex', justifyContent: { xs: 'center', md: 'flex-start' } }}>
+								{/* @ts-ignore */}
                 <Image src="/gentic-logo.png" alt="Gentic Logo" width={120} height={40} priority />
               </Box>
 

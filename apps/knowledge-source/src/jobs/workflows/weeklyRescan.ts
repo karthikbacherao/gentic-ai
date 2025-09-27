@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { task, tasks } from '@trigger.dev/sdk/v3'
+import { task } from '@trigger.dev/sdk/v3'
+import { tasks } from '@trigger.dev/sdk/v3'
 import { db } from '@/lib/db'
 import { discoverNewUrls } from '@/lib/services/firecrawl'
 import { processSingleUrl } from './processSingleUrl'

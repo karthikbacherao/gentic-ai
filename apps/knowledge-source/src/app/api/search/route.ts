@@ -55,14 +55,21 @@ export async function POST(req: NextRequest) {
     
     const results = await searchDocuments(searchConfig)
     
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       ...results
     })
     
+    // Add CORS headers
+    response.headers.set('Access-Control-Allow-Origin', '*')
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+    
+    return response
+    
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { 
           success: false, 
           error: 'Validation error', 
@@ -70,16 +77,30 @@ export async function POST(req: NextRequest) {
         },
         { status: 400 }
       )
+      
+      // Add CORS headers
+      response.headers.set('Access-Control-Allow-Origin', '*')
+      response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+      
+      return response
     }
     
     console.error('Search error:', error)
-    return NextResponse.json(
+    const response = NextResponse.json(
       { 
         success: false, 
         error: error instanceof Error ? error.message : 'Search failed' 
       },
       { status: 500 }
     )
+    
+    // Add CORS headers
+    response.headers.set('Access-Control-Allow-Origin', '*')
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+    
+    return response
   }
 }
 
@@ -95,26 +116,47 @@ export async function GET(req: NextRequest) {
     const action = searchParams.get('action') || 'suggestions'
     
     if (!tenantId) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { success: false, error: 'Tenant ID is required' },
         { status: 400 }
       )
+      
+      // Add CORS headers
+      response.headers.set('Access-Control-Allow-Origin', '*')
+      response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+      
+      return response
     }
     
     switch (action) {
       case 'suggestions':
         if (!query) {
-          return NextResponse.json(
+          const response = NextResponse.json(
             { success: false, error: 'Query is required for suggestions' },
             { status: 400 }
           )
+          
+          // Add CORS headers
+          response.headers.set('Access-Control-Allow-Origin', '*')
+          response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+          response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+          
+          return response
         }
         
         const suggestions = await getSearchSuggestions(tenantId, query)
-        return NextResponse.json({
+        const suggestionsResponse = NextResponse.json({
           success: true,
           suggestions
         })
+        
+        // Add CORS headers
+        suggestionsResponse.headers.set('Access-Control-Allow-Origin', '*')
+        suggestionsResponse.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+        suggestionsResponse.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+        
+        return suggestionsResponse
       
       case 'analytics':
         const timeRange = searchParams.get('timeRange')
@@ -128,26 +170,47 @@ export async function GET(req: NextRequest) {
         }
         
         const analytics = await getSearchAnalytics(tenantId, analyticsTimeRange)
-        return NextResponse.json({
+        const analyticsResponse = NextResponse.json({
           success: true,
           analytics
         })
+        
+        // Add CORS headers
+        analyticsResponse.headers.set('Access-Control-Allow-Origin', '*')
+        analyticsResponse.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+        analyticsResponse.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+        
+        return analyticsResponse
       
       default:
-        return NextResponse.json(
+        const defaultResponse = NextResponse.json(
           { success: false, error: 'Invalid action' },
           { status: 400 }
         )
+        
+        // Add CORS headers
+        defaultResponse.headers.set('Access-Control-Allow-Origin', '*')
+        defaultResponse.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+        defaultResponse.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+        
+        return defaultResponse
     }
     
   } catch (error) {
     console.error('Search API error:', error)
-    return NextResponse.json(
+    const response = NextResponse.json(
       { 
         success: false, 
         error: error instanceof Error ? error.message : 'Request failed' 
       },
       { status: 500 }
     )
+    
+    // Add CORS headers
+    response.headers.set('Access-Control-Allow-Origin', '*')
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Tenant-ID')
+    
+    return response
   }
 }

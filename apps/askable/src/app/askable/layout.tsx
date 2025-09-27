@@ -46,6 +46,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <DashboardLayout 
+			/* @ts-ignore */
       menuItems={menuItems} 
       debug={false}
       logoHref="/askable"
@@ -57,6 +58,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       } : undefined}
       onLogout={user ? logout : undefined}
     >
+		{/* @ts-ignore */}
       {showContent ? (
         children
       ) : (

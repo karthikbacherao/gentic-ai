@@ -1,6 +1,10 @@
 {
   "name": "@repo/database",
   "version": "1.0.0",
+	"files": [
+    "src",
+    "prisma"
+  ],
   "exports": {
     ".": "./prisma/prisma.ts",
     "./service": "./src/services/DatabaseService.ts",
@@ -14,7 +18,7 @@
     "db:seed:wa": "node prisma/seed-data/seed-simple.js",
     "db:seed:wa:simple": "node seed-website-agent.js",
     "db:seed:ai-agent": "node seed-ai-agent-dashboard.js",
-    "build": "prisma db push && prisma generate",
+    "build": "prisma generate",
     "dev": "tsup prisma/*.ts --watch",
     "format": "prisma format",
     "generate": "prisma generate",

@@ -8,6 +8,69 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 
 export async function GET(request: NextRequest) {
   try {
+    const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return NextResponse.json({ error: 'Missing Bearer token' }, { status: 401 });
+    }
+
+    const token = authHeader.replace('Bearer ', '').trim();
+    if (!token) {
+      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    }
+
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data?.user) {
+      return NextResponse.json({ error: 'Invalid or expired session' }, { status: 401 });
+    }
+
+    const email = data.user.email as string | null;
+    if (!email) {
+      return NextResponse.json({ error: 'User email not found' }, { status: 401 });
+    }
+
+    // Find our application user
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Resolve most recent active role/tenant
+    const userRole = await prisma.askbUserRole.findFirst({
+      where: { email, isActive: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    // If none exists, default to per-user tenant with admin role
+    const tenantId = userRole?.tenantId ?? `askable-${user.id}`;
+    const role = userRole?.role ?? 'admin';
+
+    return NextResponse.json({
+      success: true,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        tenantId,
+        role,
+      },
+    });
+  } catch (err) {
+    console.error('Session error:', err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
+/*
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import prisma from '@repo/database';
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+export async function GET(request: NextRequest) {
+  try {
     const authHeader = request.headers.get('authorization');
     
     if (!authHeader?.startsWith('Bearer ')) {
@@ -80,3 +143,4 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+*/

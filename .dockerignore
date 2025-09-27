@@ -1,0 +1,37 @@
+# Node modules (local, will reinstall in Docker)
+node_modules
+**/node_modules
+
+# Turborepo build cache
+.turbo
+dist
+build
+.next
+.git
+
+# Log files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS/system files
+.DS_Store
+Thumbs.db
+
+# Environment files (optional, handle secrets separately)
+#.env
+#.env.local
+#.env.*.local
+
+# Dockerfile ignores itself for sanity (optional)
+Dockerfile
+
+# Optional: ignore IDE/editor files
+.vscode
+.idea
+*.swp
+
+# Optional: ignore test coverage outputs
+coverage
+

@@ -57,33 +57,60 @@ export const parseInputs = (inputs: string): [string, string] => {
   return [baseUrl, task];
 };
 
-export const getText = (
+// Build text by traversing nodes in-order to preserve inline structure
+// Cheerio v1 does not export Element type; use a broadly compatible type
+function nodeToText($: cheerio.CheerioAPI, el: any, baseUrl: string): string {
+  // Text node
+  if (el.type === 'text') {
+    return (el.data || '').replace(/\s+/g, ' ');
+  }
+
+  const tag = (el.tagName || '').toLowerCase();
+
+  // Anchor: render as markdown link, preserving inner text order
+  if (tag === 'a') {
+    let href = $(el).attr('href') || '';
+    if (href && !href.startsWith('http')) {
+      try { href = new URL(href, baseUrl).toString(); } catch { /* noop */ }
+    }
+    // Collect inner text
+    const inner = $(el).contents().toArray().map((c) => nodeToText($, c as any, baseUrl)).join('').trim();
+    const imgAlt = $(el).find('img[alt]').attr('alt')?.trim();
+    const label = [inner, imgAlt].filter(Boolean).join(' ').trim();
+    return label ? (href ? ` [${label}](${href})` : ` ${label}`) : '';
+  }
+
+  // Block elements: add spaces/newlines around
+  const isBlock = ['p','div','section','article','header','footer','li','ul','ol','h1','h2','h3','h4','h5','h6'].includes(tag);
+  const before = isBlock ? ' ' : '';
+  const after = isBlock ? ' ' : '';
+
+  const childrenText = $(el).contents().toArray().map((c) => nodeToText($, c as any, baseUrl)).join('');
+  return `${before}${childrenText}${after}`;
+}
+
+// Legacy parser (v1): clone + strip children per element
+export const getTextV1 = (
   html: string,
   baseUrl: string,
   summary: boolean
 ): string => {
-  // scriptingEnabled so noscript elements are parsed
   const $ = cheerio.load(html, { scriptingEnabled: true });
 
   let text = "";
-
-  // lets only get the body if its a summary, dont need to summarize header or footer etc
   const rootElement = summary ? "body " : "*";
-
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   $(`${rootElement}:not(style):not(script):not(svg)`).each((_i, elem: any) => {
-    // we dont want duplicated content as we drill down so remove children
+    // remove child text to avoid duplication
     let content = $(elem).clone().children().remove().end().text().trim();
     const $el = $(elem);
 
-    // if its an ahref, print the content and url
     let href = $el.attr("href");
     if ($el.prop("tagName")?.toLowerCase() === "a" && href) {
       if (!href.startsWith("http")) {
         try {
           href = new URL(href, baseUrl).toString();
         } catch {
-          // if this fails thats fine, just no url for this
           href = "";
         }
       }
@@ -94,15 +121,39 @@ export const getText = (
       }
 
       text += ` [${content}](${href})`;
-    }
-    // otherwise just print the content
-    else if (content !== "") {
+    } else if (content !== "") {
       text += ` ${content}`;
     }
   });
 
   return text.trim().replace(/\n+/g, " ");
 };
+
+export const getTextV2 = (
+  html: string,
+  baseUrl: string,
+  summary: boolean
+): string => {
+  // scriptingEnabled so noscript elements are parsed
+  const $ = cheerio.load(html, { scriptingEnabled: true });
+
+  let text = "";
+
+  // Only get the body if it's a summary, skip style/script/svg
+  const rootSelector = summary ? 'body' : 'html';
+  const root = $(rootSelector);
+
+  // Traverse meaningful elements to preserve order
+  root.find('*:not(style):not(script):not(svg)').each((_i, elem) => {
+    const t = nodeToText($, elem as any, baseUrl).trim();
+    if (t) text += ` ${t}`;
+  });
+
+  return text.replace(/\s+/g, ' ').trim();
+};
+
+// Default to v2 behavior for current callers
+export const getText = getTextV2;
 
 const getHtml = async (
   baseUrl: string,
@@ -279,7 +330,7 @@ export class WebBrowser extends Tool {
     }
 
     const texts = await this.textSplitter.splitText(text);
-
+    console.log(texts)
     let context: string | undefined;
 
 		console.log('performing task: ', task);
@@ -311,7 +362,7 @@ export class WebBrowser extends Tool {
       context = formatDocumentsAsString(results);
     }
 
-		const ctx = context || text;
+		const ctx = texts;
 		const performTask = doSummary ? "a summary" : `${task}`;
     const input = `Text:${ctx}\n\n Task:${performTask} from the above text, also provide up to 5 markdown links from within that would be of interest (always including URL and text). Links should be provided, if present, in markdown syntax as a list under the heading "Relevant Links:".`;
 
