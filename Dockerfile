@@ -15,16 +15,16 @@ RUN npm install -g turbo
 
 # Copy manifests needed for pruning
 COPY package.json turbo.json ./
-COPY apps/askable/package.json apps/askable/
-COPY packages/lib/package.json packages/lib/
-COPY packages/ui/package.json packages/ui/
-COPY packages/themes/package.json packages/themes/
+COPY apps/knowledge-source/package.json apps/knowledge-source/
 COPY packages/database/package.json packages/database/
+#COPY packages/lib/package.json packages/lib/
+#COPY packages/ui/package.json packages/ui/
+#COPY packages/themes/package.json packages/themes/
 
-# Step 2: Prune monorepo for only askable and deps
+# Step 2: Prune monorepo for only knowledge-source and deps
 FROM base AS pruner
 COPY . .
-RUN turbo prune --scope=askable --docker
+RUN turbo prune --scope=knowledge-source --docker
 
 # Step 3: Install dependencies & build
 FROM node:20-alpine AS installer
@@ -42,10 +42,10 @@ COPY --from=pruner /app/out/full/ ./
 COPY packages/database/prisma ./packages/database/prisma
 RUN ls -la /app/packages/database/prisma
 
-RUN ls -la /app/apps/askable/
-COPY apps/askable/.env.production ./apps/askable/.env.production
-RUN ls -la apps/askable/
-#COPY /app/apps/askable/.env.production ./apps/askable/.env.production
+RUN ls -la /app/apps/knowledge-source/
+COPY apps/knowledge-source/.env.production ./apps/knowledge-source/.env.production
+RUN ls -la apps/knowledge-source/
+#COPY /app/apps/knowledge-source/.env.production ./apps/askable/.env.production
 
 WORKDIR /app/packages/database
 # Generate prisma client
@@ -53,7 +53,7 @@ RUN npx prisma generate
 
 WORKDIR /app
 # Build Next.js app
-RUN npm run build --workspace=askable
+RUN npm run build --workspace=knowledge-source
 
 # Step 4: Runner
 FROM node:20-alpine AS runner
@@ -65,5 +65,5 @@ ENV PORT=8080
 COPY --from=installer /app ./
 
 # Start Next.js
-CMD ["npm", "run", "start", "--workspace=askable"]
+CMD ["npm", "run", "start", "--workspace=knowledge-source"]
 

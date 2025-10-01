@@ -26,11 +26,97 @@ async function listKnowledgeSources(authHeaders: Record<string, string> = {}): P
 type DiscoveredUrl = { id: string; url: string; status: 'discovered' | 'processing' | 'ready' | 'error'; isEnabled: boolean; lastSeen?: string };
 
 async function listDiscovered(authHeaders: Record<string, string> = {}): Promise<DiscoveredUrl[]> {
-  const rows = await askbDiscoveredUrls.list({ orderBy: { lastSeen: 'desc' }, take: 200 }, authHeaders);
-  if (Array.isArray(rows)) {
-    return rows.map((r: any) => ({ id: r.id, url: r.url, status: r.status, isEnabled: Boolean(r.isEnabled), lastSeen: r.lastSeen || r.updatedAt }));
+  try {
+    // Get user's tenantId from session
+    const sessionResponse = await fetch('/api/auth/session', {
+      headers: authHeaders,
+    });
+    
+    if (!sessionResponse.ok) {
+      console.log('❌ Failed to get session for discovered URLs');
+      return [];
+    }
+    
+    const sessionData = await sessionResponse.json();
+    const tenantId = sessionData?.user?.tenantId;
+    
+    if (!tenantId) {
+      console.log('❌ No tenantId found in session');
+      return [];
+    }
+    
+    console.log('🔍 Fetching discovered URLs for tenantId:', tenantId);
+    
+    // Call knowledge source API to get websites with discovered URLs
+    const knowledgeSourceUrl = process.env.NEXT_PUBLIC_KNOWLEDGE_SOURCE_BASE_URL || 'http://localhost:3001';
+    const response = await fetch(`${knowledgeSourceUrl}/api/websites?tenantId=${encodeURIComponent(tenantId)}`, {
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    
+    if (!response.ok) {
+      console.log('❌ Failed to fetch websites from knowledge source:', response.status);
+      return [];
+    }
+    
+    const data = await response.json();
+    
+    if (!data.success || !data.websites) {
+      console.log('❌ Invalid response from knowledge source:', data);
+      return [];
+    }
+    
+    // Flatten all discovered URLs from all websites
+    const allDiscoveredUrls: DiscoveredUrl[] = [];
+    
+    for (const website of data.websites) {
+      if (website.discoveredUrls && Array.isArray(website.discoveredUrls)) {
+        for (const url of website.discoveredUrls) {
+          // Map knowledge source status to our UI status
+          let mappedStatus: 'discovered' | 'processing' | 'ready' | 'error' = 'discovered';
+          switch (url.status?.toUpperCase()) {
+            case 'DISCOVERED':
+              mappedStatus = 'discovered';
+              break;
+            case 'PROCESSING':
+              mappedStatus = 'processing';
+              break;
+            case 'INDEXED':
+              mappedStatus = 'ready';
+              break;
+            case 'ERROR':
+              mappedStatus = 'error';
+              break;
+            default:
+              mappedStatus = 'discovered';
+          }
+          
+          allDiscoveredUrls.push({
+            id: url.id,
+            url: url.url,
+            status: mappedStatus,
+            isEnabled: Boolean(url.isEnabled),
+            lastSeen: url.lastIndexed || new Date().toISOString(),
+          });
+        }
+      }
+    }
+    
+    // Sort by lastSeen descending
+    allDiscoveredUrls.sort((a, b) => {
+      const dateA = new Date(a.lastSeen || 0).getTime();
+      const dateB = new Date(b.lastSeen || 0).getTime();
+      return dateB - dateA;
+    });
+    
+    console.log('✅ Found', allDiscoveredUrls.length, 'discovered URLs');
+    return allDiscoveredUrls;
+    
+  } catch (error) {
+    console.error('❌ Error fetching discovered URLs:', error);
+    return [];
   }
-  return [];
 }
 
 export default function KnowledgePage() {
@@ -77,14 +163,64 @@ export default function KnowledgePage() {
     { field: 'isEnabled', headerName: 'Enabled', width: 120, renderCell: (p: GridRenderCellParams) => (
       <Typography variant="body2">{p.value ? 'Yes' : 'No'}</Typography>
     )},
-    { field: 'actions', headerName: 'Actions', width: 120, sortable: false, filterable: false, renderCell: (p) => (
-      <Button size="small" variant={p.row.isEnabled ? 'outlined' : 'contained'} color={p.row.isEnabled ? 'warning' : 'primary'} onClick={async () => {
-        const next = !p.row.isEnabled;
-        setDiscovered((prev) => prev.map((x) => (x.id === p.row.id ? { ...x, isEnabled: next } : x)));
-        await askbDiscoveredUrls.update(String(p.row.id), { isEnabled: next }, getAuthHeaders());
-      }}>
-        {p.row.isEnabled ? 'Disable' : 'Enable'}
-      </Button>
+    { field: 'actions', headerName: 'Actions', width: 200, sortable: false, filterable: false, renderCell: (p) => (
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        <Button size="small" variant={p.row.isEnabled ? 'outlined' : 'contained'} color={p.row.isEnabled ? 'warning' : 'primary'} onClick={async () => {
+          const next = !p.row.isEnabled;
+          setDiscovered((prev) => prev.map((x) => (x.id === p.row.id ? { ...x, isEnabled: next } : x)));
+          
+          try {
+            // Update the URL status in knowledge source
+            const knowledgeSourceUrl = process.env.NEXT_PUBLIC_KNOWLEDGE_SOURCE_BASE_URL || 'http://localhost:3001';
+            const response = await fetch(`${knowledgeSourceUrl}/api/urls/${p.row.id}/toggle`, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ isEnabled: next }),
+            });
+            
+            if (!response.ok) {
+              console.error('Failed to update URL status:', response.status);
+              // Revert the UI change
+              setDiscovered((prev) => prev.map((x) => (x.id === p.row.id ? { ...x, isEnabled: !next } : x)));
+            }
+          } catch (error) {
+            console.error('Error updating URL status:', error);
+            // Revert the UI change
+            setDiscovered((prev) => prev.map((x) => (x.id === p.row.id ? { ...x, isEnabled: !next } : x)));
+          }
+        }}>
+          {p.row.isEnabled ? 'Disable' : 'Enable'}
+        </Button>
+        
+        {p.row.isEnabled && (
+          <Button size="small" variant="outlined" color="secondary" onClick={async () => {
+            try {
+              // Trigger reindexing via askable API
+              const response = await fetch('/api/knowledge/v2/reindex', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...getAuthHeaders(),
+                },
+                body: JSON.stringify({ urlId: p.row.id }),
+              });
+              
+              if (response.ok) {
+                // Update status to processing
+                setDiscovered((prev) => prev.map((x) => (x.id === p.row.id ? { ...x, status: 'processing' } : x)));
+              } else {
+                console.error('Failed to trigger reindexing:', response.status);
+              }
+            } catch (error) {
+              console.error('Error triggering reindexing:', error);
+            }
+          }}>
+            Reindex
+          </Button>
+        )}
+      </Box>
     )},
   ];
 

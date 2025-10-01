@@ -27,19 +27,29 @@ function isContentValid(content: string | null | undefined): boolean {
 
 async function firecrawlDirectScrape(targetUrl: string): Promise<string> {
   const base = (process.env.FIRECRAWL_BASE_URL || 'http://localhost:3002').replace(/\/$/, '')
-  // Allow self-signed certs for localhost https if explicitly enabled
-  if (base.startsWith('https://') && ((process.env.FIRECRAWL_INSECURE_SSL || '').toLowerCase() === 'true' || base.includes('localhost'))) {
+  // Allow self-signed certs for localhost https, ngrok, or if explicitly enabled
+  if (base.startsWith('https://') && ((process.env.FIRECRAWL_INSECURE_SSL || '').toLowerCase() === 'true' || base.includes('localhost') || base.includes('ngrok'))) {
     // eslint-disable-next-line no-process-env
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
+    console.log('[process-single-url] Disabled TLS verification for Firecrawl direct (ngrok/localhost detected)')
   }
-  const start = await fetch(`${base}/v1/scrape`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(process.env.FIRECRAWL_API_KEY ? { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}` } : {}),
-    },
-    body: JSON.stringify({ url: targetUrl, formats: ['markdown'] }),
-  })
+  try {
+    console.log(`[process-single-url] Attempting Firecrawl direct scrape: ${base}/v1/scrape`)
+    
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 60*1000) // timeout
+    
+    const start = await fetch(`${base}/v1/scrape`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(process.env.FIRECRAWL_API_KEY ? { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}` } : {}),
+      },
+      body: JSON.stringify({ url: targetUrl, formats: ['markdown'] }),
+      signal: controller.signal,
+    })
+    
+    clearTimeout(timeoutId)
   if (!start.ok) {
     const t = await start.text()
     throw new Error(`Firecrawl direct scrape start failed: ${start.status} ${t}`)
@@ -70,17 +80,30 @@ async function firecrawlDirectScrape(targetUrl: string): Promise<string> {
     if (j?.status === 'failed') throw new Error(`Firecrawl direct job failed for ${jobId}`)
     await new Promise(res => setTimeout(res, intervalMs))
   }
+  } catch (error) {
+    console.error('[process-single-url] Firecrawl direct scrape failed:', error)
+    throw error
+  }
 }
 
 async function fetchViaScraperApi(targetUrl: string): Promise<{ content: string; metadata: { title?: string; description?: string; url: string; scrapedAt: string } }> {
   const base = (process.env.KNOWLEDGE_SOURCE_BASE_URL || process.env.KNOWLEDGE_SERVICE_BASE_URL || 'http://localhost:3001').replace(/\/$/, '')
   const endpoint = `${base}/api/scraper`
+  
   try {
+    // Add timeout and better error handling
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 60*1000) // timeout
+    
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: targetUrl, mode: 'full_markdown' }),
+      signal: controller.signal,
     })
+    
+    clearTimeout(timeoutId)
+    
     if (!res.ok) {
       throw new Error(`Scraper API error: ${res.status}`)
     }
@@ -104,6 +127,12 @@ async function fetchViaScraperApi(targetUrl: string): Promise<{ content: string;
     }
   } catch (err) {
     console.warn('[process-single-url] Scraper API failed, using Firecrawl direct fallback', err)
+    
+    // If it's a network error (like ECONNRESET), try Firecrawl direct immediately
+    if (err instanceof Error && (err.message.includes('ECONNRESET') || err.message.includes('fetch failed'))) {
+      console.log('[process-single-url] Network error detected, skipping scraper API and using Firecrawl direct')
+    }
+    
     const content = await firecrawlDirectScrape(targetUrl)
     return {
       content,
