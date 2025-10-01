@@ -31,16 +31,16 @@ function getSpacingForTheme(themeId: string): 'compact' | 'dense' | 'standard' {
 export default function ChatDynamicPage() {
   const params = useParams<{ agentId: string }>();
   const agentId = params?.agentId;
+  const { user, getAuthHeaders } = useAuth();
 
   const [answer, setAnswer] = React.useState<string | null>(null);
   const { isSpeaking } = useSpeech();
-  const { status, responseText, error, knowledgeBase, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd, getKnowledgeBasedFollowUps } = useGeminiLiveTextV2('gemini-2.0-flash-live-001');
+  const { status, responseText, error, knowledgeBase, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd, getKnowledgeBasedFollowUps } = useGeminiLiveTextV2('gemini-2.0-flash-live-001', agentId, user?.tenantId);
   //const { status, responseText, error, knowledgeBase, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd, getKnowledgeBasedFollowUps } = useGeminiLiveText('gemini-2.0-flash-live-001');
   const { isRecording, start: startVoiceRecording, stop: stopVoiceRecording, toggle: toggleVoiceRecording, status: voiceStatus, error: voiceError } = useGeminiLiveVoice({ 
     onChunk: (blob) => sendRealtimeMedia(blob) 
   });
 
-  const { getAuthHeaders } = useAuth();
   const [themeId, setThemeId] = React.useState<string>('dashboard');
   const [customCss, setCustomCss] = React.useState<string>('');
   const [showVideos, setShowVideos] = React.useState<boolean>(true);

@@ -29,16 +29,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const authData = localStorage.getItem('auth');
       if (!authData) {
+        console.log('No auth data found during session check');
         setLoading(false);
         return;
       }
 
       const { session } = JSON.parse(authData);
       if (!session?.access_token) {
+        console.log('No session token found during session check');
         setLoading(false);
         return;
       }
 
+      console.log('Checking session with token:', session.access_token.substring(0, 20) + '...');
       const response = await fetch('/api/auth/session', {
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -47,8 +50,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (response.ok) {
         const data = await response.json();
+        console.log('Session check successful:', data);
         setUser(data.user);
       } else {
+        console.log('Session check failed:', response.status);
         localStorage.removeItem('auth');
         setUser(null);
       }
@@ -64,20 +69,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Helper function to get auth headers for API calls
   const getAuthHeaders = () => {
     const authData = localStorage.getItem('auth');
-    if (!authData) return {};
+    if (!authData) {
+      console.log('🔍 getAuthHeaders - No auth data found in localStorage');
+      return {};
+    }
     
     try {
       const data = JSON.parse(authData);
+      console.log('🔍 getAuthHeaders - Auth data from localStorage:', {
+        hasSession: !!data.session,
+        hasAccessToken: !!data.session?.access_token,
+        hasUser: !!data.user,
+        userTenantId: data.user?.tenantId
+      });
+      
       // Check if we have a session with access_token
       if (data.session?.access_token) {
+        console.log('✅ getAuthHeaders - Found valid session token');
         return {
           'Authorization': `Bearer ${data.session.access_token}`,
         };
       }
       // If no session, we might be in a test mode - return empty headers
-      console.log('No valid session found in auth data:', data);
+      console.log('❌ getAuthHeaders - No valid session found in auth data:', data);
     } catch (error) {
-      console.error('Error parsing auth data:', error);
+      console.error('❌ getAuthHeaders - Error parsing auth data:', error);
     }
     
     return {};
@@ -94,6 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await response.json();
 
       if (response.ok) {
+        console.log('Login successful, storing auth data:', data);
         localStorage.setItem('auth', JSON.stringify(data));
         setUser(data.user);
         return true;

@@ -8,8 +8,12 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 
 export async function GET(request: NextRequest) {
   try {
+    console.log('Session endpoint called');
     const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
+    console.log('Auth header received:', authHeader ? `${authHeader.substring(0, 20)}...` : 'none');
+    
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      console.log('No valid auth header found');
       return NextResponse.json({ error: 'Missing Bearer token' }, { status: 401 });
     }
 
@@ -18,8 +22,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
+    console.log('Calling Supabase auth.getUser with token:', token.substring(0, 20) + '...');
     const { data, error } = await supabase.auth.getUser(token);
+    console.log('Supabase auth response:', { hasData: !!data, hasUser: !!data?.user, error });
+    
     if (error || !data?.user) {
+      console.log('Supabase auth error:', error);
       return NextResponse.json({ error: 'Invalid or expired session' }, { status: 401 });
     }
 

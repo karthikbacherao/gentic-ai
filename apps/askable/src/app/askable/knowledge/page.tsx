@@ -179,11 +179,14 @@ export default function KnowledgePage() {
             if (payload.type === 'URL') {
               setAddSourceMessage('Triggering website indexing...');
               
+              const authHeaders = getAuthHeaders();
+              console.log('🔍 Knowledge page - Auth headers for indexing:', authHeaders);
+              
               const response = await fetch('/api/knowledge/v2/index', {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
-                  ...getAuthHeaders(),
+                  ...authHeaders,
                 },
                 body: JSON.stringify({ url: payload.value }),
               });

@@ -2,15 +2,40 @@ import { NextRequest } from 'next/server';
 
 async function getAuthTenantId(req: NextRequest): Promise<string | null> {
   const authHeader = req.headers.get('authorization');
-  if (!authHeader?.startsWith('Bearer ')) return null;
+  console.log('🔍 getAuthTenantId - authHeader:', authHeader ? `${authHeader.substring(0, 20)}...` : 'none');
+  
+  if (!authHeader?.startsWith('Bearer ')) {
+    console.log('❌ getAuthTenantId - No valid Bearer token found');
+    return null;
+  }
+  
   try {
-    const res = await fetch(`${req.nextUrl.origin}/api/auth/session`, {
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+    const sessionUrl = `${baseUrl}/api/auth/session`;
+    console.log('🔍 getAuthTenantId - Calling session endpoint:', sessionUrl);
+    
+    const res = await fetch(sessionUrl, {
       headers: { authorization: authHeader },
     });
-    if (!res.ok) return null;
+    
+    console.log('🔍 getAuthTenantId - Session response status:', res.status);
+    
+    if (!res.ok) {
+      const errorText = await res.text();
+      console.log('❌ getAuthTenantId - Session endpoint failed:', res.status, errorText);
+      return null;
+    }
+    
     const data = await res.json();
+    console.log('🔍 getAuthTenantId - Session data:', { 
+      success: data?.success, 
+      hasUser: !!data?.user, 
+      tenantId: data?.user?.tenantId 
+    });
+    
     return data?.user?.tenantId ?? null;
-  } catch {
+  } catch (error) {
+    console.log('❌ getAuthTenantId - Error:', error);
     return null;
   }
 }
@@ -27,7 +52,12 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
-    const tenantId = (await getAuthTenantId(req)) || process.env.KNOWLEDGE_SOURCE_TENANT_ID || 'demo-tenant';
+    const authTenantId = await getAuthTenantId(req);
+    const tenantId = authTenantId || process.env.KNOWLEDGE_SOURCE_TENANT_ID || 'demo-tenant';
+    
+    console.log('🔍 Index API - Auth tenantId:', authTenantId);
+    console.log('🔍 Index API - Final tenantId:', tenantId);
+    console.log('🔍 Index API - Environment fallback:', process.env.KNOWLEDGE_SOURCE_TENANT_ID);
 
     // Call knowledge-source websites API to create website and trigger indexing
     const response = await fetch(`${process.env.KNOWLEDGE_SOURCE_BASE_URL || 'http://localhost:3001'}/api/websites`, {

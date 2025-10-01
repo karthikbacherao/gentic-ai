@@ -29,7 +29,9 @@ export interface QueryOptions {
 // Base API URL for database operations - handle both server and client environments
 export const getApiBase = (): string => {
   if (typeof window === 'undefined') {
-    return 'http://localhost:3000/api/db/ops';
+    // Server-side: use the current origin or environment variable
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL || 'http://localhost:3000';
+    return `${baseUrl}/api/db/ops`;
   }
   return '/api/db/ops';
 };
@@ -52,11 +54,28 @@ export async function dbOperation<T = any>(
     return [] as T;
   }
   const API_BASE = getApiBase();
+  console.log('Making DB operation request to:', API_BASE);
+  // If no headers provided on the client, try to hydrate from localStorage session
+  let effectiveHeaders: Record<string, string> | undefined = headers;
+  if (!effectiveHeaders && typeof window !== 'undefined') {
+    try {
+      const authRaw = window.localStorage.getItem('auth');
+      if (authRaw) {
+        const auth = JSON.parse(authRaw);
+        const token: string | undefined = auth?.session?.access_token;
+        if (token) {
+          effectiveHeaders = { Authorization: `Bearer ${token}` };
+        }
+      }
+    } catch {}
+  }
+  console.log('Headers:', effectiveHeaders);
+  
   const response = await fetch(API_BASE, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(headers || {}),
+      ...(effectiveHeaders || {}),
     },
     body: JSON.stringify({
       operation,

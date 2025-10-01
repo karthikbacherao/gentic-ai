@@ -34,10 +34,18 @@ export default function AskableHomePage() {
     setLoading(true);
     try {
       const authHeaders = getAuthHeaders();
+      console.log('Auth headers:', authHeaders);
+      
       if (Object.keys(authHeaders).length === 0) {
+        console.log('No auth headers found, skipping API calls');
+        // Set default values when no auth headers are available
+        setHasWebsite(false);
+        setHasKnowledgeSources(false);
+        setHasAgent(false);
         setLoading(false);
         return;
       }
+      
       const [websiteCount, knowledgeCount, agentCount] = await Promise.all([
         getWebsiteCount(authHeaders),
         getKnowledgeSourceCount(authHeaders),
@@ -46,7 +54,8 @@ export default function AskableHomePage() {
       setHasWebsite(websiteCount > 0);
       setHasKnowledgeSources(knowledgeCount > 0);
       setHasAgent(agentCount > 0);
-    } catch (_) {
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
       setHasWebsite(false);
       setHasKnowledgeSources(false);
       setHasAgent(false);

@@ -74,7 +74,7 @@ class KnowledgeServiceV2 {
   private tenantId: string;
 
   constructor() {
-    this.knowledgeSourceBaseUrl = process.env.KNOWLEDGE_SOURCE_BASE_URL || 'http://localhost:3001';
+    this.knowledgeSourceBaseUrl = process.env.NEXT_PUBLIC_KNOWLEDGE_SOURCE_BASE_URL || 'http://localhost:3001';
     this.tenantId = process.env.KNOWLEDGE_SOURCE_TENANT_ID || 'demo-tenant';
   }
 

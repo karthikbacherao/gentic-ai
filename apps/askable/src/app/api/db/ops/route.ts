@@ -20,17 +20,23 @@ async function getUserFromRequest(request: NextRequest): Promise<SecurityContext
     const token = authHeader.substring(7);
     console.log('Token received:', token.substring(0, 20) + '...');
     
-    // For now, let's use a simpler approach - check if we have a valid session
-    // by calling our session endpoint
+    // Use APP_URL environment variable for session validation
     try {
-      const sessionResponse = await fetch(`${request.nextUrl.origin}/api/auth/session`, {
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+      const sessionUrl = `${appUrl}/api/auth/session`;
+      console.log('Calling session endpoint:', sessionUrl);
+      console.log('Session request headers:', { 'Authorization': `Bearer ${token.substring(0, 20)}...` });
+      
+      const sessionResponse = await fetch(sessionUrl, {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
       });
 
+      console.log('Session response status:', sessionResponse.status);
       if (!sessionResponse.ok) {
-        console.log('Session validation failed:', sessionResponse.status);
+        const errorText = await sessionResponse.text();
+        console.log('Session validation failed:', sessionResponse.status, errorText);
         return null;
       }
 

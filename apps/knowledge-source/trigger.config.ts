@@ -1,4 +1,5 @@
 import { defineConfig } from "@trigger.dev/sdk/v3";
+import { prismaExtension } from "@trigger.dev/build/extensions/prisma"; // 👈 Import the extension
 
 export default defineConfig({
   project: "proj_ohcumatmjsgftdakyidv",
@@ -19,7 +20,16 @@ export default defineConfig({
     },
   },
   dirs: ["./src/jobs"],
-  
+	// Add the extensions array
+	build: {
+    extensions: [
+      prismaExtension({
+        // Use the same version as the database package, this is required for the prisma extension to work
+        version: "6.5.0",
+        schema: "../../packages/database/prisma/schema.prisma",
+      }),
+    ],
+  },
   // Next.js App Router endpoint config
   // next: {
   //   appDir: "./src/app",

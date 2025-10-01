@@ -5,7 +5,8 @@ async function getAuthUser(req: NextRequest): Promise<{ id: string; tenantId: st
   const authHeader = req.headers.get('authorization');
   if (!authHeader?.startsWith('Bearer ')) return null;
   try {
-    const res = await fetch(`${req.nextUrl.origin}/api/auth/session`, {
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+    const res = await fetch(`${baseUrl}/api/auth/session`, {
       headers: { authorization: authHeader },
     });
     if (!res.ok) return null;

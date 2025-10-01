@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GoogleGenAI, Modality } from '@google/genai';
 import { knowledgeServiceV2, type KnowledgeBaseV2, type KnowledgeSearchResultV2 } from '../services/knowledgeServiceV2';
+import { dbOperation } from '../services/dbOperations';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
-export function useGeminiLiveTextV2(modelId: string = 'gemini-2.0-flash-live-001') {
+export function useGeminiLiveTextV2(modelId: string = 'gemini-2.0-flash-live-001', agentId?: string, tenantIdOverride?: string) {
   const [status, setStatus] = useState<LiveStatus>('idle');
   const [responseText, setResponseText] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -19,14 +20,61 @@ export function useGeminiLiveTextV2(modelId: string = 'gemini-2.0-flash-live-001
   const hasInjectedKnowledgeRef = useRef<boolean>(false);
   const injectTimerRef = useRef<number | null>(null);
 
-  // Load knowledge base on mount
+  // Function to fetch agent and get tenantId
+  const fetchAgentTenantId = useCallback(async (id: string): Promise<string | null> => {
+    try {
+      const agent = await dbOperation('read', 'askb-agents', { where: { id } });
+      if (agent && agent.tenantId) {
+        return agent.tenantId;
+      }
+      return null;
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('[useGeminiLiveTextV2] Failed to fetch agent:', error);
+      return null;
+    }
+  }, []);
+
+  // Set tenantId from override or agentId
+  useEffect(() => {
+    if (tenantIdOverride) {
+      knowledgeServiceV2.setTenantId(tenantIdOverride);
+      // eslint-disable-next-line no-console
+      console.debug('[useGeminiLiveTextV2] TenantId set from override:', { tenantIdOverride });
+      return;
+    }
+    if (agentId) {
+      fetchAgentTenantId(agentId).then((tenantId) => {
+        if (tenantId) {
+          knowledgeServiceV2.setTenantId(tenantId);
+          // eslint-disable-next-line no-console
+          console.debug('[useGeminiLiveTextV2] TenantId set from agent:', { agentId, tenantId });
+        } else {
+          // eslint-disable-next-line no-console
+          console.warn('[useGeminiLiveTextV2] Could not find tenantId for agent:', agentId);
+        }
+      });
+    }
+  }, [agentId, tenantIdOverride, fetchAgentTenantId]);
+
+  // Load knowledge base on mount and when agentId changes
   useEffect(() => {
     const loadKnowledge = async () => {
       try {
+        // If we have an agentId, wait a bit for the tenantId to be set
+        if (agentId) {
+          // Small delay to ensure tenantId is set from the previous effect
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        
         const kb = await knowledgeServiceV2.loadKnowledgeBase();
         setKnowledgeBase(kb);
         // eslint-disable-next-line no-console
-        console.debug('[useGeminiLiveTextV2] Knowledge base loaded', { totalDocuments: kb.totalDocuments });
+        console.debug('[useGeminiLiveTextV2] Knowledge base loaded', { 
+          totalDocuments: kb.totalDocuments, 
+          agentId, 
+          tenantId: knowledgeServiceV2.getTenantId() 
+        });
       } catch (error) {
         // eslint-disable-next-line no-console
         console.error('[useGeminiLiveTextV2] Failed to load knowledge base', error);
@@ -34,7 +82,7 @@ export function useGeminiLiveTextV2(modelId: string = 'gemini-2.0-flash-live-001
     };
     
     loadKnowledge();
-  }, []);
+  }, [agentId, tenantIdOverride]);
 
   // Function to enhance text with knowledge context
   const enhanceTextWithKnowledge = useCallback(async (text: string) => {

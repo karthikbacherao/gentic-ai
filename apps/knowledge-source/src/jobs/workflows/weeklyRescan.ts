@@ -1,9 +1,6 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { task } from '@trigger.dev/sdk/v3'
-import { tasks } from '@trigger.dev/sdk/v3'
-import { db } from '@/lib/db'
-import { discoverNewUrls } from '@/lib/services/firecrawl'
-import { processSingleUrl } from './processSingleUrl'
+
+const KNOWLEDGE_SOURCE_BASE_URL = process.env.KNOWLEDGE_SOURCE_BASE_URL || 'http://localhost:3001';
 
 export const weeklyRescan = task({
   id: 'weekly-rescan',
@@ -11,61 +8,29 @@ export const weeklyRescan = task({
     console.log('Starting weekly rescan of all websites')
 
     try {
-      // Step 1: Fetch all websites
-      const websites = await db.askbWebsite.findMany({
-        select: {
-          id: true,
-          url: true,
-          tenantId: true
-        }
-      })
+      const response = await fetch(`${KNOWLEDGE_SOURCE_BASE_URL}/api/trigger/rescan-website`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
 
-      if (websites.length === 0) {
-        console.log('No websites found for rescan')
-        return
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`API call failed: ${response.status} ${errorText}`);
       }
 
-      console.log(`Found ${websites.length} websites to rescan`)
-
-      // Step 2: Process each website
-      for (const website of websites) {
-        try {
-          console.log(`Rescanning website: ${website.url}`)
-
-          // Discover new URLs for this website
-          const newUrls = await discoverNewUrls({
-            websiteId: website.id,
-            tenantId: website.tenantId
-          })
-
-          if (newUrls.length > 0) {
-            console.log(`Found ${newUrls.length} new URLs for website ${website.url}`)
-
-            // Trigger processing jobs for new URLs
-            const runs = await Promise.all(
-              newUrls.map((urlRecord) =>
-                tasks.trigger('process-single-url', {
-                  urlId: urlRecord.id,
-                  url: urlRecord.url,
-                  tenantId: website.tenantId,
-                })
-              )
-            )
-
-            console.log(`Triggered ${runs.length} processing jobs for new URLs from ${website.url}`)
-          } else {
-            console.log(`No new URLs found for website ${website.url}`)
-          }
-        } catch (error) {
-          console.error(`Error rescanning website ${website.url}:`, error)
-          // Continue with other websites even if one fails
-        }
+      const result = await response.json();
+      
+      if (!result.success) {
+        throw new Error(result.error || 'API call failed');
       }
 
-      console.log('Weekly rescan completed')
+      console.log(`Weekly rescan completed: ${result.message}`);
+      return result;
     } catch (error) {
-      console.error('Error in weekly rescan:', error)
-      throw error
+      console.error('Error in weekly rescan:', error);
+      throw error;
     }
   },
 })

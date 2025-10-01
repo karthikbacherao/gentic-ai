@@ -1,9 +1,6 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import { z } from 'zod'
-import { discoverAndStoreUrls } from '@/lib/services/firecrawl'
-import { db } from '@/lib/db'
-import { processSingleUrl } from './processSingleUrl'
-import { logger, task, tasks, wait } from "@trigger.dev/sdk/v3";
+import { logger, task } from "@trigger.dev/sdk/v3";
+
+const KNOWLEDGE_SOURCE_BASE_URL = process.env.KNOWLEDGE_SOURCE_BASE_URL || 'http://localhost:3001';
 
 export const indexWebsite = task({
   id: 'index-website',
@@ -16,39 +13,31 @@ export const indexWebsite = task({
     console.log(`Starting indexing for website: ${payload.url} ${payload.tenantId}`)
 
     try {
-      // Step 1: Use Firecrawl to discover all URLs
-      // Get website to retrieve userId for attribution
-      const website = await db.askbWebsite.findUnique({
-        where: { id: payload.websiteId, tenantId: payload.tenantId },
-        select: { userId: true },
-      })
+      const response = await fetch(`${KNOWLEDGE_SOURCE_BASE_URL}/api/trigger/index-website`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          websiteId: payload.websiteId,
+          tenantId: payload.tenantId,
+          url: payload.url,
+        }),
+      });
 
-      const discoveredUrls = await discoverAndStoreUrls({
-        url: payload.url,
-        websiteId: payload.websiteId,
-        tenantId: payload.tenantId,
-        userId: website?.userId || payload.tenantId,
-      })
-
-      if (!discoveredUrls || discoveredUrls.length === 0) {
-        logger.warn('No URLs discovered. Ending job.')
-        return
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`API call failed: ${response.status} ${errorText}`);
       }
 
-      // Step 2: Fan out and trigger a job for each URL
-      logger.log(`Discovered ${discoveredUrls.length} URLs. Triggering individual processing jobs.`)
+      const result = await response.json();
       
-      const runs = await Promise.all(
-        discoveredUrls.map((urlRecord) =>
-          tasks.trigger('process-single-url', {
-            urlId: urlRecord.id,
-            url: urlRecord.url,
-            tenantId: payload.tenantId,
-          })
-        )
-      )
+      if (!result.success) {
+        throw new Error(result.error || 'API call failed');
+      }
 
-      logger.log(`Successfully triggered ${runs.length} URL processing jobs.`)
+      logger.log(`Successfully indexed website: ${result.message}`);
+      return result;
     } catch (error) {
       logger.error('Error in website indexing workflow:', error as Record<string, unknown>)
       throw error
