@@ -1,0 +1,44 @@
+
+
+# Step 1: Build the app
+FROM node:18 AS builder
+
+# Set working directory
+WORKDIR /app
+
+# Copy package manifests
+COPY package.json ./
+COPY apps/askable/package.json apps/askable/
+COPY packages/lib/package.json packages/lib/  # Add all your internal packages
+COPY packages/ui/package.json packages/lib/  # Add all your internal packages
+COPY packages/themes/package.json packages/lib/  # Add all your internal packages
+
+# Install dependencies and build only the askable app
+RUN npm install -g turbo \
+  && npm install \
+  && turbo run build --filter=askable
+
+# Copy the entire monorepo
+COPY . .
+
+# Step 2: Create production image
+FROM node:18 AS runner
+
+# Set working directory
+WORKDIR /app
+
+# Also copy necessary packages (e.g., node_modules or shared packages)
+COPY --from=builder /app/apps/askable ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/packages ./packages  # Include shared packages
+
+# Next.js expects production env to be set
+ENV NODE_ENV=production
+
+# Cloud Run exposes port 8080
+ENV PORT=8080
+EXPOSE 8080
+
+# Start the Next.js server
+CMD ["npm", "start"]
+

@@ -4,8 +4,8 @@ import { AppTheme } from '@repo/themes/common';
 import { AuthProvider } from '../contexts/AuthContext';
 
 export const metadata: Metadata = {
-  title: 'Askable',
-  description: 'Simple website agent builder chat experience',
+  title: 'Askable - Convert Your Website Into a Talking AI Agent',
+  description: 'Create an AI that knows your business and answers customer questions instantly. Turn your website into a 24/7 customer support powerhouse.',
 };
 
 export default function RootLayout({
@@ -15,7 +15,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>
+      <body style={{ margin: 0, padding: 0, overflowX: 'hidden' }}>
         <AppTheme>
           <AuthProvider>
             {children}

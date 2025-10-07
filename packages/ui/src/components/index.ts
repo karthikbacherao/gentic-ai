@@ -5,6 +5,7 @@ export * from './layout/Footer';
 export * from './common/Button';
 export * from './common/LinkButton';
 
+
 // Media Components
 export * from './media/Avatar';
 export * from './media/VoiceAvatar';
@@ -24,6 +25,7 @@ export * from './forms/Login';
 export * from './forms/Contact';
 export * from './forms/Subscription';
 export * from './forms/Settings';
+export * from './forms/WaitlistForm';
 // export * from './forms/TextField';
 // export * from './forms/Select';
 
@@ -56,4 +58,4 @@ export * from './workflow';
 export * from './common/FavIcon';
 
 // Legacy exports for backward compatibility
-export * from './legacy'; 
+export * from './legacy';

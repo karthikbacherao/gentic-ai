@@ -845,3 +845,251 @@ enum IndexingStatus {
   ERROR       // URL processing failed
   DISABLED    // URL indexing is disabled
 }
+
+/// Waitlist: Simple waitlist signup for Askable app
+/// Stores email addresses of users who want to join the waitlist
+model Waitlist {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  tenantId  String   @default("askable") // Tenant identifier for multi-tenancy
+  status    String   @default("pending") // pending, confirmed, subscribed
+  metadata  Json?    // Additional metadata like source, referrer, etc.
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([tenantId])
+  @@index([status])
+}
+
+/// Onboarding Agent: Core agent configuration for onboarding flows
+/// Multi-tenant system for creating AI-powered onboarding agents
+model OBAgent {
+  id          String   @id @default(cuid())
+  tenantId    String   // Tenant identifier (app, website, etc.)
+  userId      String   // User identifier (owner/creator)
+  name        String   // Agent name (e.g., "Acme Welcome Guide")
+  description String?  // Agent description
+  type        String   // onboarding, customer-support, lead-generation, hr-onboarding, etc.
+  status      String   @default("draft") // draft, active, inactive, archived
+  templateId  String?  // Reference to predefined template
+  
+  // Agent Configuration
+  configuration Json   // Personality, tone, language, voice settings, etc.
+  
+  // Knowledge & Content
+  knowledgeSourceIds String[] // Array of knowledge source IDs
+  introductionContent Json?   // Introduction section content and visuals
+  
+  // Visual & Branding
+  avatarUrl    String?  // Agent avatar image URL
+  videoUrl     String?  // Agent video URL (for video agents)
+  brandColors  Json?    // Brand color scheme for UI
+  
+  // Deployment Settings
+  isPublic     Boolean  @default(false) // Whether agent is publicly accessible
+  allowedDomains String[] // Allowed domains for embedding
+  
+  // Performance Metrics
+  totalSessions    Int @default(0)
+  completedSessions Int @default(0)
+  averageCompletionTime Int? // in seconds
+  satisfactionScore Float? // 0-5 rating
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  questions OBAgentQuestion[]
+  sessions  OBAgentSession[]
+  analytics OBAgentAnalytics[]
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([status])
+  @@index([type])
+  @@index([isPublic])
+}
+
+/// Onboarding Agent Question: Questions for the onboarding flow
+/// Supports conditional logic and dynamic display panel configuration
+model OBAgentQuestion {
+  id          String   @id @default(cuid())
+  agentId     String   // Reference to OBAgent
+  order       Int      // Question order in the flow
+  question    String   // The question text
+  type        String   // text, options, email, phone, number, date, file, etc.
+  
+  // Question Configuration
+  isRequired  Boolean  @default(true)
+  placeholder String?  // Placeholder text for input fields
+  helpText    String?  // Help text shown below question
+  
+  // Options for multiple choice questions
+  options     Json?    // Array of option objects with label, value, etc.
+  
+  // Conditional Logic
+  conditionalRules Json? // Rules for when to show this question
+  
+  // Dynamic Display Panel Configuration
+  displayConfig Json?  // Visual configuration for the display panel
+  
+  // Validation Rules
+  validationRules Json? // Input validation rules
+  
+  // Slot Configuration
+  slotName    String?  // Name of the data slot this question fills
+  slotType    String?  // Type of data being collected
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  agent     OBAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  responses OBAgentResponse[]
+
+  @@index([agentId])
+  @@index([order])
+  @@index([slotName])
+}
+
+/// Onboarding Agent Session: Individual user sessions with the agent
+/// Tracks the complete onboarding flow for each user
+model OBAgentSession {
+  id          String   @id @default(cuid())
+  agentId     String   // Reference to OBAgent
+  sessionId   String   @unique // Unique session identifier
+  visitorId   String?  // Optional visitor identifier
+  
+  // Session Status
+  status      String   @default("active") // active, completed, abandoned, error
+  currentStep Int      @default(0) // Current question step
+  
+  // User Information
+  userInfo    Json?    // Collected user information
+  metadata    Json?    // Session metadata (IP, user agent, etc.)
+  
+  // Progress Tracking
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  lastActivityAt DateTime @default(now())
+  
+  // Session Data
+  conversationHistory Json? // Full conversation history
+  collectedData      Json? // All collected slot data
+  
+  // Feedback
+  satisfactionRating Int?   // 1-5 rating
+  feedback          String? // User feedback text
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  agent     OBAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  responses OBAgentResponse[]
+  analytics OBAgentAnalytics[]
+
+  @@index([agentId])
+  @@index([sessionId])
+  @@index([status])
+  @@index([startedAt])
+}
+
+/// Onboarding Agent Response: Individual responses to questions
+/// Stores each answer provided by the user during the session
+model OBAgentResponse {
+  id          String   @id @default(cuid())
+  sessionId   String   // Reference to OBAgentSession
+  questionId  String   // Reference to OBAgentQuestion
+  agentId     String   // Reference to OBAgent (for easier querying)
+  
+  // Response Data
+  answer      String   // The user's answer
+  answerType  String   // text, option, file, etc.
+  metadata    Json?    // Additional response metadata
+  
+  // Timing
+  answeredAt  DateTime @default(now())
+  timeToAnswer Int?    // Time taken to answer in seconds
+  
+  // Validation
+  isValid     Boolean  @default(true)
+  validationErrors String[] // Any validation errors
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  session  OBAgentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question OBAgentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  agent    OBAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([questionId])
+  @@index([agentId])
+  @@index([answeredAt])
+}
+
+/// Onboarding Agent Analytics: Performance metrics and insights
+/// Tracks detailed analytics for agent performance and user behavior
+model OBAgentAnalytics {
+  id          String   @id @default(cuid())
+  agentId     String   // Reference to OBAgent
+  sessionId   String?  // Reference to OBAgentSession (optional for aggregate metrics)
+  
+  // Metric Information
+  metricType  String   // session, question, completion, satisfaction, etc.
+  metricName  String   // specific metric name
+  metricValue Float    // metric value
+  metricUnit  String?  // unit of measurement
+  
+  // Dimensions
+  dimensions  Json?    // Additional dimensions (date, hour, user segment, etc.)
+  
+  // Metadata
+  metadata    Json?    // Additional metadata
+  
+  timestamp   DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  agent   OBAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  session OBAgentSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([agentId])
+  @@index([sessionId])
+  @@index([metricType])
+  @@index([timestamp])
+}
+
+/// Onboarding Agent Template: Predefined templates for common use cases
+/// Provides ready-to-use templates for different types of onboarding
+model OBAgentTemplate {
+  id          String   @id @default(cuid())
+  name        String   // Template name
+  description String   // Template description
+  category    String   // hr, customer-onboarding, lead-qualification, etc.
+  
+  // Template Configuration
+  configuration Json   // Default agent configuration
+  questions     Json   // Default questions structure
+  displayConfig Json   // Default display panel configuration
+  
+  // Template Metadata
+  isPublic     Boolean  @default(true)
+  isPremium    Boolean  @default(false)
+  tags         String[] // Template tags for categorization
+  
+  // Usage Statistics
+  usageCount   Int      @default(0)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([isPublic])
+  @@index([isPremium])
+  @@index([tags])
+}

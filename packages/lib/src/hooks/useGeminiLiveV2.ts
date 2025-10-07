@@ -175,7 +175,7 @@ Please provide a helpful, detailed response. If the question relates to topics c
           },
           onmessage: async (message: any) => {
             // eslint-disable-next-line no-console
-            console.debug('[useGeminiLiveTextV2] Message received', message);
+            //console.debug('[useGeminiLiveTextV2] Message received', message);
             
                 // Handle text response - extract text from modelTurn parts
                 if (message.serverContent?.modelTurn?.parts) {
@@ -234,11 +234,13 @@ Please provide a helpful, detailed response. If the question relates to topics c
                     sourcesRef.current.add(source);
                     
                     // eslint-disable-next-line no-console
+                    /*
                     console.debug('[useGeminiLiveTextV2] Playing audio response', { 
                       dataLength: message.data.length, 
                       intArrayLength: intArray.length,
                       sampleRate: 24000 
                     });
+                    */
                   } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error('[useGeminiLiveTextV2] Audio playback error', e);

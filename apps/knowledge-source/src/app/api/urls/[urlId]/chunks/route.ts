@@ -8,12 +8,14 @@ import { db } from '@/lib/db'
 export async function GET(request: Request, context: { params: Promise<{ urlId: string }> }) {
   try {
     const { urlId } = await context.params
+    const { searchParams } = new URL(request.url)
+    const tenantId = searchParams.get('tenantId') || 'demo-tenant'
 
     // Get all chunks for this URL, ordered by creation time
     const chunks = await db.askbDocument.findMany({
       where: { 
         urlId: urlId,
-        tenantId: 'demo-tenant' // TODO: Make this configurable
+        tenantId: tenantId
       },
       select: {
         id: true,

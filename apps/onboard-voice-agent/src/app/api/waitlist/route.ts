@@ -1,0 +1,59 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+export async function POST(request: NextRequest) {
+  try {
+    const { email } = await request.json();
+
+    if (!email || !email.includes('@')) {
+      return NextResponse.json(
+        { error: 'Valid email address is required' },
+        { status: 400 }
+      );
+    }
+
+    // Check if email already exists
+    const existingEntry = await prisma.waitlist.findUnique({
+      where: { email: email.toLowerCase() }
+    });
+
+    if (existingEntry) {
+      return NextResponse.json(
+        { message: 'Email already registered for waitlist' },
+        { status: 200 }
+      );
+    }
+
+    // Create new waitlist entry
+    const waitlistEntry = await prisma.waitlist.create({
+      data: {
+        email: email.toLowerCase(),
+        tenantId: 'askable',
+        status: 'pending',
+        metadata: {
+          source: 'homepage',
+          timestamp: new Date().toISOString()
+        }
+      }
+    });
+
+    return NextResponse.json(
+      { 
+        message: 'Successfully joined waitlist!',
+        id: waitlistEntry.id 
+      },
+      { status: 201 }
+    );
+
+  } catch (error) {
+    console.error('Waitlist signup error:', error);
+    return NextResponse.json(
+      { error: 'Failed to join waitlist. Please try again.' },
+      { status: 500 }
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}

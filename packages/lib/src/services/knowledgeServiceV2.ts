@@ -122,8 +122,16 @@ class KnowledgeServiceV2 {
     }
   }
 
+
   async searchKnowledge(query: string, modelType: string = 'gemini-live'): Promise<KnowledgeSearchResultV2> {
     try {
+      console.debug('[knowledgeServiceV2] Starting knowledge search:', {
+        query,
+        modelType,
+        tenantId: this.tenantId,
+        baseUrl: this.knowledgeSourceBaseUrl
+      });
+
       // Search for relevant documents
       const searchResponse = await fetch(`${this.knowledgeSourceBaseUrl}/api/search`, {
         method: 'POST',
@@ -151,9 +159,19 @@ class KnowledgeServiceV2 {
         throw new Error('Search failed');
       }
 
+      console.debug('[knowledgeServiceV2] Initial search results:', {
+        totalResults: searchData.results.length,
+        firstResult: searchData.results[0]?.url
+      });
+
       // Deduplicate results by urlId first
       const uniqueResults = this.deduplicateByUrlId(searchData.results);
       
+      console.debug('[knowledgeServiceV2] After deduplication:', {
+        originalCount: searchData.results.length,
+        uniqueCount: uniqueResults.length
+      });
+
       // Get full page content for each unique result
       const results = await Promise.all(
         uniqueResults.map(async (result) => {
@@ -161,6 +179,13 @@ class KnowledgeServiceV2 {
           const fullContent = this.combineChunksInOrder(chunks);
           const tokenCount = this.estimateTokenCount(fullContent);
           
+          console.debug('[knowledgeServiceV2] Processed result:', {
+            urlId: result.urlId,
+            chunkCount: chunks.length,
+            tokenCount,
+            title: this.extractTitleFromContent(fullContent) || result.url
+          });
+
           return {
             urlId: result.urlId,
             url: result.url,
@@ -182,14 +207,14 @@ class KnowledgeServiceV2 {
 
       // Log token limit status
       if (tokenLimitExceeded) {
-        console.warn(`Knowledge base token limit exceeded for ${modelType}:`, {
+        console.warn(`[knowledgeServiceV2] Knowledge base token limit exceeded for ${modelType}:`, {
           totalTokenCount,
           tokenLimit,
           excessTokens: totalTokenCount - tokenLimit,
           resultsCount: results.length
         });
       } else {
-        console.log(`Knowledge base token usage for ${modelType}:`, {
+        console.log(`[knowledgeServiceV2] Knowledge base token usage for ${modelType}:`, {
           totalTokenCount,
           tokenLimit,
           utilizationPercent: Math.round((totalTokenCount / tokenLimit) * 100)
@@ -198,6 +223,12 @@ class KnowledgeServiceV2 {
 
       // Create context from results
       const context = this.formatResultsForContext(results, tokenLimitExceeded);
+
+      console.debug('[knowledgeServiceV2] Search completed:', {
+        finalResultCount: results.length,
+        contextLength: context.length,
+        tokenLimitExceeded
+      });
 
       return {
         query,
@@ -209,7 +240,7 @@ class KnowledgeServiceV2 {
         tokenLimitExceeded
       };
     } catch (error) {
-      console.error('Error searching v2 knowledge base:', error);
+      console.error('[knowledgeServiceV2] Error searching v2 knowledge base:', error);
       return {
         query,
         results: [],
@@ -224,13 +255,15 @@ class KnowledgeServiceV2 {
 
   private async getChunksForUrl(urlId: string): Promise<KnowledgeSourceChunk[]> {
     try {
-      const response = await fetch(`${this.knowledgeSourceBaseUrl}/api/urls/${urlId}/chunks`);
+      console.log(`getting chunks for urlId ${urlId}`)
+      const response = await fetch(`${this.knowledgeSourceBaseUrl}/api/urls/${urlId}/chunks?tenantId=${encodeURIComponent(this.tenantId)}`);
       
       if (!response.ok) {
         throw new Error('Failed to fetch chunks for URL');
       }
       
       const data: KnowledgeSourceChunksResponse = await response.json();
+      console.log(data)
       
       if (!data.success) {
         throw new Error('Failed to fetch chunks');
