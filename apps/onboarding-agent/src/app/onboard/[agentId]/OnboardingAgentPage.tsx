@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Box,
   Container,
@@ -9,7 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 import { AgentView, DynamicPanel, ConversationControls } from './components';
-import { useConversationFlow } from './hooks/useConversationFlow';
+import { useOnboarding } from './hooks/useOnboarding';
 
 interface AgentConfig {
   id: string;
@@ -66,32 +66,53 @@ export function OnboardingAgentPage({ agentConfig }: OnboardingAgentPageProps) {
   const {
     currentStep,
     totalSteps,
-    currentQuestion,
-    collectedData,
-    panelState,
-    isListening,
-    isSpeaking,
-    sessionId,
+    current: currentQuestion,
+    collected: collectedData,
+    panel: panelState,
+    agentResponse,
     handleUserInput,
-    handleVoiceToggle,
-    updatePanelState,
-  } = useConversationFlow(agentConfig);
+    toggleVoice: handleVoiceToggle,
+    isRecording,
+    voiceError,
+    liveStatus,
+    liveError,
+    reconnectLive,
+    disconnectLive,
+  } = useOnboarding({
+    agentId: agentConfig.id,
+    name: agentConfig.name,
+    introTitle: agentConfig.introductionContent.title,
+    introSubtitle: agentConfig.introductionContent.subtitle,
+    introContent: agentConfig.introductionContent.content,
+    steps: agentConfig.questions.map((q) => ({
+      id: q.id,
+      question: q.question,
+      slotName: q.slotName,
+      slotType: q.slotType,
+      type: q.type === 'options' ? 'options' : 'text_input',
+      options: q.options?.map((o) => o.label || o.value),
+      placeholder: q.placeholder,
+    })),
+  });
+  const isListening = isRecording;
+  const isSpeaking = false;
+  const isConnected = liveStatus === 'open';
+
+  const uiCurrentQuestion = useMemo(() => {
+    return agentConfig.questions[currentStep] ?? null;
+  }, [agentConfig, currentStep]);
+
+  // Test voice function
+  const handleTestVoice = useCallback(() => {
+    console.log('[OnboardingAgentPage] Testing voice functionality');
+    const testMessage = "Hello! This is a test of the voice functionality. Can you hear me clearly?";
+    handleUserInput(testMessage);
+  }, [handleUserInput]);
 
   // Update panel state when current question changes
   useEffect(() => {
-    if (currentQuestion) {
-      updatePanelState({
-        type: currentQuestion.type,
-        title: currentQuestion.displayConfig.title,
-        subtitle: currentQuestion.displayConfig.subtitle,
-        visual: currentQuestion.displayConfig.visual,
-        options: currentQuestion.options,
-        placeholder: currentQuestion.placeholder,
-        helpText: currentQuestion.helpText,
-        required: currentQuestion.isRequired,
-      });
-    }
-  }, [currentQuestion, updatePanelState]);
+    // Panel is driven via tool calls; no local update here
+  }, [currentQuestion]);
 
   return (
     <Box
@@ -124,6 +145,13 @@ export function OnboardingAgentPage({ agentConfig }: OnboardingAgentPageProps) {
           >
             {agentConfig.name}
           </Typography>
+          {!isConnected && (
+            <Box sx={{ mt: 1 }}>
+              <Typography variant="caption" sx={{ color: liveError ? '#ef4444' : '#9ca3af' }}>
+                {liveError ? `Voice connect error: ${liveError}` : 'Connecting to voice service...'}
+              </Typography>
+            </Box>
+          )}
         </Container>
       </Box>
 
@@ -156,7 +184,11 @@ export function OnboardingAgentPage({ agentConfig }: OnboardingAgentPageProps) {
               totalSteps={totalSteps}
               isListening={isListening}
               isSpeaking={isSpeaking}
+              isConnected={isConnected}
               collectedData={collectedData}
+              agentResponse={agentResponse}
+              voiceError={voiceError}
+              onTestVoice={handleTestVoice}
             />
           </Box>
 
@@ -192,13 +224,15 @@ export function OnboardingAgentPage({ agentConfig }: OnboardingAgentPageProps) {
           }}
         >
           <Container maxWidth="xl">
-            <ConversationControls
-              currentQuestion={currentQuestion}
+              <ConversationControls
+              currentQuestion={uiCurrentQuestion}
               onUserInput={handleUserInput}
               onVoiceToggle={handleVoiceToggle}
               isListening={isListening}
               isSpeaking={isSpeaking}
+              isConnected={isConnected}
               brandColors={agentConfig.brandColors}
+              voiceError={voiceError}
             />
           </Container>
         </Box>

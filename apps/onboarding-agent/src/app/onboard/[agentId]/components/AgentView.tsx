@@ -9,8 +9,9 @@ import {
   Paper,
   Stack,
   Chip,
+  Button,
 } from '@mui/material';
-import { Mic, MicOff, VolumeUp } from '@mui/icons-material';
+import { Mic, MicOff, VolumeUp, PlayArrow } from '@mui/icons-material';
 
 interface AgentConfig {
   id: string;
@@ -38,7 +39,11 @@ interface AgentViewProps {
   totalSteps: number;
   isListening: boolean;
   isSpeaking: boolean;
+  isConnected: boolean;
   collectedData: Record<string, any>;
+  agentResponse: string;
+  voiceError: string | null;
+  onTestVoice?: () => void;
 }
 
 export function AgentView({
@@ -47,9 +52,15 @@ export function AgentView({
   totalSteps,
   isListening,
   isSpeaking,
+  isConnected,
   collectedData,
+  agentResponse,
+  voiceError,
+  onTestVoice,
 }: AgentViewProps) {
-  const progress = totalSteps > 0 ? (currentStep / totalSteps) * 100 : 0;
+  const progress = totalSteps > 0 ? Math.min(100, (currentStep / totalSteps) * 100) : 0;
+  
+  // Debug logging removed to avoid console spam
 
   return (
     <Paper
@@ -153,18 +164,34 @@ export function AgentView({
         <Typography
           variant="body2"
           sx={{
-            color: '#6b7280',
+            color: isConnected ? '#6b7280' : '#ef4444',
             textAlign: 'center',
             mb: 2,
           }}
         >
-          {isListening 
+          {!isConnected 
+            ? 'Connecting to voice service...' 
+            : isListening 
             ? 'Listening...' 
             : isSpeaking 
             ? 'Speaking...' 
             : 'Ready to help'
           }
         </Typography>
+        
+        {voiceError && (
+          <Typography
+            variant="caption"
+            sx={{
+              color: '#ef4444',
+              textAlign: 'center',
+              mb: 1,
+              display: 'block',
+            }}
+          >
+            Voice Error: {voiceError}
+          </Typography>
+        )}
       </Box>
 
       {/* Progress Section */}
@@ -262,6 +289,75 @@ export function AgentView({
               </Box>
             ))}
           </Stack>
+        </Box>
+      )}
+
+      {/* Agent Response */}
+      {agentResponse && (
+        <Box sx={{ mb: 2 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: '#6b7280',
+              fontWeight: 500,
+              mb: 1,
+              display: 'block',
+            }}
+          >
+            Agent Response
+          </Typography>
+          <Typography
+            variant="body2"
+            sx={{
+              color: '#374151',
+              backgroundColor: '#f8fafc',
+              p: 2,
+              borderRadius: 2,
+              border: `1px solid ${agentConfig.brandColors.primary}20`,
+              lineHeight: 1.4,
+              maxHeight: 100,
+              overflow: 'auto',
+            }}
+          >
+            {agentResponse}
+          </Typography>
+        </Box>
+      )}
+
+      {/* Connection Status Debug */}
+      <Box sx={{ mt: 1, display: 'flex', justifyContent: 'center' }}>
+        <Chip
+          label={`Connection: ${isConnected ? 'Connected' : 'Disconnected'}`}
+          color={isConnected ? 'success' : 'error'}
+          size="small"
+          variant="outlined"
+        />
+      </Box>
+
+      {/* Test Voice Button */}
+      {onTestVoice && (
+        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'center' }}>
+          <Button
+            onClick={onTestVoice}
+            disabled={!isConnected}
+            startIcon={<PlayArrow />}
+            variant="outlined"
+            size="small"
+            sx={{
+              borderColor: agentConfig.brandColors.primary,
+              color: agentConfig.brandColors.primary,
+              '&:hover': {
+                borderColor: agentConfig.brandColors.primary,
+                backgroundColor: agentConfig.brandColors.primary + '10',
+              },
+              '&:disabled': {
+                borderColor: '#e5e7eb',
+                color: '#9ca3af',
+              },
+            }}
+          >
+            Test Voice
+          </Button>
         </Box>
       )}
 

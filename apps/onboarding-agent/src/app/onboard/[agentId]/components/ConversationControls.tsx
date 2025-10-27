@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Box,
   TextField,
@@ -41,11 +41,13 @@ interface ConversationControlsProps {
   onVoiceToggle: () => void;
   isListening: boolean;
   isSpeaking: boolean;
+  isConnected: boolean;
   brandColors: {
     primary: string;
     secondary: string;
     accent: string;
   };
+  voiceError: string | null;
 }
 
 export function ConversationControls({
@@ -54,9 +56,21 @@ export function ConversationControls({
   onVoiceToggle,
   isListening,
   isSpeaking,
+  isConnected,
   brandColors,
+  voiceError,
 }: ConversationControlsProps) {
   const [inputValue, setInputValue] = useState('');
+  const [useTextMode, setUseTextMode] = useState(false); // default voice-first
+  const autoStartedRef = useRef(false);
+
+  // Auto-start voice when connected the first time (voice-first UX)
+  useEffect(() => {
+    if (isConnected && !isSpeaking && !isListening && !useTextMode && !autoStartedRef.current) {
+      autoStartedRef.current = true;
+      onVoiceToggle();
+    }
+  }, [isConnected, isSpeaking, isListening, useTextMode, onVoiceToggle]);
 
   const handleSubmit = () => {
     if (inputValue.trim()) {
@@ -110,7 +124,20 @@ export function ConversationControls({
           gap: 1,
         }}
       >
-        {isSpeaking && (
+        {!isConnected && (
+          <>
+            <Typography
+              variant="body2"
+              sx={{
+                color: '#ef4444',
+                fontWeight: 500,
+              }}
+            >
+              Connecting to voice service...
+            </Typography>
+          </>
+        )}
+        {isConnected && isSpeaking && (
           <>
             <VolumeUp sx={{ color: brandColors.secondary, fontSize: '1.2rem' }} />
             <Typography
@@ -124,7 +151,7 @@ export function ConversationControls({
             </Typography>
           </>
         )}
-        {isListening && (
+        {isConnected && isListening && (
           <>
             <Mic sx={{ color: brandColors.accent, fontSize: '1.2rem' }} />
             <Typography
@@ -138,7 +165,7 @@ export function ConversationControls({
             </Typography>
           </>
         )}
-        {!isSpeaking && !isListening && (
+        {isConnected && !isSpeaking && !isListening && (
           <Typography
             variant="body2"
             sx={{
@@ -171,7 +198,7 @@ export function ConversationControls({
           {/* Voice Toggle Button */}
           <IconButton
             onClick={onVoiceToggle}
-            disabled={isSpeaking}
+            disabled={isSpeaking || !isConnected}
             sx={{
               backgroundColor: getVoiceButtonColor() + '20',
               color: getVoiceButtonColor(),
@@ -195,58 +222,87 @@ export function ConversationControls({
             )}
           </IconButton>
 
-          {/* Text Input */}
-          <TextField
-            fullWidth
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyPress={handleKeyPress}
-            placeholder={getPlaceholderText()}
-            disabled={isSpeaking}
-            multiline
-            maxRows={3}
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    onClick={handleSubmit}
-                    disabled={!inputValue.trim() || isSpeaking}
-                    sx={{
-                      color: brandColors.primary,
-                      '&:hover': {
-                        backgroundColor: brandColors.primary + '10',
-                        transform: 'scale(1.1)',
-                      },
-                      '&:disabled': {
-                        color: '#9ca3af',
-                      },
-                      transition: 'all 0.2s ease-in-out',
-                    }}
-                  >
-                    <Send />
-                  </IconButton>
-                </InputAdornment>
-              ),
-            }}
-            sx={{
-              '& .MuiOutlinedInput-root': {
-                borderRadius: 3,
-                fontSize: '1rem',
-                '& fieldset': {
-                  borderColor: brandColors.primary + '40',
+          {/* Text Input (hidden by default; shown when user switches to text) */}
+          {useTextMode && (
+            <TextField
+              fullWidth
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyPress={handleKeyPress}
+              placeholder={getPlaceholderText()}
+              disabled={isSpeaking || !isConnected}
+              multiline
+              maxRows={3}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      onClick={handleSubmit}
+                      disabled={!inputValue.trim() || isSpeaking || !isConnected}
+                      sx={{
+                        color: brandColors.primary,
+                        '&:hover': {
+                          backgroundColor: brandColors.primary + '10',
+                          transform: 'scale(1.1)',
+                        },
+                        '&:disabled': {
+                          color: '#9ca3af',
+                        },
+                        transition: 'all 0.2s ease-in-out',
+                      }}
+                    >
+                      <Send />
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: 3,
+                  fontSize: '1rem',
+                  '& fieldset': {
+                    borderColor: brandColors.primary + '40',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: brandColors.primary + '60',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: brandColors.primary,
+                  },
+                  '&.Mui-disabled': {
+                    backgroundColor: '#f9fafb',
+                  },
                 },
-                '&:hover fieldset': {
-                  borderColor: brandColors.primary + '60',
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: brandColors.primary,
-                },
-                '&.Mui-disabled': {
-                  backgroundColor: '#f9fafb',
-                },
-              },
-            }}
-          />
+              }}
+            />
+          )}
+        </Box>
+
+        {/* Subtle text/voice mode switch */}
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1 }}>
+          {!useTextMode ? (
+            <Typography
+              variant="caption"
+              sx={{ color: '#6b7280', cursor: 'pointer', textDecoration: 'underline' }}
+              onClick={() => setUseTextMode(true)}
+            >
+              Use text instead
+            </Typography>
+          ) : (
+            <Typography
+              variant="caption"
+              sx={{ color: '#6b7280', cursor: 'pointer', textDecoration: 'underline' }}
+              onClick={() => {
+                setUseTextMode(false);
+                // Resume voice immediately when switching back to voice
+                if (isConnected && !isListening && !isSpeaking) {
+                  onVoiceToggle();
+                }
+              }}
+            >
+              Back to voice
+            </Typography>
+          )}
         </Box>
 
         {/* Help Text */}
@@ -265,6 +321,21 @@ export function ConversationControls({
         )}
       </Paper>
 
+      {/* Error Display */}
+      {voiceError && (
+        <Typography
+          variant="caption"
+          sx={{
+            color: '#ef4444',
+            textAlign: 'center',
+            display: 'block',
+            mb: 1,
+          }}
+        >
+          Voice Error: {voiceError}
+        </Typography>
+      )}
+
       {/* Instructions */}
       <Typography
         variant="caption"
@@ -274,10 +345,13 @@ export function ConversationControls({
           display: 'block',
         }}
       >
-        {isListening 
-          ? 'Speak clearly into your microphone' 
-          : 'Type your response or click the microphone to speak'
-        }
+        {!isConnected
+          ? 'Connecting to voice service...'
+          : isListening
+          ? 'Speak clearly into your microphone'
+          : useTextMode
+          ? 'Type your response and press Enter to submit'
+          : 'Click the microphone to start speaking or use text instead'}
       </Typography>
     </Box>
   );
