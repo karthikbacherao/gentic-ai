@@ -64,7 +64,7 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: V
       >
         <Box sx={{ position: 'relative', zIndex: 1, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           {/* Header */}
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, flexShrink: 0 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, flexShrink: 0 }}>
             <Typography variant="h5" sx={{ color: 'white', fontWeight: 600 }}>
               Askable Voice Demo
             </Typography>
@@ -74,8 +74,8 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: V
           </Box>
 
           {/* Demo Agent Content */}
-          <Box sx={{ flex: 1, overflow: 'auto', background: 'rgba(255, 255, 255, 0.95)', borderRadius: '20px 20px 0 0', mt: 2 }}>
-            <AskableVoiceDemoAgent />
+          <Box sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <AskableVoiceDemoAgent hideTitle={true} />
           </Box>
         </Box>
       </Dialog>
@@ -90,7 +90,7 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: V
       onClose={onClose}
       PaperProps={{
         sx: {
-          height: '80vh',
+          height: '90vh',
           borderRadius: '20px 20px 0 0',
           background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
           position: 'relative',
@@ -110,7 +110,7 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: V
     >
       <Box sx={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
         {/* Header */}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 3, flexShrink: 0 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, flexShrink: 0 }}>
           <Typography variant="h5" sx={{ color: 'white', fontWeight: 600 }}>
             Askable Voice Demo
           </Typography>
@@ -120,8 +120,8 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: V
         </Box>
 
         {/* Demo Agent Content */}
-        <Box sx={{ flex: 1, overflow: 'auto', background: 'rgba(255, 255, 255, 0.95)', borderRadius: '20px 20px 0 0', mt: 2 }}>
-          <AskableVoiceDemoAgent />
+        <Box sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <AskableVoiceDemoAgent hideTitle={true} />
         </Box>
       </Box>
     </Drawer>
