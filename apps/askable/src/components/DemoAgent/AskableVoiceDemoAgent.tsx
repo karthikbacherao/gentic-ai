@@ -1,15 +1,27 @@
 "use client";
 import React from 'react';
-import { Container, Stack, Typography, Box } from '@mui/material';
+import { Container, Stack, Typography, Box, Select, MenuItem, FormControl, InputLabel } from '@mui/material';
 import { Mic, MicOff } from '@mui/icons-material';
 import { useGeminiLiveText } from '@/lib/hooks/useGeminiLive';
 import { useGeminiLiveVoice } from '@repo/lib/hooks/useGeminiLiveVoice';
 import { AppTheme } from '@repo/themes/common';
 
+const languages = [
+  { code: 'en', name: 'English', instruction: 'Speak in English' },
+  { code: 'hi', name: 'Hindi', instruction: 'Speak in Hindi' },
+  { code: 'mr', name: 'Marathi', instruction: 'Speak in Marathi' },
+  { code: 'ta', name: 'Tamil', instruction: 'Speak in Tamil' },
+  { code: 'te', name: 'Telugu', instruction: 'Speak in Telugu' },
+  { code: 'bn', name: 'Bengali', instruction: 'Speak in Bengali' },
+  { code: 'kn', name: 'Kannada', instruction: 'Speak in Kannada' },
+  { code: 'ml', name: 'Malayalam', instruction: 'Speak in Malayalam' },
+];
+
 export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle?: boolean }) {
   const [answer, setAnswer] = React.useState<string | null>(null);
   const [hasGreeted, setHasGreeted] = React.useState<boolean>(false);
-  const { status, responseText, error, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd } = useGeminiLiveText('gemini-2.0-flash-live-001');
+  const [selectedLanguage, setSelectedLanguage] = React.useState<string>('en');
+  const { status, responseText, error, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd } = useGeminiLiveText('gemini-2.0-flash-live-001', selectedLanguage);
   const { isRecording, start: startVoiceRecording, stop: stopVoiceRecording, status: voiceStatus, error: voiceError } = useGeminiLiveVoice({ 
     onChunk: (blob) => sendRealtimeMedia(blob) 
   });
@@ -62,6 +74,54 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
       {hideTitle ? (
         <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
           <Stack spacing={3} alignItems="center" sx={{ width: '100%', maxWidth: 500 }}>
+            {/* Language Selector */}
+            <FormControl size="small" sx={{ minWidth: 120 }}>
+              <InputLabel sx={{ color: 'white' }}>Language</InputLabel>
+              <Select
+                value={selectedLanguage}
+                label="Language"
+                onChange={(e) => setSelectedLanguage(e.target.value)}
+                sx={{
+                  color: 'white',
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  },
+                  '&:hover .MuiOutlinedInput-notchedOutline': {
+                    borderColor: 'rgba(255, 255, 255, 0.5)',
+                  },
+                  '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                    borderColor: 'white',
+                  },
+                  '& .MuiSvgIcon-root': {
+                    color: 'white',
+                  },
+                }}
+                MenuProps={{
+                  PaperProps: {
+                    sx: {
+                      bgcolor: 'rgba(0, 0, 0, 0.8)',
+                      backdropFilter: 'blur(10px)',
+                      '& .MuiMenuItem-root': {
+                        color: 'white',
+                        '&:hover': {
+                          bgcolor: 'rgba(255, 255, 255, 0.1)',
+                        },
+                        '&.Mui-selected': {
+                          bgcolor: 'rgba(255, 255, 255, 0.2)',
+                        },
+                      },
+                    },
+                  },
+                }}
+              >
+                {languages.map((lang) => (
+                  <MenuItem key={lang.code} value={lang.code}>
+                    {lang.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
             {/* Single Interactive Microphone */}
             <Box
               onClick={handleVoiceToggle}
@@ -160,12 +220,12 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
                     ? 'Speaking' 
                     : hasGreeted 
                       ? 'Ready' 
-                      : 'Click to start'}
+                      : 'Click mic to start'}
               </Typography>
             </Box>
 
             {/* Answer Display */}
-            {answer && (
+            {false && (
               <Box
                 sx={{
                   mt: 2,
@@ -194,9 +254,25 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
               Askable Voice Demo
             </Typography>
             
-            <Typography variant="h6" textAlign="center" color="text.secondary" sx={{ mb: 3, maxWidth: 600 }}>
+            <Typography variant="h6" textAlign="center" color="text.secondary" sx={{ mb: 2, maxWidth: 600 }}>
               Experience Askable's AI-powered voice assistant. Click the microphone to start a voice conversation.
             </Typography>
+
+            {/* Language Selector */}
+            <FormControl size="small" sx={{ minWidth: 120 }}>
+              <InputLabel>Language</InputLabel>
+              <Select
+                value={selectedLanguage}
+                label="Language"
+                onChange={(e) => setSelectedLanguage(e.target.value)}
+              >
+                {languages.map((lang) => (
+                  <MenuItem key={lang.code} value={lang.code}>
+                    {lang.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
 
             {/* Single Interactive Microphone */}
             <Box
@@ -296,12 +372,12 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
                     ? 'Speaking' 
                     : hasGreeted 
                       ? 'Ready' 
-                      : 'Click to start'}
+                      : 'Click mic to start'}
               </Typography>
             </Box>
 
             {/* Answer Display */}
-            {answer && (
+            { false && (
               <Box
                 sx={{
                   mt: 2,

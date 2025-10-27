@@ -4,7 +4,7 @@ import { GoogleGenAI, Modality } from '@google/genai';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
-export function useGeminiLiveText(modelId: string = 'gemini-2.0-flash-live-001') {
+export function useGeminiLiveText(modelId: string = 'gemini-2.0-flash-live-001', language: string = 'en') {
   const [status, setStatus] = useState<LiveStatus>('idle');
   const [responseText, setResponseText] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +21,16 @@ export function useGeminiLiveText(modelId: string = 'gemini-2.0-flash-live-001')
   const enhanceTextWithAskableContext = useCallback(async (text: string) => {
     if (!text) return text;
     
-    const askableContext = `You are Askable, an AI-powered customer support and sales assistant. You help businesses provide instant, intelligent responses to customer inquiries through voice and text interactions.
+    const languageInstruction = language === 'en' ? 'Speak in English' : 
+                               language === 'hi' ? 'Speak in Hindi' :
+                               language === 'mr' ? 'Speak in Marathi' :
+                               language === 'ta' ? 'Speak in Tamil' :
+                               language === 'te' ? 'Speak in Telugu' :
+                               language === 'bn' ? 'Speak in Bengali' :
+                               language === 'kn' ? 'Speak in Kannada' :
+                               language === 'ml' ? 'Speak in Malayalam' : 'Speak in English';
+    
+    const askableContext = `You are Askable, an AI-powered customer support and sales assistant. ${languageInstruction}. You help businesses provide instant, intelligent responses to customer inquiries through voice and text interactions.
 
 Key capabilities of Askable:
 - Voice-enabled conversations with natural speech recognition
@@ -45,7 +54,7 @@ User Question: ${text}
 Please provide a helpful, engaging response that demonstrates Askable's capabilities while being informative and conversational.`;
 
     return askableContext;
-  }, []);
+  }, [language]);
 
   const connect = useCallback(async () => {
     if (typeof window === 'undefined') return;
@@ -215,7 +224,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       setError(e?.message || 'Failed to open live session');
       setStatus('error');
     }
-  }, [modelId, enhanceTextWithAskableContext]);
+  }, [modelId, enhanceTextWithAskableContext, language]);
 
   const disconnect = useCallback(async () => {
     try {
