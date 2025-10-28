@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GoogleGenAI, Modality } from '@google/genai';
+import { GoogleGenAI, Modality, Type } from '@google/genai';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
@@ -30,7 +30,13 @@ export function useGeminiLiveText(modelId: string = 'gemini-2.0-flash-live-001',
                                language === 'kn' ? 'Speak in Kannada' :
                                language === 'ml' ? 'Speak in Malayalam' : 'Speak in English';
     
-    const askableContext = `You are Askable, an AI-powered customer support and sales assistant. ${languageInstruction}. You help businesses provide instant, intelligent responses to customer inquiries through voice and text interactions.
+    const askableContext = `
+    You are Askable, an AI-powered customer support and sales assistant. 
+    You help businesses provide instant, intelligent responses to customer inquiries through voice and text interactions.
+
+    Language Instructions: ${languageInstruction}. 
+    - When English is the chosen language, speak in plain English. 
+    - When an Indian Language is selected, speak in code-mixed Indian language using English words when appropiate and speak in casual language. 
 
 Key capabilities of Askable:
 - Voice-enabled conversations with natural speech recognition
@@ -48,6 +54,9 @@ Your role is to:
 3. Demonstrate conversational AI capabilities
 4. Answer questions about voice AI, customer support automation, and sales assistance
 5. Provide helpful, engaging responses that showcase Askable's potential
+6. At the end of the conversation, ask for the user's email address to join the waitlist for early access
+
+IMPORTANT: When the user provides their email address, you MUST use the postUserData function call tool to submit it to the waitlist. Do NOT generate executable code - use the proper function call tool. Always ask for their email at the end of the conversation.
 
 User Question: ${text}
 
@@ -55,6 +64,40 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
 
     return askableContext;
   }, [language]);
+
+  // Tool call function to post user data to waitlist
+  const postUserData = useCallback(async (email: string) => {
+    try {
+      const response = await fetch('/api/waitlist', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      const data = await response.json();
+      
+      if (response.ok) {
+        return {
+          success: true,
+          message: data.message || 'Successfully joined the waitlist!',
+          id: data.id
+        };
+      } else {
+        return {
+          success: false,
+          error: data.error || 'Failed to join waitlist'
+        };
+      }
+    } catch (error) {
+      console.error('Error posting user data:', error);
+      return {
+        success: false,
+        error: 'Network error. Please try again.'
+      };
+    }
+  }, []);
 
   const connect = useCallback(async () => {
     if (typeof window === 'undefined') return;
@@ -84,6 +127,26 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
           speechConfig: {
             voiceConfig: {prebuiltVoiceConfig: {voiceName: 'Orus'}},
           },
+          tools: [
+            {
+              functionDeclarations: [
+                {
+                  name: 'submit_user_email',
+                  description: 'Submit user email to the waitlist for early access to Askable',
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      email: {
+                        type: Type.STRING,
+                        description: 'User email address to add to waitlist'
+                      }
+                    },
+                    required: ['email']
+                  }
+                }
+              ]
+            }
+          ]
         },
         callbacks: {
           onopen: () => {
@@ -100,7 +163,160 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             setStatus('error');
           },
           onmessage: async (message: any) => {
-            console.debug('[useGeminiLiveText] Message received', message);
+            //console.debug('[useGeminiLiveText] Message received', message);
+            
+            // Handle tool calls
+            if (message.serverContent?.modelTurn?.parts) {
+              console.log('tool call: ', message)
+
+              const executableCodeParts = message.serverContent.modelTurn.parts
+                .filter((part: any) => part.executableCode);
+              
+              for (const codePart of executableCodeParts) {
+                const executableCode = codePart.executableCode;
+                console.log('[useGeminiLiveText] Executable code received', executableCode);
+                
+                if (executableCode.language === 'PYTHON' && executableCode.code) {
+                  const code = executableCode.code;
+                  
+                  // Check if it's a submit_user_email call - handle various formats
+                  const emailMatch = code.match(/submit_user_email\(email=["']([^"']+)["']\)/) || 
+                                    code.match(/submit_user_email\(email=([^)]+)\)/) ||
+                                    code.match(/submit_user_email\(["']([^"']+)["']\)/) ||
+                                    code.match(/submit_user_email\(([^)]+)\)/);
+                  
+                  if (emailMatch) {
+                    const email = emailMatch[1].replace(/["']/g, '').trim(); // Remove quotes and trim
+                    console.log('[useGeminiLiveText] Extracted email from code:', email);
+                    
+                    // Validate email format
+                    if (email.includes('@') && email.includes('.')) {
+                      try {
+                        const result = await postUserData(email);
+                        console.log('[useGeminiLiveText] Email submission result', result);
+                        
+                        // Send tool response back to the model
+                        await sessionRef.current.sendToolResponse({
+                          functionResponses: [{
+                            id: 'submit_user_email_response',
+                            name: 'submit_user_email',
+                            response: result
+                          }]
+                        });
+                        
+                        // Add confirmation message to response text for display
+                        const confirmationMessage = result.success 
+                          ? `Perfect! I've successfully added ${email} to our waitlist. ${result.message} You'll be among the first to know when Askable is ready!`
+                          : `I encountered an issue adding your email to the waitlist: ${result.error}. Please try again or contact support.`;
+                        
+                        setResponseText((prev) => (prev ? prev + "\n" : '') + confirmationMessage);
+                      } catch (error) {
+                        console.error('[useGeminiLiveText] Email submission error', error);
+                        
+                        // Send error tool response back to the model
+                        await sessionRef.current.sendToolResponse({
+                          functionResponses: [{
+                            id: 'submit_user_email_error',
+                            name: 'submit_user_email',
+                            response: {
+                              success: false,
+                              error: 'Failed to process email submission due to a technical error'
+                            }
+                          }]
+                        });
+                        
+                        const errorMessage = `I'm sorry, I encountered a technical issue while adding your email to the waitlist. Please try again in a moment.`;
+                        setResponseText((prev) => (prev ? prev + "\n" : '') + errorMessage);
+                      }
+                    } else {
+                      console.log('[useGeminiLiveText] Invalid email format:', email);
+                      
+                      // Send invalid email tool response back to the model
+                      await sessionRef.current.sendToolResponse({
+                        functionResponses: [{
+                          id: 'submit_user_email_invalid',
+                          name: 'submit_user_email',
+                          response: {
+                            success: false,
+                            error: 'Invalid email format provided'
+                          }
+                        }]
+                      });
+                      
+                      const errorMessage = `I need a valid email address to add you to our waitlist. Please provide your email address.`;
+                      setResponseText((prev) => (prev ? prev + "\n" : '') + errorMessage);
+                    }
+                  }
+                }
+              }
+
+              const toolCallParts = message.serverContent.modelTurn.parts
+                .filter((part: any) => part.functionCall);
+             
+              for (const toolCallPart of toolCallParts) {
+                const functionCall = toolCallPart.functionCall;
+                console.debug('[useGeminiLiveText] Tool call received', functionCall);
+                
+                if (functionCall.name === 'submit_user_email') {
+                  const email = functionCall.args?.email;
+                  if (email) {
+                    try {
+                      const result = await postUserData(email);
+                      console.debug('[useGeminiLiveText] Tool call result', result);
+                      
+                      // Send tool response back to the model
+                      await sessionRef.current.sendToolResponse({
+                        functionResponses: [{
+                          id: 'submit_user_email_response',
+                          name: 'submit_user_email',
+                          response: result
+                        }]
+                      });
+                      
+                      // Add confirmation message to response text for display
+                      const confirmationMessage = result.success 
+                        ? `Perfect! I've successfully added ${email} to our waitlist. ${result.message} You'll be among the first to know when Askable is ready!`
+                        : `I encountered an issue adding your email to the waitlist: ${result.error}. Please try again or contact support.`;
+                      
+                      setResponseText((prev) => (prev ? prev + "\n" : '') + confirmationMessage);
+                    } catch (error) {
+                      console.error('[useGeminiLiveText] Tool call error', error);
+                      
+                      // Send error tool response back to the model
+                      await sessionRef.current.sendToolResponse({
+                        functionResponses: [{
+                          id: 'submit_user_email_error',
+                          name: 'submit_user_email',
+                          response: {
+                            success: false,
+                            error: 'Failed to process email submission due to a technical error'
+                          }
+                        }]
+                      });
+                      
+                      // Add error message to response text for display
+                      const errorMessage = `I'm sorry, I encountered a technical issue while adding your email to the waitlist. Please try again in a moment.`;
+                      setResponseText((prev) => (prev ? prev + "\n" : '') + errorMessage);
+                    }
+                  } else {
+                    // Handle case where email is not provided
+                    await sessionRef.current.sendToolResponse({
+                      functionResponses: [{
+                        id: 'submit_user_email_no_email',
+                        name: 'submit_user_email',
+                        response: {
+                          success: false,
+                          error: 'No email address provided'
+                        }
+                      }]
+                    });
+                    
+                    const errorMessage = `I need a valid email address to add you to our waitlist. Please provide your email address.`;
+                    setResponseText((prev) => (prev ? prev + "\n" : '') + errorMessage);
+                  }
+                }
+              }
+            }
             
             // Handle text response - extract text from modelTurn parts
             if (message.serverContent?.modelTurn?.parts) {
@@ -156,11 +372,11 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
                 nextStartTimeRef.current = nextStartTimeRef.current + audioBuffer.duration;
                 sourcesRef.current.add(source);
                 
-                console.debug('[useGeminiLiveText] Playing audio response', { 
+                /*console.debug('[useGeminiLiveText] Playing audio response', { 
                   dataLength: message.data.length, 
                   intArrayLength: intArray.length,
                   sampleRate: 24000 
-                });
+                });*/
               } catch (e) {
                 console.error('[useGeminiLiveText] Audio playback error', e);
               }
@@ -224,7 +440,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       setError(e?.message || 'Failed to open live session');
       setStatus('error');
     }
-  }, [modelId, enhanceTextWithAskableContext, language]);
+  }, [modelId, enhanceTextWithAskableContext, language, postUserData]);
 
   const disconnect = useCallback(async () => {
     try {
@@ -258,7 +474,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
 
   const sendRealtimeAudioBase64 = useCallback(async (base64: string, mimeType: string) => {
     if (!sessionRef.current) return;
-    console.debug('[useGeminiLiveText] Sending audio base64', { mimeType, size: base64?.length || 0 });
+    //console.debug('[useGeminiLiveText] Sending audio base64', { mimeType, size: base64?.length || 0 });
     await sessionRef.current.sendRealtimeInput({ audio: { data: base64, mimeType } });
   }, []);
 
@@ -272,14 +488,14 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       return;
     }
     
-    console.debug('[useGeminiLiveText] Sending media blob', { type: blob?.type, size: blob?.size, status });
+    //console.debug('[useGeminiLiveText] Sending media blob', { type: blob?.type, size: blob?.size, status });
     
     try {
       // Convert Blob to base64 for sendRealtimeInput
       const arrayBuffer = await blob.arrayBuffer();
       const base64Audio = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
       
-      console.debug('[useGeminiLiveText] Converted to base64', { base64Length: base64Audio.length });
+      //console.debug('[useGeminiLiveText] Converted to base64', { base64Length: base64Audio.length });
       
       await sessionRef.current.sendRealtimeInput({
         media: {
@@ -288,7 +504,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         }
       });
       
-      console.debug('[useGeminiLiveText] Successfully sent audio chunk');
+      //console.debug('[useGeminiLiveText] Successfully sent audio chunk');
     } catch (error) {
       console.error('[useGeminiLiveText] Error sending audio chunk', error);
     }

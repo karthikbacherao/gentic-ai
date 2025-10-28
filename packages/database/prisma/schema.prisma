@@ -902,6 +902,7 @@ model OBAgent {
   // Relations
   questions OBAgentQuestion[]
   sessions  OBAgentSession[]
+  responses OBAgentResponse[]
   analytics OBAgentAnalytics[]
 
   @@index([tenantId])

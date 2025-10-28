@@ -23,7 +23,6 @@ export { default as settingsForm } from './settingsForm';
 export { default as ResponsiveMenu } from './ResponsiveMenu';
 export { default as DataTable } from './DataTable';
 export { default as chipArray } from './chip-array';
-export { Mdx as mdxComponents } from './mdx-components';
 export { default as subscription } from './subscription';
 export { default as agentsList } from './agents-list';
 export { default as appbarComponent } from './appbar-component';

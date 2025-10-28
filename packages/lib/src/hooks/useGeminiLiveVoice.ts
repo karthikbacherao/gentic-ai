@@ -65,12 +65,12 @@ export function useGeminiLiveVoice(options: UseGeminiLiveVoiceOptions = {}) {
         const pcmData = inputBuffer.getChannelData(0);
         const blob = createBlob(pcmData);
         // eslint-disable-next-line no-console
-        console.debug('[useGeminiLiveVoice] Sending audio chunk', { 
+        /*console.debug('[useGeminiLiveVoice] Sending audio chunk', { 
           isRecording: isRecordingRef.current, 
           blobSize: blob.size, 
           blobType: blob.type,
           pcmLength: pcmData.length 
-        });
+        });*/
         onChunk?.(blob);
       };
 
