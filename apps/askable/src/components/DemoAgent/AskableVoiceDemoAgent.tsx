@@ -3,7 +3,7 @@ import React from 'react';
 import { Container, Stack, Typography, Box, Select, MenuItem, FormControl, InputLabel } from '@mui/material';
 import { Mic, MicOff } from '@mui/icons-material';
 import { useGeminiLiveText } from '@/lib/hooks/useGeminiLive';
-import { useGeminiLiveVoice } from '@repo/lib/hooks/useGeminiLiveVoice';
+import { useGeminiLiveVoice } from '@/lib/hooks/useGeminiLiveVoice';
 import { AppTheme } from '@repo/themes/common';
 
 const languages = [
@@ -21,7 +21,7 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
   const [answer, setAnswer] = React.useState<string | null>(null);
   const [hasGreeted, setHasGreeted] = React.useState<boolean>(false);
   const [selectedLanguage, setSelectedLanguage] = React.useState<string>('en');
-  const { status, responseText, error, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd } = useGeminiLiveText('gemini-2.0-flash-live-001', selectedLanguage);
+  const { status, responseText, error, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd } = useGeminiLiveText('gemini-2.5-flash-native-audio-preview-09-2025', selectedLanguage);
   const { isRecording, start: startVoiceRecording, stop: stopVoiceRecording, status: voiceStatus, error: voiceError } = useGeminiLiveVoice({ 
     onChunk: (blob) => sendRealtimeMedia(blob) 
   });

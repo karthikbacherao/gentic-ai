@@ -4,7 +4,7 @@ import { GoogleGenAI, Modality, Type } from '@google/genai';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
-export function useGeminiLiveText(modelId: string = 'gemini-2.0-flash-live-001', language: string = 'en') {
+export function useGeminiLiveText(modelId: string = 'gemini-2.5-flash-native-audio-preview-09-2025', language: string = 'en') {
   const [status, setStatus] = useState<LiveStatus>('idle');
   const [responseText, setResponseText] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -167,7 +167,6 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             
             // Handle tool calls
             if (message.serverContent?.modelTurn?.parts) {
-              console.log('tool call: ', message)
 
               const executableCodeParts = message.serverContent.modelTurn.parts
                 .filter((part: any) => part.executableCode);
@@ -255,6 +254,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
              
               for (const toolCallPart of toolCallParts) {
                 const functionCall = toolCallPart.functionCall;
+                const callId = functionCall?.id || 'submit_user_email';
                 console.debug('[useGeminiLiveText] Tool call received', functionCall);
                 
                 if (functionCall.name === 'submit_user_email') {
@@ -264,10 +264,10 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
                       const result = await postUserData(email);
                       console.debug('[useGeminiLiveText] Tool call result', result);
                       
-                      // Send tool response back to the model
+                      // Send tool response back to the model with correlation id
                       await sessionRef.current.sendToolResponse({
                         functionResponses: [{
-                          id: 'submit_user_email_response',
+                          id: callId,
                           name: 'submit_user_email',
                           response: result
                         }]
@@ -282,10 +282,10 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
                     } catch (error) {
                       console.error('[useGeminiLiveText] Tool call error', error);
                       
-                      // Send error tool response back to the model
+                      // Send error tool response back to the model with correlation id
                       await sessionRef.current.sendToolResponse({
                         functionResponses: [{
-                          id: 'submit_user_email_error',
+                          id: callId,
                           name: 'submit_user_email',
                           response: {
                             success: false,
@@ -299,10 +299,10 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
                       setResponseText((prev) => (prev ? prev + "\n" : '') + errorMessage);
                     }
                   } else {
-                    // Handle case where email is not provided
+                    // Handle case where email is not provided (use correlation id)
                     await sessionRef.current.sendToolResponse({
                       functionResponses: [{
-                        id: 'submit_user_email_no_email',
+                        id: callId,
                         name: 'submit_user_email',
                         response: {
                           success: false,

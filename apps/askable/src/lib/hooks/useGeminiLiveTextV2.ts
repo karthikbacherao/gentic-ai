@@ -4,7 +4,7 @@ import { GoogleGenAI, Modality } from '@google/genai';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
-export function useGeminiLiveTextV2(modelId: string = 'gemini-2.0-flash-live-001', agentId?: string, tenantIdOverride?: string) {
+export function useGeminiLiveTextV2(modelId: string = 'gemini-2.5-flash-native-audio-preview-09-2025', agentId?: string, tenantIdOverride?: string) {
   const [status, setStatus] = useState<LiveStatus>('idle');
   const [responseText, setResponseText] = useState<string>('');
   const [error, setError] = useState<string | null>(null);

@@ -3,10 +3,9 @@ import React from 'react';
 import { Container, Stack, Typography } from '@mui/material';
 import { AskableQnA } from '@repo/ui/components/AskableQnA';
 import { VoiceOrb } from '@repo/ui/components/VoiceOrb';
-import { useSpeech } from '@repo/lib/hooks/useSpeech';
 import { useGeminiLiveText } from '@/lib/hooks/useGeminiLive';
 import { useGeminiLiveTextV2 } from '@/lib/hooks/useGeminiLiveTextV2';
-import { useGeminiLiveVoice } from '@repo/lib/hooks/useGeminiLiveVoice';
+import { useGeminiLiveVoice } from '@/lib/hooks/useGeminiLiveVoice';
 import { AppTheme } from '@repo/themes/common';
 
 function getSpacingForTheme(themeId: string): 'compact' | 'dense' | 'standard' {
@@ -27,8 +26,7 @@ function getSpacingForTheme(themeId: string): 'compact' | 'dense' | 'standard' {
 
 export default function AskableVoiceDemoAgent() {
   const [answer, setAnswer] = React.useState<string | null>(null);
-  const { isSpeaking } = useSpeech();
-  const { status, responseText, error, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd, getKnowledgeBasedFollowUps } = useGeminiLiveText('gemini-2.0-flash-live-001');
+  const { status, responseText, error, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd, getKnowledgeBasedFollowUps } = useGeminiLiveText('gemini-2.5-flash-native-audio-preview-09-2025');
   const { isRecording, start: startVoiceRecording, stop: stopVoiceRecording, toggle: toggleVoiceRecording, status: voiceStatus, error: voiceError } = useGeminiLiveVoice({ 
     onChunk: (blob) => sendRealtimeMedia(blob) 
   });
