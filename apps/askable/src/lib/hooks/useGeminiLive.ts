@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GoogleGenAI, Modality, Type } from '@google/genai';
+import { ASKABLE_DEMO_MODEL_ID, ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
-export function useGeminiLiveText(modelId: string = 'gemini-2.5-flash-native-audio-preview-09-2025', language: string = 'en') {
+export function useGeminiLiveText(modelId: string = ASKABLE_DEMO_MODEL_ID, language: string = 'en') {
   const [status, setStatus] = useState<LiveStatus>('idle');
   const [responseText, setResponseText] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +37,8 @@ export function useGeminiLiveText(modelId: string = 'gemini-2.5-flash-native-aud
 
     Language Instructions: ${languageInstruction}. 
     - When English is the chosen language, speak in plain English. 
-    - When an Indian Language is selected, speak in code-mixed Indian language using English words when appropiate and speak in casual language. 
+    - When an Indian Language is selected, speak in code-mixed Indian language using English words when appropiate and when necessary but keep the English words to a minimum. Choose words like 'internet' and 'artificial intelligence' for example as code-mixed English words and use others as required.
+    - speak in casual language. 
 
 Key capabilities of Askable:
 - Voice-enabled conversations with natural speech recognition
@@ -54,7 +56,9 @@ Your role is to:
 3. Demonstrate conversational AI capabilities
 4. Answer questions about voice AI, customer support automation, and sales assistance
 5. Provide helpful, engaging responses that showcase Askable's potential
-6. At the end of the conversation, ask for the user's email address to join the waitlist for early access
+6. At the end of the conversation, ask for the user's email address to join the waitlist for early access. 
+And, double check the email address by spelling it out before adding it. Use English letters for spelling it out even when an Indian language is selected.
+Make sure to end the conversation with the user and letting them know that you'll add the email before invoking the submit user email tool. 
 
 IMPORTANT: When the user provides their email address, you MUST use the postUserData function call tool to submit it to the waitlist. Do NOT generate executable code - use the proper function call tool. Always ask for their email at the end of the conversation.
 
@@ -62,7 +66,8 @@ User Question: ${text}
 
 Please provide a helpful, engaging response that demonstrates Askable's capabilities while being informative and conversational.`;
 
-    return askableContext;
+    // Prepend centralized system prompt for Askable Demo Agent
+    return `${ASKABLE_AGENT_SYSTEM_PROMPT}\n\n${askableContext}`;
   }, [language]);
 
   // Tool call function to post user data to waitlist
@@ -119,13 +124,49 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       nextStartTimeRef.current = outputAudioContext.currentTime;
 
       const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY });
+      // INSERT_YOUR_CODE
+      // Convert incoming language code (e.g., 'en', 'ta', 'hi') to ISO format (e.g., 'en-EN', 'ta-TA').
+      // Recognize these Indian languages: hindi (hi), tamil (ta), marathi (mr), kannada (kn),
+      // telugu (te), malayalam (ml), bengali (bn).
+      // Accept a variable `language` containing the code, fallback to 'en-EN'.
+      const languageMap: Record<string, string> = {
+        hi: 'hi-IN', // Hindi
+        ta: 'ta-IN', // Tamil
+        mr: 'mr-IN', // Marathi
+        kn: 'kn-IN', // Kannada
+        te: 'te-IN', // Telugu
+        ml: 'ml-IN', // Malayalam
+        bn: 'bn-IN', // Bengali
+        en: 'en-US'  // English as default/fallback
+      };
+
+      let selectedLanguageCode = 'en-US'; // default
+
+      if (typeof language === 'string' && language.trim() !== '') {
+        const lang = language.trim().toLowerCase();
+        if (languageMap.hasOwnProperty(lang)) {
+          selectedLanguageCode = languageMap[lang];
+        } else {
+          // Fallback for unknown codes: format as 'xx-XX' if possible
+          if (/^[a-z]{2}$/.test(lang)) {
+            selectedLanguageCode = `${lang}-${lang.toUpperCase()}`;
+          } else if (/^[a-z]{2}-[a-z]{2}$/i.test(lang)) {
+            const [l, r] = lang.split('-');
+            selectedLanguageCode = `${l.toLowerCase()}-${r.toUpperCase()}`;
+          } else {
+            selectedLanguageCode = 'en-US';
+          }
+        }
+      }
+
       const session = await ai.live.connect({
         model: modelId,
         config: {
           responseModalities: [Modality.AUDIO],
           inputAudioTranscription: {},
           speechConfig: {
-            voiceConfig: {prebuiltVoiceConfig: {voiceName: 'Orus'}},
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Orus' } },
+            languageCode: selectedLanguageCode,
           },
           tools: [
             {
@@ -163,7 +204,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             setStatus('error');
           },
           onmessage: async (message: any) => {
-            //console.debug('[useGeminiLiveText] Message received', message);
+            console.debug('[useGeminiLiveText] Message received');
             
             // Handle tool calls
             if (message.serverContent?.modelTurn?.parts) {
@@ -372,11 +413,11 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
                 nextStartTimeRef.current = nextStartTimeRef.current + audioBuffer.duration;
                 sourcesRef.current.add(source);
                 
-                /*console.debug('[useGeminiLiveText] Playing audio response', { 
+                console.debug('[useGeminiLiveText] Playing audio response', { 
                   dataLength: message.data.length, 
                   intArrayLength: intArray.length,
                   sampleRate: 24000 
-                });*/
+                });
               } catch (e) {
                 console.error('[useGeminiLiveText] Audio playback error', e);
               }
@@ -474,7 +515,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
 
   const sendRealtimeAudioBase64 = useCallback(async (base64: string, mimeType: string) => {
     if (!sessionRef.current) return;
-    //console.debug('[useGeminiLiveText] Sending audio base64', { mimeType, size: base64?.length || 0 });
+    console.debug('[useGeminiLiveText] Sending audio base64', { mimeType, size: base64?.length || 0 });
     await sessionRef.current.sendRealtimeInput({ audio: { data: base64, mimeType } });
   }, []);
 
@@ -488,14 +529,14 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       return;
     }
     
-    //console.debug('[useGeminiLiveText] Sending media blob', { type: blob?.type, size: blob?.size, status });
+    console.debug('[useGeminiLiveText] Sending media blob', { type: blob?.type, size: blob?.size, status });
     
     try {
-      // Convert Blob to base64 for sendRealtimeInput
+      //Convert Blob to base64 for sendRealtimeInput
       const arrayBuffer = await blob.arrayBuffer();
       const base64Audio = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
       
-      //console.debug('[useGeminiLiveText] Converted to base64', { base64Length: base64Audio.length });
+      console.debug('[useGeminiLiveText] Converted to base64', { base64Length: base64Audio.length });
       
       await sessionRef.current.sendRealtimeInput({
         media: {
@@ -504,7 +545,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         }
       });
       
-      //console.debug('[useGeminiLiveText] Successfully sent audio chunk');
+      console.debug('[useGeminiLiveText] Successfully sent audio chunk');
     } catch (error) {
       console.error('[useGeminiLiveText] Error sending audio chunk', error);
     }

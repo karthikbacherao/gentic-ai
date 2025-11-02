@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GoogleGenAI, Modality } from '@google/genai';
+import { ASKABLE_DEMO_MODEL_ID, ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
-export function useGeminiLiveTextV2(modelId: string = 'gemini-2.5-flash-native-audio-preview-09-2025', agentId?: string, tenantIdOverride?: string) {
+export function useGeminiLiveTextV2(modelId: string = ASKABLE_DEMO_MODEL_ID, agentId?: string, tenantIdOverride?: string) {
   const [status, setStatus] = useState<LiveStatus>('idle');
   const [responseText, setResponseText] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +45,7 @@ User Question: ${text}
 
 Please provide a helpful, engaging response that demonstrates Askable's capabilities while being informative and conversational.`;
 
-    return askableContext;
+    return `${ASKABLE_AGENT_SYSTEM_PROMPT}\n\n${askableContext}`;
   }, []);
 
   const connect = useCallback(async () => {
@@ -214,7 +215,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       console.error('[useGeminiLiveTextV2] Failed to connect', e);
       setError(e?.message || 'Failed to open live session');
       setStatus('error');
-    }
+    } 
   }, [modelId, enhanceTextWithAskableContext]);
 
   const disconnect = useCallback(async () => {
