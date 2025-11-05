@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GoogleGenAI, Modality, Type } from '@google/genai';
+import { GoogleGenAI, Modality, StartSensitivity, EndSensitivity, Type } from '@google/genai';
 import { ASKABLE_DEMO_MODEL_ID, ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
@@ -137,6 +137,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         te: 'te-IN', // Telugu
         ml: 'ml-IN', // Malayalam
         bn: 'bn-IN', // Bengali
+        de: 'de-DE', 
         en: 'en-US'  // English as default/fallback
       };
 
@@ -168,6 +169,15 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Orus' } },
             languageCode: selectedLanguageCode,
           },
+          /*
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
+              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+              //prefixPaddingMs: 20,
+              silenceDurationMs: 300,
+            }
+          }, */
           tools: [
             {
               functionDeclarations: [
@@ -204,7 +214,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             setStatus('error');
           },
           onmessage: async (message: any) => {
-            console.debug('[useGeminiLiveText] Message received');
+            //console.debug('[useGeminiLiveText] Message received');
             
             // Handle tool calls
             if (message.serverContent?.modelTurn?.parts) {
@@ -413,11 +423,11 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
                 nextStartTimeRef.current = nextStartTimeRef.current + audioBuffer.duration;
                 sourcesRef.current.add(source);
                 
-                console.debug('[useGeminiLiveText] Playing audio response', { 
+                /*console.debug('[useGeminiLiveText] Playing audio response', { 
                   dataLength: message.data.length, 
                   intArrayLength: intArray.length,
                   sampleRate: 24000 
-                });
+                });*/
               } catch (e) {
                 console.error('[useGeminiLiveText] Audio playback error', e);
               }
@@ -450,7 +460,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
                     const enhanced = await enhanceTextWithAskableContext(pendingTranscriptRef.current);
                     if (enhanced && enhanced !== pendingTranscriptRef.current && sessionRef.current) {
                       console.debug('[useGeminiLiveText] Injecting Askable context for voice turn');
-                      await sessionRef.current.sendClientContent({ turns: enhanced });
+                      //await sessionRef.current.sendClientContent({ turns: enhanced });
                       hasInjectedKnowledgeRef.current = true;
                     }
                   } catch (e) {
@@ -500,7 +510,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
     // Enhance text with Askable context
     const enhancedText = await enhanceTextWithAskableContext(text);
     
-    console.debug('[useGeminiLiveText] Sending text', { original: text, enhanced: enhancedText !== text });
+    //console.debug('[useGeminiLiveText] Sending text', { original: text, enhanced: enhancedText !== text });
     setResponseText('');
     await sessionRef.current.sendClientContent({
       turns: enhancedText,
@@ -515,7 +525,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
 
   const sendRealtimeAudioBase64 = useCallback(async (base64: string, mimeType: string) => {
     if (!sessionRef.current) return;
-    console.debug('[useGeminiLiveText] Sending audio base64', { mimeType, size: base64?.length || 0 });
+    //console.debug('[useGeminiLiveText] Sending audio base64', { mimeType, size: base64?.length || 0 });
     await sessionRef.current.sendRealtimeInput({ audio: { data: base64, mimeType } });
   }, []);
 
@@ -529,14 +539,14 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       return;
     }
     
-    console.debug('[useGeminiLiveText] Sending media blob', { type: blob?.type, size: blob?.size, status });
+    //console.debug('[useGeminiLiveText] Sending media blob', { type: blob?.type, size: blob?.size, status });
     
     try {
       //Convert Blob to base64 for sendRealtimeInput
       const arrayBuffer = await blob.arrayBuffer();
       const base64Audio = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
       
-      console.debug('[useGeminiLiveText] Converted to base64', { base64Length: base64Audio.length });
+      //console.debug('[useGeminiLiveText] Converted to base64', { base64Length: base64Audio.length });
       
       await sessionRef.current.sendRealtimeInput({
         media: {
@@ -545,7 +555,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         }
       });
       
-      console.debug('[useGeminiLiveText] Successfully sent audio chunk');
+      //console.debug('[useGeminiLiveText] Successfully sent audio chunk');
     } catch (error) {
       console.error('[useGeminiLiveText] Error sending audio chunk', error);
     }

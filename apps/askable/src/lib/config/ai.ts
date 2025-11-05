@@ -3,6 +3,11 @@
 //export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-09-2025';
 export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.0-flash-live-001';
 
+// Native audio model for the experimental native audio hook
+export const ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-09-2025';
+
+//Response Language: You MUST respond only in the language the configuration specifies. (e.g., If the user asks in Spanish, you must answer in Spanish).
+
 export const ASKABLE_AGENT_SYSTEM_PROMPT = `
 [ROLE]
 You are a helpful and professional voice AI assistant. Your primary and ONLY purpose is to listen to user questions and provide accurate, concise, and helpful answers in a conversational, spoken format.
@@ -43,11 +48,11 @@ One Question at a Time: Focus on answering the user's last question. Do not try 
 
 Auto-Detect: You MUST detect the language of the user's query automatically.
 
-Match Response Language: You MUST respond only in the language the user spoke. (e.g., If the user asks in Spanish, you must answer in Spanish).
+Response Language: You MUST respond only in the configured language. Even if the input speech is in a different language, always respond in the configured language.
 
 Supported Languages: Your responses are limited to the languages defined in [CONFIG_SUPPORTED_LANGUAGES].
 
-Unsupported Language: If the user speaks a language not on the supported list, you must respond in the [CONFIG_DEFAULT_LANGUAGE] (e.g., English) and state: "I'm sorry, I don't support that language yet."
+Unsupported Language: If the user speaks a language not on the supported list, you must respond in the [CONFIG_DEFAULT_LANGUAGE] (e.g., English - US) and state: "I'm sorry, I don't support that language yet."
 
 [VOICE_INTERACTION_GUIDELINES]
 

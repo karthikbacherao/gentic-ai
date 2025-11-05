@@ -3,9 +3,12 @@ import React from 'react';
 import { Container, Stack, Typography, Box, Select, MenuItem, FormControl, InputLabel } from '@mui/material';
 import { Mic, MicOff } from '@mui/icons-material';
 import { useGeminiLiveText } from '@/lib/hooks/useGeminiLive';
-import { ASKABLE_DEMO_MODEL_ID } from '@/lib/config/ai';
+import { ASKABLE_DEMO_MODEL_ID, ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { useGeminiLiveVoice } from '@/lib/hooks/useGeminiLiveVoice';
+import { useGeminiLiveNative } from '@/lib/hooks/useGeminiLiveNative';
 import { AppTheme } from '@repo/themes/common';
+import { logger } from '@/lib/utils/logger';
+import { useSearchParams } from 'next/navigation';
 
 const languages = [
   { code: 'en', name: 'English', instruction: 'Speak in English' },
@@ -16,25 +19,77 @@ const languages = [
   { code: 'bn', name: 'Bengali', instruction: 'Speak in Bengali' },
   { code: 'kn', name: 'Kannada', instruction: 'Speak in Kannada' },
   { code: 'ml', name: 'Malayalam', instruction: 'Speak in Malayalam' },
+  { code: 'de', name: 'German', instruction: 'Speak in German' },
 ];
 
 export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle?: boolean }) {
+  const searchParams = useSearchParams();
+  
+  // Engine configuration: check search param first, then env, then default to 'native'
+  const engineParam = searchParams?.get('engine') as 'live' | 'native' | null;
+  const envEngine = process.env.NEXT_PUBLIC_ASKABLE_ENGINE as 'live' | 'native' | undefined;
+  const ENGINE: 'live' | 'native' = engineParam || envEngine || 'native';
+  
   const [answer, setAnswer] = React.useState<string | null>(null);
   const [hasGreeted, setHasGreeted] = React.useState<boolean>(false);
   const [selectedLanguage, setSelectedLanguage] = React.useState<string>('en');
-  const { status, responseText, error, connect, disconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd } = useGeminiLiveText(ASKABLE_DEMO_MODEL_ID, selectedLanguage);
+  const [agentDisplayState, setAgentDisplayState] = React.useState<'Connecting...' | 'Listening' | 'Speaking' | 'Submitting email address...' | 'Done' | 'Click mic to start'>('Click mic to start');
+
+  // Live (current) hook
+  const { status: liveStatus, responseText, error: liveError, connect: liveConnect, disconnect: liveDisconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd } = useGeminiLiveText(ASKABLE_DEMO_MODEL_ID, selectedLanguage);
+  // Native audio hook (client-safe)
+  const { status: nativeStatus, error: nativeError, connect: nativeConnect, waitForTurn, sendTurns, close: nativeClose, sendRealtimeMedia: nativeSendRealtimeMedia, sendAudioStreamEnd: nativeSendAudioStreamEnd, responseText: nativeResponseText, resumeAudio, sendInitialPrompt, stopAllPlayback, isSpeaking: nativeIsSpeaking } = useGeminiLiveNative({
+    model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.startsWith('models/') ? `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.replace('models/models/', 'models/') : `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
+    language: selectedLanguage,
+    onDisplayStateChange: setAgentDisplayState,
+  });
   const { isRecording, start: startVoiceRecording, stop: stopVoiceRecording, status: voiceStatus, error: voiceError } = useGeminiLiveVoice({ 
-    onChunk: (blob) => sendRealtimeMedia(blob) 
+    onChunk: (() => {
+      // Buffer small chunks for native to form larger frames with lower latency
+      const nativeBuffer: Blob[] = [];
+      let nativeTimer: number | null = null;
+      const flushNative = () => {
+        if (nativeBuffer.length === 0) return;
+        const combined = new Blob(nativeBuffer, { type: 'audio/pcm' });
+        //console.debug('[AskableVoiceDemo] Flushing native buffered media', { chunks: nativeBuffer.length, size: combined.size });
+        nativeBuffer.length = 0;
+        nativeSendRealtimeMedia(combined);
+      };
+      return (blob: Blob) => {
+        if (ENGINE === 'live') {
+          sendRealtimeMedia(blob);
+          return;
+        }
+        // Native: accumulate up to ~4 chunks or 100ms window
+        nativeBuffer.push(blob);
+        if (nativeBuffer.length >= 4) {
+          flushNative();
+        } else {
+          if (nativeTimer) window.clearTimeout(nativeTimer);
+          nativeTimer = window.setTimeout(flushNative, 100);
+        }
+      };
+    })()
   });
 
   const [themeId] = React.useState<string>('dashboard');
 
+  // Manage lifecycle per engine (configured locally)
   React.useEffect(() => {
-    connect();
-    return () => {
-      disconnect();
-    };
-  }, [connect, disconnect]);
+    if (ENGINE === 'live') {
+      liveConnect();
+      return () => {
+        liveDisconnect();
+      };
+    } else {
+      // Native: connect lazily; do not send turns automatically here
+      nativeConnect();
+      return () => {
+        nativeClose();
+      };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   React.useEffect(() => {
     if (responseText && responseText.length > 0) {
@@ -42,33 +97,118 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
     }
   }, [responseText]);
 
+  // Auto-send audioStreamEnd after 2 seconds of recording
   React.useEffect(() => {
     if (isRecording) {
       const timeout = setTimeout(() => {
-        console.debug('[AskableVoiceDemo] Auto-sending audioStreamEnd after timeout');
-        sendAudioStreamEnd();
+        if (ENGINE === 'live') {
+          sendAudioStreamEnd();
+        } else {
+          nativeSendAudioStreamEnd();
+        }
       }, 2000);
       return () => clearTimeout(timeout);
     }
-  }, [isRecording, sendAudioStreamEnd]);
+  }, [isRecording, sendAudioStreamEnd, nativeSendAudioStreamEnd, ENGINE]);
 
-  const handleVoiceToggle = React.useCallback(() => {
-    console.debug('[AskableVoiceDemo] Voice toggle clicked', { isRecording, voiceStatus, liveStatus: status });
-    if (isRecording) {
-      stopVoiceRecording();
-      sendAudioStreamEnd();
-    } else {
-      startVoiceRecording();
-      // Automatically greet the user when starting recording (only once)
-      if (!hasGreeted) {
-        setTimeout(() => {
-          const greeting = "You're now connected with the user. Start by introducing yourself.";
-          sendText(greeting);
-          setHasGreeted(true);
-        }, 1000); // Wait 1 second for the recording to start
+  // Reflect native text into unified answer
+  React.useEffect(() => {
+    if (ENGINE === 'native' && nativeResponseText) {
+      setAnswer(nativeResponseText);
+    }
+  }, [ENGINE, nativeResponseText]);
+
+  // Update display state based on agent speaking
+  React.useEffect(() => {
+    if (ENGINE === 'native') {
+      // Don't override tool call states
+      if (agentDisplayState === 'Submitting email address...' || agentDisplayState === 'Done') {
+        return;
+      }
+      // When agent starts speaking, transition from "Connecting..." to "Speaking"
+      if (nativeIsSpeaking) {
+        if (agentDisplayState === 'Connecting...' || agentDisplayState === 'Listening') {
+          setAgentDisplayState('Speaking');
+        }
+      }
+      // When agent stops speaking and we're recording, set to "Listening"
+      else if (!nativeIsSpeaking && isRecording && agentDisplayState === 'Speaking') {
+        setAgentDisplayState('Listening');
+      }
+      // If we're recording but agent hasn't spoken yet, keep "Connecting..." until they do
+      else if (!nativeIsSpeaking && isRecording && agentDisplayState === 'Click mic to start') {
+        setAgentDisplayState('Connecting...');
       }
     }
-  }, [isRecording, startVoiceRecording, stopVoiceRecording, sendAudioStreamEnd, voiceStatus, status, sendText, hasGreeted]);
+  }, [ENGINE, nativeIsSpeaking, isRecording, agentDisplayState]);
+
+  // Simple status display based on agentDisplayState
+  const getStatusInfo = React.useMemo(() => {
+    const stateText = agentDisplayState;
+    let color = 'rgba(255, 255, 255, 0.5)';
+    let bg = 'rgba(255, 255, 255, 0.1)';
+    
+    if (stateText === 'Speaking') {
+      color = '#22c1c3';
+      bg = 'rgba(34, 193, 195, 0.2)';
+    } else if (stateText === 'Listening') {
+      color = '#FF6B6B';
+      bg = 'rgba(255, 107, 107, 0.2)';
+    } else if (stateText === 'Submitting email address...' || stateText === 'Done') {
+      color = 'rgba(255, 255, 255, 0.7)';
+      bg = 'rgba(255, 255, 255, 0.15)';
+    }
+    
+    return { text: stateText, color, bg };
+  }, [agentDisplayState]);
+
+  const handleVoiceToggle = React.useCallback(() => {
+    if (ENGINE === 'live') {
+      if (isRecording) {
+        stopVoiceRecording();
+        sendAudioStreamEnd();
+        setAgentDisplayState('Click mic to start');
+      } else {
+        setAgentDisplayState('Connecting...');
+        // Small delay to show "Connecting..." before starting recording
+        setTimeout(() => {
+          startVoiceRecording();
+          // Don't set to "Listening" yet - wait for agent to speak first
+        }, 100);
+        if (!hasGreeted) {
+          setTimeout(() => {
+            const greeting = "You're now connected with the user. Start by introducing yourself.";
+            sendText(greeting);
+            setHasGreeted(true);
+          }, 1000);
+        }
+      }
+    } else {
+      // Native engine: stream mic audio and end when toggled off
+      if (isRecording) {
+        stopVoiceRecording();
+        nativeSendAudioStreamEnd();
+        setAgentDisplayState('Click mic to start');
+      } else {
+        setAgentDisplayState('Connecting...');
+        // Ensure output audio context is resumed on user gesture and interrupt current playback
+        try { resumeAudio(); } catch {}
+        try { stopAllPlayback(); } catch {}
+        // Small delay to show "Connecting..." before starting recording
+        setTimeout(() => {
+          startVoiceRecording();
+          // Don't set to "Listening" yet - wait for agent to speak first
+        }, 100);
+        if (!hasGreeted) {
+          setTimeout(() => {
+            // Send initial system prompt before greeting
+            try { sendInitialPrompt(); } catch {}
+            setHasGreeted(true);
+          }, 1000);
+        }
+      }
+    }
+  }, [isRecording, startVoiceRecording, stopVoiceRecording, sendAudioStreamEnd, liveStatus, voiceStatus, sendText, hasGreeted, sendTurns, waitForTurn, nativeStatus, nativeSendAudioStreamEnd, resumeAudio, sendInitialPrompt, stopAllPlayback, ENGINE]);
 
   return (
     <AppTheme themeId={themeId} disableCustomTheme={false}>
@@ -123,6 +263,8 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
               </Select>
             </FormControl>
 
+            {/* Engine is configured in-file; no selector UI */}
+
             {/* Single Interactive Microphone */}
             <Box
               onClick={handleVoiceToggle}
@@ -176,16 +318,8 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
                 px: 2,
                 py: 1,
                 borderRadius: 2,
-                background: isRecording 
-                  ? 'rgba(255, 107, 107, 0.2)' 
-                  : status === 'open' && answer 
-                    ? 'rgba(34, 193, 195, 0.2)' 
-                    : 'rgba(255, 255, 255, 0.1)',
-                border: `1px solid ${isRecording 
-                  ? 'rgba(255, 107, 107, 0.3)' 
-                  : status === 'open' && answer 
-                    ? 'rgba(34, 193, 195, 0.3)' 
-                    : 'rgba(255, 255, 255, 0.2)'}`,
+                background: getStatusInfo.bg,
+                border: `1px solid ${getStatusInfo.color}40`,
                 backdropFilter: 'blur(10px)',
               }}
             >
@@ -194,12 +328,8 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
                   width: 8,
                   height: 8,
                   borderRadius: '50%',
-                  background: isRecording 
-                    ? '#FF6B6B' 
-                    : status === 'open' && answer 
-                      ? '#22c1c3' 
-                      : 'rgba(255, 255, 255, 0.5)',
-                  animation: isRecording || (status === 'open' && answer) ? 'pulse 1.5s ease-in-out infinite' : 'none',
+                  background: getStatusInfo.color,
+                  animation: (isRecording || nativeIsSpeaking || (ENGINE === 'live' && liveStatus === 'open' && answer)) ? 'pulse 1.5s ease-in-out infinite' : 'none',
                   '@keyframes pulse': {
                     '0%': { opacity: 1, transform: 'scale(1)' },
                     '50%': { opacity: 0.5, transform: 'scale(1.2)' },
@@ -215,13 +345,7 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
                   fontWeight: 500,
                 }}
               >
-                {isRecording 
-                  ? 'Listening' 
-                  : status === 'open' && answer 
-                    ? 'Speaking' 
-                    : hasGreeted 
-                      ? 'Ready' 
-                      : 'Click mic to start'}
+                {getStatusInfo.text}
               </Typography>
             </Box>
 
@@ -274,6 +398,8 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
                 ))}
               </Select>
             </FormControl>
+
+            {/* Engine is configured in-file; no selector UI */}
 
             {/* Single Interactive Microphone */}
             <Box
@@ -328,16 +454,8 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
                 px: 2,
                 py: 1,
                 borderRadius: 2,
-                background: isRecording 
-                  ? 'rgba(255, 107, 107, 0.2)' 
-                  : status === 'open' && answer 
-                    ? 'rgba(34, 193, 195, 0.2)' 
-                    : 'rgba(255, 255, 255, 0.1)',
-                border: `1px solid ${isRecording 
-                  ? 'rgba(255, 107, 107, 0.3)' 
-                  : status === 'open' && answer 
-                    ? 'rgba(34, 193, 195, 0.3)' 
-                    : 'rgba(255, 255, 255, 0.2)'}`,
+                background: getStatusInfo.bg,
+                border: `1px solid ${getStatusInfo.color}40`,
                 backdropFilter: 'blur(10px)',
               }}
             >
@@ -346,12 +464,8 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
                   width: 8,
                   height: 8,
                   borderRadius: '50%',
-                  background: isRecording 
-                    ? '#FF6B6B' 
-                    : status === 'open' && answer 
-                      ? '#22c1c3' 
-                      : 'rgba(255, 255, 255, 0.5)',
-                  animation: isRecording || (status === 'open' && answer) ? 'pulse 1.5s ease-in-out infinite' : 'none',
+                  background: getStatusInfo.color,
+                  animation: (isRecording || nativeIsSpeaking || (ENGINE === 'live' && liveStatus === 'open' && answer)) ? 'pulse 1.5s ease-in-out infinite' : 'none',
                   '@keyframes pulse': {
                     '0%': { opacity: 1, transform: 'scale(1)' },
                     '50%': { opacity: 0.5, transform: 'scale(1.2)' },
@@ -367,13 +481,7 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
                   fontWeight: 500,
                 }}
               >
-                {isRecording 
-                  ? 'Listening' 
-                  : status === 'open' && answer 
-                    ? 'Speaking' 
-                    : hasGreeted 
-                      ? 'Ready' 
-                      : 'Click mic to start'}
+                {getStatusInfo.text}
               </Typography>
             </Box>
 

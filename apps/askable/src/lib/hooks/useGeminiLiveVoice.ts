@@ -51,6 +51,7 @@ export function useGeminiLiveVoice(options: UseGeminiLiveVoiceOptions = {}) {
       processorRef.current = processor;
 
       // Set recording state BEFORE setting up the processor
+      console.debug('[useGeminiLiveVoice] Setting isRecording to true');
       isRecordingRef.current = true;
       setIsRecording(true);
       setStatus('recording');
@@ -90,6 +91,7 @@ export function useGeminiLiveVoice(options: UseGeminiLiveVoiceOptions = {}) {
     console.debug('[useGeminiLiveVoice] Stopping recording');
     
     isRecordingRef.current = false; // Set ref immediately
+    console.debug('[useGeminiLiveVoice] Setting isRecording to false');
     setIsRecording(false);
     setStatus('stopped');
     
