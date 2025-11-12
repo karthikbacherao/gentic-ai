@@ -22,7 +22,19 @@ const languages = [
   { code: 'de', name: 'German', instruction: 'Speak in German' },
 ];
 
-export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle?: boolean }) {
+export interface AskableVoiceDemoAgentProps {
+  hideTitle?: boolean;
+  buildContext?: (languageShort?: string) => string; // Custom context builder
+  agentTitle?: string; // Custom title for the agent (e.g., "Urban-Tek Voice Demo")
+  initialPrompt?: string; // Custom initial prompt to send
+}
+
+export default function AskableVoiceDemoAgent({ 
+  hideTitle = false,
+  buildContext,
+  agentTitle,
+  initialPrompt,
+}: AskableVoiceDemoAgentProps = {}) {
   const searchParams = useSearchParams();
   
   // Engine configuration: check search param first, then env, then default to 'native'
@@ -42,6 +54,7 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
     model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.startsWith('models/') ? `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.replace('models/models/', 'models/') : `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
     language: selectedLanguage,
     onDisplayStateChange: setAgentDisplayState,
+    buildContext, // Pass custom context builder if provided
   });
   const { isRecording, start: startVoiceRecording, stop: stopVoiceRecording, status: voiceStatus, error: voiceError } = useGeminiLiveVoice({ 
     onChunk: (() => {
@@ -177,7 +190,7 @@ export default function AskableVoiceDemoAgent({ hideTitle = false }: { hideTitle
         }, 100);
         if (!hasGreeted) {
           setTimeout(() => {
-            const greeting = "You're now connected with the user. Start by introducing yourself.";
+            const greeting = initialPrompt || "You're now connected with the user. Start by introducing yourself.";
             sendText(greeting);
             setHasGreeted(true);
           }, 1000);

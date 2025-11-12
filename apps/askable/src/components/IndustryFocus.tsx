@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import {
   Box,
   Container,
@@ -22,16 +23,6 @@ import {
 export default function IndustryFocus() {
   const theme = useTheme();
 
-  const scrollToUseCases = () => {
-    const element = document.getElementById('use-cases');
-    if (element) {
-      element.scrollIntoView({ 
-        behavior: 'smooth',
-        block: 'start'
-      });
-    }
-  };
-
   const industries = [
     {
       icon: <AccountBalance sx={{ fontSize: '3rem', color: '#667eea' }} />,
@@ -43,7 +34,8 @@ export default function IndustryFocus() {
         'Secure financial guidance',
         '24/7 customer support',
         'Reduced operational costs'
-      ]
+      ],
+      href: '/industries/bfsi'
     },
     {
       icon: <ShoppingCart sx={{ fontSize: '3rem', color: '#764ba2' }} />,
@@ -55,7 +47,8 @@ export default function IndustryFocus() {
         'Order tracking support',
         'Personalized shopping',
         'Cart abandonment recovery'
-      ]
+      ],
+      href: '/industries/ecommerce'
     },
     {
       icon: <Flight sx={{ fontSize: '3rem', color: '#FF6B6B' }} />,
@@ -67,7 +60,8 @@ export default function IndustryFocus() {
         'Travel recommendations',
         'Multilingual support',
         'Real-time updates'
-      ]
+      ],
+      href: '/industries/travel'
     },
     {
       icon: <Home sx={{ fontSize: '3rem', color: '#4CAF50' }} />,
@@ -79,7 +73,8 @@ export default function IndustryFocus() {
         'Property information',
         'Viewing scheduling',
         'Market insights'
-      ]
+      ],
+      href: '/industries/realestate'
     }
   ];
 
@@ -215,9 +210,10 @@ export default function IndustryFocus() {
                   </Box>
 
                   <Button
+                    component={Link}
+                    href={industry.href}
                     variant="contained"
                     endIcon={<ArrowForward />}
-                    onClick={scrollToUseCases}
                     sx={{
                       background: 'linear-gradient(45deg, #667eea, #764ba2)',
                       color: 'white',

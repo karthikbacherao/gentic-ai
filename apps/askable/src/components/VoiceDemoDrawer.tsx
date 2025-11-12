@@ -14,15 +14,18 @@ import {
 import {
   Close,
 } from '@mui/icons-material';
-import { AskableVoiceDemoAgent } from './DemoAgent';
+import { AskableVoiceDemoAgent, AskableVoiceDemoAgentProps } from './DemoAgent';
+import { buildAskableHomepageContext } from './DemoAgent/homepageContext';
 
 interface VoiceDemoDrawerProps {
   open: boolean;
   onClose: () => void;
   fullScreen?: boolean;
+  agentProps?: Omit<AskableVoiceDemoAgentProps, 'hideTitle'>; // Allow customization
+  title?: string; // Custom title
 }
 
-export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: VoiceDemoDrawerProps) {
+export default function VoiceDemoDrawer({ open, onClose, fullScreen = false, agentProps, title = 'Askable Voice Demo' }: VoiceDemoDrawerProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -66,7 +69,7 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: V
           {/* Header */}
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, flexShrink: 0 }}>
             <Typography variant="h5" sx={{ color: 'white', fontWeight: 600 }}>
-              Askable Voice Demo
+              {title}
             </Typography>
             <IconButton onClick={onClose} sx={{ color: 'white' }}>
               <Close />
@@ -75,7 +78,12 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: V
 
           {/* Demo Agent Content */}
           <Box sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            <AskableVoiceDemoAgent hideTitle={true} />
+            <AskableVoiceDemoAgent 
+              hideTitle={true} 
+              buildContext={agentProps?.buildContext || buildAskableHomepageContext}
+              initialPrompt={agentProps?.initialPrompt}
+              {...agentProps} 
+            />
           </Box>
         </Box>
       </Dialog>
@@ -112,7 +120,7 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: V
         {/* Header */}
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, flexShrink: 0 }}>
           <Typography variant="h5" sx={{ color: 'white', fontWeight: 600 }}>
-            Askable Voice Demo
+            {title}
           </Typography>
           <IconButton onClick={onClose} sx={{ color: 'white' }}>
             <Close />
@@ -121,7 +129,12 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false }: V
 
         {/* Demo Agent Content */}
         <Box sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          <AskableVoiceDemoAgent hideTitle={true} />
+          <AskableVoiceDemoAgent 
+            hideTitle={true} 
+            buildContext={agentProps?.buildContext || buildAskableHomepageContext}
+            initialPrompt={agentProps?.initialPrompt}
+            {...agentProps} 
+          />
         </Box>
       </Box>
     </Drawer>

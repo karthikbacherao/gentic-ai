@@ -1,1 +1,1 @@
-export { default as AskableVoiceDemoAgent } from './AskableVoiceDemoAgent';
+export { default as AskableVoiceDemoAgent, type AskableVoiceDemoAgentProps } from './AskableVoiceDemoAgent';

@@ -17,6 +17,7 @@ export type UseGeminiLiveNativeOptions = {
   voiceName?: string;
   language?: string; // e.g., 'en', 'hi', 'ta' etc. (maps to BCP-47 like useGeminiLive)
   onDisplayStateChange?: (state: 'Connecting...' | 'Listening' | 'Speaking' | 'Submitting email address...' | 'Done' | 'Click mic to start') => void;
+  buildContext?: (languageShort?: string) => string; // Optional custom context builder
 };
 
 export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
@@ -25,6 +26,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
   const language = options.language; // short code from UI
   const voiceName = options.voiceName || 'Orus';
   const onDisplayStateChange = options.onDisplayStateChange;
+  const customBuildContext = options.buildContext;
 
   const [status, setStatus] = useState<LiveNativeStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -212,8 +214,15 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
     }
   }, [postUserData]);
 
-  // Build initial system prompt identical to useGeminiLive's context builder
+  // Build initial system prompt - use custom context builder if provided, otherwise use default
   const buildInitialSystemPrompt = useCallback((languageShort?: string) => {
+    // If custom context builder is provided, use it
+    if (customBuildContext) {
+      const customContext = customBuildContext(languageShort);
+      return `${ASKABLE_AGENT_SYSTEM_PROMPT}\n\n${customContext}`;
+    }
+
+    // Default Askable context
     const lang = (languageShort || '').trim().toLowerCase();
     const languageInstruction = lang === 'en' ? 'Speak in English (US)' :
                                  lang === 'hi' ? 'Speak in Hindi' :
@@ -307,7 +316,7 @@ User Question: You're now connected with the user. Start by introducing yourself
 Please provide a helpful, engaging response that demonstrates Askable's capabilities while being informative and conversational.`;
 
     return `${ASKABLE_AGENT_SYSTEM_PROMPT}\n\n${askableContext}`;
-  }, []);
+  }, [customBuildContext]);
 
   const connect = useCallback(async () => {
     try {
@@ -361,7 +370,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         automaticActivityDetection: {
           startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
           endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
-          silenceDurationMs: 300,
+          silenceDurationMs: 200,
         },
       };
       cfg.tools = [{

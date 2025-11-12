@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 
 export async function POST(request: NextRequest) {
   try {
-    const { email } = await request.json();
+    const { email, firstName, companyWebsite, challenge, source, metadata } = await request.json();
 
     if (!email || !email.includes('@')) {
       return NextResponse.json(
@@ -33,8 +33,12 @@ export async function POST(request: NextRequest) {
         tenantId: 'askable',
         status: 'pending',
         metadata: {
-          source: 'homepage',
-          timestamp: new Date().toISOString()
+          source: source || 'homepage',
+          timestamp: new Date().toISOString(),
+          ...(firstName && { firstName }),
+          ...(companyWebsite && { companyWebsite }),
+          ...(challenge && { challenge }),
+          ...(metadata && typeof metadata === 'object' ? metadata : {}),
         }
       }
     });
