@@ -27,6 +27,7 @@ export interface AskableVoiceDemoAgentProps {
   buildContext?: (languageShort?: string) => string; // Custom context builder
   agentTitle?: string; // Custom title for the agent (e.g., "Urban-Tek Voice Demo")
   initialPrompt?: string; // Custom initial prompt to send
+  themeId?: string;
 }
 
 export default function AskableVoiceDemoAgent({ 
@@ -34,6 +35,7 @@ export default function AskableVoiceDemoAgent({
   buildContext,
   agentTitle,
   initialPrompt,
+  themeId,
 }: AskableVoiceDemoAgentProps = {}) {
   const searchParams = useSearchParams();
   
@@ -85,7 +87,7 @@ export default function AskableVoiceDemoAgent({
     })()
   });
 
-  const [themeId] = React.useState<string>('dashboard');
+  const resolvedThemeId = React.useMemo(() => themeId || 'dashboard', [themeId]);
 
   // Manage lifecycle per engine (configured locally)
   React.useEffect(() => {
@@ -224,7 +226,7 @@ export default function AskableVoiceDemoAgent({
   }, [isRecording, startVoiceRecording, stopVoiceRecording, sendAudioStreamEnd, liveStatus, voiceStatus, sendText, hasGreeted, sendTurns, waitForTurn, nativeStatus, nativeSendAudioStreamEnd, resumeAudio, sendInitialPrompt, stopAllPlayback, ENGINE]);
 
   return (
-    <AppTheme themeId={themeId} disableCustomTheme={false}>
+    <AppTheme themeId={resolvedThemeId} disableCustomTheme={false}>
       {hideTitle ? (
         <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
           <Stack spacing={3} alignItems="center" sx={{ width: '100%', maxWidth: 500 }}>

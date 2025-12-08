@@ -1,0 +1,152 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  Box,
+  Typography,
+  Fab,
+} from '@mui/material';
+import {
+  Mic,
+} from '@mui/icons-material';
+import SkinQVoiceDemoDrawer from './SkinQVoiceDemoDrawer';
+
+export default function SkinQHero() {
+  const [isDemoOpen, setIsDemoOpen] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+
+  const handleDemoClick = () => {
+    setIsFullScreen(false);
+    setIsDemoOpen(true);
+  };
+
+  const handleOpenDemo = (fullScreen: boolean) => {
+    setIsFullScreen(fullScreen);
+    setIsDemoOpen(true);
+  };
+
+  return (
+    <>
+      <Box
+        sx={{
+          position: 'relative',
+          width: '100%',
+          minHeight: '100vh',
+        }}
+      >
+        {/* Homepage Screenshot Background */}
+        <Box
+          component="img"
+          src="/skinq-homepage.png"
+          alt="SkinQ Homepage"
+          sx={{
+            width: '100%',
+            height: 'auto',
+            display: 'block',
+            zIndex: 0,
+          }}
+        />
+
+        {/* Floating Demo Button with Loud Callout - Bottom Right */}
+        <Box
+          sx={{
+            position: 'fixed',
+            bottom: 24,
+            right: 24,
+            zIndex: 1000,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-end',
+            gap: 2,
+          }}
+        >
+          {/* Loud, Visible Callout */}
+          <Box
+            sx={{
+              px: 3,
+              py: 1.5,
+              borderRadius: 3,
+              background: 'rgba(255, 255, 255, 0.95)',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
+              border: '3px solid #FF6B6B',
+              position: 'relative',
+              animation: 'bounce 2s infinite',
+              '@keyframes bounce': {
+                '0%, 100%': {
+                  transform: 'translateY(0)',
+                },
+                '50%': {
+                  transform: 'translateY(-10px)',
+                },
+              },
+              '&::after': {
+                content: '""',
+                position: 'absolute',
+                bottom: -8,
+                right: 40,
+                width: 0,
+                height: 0,
+                borderLeft: '8px solid transparent',
+                borderRight: '8px solid transparent',
+                borderTop: '8px solid #FF6B6B',
+              },
+            }}
+          >
+            <Typography
+              variant="h6"
+              sx={{
+                color: '#3F2079',
+                fontWeight: 700,
+                fontSize: { xs: '0.9rem', sm: '1rem', md: '1.1rem' },
+                textAlign: 'center',
+                textTransform: 'uppercase',
+                letterSpacing: '0.5px',
+                fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              👆 Click Here to Start Demo
+            </Typography>
+          </Box>
+
+          {/* Floating Mic Button */}
+          <Fab
+            onClick={handleDemoClick}
+            sx={{
+              width: { xs: 80, sm: 100, md: 120 },
+              height: { xs: 80, sm: 100, md: 120 },
+              background: 'linear-gradient(45deg, #FF6B6B, #FF8E53)',
+              boxShadow: '0 8px 32px rgba(255, 107, 107, 0.5)',
+              animation: 'pulse 2s infinite',
+              transition: 'all 0.3s ease',
+              '&:hover': {
+                transform: 'scale(1.1)',
+                boxShadow: '0 12px 40px rgba(255, 107, 107, 0.7)',
+              },
+              '@keyframes pulse': {
+                '0%': {
+                  boxShadow: '0 0 0 0 rgba(255, 107, 107, 0.7)',
+                },
+                '70%': {
+                  boxShadow: '0 0 0 30px rgba(255, 107, 107, 0)',
+                },
+                '100%': {
+                  boxShadow: '0 0 0 0 rgba(255, 107, 107, 0)',
+                },
+              },
+            }}
+          >
+            <Mic sx={{ fontSize: { xs: '2.5rem', sm: '3rem', md: '3.5rem' }, color: 'white' }} />
+          </Fab>
+        </Box>
+      </Box>
+
+      <SkinQVoiceDemoDrawer 
+        open={isDemoOpen} 
+        onClose={() => setIsDemoOpen(false)} 
+        fullScreen={isFullScreen}
+      />
+    </>
+  );
+}
+
