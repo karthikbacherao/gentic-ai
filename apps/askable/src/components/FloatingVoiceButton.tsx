@@ -14,6 +14,7 @@ import {
   Fullscreen,
   FullscreenExit,
 } from '@mui/icons-material';
+import { trackDemoButtonClick } from '@/lib/utils/analytics';
 
 interface FloatingVoiceButtonProps {
   onOpenDemo: (fullScreen: boolean) => void;
@@ -32,11 +33,13 @@ export default function FloatingVoiceButton({ onOpenDemo }: FloatingVoiceButtonP
   };
 
   const handleBottomHalf = () => {
+    trackDemoButtonClick('half');
     onOpenDemo(false);
     handleClose();
   };
 
   const handleFullScreen = () => {
+    trackDemoButtonClick('full');
     onOpenDemo(true);
     handleClose();
   };

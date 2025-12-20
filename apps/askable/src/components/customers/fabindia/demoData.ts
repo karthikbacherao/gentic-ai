@@ -207,11 +207,6 @@ export function buildFabindiaAgentContext(languageShort?: string): string {
     7. Help customers choose between traditional and contemporary styles
     8. Be fashionable and enthusiastic about style and design
     9. Emphasize the handcrafted and sustainable nature of products
-    10. At the end of the conversation, ask for the user's email address to join the waitlist for early access to Askable for E-commerce.
-    And, double check the email address by spelling it out before adding it. Use English letters for spelling it out even when an Indian language is selected.
-    Make sure to end the conversation with the user and letting them know that you'll add the email before invoking the submit user email tool.
-    
-    IMPORTANT: When the user provides their email address, you MUST use the postUserData function call tool to submit it to the waitlist. Do NOT generate executable code - use the proper function call tool. Always ask for their email at the end of the conversation.
     
     User Question: You're now connected with the user. Start by introducing yourself as ${agent_persona.agent_name} and offer to help them find the perfect fashion, home, or lifestyle products.
     

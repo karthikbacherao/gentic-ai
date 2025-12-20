@@ -10,12 +10,14 @@ import {
   Mic,
 } from '@mui/icons-material';
 import WonderchefVoiceDemoDrawer from './WonderchefVoiceDemoDrawer';
+import { trackDemoButtonClick } from '@/lib/utils/analytics';
 
 export default function WonderchefHero() {
   const [isDemoOpen, setIsDemoOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const handleDemoClick = () => {
+    trackDemoButtonClick('half');
     setIsFullScreen(false);
     setIsDemoOpen(true);
   };

@@ -9,6 +9,7 @@ import { useGeminiLiveNative } from '@/lib/hooks/useGeminiLiveNative';
 import { AppTheme } from '@repo/themes/common';
 import { logger } from '@/lib/utils/logger';
 import { useSearchParams } from 'next/navigation';
+import { trackMicClick } from '@/lib/utils/analytics';
 
 const languages = [
   { code: 'en', name: 'English', instruction: 'Speak in English' },
@@ -20,6 +21,7 @@ const languages = [
   { code: 'kn', name: 'Kannada', instruction: 'Speak in Kannada' },
   { code: 'ml', name: 'Malayalam', instruction: 'Speak in Malayalam' },
   { code: 'de', name: 'German', instruction: 'Speak in German' },
+  { code: 'th', name: 'Thai', instruction: 'Speak in Thai' },
 ];
 
 export interface AskableVoiceDemoAgentProps {
@@ -178,6 +180,9 @@ export default function AskableVoiceDemoAgent({
   }, [agentDisplayState]);
 
   const handleVoiceToggle = React.useCallback(() => {
+    // Track mic click event
+    trackMicClick(isRecording);
+    
     if (ENGINE === 'live') {
       if (isRecording) {
         stopVoiceRecording();

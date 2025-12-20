@@ -151,11 +151,6 @@ export function buildHappyInvestorAgentContext(languageShort?: string): string {
     5. Answer questions about the investment process, portfolio management, and financial planning
     6. Be professional, warm, and maintain trust while being conversational
     7. Understand the Indian investment market context and cultural nuances
-    8. At the end of the conversation, ask for the user's email address to join the waitlist for early access to Askable for Financial Services.
-    And, double check the email address by spelling it out before adding it. Use English letters for spelling it out even when an Indian language is selected.
-    Make sure to end the conversation with the user and letting them know that you'll add the email before invoking the submit user email tool.
-    
-    IMPORTANT: When the user provides their email address, you MUST use the postUserData function call tool to submit it to the waitlist. Do NOT generate executable code - use the proper function call tool. Always ask for their email at the end of the conversation.
     
     User Question: You're now connected with the user. Start by introducing yourself as ${agent_persona.agent_name} and offer to help them with their financial planning and investment inquiries.
     

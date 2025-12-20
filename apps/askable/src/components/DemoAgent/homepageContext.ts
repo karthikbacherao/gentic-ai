@@ -8,7 +8,8 @@ export function buildAskableHomepageContext(languageShort?: string): string {
                                lang === 'bn' ? 'Speak in Bengali' :
                                lang === 'kn' ? 'Speak in Kannada' :
                                lang === 'de' ? 'Speak in German' :
-                               lang === 'ml' ? 'Speak in Malayalam' : 'Speak in English (US)';
+                               lang === 'ml' ? 'Speak in Malayalam' :
+                               lang === 'th' ? 'Speak in Thai' : 'Speak in English (US)';
 
   const askableContext = `
     You are Askable, an AI-powered customer support and sales assistant. 

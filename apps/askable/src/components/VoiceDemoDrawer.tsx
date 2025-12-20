@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Dialog,
   Drawer,
@@ -16,6 +16,7 @@ import {
 } from '@mui/icons-material';
 import { AskableVoiceDemoAgent, AskableVoiceDemoAgentProps } from './DemoAgent';
 import { buildAskableHomepageContext } from './DemoAgent/homepageContext';
+import { trackDemoOpen, trackDemoClose } from '@/lib/utils/analytics';
 
 interface VoiceDemoDrawerProps {
   open: boolean;
@@ -28,13 +29,38 @@ interface VoiceDemoDrawerProps {
 export default function VoiceDemoDrawer({ open, onClose, fullScreen = false, agentProps, title = 'Askable Voice Demo' }: VoiceDemoDrawerProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const hasTrackedOpen = useRef(false);
 
+  // Track demo open event
+  useEffect(() => {
+    if (open && !hasTrackedOpen.current) {
+      trackDemoOpen(fullScreen ? 'full' : 'half');
+      hasTrackedOpen.current = true;
+    }
+  }, [open, fullScreen]);
+
+  // Track demo close event and reset
   useEffect(() => {
     if (!open) {
       // Reset any potential state issues when closing
       document.body.style.overflow = '';
+      
+      // Track close event if we had tracked an open
+      if (hasTrackedOpen.current) {
+        trackDemoClose();
+        hasTrackedOpen.current = false;
+      }
     }
   }, [open]);
+
+  const handleClose = () => {
+    // Track close event before calling onClose
+    if (hasTrackedOpen.current) {
+      trackDemoClose();
+      hasTrackedOpen.current = false;
+    }
+    onClose();
+  };
 
   // Use conditional rendering instead of conditional return to ensure proper cleanup
   if (fullScreen) {
@@ -43,7 +69,7 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false, age
         key={`fullscreen-${open}`}
         fullScreen
         open={open}
-        onClose={onClose}
+        onClose={handleClose}
         TransitionComponent={(props) => <Slide {...props} direction="up" />}
         disableEscapeKeyDown={false}
         keepMounted={false}
@@ -71,7 +97,7 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false, age
             <Typography variant="h5" sx={{ color: 'white', fontWeight: 600 }}>
               {title}
             </Typography>
-            <IconButton onClick={onClose} sx={{ color: 'white' }}>
+            <IconButton onClick={handleClose} sx={{ color: 'white' }}>
               <Close />
             </IconButton>
           </Box>
@@ -95,7 +121,7 @@ export default function VoiceDemoDrawer({ open, onClose, fullScreen = false, age
       key={`bottom-${open}`}
       anchor="bottom"
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       PaperProps={{
         sx: {
           height: '90vh',

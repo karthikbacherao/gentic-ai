@@ -3,6 +3,14 @@ import type { Metadata } from 'next';
 import ClientThemeProvider from '../components/ClientThemeProvider';
 import { AuthProvider } from '../contexts/AuthContext';
 import StructuredData from '../components/StructuredData';
+import { GoogleTagManager } from '@next/third-parties/google'
+import { GoogleAnalytics } from '@next/third-parties/google'
+
+// set App GTM and GA id
+const gtmId="GTM-P6JKX3BB";
+//const gaId="G-QL0BGLSCGP"; 
+const gaId="G-VERXP2E4Q5";
+//const gaId = settings.gaId;
 
 export const metadata: Metadata = {
   title: 'Askable - Convert Your Website Into a Talking AI Agent',
@@ -120,6 +128,8 @@ export default function RootLayout({
             {children}
           </AuthProvider>
         </ClientThemeProvider>
+				<GoogleTagManager gtmId={gtmId} />
+      	<GoogleAnalytics gaId={gaId} />
       </body>
     </html>
   );

@@ -114,7 +114,8 @@ export function buildEcommerceAgentContext(languageShort?: string): string {
                                lang === 'bn' ? 'Speak in Bengali' :
                                lang === 'kn' ? 'Speak in Kannada' :
                                lang === 'de' ? 'Speak in German' :
-                               lang === 'ml' ? 'Speak in Malayalam' : 'Speak in English (US)';
+                               lang === 'ml' ? 'Speak in Malayalam' :
+                               lang === 'th' ? 'Speak in Thai' : 'Speak in English (US)';
 
   const { agent_persona, business_info, products_and_services, policy_information } = ecommerceDemoData;
 

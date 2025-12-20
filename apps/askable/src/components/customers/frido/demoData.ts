@@ -324,11 +324,6 @@ export function buildFridoAgentContext(languageShort?: string): string {
     7. Answer questions about product availability, pricing, and offers
     8. Be empathetic and understanding about pain and comfort concerns
     9. Mention B2B solutions, partnerships, and support services when relevant
-    10. At the end of the conversation, ask for the user's email address to join the waitlist for early access to Askable for E-commerce.
-    And, double check the email address by spelling it out before adding it. Use English letters for spelling it out even when an Indian language is selected.
-    Make sure to end the conversation with the user and letting them know that you'll add the email before invoking the submit user email tool.
-    
-    IMPORTANT: When the user provides their email address, you MUST use the postUserData function call tool to submit it to the waitlist. Do NOT generate executable code - use the proper function call tool. Always ask for their email at the end of the conversation.
     
     User Question: You're now connected with the user. Start by introducing yourself as ${agent_persona.agent_name} and offer to help them find the perfect ergonomic products for pain relief and comfort.
     
