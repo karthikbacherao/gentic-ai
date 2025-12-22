@@ -74,7 +74,7 @@ export const metadata: Metadata = {
     images: ['https://askable.gentic.in/twitter-card.svg'],
   },
   alternates: {
-    canonical: 'https://askable.gentic.in',
+    //canonical: 'https://askable.gentic.in',
   },
   category: 'Technology',
   classification: 'AI Software',
