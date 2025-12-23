@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
+    "build:widget": "tsup --config widget.config.ts",
+    "build:askable": "tsup --config askable.config.ts",
+    "build:askable-live": "tsup --config askable-live.config.ts",
     "start": "next start -p 8080",
     "lint": "next lint"
   },
@@ -19,6 +22,7 @@
     "@repo/themes": "*",
     "@repo/ui": "*",
     "@sparticuz/chromium": "^131.0.1",
+    "@upstash/redis": "^1.35.8",
     "ai": "^4.3.19",
     "lucide-react": "^0.453.0",
     "next": "15.4.2",
@@ -32,6 +36,7 @@
     "@types/react-dom": "^19.0.0",
     "eslint": "latest",
     "eslint-config-next": "^15.4.2",
+    "tsup": "^8.0.2",
     "typescript": "latest"
   }
 }

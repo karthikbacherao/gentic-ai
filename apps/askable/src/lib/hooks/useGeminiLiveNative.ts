@@ -18,6 +18,7 @@ export type UseGeminiLiveNativeOptions = {
   language?: string; // e.g., 'en', 'hi', 'ta' etc. (maps to BCP-47 like useGeminiLive)
   onDisplayStateChange?: (state: 'Connecting...' | 'Listening' | 'Speaking' | 'Submitting email address...' | 'Done' | 'Click mic to start') => void;
   buildContext?: (languageShort?: string) => string; // Optional custom context builder
+  apiKey?: string; // Optional API key override (for ephemeral tokens). Falls back to NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY
 };
 
 export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
@@ -27,6 +28,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
   const voiceName = options.voiceName || 'Orus';
   const onDisplayStateChange = options.onDisplayStateChange;
   const customBuildContext = options.buildContext;
+  const apiKey = options.apiKey; // Optional API key override for ephemeral tokens
 
   const [status, setStatus] = useState<LiveNativeStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -320,15 +322,23 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
 
   const connect = useCallback(async () => {
     try {
-      if (!process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY) {
+      // Use provided apiKey or fall back to env var (backward compatible)
+      const effectiveApiKey = apiKey || process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY;
+      if (!effectiveApiKey) {
         throw new Error('Missing GEMINI_API_KEY');
       }
-      logger.debug('Setting status to connecting');
+      logger.debug('Setting status to connecting', { language, languageCode });
+      console.log('[useGeminiLiveNative] 🔌 Connecting with language config:', {
+        language,
+        languageCode,
+        hasApiKey: !!effectiveApiKey,
+        apiKeySource: apiKey ? 'provided' : 'env',
+      });
       setStatus('connecting');
       setError(null);
       ensureOutputContext();
 
-      const client = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY });
+      const client = new GoogleGenAI({ apiKey: effectiveApiKey });
 
       // Map short language to BCP-47 like in useGeminiLive
       const languageMap: Record<string, string> = {
@@ -401,6 +411,10 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         callbacks: {
           onopen: async () => {
             logger.debug('onopen - setting status to open');
+            console.log('[useGeminiLiveNative] ✅ Connection opened with language:', {
+              language,
+              languageCode: cfg?.speechConfig?.languageCode,
+            });
             setStatus('open');
           },
           onmessage: async (m: LiveServerMessage) => {
@@ -436,16 +450,53 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         config: cfg,
       });
       sessionRef.current = session;
+      console.log('[useGeminiLiveNative] ✅ Session created and stored:', {
+        hasSession: !!session,
+        language,
+        languageCode: cfg?.speechConfig?.languageCode,
+      });
     } catch (e: any) {
+      console.error('[useGeminiLiveNative] ❌ Connection failed:', {
+        error: e?.message,
+        language,
+        languageCode,
+      });
       setError(e?.message || 'Failed to open live session');
       setStatus('error');
     }
-  }, [model, languageCode, voiceName, ensureOutputContext, handleServerMessage]);
+  }, [model, languageCode, voiceName, apiKey, ensureOutputContext, handleServerMessage, language]);
 
   const close = useCallback(async () => {
-    try { await sessionRef.current?.close?.(); } catch {}
-    sessionRef.current = null;
-    setStatus('closed');
+    console.log('[useGeminiLiveNative] 🔌 Closing session...', {
+      hasSession: !!sessionRef.current,
+      currentStatus: sessionRef.current ? 'has session' : 'no session',
+    });
+    
+    if (!sessionRef.current) {
+      console.log('[useGeminiLiveNative] ⏭️ No session to close');
+      setStatus('closed');
+      return;
+    }
+    
+    try {
+      const session = sessionRef.current;
+      if (session && typeof session.close === 'function') {
+        console.log('[useGeminiLiveNative] 📞 Calling session.close()...');
+        await session.close();
+        console.log('[useGeminiLiveNative] ✅ Session.close() completed');
+      }
+    } catch (error: any) {
+      // Ignore errors if WebSocket is already closing/closed
+      if (error?.message?.includes('CLOSING') || error?.message?.includes('CLOSED')) {
+        console.log('[useGeminiLiveNative] ℹ️ Session already closing/closed (expected)');
+      } else {
+        console.error('[useGeminiLiveNative] ❌ Error closing session:', error);
+      }
+    } finally {
+      sessionRef.current = null;
+      setStatus('closed');
+      console.log('[useGeminiLiveNative] ✅ Session closed and cleared');
+    }
   }, []);
 
   const sendRealtimeMedia = useCallback(async (blob: Blob) => {
