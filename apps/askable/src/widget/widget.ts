@@ -7,6 +7,7 @@
  */
 
 import { GoogleGenAI, Modality } from '@google/genai';
+import { logger } from '@/lib/utils/logger';
 
 interface WidgetConfig {
   siteId: string;

@@ -96,8 +96,19 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
     const inline = parts[0]?.inlineData;
     const wasInterrupted = !!message.serverContent?.interrupted;
 
+    // Debug logging for incoming messages
+    logger.debug('[handleServerMessage] Message received', {
+      hasParts: parts.length > 0,
+      hasAudio: !!inline?.data,
+      hasText: parts.some((p: any) => p?.text),
+      interrupted: wasInterrupted,
+      audioDataLength: inline?.data?.length || 0,
+      textParts: parts.filter((p: any) => p?.text).map((p: any) => p.text).join(' ').substring(0, 100),
+    });
+
     // If interrupted, immediately stop any playing audio and reset scheduler
     if (wasInterrupted && sourcesRef.current.size > 0) {
+      logger.debug('[handleServerMessage] Interrupted - stopping playback');
       for (const src of sourcesRef.current.values()) {
         try { src.stop(); } catch {}
         sourcesRef.current.delete(src);
@@ -107,13 +118,22 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
     }
     if (inline?.data) {
       const ctx = ensureOutputContext();
-      if (!ctx || !outputNodeRef.current) return;
+      if (!ctx || !outputNodeRef.current) {
+        logger.warn('[handleServerMessage] Audio received but output context not available');
+        return;
+      }
 
       // Decode 16-bit PCM base64 to AudioBuffer at 24k
       const int16 = b64ToInt16(inline.data);
       const audioBuf = ctx.createBuffer(1, int16.length, 24000);
       const ch = audioBuf.getChannelData(0);
       for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768.0;
+
+      logger.debug('[handleServerMessage] Playing audio chunk', {
+        samples: int16.length,
+        duration: audioBuf.duration.toFixed(3) + 's',
+        scheduledAt: nextStartTimeRef.current.toFixed(3),
+      });
 
       const source = ctx.createBufferSource();
       source.buffer = audioBuf;
@@ -126,6 +146,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
       source.addEventListener('ended', () => {
         sourcesRef.current.delete(source);
         if (sourcesRef.current.size === 0) {
+          logger.debug('[handleServerMessage] All audio chunks finished playing');
           setIsSpeaking(false);
         }
       });
@@ -138,7 +159,10 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
 
     // Optional: accumulate any text content
     const textParts = parts.filter((p: any) => p?.text).map((p: any) => p.text).join('');
-    if (textParts) setResponseText(prev => (prev ? prev + '\n' : '') + textParts);
+    if (textParts) {
+      logger.debug('[handleServerMessage] Text response received', { text: textParts.substring(0, 200) });
+      setResponseText(prev => (prev ? prev + '\n' : '') + textParts);
+    }
   }, [ensureOutputContext]);
 
   // Tool: submit_user_email → POST /api/waitlist
@@ -367,13 +391,35 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         }
       }
 
+      // Choose voice based on language:
+      // - Default: "Orus" for English
+      // - Non-English (short code not starting with 'en'): use "Aoede" which
+      //   works well for multilingual / Indian-language style speech.
+      let effectiveVoiceName = voiceName;
+      try {
+        const langShort = (language || '').trim().toLowerCase();
+        if (langShort && !langShort.startsWith('en')) {
+          effectiveVoiceName = 'Aoede';
+        }
+      } catch {
+        // Fallback to provided/default voiceName on any parsing issues
+      }
+
       const cfg: any = {
         responseModalities: [Modality.AUDIO],
         speechConfig: {
-          voiceConfig: { prebuiltVoiceConfig: { voiceName } },
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: effectiveVoiceName } },
         },
       };
-      if (selectedLanguageCode) cfg.speechConfig.languageCode = selectedLanguageCode;
+      // When using ephemeral tokens (passed via options.apiKey), we rely on the
+      // server-side system prompt + client-side instructions for language
+      // control and intentionally avoid setting speechConfig.languageCode,
+      // because many models (e.g. native audio preview) do not support all
+      // BCP-47 codes here and will close with 1007. For the demo flow using
+      // NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY directly, we still set it.
+      if (!apiKey && selectedLanguageCode) {
+        cfg.speechConfig.languageCode = selectedLanguageCode;
+      }
       // Improve turn detection to match live behavior
       cfg.inputAudioTranscription = {};
       cfg.realtimeInputConfig = {
@@ -414,6 +460,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             console.log('[useGeminiLiveNative] ✅ Connection opened with language:', {
               language,
               languageCode: cfg?.speechConfig?.languageCode,
+              model,
             });
             setStatus('open');
           },
@@ -438,13 +485,41 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             await handleServerMessage(m);
           },
           onerror: (e: ErrorEvent) => {
-            logger.error('onerror - setting status to error');
+            logger.error('onerror - setting status to error', {
+              message: (e as any)?.message,
+              type: e.type,
+              error: (e as any)?.error,
+            });
+            console.error('[useGeminiLiveNative] ❌ Live onerror', {
+              message: (e as any)?.message,
+              type: e.type,
+              error: (e as any)?.error,
+              language,
+              model,
+            });
             setError((e as any)?.message || 'Live error');
             setStatus('error');
+            // Ensure we don't keep a stale session reference pointing at a
+            // closed WebSocket.
+            sessionRef.current = null;
           },
           onclose: (e: CloseEvent) => {
-            logger.debug('onclose - setting status to closed');
+            logger.debug('onclose - setting status to closed', {
+              code: e.code,
+              reason: e.reason,
+              wasClean: e.wasClean,
+            });
+            console.warn('[useGeminiLiveNative] 🔌 Live connection closed', {
+              code: e.code,
+              reason: e.reason,
+              wasClean: e.wasClean,
+              language,
+              model,
+            });
             setStatus('closed');
+            // Clear session reference so sendRealtimeMedia/others no-op when
+            // the socket has been closed by the server.
+            sessionRef.current = null;
           },
         },
         config: cfg,
@@ -469,21 +544,33 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
   const close = useCallback(async () => {
     console.log('[useGeminiLiveNative] 🔌 Closing session...', {
       hasSession: !!sessionRef.current,
-      currentStatus: sessionRef.current ? 'has session' : 'no session',
+      currentStatus: status,
+      sessionExists: !!sessionRef.current,
     });
     
+    // Check if session exists before attempting to close
     if (!sessionRef.current) {
       console.log('[useGeminiLiveNative] ⏭️ No session to close');
       setStatus('closed');
       return;
     }
     
+    // Check if session is already closed/closing
+    if (status === 'closed' || status === 'error') {
+      console.log('[useGeminiLiveNative] ⏭️ Session already closed/error, clearing ref');
+      sessionRef.current = null;
+      return;
+    }
+    
     try {
       const session = sessionRef.current;
+      // Double-check session exists and has close method
       if (session && typeof session.close === 'function') {
         console.log('[useGeminiLiveNative] 📞 Calling session.close()...');
         await session.close();
         console.log('[useGeminiLiveNative] ✅ Session.close() completed');
+      } else {
+        console.warn('[useGeminiLiveNative] ⚠️ Session exists but close() method not available');
       }
     } catch (error: any) {
       // Ignore errors if WebSocket is already closing/closed
@@ -493,40 +580,76 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         console.error('[useGeminiLiveNative] ❌ Error closing session:', error);
       }
     } finally {
+      // Always clear the session ref and update status
       sessionRef.current = null;
       setStatus('closed');
       console.log('[useGeminiLiveNative] ✅ Session closed and cleared');
     }
-  }, []);
+  }, [status]);
 
   const sendRealtimeMedia = useCallback(async (blob: Blob) => {
-    if (!sessionRef.current) return;
-    if (status !== 'open') return;
+    // Be tolerant of status races: as long as we have a live session reference,
+    // attempt to send the audio chunk and rely on try/catch to handle any
+    // "CLOSING/CLOSED" WebSocket edge cases. onclose/onerror already clear
+    // sessionRef, so we won't keep sending on a definitively closed socket.
+    if (!sessionRef.current) {
+      logger.debug('[sendRealtimeMedia] No session available');
+      return;
+    }
     try {
       const buf = await blob.arrayBuffer();
       const base64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+      logger.debug('[sendRealtimeMedia] Sending audio chunk', {
+        blobSize: blob.size,
+        bufferSize: buf.byteLength,
+        base64Length: base64.length,
+        status,
+      });
       await sessionRef.current.sendRealtimeInput({
         media: { data: base64, mimeType: 'audio/pcm;rate=16000' },
       });
+      logger.debug('[sendRealtimeMedia] Audio chunk sent successfully');
     } catch (e) {
-      logger.error('sendRealtimeMedia error', e);
+      logger.error('[sendRealtimeMedia] Error sending audio', e);
     }
   }, [status]);
 
   const sendAudioStreamEnd = useCallback(async () => {
-    if (!sessionRef.current) return;
-    await sessionRef.current.sendRealtimeInput({ audioStreamEnd: true });
-  }, []);
+    // Avoid sending on a closed / closing WebSocket which can trigger
+    // "WebSocket is already in CLOSING or CLOSED state" errors in the browser.
+    if (!sessionRef.current) {
+      logger.debug('[sendAudioStreamEnd] No session available');
+      return;
+    }
+    if (status !== 'open') {
+      logger.debug('[sendAudioStreamEnd] Session not open', { status });
+      return;
+    }
+    try {
+      logger.debug('[sendAudioStreamEnd] Sending audioStreamEnd signal');
+      await sessionRef.current.sendRealtimeInput({ audioStreamEnd: true });
+      logger.debug('[sendAudioStreamEnd] audioStreamEnd sent successfully');
+    } catch (e) {
+      logger.error('[sendAudioStreamEnd] Error sending audioStreamEnd', e);
+    }
+  }, [status]);
 
   const sendInitialPrompt = useCallback(async () => {
+    // Avoid sending on a closed / closing WebSocket which can trigger
+    // \"WebSocket is already in CLOSING or CLOSED state\" errors, especially
+    // around reconnects or language changes.
     if (!sessionRef.current) return;
+    if (status !== 'open') {
+      logger.debug('sendInitialPrompt skipped because session is not open', { status });
+      return;
+    }
     try {
       const initialPrompt = buildInitialSystemPrompt(language);
       await sessionRef.current.sendClientContent({ turns: initialPrompt });
     } catch (e) {
       logger.error('sendInitialPrompt error', e);
     }
-  }, [buildInitialSystemPrompt, language]);
+  }, [buildInitialSystemPrompt, language, status]);
 
   const sendTurns = useCallback(async (turns: string | string[]) => {
     if (!sessionRef.current) return;

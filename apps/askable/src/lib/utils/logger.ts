@@ -1,18 +1,59 @@
 /**
  * Logger utility for Askable app
- * - Debug logs only in development
- * - Production only logs critical errors and important events
+ *
+ * - Supports log levels: debug < info < warn < error
+ * - Level is controlled via:
+ *     ASKABLE_LOG_LEVEL = 'debug' | 'info' | 'warn' | 'error' | 'off'
+ *   and falls back to NODE_ENV when not set.
+ * - In development, you can still completely disable debug (and even info)
+ *   logs by setting ASKABLE_LOG_LEVEL to a higher level (e.g. 'warn' or 'error').
  */
 
-const isDevelopment = process.env.NODE_ENV === 'development';
-
-type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'off';
 
 interface Logger {
   debug: (message: string, ...args: any[]) => void;
   info: (message: string, ...args: any[]) => void;
   warn: (message: string, ...args: any[]) => void;
   error: (message: string, ...args: any[]) => void;
+}
+
+const LEVEL_ORDER: Record<Exclude<LogLevel, 'off'>, number> = {
+  debug: 10,
+  info: 20,
+  warn: 30,
+  error: 40,
+};
+
+function resolveLogLevel(): LogLevel {
+  // Use environment variables when available (Next.js / Node),
+  // but gracefully fall back when running in pure browser bundles
+  // (e.g., tsup-built widgets) where `process` may be undefined.
+  let envLevel = '';
+  let isDevelopment = false;
+
+  if (typeof process !== 'undefined' && typeof process.env !== 'undefined') {
+    envLevel = (process.env.ASKABLE_LOG_LEVEL || '').trim().toLowerCase();
+    isDevelopment = process.env.NODE_ENV === 'development';
+  }
+
+  if (envLevel === 'debug' || envLevel === 'info' || envLevel === 'warn' || envLevel === 'error' || envLevel === 'off') {
+    return envLevel;
+  }
+
+  // Default levels:
+  // - development: debug
+  // - production: warn
+  return isDevelopment ? 'debug' : 'warn';
+}
+
+const effectiveLevel: LogLevel = resolveLogLevel();
+
+function shouldLog(level: Exclude<LogLevel, 'off'>): boolean {
+  if (effectiveLevel === 'off') return false;
+  const current = LEVEL_ORDER[effectiveLevel as Exclude<LogLevel, 'off'>];
+  const incoming = LEVEL_ORDER[level];
+  return incoming >= current;
 }
 
 class AskableLogger implements Logger {
@@ -23,24 +64,27 @@ class AskableLogger implements Logger {
   }
 
   debug(message: string, ...args: any[]): void {
-    if (isDevelopment) {
+    if (shouldLog('debug')) {
       console.debug(`${this.prefix} ${message}`, ...args);
     }
   }
 
   info(message: string, ...args: any[]): void {
-    // Info logs are always shown (important events)
-    console.info(`${this.prefix} ${message}`, ...args);
+    if (shouldLog('info')) {
+      console.info(`${this.prefix} ${message}`, ...args);
+    }
   }
 
   warn(message: string, ...args: any[]): void {
-    // Warnings are always shown (important events)
-    console.warn(`${this.prefix} ${message}`, ...args);
+    if (shouldLog('warn')) {
+      console.warn(`${this.prefix} ${message}`, ...args);
+    }
   }
 
   error(message: string, ...args: any[]): void {
-    // Errors are always shown (critical)
-    console.error(`${this.prefix} ${message}`, ...args);
+    if (shouldLog('error')) {
+      console.error(`${this.prefix} ${message}`, ...args);
+    }
   }
 }
 

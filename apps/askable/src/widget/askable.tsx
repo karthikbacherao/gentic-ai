@@ -10,6 +10,7 @@ import { createRoot, Root } from 'react-dom/client';
 import { useGeminiLiveNative } from '@/lib/hooks/useGeminiLiveNative';
 import { useGeminiLiveVoice } from '@/lib/hooks/useGeminiLiveVoice';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
+import { logger } from '@/lib/utils/logger';
 
 interface AskableWidgetConfig {
   siteId: string;
@@ -94,64 +95,101 @@ function AskableWidgetComponent({ config, onDestroy }: AskableWidgetProps) {
     },
   });
 
-  // Connect on mount
-  useEffect(() => {
-    console.log('[AskableWidgetComponent] 🔌 Connecting with language:', selectedLanguage);
-    nativeConnect();
-    return () => {
-      console.log('[AskableWidgetComponent] 🔌 Cleanup: closing connection');
-      nativeClose();
-    };
-  }, [nativeConnect, nativeClose, selectedLanguage]);
+  // Track previous language to detect changes
+  const prevLanguageRef = useRef<string>(selectedLanguage);
 
-  // Handle language change - reconnect with new language
+  // Connect on mount and when language changes - this handles session reinitialization
+  useEffect(() => {
+    const languageChanged = prevLanguageRef.current !== selectedLanguage;
+    
+    logger.debug('[AskableWidgetComponent] useEffect triggered', {
+      selectedLanguage,
+      previousLanguage: prevLanguageRef.current,
+      languageChanged,
+      currentStatus: nativeStatus,
+    });
+
+    // If language changed, close existing session first
+    if (languageChanged && (nativeStatus === 'open' || nativeStatus === 'connecting')) {
+      logger.debug('[AskableWidgetComponent] Language changed, closing existing session before reconnecting', {
+        from: prevLanguageRef.current,
+        to: selectedLanguage,
+      });
+      const closeSession = async () => {
+        try {
+          await nativeClose();
+          logger.debug('[AskableWidgetComponent] Session closed, waiting before reconnecting');
+          // Wait a bit for cleanup to complete
+          setTimeout(() => {
+            logger.debug('[AskableWidgetComponent] Connecting with new language', {
+              selectedLanguage,
+            });
+            nativeConnect();
+            prevLanguageRef.current = selectedLanguage;
+          }, 300);
+        } catch (error) {
+          logger.error('[AskableWidgetComponent] Error closing session', error);
+          // Still try to connect even if close failed
+          setTimeout(() => {
+            logger.debug('[AskableWidgetComponent] Attempting connection after close error', {
+              selectedLanguage,
+            });
+            nativeConnect();
+            prevLanguageRef.current = selectedLanguage;
+          }, 300);
+        }
+      };
+      closeSession();
+    } else {
+      // Initial mount or no existing session - connect directly
+      logger.debug('[AskableWidgetComponent] Connecting with language', {
+        selectedLanguage,
+      });
+      nativeConnect();
+      prevLanguageRef.current = selectedLanguage;
+    }
+
+    return () => {
+      logger.debug('[AskableWidgetComponent] Cleanup: closing connection', {
+        selectedLanguage,
+        currentStatus: nativeStatus,
+      });
+      // Only close if we're actually connected/connecting
+      if (nativeStatus === 'open' || nativeStatus === 'connecting') {
+        nativeClose();
+      }
+    };
+  }, [selectedLanguage, nativeConnect, nativeClose]);
+
+  // Handle language change - just update state, let useEffect handle reconnection
   const handleLanguageChange = useCallback((newLanguage: string) => {
-    console.log('[AskableWidgetComponent] 🔄 Language change requested:', {
+    logger.debug('[AskableWidgetComponent] Language change requested', {
       from: selectedLanguage,
       to: newLanguage,
       currentStatus: nativeStatus,
     });
     
     if (newLanguage === selectedLanguage) {
-      console.log('[AskableWidgetComponent] ⏭️ Language unchanged, skipping');
+      logger.debug('[AskableWidgetComponent] Language unchanged, skipping');
       return;
     }
     
-    console.log('[AskableWidgetComponent] 📝 Updating language state...');
+    logger.debug('[AskableWidgetComponent] Updating language state');
     setSelectedLanguage(newLanguage);
     setHasGreeted(false); // Reset greeting for new language
-    
-    // Close current session and reconnect with new language
-    if (nativeStatus === 'open' || nativeStatus === 'connecting') {
-      console.log('[AskableWidgetComponent] 🔌 Closing current session before language change...');
-      try {
-        nativeClose();
-        console.log('[AskableWidgetComponent] ✅ Session close initiated');
-        // Small delay before reconnecting to ensure clean disconnect
-        setTimeout(() => {
-          console.log('[AskableWidgetComponent] 🔄 Reconnecting with new language:', newLanguage);
-          nativeConnect();
-        }, 200);
-      } catch (error) {
-        console.error('[AskableWidgetComponent] ❌ Error closing session:', error);
-      }
-    } else {
-      console.log('[AskableWidgetComponent] 🔄 Session not open, connecting directly with new language:', newLanguage);
-      // If not connected, just connect with new language
-      nativeConnect();
-    }
-  }, [selectedLanguage, nativeStatus, nativeClose, nativeConnect]);
+    // The useEffect above will handle closing and reconnecting with new language
+  }, [selectedLanguage, nativeStatus]);
 
   // Expose language change handler and current language to parent
   useEffect(() => {
-    console.log('[AskableWidgetComponent] 🔗 Exposing language change handler:', {
+    logger.debug('[AskableWidgetComponent] Exposing language change handler', {
       currentLanguage: selectedLanguage,
       hasHandler: typeof handleLanguageChange === 'function',
     });
     (window as any).__askableWidgetHandleLanguageChange = handleLanguageChange;
     (window as any).__askableWidgetCurrentLanguage = selectedLanguage;
     return () => {
-      console.log('[AskableWidgetComponent] 🧹 Cleaning up language change handler');
+      logger.debug('[AskableWidgetComponent] Cleaning up language change handler');
       delete (window as any).__askableWidgetHandleLanguageChange;
       delete (window as any).__askableWidgetCurrentLanguage;
     };
@@ -264,7 +302,7 @@ class AskableWidget {
   private systemPrompt: string | null = null;
 
   constructor(config: AskableWidgetConfig) {
-    console.log('[AskableWidget] 🚀 Widget constructor called:', {
+    logger.debug('[AskableWidget] Widget constructor called', {
       siteId: config.siteId,
       apiBaseUrl: config.apiBaseUrl,
       position: config.position,
@@ -280,23 +318,25 @@ class AskableWidget {
   }
 
   private async init() {
-    console.log('[AskableWidget] 🔧 Initializing widget...');
+    logger.debug('[AskableWidget] Initializing widget');
     // Generate browser fingerprint
     this.fingerprint = await this.generateFingerprint();
-    console.log('[AskableWidget] Fingerprint generated:', this.fingerprint.substring(0, 10) + '...');
+    logger.debug('[AskableWidget] Fingerprint generated', {
+      fingerprint: this.fingerprint.substring(0, 10) + '...',
+    });
 
     // Fetch token and system prompt from backend with initial language
     try {
       const { token, systemPrompt } = await this.fetchTokenAndConfig(this.config.language);
       this.apiKey = token;
       this.systemPrompt = systemPrompt || null;
-      console.log('[AskableWidget] Token and config fetched:', {
+      logger.debug('[AskableWidget] Token and config fetched', {
         hasToken: !!this.apiKey,
         hasSystemPrompt: !!this.systemPrompt,
         language: this.config.language,
       });
     } catch (error: any) {
-      console.error('[AskableWidget] Failed to fetch token:', error);
+      logger.error('[AskableWidget] Failed to fetch token', error);
       this.showError('Failed to initialize');
       return;
     }
@@ -323,7 +363,7 @@ class AskableWidget {
 
     // Append to document
     document.body.appendChild(this.hostElement);
-    console.log('[AskableWidget] ✅ Widget initialized and added to DOM');
+    logger.debug('[AskableWidget] Widget initialized and added to DOM');
 
     // Mount React component
     this.mountReactComponent();
@@ -363,7 +403,7 @@ class AskableWidget {
 
   private async fetchTokenAndConfig(language?: string): Promise<{ token: string; systemPrompt?: string }> {
     const currentLanguage = language || this.config.language || 'en';
-    console.log('[AskableWidget] 🔑 Starting token fetch...', {
+    logger.debug('[AskableWidget] Starting token fetch', {
       apiBaseUrl: this.config.apiBaseUrl,
       siteId: this.config.siteId,
       fingerprint: this.fingerprint.substring(0, 10) + '...',
@@ -395,7 +435,7 @@ class AskableWidget {
         }),
       });
 
-      console.log('[AskableWidget] Token fetch response received:', {
+      logger.debug('[AskableWidget] Token fetch response received', {
         status: response.status,
         statusText: response.statusText,
         ok: response.ok,
@@ -406,7 +446,7 @@ class AskableWidget {
         const errorMessage = errorData.error || `HTTP ${response.status}`;
         const errorDetails = errorData.details || errorData.fullError || '';
 
-        console.error('[AskableWidget] Token fetch failed:', {
+        logger.error('[AskableWidget] Token fetch failed', {
           status: response.status,
           error: errorMessage,
           details: errorDetails,
@@ -425,7 +465,7 @@ class AskableWidget {
       }
 
       const data = await response.json();
-      console.log('[AskableWidget] ✅ Token fetch successful:', {
+      logger.debug('[AskableWidget] Token fetch successful', {
         hasToken: !!data.token,
         hasSystemPrompt: !!data.systemPrompt,
         tokenLength: data.token?.length || 0,
@@ -442,7 +482,7 @@ class AskableWidget {
         systemPrompt: data.systemPrompt,
       };
     } catch (error: any) {
-      console.error('[AskableWidget] Error fetching token:', error);
+      logger.error('[AskableWidget] Error fetching token', error);
       throw error;
     }
   }
@@ -620,17 +660,17 @@ class AskableWidget {
       const newLanguage = target.value;
       const currentLanguage = this.config.language || 'en';
       
-      console.log('[AskableWidget] 🌐 Language selector changed:', {
+      logger.debug('[AskableWidget] Language selector changed', {
         from: currentLanguage,
         to: newLanguage,
         hasHandler: !!(window as any).__askableWidgetHandleLanguageChange,
       });
       
       if ((window as any).__askableWidgetHandleLanguageChange) {
-        console.log('[AskableWidget] 📞 Calling React component language change handler...');
+        logger.debug('[AskableWidget] Calling React component language change handler');
         (window as any).__askableWidgetHandleLanguageChange(newLanguage);
       } else {
-        console.warn('[AskableWidget] ⚠️ Language change handler not available yet');
+        logger.warn('[AskableWidget] Language change handler not available yet');
       }
     });
 
@@ -687,7 +727,7 @@ class AskableWidget {
         );
       });
     }).catch((error) => {
-      console.error('[AskableWidget] Failed to mount React component:', error);
+      logger.error('[AskableWidget] Failed to mount React component', error);
       this.showError('Failed to initialize');
     });
   }
@@ -697,7 +737,7 @@ class AskableWidget {
     if ((window as any).__askableWidgetHandleMicClick) {
       (window as any).__askableWidgetHandleMicClick();
     } else {
-      console.warn('[AskableWidget] Mic click handler not ready yet');
+      logger.warn('[AskableWidget] Mic click handler not ready yet');
     }
   }
 

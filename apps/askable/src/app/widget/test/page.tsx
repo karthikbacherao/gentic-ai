@@ -4,7 +4,7 @@ import React from 'react';
 import Script from 'next/script';
 import { Box, Container, TextField, Button, Typography, Paper, Stack, Alert, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
 
-type WidgetType = 'widget' | 'askable' | 'askable-live';
+type WidgetType = 'widget' | 'askable' | 'askable-live' | 'askable-native';
 
 export default function WidgetTestPage() {
   const [widgetType, setWidgetType] = React.useState<WidgetType>('askable');
@@ -21,6 +21,9 @@ export default function WidgetTestPage() {
     if (widgetType === 'askable-live') {
       return typeof anyWindow.initAskableLiveWidget === 'function';
     }
+    if (widgetType === 'askable-native') {
+      return typeof anyWindow.initAskableNativeWidget === 'function';
+    }
     return typeof anyWindow.initAskableWidget === 'function';
   }, [widgetType]);
 
@@ -28,6 +31,7 @@ export default function WidgetTestPage() {
   const getScriptSrc = React.useCallback(() => {
     if (widgetType === 'askable') return '/askable.js';
     if (widgetType === 'askable-live') return '/askable-live.js';
+    if (widgetType === 'askable-native') return '/askable-native.js';
     return '/widget.js';
   }, [widgetType]);
 
@@ -63,6 +67,16 @@ export default function WidgetTestPage() {
           position: (position || 'bottom-right') as any,
         });
         anyWindow.askableLiveWidget = widget;
+      } else if (widgetType === 'askable-native') {
+        if (anyWindow.askableNativeWidget && typeof anyWindow.askableNativeWidget.destroy === 'function') {
+          anyWindow.askableNativeWidget.destroy();
+        }
+        const widget = anyWindow.initAskableNativeWidget({
+          siteId,
+          apiBaseUrl: apiBaseUrl || undefined,
+          position: (position || 'bottom-right') as any,
+        });
+        anyWindow.askableNativeWidget = widget;
       } else {
         if (anyWindow.askableWidget && typeof anyWindow.askableWidget.destroy === 'function') {
           anyWindow.askableWidget.destroy();
@@ -103,6 +117,10 @@ export default function WidgetTestPage() {
       anyWindow.askableLiveWidget.destroy();
       anyWindow.askableLiveWidget = null;
     }
+    if (anyWindow.askableNativeWidget && typeof anyWindow.askableNativeWidget.destroy === 'function') {
+      anyWindow.askableNativeWidget.destroy();
+      anyWindow.askableNativeWidget = null;
+    }
   }, [widgetType]);
 
   // Periodically check if script loaded (fallback)
@@ -116,16 +134,17 @@ export default function WidgetTestPage() {
       }
     }, 500);
 
-    // Stop checking after 10 seconds
-    const timeout = setTimeout(() => {
-      clearInterval(checkInterval);
-      if (!checkWidgetAvailable()) {
-        const scriptName = widgetType === 'askable' ? 'askable.js' : 
-                          widgetType === 'askable-live' ? 'askable-live.js' : 
-                          'widget.js';
-        setScriptError(`Widget script failed to load. Make sure ${scriptName} exists in /public folder.`);
-      }
-    }, 10000);
+      // Stop checking after 10 seconds
+      const timeout = setTimeout(() => {
+        clearInterval(checkInterval);
+        if (!checkWidgetAvailable()) {
+          const scriptName = widgetType === 'askable' ? 'askable.js' : 
+                            widgetType === 'askable-live' ? 'askable-live.js' : 
+                            widgetType === 'askable-native' ? 'askable-native.js' :
+                            'widget.js';
+          setScriptError(`Widget script failed to load. Make sure ${scriptName} exists in /public folder.`);
+        }
+      }, 10000);
 
     return () => {
       clearInterval(checkInterval);
@@ -146,10 +165,13 @@ export default function WidgetTestPage() {
             setScriptLoaded(true);
             const widgetName = widgetType === 'askable' ? 'Askable' : 
                               widgetType === 'askable-live' ? 'Askable Live' : 
+                              widgetType === 'askable-native' ? 'Askable Native' :
                               'Widget';
             setStatus(`${widgetName} script loaded. Ready to initialize.`);
           } else {
-            const funcName = widgetType === 'askable-live' ? 'initAskableLiveWidget' : 'initAskableWidget';
+            const funcName = widgetType === 'askable-live' ? 'initAskableLiveWidget' : 
+                            widgetType === 'askable-native' ? 'initAskableNativeWidget' :
+                            'initAskableWidget';
             setScriptError(`Script loaded but ${funcName} function not found.`);
           }
         }}
@@ -157,6 +179,7 @@ export default function WidgetTestPage() {
           console.error(`[WidgetTestPage] Failed to load ${widgetType} widget script`, e);
           const scriptName = widgetType === 'askable' ? 'askable.js' : 
                             widgetType === 'askable-live' ? 'askable-live.js' : 
+                            widgetType === 'askable-native' ? 'askable-native.js' :
                             'widget.js';
           setScriptError(`Failed to load ${scriptName}. Make sure it exists in /public folder.`);
           setStatus('Error loading widget script. Check console for details.');
@@ -184,6 +207,7 @@ export default function WidgetTestPage() {
                       onChange={(e) => setWidgetType(e.target.value as WidgetType)}
                     >
                       <MenuItem value="askable">Askable (React + Hooks - Native)</MenuItem>
+                      <MenuItem value="askable-native">Askable Native (React + Hooks - Refactored)</MenuItem>
                       <MenuItem value="askable-live">Askable Live (Vanilla JS - Live API)</MenuItem>
                       <MenuItem value="widget">Widget (Vanilla JS - Native)</MenuItem>
                     </Select>
@@ -196,6 +220,8 @@ export default function WidgetTestPage() {
                       <Typography variant="caption" component="div" sx={{ mt: 1 }}>
                         {widgetType === 'askable' ? (
                           <>Run: <code>npm run build:askable</code> to build the askable widget</>
+                        ) : widgetType === 'askable-native' ? (
+                          <>Run: <code>npm run build:askable-native</code> to build the askable-native widget</>
                         ) : widgetType === 'askable-live' ? (
                           <>Run: <code>npm run build:askable-live</code> to build the askable-live widget</>
                         ) : (
@@ -208,6 +234,7 @@ export default function WidgetTestPage() {
             {scriptLoaded && !scriptError && (
               <Alert severity="success">
                 {widgetType === 'askable' ? 'Askable' : 
+                 widgetType === 'askable-native' ? 'Askable Native' :
                  widgetType === 'askable-live' ? 'Askable Live' : 
                  'Widget'} script loaded successfully!
               </Alert>

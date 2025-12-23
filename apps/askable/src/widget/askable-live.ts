@@ -1,12 +1,13 @@
 /**
  * Askable Voice AI Widget (Live API)
  * A simple, browser-compatible voice AI widget using Gemini Live API
- * 
+ *
  * Usage:
  * <script src="https://your-domain.com/askable-live.js" data-site-id="your-site-id"></script>
  */
 
 import { GoogleGenAI, Modality } from '@google/genai';
+import { logger } from '@/lib/utils/logger';
 
 interface WidgetConfig {
   siteId: string;
