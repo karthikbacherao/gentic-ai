@@ -352,7 +352,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         throw new Error('Missing GEMINI_API_KEY');
       }
       logger.debug('Setting status to connecting', { language, languageCode });
-      console.log('[useGeminiLiveNative] 🔌 Connecting with language config:', {
+      logger.debug('🔌 Connecting with language config:', {
         language,
         languageCode,
         hasApiKey: !!effectiveApiKey,
@@ -457,7 +457,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         callbacks: {
           onopen: async () => {
             logger.debug('onopen - setting status to open');
-            console.log('[useGeminiLiveNative] ✅ Connection opened with language:', {
+            logger.debug('✅ Connection opened with language:', {
               language,
               languageCode: cfg?.speechConfig?.languageCode,
               model,
@@ -490,7 +490,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
               type: e.type,
               error: (e as any)?.error,
             });
-            console.error('[useGeminiLiveNative] ❌ Live onerror', {
+            logger.error('❌ Live onerror', {
               message: (e as any)?.message,
               type: e.type,
               error: (e as any)?.error,
@@ -509,7 +509,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
               reason: e.reason,
               wasClean: e.wasClean,
             });
-            console.warn('[useGeminiLiveNative] 🔌 Live connection closed', {
+            logger.warn('🔌 Live connection closed', {
               code: e.code,
               reason: e.reason,
               wasClean: e.wasClean,
@@ -525,13 +525,13 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         config: cfg,
       });
       sessionRef.current = session;
-      console.log('[useGeminiLiveNative] ✅ Session created and stored:', {
+      logger.debug('✅ Session created and stored:', {
         hasSession: !!session,
         language,
         languageCode: cfg?.speechConfig?.languageCode,
       });
     } catch (e: any) {
-      console.error('[useGeminiLiveNative] ❌ Connection failed:', {
+      logger.error('❌ Connection failed:', {
         error: e?.message,
         language,
         languageCode,
@@ -542,7 +542,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
   }, [model, languageCode, voiceName, apiKey, ensureOutputContext, handleServerMessage, language]);
 
   const close = useCallback(async () => {
-    console.log('[useGeminiLiveNative] 🔌 Closing session...', {
+    logger.debug('🔌 Closing session...', {
       hasSession: !!sessionRef.current,
       currentStatus: status,
       sessionExists: !!sessionRef.current,
@@ -550,14 +550,14 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
     
     // Check if session exists before attempting to close
     if (!sessionRef.current) {
-      console.log('[useGeminiLiveNative] ⏭️ No session to close');
+      logger.debug('⏭️ No session to close');
       setStatus('closed');
       return;
     }
     
     // Check if session is already closed/closing
     if (status === 'closed' || status === 'error') {
-      console.log('[useGeminiLiveNative] ⏭️ Session already closed/error, clearing ref');
+      logger.debug('⏭️ Session already closed/error, clearing ref');
       sessionRef.current = null;
       return;
     }
@@ -566,24 +566,24 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       const session = sessionRef.current;
       // Double-check session exists and has close method
       if (session && typeof session.close === 'function') {
-        console.log('[useGeminiLiveNative] 📞 Calling session.close()...');
+        logger.debug('📞 Calling session.close()...');
         await session.close();
-        console.log('[useGeminiLiveNative] ✅ Session.close() completed');
+        logger.debug('✅ Session.close() completed');
       } else {
-        console.warn('[useGeminiLiveNative] ⚠️ Session exists but close() method not available');
+        logger.warn('⚠️ Session exists but close() method not available');
       }
     } catch (error: any) {
       // Ignore errors if WebSocket is already closing/closed
       if (error?.message?.includes('CLOSING') || error?.message?.includes('CLOSED')) {
-        console.log('[useGeminiLiveNative] ℹ️ Session already closing/closed (expected)');
+        logger.debug('ℹ️ Session already closing/closed (expected)');
       } else {
-        console.error('[useGeminiLiveNative] ❌ Error closing session:', error);
+        logger.error('❌ Error closing session:', error);
       }
     } finally {
       // Always clear the session ref and update status
       sessionRef.current = null;
       setStatus('closed');
-      console.log('[useGeminiLiveNative] ✅ Session closed and cleared');
+      logger.debug('✅ Session closed and cleared');
     }
   }, [status]);
 

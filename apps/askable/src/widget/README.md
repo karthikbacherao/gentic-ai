@@ -1,6 +1,6 @@
 # Askable Voice AI Widget
 
-A secure, client-side voice AI widget that connects directly to the Gemini Multimodal Live API using ephemeral tokens. Three widget implementations are available: a React-based widget using hooks (`askable.js`), a vanilla JS widget with native audio (`widget.js`), and a simple vanilla JS widget with Live API (`askable-live.js`).
+A secure, client-side voice AI widget that connects directly to the Gemini Multimodal Live API using ephemeral tokens. Four widget implementations are available: a React-based widget using hooks (`askable.js`), a vanilla JS widget with native audio (`widget.js`), a simple vanilla JS widget with Live API (`askable-live.js`), and a WebSocket proxy widget with backend processing (`askable-ws.js`).
 
 ## Features
 
@@ -9,7 +9,7 @@ A secure, client-side voice AI widget that connects directly to the Gemini Multi
 - **Quota Management**: Limits to 10 sessions per day per browser fingerprint (bypassable for localhost)
 - **Origin Validation**: Validates requests against allowed domains from database
 - **Voice Activity Detection**: Uses Gemini's built-in automatic activity detection
-- **Three Implementations**: React-based (hooks), Vanilla JS with Native Audio, and Vanilla JS with Live API
+- **Four Implementations**: React-based (hooks), Vanilla JS with Native Audio, Vanilla JS with Live API, and WebSocket Proxy with Backend Processing
 
 ## Widget Types
 
@@ -31,6 +31,13 @@ A secure, client-side voice AI widget that connects directly to the Gemini Multi
 - **Model**: Live API (`gemini-2.0-flash-live-001`)
 - **Size**: ~242KB (no React dependency)
 - **Benefits**: Maximum browser compatibility, simple implementation, uses basic Web Audio APIs
+
+### 4. Askable WS (`askable-ws.js`) - Backend Processing with WebSocket Proxy
+- **Technology**: React + React Hooks + WebSocket
+- **Model**: Native Audio (`gemini-2.5-flash-native-audio-preview-12-2025`)
+- **Size**: ~196KB (includes React, no @google/genai dependency)
+- **Benefits**: All processing on backend, API keys and system prompts never exposed to client, maximum security
+- **Documentation**: See [ASKABLE-WS-README.md](./ASKABLE-WS-README.md) for detailed architecture, setup, and API documentation
 
 ## Architecture
 
@@ -66,12 +73,16 @@ npm run build:widget
 
 # Build Vanilla JS widget with Live API (askable-live.js)
 npm run build:askable-live
+
+# Build WebSocket proxy widget (askable-ws.js)
+npm run widget-build:askable-ws
 ```
 
 This will create:
 - `public/askable.js` - React-based widget using hooks (Native Audio)
 - `public/widget.js` - Vanilla JS widget (Native Audio)
 - `public/askable-live.js` - Vanilla JS widget (Live API)
+- `public/askable-ws.js` - WebSocket proxy widget (Backend Processing)
 
 ### Backend Setup
 
@@ -79,6 +90,7 @@ This will create:
 2. Configure Redis/Upstash connection (already configured in `@repo/lib/redis`)
 3. Ensure agent configuration exists in database with `systemPrompt` and `allowedDomains`
 4. (Optional) Set `GCP_PROJECT_ID` for ephemeral token support
+5. For `askable-ws.js`: Start WebSocket server (`npm run dev` or `npm start` - runs both Next.js and WebSocket server)
 
 ## Adding the Widget to Your Website
 
@@ -107,6 +119,13 @@ Or for the vanilla JS widgets:
 <script 
   src="https://your-domain.com/askable-live.js" 
   data-site-id="your-agent-id-or-tenant-id"
+></script>
+
+<!-- Askable WS (WebSocket Proxy - Backend Processing) -->
+<script 
+  src="https://your-domain.com/askable-ws.js" 
+  data-site-id="your-agent-id-or-tenant-id"
+  data-widget-type="ws"
 ></script>
 ```
 
@@ -150,6 +169,9 @@ window.addEventListener('load', () => {
 
   // Or initialize Askable Live (Vanilla JS - Live API)
   // const widget = window.initAskableLiveWidget({ ... });
+
+  // Or initialize Askable WS (WebSocket Proxy - Backend Processing)
+  // const widget = window.initAskableWSWidget({ ... });
 
   // To destroy the widget later
   // widget.destroy();
@@ -249,9 +271,49 @@ INSERT INTO "AskbAgent" (
 
 ## API Endpoints
 
+### POST /api/voice/proxy (for askable-ws.js)
+
+Establishes a WebSocket session for the askable-ws widget.
+
+**Request:**
+```json
+{
+  "siteId": "agent-id-or-tenant-id",
+  "fingerprint": "browser-fingerprint-hash",
+  "language": "en"
+}
+```
+
+**Response (Success):**
+```json
+{
+  "wsUrl": "ws://localhost:3001/api/voice/ws?sessionId=session_1234567890_abc123",
+  "sessionId": "session_1234567890_abc123",
+  "model": "models/gemini-2.5-flash-native-audio-preview-12-2025",
+  "language": "en"
+}
+```
+
+**Security Checks:**
+- Validates Origin header against allowed domains
+- Checks quota (10 sessions/day per fingerprint)
+- Returns 403 if origin not allowed
+- Returns 429 if quota exceeded
+- Auto-bypasses quota for localhost in development
+
+**Error Responses:**
+- `400`: Missing siteId or fingerprint
+- `403`: Origin not allowed
+- `404`: Agent not found or inactive
+- `429`: Daily quota exceeded
+- `500`: Server error
+
+**WebSocket Connection:**
+After receiving the `wsUrl`, the client connects to the WebSocket server at the provided URL. The WebSocket server proxies audio between the client and Google Gemini API, keeping API keys and system prompts hidden on the server.
+
 ### POST /api/askable/widget-session
 
-Creates an ephemeral token for the widget session.
+Creates an ephemeral token for the widget session (for askable.js, widget.js, askable-live.js, askable-native.js).
 
 **Request:**
 ```json
@@ -325,23 +387,29 @@ This fingerprint is hashed and used for quota management. The same browser/devic
 
 ### Comprehensive Comparison Table
 
-| Feature | Askable (`askable.js`) | Widget (`widget.js`) | Askable Live (`askable-live.js`) |
-|---------|----------------------|---------------------|----------------------------------|
-| **Technology** | React + React Hooks | Vanilla JavaScript | Vanilla JavaScript (Plain JS) |
-| **Bundle Size** | ~449KB | ~246KB | ~242KB |
-| **Dependencies** | React, React-DOM, @google/genai | @google/genai | @google/genai |
-| **Model** | `gemini-2.5-flash-native-audio-preview-09-2025` | `gemini-2.5-flash-native-audio-preview-09-2025` | `gemini-2.0-flash-live-001` |
-| **API Type** | Native Audio | Native Audio | Live API |
-| **Hooks Used** | `useGeminiLiveNative`, `useGeminiLiveVoice` | Custom implementation | Custom implementation |
-| **Pattern Match** | Matches DemoAgent exactly | Custom pattern | Simple, minimal pattern |
-| **Audio Format** | `message.serverContent.modelTurn.parts[0].inlineData.data` | `message.serverContent.modelTurn.parts[0].inlineData.data` | `message.data` (base64) |
-| **Audio Buffering** | 4 chunks or 100ms window | Real-time | Real-time |
-| **Browser Compatibility** | Modern browsers (ES6+) | Modern browsers (ES6+) | Maximum (basic Web Audio APIs) |
-| **Advanced Features** | Full React ecosystem | Standard Web APIs | Minimal, basic APIs only |
-| **Code Complexity** | Medium (React patterns) | Medium (Custom implementation) | Low (Simple, minimal) |
-| **Maintenance** | Easy (uses existing hooks) | Medium (custom code) | Easy (simple codebase) |
-| **Recommended For** | Production (proven hooks) | Lightweight deployments | Maximum browser compatibility |
-| **Use Case** | Production apps, React sites | Vanilla JS sites, smaller bundles | Legacy browsers, simple sites |
+| Feature | Askable (`askable.js`) | Widget (`widget.js`) | Askable Live (`askable-live.js`) | Askable WS (`askable-ws.js`) |
+|---------|----------------------|---------------------|----------------------------------|------------------------------|
+| **Technology** | React + React Hooks | Vanilla JavaScript | Vanilla JavaScript (Plain JS) | React + React Hooks + WebSocket |
+| **Bundle Size** | ~449KB | ~246KB | ~242KB | ~196KB |
+| **Dependencies** | React, React-DOM, @google/genai | @google/genai | @google/genai | React, React-DOM (no @google/genai) |
+| **Model** | `gemini-2.5-flash-native-audio-preview-09-2025` | `gemini-2.5-flash-native-audio-preview-09-2025` | `gemini-2.0-flash-live-001` | `gemini-2.5-flash-native-audio-preview-12-2025` |
+| **API Type** | Native Audio | Native Audio | Live API | Native Audio (via WebSocket Proxy) |
+| **Processing** | Client-side | Client-side | Client-side | **Backend (Server-side)** |
+| **API Key Exposure** | Ephemeral token to client | Ephemeral token to client | Ephemeral token to client | **Never exposed to client** |
+| **System Prompt** | Sent to client (in token) | Sent to client (in token) | Sent to client (in token) | **Hidden on server** |
+| **Connection** | Direct to Gemini | Direct to Gemini | Direct to Gemini | **Via backend WebSocket proxy** |
+| **Hooks Used** | `useGeminiLiveNative`, `useGeminiLiveVoice` | Custom implementation | Custom implementation | Custom WebSocket implementation |
+| **Pattern Match** | Matches DemoAgent exactly | Custom pattern | Simple, minimal pattern | Backend proxy pattern |
+| **Audio Format** | `message.serverContent.modelTurn.parts[0].inlineData.data` | `message.serverContent.modelTurn.parts[0].inlineData.data` | `message.data` (base64) | WebSocket JSON messages |
+| **Audio Buffering** | 4 chunks or 100ms window | Real-time | Real-time | Real-time (via WebSocket) |
+| **Audio Resampling** | Client-side (via hooks) | Client-side | Client-side | Client-side (AudioWorklet to 16kHz) |
+| **Browser Compatibility** | Modern browsers (ES6+) | Modern browsers (ES6+) | Maximum (basic Web Audio APIs) | Modern browsers (WebSocket, AudioWorklet) |
+| **Advanced Features** | Full React ecosystem | Standard Web APIs | Minimal, basic APIs only | WebSocket, AudioWorklet |
+| **Code Complexity** | Medium (React patterns) | Medium (Custom implementation) | Low (Simple, minimal) | Medium-High (WebSocket + AudioWorklet) |
+| **Maintenance** | Easy (uses existing hooks) | Medium (custom code) | Easy (simple codebase) | Medium (backend + frontend) |
+| **Security** | High (ephemeral tokens) | High (ephemeral tokens) | High (ephemeral tokens) | **Maximum (no client exposure)** |
+| **Recommended For** | Production (proven hooks) | Lightweight deployments | Maximum browser compatibility | **Maximum security requirements** |
+| **Use Case** | Production apps, React sites | Vanilla JS sites, smaller bundles | Legacy browsers, simple sites | Enterprise, high-security deployments |
 
 ### Quick Selection Guide
 
@@ -364,6 +432,16 @@ This fingerprint is hashed and used for quota management. The same browser/devic
 - You prefer basic Web Audio APIs
 - You want minimal code complexity
 
+**Choose `askable-ws.js` if:**
+- You need maximum security (API keys never exposed)
+- You want all processing on the backend
+- You need to hide system prompts from clients
+- You're building enterprise applications
+- You want centralized control over AI interactions
+- You're concerned about client-side API key leakage
+
+> 📖 **For detailed documentation on askable-ws, see [ASKABLE-WS-README.md](./ASKABLE-WS-README.md)**
+
 ## Development
 
 ### Local Development
@@ -383,12 +461,18 @@ npm run build:widget
 
 # Build Vanilla JS widget (Live API)
 npm run build:askable-live
+
+# Build WebSocket proxy widget
+npm run widget-build:askable-ws
 ```
 
 3. Widgets will be available at:
    - `http://localhost:3000/askable.js`
    - `http://localhost:3000/widget.js`
    - `http://localhost:3000/askable-live.js`
+   - `http://localhost:3000/askable-ws.js`
+
+**Note:** For `askable-ws.js`, ensure both Next.js and WebSocket servers are running (`npm run dev` or `npm start`).
 
 ### Testing
 
@@ -487,6 +571,7 @@ Then use `test-widget-agent-001` as your `siteId`.
 - **askable.js**: Use for React applications, production deployments
 - **widget.js**: Use for vanilla JS with native audio model
 - **askable-live.js**: Use for maximum browser compatibility, simple implementations
+- **askable-ws.js**: Use for maximum security, backend processing, enterprise deployments
 
 ## API Reference
 
@@ -554,6 +639,37 @@ const widget = window.initAskableLiveWidget({
 widget.destroy();
 ```
 
+#### `window.initAskableWSWidget(config)` - Askable WS (WebSocket Proxy + Backend Processing)
+
+Initializes the WebSocket proxy widget with backend processing for maximum security.
+
+**Parameters:**
+```typescript
+{
+  siteId: string;              // Required: Agent ID or tenant ID
+  apiBaseUrl?: string;          // Optional: API endpoint URL
+  position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
+  language?: string;            // Optional: Language code (en, hi, ta, etc.)
+}
+```
+
+**Returns:**
+- Widget instance with `destroy()` method
+
+**Example:**
+```javascript
+const widget = window.initAskableWSWidget({
+  siteId: 'my-agent-id',
+  position: 'bottom-right',
+  language: 'en'
+});
+
+// Later, destroy the widget
+widget.destroy();
+```
+
+**Note:** Requires WebSocket server to be running. The widget connects to `/api/voice/proxy` to establish a session, then connects to the WebSocket server for audio streaming.
+
 ## Best Practices
 
 1. **Load widget asynchronously**: Place script tag before `</body>` for better page load performance
@@ -566,8 +682,10 @@ widget.destroy();
    - Use `askable.js` for production React apps (proven hooks)
    - Use `widget.js` for vanilla JS with native audio (smaller bundle)
    - Use `askable-live.js` for maximum browser compatibility (simple, minimal)
-8. **Consider bundle size**: If bundle size matters, prefer `widget.js` or `askable-live.js` over `askable.js`
+   - Use `askable-ws.js` for maximum security (backend processing, no API key exposure)
+8. **Consider bundle size**: If bundle size matters, prefer `askable-ws.js` (~196KB), `widget.js` (~246KB), or `askable-live.js` (~242KB) over `askable.js` (~449KB)
 9. **Browser support**: Use `askable-live.js` if you need to support older browsers
+10. **Security requirements**: Use `askable-ws.js` if you need maximum security and want to keep API keys and system prompts completely hidden from clients
 
 ## Support
 
@@ -580,6 +698,7 @@ For issues or questions:
 ## Changelog
 
 ### Recent Updates
+- Added Askable WS widget (`askable-ws.js`) for backend processing and maximum security
 - Added Askable Live widget (`askable-live.js`) for maximum browser compatibility
 - Added React-based widget (`askable.js`) using hooks
 - Added quota bypass for localhost in development
@@ -588,3 +707,4 @@ For issues or questions:
 - Added language selection support
 - Improved audio playback handling
 - Added comprehensive widget comparison table
+- Added WebSocket proxy architecture for secure backend processing

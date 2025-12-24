@@ -3,13 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "concurrently \"next dev -p 3000\" \"node ws-server.js\" --names \"next,ws\" --prefix-colors \"blue,green\"",
+    "dev:next": "next dev -p 3000",
+    "dev:ws": "node ws-server.js",
     "build": "next build",
-    "build1:widget": "tsup --config widget.config.ts",
-    "build1:askable": "tsup --config askable.config.ts",
-    "build1:askable-live": "tsup --config askable-live.config.ts",
-    "build1:askable-native": "tsup --config askable-native.config.ts",
-    "start": "next start -p 8080",
+    "widget-build:widget": "tsup --config widget.config.ts",
+    "widget-build:askable": "tsup --config askable.config.ts",
+    "widget-build:askable-live": "tsup --config askable-live.config.ts",
+    "widget-build:askable-native": "tsup --config askable-native.config.ts",
+    "widget-build:askable-ws": "tsup --config askable-ws.config.ts",
+    "start": "concurrently \"next start -p 8080\" \"node ws-server.js\" --names \"next,ws\" --prefix-colors \"blue,green\"",
+    "start:next": "next start -p 8080",
+    "start:ws": "node ws-server.js",
+    "start:combined": "NODE_ENV=production node server.js",
     "lint": "next lint"
   },
   "dependencies": {
@@ -30,12 +36,15 @@
     "puppeteer-core": "^23.11.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tsup": "^8.5.1"
+    "tsup": "^8.5.1",
+    "ws": "^8.18.0",
+    "concurrently": "^9.1.0"
   },
   "devDependencies": {
     "@types/node": "latest",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.5.10",
     "eslint": "latest",
     "eslint-config-next": "^15.4.2",
     "typescript": "latest"
