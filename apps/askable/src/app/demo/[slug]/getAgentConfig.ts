@@ -35,7 +35,9 @@ export interface AgentConfig {
   popular_categories?: string[];
   agentPrompt: string;
   slug: string;
-  screenshot_url: string;
+  screenshot_url: string; // Legacy field - kept for backward compatibility
+  desktopScreenshotUrl?: string; // New field for desktop screenshot
+  mobileScreenshotUrl?: string; // New field for mobile screenshot
   original_url: string;
   timestamp: string;
 }

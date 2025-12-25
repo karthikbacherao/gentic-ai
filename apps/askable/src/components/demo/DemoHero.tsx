@@ -9,6 +9,7 @@ import {
 import {
   Mic,
 } from '@mui/icons-material';
+import Image from 'next/image';
 import DemoVoiceDemoDrawer from './DemoVoiceDemoDrawer';
 import { trackDemoButtonClick } from '@/lib/utils/analytics';
 import { AgentConfig } from '@/app/demo/[slug]/getAgentConfig';
@@ -32,6 +33,11 @@ export default function DemoHero({ agentConfig }: DemoHeroProps) {
     setIsDemoOpen(true);
   };
 
+  // Support both new structure (desktopScreenshotUrl/mobileScreenshotUrl) and legacy (screenshot_url)
+  const desktopScreenshot = agentConfig.desktopScreenshotUrl || agentConfig.screenshot_url;
+  const mobileScreenshot = agentConfig.mobileScreenshotUrl;
+  const hasMobileScreenshot = !!mobileScreenshot;
+
   return (
     <>
       <Box
@@ -43,16 +49,58 @@ export default function DemoHero({ agentConfig }: DemoHeroProps) {
       >
         {/* Homepage Screenshot Background */}
         <Box
-          component="img"
-          src={agentConfig.screenshot_url}
-          alt={`${agentConfig.business_info?.business_name || agentConfig.slug} Homepage`}
           sx={{
+            position: 'relative',
             width: '100%',
-            height: 'auto',
-            display: 'block',
+            minHeight: '100vh',
             zIndex: 0,
           }}
-        />
+        >
+          {/* Mobile Screenshot - shown on mobile devices when available */}
+          {hasMobileScreenshot && (
+            <Box
+              sx={{
+                display: { xs: 'block', md: 'none' },
+                position: 'relative',
+                width: '100%',
+                minHeight: '100vh',
+              }}
+            >
+              <Image
+                src={mobileScreenshot}
+                alt={`${agentConfig.business_info?.business_name || agentConfig.slug} Homepage (Mobile)`}
+                fill
+                sizes="100vw"
+                style={{
+                  objectFit: 'cover',
+                  objectPosition: 'top',
+                }}
+                priority
+              />
+            </Box>
+          )}
+          {/* Desktop Screenshot - shown on desktop devices, or on all devices if no mobile screenshot */}
+          <Box
+            sx={{
+              display: { xs: hasMobileScreenshot ? 'none' : 'block', md: 'block' },
+              position: 'relative',
+              width: '100%',
+              minHeight: '100vh',
+            }}
+          >
+            <Image
+              src={desktopScreenshot}
+              alt={`${agentConfig.business_info?.business_name || agentConfig.slug} Homepage`}
+              fill
+              sizes="100vw"
+              style={{
+                objectFit: 'cover',
+                objectPosition: 'top',
+              }}
+              priority
+            />
+          </Box>
+        </Box>
 
         {/* Floating Demo Button with Loud Callout - Bottom Right */}
         <Box
