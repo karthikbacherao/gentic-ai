@@ -231,12 +231,36 @@ export async function POST(request: NextRequest) {
 
     // Return connection information
     // The WebSocket connection will be established via /api/voice/ws
-    // Use WS_PORT if set (for separate WebSocket server), otherwise use same host
+    // In production, use the same hostname (reverse proxy handles routing)
+    // In development, use WS_PORT if set (for separate WebSocket server)
     const protocol = origin.startsWith('https') ? 'wss' : 'ws';
-    const wsPort = process.env.WS_PORT || '3001';
     const host = request.headers.get('host') || 'localhost:3000';
     const hostname = host.split(':')[0]; // Extract hostname without port
-    const wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}`;
+    
+    // In production, use same hostname without port (reverse proxy handles it)
+    // In development with WS_PORT, use separate WebSocket server
+    const isProduction = process.env.NODE_ENV === 'production';
+    const useSeparateWsServer = process.env.WS_PORT && !isProduction;
+    
+    let wsUrl: string;
+    if (useSeparateWsServer) {
+      // Development: Use separate WebSocket server on WS_PORT
+      const wsPort = process.env.WS_PORT;
+      wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}`;
+    } else {
+      // Production: Use same hostname (omit port for standard ports)
+      // This allows reverse proxy to handle WebSocket upgrades
+      const hostPort = host.includes(':') ? host.split(':')[1] : null;
+      const isStandardPort = hostPort === '80' || hostPort === '443' || !hostPort;
+      
+      if (isStandardPort) {
+        // Omit port for standard ports - browser/reverse proxy will handle it
+        wsUrl = `${protocol}://${hostname}/api/voice/ws?sessionId=${sessionId}`;
+      } else {
+        // Use explicit port for non-standard ports
+        wsUrl = `${protocol}://${hostname}:${hostPort}/api/voice/ws?sessionId=${sessionId}`;
+      }
+    }
 
     return NextResponse.json({
       wsUrl,
