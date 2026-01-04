@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
 import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
-import { storeSession } from '@/lib/websocket/voice-proxy';
+import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 
 export const runtime = 'nodejs';
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
     if (useSeparateWsServer) {
       // Development: Use separate WebSocket server on WS_PORT
       const wsPort = process.env.WS_PORT;
-      wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}`;
+      wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}&protocol=website`;
     } else {
       // Production: Use same hostname (omit port for standard ports)
       // This allows reverse proxy to handle WebSocket upgrades
@@ -153,10 +153,10 @@ export async function POST(request: NextRequest) {
       
       if (isStandardPort) {
         // Omit port for standard ports - browser/reverse proxy will handle it
-        wsUrl = `${protocol}://${hostname}/api/voice/ws?sessionId=${sessionId}`;
+        wsUrl = `${protocol}://${hostname}/api/voice/ws?sessionId=${sessionId}&protocol=website`;
       } else {
         // Use explicit port for non-standard ports
-        wsUrl = `${protocol}://${hostname}:${hostPort}/api/voice/ws?sessionId=${sessionId}`;
+        wsUrl = `${protocol}://${hostname}:${hostPort}/api/voice/ws?sessionId=${sessionId}&protocol=website`;
       }
     }
 

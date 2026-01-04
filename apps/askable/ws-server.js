@@ -51,22 +51,58 @@ try {
 const server = http.createServer();
 
 // Create WebSocket server
+// Use verifyClient to accept all paths starting with /api/voice/ws
 const wss = new WebSocket.Server({ 
   server,
-  path: '/api/voice/ws',
+  verifyClient: (info) => {
+    // Accept connections to /api/voice/ws and sub-paths
+    const path = info.req.url?.split('?')[0] || '';
+    return path.startsWith('/api/voice/ws');
+  },
 });
 
 wss.on('connection', async (ws, req) => {
   const connectionStartTime = Date.now();
   const url = new URL(req.url || '/', `http://${req.headers.host}`);
-  let sessionId = url.searchParams.get('sessionId') || "session_1767514079166_test-fin";
-  const protocol = url.searchParams.get('protocol') || 'exotel'; // 'website' or 'exotel'
+  
+  // Try to parse from path first: /api/voice/ws/{sessionId}/{callSid}/{from}
+  let sessionId = null;
+  let callSid = null;
+  let from = null;
+  
+  const pathMatch = req.url?.match(/^\/api\/voice\/ws\/([^\/]+)(?:\/([^\/]+))?(?:\/([^\/]+))?/);
+  if (pathMatch) {
+    sessionId = decodeURIComponent(pathMatch[1]);
+    callSid = pathMatch[2] ? decodeURIComponent(pathMatch[2]) : null;
+    from = pathMatch[3] ? decodeURIComponent(pathMatch[3]) : null;
+    console.log('[ws-server] 📍 Parsed path parameters', {
+      sessionId,
+      callSid,
+      from,
+      path: req.url,
+    });
+  }
+  
+  // Fallback to query parameters if not in path
+  if (!sessionId) {
+    sessionId = url.searchParams.get('sessionId');
+  }
+  if (!callSid) {
+    callSid = url.searchParams.get('callSid');
+  }
+  if (!from) {
+    from = url.searchParams.get('from');
+  }
+  
+  const protocol = url.searchParams.get('protocol') || 'exotel'; // Default to exotel for path-based connections
 
   console.log('[ws-server] 🔌 New WebSocket connection attempt', {
     url: req.url,
     protocol,
     hasSessionId: !!sessionId,
     sessionId: sessionId || 'N/A',
+    callSid: callSid || 'N/A',
+    from: from || 'N/A',
     headers: {
       host: req.headers.host,
       'user-agent': req.headers['user-agent']?.substring(0, 100),

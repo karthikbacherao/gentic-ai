@@ -16,7 +16,7 @@ import {
   ExotelOutgoingClearMessage,
 } from './types';
 import { getAgentConfigBySiteId } from '@/lib/db/agentConfig';
-import { storeSession } from '../voice-proxy';
+import { storeSession } from '../session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { resample } from 'wave-resampler';
 // Note: mulaw import removed - we no longer encode to μ-law (Exotel expects 16-bit PCM)

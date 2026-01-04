@@ -29,17 +29,17 @@ async function loadTypeScriptModules() {
     logger.info('📦 Loading TypeScript modules...');
     
     // Load all TypeScript modules in parallel
-    const [loggerModule, agentConfigModule, voiceProxyModule, systemPromptModule, geminiModule] = await Promise.all([
+    const [loggerModule, agentConfigModule, sessionStorageModule, systemPromptModule, geminiModule] = await Promise.all([
       import('../../utils/logger.ts'),
       import('../../db/agentConfig.ts'),
-      import('../voice-proxy.ts'),
+      import('../session-storage.ts'),
       import('../../utils/system-prompt.ts'),
       import('./gemini-connection.ts'),
     ]);
     
     createLogger = loggerModule.createLogger || loggerModule.default?.createLogger;
     getAgentConfigBySiteId = agentConfigModule.getAgentConfigBySiteId || agentConfigModule.default?.getAgentConfigBySiteId;
-    storeSession = voiceProxyModule.storeSession || voiceProxyModule.default?.storeSession;
+    storeSession = sessionStorageModule.storeSession || sessionStorageModule.default?.storeSession;
     buildFullSystemPrompt = systemPromptModule.buildFullSystemPrompt || systemPromptModule.default?.buildFullSystemPrompt;
     createGeminiConnection = geminiModule.createGeminiConnection || geminiModule.default?.createGeminiConnection;
     

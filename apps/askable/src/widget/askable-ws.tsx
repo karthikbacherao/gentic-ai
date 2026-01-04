@@ -165,13 +165,14 @@ function AskableWSWidgetComponent(props: {
   sessionId: string;
   onStateChange?: (state: WidgetState) => void;
   onMicApiReady?: (api: { handleMicClick: () => void }) => void;
+  initialConnected?: boolean;
 }) {
-  const { language, wsUrl, sessionId, onStateChange, onMicApiReady } = props;
+  const { language, wsUrl, sessionId, onStateChange, onMicApiReady, initialConnected = false } = props;
 
   const [displayState, setDisplayState] = useState<DisplayState>('Click mic to start');
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [isConnected, setIsConnected] = useState(false);
+  const [isConnected, setIsConnected] = useState(initialConnected);
 
   const wsRef = useRef<WebSocket | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -271,9 +272,15 @@ function AskableWSWidgetComponent(props: {
 
     try {
       setDisplayState('Connecting...');
-      setIsConnected(false);
+      // Don't reset isConnected here - it's already true after initialization
+      // We just need to establish the actual WebSocket connection
 
-      const ws = new WebSocket(wsUrl);
+      // Ensure protocol=website is set for website widget connections
+      const url = new URL(wsUrl);
+      if (!url.searchParams.has('protocol')) {
+        url.searchParams.set('protocol', 'website');
+      }
+      const ws = new WebSocket(url.toString());
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -369,20 +376,26 @@ function AskableWSWidgetComponent(props: {
   }, []);
 
   // Handle mic click
-  const handleMicClick = useCallback(() => {
+  const handleMicClick = useCallback(async () => {
     if (isRecording) {
       stopRecording();
       return;
     }
 
-    if (!isConnected) {
-      connect();
-      setTimeout(() => {
-        if (isConnected) {
-          startRecording();
-        }
-      }, 500);
+    // Always show "Connecting..." first, then connect and start recording
+    setDisplayState('Connecting...');
+    
+    if (!isConnected || wsRef.current?.readyState !== WebSocket.OPEN) {
+      // Connect first, then start recording after connection is established
+      await connect();
+      // Wait a bit for connection to establish
+      await new Promise(resolve => setTimeout(resolve, 300));
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        stopAllPlayback();
+        startRecording();
+      }
     } else {
+      // Already connected, just start recording
       stopAllPlayback();
       startRecording();
     }
@@ -396,6 +409,7 @@ function AskableWSWidgetComponent(props: {
   }, [handleMicClick, onMicApiReady]);
 
   // Connect on mount
+  /*
   useEffect(() => {
     connect();
     return () => {
@@ -408,6 +422,7 @@ function AskableWSWidgetComponent(props: {
       stopAllPlayback();
     };
   }, [connect, stopAllPlayback]);
+  */
 
   // Update state
   useEffect(() => {
@@ -661,6 +676,7 @@ class AskableWSWidget {
         language: this.config.language || 'en',
         wsUrl: this.wsUrl,
         sessionId: this.sessionId,
+        initialConnected: true, // Set to true after initialization to show light blue button
         onStateChange: (state: WidgetState) => this.updateUIFromReact(state),
         onMicApiReady: (api: { handleMicClick: () => void }) => {
           this.micApi = api;

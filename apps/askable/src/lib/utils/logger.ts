@@ -38,6 +38,7 @@ function resolveLogLevel(): LogLevel {
   }
 
   if (envLevel === 'debug' || envLevel === 'info' || envLevel === 'warn' || envLevel === 'error' || envLevel === 'off') {
+    console.log('envLevel', envLevel);
     return envLevel;
   }
 
@@ -48,6 +49,7 @@ function resolveLogLevel(): LogLevel {
 }
 
 const effectiveLevel: LogLevel = resolveLogLevel();
+console.log('effectiveLevel', effectiveLevel);
 
 function shouldLog(level: Exclude<LogLevel, 'off'>): boolean {
   if (effectiveLevel === 'off') return false;
