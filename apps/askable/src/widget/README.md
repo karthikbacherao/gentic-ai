@@ -1,6 +1,6 @@
 # Askable Voice AI Widget
 
-A secure, client-side voice AI widget that connects directly to the Gemini Multimodal Live API using ephemeral tokens. Four widget implementations are available: a React-based widget using hooks (`askable.js`), a vanilla JS widget with native audio (`widget.js`), a simple vanilla JS widget with Live API (`askable-live.js`), and a WebSocket proxy widget with backend processing (`askable-ws.js`).
+A secure, client-side voice AI widget that connects directly to the Gemini Multimodal Live API using ephemeral tokens. Four widget implementations are available: a React-based widget using hooks (`askable.js`), a vanilla JS widget with native audio (`widget.js`), a simple vanilla JS widget with Live API (`askable-live.js`), and a WebSocket proxy widget with backend processing (`askable-ws.js`). Also includes telephony integration for phone call support via Exotel.
 
 ## Features
 
@@ -9,7 +9,8 @@ A secure, client-side voice AI widget that connects directly to the Gemini Multi
 - **Quota Management**: Limits to 10 sessions per day per browser fingerprint (bypassable for localhost)
 - **Origin Validation**: Validates requests against allowed domains from database
 - **Voice Activity Detection**: Uses Gemini's built-in automatic activity detection
-- **Four Implementations**: React-based (hooks), Vanilla JS with Native Audio, Vanilla JS with Live API, and WebSocket Proxy with Backend Processing
+- **Four Widget Implementations**: React-based (hooks), Vanilla JS with Native Audio, Vanilla JS with Live API, and WebSocket Proxy with Backend Processing
+- **Telephony Support**: Phone call integration via Exotel platform
 
 ## Widget Types
 
@@ -38,6 +39,13 @@ A secure, client-side voice AI widget that connects directly to the Gemini Multi
 - **Size**: ~196KB (includes React, no @google/genai dependency)
 - **Benefits**: All processing on backend, API keys and system prompts never exposed to client, maximum security
 - **Documentation**: See [ASKABLE-WS-README.md](./ASKABLE-WS-README.md) for detailed architecture, setup, and API documentation
+
+### 5. Telephony Integration (Exotel) - Phone Call Support
+- **Technology**: WebSocket Server + Exotel Integration
+- **Model**: Native Audio (`gemini-2.5-flash-native-audio-preview-12-2025`)
+- **Use Case**: Handle phone calls through Exotel platform
+- **Benefits**: Full telephony support, session management, call completion tracking
+- **Documentation**: See [TELEPHONY-WSS-README.md](../../TELEPHONY-WSS-README.md) for Exotel integration, API endpoints, and configuration
 
 ## Architecture
 
@@ -695,9 +703,16 @@ For issues or questions:
 3. Test with the test page at `/widget/test`
 4. Check server logs for API errors
 
+## Related Documentation
+
+- [ASKABLE-WS-README.md](./ASKABLE-WS-README.md) - WebSocket widget detailed documentation
+- [TELEPHONY-WSS-README.md](../../TELEPHONY-WSS-README.md) - Telephony integration (Exotel) documentation
+- [EXOTEL_AUDIO_FIX_PLAN.md](../../EXOTEL_AUDIO_FIX_PLAN.md) - Exotel audio handling technical details
+
 ## Changelog
 
 ### Recent Updates
+- Added Telephony Integration (Exotel) for phone call support
 - Added Askable WS widget (`askable-ws.js`) for backend processing and maximum security
 - Added Askable Live widget (`askable-live.js`) for maximum browser compatibility
 - Added React-based widget (`askable.js`) using hooks

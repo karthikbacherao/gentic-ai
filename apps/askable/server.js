@@ -15,6 +15,9 @@ const { createServer } = require('http');
 const { parse } = require('url');
 const next = require('next');
 const WebSocket = require('ws');
+const { createLogger } = require('./src/lib/utils/logger');
+
+const logger = createLogger('server');
 
 const dev = process.env.NODE_ENV !== 'production';
 const hostname = process.env.HOSTNAME || '0.0.0.0';
@@ -33,7 +36,7 @@ app.prepare().then(() => {
       const parsedUrl = parse(req.url, true);
       await handle(req, res, parsedUrl);
     } catch (err) {
-      console.error('Error occurred handling', req.url, err);
+      logger.error('Error occurred handling', req.url, err);
       res.statusCode = 500;
       res.end('internal server error');
     }
@@ -63,7 +66,7 @@ app.prepare().then(() => {
       sessionId = decodeURIComponent(pathMatch[1]);
       callSid = pathMatch[2] ? decodeURIComponent(pathMatch[2]) : null;
       from = pathMatch[3] ? decodeURIComponent(pathMatch[3]) : null;
-      console.log('[server] 📍 Parsed path parameters', {
+      logger.debug('📍 Parsed path parameters', {
         sessionId,
         callSid,
         from,
@@ -91,7 +94,7 @@ app.prepare().then(() => {
         // Exotel will send sessionId in start message, use temporary ID
         sessionId = `exotel_${Date.now()}_${Math.random().toString(36).substring(7)}`;
       } else {
-        console.error('[server] No sessionId provided');
+        logger.error('No sessionId provided');
         ws.close(1008, 'Session ID required');
         return;
       }
@@ -101,12 +104,12 @@ app.prepare().then(() => {
     // For now, try to get session, but Exotel handler will handle missing sessions
     const session = await getSession(sessionId);
     if (!session && protocol !== 'exotel') {
-      console.error('[server] Session not found:', sessionId);
+      logger.error('Session not found:', sessionId);
       ws.close(1008, 'Session not found');
       return;
     }
 
-    console.log('[server] WebSocket connection established:', {
+    logger.info('WebSocket connection established:', {
       sessionId,
       protocol: protocol || 'website',
     });
@@ -117,12 +120,12 @@ app.prepare().then(() => {
 
   server
     .once('error', (err) => {
-      console.error(err);
+      logger.error('Server error:', err);
       process.exit(1);
     })
     .listen(port, () => {
-      console.log(`> Ready on http://${hostname}:${port}`);
-      console.log(`> WebSocket server ready on ws://${hostname}:${port}/api/voice/ws`);
+      logger.info(`> Ready on http://${hostname}:${port}`);
+      logger.info(`> WebSocket server ready on ws://${hostname}:${port}/api/voice/ws`);
     });
 });
 

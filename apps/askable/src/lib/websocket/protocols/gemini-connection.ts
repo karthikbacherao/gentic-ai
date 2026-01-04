@@ -64,7 +64,7 @@ export function createGeminiConnection(
   };
 
   try {
-    console.log('[gemini-connection] 🔗 [Gemini] Creating WebSocket connection', {
+    logger.debug('🔗 [Gemini] Creating WebSocket connection', {
       url: geminiWsUrl.replace(session.apiKey, '***REDACTED***'),
       model: session.model,
       timestamp: new Date().toISOString(),
@@ -78,7 +78,7 @@ export function createGeminiConnection(
     geminiWs = new WebSocket(geminiWsUrl);
 
     geminiWs.on('open', () => {
-      console.log('[gemini-connection] ✅ [Gemini] WebSocket connection opened', {
+      logger.info('✅ [Gemini] WebSocket connection opened', {
         status: 'GEMINI_CONNECTED',
         readyState: geminiWs?.readyState,
         timestamp: new Date().toISOString(),
@@ -110,7 +110,7 @@ export function createGeminiConnection(
       const setupJson = JSON.stringify(setupMessage);
       geminiWs!.send(setupJson);
       setupSent = true;
-      console.log('[gemini-connection] 📤 [Gemini] Setup message sent', {
+      logger.debug('📤 [Gemini] Setup message sent', {
         status: 'SETUP_SENT',
         messageLength: setupJson.length,
         model: setupMessage.setup.model,
@@ -131,7 +131,7 @@ export function createGeminiConnection(
     geminiWs.on('message', (data: WebSocket.Data) => {
       try {
         const rawData = data.toString();
-        console.log('[gemini-connection] 📥 [Gemini] Message received', {
+        logger.debug('📥 [Gemini] Message received', {
           dataLength: rawData.length,
           dataPreview: rawData.substring(0, 200),
           timestamp: new Date().toISOString(),
@@ -147,7 +147,7 @@ export function createGeminiConnection(
         // Send initial message after setup is confirmed (first message from Gemini)
         if (setupSent && !initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
           initialMessageSent = true;
-          console.log('[gemini-connection] 💬 [Gemini] Sending initial conversation message', {
+          logger.debug('💬 [Gemini] Sending initial conversation message', {
             status: 'SENDING_INITIAL_MESSAGE',
             setupConfirmed: setupSent,
           });
@@ -164,7 +164,7 @@ export function createGeminiConnection(
           
           const initialJson = JSON.stringify(initialMessage);
           geminiWs.send(initialJson);
-          console.log('[gemini-connection] ✅ [Gemini] Initial conversation message sent', {
+          logger.debug('✅ [Gemini] Initial conversation message sent', {
             status: 'INITIAL_MESSAGE_SENT',
             message: initialMessage.realtime_input.text,
             queuedMessages: messageQueue.length,
@@ -190,7 +190,7 @@ export function createGeminiConnection(
         const parts = modelTurn?.parts;
         const interrupted = serverContent?.interrupted;
         
-        console.log('[gemini-connection] 🔍 [Gemini] Parsing message structure', {
+        logger.debug('🔍 [Gemini] Parsing message structure', {
           hasServerContent: !!serverContent,
           hasModelTurn: !!modelTurn,
           partsCount: parts?.length || 0,
@@ -201,7 +201,7 @@ export function createGeminiConnection(
         
         // Handle audio responses
         if (parts && Array.isArray(parts)) {
-          console.log('[gemini-connection] 📦 [Gemini] Processing parts array', {
+          logger.debug('📦 [Gemini] Processing parts array', {
             partsCount: parts.length,
             hasOnAudioReceived: !!callbacks.onAudioReceived,
             hasOnTextReceived: !!callbacks.onTextReceived,
@@ -216,7 +216,7 @@ export function createGeminiConnection(
             const inlineData = (part as any).inlineData || (part as any).inline_data;
             const text = (part as any).text;
             
-            console.log('[gemini-connection] 🔍 [Gemini] Checking part', {
+            logger.debug('🔍 [Gemini] Checking part', {
               hasInlineData: !!inlineData,
               hasInlineDataData: !!inlineData?.data,
               hasText: !!text,
@@ -238,7 +238,7 @@ export function createGeminiConnection(
               const callbackName = callbacks.onAudioReceived?.name || 'anonymous';
               const callbackString = callbacks.onAudioReceived?.toString().substring(0, 200) || 'no-callback';
               
-              console.log('[gemini-connection] 🎵 [Gemini] Calling onAudioReceived callback', {
+              logger.debug('🎵 [Gemini] Calling onAudioReceived callback', {
                 dataLength: inlineData.data.length,
                 mimeType: inlineData.mimeType || inlineData.mime_type || 'audio/pcm',
                 hasCallback: !!callbacks.onAudioReceived,
@@ -258,10 +258,10 @@ export function createGeminiConnection(
                   inlineData.mimeType || inlineData.mime_type || 'audio/pcm'
                 );
                 process.stdout.write(`[gemini-connection] ✅ Callback returned successfully\n`);
-                console.log('[gemini-connection] ✅ [Gemini] onAudioReceived callback completed successfully');
+                logger.debug('✅ [Gemini] onAudioReceived callback completed successfully');
               } catch (callbackError) {
                 process.stdout.write(`[gemini-connection] ❌ Callback threw error: ${callbackError instanceof Error ? callbackError.message : String(callbackError)}\n`);
-                console.error('[gemini-connection] ❌ [Gemini] Error calling onAudioReceived callback:', callbackError);
+                logger.error('❌ [Gemini] Error calling onAudioReceived callback:', callbackError);
                 logger.error('❌ [Gemini] Error calling onAudioReceived callback', {
                   error: callbackError instanceof Error ? callbackError.message : String(callbackError),
                   stack: callbackError instanceof Error ? callbackError.stack : undefined,
@@ -274,7 +274,7 @@ export function createGeminiConnection(
             }
           }
         } else {
-          console.log('[gemini-connection] 📭 [Gemini] No parts array or parts is not an array', {
+          logger.debug('📭 [Gemini] No parts array or parts is not an array', {
             hasParts: !!parts,
             partsType: typeof parts,
             isArray: Array.isArray(parts),

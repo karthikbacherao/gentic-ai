@@ -15,11 +15,14 @@ process.stdout.write(`[ws-server] Working directory: ${process.cwd()}\n`);
 
 const WebSocket = require('ws');
 const http = require('http');
+const { createLogger } = require('./src/lib/utils/logger');
+
+const logger = createLogger('ws-server');
 
 const port = parseInt(process.env.WS_PORT || '3001', 10);
 const hostname = process.env.HOSTNAME || 'localhost';
 
-console.log('[ws-server] 🚀 Starting WebSocket server...', {
+logger.info('🚀 Starting WebSocket server...', {
   port,
   hostname,
   timestamp: new Date().toISOString(),
@@ -29,17 +32,17 @@ process.stdout.write(`[ws-server] Port: ${port}, Hostname: ${hostname}\n`);
 // Import WebSocket handler from JavaScript version
 let handleClientConnection, getSession;
 try {
-  console.log('[ws-server] 📦 Loading voice-proxy module...');
+  logger.debug('📦 Loading voice-proxy module...');
   const voiceProxy = require('./src/lib/websocket/voice-proxy.js');
-  console.log('[ws-server] 📦 Module loaded, extracting functions...');
+  logger.debug('📦 Module loaded, extracting functions...');
   handleClientConnection = voiceProxy.handleClientConnection;
   getSession = voiceProxy.getSession;
-  console.log('[ws-server] ✅ WebSocket handler loaded successfully', {
+  logger.info('✅ WebSocket handler loaded successfully', {
     hasHandleClientConnection: typeof handleClientConnection === 'function',
     hasGetSession: typeof getSession === 'function',
   });
 } catch (error) {
-  console.error('[ws-server] ❌ Failed to load WebSocket handler:', {
+  logger.error('❌ Failed to load WebSocket handler:', {
     message: error.message,
     stack: error.stack,
     name: error.name,
@@ -75,7 +78,7 @@ wss.on('connection', async (ws, req) => {
     sessionId = decodeURIComponent(pathMatch[1]);
     callSid = pathMatch[2] ? decodeURIComponent(pathMatch[2]) : null;
     from = pathMatch[3] ? decodeURIComponent(pathMatch[3]) : null;
-    console.log('[ws-server] 📍 Parsed path parameters', {
+    logger.debug('📍 Parsed path parameters', {
       sessionId,
       callSid,
       from,
@@ -96,7 +99,7 @@ wss.on('connection', async (ws, req) => {
   
   const protocol = url.searchParams.get('protocol') || 'exotel'; // Default to exotel for path-based connections
 
-  console.log('[ws-server] 🔌 New WebSocket connection attempt', {
+  logger.info('🔌 New WebSocket connection attempt', {
     url: req.url,
     protocol,
     hasSessionId: !!sessionId,
@@ -117,12 +120,12 @@ wss.on('connection', async (ws, req) => {
     if (protocol === 'exotel') {
       // Exotel will send sessionId in start message, use temporary ID
       sessionId = `exotel_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-      console.log('[ws-server] 📝 Generated temporary sessionId for Exotel', {
+      logger.debug('📝 Generated temporary sessionId for Exotel', {
         sessionId,
         reason: 'Will be replaced by session from start message',
       });
     } else {
-      console.error('[ws-server] ❌ No sessionId provided and not Exotel protocol');
+      logger.error('❌ No sessionId provided and not Exotel protocol');
       ws.close(1008, 'Session ID required');
       return;
     }
@@ -130,7 +133,7 @@ wss.on('connection', async (ws, req) => {
 
   // For Exotel, we might not have session yet (it comes in start message)
   // For now, try to get session, but Exotel handler will handle missing sessions
-  console.log('[ws-server] 🔍 Looking up session', {
+  logger.debug('🔍 Looking up session', {
     sessionId,
     protocol,
   });
@@ -138,7 +141,7 @@ wss.on('connection', async (ws, req) => {
   const session = await getSession(sessionId);
   
   if (!session && protocol !== 'exotel') {
-    console.error('[ws-server] ❌ Session not found:', {
+    logger.error('❌ Session not found:', {
       sessionId,
       protocol,
     });
@@ -147,7 +150,7 @@ wss.on('connection', async (ws, req) => {
   }
 
   const connectionSetupTime = Date.now() - connectionStartTime;
-  console.log('[ws-server] ✅ WebSocket connection established', {
+  logger.info('✅ WebSocket connection established', {
     sessionId,
     protocol,
     hasSession: !!session,
@@ -158,20 +161,20 @@ wss.on('connection', async (ws, req) => {
   
   // Pass protocol and req to handler
   try {
-    console.log('[ws-server] 🚀 Calling handleClientConnection', {
+    logger.debug('🚀 Calling handleClientConnection', {
       sessionId,
       protocol,
     });
     
     await handleClientConnection(ws, sessionId, protocol, req);
     
-    console.log('[ws-server] ✅ handleClientConnection completed', {
+    logger.info('✅ handleClientConnection completed', {
       sessionId,
       protocol,
       totalTimeMs: Date.now() - connectionStartTime,
     });
   } catch (error) {
-    console.error('[ws-server] ❌ Error in handleClientConnection', {
+    logger.error('❌ Error in handleClientConnection', {
       sessionId,
       protocol,
       error: error.message,
@@ -187,7 +190,7 @@ wss.on('connection', async (ws, req) => {
 
 // Add error handler before listen
 server.once('error', (err) => {
-  console.error('[ws-server] ❌ Server error:', {
+  logger.error('❌ Server error:', {
     message: err.message,
     code: err.code,
     stack: err.stack,
@@ -196,21 +199,21 @@ server.once('error', (err) => {
 });
 
 // Start listening
-console.log(`[ws-server] 📡 Attempting to listen on ${hostname}:${port}...`);
+logger.info(`📡 Attempting to listen on ${hostname}:${port}...`);
 server.listen(port, hostname, () => {
   const address = server.address();
-  console.log(`[ws-server] ✅ WebSocket server ready on ws://${hostname}:${port}/api/voice/ws`);
-  console.log(`[ws-server] 📡 Listening for connections...`);
-  console.log(`[ws-server] Server address:`, address);
+  logger.info(`✅ WebSocket server ready on ws://${hostname}:${port}/api/voice/ws`);
+  logger.info(`📡 Listening for connections...`);
+  logger.info(`Server address:`, address);
 });
 
 // Also listen for the listening event
 server.on('listening', () => {
-  console.log('[ws-server] 🎧 Server is now listening');
+  logger.info('🎧 Server is now listening');
 });
 
 // Log when server closes
 server.on('close', () => {
-  console.log('[ws-server] 🔌 Server closed');
+  logger.info('🔌 Server closed');
 });
 

@@ -3,6 +3,13 @@
  * 
  * Handles WebSocket connections from Exotel IP telephony.
  * Protocol: Exotel event-based messages with audio in 8kHz PCM format.
+ * 
+ * TODO: Support 16kHz and 24kHz sample rates for Exotel
+ * - Currently hardcoded to 8kHz output for Exotel
+ * - Need to detect Exotel's supported sample rates from media_format in start message
+ * - Update resampling functions to handle 16kHz and 24kHz output formats
+ * - Update chunk size calculations for different sample rates
+ * - Verify Exotel's requirements for 16kHz and 24kHz formats
  */
 
 import WebSocket from 'ws';
@@ -34,6 +41,7 @@ const TEST_HELLO_MULAW_BASE64: string | null = null; // Set to your base64 strin
 // Minimum: 3.2k (3200 bytes) = 100ms of data at 8kHz 16-bit PCM (8000 samples/sec * 2 bytes/sample * 0.1 sec = 1600 samples = 3200 bytes)
 // Maximum: 100k bytes
 // Chunk size must be a multiple of 320 bytes (20ms = 160 samples * 2 bytes/sample = 320 bytes)
+// TODO: Support 16kHz and 24kHz sample rates - update these constants based on detected sample rate
 const EXOTEL_MIN_CHUNK_SIZE_OUTPUT = 3200; // 3.2k bytes (100ms of data at 8kHz 16-bit PCM) - Exotel requirement
 const EXOTEL_MAX_CHUNK_SIZE_OUTPUT = 100000; // 100k bytes - Exotel requirement
 const EXOTEL_CHUNK_MULTIPLE = 320; // Chunks must be multiples of 320 bytes (20ms at 8kHz 16-bit PCM) - Exotel requirement
@@ -67,7 +75,7 @@ function generateTestPcmChunk(): string {
   // If pre-recorded "Hello" is provided (legacy), use it
   if (TEST_HELLO_MULAW_BASE64) {
     const testChunkSize = Buffer.from(TEST_HELLO_MULAW_BASE64, 'base64').length;
-    console.log('[exotel-protocol] 🧪 [Exotel] Using pre-recorded "Hello" test chunk (legacy μ-law format)', {
+    logger.debug('🧪 [Exotel] Using pre-recorded "Hello" test chunk (legacy μ-law format)', {
       chunkSize: testChunkSize,
       meetsMinSize: testChunkSize >= EXOTEL_MIN_CHUNK_SIZE_OUTPUT,
       isMultipleOf320: testChunkSize % EXOTEL_CHUNK_MULTIPLE === 0,
@@ -138,7 +146,7 @@ function sendContinuousTestAudioStream(
   const totalDurationMs = 5000;
   const chunkCount = Math.ceil(totalDurationMs / chunkDurationMs);
   
-  console.log('[exotel-protocol] 🧪 [Exotel] SENDING CONTINUOUS TEST AUDIO STREAM', {
+  logger.info('🧪 [Exotel] SENDING CONTINUOUS TEST AUDIO STREAM', {
     streamSid,
     startSequenceNumber,
     chunkCount,
@@ -176,7 +184,7 @@ function sendContinuousTestAudioStream(
     
     // Check if we've sent all chunks
     if (chunksSent >= chunkCount) {
-      console.log('[exotel-protocol] ✅ [Exotel] Test audio stream completed', {
+      logger.info('✅ [Exotel] Test audio stream completed', {
         chunksSent,
         totalBytesSent,
         finalSequenceNumber: currentSequenceNumber,
@@ -213,14 +221,14 @@ function sendContinuousTestAudioStream(
     
     // Log first chunk's JSON structure for verification
     if (chunksSent === 0) {
-      console.log('[exotel-protocol] 🔍 [Exotel] Test message JSON structure:', JSON.stringify(testMediaMessage, null, 2));
-      console.log('[exotel-protocol] ⚠️ [Exotel] CRITICAL: Media object contains ONLY payload (no chunk/timestamp keys)');
+      logger.debug('🔍 [Exotel] Test message JSON structure:', JSON.stringify(testMediaMessage, null, 2));
+      logger.debug('⚠️ [Exotel] CRITICAL: Media object contains ONLY payload (no chunk/timestamp keys)');
     }
     
     try {
       clientWs.send(JSON.stringify(testMediaMessage), (error) => {
         if (error) {
-          console.log('[exotel-protocol] ❌ [Exotel] Failed to send test chunk', {
+          logger.error('❌ [Exotel] Failed to send test chunk', {
             error: error.message,
             chunk: chunksSent + 1,
             sequenceNumber: currentSequenceNumber,
@@ -238,7 +246,7 @@ function sendContinuousTestAudioStream(
           totalBytesSent += chunkSize;
           
           // Log all chunks to track which ones are being sent
-          console.log('[exotel-protocol] 📤 [Exotel] Test chunk sent successfully', {
+          logger.debug('📤 [Exotel] Test chunk sent successfully', {
             chunk: chunksSent,
             sequenceNumber: currentSequenceNumber - 1, // Current sequence number that was just sent
             totalBytesSent,
@@ -268,7 +276,7 @@ function sendContinuousTestAudioStream(
         }
       });
     } catch (error) {
-      console.log('[exotel-protocol] ❌ [Exotel] Exception sending test chunk', {
+      logger.error('❌ [Exotel] Exception sending test chunk', {
         error: error instanceof Error ? error.message : String(error),
         chunk: chunksSent + 1,
         sequenceNumber: currentSequenceNumber,
@@ -460,7 +468,7 @@ function resampleAudio8kTo16k(base64Audio: string, targetSampleRate: number = 16
     // Log conversion details (only for first few chunks to avoid spam)
     if (audioConversionLogCount < 5) {
       audioConversionLogCount++;
-      console.log('[exotel-protocol] 🎤 [Exotel] Audio upsampling (inbound from Exotel to Gemini)', {
+      logger.debug('🎤 [Exotel] Audio upsampling (inbound from Exotel to Gemini)', {
         inputFormat: '8kHz 16-bit PCM (raw/slin, Little Endian)',
         outputFormat: `${targetSampleRate}Hz 16-bit PCM (Little Endian)`,
         inputSize,
@@ -549,6 +557,14 @@ function decodeMuLaw(uByte: number): number {
    * - Endianness: Int16Array automatically handles Little Endian from Buffer
    * - Anti-aliasing: wave-resampler applies proper low-pass filter to prevent aliasing distortion
    * - Format: Output is 16-bit PCM (not μ-law) to match Exotel requirements
+   * 
+   * TODO: Support 16kHz and 24kHz output sample rates for Exotel
+   * - Detect Exotel's supported sample rate from media_format.sample_rate in start message
+   * - Add resampleAudio24kTo16k() and resampleAudio24kTo24k() functions
+   * - Update this function to accept target sample rate parameter (default 8000)
+   * - Update chunk size calculations (EXOTEL_CHUNK_MULTIPLE, etc.) based on target sample rate
+   * - For 16kHz: chunk multiple = 640 bytes (20ms = 320 samples * 2 bytes)
+   * - For 24kHz: chunk multiple = 960 bytes (20ms = 480 samples * 2 bytes)
    */
 function resampleAudio24kTo8k(base64Audio: string): string {
   try {
@@ -615,7 +631,7 @@ function resampleAudio24kTo8k(base64Audio: string): string {
     // Log conversion details (only for first few chunks to avoid spam)
     if (audioConversionLogCount < 5) {
       audioConversionLogCount++;
-      console.log('[exotel-protocol] 🎵 [Exotel] Audio format conversion (proper resampling with anti-aliasing)', {
+      logger.debug('🎵 [Exotel] Audio format conversion (proper resampling with anti-aliasing)', {
         inputFormat: '24kHz 16-bit Linear PCM (Little Endian)',
         outputFormat: '8kHz 16-bit PCM (raw/slin, Little Endian)',
         inputSize,
@@ -766,7 +782,7 @@ export async function handleExotelConnection(
   session: SessionInfo | null,
   onSessionCreated?: (session: SessionInfo) => void
 ): Promise<void> {
-  console.log('[exotel-protocol] 🔌 [Exotel] Connection handler initialized', {
+  logger.info('🔌 [Exotel] Connection handler initialized', {
     hasSession: !!session,
     sessionId: session?.sessionId,
     clientWsReadyState: clientWs.readyState,
@@ -820,15 +836,6 @@ export async function handleExotelConnection(
         ? Date.now() - firstMediaMessageTime 
         : null;
       
-      console.log('[exotel-protocol] ⚠️ [Exotel] DETECTED: Stream appears to be already in progress', {
-        streamSid,
-        timeSinceConnection,
-        timeSinceFirstMedia,
-        firstMediaChunkNumber,
-        messageCount: rawMessageCounter,
-        warning: 'No start event received - Exotel may treat us as passive monitor',
-        recommendation: 'Consider reconnecting at stream start or sending acknowledgment',
-      });
       logger.warn('⚠️ [Exotel] DETECTED: Stream appears to be already in progress', {
         streamSid,
         timeSinceConnection,
@@ -838,10 +845,6 @@ export async function handleExotelConnection(
         warning: 'No start event received - Exotel may treat us as passive monitor',
       });
     } else if (!startMessageReceived && !streamSid) {
-      console.log('[exotel-protocol] ⚠️ [Exotel] No start event and no stream_sid received after 5 seconds', {
-        messageCount: rawMessageCounter,
-        timeSinceConnection: Date.now() - connectionStartTime,
-      });
       logger.warn('⚠️ [Exotel] No start event and no stream_sid received after 5 seconds', {
         messageCount: rawMessageCounter,
         timeSinceConnection: Date.now() - connectionStartTime,
@@ -870,7 +873,7 @@ export async function handleExotelConnection(
     const CHUNK_MULTIPLE = EXOTEL_CHUNK_MULTIPLE; // 320 bytes (20ms)
     const releaseInterval = 100; // ms - send every 100ms (matches chunk duration)
     
-    console.log('[exotel-protocol] 🎚️ [Exotel] Starting audio pacer', {
+    logger.info('🎚️ [Exotel] Starting audio pacer', {
       releaseInterval,
       minChunkSize: MIN_CHUNK_SIZE,
       chunkMultiple: CHUNK_MULTIPLE,
@@ -888,7 +891,7 @@ export async function handleExotelConnection(
       if (!streamSid || !startMessageReceived) {
         // Log first few times we're waiting
         if (mediaChunkCounter < 3) {
-          console.log('[exotel-protocol] ⏳ [Exotel] Pacer waiting for Exotel to be ready', {
+          logger.debug('⏳ [Exotel] Pacer waiting for Exotel to be ready', {
             hasStreamSid: !!streamSid,
             startMessageReceived,
             queueLength: audioQueue.length,
@@ -911,7 +914,7 @@ export async function handleExotelConnection(
         if (bytesToRelease < MIN_CHUNK_SIZE) {
           // Not enough data yet, wait for more
           if (mediaChunkCounter < 3 || mediaChunkCounter % 50 === 0) {
-            console.log('[exotel-protocol] ⏳ [Exotel] Waiting for minimum chunk size', {
+            logger.debug('⏳ [Exotel] Waiting for minimum chunk size', {
               queueLength: audioQueue.length,
               minRequired: MIN_CHUNK_SIZE,
               progress: `${Math.round((audioQueue.length / MIN_CHUNK_SIZE) * 100)}%`,
@@ -958,7 +961,7 @@ export async function handleExotelConnection(
             
             // Log detailed message structure for first 5 chunks, then summary every 50th
             if (mediaChunkCounter <= 5) {
-              console.log('[exotel-protocol] 📤 [Exotel] SENDING AUDIO CHUNK TO EXOTEL', {
+              logger.debug('📤 [Exotel] SENDING AUDIO CHUNK TO EXOTEL', {
                 chunk: mediaChunkCounter,
                 messageStructure: {
                   event: mediaMessage.event,
@@ -987,7 +990,7 @@ export async function handleExotelConnection(
                 fullMessageLength: messageJson.length,
               });
             } else if (mediaChunkCounter <= 20 || mediaChunkCounter % 50 === 0) {
-              console.log('[exotel-protocol] 📤 [Exotel] Paced audio chunk sent', {
+              logger.debug('📤 [Exotel] Paced audio chunk sent', {
                 chunk: mediaChunkCounter,
                 chunkSize: bytesToRelease,
                 durationMs,
@@ -1003,17 +1006,13 @@ export async function handleExotelConnection(
             
             clientWs.send(messageJson, (error) => {
               if (error) {
-                console.log('[exotel-protocol] ❌ [Exotel] Error sending paced audio chunk', {
+                logger.error('❌ [Exotel] Error sending paced audio chunk', {
                   error: error.message,
                   sequenceNumber: sequenceNumber - 1,
                   chunk: mediaChunkCounter,
                 });
-                logger.error('❌ [Exotel] Error sending paced audio chunk', {
-                  error: error.message,
-                  sequenceNumber: sequenceNumber - 1,
-                });
               } else if (mediaChunkCounter <= 5) {
-                console.log('[exotel-protocol] ✅ [Exotel] Audio chunk sent successfully', {
+                logger.debug('✅ [Exotel] Audio chunk sent successfully', {
                   chunk: mediaChunkCounter,
                   sequenceNumber: sequenceNumber - 1,
                   chunkSize: bytesToRelease,
@@ -1021,18 +1020,15 @@ export async function handleExotelConnection(
               }
             });
           } catch (error) {
-            console.log('[exotel-protocol] ❌ [Exotel] Exception sending paced audio chunk', {
-              error: error instanceof Error ? error.message : String(error),
-              sequenceNumber: sequenceNumber - 1,
-            });
             logger.error('❌ [Exotel] Exception sending paced audio chunk', {
               error: error instanceof Error ? error.message : String(error),
+              sequenceNumber: sequenceNumber - 1,
             });
           }
         }
       } else if (geminiStreamClosed && audioQueue.length === 0) {
         // Stop pacer if Gemini is done and buffer is empty
-        console.log('[exotel-protocol] 🛑 [Exotel] Stopping audio pacer - Gemini closed and queue empty', {
+        logger.info('🛑 [Exotel] Stopping audio pacer - Gemini closed and queue empty', {
           totalChunksSent: mediaChunkCounter,
           totalBytesSent: totalAudioBytesSent,
         });
@@ -1065,7 +1061,7 @@ export async function handleExotelConnection(
     geminiConnection = createGeminiConnection(sessionInfo, {
     onAudioReceived: (audioData: string, mimeType: string) => {
       // Log ALL audio received from Gemini to track if it's working
-      console.log('[exotel-protocol] 🎵 [Exotel] Audio received from Gemini', {
+      logger.debug('🎵 [Exotel] Audio received from Gemini', {
         audioDataLength: audioData.length,
         mimeType,
         hasStreamSid: !!streamSid,
@@ -1083,7 +1079,7 @@ export async function handleExotelConnection(
       try {
         // Log if we don't have streamSid yet (indicates timing issue)
         if (!streamSid || !startMessageReceived) {
-          console.log('[exotel-protocol] ⚠️ [Exotel] Audio received from Gemini but cannot send - waiting for Exotel start message', {
+          logger.warn('⚠️ [Exotel] Audio received from Gemini but cannot send - waiting for Exotel start message', {
             hasStreamSid: !!streamSid,
             startMessageReceived,
             audioDataLength: audioData.length,
@@ -1135,7 +1131,7 @@ export async function handleExotelConnection(
         
         // Log first few audio chunks received from Gemini
         if (mediaChunkCounter === 0) {
-          console.log('[exotel-protocol] 🎵 [Exotel] First audio received from Gemini', {
+          logger.info('🎵 [Exotel] First audio received from Gemini', {
             audioDataLength: audioData.length,
             inputSampleRate,
             pcmAudioLength: pcmAudio.length,
@@ -1148,7 +1144,7 @@ export async function handleExotelConnection(
         
         // Log buffer state - especially when no chunks are returned (buffer accumulating)
         if (chunks.length > 0) {
-          console.log('[exotel-protocol] 🔄 [Exotel] Processing chunks from buffer', {
+          logger.debug('🔄 [Exotel] Processing chunks from buffer', {
             chunkCount: chunks.length,
             hasStreamSid: !!streamSid,
             streamSid: streamSid || 'null',
@@ -1163,7 +1159,7 @@ export async function handleExotelConnection(
             const bufferLength = bufferInfo ? bufferInfo.length : 0;
             const minRequired = EXOTEL_MIN_CHUNK_SIZE_INPUT;
             const progress = bufferLength >= minRequired ? '✅ Ready' : `${bufferLength}/${minRequired} bytes (${Math.round((bufferLength / minRequired) * 100)}%)`;
-            console.log('[exotel-protocol] 📦 [Exotel] Audio added to buffer (waiting for more data)', {
+            logger.debug('📦 [Exotel] Audio added to buffer (waiting for more data)', {
               audioDataLength: pcmAudio.length,
               bufferLength,
               minRequired,
@@ -1195,7 +1191,7 @@ export async function handleExotelConnection(
         
         // Log conversion for first few chunks
         if (mediaChunkCounter < 3) {
-          console.log('[exotel-protocol] 🔄 [Exotel] Chunk converted for Exotel', {
+          logger.debug('🔄 [Exotel] Chunk converted for Exotel', {
             chunk: mediaChunkCounter + 1,
             inputSize: inputChunkSize,
             inputFormat: '24kHz 16-bit PCM',
@@ -1262,7 +1258,7 @@ export async function handleExotelConnection(
           
           // Log alignment transfer (first few and then every 10th)
           if (mediaChunkCounter < 5 || mediaChunkCounter % 10 === 0) {
-            console.log('[exotel-protocol] 📦 [Exotel] Aligned audio transferred to pacer', {
+            logger.debug('📦 [Exotel] Aligned audio transferred to pacer', {
               transferredSize: dataToSend.length,
               alignedChunks: sendableLength / CHUNK_MULTIPLE,
               remainingInBuffer: exotelBuffer.length,
@@ -1273,7 +1269,7 @@ export async function handleExotelConnection(
           
           // Start pacer if not already running
           if (!isPacing) {
-            console.log('[exotel-protocol] 🚀 [Exotel] Starting pacer - first aligned audio chunk ready', {
+            logger.info('🚀 [Exotel] Starting pacer - first aligned audio chunk ready', {
               alignedChunkSize: dataToSend.length,
               queueLength: audioQueue.length,
               queueDurationMs: Math.floor((audioQueue.length / 8000) * 1000),
@@ -1284,7 +1280,7 @@ export async function handleExotelConnection(
           // Buffer is accumulating but not yet at minimum size
           // Log first few and then every 10th to track progress
           if (mediaChunkCounter < 5 || mediaChunkCounter % 10 === 0) {
-            console.log('[exotel-protocol] 📥 [Exotel] Audio buffered (waiting for alignment)', {
+            logger.debug('📥 [Exotel] Audio buffered (waiting for alignment)', {
               convertedChunkSize: chunkSize,
               bufferLength: exotelBuffer.length,
               minRequired: MIN_SEND_SIZE,
@@ -1331,7 +1327,7 @@ export async function handleExotelConnection(
     onClose: () => {
       logger.info('🔌 [Exotel] Gemini connection closed');
       geminiStreamClosed = true; // Mark Gemini stream as closed so pacer can stop when queue is empty
-      console.log('[exotel-protocol] 🛑 [Exotel] Gemini stream closed - pacer will stop when queue is empty', {
+      logger.info('🛑 [Exotel] Gemini stream closed - pacer will stop when queue is empty', {
         queueLength: audioQueue.length,
         queueDurationMs: Math.floor((audioQueue.length / (8000 * 2)) * 1000), // 8000 samples/sec * 2 bytes/sample
       });
@@ -1344,7 +1340,7 @@ export async function handleExotelConnection(
 
   // Initialize connection if session is available
   if (currentSession) {
-    console.log('[exotel-protocol] ✅ [Exotel] Session available at connection start, initializing Gemini', {
+    logger.info('✅ [Exotel] Session available at connection start, initializing Gemini', {
       sessionId: currentSession.sessionId,
       siteId: currentSession.siteId,
     });
@@ -1356,14 +1352,14 @@ export async function handleExotelConnection(
       });
     }
   } else {
-    console.log('[exotel-protocol] ⚠️ [Exotel] No session at connection start - will wait for start event or create from custom parameters', {
+    logger.warn('⚠️ [Exotel] No session at connection start - will wait for start event or create from custom parameters', {
       note: 'If connecting to in-progress stream, session may need to be created from start event custom parameters',
     });
     logger.warn('⚠️ [Exotel] No session at connection start - will wait for start event');
   }
 
   // Handle messages from Exotel
-  console.log('[exotel-protocol] 📡 [Exotel] Message handler registered, waiting for Exotel messages');
+  logger.info('📡 [Exotel] Message handler registered, waiting for Exotel messages');
   logger.info('📡 [Exotel] Message handler registered, waiting for Exotel messages');
   
   clientWs.on('message', async (data: WebSocket.Data) => {
@@ -1375,7 +1371,7 @@ export async function handleExotelConnection(
     // Media messages are logged separately when processed
     const isMediaEvent = rawData.includes('"event":"media"');
     if (!isMediaEvent) {
-      console.log('[exotel-protocol] 📥 [Exotel] RAW MESSAGE RECEIVED', {
+      logger.debug('📥 [Exotel] RAW MESSAGE RECEIVED', {
         messageNumber: rawMessageCounter,
         dataLength: rawData.length,
         preview: rawData.substring(0, 300),
@@ -1391,7 +1387,7 @@ export async function handleExotelConnection(
       try {
         message = JSON.parse(rawData);
       } catch (parseError) {
-        console.log('[exotel-protocol] ❌ [Exotel] Failed to parse incoming message', {
+        logger.error('❌ [Exotel] Failed to parse incoming message', {
           error: parseError instanceof Error ? parseError.message : String(parseError),
           rawDataPreview: rawData.substring(0, 200),
           messageNumber: rawMessageCounter,
@@ -1419,7 +1415,7 @@ export async function handleExotelConnection(
           return acc;
         }, {} as Record<string, number>);
         
-        console.log('[exotel-protocol] 📊 [Exotel] EVENT SUMMARY (first ' + rawMessageCounter + ' messages)', {
+        logger.debug('📊 [Exotel] EVENT SUMMARY (first ' + rawMessageCounter + ' messages)', {
           totalMessages: rawMessageCounter,
           eventCounts,
           uniqueEvents: Object.keys(eventCounts),
@@ -1443,7 +1439,7 @@ export async function handleExotelConnection(
       
       if (!isMediaMessage) {
         // Log ALL non-media events (these are important protocol events)
-        console.log('[exotel-protocol] 📥 [Exotel] ✅ EVENT RECEIVED', {
+        logger.debug('📥 [Exotel] ✅ EVENT RECEIVED', {
           event: eventType,
           streamSid: (message as any).stream_sid,
           sequenceNumber: (message as any).sequence_number,
@@ -1468,7 +1464,7 @@ export async function handleExotelConnection(
         case 'connected':
           {
             const connectedMsg = message as any;
-            console.log('[exotel-protocol] ✅ [Exotel] Connected event received - waiting for start message', {
+            logger.info('✅ [Exotel] Connected event received - waiting for start message', {
               protocol: connectedMsg.connected?.protocol,
               version: connectedMsg.connected?.version,
               fullMessage: rawData,
@@ -1485,7 +1481,7 @@ export async function handleExotelConnection(
         case 'error':
           {
             const errorMsg = message as any;
-            console.log('[exotel-protocol] ❌ [Exotel] ERROR EVENT RECEIVED', {
+            logger.error('❌ [Exotel] ERROR EVENT RECEIVED', {
               code: errorMsg.error?.code,
               message: errorMsg.error?.message,
               streamSid: errorMsg.stream_sid,
@@ -1522,7 +1518,7 @@ export async function handleExotelConnection(
             const timeSinceConnection = Date.now() - connectionStartTime;
             const wasInProgress = firstMediaMessageTime !== null;
             
-            console.log('[exotel-protocol] 🚀 [Exotel] ✅ START EVENT RECEIVED - Audio sending now enabled', {
+            logger.info('🚀 [Exotel] ✅ START EVENT RECEIVED - Audio sending now enabled', {
               streamSid,
               callSid: startMsg.start?.call_sid,
               topLevelStreamSid: startMsg.stream_sid,
@@ -1535,10 +1531,16 @@ export async function handleExotelConnection(
               wasInProgress,
               firstMediaMessageTime: firstMediaMessageTime ? Date.now() - firstMediaMessageTime : null,
             });
+            // TODO: Support 16kHz and 24kHz sample rates for Exotel
+            // Extract sample rate from startMsg.start?.media_format?.sample_rate
+            // Store it in a variable and use it for resampling instead of hardcoded 8kHz
+            // Example: const exotelSampleRate = parseInt(startMsg.start?.media_format?.sample_rate || '8000', 10);
+            
             logger.info('🚀 [Exotel] ✅ START EVENT RECEIVED - Audio sending now enabled', {
               streamSid,
               callSid: startMsg.start?.call_sid,
               customParameters: startMsg.start?.custom_parameters,
+              mediaFormat: startMsg.start?.media_format,
               messageNumber: rawMessageCounter,
               timeSinceConnection,
               wasInProgress,
@@ -1600,7 +1602,7 @@ export async function handleExotelConnection(
               const firstSequenceNumber = mediaMsg.sequence_number;
               const firstTimestamp = mediaMsg.media?.timestamp;
               
-              console.log('[exotel-protocol] 📥 [Exotel] FIRST MEDIA MESSAGE RECEIVED', {
+              logger.info('📥 [Exotel] FIRST MEDIA MESSAGE RECEIVED', {
                 streamSid: mediaMsg.stream_sid,
                 chunk: firstMediaChunkNumber,
                 sequenceNumber: firstSequenceNumber,
@@ -1627,7 +1629,7 @@ export async function handleExotelConnection(
               // If we receive media before start event, this is likely an in-progress stream
               if (!startMessageReceived && timeSinceConnection < 1000) {
                 streamInProgressDetected = true;
-                console.log('[exotel-protocol] ⚠️ [Exotel] LIKELY IN-PROGRESS STREAM DETECTED', {
+                logger.warn('⚠️ [Exotel] LIKELY IN-PROGRESS STREAM DETECTED', {
                   streamSid: mediaMsg.stream_sid,
                   timeSinceConnection,
                   chunk: firstMediaChunkNumber,
@@ -1646,7 +1648,7 @@ export async function handleExotelConnection(
             // Extract streamSid from media message if we don't have it yet
             if (!streamSid && mediaMsg.stream_sid) {
               streamSid = mediaMsg.stream_sid;
-              console.log('[exotel-protocol] 📝 [Exotel] Extracted streamSid from first media message', { 
+              logger.debug('📝 [Exotel] Extracted streamSid from first media message', { 
                 streamSid,
                 chunk: mediaMsg.media?.chunk,
                 startMessageReceived,
@@ -1666,7 +1668,7 @@ export async function handleExotelConnection(
                 startMessageReceived = true; // ✅ Enable audio processing on first media event
                 
                 if (streamInProgressDetected) {
-                  console.log('[exotel-protocol] ⚠️ [Exotel] Sending test audio on in-progress stream - playback may not work', {
+                  logger.warn('⚠️ [Exotel] Sending test audio on in-progress stream - playback may not work', {
                     streamSid,
                     warning: 'Exotel may treat us as passive monitor if we connected mid-stream',
                   });
@@ -1681,7 +1683,7 @@ export async function handleExotelConnection(
             // Process audio if startMessageReceived is true (now set on first media event)
             if (!startMessageReceived) {
               if (rawMessageCounter <= 5 || rawMessageCounter % 50 === 0) {
-                console.log('[exotel-protocol] ⏳ [Exotel] Waiting for first media event to enable audio processing', {
+                logger.debug('⏳ [Exotel] Waiting for first media event to enable audio processing', {
                   messageNumber: rawMessageCounter,
                   hasStreamSid: !!streamSid,
                   startMessageReceived,
@@ -1700,7 +1702,7 @@ export async function handleExotelConnection(
             if (!currentSession) {
               // Log why we can't process audio
               if (rawMessageCounter <= 5 || rawMessageCounter % 10 === 0) {
-                console.log('[exotel-protocol] ⚠️ [Exotel] Cannot process audio - no session', {
+                logger.warn('⚠️ [Exotel] Cannot process audio - no session', {
                   messageNumber: rawMessageCounter,
                   hasStreamSid: !!streamSid,
                   startMessageReceived,
@@ -1718,7 +1720,7 @@ export async function handleExotelConnection(
             
             if (!geminiConnection) {
               // Try to initialize Gemini connection if we have session but no connection
-              console.log('[exotel-protocol] 🔗 [Exotel] Initializing Gemini connection (late initialization)', {
+              logger.info('🔗 [Exotel] Initializing Gemini connection (late initialization)', {
                 sessionId: currentSession.sessionId,
                 siteId: currentSession.siteId,
               });
@@ -1728,7 +1730,7 @@ export async function handleExotelConnection(
             
             if (!geminiConnection.isReady()) {
               if (rawMessageCounter <= 5 || rawMessageCounter % 10 === 0) {
-                console.log('[exotel-protocol] ⏳ [Exotel] Gemini connection not ready yet', {
+                logger.debug('⏳ [Exotel] Gemini connection not ready yet', {
                   messageNumber: rawMessageCounter,
                   sessionId: currentSession.sessionId,
                   geminiConnectionStatus: 'INITIALIZING',
@@ -1740,7 +1742,7 @@ export async function handleExotelConnection(
             if (audioPayload) {
               // Log first few audio chunks being sent to Gemini
               if (rawMessageCounter <= 5 || rawMessageCounter % 50 === 0) {
-                console.log('[exotel-protocol] 🎤 [Exotel] Sending audio to Gemini', {
+                logger.debug('🎤 [Exotel] Sending audio to Gemini', {
                   messageNumber: rawMessageCounter,
                   audioPayloadLength: audioPayload.length,
                   streamSid,
@@ -1755,7 +1757,7 @@ export async function handleExotelConnection(
                 const geminiAudio = resampleAudio8kTo16k(audioPayload, 16000);
                 
                 if (rawMessageCounter <= 5 || rawMessageCounter % 50 === 0) {
-                  console.log('[exotel-protocol] ✅ [Exotel] Audio upsampled and sending to Gemini', {
+                  logger.debug('✅ [Exotel] Audio upsampled and sending to Gemini', {
                     messageNumber: rawMessageCounter,
                     inputSize: audioPayload.length,
                     inputFormat: '8kHz 16-bit PCM (from Exotel)',
@@ -1769,12 +1771,12 @@ export async function handleExotelConnection(
                 geminiConnection.sendAudio(geminiAudio, 16000);
                 
                 if (rawMessageCounter <= 5 || rawMessageCounter % 50 === 0) {
-                  console.log('[exotel-protocol] 📤 [Exotel] Audio sent to Gemini successfully', {
+                  logger.debug('📤 [Exotel] Audio sent to Gemini successfully', {
                     messageNumber: rawMessageCounter,
                   });
                 }
               } catch (error) {
-                console.log('[exotel-protocol] ❌ [Exotel] Error processing audio for Gemini', {
+                logger.error('❌ [Exotel] Error processing audio for Gemini', {
                   error: error instanceof Error ? error.message : String(error),
                   messageNumber: rawMessageCounter,
                   audioPayloadLength: audioPayload.length,
@@ -1786,7 +1788,7 @@ export async function handleExotelConnection(
               }
             } else {
               if (rawMessageCounter <= 5) {
-                console.log('[exotel-protocol] ⚠️ [Exotel] Media message has no audio payload', {
+                logger.warn('⚠️ [Exotel] Media message has no audio payload', {
                   messageNumber: rawMessageCounter,
                   streamSid,
                 });
@@ -1840,7 +1842,7 @@ export async function handleExotelConnection(
                 audioQueue = Buffer.concat([audioQueue, dataToSend]);
                 
                 const remainingAfterFlush = exotelBuffer.length;
-                console.log('[exotel-protocol] 🧹 [Exotel] Flushed alignment buffer', {
+                logger.debug('🧹 [Exotel] Flushed alignment buffer', {
                   flushedSize: dataToSend.length,
                   alignedChunks: sendableLength / CHUNK_MULTIPLE,
                   remainingInBuffer: remainingAfterFlush,
@@ -1850,7 +1852,7 @@ export async function handleExotelConnection(
                 });
               } else if (exotelBuffer.length > 0) {
                 // Less than 320 bytes remaining - log but don't send (not aligned)
-                console.log('[exotel-protocol] ⚠️ [Exotel] Discarding unaligned remainder', {
+                logger.debug('⚠️ [Exotel] Discarding unaligned remainder', {
                   remainingSize: exotelBuffer.length,
                   note: 'Less than 320 bytes - cannot send (Exotel requires multiples of 320 bytes)',
                 });
@@ -1874,7 +1876,7 @@ export async function handleExotelConnection(
         case 'mark':
           {
             const markMsg = message as any;
-            console.log('[exotel-protocol] 📍 [Exotel] Mark event received', {
+            logger.debug('📍 [Exotel] Mark event received', {
               mark: markMsg.mark?.name,
               streamSid: markMsg.stream_sid,
               sequenceNumber: markMsg.sequence_number,
@@ -1890,7 +1892,7 @@ export async function handleExotelConnection(
         case 'clear':
           {
             const clearMsg = message as any;
-            console.log('[exotel-protocol] 🧹 [Exotel] Clear event received', {
+            logger.debug('🧹 [Exotel] Clear event received', {
               streamSid: clearMsg.stream_sid,
               sequenceNumber: clearMsg.sequence_number,
               note: 'Exotel is clearing audio buffer',
@@ -1905,7 +1907,7 @@ export async function handleExotelConnection(
         default:
           {
             const unknownEvent = (message as any).event;
-            console.log('[exotel-protocol] ❓ [Exotel] Unknown event type received', {
+            logger.warn('❓ [Exotel] Unknown event type received', {
               event: unknownEvent,
               streamSid: (message as any).stream_sid,
               sequenceNumber: (message as any).sequence_number,
@@ -1941,7 +1943,7 @@ export async function handleExotelConnection(
       clearInterval(pacerInterval);
       pacerInterval = null;
       isPacing = false;
-      console.log('[exotel-protocol] 🛑 [Exotel] Audio pacer stopped (WebSocket closed)', {
+      logger.info('🛑 [Exotel] Audio pacer stopped (WebSocket closed)', {
         remainingQueueLength: audioQueue.length,
       });
     }
@@ -1958,7 +1960,7 @@ export async function handleExotelConnection(
     
     // Log final status with complete event summary
     const connectionDuration = Date.now() - connectionStartTime;
-    console.log('[exotel-protocol] 🔌 [Exotel] Client WebSocket closed - FINAL SUMMARY', {
+    logger.info('🔌 [Exotel] Client WebSocket closed - FINAL SUMMARY', {
       code,
       connectionDuration,
       startMessageReceived,
