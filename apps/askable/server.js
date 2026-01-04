@@ -17,9 +17,9 @@ const next = require('next');
 const WebSocket = require('ws');
 
 const dev = process.env.NODE_ENV !== 'production';
-const hostname = process.env.HOSTNAME || 'localhost';
-// Use different port for WebSocket server when running alongside next dev/start
-const port = parseInt(process.env.PORT || process.env.WS_PORT || '3001', 10);
+const hostname = process.env.HOSTNAME || '0.0.0.0';
+// Use PORT from environment (defaults to 8080 in production, 3001 in dev)
+const port = parseInt(process.env.PORT || (dev ? '3001' : '8080'), 10);
 
 const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
@@ -45,25 +45,40 @@ app.prepare().then(() => {
     path: '/api/voice/ws',
   });
 
-  wss.on('connection', (ws, req) => {
+  wss.on('connection', async (ws, req) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
-    const sessionId = url.searchParams.get('sessionId');
+    let sessionId = url.searchParams.get('sessionId');
+    const protocol = url.searchParams.get('protocol'); // 'website' or 'exotel'
 
     if (!sessionId) {
-      console.error('[server] No sessionId provided');
-      ws.close(1008, 'Session ID required');
-      return;
+      // For Exotel, sessionId might come from custom_parameters in start message
+      // We'll handle that in the protocol handler
+      if (protocol === 'exotel') {
+        // Exotel will send sessionId in start message, use temporary ID
+        sessionId = `exotel_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      } else {
+        console.error('[server] No sessionId provided');
+        ws.close(1008, 'Session ID required');
+        return;
+      }
     }
 
-    const session = getSession(sessionId);
-    if (!session) {
+    // For Exotel, we might not have session yet (it comes in start message)
+    // For now, try to get session, but Exotel handler will handle missing sessions
+    const session = await getSession(sessionId);
+    if (!session && protocol !== 'exotel') {
       console.error('[server] Session not found:', sessionId);
       ws.close(1008, 'Session not found');
       return;
     }
 
-    console.log('[server] WebSocket connection established:', sessionId);
-    handleClientConnection(ws, sessionId);
+    console.log('[server] WebSocket connection established:', {
+      sessionId,
+      protocol: protocol || 'website',
+    });
+    
+    // Pass protocol and req to handler
+    await handleClientConnection(ws, sessionId, protocol, req);
   });
 
   server

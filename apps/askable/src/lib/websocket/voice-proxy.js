@@ -6,6 +6,61 @@
  * hidden on the server side.
  */
 
+// Register ts-node for TypeScript support (needed for dynamic imports of .ts files)
+if (!process.env.TS_NODE_REGISTERED) {
+  try {
+    // Register tsconfig-paths FIRST to handle @/ path aliases
+    // This must be done before ts-node registration
+    try {
+      // Use the register function directly
+      require('tsconfig-paths/register');
+    } catch (e) {
+      // If that doesn't work, try manual registration
+      try {
+        const tsConfigPaths = require('tsconfig-paths');
+        const tsConfig = require('../../tsconfig.json');
+        const baseUrl = tsConfig.compilerOptions?.baseUrl || '.';
+        const paths = tsConfig.compilerOptions?.paths || {};
+        
+        tsConfigPaths.register({
+          baseUrl: baseUrl,
+          paths: paths,
+        });
+      } catch (e2) {
+        console.warn('[voice-proxy] tsconfig-paths not available, path aliases may not work:', e2.message);
+      }
+    }
+    
+    require('ts-node').register({
+      transpileOnly: true,
+      compilerOptions: {
+        module: 'commonjs',
+        moduleResolution: 'node', // Override bundler resolution from tsconfig
+        target: 'es2020',
+        esModuleInterop: true,
+        allowSyntheticDefaultImports: true,
+        skipLibCheck: true,
+        resolveJsonModule: true,
+        jsx: 'preserve',
+        allowJs: true,
+        baseUrl: '.',
+        paths: {
+          '@/*': ['./src/*'],
+          '@repo/ui/*': ['../../packages/ui/*'],
+          '@repo/lib/*': ['../../packages/lib/*'],
+          '@repo/themes/*': ['../../packages/themes/*'],
+        },
+      },
+      // Don't use project tsconfig to avoid conflicts with bundler moduleResolution
+      skipProject: true,
+    });
+    process.env.TS_NODE_REGISTERED = 'true';
+  } catch (e) {
+    // ts-node not available, will need to use compiled JS or handle differently
+    console.warn('[voice-proxy] ts-node not available, TypeScript imports may fail:', e.message);
+  }
+}
+
 const WebSocket = require('ws');
 const { Redis } = require('@upstash/redis');
 
@@ -88,9 +143,72 @@ async function getSession(sessionId) {
 }
 
 /**
- * Handle WebSocket connection from client
+ * Detect protocol type from WebSocket request
  */
-async function handleClientConnection(clientWs, sessionId) {
+function detectProtocol(req) {
+  const url = req?.url || '';
+  const userAgent = req?.headers?.['user-agent'] || '';
+  
+  // Check URL path for Exotel endpoint
+  if (url.includes('/exotel') || url.includes('exotel=true')) {
+    return 'exotel';
+  }
+  
+  // Check User-Agent for Exotel
+  if (userAgent.toLowerCase().includes('exotel')) {
+    return 'exotel';
+  }
+  
+  // Default to website protocol
+  return 'website';
+}
+
+/**
+ * Handle WebSocket connection from client
+ * Routes to appropriate protocol handler based on connection type
+ */
+async function handleClientConnection(clientWs, sessionId, protocol, req) {
+  // Detect protocol if not explicitly provided
+  const detectedProtocol = protocol || (req ? detectProtocol(req) : 'website');
+  
+  logger.debug('Client connected:', {
+    sessionId,
+    protocol: detectedProtocol,
+  });
+
+  // Route Exotel to JavaScript handler
+  if (detectedProtocol === 'exotel') {
+    try {
+      // Use regular require for JavaScript version
+      const { handleExotelConnection } = require('./protocols/exotel-handler.js');
+      
+      if (!handleExotelConnection || typeof handleExotelConnection !== 'function') {
+        throw new Error('handleExotelConnection not found or not a function');
+      }
+      
+      const session = await getSession(sessionId);
+      
+      logger.debug('Routing to Exotel handler', {
+        sessionId,
+        hasSession: !!session,
+      });
+      
+      await handleExotelConnection(clientWs, session || null);
+      return;
+    } catch (error) {
+      logger.error('Failed to load Exotel handler:', {
+        error: error.message,
+        stack: error.stack,
+      });
+      // WebSocket close message must be <= 123 bytes
+      const shortError = error.message.length > 110 
+        ? error.message.substring(0, 107) + '...' 
+        : error.message;
+      clientWs.close(1011, shortError);
+      return;
+    }
+  }
+
   const session = await getSession(sessionId);
   
   if (!session) {
@@ -116,6 +234,25 @@ async function handleClientConnection(clientWs, sessionId) {
   
   let geminiWs = null;
   let setupSent = false;
+  let initialMessageSent = false;
+  const messageQueue = []; // Queue for messages received before Gemini is ready
+
+  // Helper function to process queued messages
+  const processMessageQueue = () => {
+    if (!geminiWs || geminiWs.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    
+    while (messageQueue.length > 0) {
+      const queuedMessage = messageQueue.shift();
+      if (queuedMessage && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+        geminiWs.send(queuedMessage);
+        logger.debug('Sent queued message to Gemini', {
+          remainingInQueue: messageQueue.length,
+        });
+      }
+    }
+  };
 
   try {
     geminiWs = new WebSocket(geminiWsUrl);
@@ -161,6 +298,28 @@ async function handleClientConnection(clientWs, sessionId) {
         });
         
         const message = JSON.parse(rawData);
+        
+        // Send initial message after setup is confirmed (first message from Gemini)
+        if (setupSent && !initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+          initialMessageSent = true;
+          const initialMessage = {
+            realtime_input: {
+              text: "You're now connected with the user. Start by introducing yourself."
+            }
+          };
+          
+          const initialJson = JSON.stringify(initialMessage);
+          geminiWs.send(initialJson);
+          logger.debug('Initial conversation message sent to Gemini', {
+            message: initialMessage.realtime_input.text,
+          });
+          
+          // After initial message is sent, process any queued client messages
+          logger.debug('Processing queued messages after initial message', {
+            queuedCount: messageQueue.length,
+          });
+          processMessageQueue();
+        }
         
         // Handle both camelCase (v1beta) and snake_case (v1alpha) formats
         const serverContent = message.serverContent || message.server_content;
@@ -278,14 +437,6 @@ async function handleClientConnection(clientWs, sessionId) {
 
     // Handle messages from client
     clientWs.on('message', (data) => {
-      if (!geminiWs || geminiWs.readyState !== WebSocket.OPEN) {
-        logger.warn('Client sent message but Gemini not ready', {
-          hasGeminiWs: !!geminiWs,
-          geminiReadyState: geminiWs?.readyState,
-        });
-        return;
-      }
-
       try {
         const rawData = data.toString();
         logger.debug('Received message from client', {
@@ -300,6 +451,9 @@ async function handleClientConnection(clientWs, sessionId) {
           audioLength: message.audio?.length || 0,
         });
         
+        // Prepare message to send to Gemini
+        let messageToSend = null;
+        
         // Handle audio chunks from client
         if (message.type === 'audio' && message.audio) {
           const realtimeInput = {
@@ -313,15 +467,12 @@ async function handleClientConnection(clientWs, sessionId) {
             },
           };
           
-          const inputJson = JSON.stringify(realtimeInput);
-          logger.debug('Sending audio to Gemini', {
-            messageLength: inputJson.length,
+          messageToSend = JSON.stringify(realtimeInput);
+          logger.debug('Prepared audio message for Gemini', {
+            messageLength: messageToSend.length,
             audioDataLength: message.audio.length,
             mimeType: 'audio/pcm;rate=16000',
           });
-          
-          geminiWs.send(inputJson);
-          logger.debug('Audio sent to Gemini successfully');
         }
 
         // Handle audio stream end
@@ -332,9 +483,25 @@ async function handleClientConnection(clientWs, sessionId) {
             },
           };
           
-          logger.debug('Sending audio stream end to Gemini');
-          geminiWs.send(JSON.stringify(endMessage));
-          logger.debug('Audio stream end sent to Gemini');
+          messageToSend = JSON.stringify(endMessage);
+          logger.debug('Prepared audio stream end message for Gemini');
+        }
+        
+        // Send immediately if Gemini is ready, otherwise queue it
+        if (messageToSend) {
+          if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+            geminiWs.send(messageToSend);
+            logger.debug('Message sent to Gemini successfully');
+          } else {
+            // Queue message for later
+            messageQueue.push(messageToSend);
+            logger.debug('Queued message for Gemini (not ready yet)', {
+              queueSize: messageQueue.length,
+              geminiReadyState: geminiWs?.readyState,
+            });
+            // Try to process queue in case Gemini just became ready
+            processMessageQueue();
+          }
         }
       } catch (error) {
         logger.error('Error handling client message:', error);
@@ -365,5 +532,6 @@ module.exports = {
   storeSession,
   getSession,
   handleClientConnection,
+  detectProtocol,
 };
 
