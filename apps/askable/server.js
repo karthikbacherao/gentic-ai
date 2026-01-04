@@ -15,7 +15,56 @@ const { createServer } = require('http');
 const { parse } = require('url');
 const next = require('next');
 const WebSocket = require('ws');
-const { createLogger } = require('./src/lib/utils/logger');
+
+// Simple logger wrapper for CommonJS (matches the TypeScript logger behavior)
+const createLogger = (prefix) => {
+  const prefixStr = prefix ? `[${prefix}]` : '';
+  
+  // Resolve log level (matches logger.ts logic)
+  const resolveLogLevel = () => {
+    const envLevel = (process.env.ASKABLE_LOG_LEVEL || '').trim().toLowerCase();
+    const isDevelopment = process.env.NODE_ENV === 'development';
+    
+    if (['debug', 'info', 'warn', 'error', 'off'].includes(envLevel)) {
+      return envLevel;
+    }
+    
+    return isDevelopment ? 'debug' : 'warn';
+  };
+  
+  const effectiveLevel = resolveLogLevel();
+  const LEVEL_ORDER = { debug: 10, info: 20, warn: 30, error: 40 };
+  
+  const shouldLog = (level) => {
+    if (effectiveLevel === 'off') return false;
+    const current = LEVEL_ORDER[effectiveLevel] || LEVEL_ORDER.warn;
+    const incoming = LEVEL_ORDER[level] || LEVEL_ORDER.info;
+    return incoming >= current;
+  };
+  
+  return {
+    debug: (message, ...args) => {
+      if (shouldLog('debug')) {
+        console.debug(`${prefixStr} ${message}`, ...args);
+      }
+    },
+    info: (message, ...args) => {
+      if (shouldLog('info')) {
+        console.info(`${prefixStr} ${message}`, ...args);
+      }
+    },
+    warn: (message, ...args) => {
+      if (shouldLog('warn')) {
+        console.warn(`${prefixStr} ${message}`, ...args);
+      }
+    },
+    error: (message, ...args) => {
+      if (shouldLog('error')) {
+        console.error(`${prefixStr} ${message}`, ...args);
+      }
+    },
+  };
+};
 
 const logger = createLogger('server');
 
