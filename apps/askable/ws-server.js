@@ -59,7 +59,7 @@ const wss = new WebSocket.Server({
 wss.on('connection', async (ws, req) => {
   const connectionStartTime = Date.now();
   const url = new URL(req.url || '/', `http://${req.headers.host}`);
-  let sessionId = url.searchParams.get('sessionId') || "session_1767498600086_test-fin";
+  let sessionId = url.searchParams.get('sessionId') || "session_1767514079166_test-fin";
   const protocol = url.searchParams.get('protocol') || 'exotel'; // 'website' or 'exotel'
 
   console.log('[ws-server] 🔌 New WebSocket connection attempt', {
