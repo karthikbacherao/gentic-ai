@@ -204,19 +204,16 @@ export async function GET(request: NextRequest) {
       // Production - use request hostname
       wssHost = hostname;
       
-      // If WS_PORT is set, use that port (WebSocket server is running separately)
-      if (wsServerPort) {
-        wssPort = wsServerPort;
-        logger.debug('Using WS_PORT from environment', { wssHost, wssPort, wsServerPort });
-      } else {
-        // Handle port from request: omit standard ports (80/443), include non-standard ports
-        // Standard ports are omitted because reverse proxies/browsers handle them automatically
-        const isStandardPort = hostPort === '80' || hostPort === '443' || !hostPort;
-        if (!isStandardPort) {
-          wssPort = hostPort;
-        }
-        logger.debug('Using request hostname port', { wssHost, wssPort, hostPort });
-      }
+      // In production, we assume a reverse proxy (nginx, Cloudflare, etc.) handles WSS on port 443
+      // The reverse proxy will forward WebSocket connections to the internal server
+      // Therefore, we should NOT include the port in the WSS URL
+      // The URL should be: wss://askable.gentic.in/api/voice/ws/... (no port)
+      wssPort = null; // Always omit port in production - reverse proxy handles routing
+      logger.debug('Production: Omitting port (reverse proxy handles WSS on 443)', { 
+        wssHost, 
+        wsServerPort: wsServerPort || 'not set',
+        note: 'Reverse proxy forwards WSS to internal server'
+      });
     }
     
     // Determine protocol - always use wss:// for Exotel (secure WebSocket)

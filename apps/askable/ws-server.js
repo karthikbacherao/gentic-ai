@@ -68,8 +68,11 @@ const createLogger = (prefix) => {
 
 const logger = createLogger('ws-server');
 
-const port = parseInt(process.env.WS_PORT || '3001', 10);
-const hostname = process.env.HOSTNAME || 'localhost';
+// In production, use WS_PORT if set, otherwise default to 8081
+// In development, default to 3001
+const defaultPort = process.env.NODE_ENV === 'production' ? 8081 : 3001;
+const port = parseInt(process.env.WS_PORT || defaultPort.toString(), 10);
+const hostname = process.env.HOSTNAME || '0.0.0.0';
 
 logger.info('🚀 Starting WebSocket server...', {
   port,

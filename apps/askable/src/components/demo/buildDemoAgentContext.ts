@@ -87,13 +87,15 @@ export function buildDemoAgentContext(agentConfig: AgentConfig, languageShort?: 
 
   // Build the full context
   const context = `
+
+    ${languageInstruction}
+
     You are ${agent_persona.agent_name}, ${agent_persona.persona}
     
     ${agent_persona.role}
     
     Voice Tone: ${agent_persona.voice_tone}
     
-    ${languageInstruction}
     
     ${enhancedAgentPrompt}
     

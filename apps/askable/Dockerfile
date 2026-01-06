@@ -65,6 +65,8 @@ ENV PORT=8080
 # Copy production deps + built app
 COPY --from=installer /app ./
 
-# Start Next.js
+# Start Next.js with WebSocket support (both on same port for Cloudflare compatibility)
+# Cloudflare can only proxy to one origin, so both HTTP and WebSocket must be on same port
+WORKDIR /app
 CMD ["npm", "run", "start", "--workspace=askable"]
 
