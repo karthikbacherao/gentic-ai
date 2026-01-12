@@ -8,10 +8,31 @@
  *   node ws-server.js
  */
 
+// Load environment variables from .env files (before anything else)
+// This matches Next.js behavior for loading .env files
+// Priority order (later files override earlier ones):
+// 1. .env
+// 2. .env.local (always loaded, ignored by git)
+// 3. .env.development / .env.production (based on NODE_ENV)
+// 4. .env.development.local / .env.production.local (based on NODE_ENV, ignored by git)
+require('dotenv').config({ path: '.env' });
+require('dotenv').config({ path: '.env.local' });
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+if (nodeEnv === 'development') {
+  require('dotenv').config({ path: '.env.development' });
+  require('dotenv').config({ path: '.env.development.local' });
+} else if (nodeEnv === 'production') {
+  require('dotenv').config({ path: '.env.production' });
+  require('dotenv').config({ path: '.env.production.local' });
+}
+
 // Force immediate output
 process.stdout.write('[ws-server] 🚀 Starting WebSocket server...\n');
 process.stdout.write(`[ws-server] Node version: ${process.version}\n`);
 process.stdout.write(`[ws-server] Working directory: ${process.cwd()}\n`);
+process.stdout.write(`[ws-server] NODE_ENV: ${nodeEnv}\n`);
+process.stdout.write(`[ws-server] ASKABLE_LOG_LEVEL: ${process.env.ASKABLE_LOG_LEVEL || 'not set'}\n`);
 
 const WebSocket = require('ws');
 const http = require('http');

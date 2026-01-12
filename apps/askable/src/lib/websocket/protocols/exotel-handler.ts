@@ -618,19 +618,56 @@ function resampleAudio24kToTarget(base64Audio: string, targetSampleRate: number)
     // 3. Resample from 24000Hz to target sample rate using wave-resampler
     // CRITICAL: This library handles the anti-aliasing filter automatically
     // Without proper filtering, frequencies above Nyquist "fold back" causing garbled/robotic sound
-    const resampledSamples = resample(samples, 24000, targetSampleRate) as Int16Array;
+    const resampledSamples = resample(samples, 24000, targetSampleRate);
     
     const outputSampleCount = resampledSamples.length;
     const outputDurationMs = (outputSampleCount / targetSampleRate) * 1000; // Duration at target rate
     
     // 4. Keep as 16-bit PCM (Exotel expects raw/slin format, not μ-law)
-    // CRITICAL: Convert Int16Array to Buffer with explicit Little Endian byte order
+    // CRITICAL: Convert resampled samples to Buffer with explicit Little Endian byte order
     // Exotel requires: 16-bit PCM (little-endian) = s16le format
-    // Create a new Buffer and write Int16 values as Little Endian
+    // The resampler may return Float32Array or Int16Array, so we need to handle both
     const processedData = Buffer.allocUnsafe(outputSampleCount * 2);
+    const MIN_INT16 = -32768;
+    const MAX_INT16 = 32767;
+    
+    let clampedCount = 0;
+    let outOfRangeValues: number[] = [];
+    
     for (let i = 0; i < outputSampleCount; i++) {
+      // Get the sample value (may be float or int)
+      let sampleValue = resampledSamples[i];
+      const originalValue = sampleValue;
+      
+      // Convert to integer if it's a float
+      if (typeof sampleValue === 'number' && !Number.isInteger(sampleValue)) {
+        sampleValue = Math.round(sampleValue);
+      }
+      
+      // Check if value is out of range before clamping
+      if (sampleValue < MIN_INT16 || sampleValue > MAX_INT16) {
+        clampedCount++;
+        if (outOfRangeValues.length < 5) {
+          outOfRangeValues.push(originalValue);
+        }
+      }
+      
+      // Clamp to valid 16-bit signed integer range
+      sampleValue = Math.max(MIN_INT16, Math.min(MAX_INT16, sampleValue));
+      
       // Write as Little Endian (s16le) - low byte first, high byte second
-      processedData.writeInt16LE(resampledSamples[i], i * 2);
+      processedData.writeInt16LE(sampleValue, i * 2);
+    }
+    
+    // Log if we had to clamp values (only first few times to avoid spam)
+    if (clampedCount > 0 && audioConversionLogCount < 3) {
+      logger.warn('⚠️ [Exotel] Clamped out-of-range audio samples', {
+        clampedCount,
+        totalSamples: outputSampleCount,
+        clampedPercentage: ((clampedCount / outputSampleCount) * 100).toFixed(2) + '%',
+        exampleOutOfRangeValues: outOfRangeValues,
+        note: 'This can happen during resampling - values are clamped to valid 16-bit range',
+      });
     }
     const outputSize = processedData.length;
     
@@ -895,6 +932,47 @@ export async function handleExotelConnection(
   let firstMediaChunkNumber: number | null = null;
   let streamInProgressDetected = false; // Flag to track if we detected an in-progress stream
   let startEventTimeout: NodeJS.Timeout | null = null;
+  
+  // Silence detection timer: sends audio_stream_end after silence period
+  let silenceTimer: NodeJS.Timeout | null = null;
+  let lastAudioReceivedTime: number | null = null;
+  const SILENCE_TIMEOUT_MS = 750; // Send audio_stream_end after 750ms of silence (same as useGeminiNativeAudio)
+  
+  // Helper function to reset silence timer
+  const resetSilenceTimer = () => {
+    // Clear existing timer
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+    
+    // Update last audio received time
+    lastAudioReceivedTime = Date.now();
+    
+    // Set new timer to send audio_stream_end after silence period
+    if (geminiConnection && geminiConnection.isReady()) {
+      silenceTimer = setTimeout(() => {
+        const msSinceLastAudio = Date.now() - (lastAudioReceivedTime || 0);
+        logger.debug('🔇 [Exotel] Silence detected, sending audio_stream_end to Gemini', {
+          msSinceLastAudio,
+          silenceTimeout: SILENCE_TIMEOUT_MS,
+        });
+        
+        try {
+          geminiConnection?.sendAudioStreamEnd();
+          logger.info('✅ [Exotel] audio_stream_end sent to Gemini after silence', {
+            msSinceLastAudio,
+          });
+        } catch (error) {
+          logger.error('❌ [Exotel] Error sending audio_stream_end', {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+        
+        silenceTimer = null;
+      }, SILENCE_TIMEOUT_MS);
+    }
+  };
   
   // Set a timeout to detect if we never receive a start event
   // If we receive media messages but no start event within 5 seconds, likely in-progress stream
@@ -1939,6 +2017,9 @@ export async function handleExotelConnection(
                 // Send to Gemini with correct sample rate
                 geminiConnection.sendAudio(geminiAudio, geminiTargetRate);
                 
+                // Reset silence timer - user is still speaking
+                resetSilenceTimer();
+                
                 if (rawMessageCounter <= 5 || rawMessageCounter % 50 === 0) {
                   logger.debug('📤 [Exotel] Audio sent to Gemini successfully', {
                     messageNumber: rawMessageCounter,
@@ -2030,6 +2111,12 @@ export async function handleExotelConnection(
               }
             }
             
+            // Clear silence timer
+            if (silenceTimer) {
+              clearTimeout(silenceTimer);
+              silenceTimer = null;
+            }
+            
             // Close Gemini connection
             if (geminiConnection) {
               geminiConnection.sendAudioStreamEnd();
@@ -2106,6 +2193,12 @@ export async function handleExotelConnection(
     if (startEventTimeout) {
       clearTimeout(startEventTimeout);
       startEventTimeout = null;
+    }
+    
+    // Clean up silence timer
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
     }
     
     // Clean up audio pacer

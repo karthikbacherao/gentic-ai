@@ -8,6 +8,7 @@
 import WebSocket from 'ws';
 import { createLogger } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
+import { StartSensitivity, EndSensitivity } from '@google/genai';
 
 const logger = createLogger('gemini-connection');
 
@@ -100,15 +101,23 @@ export function createGeminiConnection(
                 prebuilt_voice_config: { voice_name: 'Puck' }
               }
             },
-            /*
-            realtimeInputConfig: {
-              automaticActivityDetection: {
-                disabled: false, // default
-                startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
-                endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-              }
-            } */
           },
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              disabled: false, // default
+              startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH as any,
+              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH as any,
+              prefixPaddingMs: 20,
+              silenceDurationMs: 200,
+            }
+          },
+          /*realtime_input_config: {
+            automatic_activity_detection: {
+              // Lower threshold = more sensitive to short utterances like "yes" or "no"
+              start_threshold: 0.3, // More sensitive start detection
+              end_threshold: 0.5    // Controls how quickly it stops listening
+            }
+          },*/
           system_instruction: {
             parts: [{ text: session.systemPrompt }]
           }
