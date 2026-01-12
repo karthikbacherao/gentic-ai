@@ -1,3 +1,5 @@
+import { resolveLanguageInstructionLabel } from '@/components/demo/defaultConfig';
+
 export const fridoDemoData = {
   agent_persona: {
     agent_name: "Frido Expert",
@@ -206,16 +208,7 @@ export const fridoDemoData = {
 };
 
 export function buildFridoAgentContext(languageShort?: string): string {
-  const lang = (languageShort || '').trim().toLowerCase();
-  const languageInstruction = lang === 'en' ? 'Speak in English (Indian English)' :
-                               lang === 'hi' ? 'Speak in Hindi' :
-                               lang === 'mr' ? 'Speak in Marathi' :
-                               lang === 'ta' ? 'Speak in Tamil' :
-                               lang === 'te' ? 'Speak in Telugu' :
-                               lang === 'bn' ? 'Speak in Bengali' :
-                               lang === 'kn' ? 'Speak in Kannada' :
-                               lang === 'de' ? 'Speak in German' :
-                               lang === 'ml' ? 'Speak in Malayalam' : 'Speak in English (Indian English)';
+  const languageInstruction = resolveLanguageInstructionLabel(languageShort);
 
   const { agent_persona, business_info, product_categories, bestsellers, offers, services, key_features, pricing } = fridoDemoData;
 
@@ -230,7 +223,7 @@ export function buildFridoAgentContext(languageShort?: string): string {
     Voice Tone: ${agent_persona.voice_tone}
     
     Language Instructions: ${languageInstruction}. 
-    - When English is the chosen language, speak in Indian English with appropriate cultural context.
+    - When English is the chosen language, speak in natural English appropriate to the selected locale (for example, American English for en-US, Indian English for en-IN, British English for en-GB).
     - When an Indian Language is selected, speak in code-mixed Indian language using English words when appropriate and when necessary but keep the English words to a minimum. Choose words like 'orthotics', 'insoles', 'cushion', 'mattress topper', 'posture', and 'ergonomic' for example as code-mixed English words and use others as required.
     - Speak in friendly, empathetic language that builds trust and shows understanding of pain and comfort needs.
     

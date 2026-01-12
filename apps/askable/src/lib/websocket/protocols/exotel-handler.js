@@ -276,7 +276,7 @@ async function createSessionFromExotelParams(customParams) {
   return session;
 }
 
-async function handleExotelConnection(clientWs, session, onSessionCreated) {
+async function handleExotelConnection(clientWs, session, onSessionCreated, sampleRate) {
   // Load all TypeScript modules first
   await loadTypeScriptModules();
   
@@ -288,8 +288,8 @@ async function handleExotelConnection(clientWs, session, onSessionCreated) {
     throw new Error('Failed to load handleExotelConnection from TypeScript module');
   }
   
-  // Delegate to TypeScript version
-  return handleExotelConnectionTS(clientWs, session, onSessionCreated);
+  // Delegate to TypeScript version with sample rate
+  return handleExotelConnectionTS(clientWs, session, onSessionCreated, sampleRate);
 }
 
 module.exports = {

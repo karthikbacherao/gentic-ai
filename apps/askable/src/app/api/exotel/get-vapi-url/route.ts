@@ -138,10 +138,45 @@ export async function GET(request: NextRequest) {
     // Get language from query params (optional)
     const language = searchParams.get('language') || 'en';
 
+    // Get sample rate from query params (optional, defaults to 8000)
+    // Valid values: 8000, 16000, 24000
+    const allRequestParams = Object.fromEntries(searchParams.entries());
+    const sampleRateParam = searchParams.get('sample-rate') || searchParams.get('sampleRate');
+    
+    logger.info('🔍 [Sample Rate Debug] get-vapi-url request received', {
+      allRequestParams,
+      sampleRateParam: sampleRateParam || 'NOT PROVIDED',
+      hasSampleRate: !!sampleRateParam,
+    });
+    
+    const sampleRate = sampleRateParam ? parseInt(sampleRateParam, 10) : 8000;
+    const validSampleRates = [8000, 16000, 24000];
+    const finalSampleRate = validSampleRates.includes(sampleRate) ? sampleRate : 8000;
+
+    if (!sampleRateParam) {
+      logger.warn('⚠️ [Sample Rate Debug] No sample-rate parameter in get-vapi-url request, using default', {
+        allRequestParams,
+        usingDefault: finalSampleRate,
+      });
+    } else if (sampleRate !== finalSampleRate) {
+      logger.warn('⚠️ [Exotel] Invalid sample rate provided, using default', {
+        provided: sampleRateParam,
+        parsed: sampleRate,
+        using: finalSampleRate,
+      });
+    } else {
+      logger.info('✅ [Sample Rate Debug] Sample rate parameter valid', {
+        sampleRateParam,
+        finalSampleRate,
+      });
+    }
+
     logger.info('🔧 [Exotel] Creating session directly', {
       siteId,
       fingerprint: fingerprint.substring(0, 8) + '...',
       language,
+      sampleRate: finalSampleRate,
+      sampleRateSource: sampleRateParam ? 'query-param' : 'default',
     });
 
     // Directly create session (skip HTTP call to avoid fetch failures)
@@ -162,6 +197,7 @@ export async function GET(request: NextRequest) {
     const sessionId = `session_${Date.now()}_${fingerprint.substring(0, 8)}`;
 
     // Store session info for WebSocket handler
+    // CRITICAL: Store sample rate in session since Exotel strips query parameters from WebSocket URL
     await storeSession(sessionId, {
       sessionId,
       siteId,
@@ -170,6 +206,13 @@ export async function GET(request: NextRequest) {
       apiKey: apiKey,
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: language || 'en',
+      sampleRate: finalSampleRate, // Store sample rate so it's available even if Exotel strips query params
+    });
+    
+    logger.info('💾 [Sample Rate Debug] Sample rate stored in session', {
+      sessionId,
+      sampleRate: finalSampleRate,
+      note: 'This will be used even if Exotel strips query parameters from WebSocket URL',
     });
 
     logger.info('✅ [Exotel] Session created directly', {
@@ -177,7 +220,7 @@ export async function GET(request: NextRequest) {
     });
 
     // Build WSS URL with path-based parameters: /api/voice/ws/{sessionId}/{callSid}/{from}
-    // Use hostname from incoming request for flexibility
+    // Use separate WebSocket hostname in production (askable-ws.gentic.in)
     const requestUrl = new URL(request.url);
     const requestHost = request.headers.get('host') || requestUrl.host || 'askable.gentic.in';
     const hostParts = requestHost.split(':');
@@ -191,8 +234,12 @@ export async function GET(request: NextRequest) {
     // This can be set in both development and production
     const wsServerPort = process.env.WS_PORT;
     
+    // WebSocket hostname - use environment variable or default
+    // In production, defaults to askable-ws.gentic.in (separate subdomain)
+    const wsHostname = process.env.WS_HOSTNAME || process.env.WEBSOCKET_HOSTNAME;
+    
     // In development, always use ngrok URL (Exotel needs a public URL)
-    // In production, use the request hostname (works for any domain/proxy setup)
+    // In production, use separate WebSocket hostname (askable-ws.gentic.in)
     let wssHost: string;
     let wssPort: string | null = null;
     
@@ -201,18 +248,20 @@ export async function GET(request: NextRequest) {
       wssHost = 'allowed-fully-husky.ngrok-free.app';
       logger.debug('Using ngrok URL for development', { wssHost });
     } else {
-      // Production - use request hostname
-      wssHost = hostname;
+      // Production - use separate WebSocket hostname
+      // Default to askable-ws.gentic.in if not set via environment variable
+      wssHost = wsHostname || 'askable-ws.gentic.in';
       
       // In production, we assume a reverse proxy (nginx, Cloudflare, etc.) handles WSS on port 443
       // The reverse proxy will forward WebSocket connections to the internal server
       // Therefore, we should NOT include the port in the WSS URL
-      // The URL should be: wss://askable.gentic.in/api/voice/ws/... (no port)
+      // The URL should be: wss://askable-ws.gentic.in/api/voice/ws/... (no port)
       wssPort = null; // Always omit port in production - reverse proxy handles routing
-      logger.debug('Production: Omitting port (reverse proxy handles WSS on 443)', { 
+      logger.debug('Production: Using separate WebSocket hostname', { 
         wssHost, 
+        wsHostname: wsHostname || 'default (askable-ws.gentic.in)',
         wsServerPort: wsServerPort || 'not set',
-        note: 'Reverse proxy forwards WSS to internal server'
+        note: 'WebSocket server on separate subdomain'
       });
     }
     
@@ -234,10 +283,15 @@ export async function GET(request: NextRequest) {
       pathSegments += `/${encodedFrom}`;
     }
     
-    // Build WSS URL with optional port
+    // Add sample-rate as query parameter
+    const queryParams = new URLSearchParams();
+    queryParams.append('sample-rate', finalSampleRate.toString());
+    const queryString = queryParams.toString();
+    
+    // Build WSS URL with optional port and query parameters
     const wssUrl = wssPort 
-      ? `${wsProtocol}://${wssHost}:${wssPort}${pathSegments}`
-      : `${wsProtocol}://${wssHost}${pathSegments}`;
+      ? `${wsProtocol}://${wssHost}:${wssPort}${pathSegments}?${queryString}`
+      : `${wsProtocol}://${wssHost}${pathSegments}?${queryString}`;
 
     logger.info('✅ [Exotel] VAPI URL generated with path parameters', {
       wssUrl,
@@ -245,6 +299,16 @@ export async function GET(request: NextRequest) {
       callSid,
       from,
       pathSegments,
+      sampleRate: finalSampleRate,
+      sampleRateInUrl: wssUrl.includes(`sample-rate=${finalSampleRate}`) ? '✅ YES' : '❌ NO',
+    });
+    
+    logger.info('🔍 [Sample Rate Debug] Generated WSS URL analysis', {
+      fullUrl: wssUrl,
+      hasSampleRateParam: wssUrl.includes('sample-rate'),
+      sampleRateValue: finalSampleRate,
+      urlContainsSampleRate: wssUrl.includes(`sample-rate=${finalSampleRate}`),
+      note: 'Exotel will connect to this URL - check if sample-rate parameter is preserved',
     });
 
     // Return the WSS URL (path parameters are embedded in the URL)

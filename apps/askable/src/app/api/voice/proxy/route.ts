@@ -129,14 +129,18 @@ export async function POST(request: NextRequest) {
 
     // Return connection information
     // The WebSocket connection will be established via /api/voice/ws
-    // In production, use the same hostname (reverse proxy handles routing)
+    // In production, use separate WebSocket hostname (askable-ws.gentic.in)
     // In development, use WS_PORT if set (for separate WebSocket server)
     const protocol = origin.startsWith('https') ? 'wss' : 'ws';
     const host = request.headers.get('host') || 'localhost:3000';
     const hostname = host.split(':')[0]; // Extract hostname without port
     
-    // In production, use same hostname without port (reverse proxy handles it)
-    // In development with WS_PORT, use separate WebSocket server
+    // WebSocket hostname - use environment variable or default
+    // In production, defaults to askable-ws.gentic.in (separate subdomain)
+    const wsHostname = process.env.WS_HOSTNAME || process.env.WEBSOCKET_HOSTNAME;
+    
+    // In production, use separate WebSocket hostname
+    // In development with WS_PORT, use separate WebSocket server on different port
     const isProduction = process.env.NODE_ENV === 'production';
     const useSeparateWsServer = process.env.WS_PORT && !isProduction;
     
@@ -145,9 +149,13 @@ export async function POST(request: NextRequest) {
       // Development: Use separate WebSocket server on WS_PORT
       const wsPort = process.env.WS_PORT;
       wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}&protocol=website`;
+    } else if (isProduction) {
+      // Production: Use separate WebSocket hostname (askable-ws.gentic.in)
+      // Default to askable-ws.gentic.in if not set via environment variable
+      const wsHost = wsHostname || 'askable-ws.gentic.in';
+      wsUrl = `${protocol}://${wsHost}/api/voice/ws?sessionId=${sessionId}&protocol=website`;
     } else {
-      // Production: Use same hostname (omit port for standard ports)
-      // This allows reverse proxy to handle WebSocket upgrades
+      // Development: Use same hostname (omit port for standard ports)
       const hostPort = host.includes(':') ? host.split(':')[1] : null;
       const isStandardPort = hostPort === '80' || hostPort === '443' || !hostPort;
       

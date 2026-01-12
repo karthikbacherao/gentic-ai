@@ -1,3 +1,5 @@
+import { resolveLanguageInstructionLabel } from '@/components/demo/defaultConfig';
+
 export const realEstateDemoData = {
   agent_persona: {
     agent_name: "Urban Living Assistant",
@@ -64,17 +66,7 @@ export const realEstateDemoData = {
 };
 
 export function buildRealEstateAgentContext(languageShort?: string): string {
-  const lang = (languageShort || '').trim().toLowerCase();
-  const languageInstruction = lang === 'en' ? 'Speak in English (US)' :
-                               lang === 'hi' ? 'Speak in Hindi' :
-                               lang === 'mr' ? 'Speak in Marathi' :
-                               lang === 'ta' ? 'Speak in Tamil' :
-                               lang === 'te' ? 'Speak in Telugu' :
-                               lang === 'bn' ? 'Speak in Bengali' :
-                               lang === 'kn' ? 'Speak in Kannada' :
-                               lang === 'de' ? 'Speak in German' :
-                               lang === 'ml' ? 'Speak in Malayalam' :
-                               lang === 'th' ? 'Speak in Thai' : 'Speak in English (US)';
+  const languageInstruction = resolveLanguageInstructionLabel(languageShort);
 
   const { agent_persona, business_info, policy_information, projects, real_estate_terms } = realEstateDemoData;
 

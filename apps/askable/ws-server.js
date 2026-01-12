@@ -70,7 +70,7 @@ const logger = createLogger('ws-server');
 
 // In production, use WS_PORT if set, otherwise default to 8081
 // In development, default to 3001
-const defaultPort = process.env.NODE_ENV === 'production' ? 8081 : 3001;
+const defaultPort = process.env.NODE_ENV === 'production' ? 8080 : 3001;
 const port = parseInt(process.env.WS_PORT || defaultPort.toString(), 10);
 const hostname = process.env.HOSTNAME || '0.0.0.0';
 
@@ -150,6 +150,41 @@ wss.on('connection', async (ws, req) => {
   }
   
   const protocol = url.searchParams.get('protocol') || 'exotel'; // Default to exotel for path-based connections
+  
+  // Extract sample rate from query parameters (defaults to 8000)
+  // Valid values: 8000, 16000, 24000
+  const sampleRateParam = url.searchParams.get('sample-rate') || url.searchParams.get('sampleRate');
+  const allQueryParams = Object.fromEntries(url.searchParams.entries());
+  
+  logger.info('🔍 [Sample Rate Debug] Query parameters received', {
+    fullUrl: req.url,
+    allQueryParams,
+    sampleRateParam: sampleRateParam || 'NOT FOUND',
+    hasSampleRate: !!sampleRateParam,
+  });
+  
+  const sampleRate = sampleRateParam ? parseInt(sampleRateParam, 10) : 8000;
+  const validSampleRates = [8000, 16000, 24000];
+  const finalSampleRate = validSampleRates.includes(sampleRate) ? sampleRate : 8000;
+
+  if (!sampleRateParam) {
+    logger.warn('⚠️ [Sample Rate Debug] No sample-rate parameter found in WebSocket URL', {
+      url: req.url,
+      allQueryParams,
+      usingDefault: finalSampleRate,
+    });
+  } else if (sampleRate !== finalSampleRate) {
+    logger.warn('⚠️ [Sample Rate Debug] Invalid sample rate parameter', {
+      provided: sampleRateParam,
+      parsed: sampleRate,
+      using: finalSampleRate,
+    });
+  } else {
+    logger.info('✅ [Sample Rate Debug] Sample rate parameter found and valid', {
+      sampleRateParam,
+      finalSampleRate,
+    });
+  }
 
   logger.info('🔌 New WebSocket connection attempt', {
     url: req.url,
@@ -158,6 +193,8 @@ wss.on('connection', async (ws, req) => {
     sessionId: sessionId || 'N/A',
     callSid: callSid || 'N/A',
     from: from || 'N/A',
+    sampleRate: finalSampleRate,
+    sampleRateSource: sampleRateParam ? 'query-param' : 'default',
     headers: {
       host: req.headers.host,
       'user-agent': req.headers['user-agent']?.substring(0, 100),
@@ -211,12 +248,16 @@ wss.on('connection', async (ws, req) => {
     timestamp: new Date().toISOString(),
   });
   
-  // Pass protocol and req to handler
+  // Pass protocol, sample rate, and req to handler
   try {
     logger.debug('🚀 Calling handleClientConnection', {
       sessionId,
       protocol,
+      sampleRate: finalSampleRate,
     });
+    
+    // Store sample rate in req object for handler to access
+    req.sampleRate = finalSampleRate;
     
     await handleClientConnection(ws, sessionId, protocol, req);
     

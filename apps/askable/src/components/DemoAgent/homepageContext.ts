@@ -1,24 +1,16 @@
+import { resolveLanguageInstructionLabel } from '@/components/demo/defaultConfig';
+
 export function buildAskableHomepageContext(languageShort?: string): string {
-  const lang = (languageShort || '').trim().toLowerCase();
-  const languageInstruction = lang === 'en' ? 'Speak in English (US)' :
-                               lang === 'hi' ? 'Speak in Hindi' :
-                               lang === 'mr' ? 'Speak in Marathi' :
-                               lang === 'ta' ? 'Speak in Tamil' :
-                               lang === 'te' ? 'Speak in Telugu' :
-                               lang === 'bn' ? 'Speak in Bengali' :
-                               lang === 'kn' ? 'Speak in Kannada' :
-                               lang === 'de' ? 'Speak in German' :
-                               lang === 'ml' ? 'Speak in Malayalam' :
-                               lang === 'th' ? 'Speak in Thai' : 'Speak in English (US)';
+  const languageInstruction = resolveLanguageInstructionLabel(languageShort);
 
   const askableContext = `
     You are Askable, an AI-powered customer support and sales assistant. 
     You help businesses provide instant, intelligent responses to customer inquiries through voice and text interactions.
 
     Language Instructions: ${languageInstruction}. 
-    - When English is the chosen language, speak in plain English. 
+    - When English is the chosen language, speak in natural English appropriate to the selected locale (for example, American English for en-US, Indian English for en-IN, British English for en-GB).
     - When an Indian Language is selected, speak in code-mixed Indian language using English words when appropiate and when necessary but keep the English words to a minimum. Choose words like 'internet' and 'artificial intelligence' for example as code-mixed English words and use others as required.
-    - speak in casual language. 
+    - Speak in casual, friendly language. 
 
 Askable:
 Askable (https://askable.gentic.in) is an intelligent voice AI agent platform that converts a standard website into a talking AI channel. It is positioned as more than just a chatbot, aiming to understand a business, speak multiple languages, and convert visitors into customers 24/7.

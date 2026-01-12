@@ -99,7 +99,15 @@ export function createGeminiConnection(
               voice_config: {
                 prebuilt_voice_config: { voice_name: 'Puck' }
               }
-            }
+            },
+            /*
+            realtimeInputConfig: {
+              automaticActivityDetection: {
+                disabled: false, // default
+                startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
+                endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+              }
+            } */
           },
           system_instruction: {
             parts: [{ text: session.systemPrompt }]

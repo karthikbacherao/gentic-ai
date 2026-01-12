@@ -1,8 +1,23 @@
 import { AgentConfig } from '@/app/demo/[slug]/getAgentConfig';
 import { defaultLanguageInstructions, defaultAgentInstructions } from './defaultConfig';
+import { logger } from '@/lib/utils/logger';
 
 export function buildDemoAgentContext(agentConfig: AgentConfig, languageShort?: string): string {
   const { agent_persona, business_info, product_categories, popular_categories, agentPrompt } = agentConfig;
+
+  // Debug: log the core agentConfig fields we care about
+  try {
+    logger.debug('[buildDemoAgentContext] agentConfig', {
+      slug: agentConfig.slug,
+      businessName: business_info?.business_name,
+      agentName: agent_persona?.agent_name,
+      locale: (agent_persona as any)?.locale,
+      voiceParameters: (agent_persona as any)?.voice_parameters,
+      agentPromptPreview: agentPrompt?.slice(0, 400),
+    });
+  } catch {
+    // ignore logging failures
+  }
 
   // Get language instructions
   const languageInstruction = defaultLanguageInstructions(languageShort);
@@ -85,6 +100,15 @@ export function buildDemoAgentContext(agentConfig: AgentConfig, languageShort?: 
   // Concatenate agent prompt with business info and product categories
   const enhancedAgentPrompt = `${agentPrompt}${businessInfoText}${productCategoriesText}${popularCategoriesText}`;
 
+  try {
+    logger.debug('[buildDemoAgentContext] enhancedAgentPrompt', {
+      length: enhancedAgentPrompt?.length,
+      preview: enhancedAgentPrompt?.slice(0, 400),
+    });
+  } catch {
+    // ignore logging failures
+  }
+
   // Build the full context
   const context = `
 
@@ -105,6 +129,15 @@ export function buildDemoAgentContext(agentConfig: AgentConfig, languageShort?: 
     
     Please provide a helpful, engaging response that demonstrates your knowledge and shows care for the customer while being informative and friendly.
   `;
+
+  try {
+    logger.debug('[buildDemoAgentContext] finalContext', {
+      length: context.length,
+      preview: context.slice(0, 400),
+    });
+  } catch {
+    // ignore logging failures
+  }
 
   return context;
 }

@@ -245,20 +245,73 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
     // If custom context builder is provided, use it
     if (customBuildContext) {
       const customContext = customBuildContext(languageShort);
-      return `${ASKABLE_AGENT_SYSTEM_PROMPT}\n\n${customContext}`;
+      const fullPrompt = `${ASKABLE_AGENT_SYSTEM_PROMPT}\n\n${customContext}`;
+      try {
+        logger.debug('[useGeminiLiveNative] customBuildContext', {
+          languageShort,
+          customContextPreview: customContext.slice(0, 400),
+          fullPromptPreview: fullPrompt.slice(0, 400),
+        });
+      } catch {
+        // ignore logging failures
+      }
+      return fullPrompt;
     }
 
     // Default Askable context
     const lang = (languageShort || '').trim().toLowerCase();
-    const languageInstruction = lang === 'en' ? 'Speak in English (US)' :
-                                 lang === 'hi' ? 'Speak in Hindi' :
-                                 lang === 'mr' ? 'Speak in Marathi' :
-                                 lang === 'ta' ? 'Speak in Tamil' :
-                                 lang === 'te' ? 'Speak in Telugu' :
-                                 lang === 'bn' ? 'Speak in Bengali' :
-                                 lang === 'kn' ? 'Speak in Kannada' :
-                                 lang === 'de' ? 'Speak in German' :
-                                 lang === 'ml' ? 'Speak in Malayalam' : 'Speak in English (US)';
+    // Handle BCP-47 codes (e.g., en-US, en-IN, en-GB) and short codes (e.g., en, hi)
+    let languageInstruction = 'Speak in English (US)';
+
+    // Debug: log how we interpret the incoming language short code
+    try {
+      logger.debug('[useGeminiLiveNative] buildInitialSystemPrompt languageShort', {
+        rawLanguageShort: languageShort,
+        normalizedLang: lang,
+      });
+    } catch {
+      // ignore logging failures
+    }
+    if (lang.startsWith('en-')) {
+      // BCP-47 English variants
+      if (lang === 'en-us' || lang === 'en-us') {
+        languageInstruction = 'Speak in English (US)';
+      } else if (lang === 'en-gb' || lang === 'en-uk') {
+        languageInstruction = 'Speak in English (UK)';
+      } else if (lang === 'en-in') {
+        languageInstruction = 'Speak in English (India)';
+      } else {
+        languageInstruction = 'Speak in English';
+      }
+    } else if (lang === 'en') {
+      languageInstruction = 'Speak in English (US)';
+    } else if (lang === 'hi' || lang.startsWith('hi-')) {
+      languageInstruction = 'Speak in Hindi';
+    } else if (lang === 'mr' || lang.startsWith('mr-')) {
+      languageInstruction = 'Speak in Marathi';
+    } else if (lang === 'ta' || lang.startsWith('ta-')) {
+      languageInstruction = 'Speak in Tamil';
+    } else if (lang === 'te' || lang.startsWith('te-')) {
+      languageInstruction = 'Speak in Telugu';
+    } else if (lang === 'bn' || lang.startsWith('bn-')) {
+      languageInstruction = 'Speak in Bengali';
+    } else if (lang === 'kn' || lang.startsWith('kn-')) {
+      languageInstruction = 'Speak in Kannada';
+    } else if (lang === 'ml' || lang.startsWith('ml-')) {
+      languageInstruction = 'Speak in Malayalam';
+    } else if (lang === 'de' || lang.startsWith('de-')) {
+      languageInstruction = 'Speak in German';
+    } else if (lang === 'th' || lang.startsWith('th-')) {
+      languageInstruction = 'Speak in Thai';
+    }
+
+    try {
+      logger.debug('[useGeminiLiveNative] buildInitialSystemPrompt languageInstruction', {
+        languageInstruction,
+      });
+    } catch {
+      // ignore logging failures
+    }
 
     const askableContext = `
     You are Askable, an AI-powered customer support and sales assistant. 
@@ -375,8 +428,11 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         bn: 'bn-IN',
         de: 'de-DE',
         en: 'en-US',
+        'en-in': 'en-IN',
+        'en-us': 'en-US',
+        'en-gb': 'en-GB',
       };
-      let selectedLanguageCode = 'en-US';
+      let selectedLanguageCode = 'en-IN'; // Default to en-IN per requirements
       if (typeof languageCode === 'string' && languageCode.trim()) {
         selectedLanguageCode = languageCode.trim();
       } else if (typeof language === 'string' && language.trim()) {
@@ -384,23 +440,43 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         if (languageMap[lang]) {
           selectedLanguageCode = languageMap[lang];
         } else if (/^[a-z]{2}$/.test(lang)) {
-          selectedLanguageCode = `${lang}-${lang.toUpperCase()}`;
-        } else if (/^[a-z]{2}-[a-z]{2}$/i.test(lang)) {
+          // For 2-letter codes without region, default to IN for Indian languages, US for others
+          if (['hi', 'ta', 'mr', 'kn', 'te', 'ml', 'bn'].includes(lang)) {
+            selectedLanguageCode = `${lang}-IN`;
+          } else if (lang === 'en') {
+            selectedLanguageCode = 'en-IN'; // Default to en-IN per requirements
+          } else {
+            selectedLanguageCode = `${lang}-${lang.toUpperCase()}`;
+          }
+        } else if (/^[a-z]{2}-[a-z]{2,3}$/i.test(lang)) {
+          // Handle BCP-47 codes like en-US, en-IN, en-GB
           const [l, r] = lang.split('-');
           selectedLanguageCode = `${l.toLowerCase()}-${r.toUpperCase()}`;
         }
       }
 
-      // Choose voice based on language:
-      // - Default: "Orus" for English
-      // - Non-English (short code not starting with 'en'): use "Aoede" which
-      //   works well for multilingual / Indian-language style speech.
+      // The native audio preview model does NOT support all BCP-47 codes.
+      // In particular, 'en-GB' currently returns 1007 "Unsupported language code".
+      // To keep the demo stable, we fall back to a supported English code while
+      // still using the original selection for prompt/context.
+      if (selectedLanguageCode === 'en-GB') {
+        logger.warn(
+          '[useGeminiLiveNative] languageCode en-GB not supported by native audio model; falling back to en-US for speechConfig'
+        );
+        selectedLanguageCode = 'en-US';
+      }
+
+      // Choose voice based on language code:
+      // - "Orus" for English variants (en-US, en-GB, en-IN) - Orus works well for all English accents
+      // - "Aoede" for non-English languages - works well for multilingual / Indian-language style speech
       let effectiveVoiceName = voiceName;
       try {
-        const langShort = (language || '').trim().toLowerCase();
-        if (langShort && !langShort.startsWith('en')) {
+        const langCode = selectedLanguageCode.toLowerCase();
+        // Use Aoede for non-English languages
+        if (!langCode.startsWith('en')) {
           effectiveVoiceName = 'Aoede';
         }
+        // For English variants, use Orus (default)
       } catch {
         // Fallback to provided/default voiceName on any parsing issues
       }
@@ -411,14 +487,32 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
           voiceConfig: { prebuiltVoiceConfig: { voiceName: effectiveVoiceName } },
         },
       };
-      // When using ephemeral tokens (passed via options.apiKey), we rely on the
-      // server-side system prompt + client-side instructions for language
-      // control and intentionally avoid setting speechConfig.languageCode,
-      // because many models (e.g. native audio preview) do not support all
-      // BCP-47 codes here and will close with 1007. For the demo flow using
-      // NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY directly, we still set it.
-      if (!apiKey && selectedLanguageCode) {
-        cfg.speechConfig.languageCode = selectedLanguageCode;
+      // IMPORTANT:
+      // The native audio preview model is very strict about supported
+      // language codes. We've seen 1007 close codes even for seemingly
+      // valid BCP-47 tags like "en-IN" and "en-GB". To keep the demo
+      // stable, we currently do NOT set speechConfig.languageCode at all
+      // and instead rely on the system prompt + context to steer language
+      // behaviour.
+      //
+      // If in future the model adds broader languageCode support, we can
+      // safely re-enable this with a vetted allow-list.
+      // if (!apiKey && selectedLanguageCode) {
+      //   cfg.speechConfig.languageCode = selectedLanguageCode;
+      // }
+
+      // Log the final config we are about to send to the model for easier debugging
+      try {
+        logger.debug('[useGeminiLiveNative] Final connect config', {
+          model,
+          selectedLanguageCode,
+          effectiveVoiceName,
+          language,
+          languageCode,
+          config: cfg,
+        });
+      } catch {
+        // ignore logging failures
       }
       // Improve turn detection to match live behavior
       cfg.inputAudioTranscription = {};
@@ -645,6 +739,14 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
     }
     try {
       const initialPrompt = buildInitialSystemPrompt(language);
+      try {
+        logger.debug('[useGeminiLiveNative] sendInitialPrompt', {
+          language,
+          promptPreview: initialPrompt,
+        });
+      } catch {
+        // ignore logging failures
+      }
       await sessionRef.current.sendClientContent({ turns: initialPrompt });
     } catch (e) {
       logger.error('sendInitialPrompt error', e);

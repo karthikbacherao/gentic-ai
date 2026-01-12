@@ -12,16 +12,18 @@ import { useSearchParams } from 'next/navigation';
 import { trackMicClick } from '@/lib/utils/analytics';
 
 const languages = [
-  { code: 'en', name: 'English', instruction: 'Speak in English' },
-  { code: 'hi', name: 'Hindi', instruction: 'Speak in Hindi' },
-  { code: 'mr', name: 'Marathi', instruction: 'Speak in Marathi' },
-  { code: 'ta', name: 'Tamil', instruction: 'Speak in Tamil' },
-  { code: 'te', name: 'Telugu', instruction: 'Speak in Telugu' },
-  { code: 'bn', name: 'Bengali', instruction: 'Speak in Bengali' },
-  { code: 'kn', name: 'Kannada', instruction: 'Speak in Kannada' },
-  { code: 'ml', name: 'Malayalam', instruction: 'Speak in Malayalam' },
-  { code: 'de', name: 'German', instruction: 'Speak in German' },
-  { code: 'th', name: 'Thai', instruction: 'Speak in Thai' },
+  { code: 'en-IN', name: 'English (India)', instruction: 'Speak in English (India)' },
+  { code: 'en-US', name: 'English (US)', instruction: 'Speak in English (US)' },
+  { code: 'en-GB', name: 'English (UK)', instruction: 'Speak in English (UK)' },
+  { code: 'hi-IN', name: 'Hindi', instruction: 'Speak in Hindi' },
+  { code: 'mr-IN', name: 'Marathi', instruction: 'Speak in Marathi' },
+  { code: 'ta-IN', name: 'Tamil', instruction: 'Speak in Tamil' },
+  { code: 'te-IN', name: 'Telugu', instruction: 'Speak in Telugu' },
+  { code: 'bn-IN', name: 'Bengali', instruction: 'Speak in Bengali' },
+  { code: 'kn-IN', name: 'Kannada', instruction: 'Speak in Kannada' },
+  { code: 'ml-IN', name: 'Malayalam', instruction: 'Speak in Malayalam' },
+  { code: 'de-DE', name: 'German', instruction: 'Speak in German' },
+  { code: 'th-TH', name: 'Thai', instruction: 'Speak in Thai' },
 ];
 
 export interface AskableVoiceDemoAgentProps {
@@ -30,6 +32,7 @@ export interface AskableVoiceDemoAgentProps {
   agentTitle?: string; // Custom title for the agent (e.g., "Urban-Tek Voice Demo")
   initialPrompt?: string; // Custom initial prompt to send
   themeId?: string;
+  defaultLanguage?: string; // Default language code in BCP-47 format (e.g., 'en-US', 'en-GB', 'en-IN', 'hi-IN')
 }
 
 export default function AskableVoiceDemoAgent({ 
@@ -38,6 +41,7 @@ export default function AskableVoiceDemoAgent({
   agentTitle,
   initialPrompt,
   themeId,
+  defaultLanguage,
 }: AskableVoiceDemoAgentProps = {}) {
   const searchParams = useSearchParams();
   
@@ -46,9 +50,35 @@ export default function AskableVoiceDemoAgent({
   const envEngine = process.env.NEXT_PUBLIC_ASKABLE_ENGINE as 'live' | 'native' | undefined;
   const ENGINE: 'live' | 'native' = engineParam || envEngine || 'native';
   
+  // Determine initial language: use defaultLanguage prop if provided, otherwise default to 'en-IN' (BCP-47)
+  // Normalize language codes to BCP-47 format
+  const initialLanguage = React.useMemo(() => {
+    if (defaultLanguage) {
+      // Check if the defaultLanguage exists in our languages list (exact match)
+      const languageExists = languages.some(lang => lang.code === defaultLanguage);
+      if (languageExists) {
+        return defaultLanguage;
+      }
+      // If not found, try to find a matching language with region code
+      // For example, if 'en' is provided, try to find 'en-IN', 'en-US', etc.
+      const baseLanguage = defaultLanguage.split('-')[0];
+      const matchingLanguage = languages.find(lang => lang.code.startsWith(`${baseLanguage}-`));
+      if (matchingLanguage) {
+        return matchingLanguage.code;
+      }
+      // If still not found, try exact base language match
+      const baseLanguageExists = languages.some(lang => lang.code === baseLanguage);
+      if (baseLanguageExists) {
+        return baseLanguage;
+      }
+    }
+    // Default to en-IN (BCP-47 format for Indian English)
+    return 'en-IN';
+  }, [defaultLanguage]);
+  
   const [answer, setAnswer] = React.useState<string | null>(null);
   const [hasGreeted, setHasGreeted] = React.useState<boolean>(false);
-  const [selectedLanguage, setSelectedLanguage] = React.useState<string>('en');
+  const [selectedLanguage, setSelectedLanguage] = React.useState<string>(initialLanguage);
   const [agentDisplayState, setAgentDisplayState] = React.useState<'Connecting...' | 'Listening' | 'Speaking' | 'Submitting email address...' | 'Done' | 'Click mic to start'>('Click mic to start');
 
   // Live (current) hook
@@ -91,6 +121,9 @@ export default function AskableVoiceDemoAgent({
 
   const resolvedThemeId = React.useMemo(() => themeId || 'dashboard', [themeId]);
 
+  // Track previous language to detect changes for native engine
+  const previousLanguageRef = React.useRef<string | null>(null);
+
   // Manage lifecycle per engine (configured locally)
   React.useEffect(() => {
     if (ENGINE === 'live') {
@@ -107,6 +140,40 @@ export default function AskableVoiceDemoAgent({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Reconnect native engine when language changes
+  React.useEffect(() => {
+    if (ENGINE !== 'native') return;
+
+    // Skip on initial mount: initialize ref without reconnecting
+    if (previousLanguageRef.current === null) {
+      previousLanguageRef.current = selectedLanguage;
+      return;
+    }
+
+    // Only reconnect when language actually changes
+    if (previousLanguageRef.current === selectedLanguage) return;
+
+    previousLanguageRef.current = selectedLanguage;
+
+    // Close existing session and reconnect with new language
+    (async () => {
+      try {
+        await nativeClose();
+      } catch (e) {
+        logger.error('[AskableVoiceDemo] Error closing native session on language change', e);
+      }
+      try {
+        await nativeConnect();
+        // Reset UI state for new language session
+        setAgentDisplayState('Click mic to start');
+        setAnswer(null);
+        setHasGreeted(false);
+      } catch (e) {
+        logger.error('[AskableVoiceDemo] Error reconnecting native session on language change', e);
+      }
+    })();
+  }, [ENGINE, selectedLanguage, nativeClose, nativeConnect]);
 
   React.useEffect(() => {
     if (responseText && responseText.length > 0) {

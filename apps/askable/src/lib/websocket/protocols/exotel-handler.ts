@@ -37,27 +37,50 @@ const logger = createLogger('exotel-protocol');
 // Must be at least 3200 bytes and multiple of 320 bytes
 const TEST_HELLO_MULAW_BASE64: string | null = null; // Set to your base64 string to use pre-recorded "Hello" (legacy μ-law format supported)
 
-// Exotel chunking requirements (for OUTPUT: 8kHz 16-bit PCM)
-// Minimum: 3.2k (3200 bytes) = 100ms of data at 8kHz 16-bit PCM (8000 samples/sec * 2 bytes/sample * 0.1 sec = 1600 samples = 3200 bytes)
+// Exotel chunking requirements
+// Minimum: 3.2k (3200 bytes) = 100ms of data at 8kHz 16-bit PCM
 // Maximum: 100k bytes
-// Chunk size must be a multiple of 320 bytes (20ms = 160 samples * 2 bytes/sample = 320 bytes)
-// TODO: Support 16kHz and 24kHz sample rates - update these constants based on detected sample rate
-const EXOTEL_MIN_CHUNK_SIZE_OUTPUT = 3200; // 3.2k bytes (100ms of data at 8kHz 16-bit PCM) - Exotel requirement
-const EXOTEL_MAX_CHUNK_SIZE_OUTPUT = 100000; // 100k bytes - Exotel requirement
-const EXOTEL_CHUNK_MULTIPLE = 320; // Chunks must be multiples of 320 bytes (20ms at 8kHz 16-bit PCM) - Exotel requirement
+// Chunk size must be a multiple of 320 bytes (20ms at 8kHz), 640 bytes (20ms at 16kHz), or 960 bytes (20ms at 24kHz)
 
-// Conversion ratio: 24kHz 16-bit PCM → 8kHz 16-bit PCM
-// 24kHz * 2 bytes = 48000 bytes/sec → 8kHz * 2 bytes = 16000 bytes/sec = 3:1 ratio
-const PCM24K_TO_PCM8K_RATIO = 3; // Input bytes / Output bytes (both are 16-bit PCM)
-
-// Buffer works with INPUT format (24kHz 16-bit PCM)
-// So we need to extract 3x the output size
-const EXOTEL_MIN_CHUNK_SIZE_INPUT = EXOTEL_MIN_CHUNK_SIZE_OUTPUT * PCM24K_TO_PCM8K_RATIO; // 9600 bytes
-const EXOTEL_MAX_CHUNK_SIZE_INPUT = EXOTEL_MAX_CHUNK_SIZE_OUTPUT * PCM24K_TO_PCM8K_RATIO; // 300000 bytes
-const EXOTEL_CHUNK_MULTIPLE_INPUT = EXOTEL_CHUNK_MULTIPLE * PCM24K_TO_PCM8K_RATIO; // 960 bytes
+// Conversion ratio: 24kHz 16-bit PCM → target sample rate
+// 24kHz * 2 bytes = 48000 bytes/sec
+const PCM24K_BYTES_PER_SEC = 48000; // 24kHz * 2 bytes/sample
 
 /**
- * Round down to nearest multiple of 320 bytes
+ * Calculate chunk size constants based on target sample rate
+ * @param sampleRate Target sample rate (8000, 16000, or 24000)
+ * @returns Object with chunk size constants
+ */
+function getChunkSizeConstants(sampleRate: number) {
+  // 20ms chunk multiple: samples per 20ms * 2 bytes per sample
+  // 8kHz: 160 samples * 2 = 320 bytes
+  // 16kHz: 320 samples * 2 = 640 bytes
+  // 24kHz: 480 samples * 2 = 960 bytes
+  const chunkMultiple = (sampleRate / 1000) * 20 * 2; // (sampleRate / 1000) samples/ms * 20ms * 2 bytes
+  
+  // Minimum: 100ms of data = 5 * 20ms chunks
+  const minChunkSize = chunkMultiple * 5; // 3200, 6400, or 9600 bytes
+  
+  // Maximum: 100k bytes (same for all sample rates)
+  const maxChunkSize = 100000;
+  
+  // Conversion ratio from 24kHz input to target sample rate
+  const inputToOutputRatio = 24000 / sampleRate; // 3.0, 1.5, or 1.0
+  
+  return {
+    chunkMultiple,
+    minChunkSize,
+    maxChunkSize,
+    inputToOutputRatio,
+    // Input buffer constants (for 24kHz input)
+    minChunkSizeInput: minChunkSize * inputToOutputRatio,
+    maxChunkSizeInput: maxChunkSize * inputToOutputRatio,
+    chunkMultipleInput: chunkMultiple * inputToOutputRatio,
+  };
+}
+
+/**
+ * Round down to nearest multiple
  */
 function roundDownToMultiple(size: number, multiple: number): number {
   return Math.floor(size / multiple) * multiple;
@@ -65,36 +88,38 @@ function roundDownToMultiple(size: number, multiple: number): number {
 
 /**
  * Generate a test 16-bit PCM audio chunk for quick testing
- * Creates a simple tone that meets Exotel requirements (8kHz, 16-bit PCM)
- * Minimum: 3200 bytes (100ms = 1600 samples * 2 bytes), must be multiple of 320 bytes
+ * Creates a simple tone that meets Exotel requirements
+ * Minimum: 100ms of data, must be multiple of 20ms chunk size
  * 
  * If TEST_HELLO_MULAW_BASE64 is set, uses that pre-recorded "Hello" sample (legacy support).
  * Otherwise, generates a test tone to verify the protocol is working.
  */
-function generateTestPcmChunk(): string {
+function generateTestPcmChunk(sampleRate: number = 8000): string {
   // If pre-recorded "Hello" is provided (legacy), use it
   if (TEST_HELLO_MULAW_BASE64) {
     const testChunkSize = Buffer.from(TEST_HELLO_MULAW_BASE64, 'base64').length;
+    const chunkConstants = getChunkSizeConstants(sampleRate);
     logger.debug('🧪 [Exotel] Using pre-recorded "Hello" test chunk (legacy μ-law format)', {
       chunkSize: testChunkSize,
-      meetsMinSize: testChunkSize >= EXOTEL_MIN_CHUNK_SIZE_OUTPUT,
-      isMultipleOf320: testChunkSize % EXOTEL_CHUNK_MULTIPLE === 0,
+      meetsMinSize: testChunkSize >= chunkConstants.minChunkSize,
+      isMultipleOfChunkSize: testChunkSize % chunkConstants.chunkMultiple === 0,
       warning: 'Legacy μ-law format - should be updated to 16-bit PCM',
     });
     return TEST_HELLO_MULAW_BASE64;
   }
   
   // Otherwise, generate a test tone in 16-bit PCM format
-  // Generate 400ms of audio (1600 samples = 100ms, so 6400 samples = 400ms)
-  // This ensures we have a valid chunk that's well above the minimum
+  // Generate 400ms of audio - ensures we have a valid chunk that's well above the minimum
   const durationMs = 400;
-  const sampleRate = 8000;
-  const sampleCount = Math.floor((durationMs / 1000) * sampleRate); // 3200 samples for 400ms
   const bytesPerSample = 2; // 16-bit PCM = 2 bytes per sample
-  const chunkSizeBytes = sampleCount * bytesPerSample; // 6400 bytes for 400ms
+  const sampleCount = Math.floor((durationMs / 1000) * sampleRate);
+  const chunkSizeBytes = sampleCount * bytesPerSample;
   
-  // Round to nearest multiple of 320 bytes
-  const validChunkSizeBytes = roundDownToMultiple(chunkSizeBytes, EXOTEL_CHUNK_MULTIPLE);
+  // Get chunk size constants for this sample rate
+  const chunkConstants = getChunkSizeConstants(sampleRate);
+  
+  // Round to nearest multiple of chunk size (320/640/960 bytes depending on sample rate)
+  const validChunkSizeBytes = roundDownToMultiple(chunkSizeBytes, chunkConstants.chunkMultiple);
   const validSampleCount = validChunkSizeBytes / bytesPerSample;
   
   // Generate a simple 440Hz tone (A note) in 16-bit PCM format
@@ -130,6 +155,7 @@ function sendContinuousTestAudioStream(
   clientWs: WebSocket,
   streamSid: string,
   startSequenceNumber: number,
+  sampleRate: number = 8000,
   onComplete?: (finalSequenceNumber: number) => void
 ): void {
   if (clientWs.readyState !== WebSocket.OPEN) {
@@ -137,10 +163,10 @@ function sendContinuousTestAudioStream(
     return;
   }
   
-  // Generate test audio chunk (400ms = 6400 bytes at 8kHz 16-bit PCM)
-  const testAudioChunk = generateTestPcmChunk();
+  // Generate test audio chunk (400ms)
+  const testAudioChunk = generateTestPcmChunk(sampleRate);
   const chunkSize = Buffer.from(testAudioChunk, 'base64').length;
-  const chunkDurationMs = (chunkSize / (8000 * 2)) * 1000; // Duration in milliseconds (8000 samples/sec * 2 bytes/sample)
+  const chunkDurationMs = (chunkSize / (sampleRate * 2)) * 1000; // Duration in milliseconds (samples/sec * 2 bytes/sample)
   
   // Send 5 seconds of audio (5000ms / chunkDurationMs chunks)
   const totalDurationMs = 5000;
@@ -153,9 +179,9 @@ function sendContinuousTestAudioStream(
     chunkSize,
     chunkDurationMs: Math.floor(chunkDurationMs),
     totalDurationMs,
-    format: '8kHz 16-bit PCM (raw/slin)',
-    meetsMinSize: chunkSize >= EXOTEL_MIN_CHUNK_SIZE_OUTPUT,
-    isMultipleOf320: chunkSize % EXOTEL_CHUNK_MULTIPLE === 0,
+    format: `${sampleRate}Hz 16-bit PCM (raw/slin)`,
+    meetsMinSize: chunkSize >= getChunkSizeConstants(sampleRate).minChunkSize,
+    isMultipleOfChunkSize: chunkSize % getChunkSizeConstants(sampleRate).chunkMultiple === 0,
     expectedAudio: `You should hear ${chunkCount} beeps (440Hz tone, 400ms each) spaced 400ms apart, totaling ${totalDurationMs}ms`,
     note: 'Each beep = 1 chunk successfully received by Exotel. If you hear beeps, the protocol is working!',
   });
@@ -304,12 +330,15 @@ class ExotelAudioBuffer {
   private readonly minChunkSize: number;
   private readonly maxChunkSize: number;
   private readonly chunkMultiple: number;
+  private readonly sampleRate: number;
 
-  constructor() {
+  constructor(sampleRate: number = 8000) {
+    this.sampleRate = sampleRate;
     // Buffer works with INPUT format (24kHz 16-bit PCM)
-    this.minChunkSize = EXOTEL_MIN_CHUNK_SIZE_INPUT;
-    this.maxChunkSize = EXOTEL_MAX_CHUNK_SIZE_INPUT;
-    this.chunkMultiple = EXOTEL_CHUNK_MULTIPLE_INPUT;
+    const chunkConstants = getChunkSizeConstants(sampleRate);
+    this.minChunkSize = chunkConstants.minChunkSizeInput;
+    this.maxChunkSize = chunkConstants.maxChunkSizeInput;
+    this.chunkMultiple = chunkConstants.chunkMultipleInput;
   }
 
   /**
@@ -328,13 +357,13 @@ class ExotelAudioBuffer {
       // While we have enough data for at least one chunk
       while (this.buffer.length >= this.minChunkSize) {
         // For real-time streaming, prefer smaller chunks (closer to minimum) for lower latency
-        // Aim for chunks around 3200-4800 bytes OUTPUT (100-150ms at 8kHz 16-bit PCM) for lower latency
-        // Input: 9600-14400 bytes (3x ratio)
-        // Use smaller chunks to reduce latency and send audio more frequently
-        const preferredMaxChunkSize = 4800 * PCM24K_TO_PCM8K_RATIO; // 14400 bytes input = 4800 bytes output (150ms at 8kHz)
+        // Aim for chunks around 100-150ms of audio for lower latency
+        const chunkConstants = getChunkSizeConstants(this.sampleRate);
+        const preferredMaxChunkSize = chunkConstants.minChunkSize * 1.5; // 150ms
+        const preferredMaxChunkSizeInput = preferredMaxChunkSize * chunkConstants.inputToOutputRatio;
       
       // Determine chunk size: use preferred max if we have enough, otherwise use what we have
-      let chunkSize = Math.min(this.buffer.length, preferredMaxChunkSize);
+      let chunkSize = Math.min(this.buffer.length, preferredMaxChunkSizeInput);
       chunkSize = roundDownToMultiple(chunkSize, this.chunkMultiple);
       
       // Ensure we have at least minChunkSize (rounded down)
@@ -542,14 +571,14 @@ function decodeMuLaw(uByte: number): number {
 }
 
   /**
-   * Convert 24kHz 16-bit Linear PCM to 8kHz 16-bit PCM (raw/slin) for Exotel
+   * Convert 24kHz 16-bit Linear PCM to target sample rate (8/16/24 kHz) 16-bit PCM (raw/slin) for Exotel
    * CRITICAL: Proper transformation layer with anti-aliasing resampling
-   * Exotel requires: 8kHz, 16-bit PCM (raw/slin, little-endian)
+   * Exotel requires: 8/16/24 kHz, 16-bit PCM (raw/slin, little-endian)
    * 
    * Steps:
    * 1. Convert Base64 to Buffer
    * 2. Convert Buffer to Int16Array (Gemini is 16-bit Little Endian)
-   * 3. Resample from 24000Hz to 8000Hz using wave-resampler (handles anti-aliasing)
+   * 3. Resample from 24000Hz to target rate using wave-resampler (handles anti-aliasing)
    * 4. Keep as 16-bit PCM (no encoding needed - Exotel expects raw PCM)
    * 5. Base64 encode for Exotel
    * 
@@ -557,16 +586,8 @@ function decodeMuLaw(uByte: number): number {
    * - Endianness: Int16Array automatically handles Little Endian from Buffer
    * - Anti-aliasing: wave-resampler applies proper low-pass filter to prevent aliasing distortion
    * - Format: Output is 16-bit PCM (not μ-law) to match Exotel requirements
-   * 
-   * TODO: Support 16kHz and 24kHz output sample rates for Exotel
-   * - Detect Exotel's supported sample rate from media_format.sample_rate in start message
-   * - Add resampleAudio24kTo16k() and resampleAudio24kTo24k() functions
-   * - Update this function to accept target sample rate parameter (default 8000)
-   * - Update chunk size calculations (EXOTEL_CHUNK_MULTIPLE, etc.) based on target sample rate
-   * - For 16kHz: chunk multiple = 640 bytes (20ms = 320 samples * 2 bytes)
-   * - For 24kHz: chunk multiple = 960 bytes (20ms = 480 samples * 2 bytes)
    */
-function resampleAudio24kTo8k(base64Audio: string): string {
+function resampleAudio24kToTarget(base64Audio: string, targetSampleRate: number): string {
   try {
     // 1. Convert Base64 string from Gemini to Buffer
     const pcmBuffer = Buffer.from(base64Audio, 'base64');
@@ -579,7 +600,7 @@ function resampleAudio24kTo8k(base64Audio: string): string {
       });
       // Truncate to even length
       const truncatedBuffer = pcmBuffer.subarray(0, pcmBuffer.length - 1);
-      return resampleAudio24kTo8k(truncatedBuffer.toString('base64'));
+      return resampleAudio24kToTarget(truncatedBuffer.toString('base64'), targetSampleRate);
     }
     
     // 2. Convert Buffer to Int16Array (Gemini is 16-bit Little Endian)
@@ -594,13 +615,13 @@ function resampleAudio24kTo8k(base64Audio: string): string {
     const inputSampleCount = samples.length;
     const inputDurationMs = (inputSampleCount / 24000) * 1000; // Duration at 24kHz
     
-    // 3. Resample from 24000Hz to 8000Hz using wave-resampler
+    // 3. Resample from 24000Hz to target sample rate using wave-resampler
     // CRITICAL: This library handles the anti-aliasing filter automatically
-    // Without proper filtering, frequencies above 4kHz "fold back" causing garbled/robotic sound
-    const resampledSamples = resample(samples, 24000, 8000) as Int16Array;
+    // Without proper filtering, frequencies above Nyquist "fold back" causing garbled/robotic sound
+    const resampledSamples = resample(samples, 24000, targetSampleRate) as Int16Array;
     
     const outputSampleCount = resampledSamples.length;
-    const outputDurationMs = (outputSampleCount / 8000) * 1000; // Duration at 8kHz
+    const outputDurationMs = (outputSampleCount / targetSampleRate) * 1000; // Duration at target rate
     
     // 4. Keep as 16-bit PCM (Exotel expects raw/slin format, not μ-law)
     // CRITICAL: Convert Int16Array to Buffer with explicit Little Endian byte order
@@ -631,9 +652,34 @@ function resampleAudio24kTo8k(base64Audio: string): string {
     // Log conversion details (only for first few chunks to avoid spam)
     if (audioConversionLogCount < 5) {
       audioConversionLogCount++;
+      logger.info('🔍 [Sample Rate Debug] Audio resampling conversion', {
+        inputFormat: '24kHz 16-bit Linear PCM (Little Endian)',
+        outputFormat: `${targetSampleRate}Hz 16-bit PCM (raw/slin, Little Endian)`,
+        inputSize,
+        outputSize,
+        inputSamples: inputSampleCount,
+        outputSamples: outputSampleCount,
+        resamplingRatio: `${resamplingRatio}:1`,
+        inputDurationMs: Math.floor(inputDurationMs),
+        outputDurationMs: Math.floor(outputDurationMs),
+        sizeRatio: `${compressionRatio}x`,
+        conversionCount: audioConversionLogCount,
+        durationMatch: Math.abs(inputDurationMs - outputDurationMs) < 5 ? '✅' : '❌',
+        durationMatchMs: Math.abs(inputDurationMs - outputDurationMs),
+        targetSampleRate,
+        libraries: {
+          resampling: 'wave-resampler (with anti-aliasing filter)',
+          encoding: 'None (raw 16-bit PCM as required by Exotel)',
+        },
+        fixes: {
+          endianness: '✅ Correctly handled via Int16Array (Little Endian)',
+          antiAliasing: '✅ Applied via wave-resampler low-pass filter',
+          format: '✅ Output is 16-bit PCM (matches Exotel raw/slin requirement)',
+        },
+      });
       logger.debug('🎵 [Exotel] Audio format conversion (proper resampling with anti-aliasing)', {
         inputFormat: '24kHz 16-bit Linear PCM (Little Endian)',
-        outputFormat: '8kHz 16-bit PCM (raw/slin, Little Endian)',
+        outputFormat: `${targetSampleRate}Hz 16-bit PCM (raw/slin, Little Endian)`,
         inputSize,
         outputSize,
         inputSamples: inputSampleCount,
@@ -653,16 +699,6 @@ function resampleAudio24kTo8k(base64Audio: string): string {
           antiAliasing: '✅ Applied via wave-resampler low-pass filter',
           format: '✅ Output is 16-bit PCM (matches Exotel raw/slin requirement)',
         },
-      });
-      logger.info('🎵 [Exotel] Audio format conversion (proper resampling with anti-aliasing)', {
-        inputFormat: '24kHz 16-bit Linear PCM',
-        outputFormat: '8kHz 16-bit PCM (raw/slin)',
-        inputSize,
-        outputSize,
-        resamplingRatio: `${resamplingRatio}:1`,
-        sizeRatio: `${compressionRatio}x`,
-        durationMatch: Math.abs(inputDurationMs - outputDurationMs) < 5,
-        libraries: ['wave-resampler'],
       });
     }
     
@@ -780,16 +816,50 @@ async function createSessionFromExotelParams(
 export async function handleExotelConnection(
   clientWs: WebSocket,
   session: SessionInfo | null,
-  onSessionCreated?: (session: SessionInfo) => void
+  onSessionCreated?: (session: SessionInfo) => void,
+  sampleRate: number = 8000
 ): Promise<void> {
+  // CRITICAL FIX: Get sample rate from session first (since Exotel strips query params)
+  // Fall back to provided parameter, then default to 8000
+  const sessionSampleRate = session?.sampleRate;
+  const effectiveSampleRate = sessionSampleRate || sampleRate;
+  
+  // Validate and normalize sample rate
+  const validSampleRates = [8000, 16000, 24000];
+  const finalSampleRate = validSampleRates.includes(effectiveSampleRate) ? effectiveSampleRate : 8000;
+  
+  logger.info('🔍 [Sample Rate Debug] Exotel handler initialized with sample rate', {
+    sessionSampleRate: sessionSampleRate || 'not in session',
+    providedSampleRate: sampleRate,
+    effectiveSampleRate,
+    finalSampleRate,
+    isValid: validSampleRates.includes(effectiveSampleRate),
+    source: sessionSampleRate ? 'session (stored)' : (sampleRate === 8000 && !validSampleRates.includes(sampleRate) ? 'default' : 'query-param'),
+    note: sessionSampleRate 
+      ? '✅ Using sample rate from session (Exotel stripped query params)' 
+      : '⚠️ Sample rate not in session, using query param or default',
+  });
+  
+  if (effectiveSampleRate !== finalSampleRate) {
+    logger.warn('⚠️ [Exotel] Invalid sample rate, using default', {
+      sessionSampleRate,
+      provided: sampleRate,
+      effective: effectiveSampleRate,
+      using: finalSampleRate,
+    });
+  }
+  
   logger.info('🔌 [Exotel] Connection handler initialized', {
     hasSession: !!session,
     sessionId: session?.sessionId,
     clientWsReadyState: clientWs.readyState,
+    sampleRate: finalSampleRate,
+    sampleRateSource: 'handler-param',
   });
   logger.info('🔌 [Exotel] Connection handler initialized', {
     hasSession: !!session,
     sessionId: session?.sessionId,
+    sampleRate: finalSampleRate,
   });
 
   let currentSession = session;
@@ -853,9 +923,9 @@ export async function handleExotelConnection(
   }, 5000); // 5 second timeout
 
   /**
-   * Audio Pacer: Releases audio at real-time rate (16000 bytes/sec)
-   * CRITICAL: Exotel requires minimum 3200 bytes (100ms) per chunk to avoid network jitter
-   * Chunks must be multiples of 320 bytes
+   * Audio Pacer: Releases audio at real-time rate
+   * CRITICAL: Exotel requires minimum 100ms of data per chunk to avoid network jitter
+   * Chunks must be multiples of 20ms (320/640/960 bytes depending on sample rate)
    * This prevents "buffer flood" that causes Exotel to disconnect
    */
   const startPacing = () => {
@@ -864,26 +934,26 @@ export async function handleExotelConnection(
     }
     
     isPacing = true;
-    // Exotel requirements:
-    // - Minimum: 3200 bytes (100ms = 8000 samples/sec * 2 bytes/sample * 0.1 sec)
-    // - Must be multiple of 320 bytes (20ms = 160 samples * 2 bytes)
-    // - Maximum: 100k bytes
-    // We'll send chunks of 3200 bytes (100ms) for optimal balance
-    const MIN_CHUNK_SIZE = EXOTEL_MIN_CHUNK_SIZE_OUTPUT; // 3200 bytes (100ms)
-    const CHUNK_MULTIPLE = EXOTEL_CHUNK_MULTIPLE; // 320 bytes (20ms)
+    // Get chunk size constants for this sample rate
+    const chunkConstants = getChunkSizeConstants(finalSampleRate);
+    const MIN_CHUNK_SIZE = chunkConstants.minChunkSize; // 3200/6400/9600 bytes (100ms)
+    const CHUNK_MULTIPLE = chunkConstants.chunkMultiple; // 320/640/960 bytes (20ms)
     const releaseInterval = 100; // ms - send every 100ms (matches chunk duration)
+    const bytesPerSecond = finalSampleRate * 2; // samples/sec * 2 bytes/sample
     
     logger.info('🎚️ [Exotel] Starting audio pacer', {
       releaseInterval,
       minChunkSize: MIN_CHUNK_SIZE,
       chunkMultiple: CHUNK_MULTIPLE,
-      rate: '16000 bytes/sec (real-time for 8kHz 16-bit PCM)',
-      note: 'Sending 3200+ byte chunks (100ms) every 100ms - meets Exotel minimum requirement to avoid jitter',
+      sampleRate: finalSampleRate,
+      rate: `${bytesPerSecond} bytes/sec (real-time for ${finalSampleRate}Hz 16-bit PCM)`,
+      note: `Sending ${MIN_CHUNK_SIZE}+ byte chunks (100ms) every 100ms - meets Exotel minimum requirement to avoid jitter`,
     });
     logger.info('🎚️ [Exotel] Starting audio pacer', {
       releaseInterval,
       minChunkSize: MIN_CHUNK_SIZE,
       chunkMultiple: CHUNK_MULTIPLE,
+      sampleRate: finalSampleRate,
     });
     
     pacerInterval = setInterval(() => {
@@ -900,28 +970,13 @@ export async function handleExotelConnection(
         return; // Wait for Exotel to be ready
       }
       
-      // CRITICAL: Exotel requires minimum 3200 bytes to avoid network jitter
+      // CRITICAL: Exotel requires minimum chunk size to avoid network jitter
       // Only send if we have at least the minimum chunk size
       if (audioQueue.length >= MIN_CHUNK_SIZE) {
-        // Calculate the largest multiple of 320 bytes we can send
-        // Prefer sending exactly 3200 bytes (100ms) for consistency, but can send more if available
-        // Cap at reasonable size (e.g., 6400 bytes = 200ms) to maintain low latency
-        const maxPreferredSize = 6400; // 200ms - good balance between latency and efficiency
-        const availableSize = Math.min(audioQueue.length, maxPreferredSize);
-        const bytesToRelease = Math.floor(availableSize / CHUNK_MULTIPLE) * CHUNK_MULTIPLE;
-        
-        // Ensure we're sending at least the minimum
-        if (bytesToRelease < MIN_CHUNK_SIZE) {
-          // Not enough data yet, wait for more
-          if (mediaChunkCounter < 3 || mediaChunkCounter % 50 === 0) {
-            logger.debug('⏳ [Exotel] Waiting for minimum chunk size', {
-              queueLength: audioQueue.length,
-              minRequired: MIN_CHUNK_SIZE,
-              progress: `${Math.round((audioQueue.length / MIN_CHUNK_SIZE) * 100)}%`,
-            });
-          }
-          return;
-        }
+        // CRITICAL FIX: Send exactly MIN_CHUNK_SIZE (100ms) to match the 100ms interval
+        // Sending more than 100ms every 100ms causes fast playback (e.g., 150ms every 100ms = 1.5x speed)
+        // Always send exactly the minimum chunk size to ensure real-time playback
+        const bytesToRelease = MIN_CHUNK_SIZE; // Exactly 100ms of audio
         
         const chunk = audioQueue.subarray(0, bytesToRelease);
         audioQueue = audioQueue.subarray(bytesToRelease);
@@ -957,10 +1012,40 @@ export async function handleExotelConnection(
             const messageJson = JSON.stringify(mediaMessage);
             const payloadSize = chunkBase64.length;
             const payloadPreview = chunkBase64.substring(0, 50) + '...';
-            const durationMs = Math.floor((bytesToRelease / (8000 * 2)) * 1000); // 8000 samples/sec * 2 bytes/sample
+            const durationMs = Math.floor((bytesToRelease / (finalSampleRate * 2)) * 1000); // samples/sec * 2 bytes/sample
+            const playbackSpeed = durationMs / releaseInterval;
             
             // Log detailed message structure for first 5 chunks, then summary every 50th
             if (mediaChunkCounter <= 5) {
+              logger.info('🔍 [Sample Rate Debug] SENDING AUDIO CHUNK - Detailed Analysis', {
+                chunk: mediaChunkCounter,
+                sampleRateInfo: {
+                  usingSampleRate: finalSampleRate,
+                  chunkSizeBytes: bytesToRelease,
+                  chunkSizeSamples: bytesToRelease / 2,
+                  expectedDurationMs: durationMs,
+                  pacerIntervalMs: releaseInterval,
+                  playbackSpeed: playbackSpeed.toFixed(3) + 'x',
+                  speedStatus: playbackSpeed === 1.0 ? '✅ REAL-TIME' : playbackSpeed > 1.0 ? '⚠️ TOO FAST' : '⚠️ TOO SLOW',
+                },
+                audioDetails: {
+                  chunkSize: bytesToRelease,
+                  payloadBase64Length: payloadSize,
+                  format: `${finalSampleRate}Hz 16-bit PCM (raw/slin)`,
+                  durationMs,
+                  meetsMinimum: bytesToRelease >= MIN_CHUNK_SIZE ? '✅' : '❌',
+                  isMultipleOfChunkSize: (bytesToRelease % CHUNK_MULTIPLE === 0) ? '✅' : '❌',
+                },
+                queueStatus: {
+                  queueLength: audioQueue.length,
+                  queueDurationMs: Math.floor((audioQueue.length / (finalSampleRate * 2)) * 1000), // samples/sec * 2 bytes/sample
+                },
+                sequenceNumber: sequenceNumber - 1,
+                totalAudioBytesSent,
+                rate: `${bytesToRelease} bytes every ${releaseInterval}ms (${durationMs}ms of audio)`,
+                playbackSpeed: playbackSpeed === 1.0 ? '✅ 1.0x (real-time)' : `⚠️ ${playbackSpeed.toFixed(2)}x speed`,
+                fullMessageLength: messageJson.length,
+              });
               logger.debug('📤 [Exotel] SENDING AUDIO CHUNK TO EXOTEL', {
                 chunk: mediaChunkCounter,
                 messageStructure: {
@@ -975,18 +1060,19 @@ export async function handleExotelConnection(
                 audioDetails: {
                   chunkSize: bytesToRelease,
                   payloadBase64Length: payloadSize,
-                  format: '8kHz 16-bit PCM (raw/slin)',
+                  format: `${finalSampleRate}Hz 16-bit PCM (raw/slin)`,
                   durationMs,
                   meetsMinimum: bytesToRelease >= MIN_CHUNK_SIZE ? '✅' : '❌',
-                  isMultipleOf320: (bytesToRelease % CHUNK_MULTIPLE === 0) ? '✅' : '❌',
+                  isMultipleOfChunkSize: (bytesToRelease % CHUNK_MULTIPLE === 0) ? '✅' : '❌',
                 },
                 queueStatus: {
                   queueLength: audioQueue.length,
-                  queueDurationMs: Math.floor((audioQueue.length / (8000 * 2)) * 1000), // 8000 samples/sec * 2 bytes/sample
+                  queueDurationMs: Math.floor((audioQueue.length / (finalSampleRate * 2)) * 1000), // samples/sec * 2 bytes/sample
                 },
                 sequenceNumber: sequenceNumber - 1,
                 totalAudioBytesSent,
-                rate: `${bytesToRelease} bytes every ${releaseInterval}ms (${durationMs}ms of audio, real-time)`,
+                rate: `${bytesToRelease} bytes every ${releaseInterval}ms (${durationMs}ms of audio)`,
+                playbackSpeed: playbackSpeed === 1.0 ? '✅ 1.0x (real-time)' : `⚠️ ${playbackSpeed.toFixed(2)}x speed`,
                 fullMessageLength: messageJson.length,
               });
             } else if (mediaChunkCounter <= 20 || mediaChunkCounter % 50 === 0) {
@@ -996,10 +1082,11 @@ export async function handleExotelConnection(
                 durationMs,
                 sequenceNumber: sequenceNumber - 1,
                 queueLength: audioQueue.length,
-                queueDurationMs: Math.floor((audioQueue.length / (8000 * 2)) * 1000), // 8000 samples/sec * 2 bytes/sample
-                rate: `${bytesToRelease} bytes every ${releaseInterval}ms (${durationMs}ms of audio, real-time)`,
+                queueDurationMs: Math.floor((audioQueue.length / (finalSampleRate * 2)) * 1000), // samples/sec * 2 bytes/sample
+                rate: `${bytesToRelease} bytes every ${releaseInterval}ms (${durationMs}ms of audio)`,
+                playbackSpeed: durationMs === releaseInterval ? '✅ 1.0x (real-time)' : `⚠️ ${(durationMs/releaseInterval).toFixed(2)}x speed`,
                 totalAudioBytesSent,
-                format: '8kHz 16-bit PCM (raw/slin)',
+                format: `${finalSampleRate}Hz 16-bit PCM (raw/slin)`,
                 meetsMinimum: bytesToRelease >= MIN_CHUNK_SIZE ? '✅' : '❌',
               });
             }
@@ -1053,9 +1140,9 @@ export async function handleExotelConnection(
       geminiConnection.close();
     }
     
-    // Initialize audio buffer for chunking
+    // Initialize audio buffer for chunking with sample rate
     if (!audioBuffer) {
-      audioBuffer = new ExotelAudioBuffer();
+      audioBuffer = new ExotelAudioBuffer(finalSampleRate);
     }
     
     geminiConnection = createGeminiConnection(sessionInfo, {
@@ -1157,7 +1244,8 @@ export async function handleExotelConnection(
           if (mediaChunkCounter < 5 || mediaChunkCounter % 10 === 0) {
             const bufferInfo = (audioBuffer as any).buffer;
             const bufferLength = bufferInfo ? bufferInfo.length : 0;
-            const minRequired = EXOTEL_MIN_CHUNK_SIZE_INPUT;
+            const chunkConstants = getChunkSizeConstants(finalSampleRate);
+            const minRequired = chunkConstants.minChunkSizeInput;
             const progress = bufferLength >= minRequired ? '✅ Ready' : `${bufferLength}/${minRequired} bytes (${Math.round((bufferLength / minRequired) * 100)}%)`;
             logger.debug('📦 [Exotel] Audio added to buffer (waiting for more data)', {
               audioDataLength: pcmAudio.length,
@@ -1170,10 +1258,10 @@ export async function handleExotelConnection(
         }
         
         for (const chunk of chunks) {
-        // Convert from 24kHz 16-bit PCM (from buffer) to 8kHz 16-bit PCM (Exotel requirement)
-        // This is the critical step - Exotel requires 8kHz 16-bit PCM (raw/slin), not 24kHz PCM
+        // Convert from 24kHz 16-bit PCM (from buffer) to target sample rate 16-bit PCM (Exotel requirement)
+        // This is the critical step - Exotel requires 8/16/24 kHz 16-bit PCM (raw/slin), not 24kHz PCM
         const inputChunkSize = Buffer.from(chunk, 'base64').length;
-        const convertedChunk = resampleAudio24kTo8k(chunk); // Convert 24kHz PCM → 8kHz PCM
+        const convertedChunk = resampleAudio24kToTarget(chunk, finalSampleRate); // Convert 24kHz PCM → target rate PCM
         
         // Validate base64 payload is valid
         let chunkBuffer: Buffer;
@@ -1187,7 +1275,10 @@ export async function handleExotelConnection(
           continue;
         }
         
-        const chunkSize = chunkBuffer.length; // This is now the OUTPUT size (8kHz 16-bit PCM)
+        const chunkSize = chunkBuffer.length; // This is now the OUTPUT size (target sample rate 16-bit PCM)
+        
+        // Get chunk size constants for this sample rate
+        const chunkConstants = getChunkSizeConstants(finalSampleRate);
         
         // Log conversion for first few chunks
         if (mediaChunkCounter < 3) {
@@ -1196,7 +1287,7 @@ export async function handleExotelConnection(
             inputSize: inputChunkSize,
             inputFormat: '24kHz 16-bit PCM',
             outputSize: chunkSize,
-            outputFormat: '8kHz 16-bit PCM (raw/slin)',
+            outputFormat: `${finalSampleRate}Hz 16-bit PCM (raw/slin)`,
             sizeRatio: (inputChunkSize / chunkSize).toFixed(2) + 'x',
           });
         }
@@ -1209,40 +1300,40 @@ export async function handleExotelConnection(
           continue;
         }
         
-        // Verify converted chunk meets Exotel requirements (for OUTPUT: 8kHz 16-bit PCM):
-        // Since we're using a pacer that sends 320-byte chunks, we only need to check:
-        // 1. Must be multiple of 320 bytes - prevents 20ms waits and audio gaps
+        // Verify converted chunk meets Exotel requirements:
+        // 1. Must be multiple of chunk size (320/640/960 bytes) - prevents 20ms waits and audio gaps
         // 2. Maximum: 100k bytes - prevents timeouts
-        // Note: Minimum size check removed - pacer handles chunking into 320-byte pieces
-        // 320 bytes = 160 samples * 2 bytes/sample = 20ms at 8kHz
-        if (chunkSize < 320) {
-          logger.warn('⚠️ [Exotel] Converted chunk too small (less than 320 bytes)', {
+        const chunkMultiple = chunkConstants.chunkMultiple;
+        if (chunkSize < chunkMultiple) {
+          logger.warn('⚠️ [Exotel] Converted chunk too small (less than 20ms)', {
             chunkSize,
-            note: 'Chunks must be at least 320 bytes (20ms at 8kHz 16-bit PCM = 160 samples)',
+            chunkMultiple,
+            sampleRate: finalSampleRate,
+            note: `Chunks must be at least ${chunkMultiple} bytes (20ms at ${finalSampleRate}Hz 16-bit PCM)`,
           });
           continue;
         }
         
-        if (chunkSize > EXOTEL_MAX_CHUNK_SIZE_OUTPUT) {
+        if (chunkSize > chunkConstants.maxChunkSize) {
           logger.error('❌ [Exotel] Converted chunk too large (may cause timeouts)', {
             chunkSize,
-            maxAllowed: EXOTEL_MAX_CHUNK_SIZE_OUTPUT,
-            excess: chunkSize - EXOTEL_MAX_CHUNK_SIZE_OUTPUT,
+            maxAllowed: chunkConstants.maxChunkSize,
+            excess: chunkSize - chunkConstants.maxChunkSize,
           });
           continue;
         }
         
         // CRITICAL: Buffer alignment strategy
-        // Exotel requires chunks to be multiples of 320 bytes (20ms at 8kHz 16-bit PCM = 160 samples * 2 bytes)
+        // Exotel requires chunks to be multiples of 20ms (320/640/960 bytes depending on sample rate)
         // We accumulate converted audio in exotelBuffer and only transfer
-        // aligned chunks (multiples of 320 bytes) to the pacer queue
+        // aligned chunks (multiples of chunk size) to the pacer queue
         
         // Add converted audio to alignment buffer
         exotelBuffer = Buffer.concat([exotelBuffer, chunkBuffer]);
         
-        // Exotel requirements: minimum 3200 bytes (100ms = 1600 samples * 2 bytes) and must be multiple of 320 bytes
-        const CHUNK_MULTIPLE = EXOTEL_CHUNK_MULTIPLE; // 320 bytes (20ms = 160 samples * 2 bytes)
-        const MIN_SEND_SIZE = EXOTEL_MIN_CHUNK_SIZE_OUTPUT; // 3200 bytes (3.2k = 100ms = 1600 samples * 2 bytes)
+        // Exotel requirements: minimum 100ms of data and must be multiple of 20ms chunk size
+        const CHUNK_MULTIPLE = chunkConstants.chunkMultiple; // 320/640/960 bytes (20ms)
+        const MIN_SEND_SIZE = chunkConstants.minChunkSize; // 3200/6400/9600 bytes (100ms)
         
         // Only transfer to pacer queue if we have at least 3.2k bytes
         if (exotelBuffer.length >= MIN_SEND_SIZE) {
@@ -1263,7 +1354,7 @@ export async function handleExotelConnection(
               alignedChunks: sendableLength / CHUNK_MULTIPLE,
               remainingInBuffer: exotelBuffer.length,
               pacerQueueLength: audioQueue.length,
-              note: `Sent ${sendableLength} bytes (${sendableLength / CHUNK_MULTIPLE} × 320-byte chunks), kept ${exotelBuffer.length} bytes in buffer`,
+              note: `Sent ${sendableLength} bytes (${sendableLength / CHUNK_MULTIPLE} × ${CHUNK_MULTIPLE}-byte chunks), kept ${exotelBuffer.length} bytes in buffer`,
             });
           }
           
@@ -1272,7 +1363,7 @@ export async function handleExotelConnection(
             logger.info('🚀 [Exotel] Starting pacer - first aligned audio chunk ready', {
               alignedChunkSize: dataToSend.length,
               queueLength: audioQueue.length,
-              queueDurationMs: Math.floor((audioQueue.length / 8000) * 1000),
+              queueDurationMs: Math.floor((audioQueue.length / (finalSampleRate * 2)) * 1000),
             });
             startPacing();
           }
@@ -1285,7 +1376,7 @@ export async function handleExotelConnection(
               bufferLength: exotelBuffer.length,
               minRequired: MIN_SEND_SIZE,
               progress: `${exotelBuffer.length}/${MIN_SEND_SIZE} bytes (${Math.round((exotelBuffer.length / MIN_SEND_SIZE) * 100)}%)`,
-              note: 'Accumulating until we have 3200+ bytes (100ms) aligned to 320-byte boundaries (20ms chunks)',
+              note: `Accumulating until we have ${MIN_SEND_SIZE}+ bytes (100ms) aligned to ${CHUNK_MULTIPLE}-byte boundaries (20ms chunks)`,
             });
           }
         }
@@ -1531,16 +1622,49 @@ export async function handleExotelConnection(
               wasInProgress,
               firstMediaMessageTime: firstMediaMessageTime ? Date.now() - firstMediaMessageTime : null,
             });
-            // TODO: Support 16kHz and 24kHz sample rates for Exotel
-            // Extract sample rate from startMsg.start?.media_format?.sample_rate
-            // Store it in a variable and use it for resampling instead of hardcoded 8kHz
-            // Example: const exotelSampleRate = parseInt(startMsg.start?.media_format?.sample_rate || '8000', 10);
+            
+            // Extract sample rate from Exotel's start message if available
+            // This is the sample rate that Exotel expects to receive
+            const exotelExpectedSampleRate = startMsg.start?.media_format?.sample_rate 
+              ? parseInt(startMsg.start.media_format.sample_rate, 10)
+              : null;
+            
+            logger.info('🔍 [Sample Rate Debug] Exotel start message analysis', {
+              mediaFormat: startMsg.start?.media_format,
+              exotelExpectedSampleRate: exotelExpectedSampleRate || 'not provided',
+              exotelEncoding: startMsg.start?.media_format?.encoding,
+              currentUsingRate: finalSampleRate,
+              rateMatch: exotelExpectedSampleRate === finalSampleRate ? '✅ MATCH' : '❌ MISMATCH',
+            });
+            
+            // Log sample rate information for debugging
+            if (exotelExpectedSampleRate && [8000, 16000, 24000].includes(exotelExpectedSampleRate)) {
+              if (exotelExpectedSampleRate !== finalSampleRate) {
+                logger.warn('⚠️ [Exotel] Sample rate mismatch detected - THIS MAY CAUSE FAST PLAYBACK', {
+                  queryParamRate: finalSampleRate,
+                  exotelExpectedRate: exotelExpectedSampleRate,
+                  impact: `Sending ${finalSampleRate}Hz audio but Exotel expects ${exotelExpectedSampleRate}Hz = ${(finalSampleRate / exotelExpectedSampleRate).toFixed(2)}x speed`,
+                  note: 'Consider using Exotel expected rate for correct playback speed',
+                });
+              } else {
+                logger.info('✅ [Exotel] Sample rate matches Exotel expected rate', {
+                  sampleRate: finalSampleRate,
+                });
+              }
+            } else if (!exotelExpectedSampleRate) {
+              logger.warn('⚠️ [Sample Rate Debug] Exotel did not provide expected sample rate in start message', {
+                mediaFormat: startMsg.start?.media_format,
+                usingDefault: finalSampleRate,
+              });
+            }
             
             logger.info('🚀 [Exotel] ✅ START EVENT RECEIVED - Audio sending now enabled', {
               streamSid,
               callSid: startMsg.start?.call_sid,
               customParameters: startMsg.start?.custom_parameters,
               mediaFormat: startMsg.start?.media_format,
+              exotelExpectedSampleRate: exotelExpectedSampleRate || 'not provided',
+              usingSampleRate: finalSampleRate,
               messageNumber: rawMessageCounter,
               timeSinceConnection,
               wasInProgress,
@@ -1742,6 +1866,14 @@ export async function handleExotelConnection(
             if (audioPayload) {
               // Log first few audio chunks being sent to Gemini
               if (rawMessageCounter <= 5 || rawMessageCounter % 50 === 0) {
+                logger.info('🎤 [Exotel] Processing incoming audio from Exotel', {
+                  messageNumber: rawMessageCounter,
+                  audioPayloadLength: audioPayload.length,
+                  streamSid,
+                  geminiReady: geminiConnection.isReady(),
+                  exotelSampleRate: finalSampleRate,
+                  note: 'Exotel is sending audio at this sample rate',
+                });
                 logger.debug('🎤 [Exotel] Sending audio to Gemini', {
                   messageNumber: rawMessageCounter,
                   audioPayloadLength: audioPayload.length,
@@ -1751,24 +1883,61 @@ export async function handleExotelConnection(
               }
               
               try {
-                // Upsample from Exotel's 8kHz 16-bit PCM to Gemini's 16kHz 16-bit PCM
-                // Using 16kHz as it's a good balance between quality and bandwidth
-                // (Can also use 24kHz to match Gemini's output rate)
-                const geminiAudio = resampleAudio8kTo16k(audioPayload, 16000);
+                // CRITICAL FIX: Use the actual sample rate from Exotel (not hardcoded 8kHz)
+                // Exotel sends audio at the sample rate specified in the connection (8/16/24 kHz)
+                // We need to resample to Gemini's expected rate (16kHz or 24kHz)
+                const geminiTargetRate = 16000; // Gemini accepts 16kHz or 24kHz, using 16kHz for balance
+                let geminiAudio: string;
+                
+                if (finalSampleRate === geminiTargetRate) {
+                  // No resampling needed - Exotel is already sending at Gemini's rate
+                  geminiAudio = audioPayload;
+                  if (rawMessageCounter <= 5) {
+                    logger.info('✅ [Exotel] No resampling needed - Exotel and Gemini both use same rate', {
+                      sampleRate: finalSampleRate,
+                    });
+                  }
+                } else if (finalSampleRate === 8000) {
+                  // Upsample from 8kHz to 16kHz
+                  geminiAudio = resampleAudio8kTo16k(audioPayload, geminiTargetRate);
+                } else if (finalSampleRate === 24000) {
+                  // Downsample from 24kHz to 16kHz
+                  // Convert base64 to samples, resample, then back to base64
+                  const pcmBuffer = Buffer.from(audioPayload, 'base64');
+                  const samples = new Int16Array(pcmBuffer.buffer, pcmBuffer.byteOffset, pcmBuffer.length / 2);
+                  const resampledSamples = resample(samples, 24000, geminiTargetRate) as Int16Array;
+                  const resampledBuffer = Buffer.from(resampledSamples.buffer);
+                  geminiAudio = resampledBuffer.toString('base64');
+                } else {
+                  // Fallback: use the 8k->16k resampler for any other rate
+                  logger.warn('⚠️ [Exotel] Unexpected sample rate, using 8k->16k resampler', {
+                    sampleRate: finalSampleRate,
+                  });
+                  geminiAudio = resampleAudio8kTo16k(audioPayload, geminiTargetRate);
+                }
                 
                 if (rawMessageCounter <= 5 || rawMessageCounter % 50 === 0) {
+                  logger.info('✅ [Exotel] Audio resampled and sending to Gemini', {
+                    messageNumber: rawMessageCounter,
+                    inputSize: audioPayload.length,
+                    inputFormat: `${finalSampleRate}Hz 16-bit PCM (from Exotel)`,
+                    outputSize: geminiAudio.length,
+                    outputFormat: `${geminiTargetRate}Hz 16-bit PCM (for Gemini)`,
+                    geminiReady: geminiConnection.isReady(),
+                    resamplingNeeded: finalSampleRate !== geminiTargetRate,
+                  });
                   logger.debug('✅ [Exotel] Audio upsampled and sending to Gemini', {
                     messageNumber: rawMessageCounter,
                     inputSize: audioPayload.length,
-                    inputFormat: '8kHz 16-bit PCM (from Exotel)',
+                    inputFormat: `${finalSampleRate}Hz 16-bit PCM (from Exotel)`,
                     outputSize: geminiAudio.length,
-                    outputFormat: '16kHz 16-bit PCM (for Gemini)',
+                    outputFormat: `${geminiTargetRate}Hz 16-bit PCM (for Gemini)`,
                     geminiReady: geminiConnection.isReady(),
                   });
                 }
                 
                 // Send to Gemini with correct sample rate
-                geminiConnection.sendAudio(geminiAudio, 16000);
+                geminiConnection.sendAudio(geminiAudio, geminiTargetRate);
                 
                 if (rawMessageCounter <= 5 || rawMessageCounter % 50 === 0) {
                   logger.debug('📤 [Exotel] Audio sent to Gemini successfully', {
@@ -1820,8 +1989,8 @@ export async function handleExotelConnection(
             if (audioBuffer) {
               const remainingChunk = audioBuffer.flush();
               if (remainingChunk) {
-                // Convert from 24kHz PCM to 8kHz PCM (same as regular chunks)
-                const convertedChunk = resampleAudio24kTo8k(remainingChunk);
+                // Convert from 24kHz PCM to target sample rate (same as regular chunks)
+                const convertedChunk = resampleAudio24kToTarget(remainingChunk, finalSampleRate);
                 const convertedChunkBuffer = Buffer.from(convertedChunk, 'base64');
                 
                 // Add to alignment buffer (will be handled by normal flow or flushed below)
@@ -1830,9 +1999,10 @@ export async function handleExotelConnection(
             }
             
             // Flush alignment buffer: send any remaining aligned chunks
-            // Even if less than 3200 bytes, send what we can (aligned to 320-byte boundaries)
+            // Even if less than minimum, send what we can (aligned to chunk size boundaries)
             if (exotelBuffer.length > 0) {
-              const CHUNK_MULTIPLE = EXOTEL_CHUNK_MULTIPLE; // 320 bytes
+              const chunkConstants = getChunkSizeConstants(finalSampleRate);
+              const CHUNK_MULTIPLE = chunkConstants.chunkMultiple;
               const sendableLength = Math.floor(exotelBuffer.length / CHUNK_MULTIPLE) * CHUNK_MULTIPLE;
               
               if (sendableLength > 0) {

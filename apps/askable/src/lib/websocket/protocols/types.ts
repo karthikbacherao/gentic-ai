@@ -12,6 +12,7 @@ export interface SessionInfo {
   apiKey: string;
   model: string;
   language: string;
+  sampleRate?: number; // Optional: Sample rate for Exotel connections (8000, 16000, or 24000)
 }
 
 // Exotel Protocol Types
