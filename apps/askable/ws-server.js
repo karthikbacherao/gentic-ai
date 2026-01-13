@@ -277,8 +277,9 @@ wss.on('connection', async (ws, req) => {
       sampleRate: finalSampleRate,
     });
     
-    // Store sample rate in req object for handler to access
+    // Store sample rate and phone number in req object for handler to access
     req.sampleRate = finalSampleRate;
+    req.phoneNumber = from || null;
     
     await handleClientConnection(ws, sessionId, protocol, req);
     

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
+import { getAgentIdFromPhoneNumber } from '@/lib/phone';
 
 export const runtime = 'nodejs';
 
@@ -99,9 +100,35 @@ export async function POST(request: NextRequest) {
     // Format: https://<subdomain>/v1/Accounts/<account_sid>/Calls/connect.json
     const exotelApiUrl = `https://${subdomain}/v1/Accounts/${accountSid}/Calls/connect.json`;
 
+    // Lookup agent ID from phone number
+    let agentId: string | null = null;
+    try {
+      agentId = await getAgentIdFromPhoneNumber(phoneNumber);
+      if (agentId) {
+        logger.info('✅ [Exotel] Agent ID found for phone number', {
+          phoneNumber,
+          agentId,
+        });
+      } else {
+        logger.info('ℹ️ [Exotel] No agent ID found for phone number', {
+          phoneNumber,
+          note: 'Will use default agent ID if configured',
+        });
+      }
+    } catch (error) {
+      logger.warn('⚠️ [Exotel] Error looking up agent ID, continuing without it', {
+        error: error instanceof Error ? error.message : String(error),
+        phoneNumber,
+      });
+    }
+
     // Build the applet URL
     // Format: http://my.exotel.com/{account_sid}/exoml/start_voice/{applet_id}
-    const appletUrl = `http://my.exotel.com/${accountSid}/exoml/start_voice/${appletId}`;
+    // Add agentId as query parameter if found
+    let appletUrl = `http://my.exotel.com/${accountSid}/exoml/start_voice/${appletId}`;
+    if (agentId) {
+      appletUrl += `?agentId=${encodeURIComponent(agentId)}`;
+    }
 
     // Prepare POST parameters for Exotel API
     const params = new URLSearchParams();
@@ -114,6 +141,10 @@ export async function POST(request: NextRequest) {
       // Pass task as CustomField so it can be accessed in the applet
       params.append('CustomField', task);
     }
+    
+    // Also pass agentId as a custom parameter if found
+    // Exotel supports custom parameters via CustomField or in the applet URL
+    // We're using the applet URL query parameter approach for better compatibility
 
     // Optional: Set call type to transactional
     params.append('CallType', 'trans');
@@ -128,6 +159,7 @@ export async function POST(request: NextRequest) {
       from: phoneNumber,
       callerId,
       hasTask: !!task,
+      agentId: agentId || 'not found',
     });
 
     // Make the API call to Exotel with Basic Auth header

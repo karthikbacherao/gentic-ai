@@ -55,7 +55,7 @@ export async function handleClientConnection(
   clientWs: WebSocket,
   sessionId: string,
   protocol?: ProtocolType,
-  req?: { url?: string; headers?: Record<string, string | string[] | undefined>; sampleRate?: number }
+  req?: { url?: string; headers?: Record<string, string | string[] | undefined>; sampleRate?: number; phoneNumber?: string | null }
 ): Promise<void> {
   const session = await getSession(sessionId);
   
@@ -71,18 +71,22 @@ export async function handleClientConnection(
   // Extract sample rate from req (for Exotel connections)
   const sampleRate = req?.sampleRate || 8000;
   
+  // Extract phone number from req (for Exotel connections)
+  const phoneNumber = req?.phoneNumber || null;
+  
   logger.debug('Client connected:', {
     sessionId,
     siteId: session.siteId,
     protocol: detectedProtocol,
     sampleRate: detectedProtocol === 'exotel' ? sampleRate : undefined,
+    phoneNumber: detectedProtocol === 'exotel' ? phoneNumber : undefined,
   });
 
   // Route to appropriate protocol handler
   try {
     if (detectedProtocol === 'exotel') {
       // Exotel may not have session initially (comes from start message)
-      await handleExotelConnection(clientWs, session || null, undefined, sampleRate);
+      await handleExotelConnection(clientWs, session || null, undefined, sampleRate, phoneNumber);
     } else {
       // Website protocol requires session
       if (!session) {

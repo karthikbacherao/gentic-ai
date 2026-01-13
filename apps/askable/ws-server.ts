@@ -145,14 +145,20 @@ wss.on('connection', async (ws, req) => {
     timestamp: new Date().toISOString(),
   });
   
-  // Pass protocol and req to handler
+  // Pass protocol and req to handler (including phone number from URL path)
   try {
     logger.debug('🚀 Calling handleClientConnection', {
       sessionId,
       protocol,
+      phoneNumber: from || null,
     });
     
-    await handleClientConnection(ws, sessionId, protocol as 'website' | 'exotel', req);
+    const reqWithPhoneNumber = {
+      ...req,
+      phoneNumber: from || null,
+    };
+    
+    await handleClientConnection(ws, sessionId, protocol as 'website' | 'exotel', reqWithPhoneNumber);
     
     logger.info('✅ handleClientConnection completed', {
       sessionId,

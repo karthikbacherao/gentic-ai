@@ -4,6 +4,7 @@ import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
+import { getAgentIdFromPhoneNumber, storeCallSidToPhoneMapping, normalizePhoneNumber } from '@/lib/phone';
 import crypto from 'crypto';
 
 export const runtime = 'nodejs';
@@ -115,12 +116,39 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get siteId from query params or environment variable
+    // Get siteId from query params, phone number lookup, or environment variable
     // Exotel can pass siteId as a custom parameter
-    const siteId = searchParams.get('siteId') || 
-                   searchParams.get('agentId') || 
-                   process.env.EXOTEL_DEFAULT_SITE_ID ||
-                   'test-widget-agent-001'; // fallback for testing
+    // First, try to get from query params
+    let siteId = searchParams.get('siteId') || searchParams.get('agentId');
+    
+    // If not found, try to lookup from phone number (From parameter)
+    if (!siteId && from) {
+      try {
+        const lookedUpAgentId = await getAgentIdFromPhoneNumber(from);
+        if (lookedUpAgentId) {
+          siteId = lookedUpAgentId;
+          logger.info('✅ [Exotel] Agent ID found from phone number lookup', {
+            from,
+            agentId: siteId,
+          });
+        } else {
+          logger.info('ℹ️ [Exotel] No agent ID found for phone number', {
+            from,
+            note: 'Will use default agent ID if configured',
+          });
+        }
+      } catch (error) {
+        logger.warn('⚠️ [Exotel] Error looking up agent ID from phone number', {
+          error: error instanceof Error ? error.message : String(error),
+          from,
+        });
+      }
+    }
+    
+    // Fallback to environment variable or default
+    if (!siteId) {
+      siteId = process.env.EXOTEL_DEFAULT_SITE_ID || 'askable-phone-agent'; // fallback for testing
+    }
 
     // Get agent configuration first to determine allowed origin
     const agentConfig = await getAgentConfigBySiteId(siteId);
@@ -208,6 +236,20 @@ export async function GET(request: NextRequest) {
       language: language || 'en',
       sampleRate: finalSampleRate, // Store sample rate so it's available even if Exotel strips query params
     });
+    
+    // Store call SID to phone number mapping for call summary lookup
+    if (callSid && from) {
+      const normalizedFrom = normalizePhoneNumber(from);
+      if (normalizedFrom) {
+        storeCallSidToPhoneMapping(callSid, normalizedFrom).catch((error) => {
+          logger.warn('Failed to store call SID to phone mapping in get-vapi-url', {
+            error: error instanceof Error ? error.message : String(error),
+            callSid,
+            from: normalizedFrom,
+          });
+        });
+      }
+    }
     
     logger.info('💾 [Sample Rate Debug] Sample rate stored in session', {
       sessionId,

@@ -15,6 +15,7 @@ const logger = createLogger('gemini-connection');
 export interface GeminiConnectionCallbacks {
   onAudioReceived: (audioData: string, mimeType: string) => void;
   onTextReceived?: (text: string) => void;
+  onUserInput?: (text: string) => void; // User speech transcription
   onInterrupted?: () => void;
   onError?: (error: Error) => void;
   onClose?: () => void;
@@ -102,6 +103,10 @@ export function createGeminiConnection(
               }
             },
           },
+          // Enable input audio transcription to get user speech transcripts
+          // Transcription settings go here, at the same level as generation_config
+          // Place this at the root of the 'setup' object
+          input_audio_transcription: {},
           realtimeInputConfig: {
             automaticActivityDetection: {
               disabled: false, // default
@@ -207,13 +212,26 @@ export function createGeminiConnection(
         const parts = modelTurn?.parts;
         const interrupted = serverContent?.interrupted;
         
+        // Handle user input transcription (user speech)
+        const inputTranscription = serverContent?.inputTranscription || serverContent?.input_transcription;
+        if (inputTranscription?.text && callbacks.onUserInput) {
+          const userText = inputTranscription.text;
+          logger.debug('💬 [Gemini] User input transcription received', {
+            textLength: userText.length,
+            text: userText.substring(0, 100), // Preview first 100 chars
+          });
+          callbacks.onUserInput(userText);
+        }
+        
         logger.debug('🔍 [Gemini] Parsing message structure', {
           hasServerContent: !!serverContent,
           hasModelTurn: !!modelTurn,
           partsCount: parts?.length || 0,
           isPartsArray: Array.isArray(parts),
+          hasInputTranscription: !!inputTranscription,
           hasOnAudioReceived: !!callbacks.onAudioReceived,
           hasOnTextReceived: !!callbacks.onTextReceived,
+          hasOnUserInput: !!callbacks.onUserInput,
         });
         
         // Handle audio responses

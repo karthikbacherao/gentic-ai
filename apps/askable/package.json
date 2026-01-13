@@ -36,6 +36,7 @@
     "dotenv": "^17.2.3",
     "lucide-react": "^0.453.0",
     "next": "15.4.2",
+    "nodemailer": "^7.0.12",
     "puppeteer-core": "^23.11.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -48,6 +49,7 @@
   },
   "devDependencies": {
     "@types/node": "latest",
+    "@types/nodemailer": "^7.0.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/ws": "^8.5.10",

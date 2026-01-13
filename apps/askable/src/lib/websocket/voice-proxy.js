@@ -191,13 +191,17 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       // Extract sample rate from req (defaults to 8000)
       const sampleRate = req?.sampleRate || 8000;
       
+      // Extract phone number from req (from URL path)
+      const phoneNumber = req?.phoneNumber || null;
+      
       logger.debug('Routing to Exotel handler', {
         sessionId,
         hasSession: !!session,
         sampleRate,
+        phoneNumber,
       });
       
-      await handleExotelConnection(clientWs, session || null, undefined, sampleRate);
+      await handleExotelConnection(clientWs, session || null, undefined, sampleRate, phoneNumber);
       return;
     } catch (error) {
       logger.error('Failed to load Exotel handler:', {
