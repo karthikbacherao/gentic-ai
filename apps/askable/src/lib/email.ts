@@ -278,3 +278,67 @@ Generated at ${new Date().toISOString()}
     throw error;
   }
 }
+
+/**
+ * Generic email sending function
+ * 
+ * @param options - Email options
+ * @returns Promise that resolves when email is sent
+ */
+export async function sendEmail(options: {
+  to: string | string[];
+  subject: string;
+  html?: string;
+  text?: string;
+  cc?: string | string[];
+  bcc?: string | string[];
+}): Promise<void> {
+  try {
+    if (!options.to || (Array.isArray(options.to) && options.to.length === 0)) {
+      throw new Error('Recipient email address is required');
+    }
+
+    const transport = createEmailTransport();
+    const emailFrom = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'noreply@askable.ai';
+
+    const toEmails = Array.isArray(options.to) ? options.to : [options.to];
+    const ccEmails = options.cc ? (Array.isArray(options.cc) ? options.cc : [options.cc]) : undefined;
+    const bccEmails = options.bcc ? (Array.isArray(options.bcc) ? options.bcc : [options.bcc]) : undefined;
+
+    logger.info('Sending email', {
+      to: toEmails,
+      cc: ccEmails,
+      bcc: bccEmails,
+      from: emailFrom,
+      subject: options.subject,
+    });
+
+    const result = await transport.sendMail({
+      from: emailFrom,
+      to: toEmails.join(', '),
+      cc: ccEmails?.join(', '),
+      bcc: bccEmails?.join(', '),
+      subject: options.subject,
+      text: options.text,
+      html: options.html,
+    });
+
+    const failed = result.rejected.concat(result.pending).filter(Boolean);
+    if (failed.length) {
+      throw new Error(`Email(s) (${failed.join(', ')}) could not be sent`);
+    }
+
+    logger.info('Email sent successfully', {
+      to: toEmails,
+      messageId: result.messageId,
+    });
+  } catch (error) {
+    logger.error('Error sending email', {
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      to: options.to,
+      subject: options.subject,
+    });
+    throw error;
+  }
+}

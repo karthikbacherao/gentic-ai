@@ -1,0 +1,804 @@
+/**
+ * Lead Notification Workflow Utilities
+ * 
+ * Functions for handling lead notification workflow steps:
+ * - Creating demo
+ * - Drafting sales email
+ * - Sending approval emails
+ * - Sending final sales emails
+ */
+
+import { GoogleGenAI } from '@google/genai';
+import { createLogger } from '@/lib/utils/logger';
+import { createWorkflowStep, updateWorkflowStepStatus, addWorkflowUpdate, getWorkflow, updateWorkflowStatus, WorkflowStatus } from './workflow-manager';
+import { WorkflowStepStatus, WorkflowUpdateType } from './workflow-manager';
+
+const logger = createLogger('lead-notification-workflow');
+
+export interface LeadData {
+  email: string;
+  name?: string;
+  phoneNumber?: string;
+  website?: string;
+  businessName?: string;
+  [key: string]: any;
+}
+
+/**
+ * List of known generic email providers (common free email services)
+ * This list can be extended as needed
+ */
+const GENERIC_EMAIL_PROVIDERS = [
+  'gmail.com',
+  'yahoo.com',
+  'yahoo.co.uk',
+  'yahoo.co.in',
+  'hotmail.com',
+  'outlook.com',
+  'live.com',
+  'msn.com',
+  'aol.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'protonmail.com',
+  'proton.me',
+  'zoho.com',
+  'mail.com',
+  'gmx.com',
+  'yandex.com',
+  'rediffmail.com',
+  'inbox.com',
+  'fastmail.com',
+  'tutanota.com',
+  'hey.com',
+];
+
+/**
+ * Check if a domain is a generic email provider
+ */
+function isGenericEmailProvider(domain: string): boolean {
+  if (!domain) return false;
+  const normalizedDomain = domain.toLowerCase().trim();
+  return GENERIC_EMAIL_PROVIDERS.includes(normalizedDomain);
+}
+
+/**
+ * Check if lead has a legitimate business domain
+ * Returns true if:
+ * - Has a website (assumed to be business)
+ * - Email domain is NOT a generic email provider
+ */
+export function isBusinessLead(leadData: LeadData): boolean {
+  // If website is provided, assume it's a business
+  if (leadData.website) {
+    return true;
+  }
+
+  // Check email domain
+  if (leadData.email && leadData.email.includes('@')) {
+    const domain = leadData.email.split('@')[1]?.trim().toLowerCase();
+    if (domain) {
+      return !isGenericEmailProvider(domain);
+    }
+  }
+
+  // If we can't determine, default to business (safer to create demo)
+  return true;
+}
+
+/**
+ * Extract a clean domain from lead data.
+ * - If website is present: use its hostname (strip path/query)
+ * - Else if email is present: use the email domain (after '@')
+ */
+function getLeadDomain(leadData: LeadData): string | null {
+  // Prefer website if available
+  if (leadData.website) {
+    try {
+      const raw = leadData.website.trim();
+      const withScheme = raw.startsWith('http://') || raw.startsWith('https://') ? raw : `https://${raw}`;
+      const url = new URL(withScheme);
+      return url.hostname || null;
+    } catch {
+      // Fall through to email-based domain
+    }
+  }
+
+  // Fallback: derive from email domain
+  if (leadData.email && leadData.email.includes('@')) {
+    const domain = leadData.email.split('@')[1]?.trim();
+    return domain || null;
+  }
+
+  return null;
+}
+
+/**
+ * Step 1: Create demo for the lead
+ */
+export async function createDemoForLead(
+  workflowId: string,
+  userId: string,
+  leadData: LeadData,
+  stepOrder: number
+) {
+  const stepId = 'create-demo';
+  let step;
+
+  try {
+    // Create workflow step
+    step = await createWorkflowStep(workflowId, {
+      stepId,
+      title: 'Create Demo',
+      description: `Creating demo for lead: ${leadData.email}`,
+      order: stepOrder,
+    }, userId);
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.RUNNING);
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.PROGRESS,
+      `Creating demo for ${leadData.email}...`,
+      step.id
+    );
+
+    // Call create-demo API
+    const apiBaseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+    // Use only the domain name as the URL input for demo creation
+    const domain = getLeadDomain(leadData);
+    const demoUrl = domain ? `https://${domain}` : (leadData.website || leadData.email);
+    
+    const response = await fetch(`${apiBaseUrl}/api/create-customer-demo`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ url: demoUrl }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ message: 'Failed to create demo' }));
+      throw new Error(errorData.message || 'Failed to create demo');
+    }
+
+    const demoData = await response.json();
+
+    // Convert demo URL to full URL if it's just a path
+    const demoBaseUrl =
+      process.env.LEAD_WORKFLOW_BASE_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      'https://askable.gentic.in';
+    
+    let fullDemoUrl = demoData.demoUrl;
+    if (fullDemoUrl && fullDemoUrl.startsWith('/')) {
+      // It's a path, prepend base URL
+      fullDemoUrl = `${demoBaseUrl}${fullDemoUrl}`;
+    } else if (demoData.slug && !fullDemoUrl) {
+      // If we only have a slug, construct the full URL
+      fullDemoUrl = `${demoBaseUrl}/demo/${demoData.slug}`;
+    }
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
+      demoData,
+      demoUrl: demoData.demoUrl, // Keep original path
+      fullDemoUrl, // Store full URL
+      slug: demoData.slug,
+    });
+
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      `Demo created successfully: ${fullDemoUrl || demoData.slug}`,
+      step.id
+    );
+
+    return {
+      ...demoData,
+      fullDemoUrl, // Include full URL in return value
+    };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error('Error creating demo for lead', {
+      error: errorMessage,
+      workflowId,
+      leadData,
+    });
+
+    if (step) {
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.FAILED, undefined, errorMessage);
+      await addWorkflowUpdate(
+        workflowId,
+        userId,
+        WorkflowUpdateType.ERROR,
+        `Failed to create demo: ${errorMessage}`,
+        step.id
+      );
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Step 2a: Draft standard sales email for generic email leads (no demo)
+ */
+export async function draftStandardSalesEmail(
+  workflowId: string,
+  userId: string,
+  leadData: LeadData,
+  stepOrder: number
+){
+  const stepId = 'draft-standard-email';
+  let step;
+
+  try {
+    step = await createWorkflowStep(workflowId, {
+      stepId,
+      title: 'Draft Standard Sales Email',
+      description: `Drafting standard sales email for ${leadData.email} (generic email provider)`,
+      order: stepOrder,
+    }, userId);
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.RUNNING);
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.PROGRESS,
+      `Drafting standard sales email for ${leadData.email}...`,
+      step.id
+    );
+
+    const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    if (!apiKey) {
+      throw new Error('GOOGLE_GENERATIVE_AI_API_KEY not configured');
+    }
+
+    // Build context about the lead
+    const businessContext = leadData.businessName
+      ? `Business: ${leadData.businessName}`
+      : '';
+
+    // Sender identity for signature – fully specified so AI doesn't leave placeholders
+    const standardSenderName = process.env.ASKABLE_SENDER_NAME || 'Askable Sales Team';
+    const standardSenderTitle = process.env.ASKABLE_SENDER_TITLE || 'Sales';
+    // Schedule demo URL (used explicitly in CTA)
+    const standardScheduleDemoUrl =
+      process.env.ASKABLE_SCHEDULE_DEMO_URL || 'https://askable.gentic.in';
+
+    const emailPrompt = `You are a sales email writer for Askable, an AI-powered voice assistant platform that helps businesses provide 24/7 customer support and sales assistance.
+
+Lead Information:
+- Name: ${leadData.name || leadData.email}
+- Email: ${leadData.email}
+- Phone: ${leadData.phoneNumber || 'Not provided'}
+${businessContext ? `- ${businessContext}` : ''}
+
+Note: This lead uses a generic email provider (like Gmail, Yahoo, etc.), so they may not have a business website yet. Focus on how Askable can help them start or grow their business.
+
+Write a crisp, professional sales email that:
+1. Positions Askable favorably as a solution for businesses
+2. Is personalized based on the lead's name
+3. Highlights key benefits: 24/7 availability, multilingual support, lead generation, customer support automation
+4. Encourages them to share their business website or learn more about Askable
+5. Includes a clear call-to-action to schedule a demo using this exact link: ${standardScheduleDemoUrl}
+6. Is concise (2-3 short paragraphs maximum)
+7. Has a professional but friendly tone
+
+Important formatting and completeness rules:
+- The email must be fully ready to send as-is. DO NOT leave any template fields or placeholders like [Your Name], [Company], [Signature], etc.
+- Use the following sender identity in the signature:
+  - Name: ${standardSenderName}
+  - Title: ${standardSenderTitle}
+  - Company: Askable
+- At the end of the email body, include a complete signature block, for example:
+
+Best regards,
+Askable Sales Team
+https://askable.gentic.in
+
+Do NOT output generic placeholders. Always fill in the actual sender name and title as given above.
+
+Call-to-action and link rules:
+- The email MUST contain a visible call-to-action that links to ${standardScheduleDemoUrl}.
+- Use a clear, natural sentence for the CTA (e.g., \"You can schedule a demo here: ${standardScheduleDemoUrl}\").
+
+Subject line should be compelling and personalized.
+
+Format your response as JSON with "subject" and "body" fields. The body should be HTML-formatted email content and must already include the complete signature block AND the working schedule-demo link.`;
+
+    const genAI = new GoogleGenAI({ apiKey });
+    const result = await genAI.models.generateContent({
+      model: 'gemini-2.0-flash-exp',
+      contents: emailPrompt,
+    });
+
+    const responseText = (result as any)?.outputText
+      || (result as any)?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text).filter(Boolean).join('\n')
+      || '';
+
+    // Try to parse JSON from response
+    let emailDraft;
+    try {
+      // Extract JSON from markdown code blocks if present
+      const jsonMatch = responseText.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/) || 
+                        responseText.match(/\{[\s\S]*\}/);
+      const jsonStr = jsonMatch ? jsonMatch[1] : responseText;
+      emailDraft = JSON.parse(jsonStr);
+    } catch (parseError) {
+      // If JSON parsing fails, create a structured response from the text
+      const lines = responseText.split('\n');
+      const subjectLine = lines.find(line => line.toLowerCase().includes('subject')) || 
+                         `Welcome to Askable - ${leadData.name || 'Transform Your Customer Experience'}`;
+      const subject = subjectLine.replace(/subject:?\s*/i, '').trim();
+      
+      emailDraft = {
+        subject: subject || `Welcome to Askable - ${leadData.name || 'Transform Your Customer Experience'}`,
+        body: responseText.replace(/subject:.*\n/i, '').trim() || responseText,
+      };
+    }
+
+    // Ensure we have both subject and body
+    if (!emailDraft.subject) {
+      emailDraft.subject = `Welcome to Askable - ${leadData.name || 'Transform Your Customer Experience'}`;
+    }
+    if (!emailDraft.body) {
+      emailDraft.body = responseText;
+    }
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
+      emailDraft,
+      isStandardEmail: true, // Mark as standard email (no demo)
+    });
+
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      `Standard sales email drafted successfully (no demo - generic email provider)`,
+      step.id
+    );
+
+    return emailDraft;
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error('Error drafting standard sales email', {
+      error: errorMessage,
+      workflowId,
+      leadData,
+    });
+
+    if (step) {
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.FAILED, undefined, errorMessage);
+      await addWorkflowUpdate(
+        workflowId,
+        userId,
+        WorkflowUpdateType.ERROR,
+        `Failed to draft standard email: ${errorMessage}`,
+        step.id
+      );
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Step 2: Draft sales email for the lead (with demo)
+ */
+export async function draftSalesEmail(
+  workflowId: string,
+  userId: string,
+  leadData: LeadData,
+  demoData: any,
+  stepOrder: number
+) {
+  const stepId = 'draft-email';
+  let step;
+
+  try {
+    step = await createWorkflowStep(workflowId, {
+      stepId,
+      title: 'Draft Sales Email',
+      description: `Drafting personalized sales email for ${leadData.email}`,
+      order: stepOrder,
+    }, userId);
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.RUNNING);
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.PROGRESS,
+      `Drafting sales email for ${leadData.email}...`,
+      step.id
+    );
+
+    const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    if (!apiKey) {
+      throw new Error('GOOGLE_GENERATIVE_AI_API_KEY not configured');
+    }
+
+    // Build context about the lead's business
+    const businessContext = leadData.website 
+      ? `Website: ${leadData.website}`
+      : leadData.businessName
+      ? `Business: ${leadData.businessName}`
+      : '';
+
+    // Get full demo URL (use fullDemoUrl if available, otherwise construct it)
+    const emailDemoBaseUrl =
+      process.env.LEAD_WORKFLOW_BASE_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      'https://askable.gentic.in';
+    
+    let fullDemoUrl = '';
+    if (demoData?.fullDemoUrl) {
+      fullDemoUrl = demoData.fullDemoUrl;
+    } else if (demoData?.demoUrl) {
+      fullDemoUrl = demoData.demoUrl.startsWith('http') 
+        ? demoData.demoUrl 
+        : `${emailDemoBaseUrl}${demoData.demoUrl}`;
+    } else if (demoData?.slug) {
+      fullDemoUrl = `${emailDemoBaseUrl}/demo/${demoData.slug}`;
+    }
+
+    // Sender identity for signature – fully specified so AI doesn't leave placeholders
+    const senderName = process.env.ASKABLE_SENDER_NAME || 'Askable Sales Team';
+    const senderTitle = process.env.ASKABLE_SENDER_TITLE || 'Sales';
+    // Schedule demo URL (used explicitly in CTA)
+    const scheduleDemoUrl =
+      process.env.ASKABLE_SCHEDULE_DEMO_URL || `${emailDemoBaseUrl}/demo`;
+
+    const emailPrompt = `You are a sales email writer for Askable, an AI-powered voice assistant platform that helps businesses provide 24/7 customer support and sales assistance.
+
+Lead Information:
+- Name: ${leadData.name || leadData.email}
+- Email: ${leadData.email}
+- Phone: ${leadData.phoneNumber || 'Not provided'}
+${businessContext ? `- ${businessContext}` : ''}
+${fullDemoUrl ? `- Demo URL: ${fullDemoUrl}` : ''}
+
+Write a crisp, professional sales email that:
+1. Positions Askable favorably as a solution for their business
+2. Is personalized based on the lead's information (name, business type if available)
+3. Highlights key benefits: 24/7 availability, multilingual support, lead generation, customer support automation
+4. Includes a clear call-to-action that uses the **demo URL** if available (shown above as \"Demo URL: ${fullDemoUrl}\") so the user can open their personalized Askable demo.
+5. Includes a second clear call-to-action to schedule a live walkthrough using this exact link: ${scheduleDemoUrl}
+6. Is concise (2-3 short paragraphs maximum)
+7. Has a professional but friendly tone
+
+Important formatting and completeness rules:
+- The email must be fully ready to send as-is. DO NOT leave any template fields or placeholders like [Your Name], [Company], [Signature], etc.
+- Use the following sender identity in the signature:
+  - Sender: Askable Sales Team
+- At the end of the email body, include a complete signature block, for example:
+
+Best regards,
+Askable Sales Team
+https://askable.gentic.in
+
+Do NOT output generic placeholders. Always fill in the actual sender name and title as given above.
+
+Call-to-action and link rules:
+- If a Demo URL is provided (see line \"Demo URL: ${fullDemoUrl}\" in the context above), you MUST include that exact URL **in the email body** as a clickable link or plain URL. For example: \"You can explore your personalized Askable demo here: ${fullDemoUrl}\". Do NOT change, shorten, or omit this URL.
+- The email MUST also contain a visible call-to-action that links to ${scheduleDemoUrl}.
+- Use clear, natural sentences for the CTAs, for example:
+  - \"You can explore your personalized Askable demo here: ${fullDemoUrl}\"
+  - \"You can schedule a live walkthrough here: ${scheduleDemoUrl}\"
+
+Subject line should be compelling and personalized.
+
+Format your response as JSON with "subject" and "body" fields. The body should be HTML-formatted email content and must already include the complete signature block AND the working schedule-demo link.`;
+
+    const genAI = new GoogleGenAI({ apiKey });
+    const result = await genAI.models.generateContent({
+      model: 'gemini-2.0-flash-exp',
+      contents: emailPrompt,
+    });
+
+    const responseText = (result as any)?.outputText
+      || (result as any)?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text).filter(Boolean).join('\n')
+      || '';
+
+    // Try to parse JSON from response
+    let emailDraft;
+    try {
+      // Extract JSON from markdown code blocks if present
+      const jsonMatch = responseText.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/) || 
+                        responseText.match(/\{[\s\S]*\}/);
+      const jsonStr = jsonMatch ? jsonMatch[1] : responseText;
+      emailDraft = JSON.parse(jsonStr);
+    } catch (parseError) {
+      // If JSON parsing fails, create a structured response from the text
+      const lines = responseText.split('\n');
+      const subjectLine = lines.find(line => line.toLowerCase().includes('subject')) || 
+                         `Welcome to Askable - ${leadData.name || 'Transform Your Customer Experience'}`;
+      const subject = subjectLine.replace(/subject:?\s*/i, '').trim();
+      
+      emailDraft = {
+        subject: subject || `Welcome to Askable - ${leadData.name || 'Transform Your Customer Experience'}`,
+        body: responseText.replace(/subject:.*\n/i, '').trim() || responseText,
+      };
+    }
+
+    // Ensure we have both subject and body
+    if (!emailDraft.subject) {
+      emailDraft.subject = `Welcome to Askable - ${leadData.name || 'Transform Your Customer Experience'}`;
+    }
+    if (!emailDraft.body) {
+      emailDraft.body = responseText;
+    }
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
+      emailDraft,
+    });
+
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      `Sales email drafted successfully`,
+      step.id
+    );
+
+    return emailDraft;
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error('Error drafting sales email', {
+      error: errorMessage,
+      workflowId,
+      leadData,
+    });
+
+    if (step) {
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.FAILED, undefined, errorMessage);
+      await addWorkflowUpdate(
+        workflowId,
+        userId,
+        WorkflowUpdateType.ERROR,
+        `Failed to draft email: ${errorMessage}`,
+        step.id
+      );
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Step 3: Send approval email to admins
+ */
+export async function sendApprovalEmail(
+  workflowId: string,
+  userId: string,
+  leadData: LeadData,
+  emailDraft: { subject: string; body: string },
+  stepOrder: number
+) {
+  const stepId = 'send-approval';
+  let step;
+
+  try {
+    step = await createWorkflowStep(workflowId, {
+      stepId,
+      title: 'Send Approval Email',
+      description: `Sending approval email to admins for ${leadData.email}`,
+      order: stepOrder,
+    }, userId);
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.RUNNING);
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.PROGRESS,
+      `Sending approval email to admins...`,
+      step.id
+    );
+
+    const adminEmails = process.env.ADMIN_EMAILS || process.env.ASKABLE_ADMIN_EMAILS;
+    if (!adminEmails) {
+      throw new Error('ADMIN_EMAILS or ASKABLE_ADMIN_EMAILS not configured');
+    }
+
+    const emailList = adminEmails.split(',').map(e => e.trim()).filter(Boolean);
+
+    // Determine base URL for approval links
+    // Prefer LEAD_WORKFLOW_BASE_URL, then NEXT_PUBLIC_APP_URL, then localhost (for dev)
+    const baseUrl =
+      process.env.LEAD_WORKFLOW_BASE_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      'http://localhost:3000';
+    const approvalUrl = `${baseUrl}/api/lead-notification-workflow/approve?workflowId=${workflowId}`;
+    const editUrl = `${baseUrl}/api/lead-notification-workflow/edit?workflowId=${workflowId}`;
+
+    // Import email utilities
+    const { sendEmail } = await import('@/lib/email');
+
+    const approvalEmailHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .header {
+      background-color: #f8f9fa;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .email-preview {
+      background-color: #ffffff;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 20px;
+      margin: 20px 0;
+    }
+    .email-preview h3 {
+      margin-top: 0;
+      color: #666;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .email-subject {
+      font-weight: 600;
+      font-size: 18px;
+      color: #2c3e50;
+      margin-bottom: 15px;
+    }
+    .email-body {
+      color: #555;
+      white-space: pre-wrap;
+      line-height: 1.8;
+    }
+    .actions {
+      margin-top: 30px;
+      text-align: center;
+    }
+    .button {
+      display: inline-block;
+      padding: 12px 24px;
+      margin: 0 10px;
+      text-decoration: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .button-approve {
+      background-color: #28a745;
+      color: white;
+    }
+    .button-edit {
+      background-color: #007bff;
+      color: white;
+    }
+    .lead-info {
+      background-color: #f8f9fa;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .lead-info h3 {
+      margin-top: 0;
+      color: #2c3e50;
+    }
+    .lead-info p {
+      margin: 5px 0;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>📧 Sales Email Approval Required</h1>
+    <p>A new lead has been created and a sales email has been drafted. Please review and approve or edit.</p>
+  </div>
+
+  <div class="lead-info">
+    <h3>Lead Information</h3>
+    <p><strong>Name:</strong> ${leadData.name || 'Not provided'}</p>
+    <p><strong>Email:</strong> ${leadData.email}</p>
+    <p><strong>Phone:</strong> ${leadData.phoneNumber || 'Not provided'}</p>
+    ${leadData.website ? `<p><strong>Website:</strong> ${leadData.website}</p>` : ''}
+    ${leadData.businessName ? `<p><strong>Business:</strong> ${leadData.businessName}</p>` : ''}
+    <p><strong>Workflow ID:</strong> ${workflowId}</p>
+  </div>
+
+  <div class="email-preview">
+    <h3>Email Preview</h3>
+    <div class="email-subject">Subject: ${emailDraft.subject}</div>
+    <div class="email-body">${emailDraft.body}</div>
+  </div>
+
+  <div class="actions">
+    <a href="${approvalUrl}" class="button button-approve">✓ Approve & Send</a>
+    <a href="${editUrl}" class="button button-edit">✎ Edit Email</a>
+  </div>
+
+  <p style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0; color: #999; font-size: 12px; text-align: center;">
+    This is an automated email from Askable Lead Notification Workflow.
+  </p>
+</body>
+</html>
+    `.trim();
+
+    await sendEmail({
+      to: emailList,
+      subject: `[Approval Required] Sales Email for ${leadData.email}`,
+      html: approvalEmailHtml,
+      text: `
+Sales Email Approval Required
+
+Lead Information:
+- Name: ${leadData.name || 'Not provided'}
+- Email: ${leadData.email}
+- Phone: ${leadData.phoneNumber || 'Not provided'}
+${leadData.website ? `- Website: ${leadData.website}` : ''}
+${leadData.businessName ? `- Business: ${leadData.businessName}` : ''}
+
+Email Subject: ${emailDraft.subject}
+
+Email Body:
+${emailDraft.body.replace(/<[^>]*>/g, '')}
+
+Approve: ${approvalUrl}
+Edit: ${editUrl}
+      `.trim(),
+    });
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
+      sentTo: emailList,
+    });
+
+    // Store email draft in workflow result for approval page access
+    const workflow = await getWorkflow(workflowId);
+    if (workflow) {
+      await updateWorkflowStatus(workflowId, workflow.status as WorkflowStatus, {
+        ...((workflow.result as any) || {}),
+        emailDraft,
+        waitingForApproval: true,
+      });
+    }
+
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      `Approval email sent to ${emailList.length} admin(s)`,
+      step.id
+    );
+
+    return { sentTo: emailList };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error('Error sending approval email', {
+      error: errorMessage,
+      workflowId,
+      leadData,
+    });
+
+    if (step) {
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.FAILED, undefined, errorMessage);
+      await addWorkflowUpdate(
+        workflowId,
+        userId,
+        WorkflowUpdateType.ERROR,
+        `Failed to send approval email: ${errorMessage}`,
+        step.id
+      );
+    }
+
+    throw error;
+  }
+}
