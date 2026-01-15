@@ -85,6 +85,7 @@ export async function sendCallSummaryEmail(
 
     const transport = createEmailTransport();
     const emailFrom = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'noreply@askable.ai';
+    const fromName = process.env.EMAIL_FROM_NAME || 'Askable Sales Team';
 
     // Format call details
     const callDuration = formatCallDuration(callSummary.callDuration);
@@ -243,7 +244,7 @@ Generated at ${new Date().toISOString()}
 
     logger.info('Sending call summary email', {
       to: toEmail,
-      from: emailFrom,
+      from: `"${fromName}" <${emailFrom}>`,
       subject,
       fromPhoneNumber,
       toPhoneNumber,
@@ -251,7 +252,7 @@ Generated at ${new Date().toISOString()}
     });
 
     const result = await transport.sendMail({
-      from: emailFrom,
+      from: `"${fromName}" <${emailFrom}>`,
       to: toEmail,
       subject,
       text: textContent,
@@ -300,6 +301,7 @@ export async function sendEmail(options: {
 
     const transport = createEmailTransport();
     const emailFrom = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'noreply@askable.ai';
+    const fromName = process.env.EMAIL_FROM_NAME || 'Askable Sales Team';
 
     const toEmails = Array.isArray(options.to) ? options.to : [options.to];
     const ccEmails = options.cc ? (Array.isArray(options.cc) ? options.cc : [options.cc]) : undefined;
@@ -309,12 +311,12 @@ export async function sendEmail(options: {
       to: toEmails,
       cc: ccEmails,
       bcc: bccEmails,
-      from: emailFrom,
+      from: `"${fromName}" <${emailFrom}>`,
       subject: options.subject,
     });
 
     const result = await transport.sendMail({
-      from: emailFrom,
+      from: `"${fromName}" <${emailFrom}>`,
       to: toEmails.join(', '),
       cc: ccEmails?.join(', '),
       bcc: bccEmails?.join(', '),
