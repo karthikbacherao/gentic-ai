@@ -2,10 +2,47 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GoogleGenAI, Modality, StartSensitivity, EndSensitivity, Type } from '@google/genai';
 import { ASKABLE_DEMO_MODEL_ID, ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
+import { useConversationTracker, generateSessionId, getVisitorInfo } from '@/lib/conversation-tracker';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
-export function useGeminiLiveText(modelId: string = ASKABLE_DEMO_MODEL_ID, language: string = 'en') {
+export interface UseGeminiLiveTextOptions {
+  modelId?: string;
+  language?: string;
+  agentId?: string;
+  tenantId?: string;
+  sessionId?: string; // Optional: provide custom session ID
+  enableConversationTracking?: boolean; // Enable conversation summary tracking (default: true)
+}
+
+export function useGeminiLiveText(
+  modelId: string = ASKABLE_DEMO_MODEL_ID,
+  language: string = 'en',
+  agentId?: string,
+  tenantId?: string,
+  options?: UseGeminiLiveTextOptions
+) {
+  // Support both old signature (modelId, language) and new signature with options
+  const resolvedModelId = modelId || ASKABLE_DEMO_MODEL_ID;
+  const resolvedLanguage = language || 'en';
+  const resolvedAgentId = agentId || options?.agentId;
+  const resolvedTenantId = tenantId || options?.tenantId;
+  const enableTracking = options?.enableConversationTracking !== false; // Default to true
+  const customSessionId = options?.sessionId;
+
+  // Generate session ID for conversation tracking
+  const sessionIdRef = useRef<string>(
+    customSessionId || generateSessionId()
+  );
+
+  // Initialize conversation tracker
+  const conversationTracker = useConversationTracker({
+    sessionId: sessionIdRef.current,
+    agentId: resolvedAgentId,
+    tenantId: resolvedTenantId,
+    visitorInfo: getVisitorInfo(),
+    autoEndOnDisconnect: true,
+  });
   const [status, setStatus] = useState<LiveStatus>('idle');
   const [responseText, setResponseText] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +105,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
 
     // Prepend centralized system prompt for Askable Demo Agent
     return `${ASKABLE_AGENT_SYSTEM_PROMPT}\n\n${askableContext}`;
-  }, [language]);
+  }, [resolvedLanguage]);
 
   // Tool call function to post user data to waitlist
   const postUserData = useCallback(async (email: string) => {
@@ -113,7 +150,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
     }
     try {
       setStatus('connecting');
-      console.debug('[useGeminiLiveText] Connecting to Gemini Live...', { modelId });
+      console.debug('[useGeminiLiveText] Connecting to Gemini Live...', { modelId: resolvedModelId });
       
       // Initialize audio context for playback
       const outputAudioContext = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
@@ -143,8 +180,8 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
 
       let selectedLanguageCode = 'en-US'; // default
 
-      if (typeof language === 'string' && language.trim() !== '') {
-        const lang = language.trim().toLowerCase();
+      if (typeof resolvedLanguage === 'string' && resolvedLanguage.trim() !== '') {
+        const lang = resolvedLanguage.trim().toLowerCase();
         if (languageMap.hasOwnProperty(lang)) {
           selectedLanguageCode = languageMap[lang];
         } else {
@@ -161,7 +198,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       }
 
       const session = await ai.live.connect({
-        model: modelId,
+        model: resolvedModelId,
         config: {
           responseModalities: [Modality.AUDIO],
           inputAudioTranscription: {},
@@ -379,6 +416,11 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
               if (textParts) {
                 console.debug('[useGeminiLiveText] Received text response', textParts);
                 setResponseText((prev) => (prev ? prev + "\n" : '') + textParts);
+                
+                // Track agent response for conversation summary
+                if (enableTracking) {
+                  conversationTracker.trackAgentResponse(textParts);
+                }
               }
             }
             
@@ -386,6 +428,11 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             if (message.text) {
               console.debug('[useGeminiLiveText] Received direct text response', message.text);
               setResponseText((prev) => (prev ? prev + "\n" : '') + message.text);
+              
+              // Track agent response for conversation summary
+              if (enableTracking) {
+                conversationTracker.trackAgentResponse(message.text);
+              }
             }
         
             // Handle audio response - check for turn.data (base64 audio string)
@@ -449,6 +496,11 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
               console.debug('[useGeminiLiveText] Input transcription', text);
               setResponseText((prev) => (prev ? prev + "\n" : '') + `You: ${text}`);
 
+              // Track user input for conversation summary
+              if (enableTracking) {
+                conversationTracker.trackUserInput(text);
+              }
+
               // Stash latest transcript and schedule context injection once per turn
               pendingTranscriptRef.current = text;
               if (!hasInjectedKnowledgeRef.current && sessionRef.current) {
@@ -491,21 +543,31 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       setError(e?.message || 'Failed to open live session');
       setStatus('error');
     }
-  }, [modelId, enhanceTextWithAskableContext, language, postUserData]);
+  }, [resolvedModelId, enhanceTextWithAskableContext, resolvedLanguage, postUserData]);
 
   const disconnect = useCallback(async () => {
     try {
       console.debug('[useGeminiLiveText] Disconnecting...');
       await sessionRef.current?.close?.();
+      
+      // End conversation and generate summary
+      if (enableTracking) {
+        await conversationTracker.endConversation();
+      }
     } finally {
       sessionRef.current = null;
       setStatus('closed');
       console.debug('[useGeminiLiveText] Disconnected');
     }
-  }, []);
+  }, [enableTracking, conversationTracker]);
 
   const sendText = useCallback(async (text: string) => {
     if (!sessionRef.current) return;
+    
+    // Track user input for conversation summary
+    if (enableTracking) {
+      conversationTracker.trackUserInput(text);
+    }
     
     // Enhance text with Askable context
     const enhancedText = await enhanceTextWithAskableContext(text);
@@ -515,13 +577,20 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
     await sessionRef.current.sendClientContent({
       turns: enhancedText,
     });
-  }, [enhanceTextWithAskableContext]);
+  }, [enhanceTextWithAskableContext, enableTracking, conversationTracker]);
 
   useEffect(() => {
     return () => {
       sessionRef.current?.close?.();
+      // End conversation on unmount only if we have messages
+      // Skip during React StrictMode double-invoke (component hasn't actually mounted yet)
+      if (enableTracking && conversationTracker.getTranscript().length > 0) {
+        conversationTracker.endConversation().catch((error) => {
+          console.error('[useGeminiLiveText] Error ending conversation on unmount', error);
+        });
+      }
     };
-  }, []);
+  }, [enableTracking, conversationTracker]);
 
   const sendRealtimeAudioBase64 = useCallback(async (base64: string, mimeType: string) => {
     if (!sessionRef.current) return;

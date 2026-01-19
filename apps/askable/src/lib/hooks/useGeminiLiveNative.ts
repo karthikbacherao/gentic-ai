@@ -8,6 +8,7 @@ import { useCallback, useRef, useState } from 'react';
 import { GoogleGenAI, LiveServerMessage, Modality, Session, Type, StartSensitivity, EndSensitivity } from '@google/genai';
 import { ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
 import { logger } from '@/lib/utils/logger';
+import { useConversationTracker, generateSessionId, getVisitorInfo } from '@/lib/conversation-tracker';
 
 type LiveNativeStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
@@ -19,21 +20,59 @@ export type UseGeminiLiveNativeOptions = {
   onDisplayStateChange?: (state: 'Connecting...' | 'Listening' | 'Speaking' | 'Submitting email address...' | 'Done' | 'Click mic to start') => void;
   buildContext?: (languageShort?: string) => string; // Optional custom context builder
   apiKey?: string; // Optional API key override (for ephemeral tokens). Falls back to NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY
+  agentId?: string; // Agent ID for conversation tracking
+  tenantId?: string; // Tenant ID for conversation tracking
+  sessionId?: string; // Optional: provide custom session ID
+  enableConversationTracking?: boolean; // Enable conversation summary tracking (default: true)
 };
 
 export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
-  const model = options.model || 'models/gemini-2.5-flash-native-audio-preview-09-2025';
+  const model = options.model || 'models/gemini-2.5-flash-native-audio-preview-12-2025';
   const languageCode = options.languageCode; // explicit override (takes precedence)
   const language = options.language; // short code from UI
   const voiceName = options.voiceName || 'Orus';
   const onDisplayStateChange = options.onDisplayStateChange;
   const customBuildContext = options.buildContext;
   const apiKey = options.apiKey; // Optional API key override for ephemeral tokens
+  const agentId = options.agentId;
+  const tenantId = options.tenantId;
+  const enableTracking = options.enableConversationTracking !== false; // Default to true
+  const customSessionId = options.sessionId;
+
+  // Generate session ID for conversation tracking (persist across renders)
+  const sessionIdRef = useRef<string>(
+    customSessionId || generateSessionId()
+  );
+
+  // Store visitor info in ref to avoid recreating tracker on each render
+  const visitorInfoRef = useRef(getVisitorInfo());
+
+  // Initialize conversation tracker - hook must be called unconditionally
+  // The hook uses refs internally so it will persist across renders
+  const conversationTracker = useConversationTracker({
+    sessionId: sessionIdRef.current,
+    agentId,
+    tenantId,
+    visitorInfo: visitorInfoRef.current,
+    autoEndOnDisconnect: true,
+  });
 
   const [status, setStatus] = useState<LiveNativeStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [responseText, setResponseText] = useState<string>('');
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+  
+  // Track previous responseText to detect new agent responses
+  const previousResponseTextRef = useRef<string>('');
+  const currentResponseTextRef = useRef<string>(''); // Track current responseText value
+  
+  // Buffer for user input chunks - accumulate until turnComplete
+  const userInputBufferRef = useRef<string>('');
+  const lastTrackedUserInputRef = useRef<string>('');
+  
+  // Track agent audio responses (for cases where there's no text, just audio)
+  const agentAudioResponseRef = useRef<boolean>(false);
+  const lastAgentResponseTurnCompleteRef = useRef<boolean>(false);
 
   const sessionRef = useRef<Session | null>(null);
   const outputAudioContextRef = useRef<AudioContext | null>(null);
@@ -95,6 +134,87 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
     const parts = message.serverContent?.modelTurn?.parts || [];
     const inline = parts[0]?.inlineData;
     const wasInterrupted = !!message.serverContent?.interrupted;
+    const turnComplete = !!message.serverContent?.turnComplete;
+
+    // Handle input transcription (user voice input)
+    // Check multiple possible locations for transcription (camelCase and snake_case)
+    const sc = message.serverContent as any;
+    const inputTranscription = 
+      message.serverContent?.inputTranscription || 
+      (message as any).inputTranscription ||
+      sc?.input_transcription ||
+      (message as any).input_transcription;
+    
+    // Also check if transcription is in a different format (e.g., as a string directly)
+    const directTranscription = 
+      (message as any).transcription ||
+      (message as any).userInput ||
+      sc?.transcription ||
+      sc?.userInput;
+    
+    // Log full serverContent for debugging when turnComplete is true
+    if (turnComplete) {
+      logger.info('[handleServerMessage] 🔍 Turn complete - full serverContent:', {
+        serverContent: JSON.stringify(message.serverContent, null, 2).substring(0, 1000),
+        allKeys: message.serverContent ? Object.keys(message.serverContent) : [],
+      });
+    }
+    
+    logger.debug('[handleServerMessage] Checking input transcription', {
+      hasInputTranscription: !!inputTranscription,
+      hasText: !!inputTranscription?.text,
+      textLength: inputTranscription?.text?.length || 0,
+      hasDirectTranscription: !!directTranscription,
+      directTranscriptionType: typeof directTranscription,
+      directTranscriptionValue: typeof directTranscription === 'string' ? directTranscription.substring(0, 50) : 'not-string',
+      enableTracking,
+      textPreview: inputTranscription?.text?.substring(0, 50) || 'none',
+      serverContentKeys: message.serverContent ? Object.keys(message.serverContent) : [],
+      messageKeys: Object.keys(message || {}),
+      turnComplete,
+    });
+    
+    // Buffer user input chunks - accumulate until turnComplete (only for tracking, don't block message flow)
+    try {
+      const userInputText = inputTranscription?.text || (typeof directTranscription === 'string' ? directTranscription : null);
+      if (userInputText) {
+        // Accumulate chunks in buffer
+        userInputBufferRef.current += userInputText;
+        logger.debug('[handleServerMessage] User input chunk buffered', {
+          chunk: userInputText,
+          bufferLength: userInputBufferRef.current.length,
+          bufferPreview: userInputBufferRef.current.substring(0, 100),
+        });
+      }
+      
+      // Track complete user input when turn is complete
+      if (turnComplete && userInputBufferRef.current.trim()) {
+        const completeUserInput = userInputBufferRef.current.trim();
+        // Only track if it's different from what we last tracked (avoid duplicates)
+        if (completeUserInput !== lastTrackedUserInputRef.current) {
+          if (enableTracking && conversationTracker) {
+            logger.info('[handleServerMessage] 📝 Tracking complete user input (turnComplete)', {
+              textLength: completeUserInput.length,
+              textPreview: completeUserInput.substring(0, 100),
+            });
+            conversationTracker.trackUserInput(completeUserInput);
+            lastTrackedUserInputRef.current = completeUserInput;
+          }
+          // Clear buffer after tracking
+          userInputBufferRef.current = '';
+        } else {
+          logger.debug('[handleServerMessage] Skipping duplicate user input', {
+            textPreview: completeUserInput.substring(0, 50),
+          });
+          userInputBufferRef.current = '';
+        }
+      }
+    } catch (error) {
+      // Don't let tracking errors break message processing
+      logger.warn('[handleServerMessage] Error in user input tracking (non-blocking)', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
 
     // Debug logging for incoming messages
     logger.debug('[handleServerMessage] Message received', {
@@ -104,6 +224,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
       interrupted: wasInterrupted,
       audioDataLength: inline?.data?.length || 0,
       textParts: parts.filter((p: any) => p?.text).map((p: any) => p.text).join(' ').substring(0, 100),
+      hasInputTranscription: !!inputTranscription?.text,
     });
 
     // If interrupted, immediately stop any playing audio and reset scheduler
@@ -117,6 +238,9 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
       setIsSpeaking(false);
     }
     if (inline?.data) {
+      // Mark that we received agent audio (even if no text)
+      agentAudioResponseRef.current = true;
+      
       const ctx = ensureOutputContext();
       if (!ctx || !outputNodeRef.current) {
         logger.warn('[handleServerMessage] Audio received but output context not available');
@@ -157,13 +281,145 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
       nextStartTimeRef.current = 0;
     }
 
-    // Optional: accumulate any text content
+    // Optional: accumulate any text content from agent responses
+    // Check multiple possible locations for agent text
     const textParts = parts.filter((p: any) => p?.text).map((p: any) => p.text).join('');
-    if (textParts) {
-      logger.debug('[handleServerMessage] Text response received', { text: textParts.substring(0, 200) });
-      setResponseText(prev => (prev ? prev + '\n' : '') + textParts);
+    const serverContentAny = message.serverContent as any;
+    const alternativeText = 
+      serverContentAny?.text || 
+      (message as any).text ||
+      serverContentAny?.responseText ||
+      serverContentAny?.modelTurn?.text;
+    
+    const allTextParts = textParts || alternativeText || '';
+    
+    logger.debug('[handleServerMessage] Checking text parts', {
+      partsCount: parts.length,
+      hasTextParts: !!textParts,
+      hasAlternativeText: !!alternativeText,
+      textLength: allTextParts?.length || 0,
+      enableTracking,
+      textPreview: allTextParts?.substring(0, 50) || 'none',
+      turnComplete,
+      hasAudio: !!inline?.data,
+    });
+    
+    if (allTextParts) {
+      logger.debug('[handleServerMessage] Text response received', { text: allTextParts.substring(0, 200) });
+      setResponseText(prev => {
+        const newText = prev ? prev + '\n' + allTextParts : allTextParts;
+        currentResponseTextRef.current = newText; // Update ref
+        
+        // Track agent response for conversation summary (non-blocking)
+        try {
+          if (enableTracking && conversationTracker) {
+            // Extract only the new part
+            const newPart = previousResponseTextRef.current 
+              ? newText.substring(previousResponseTextRef.current.length).trim()
+              : newText.trim();
+            
+            // Track if we have new content
+            if (newPart && (turnComplete || newPart.length > 10)) {
+              // Track immediately if turnComplete, or if it's a substantial chunk (>10 chars)
+              logger.info('[handleServerMessage] 📝 Tracking agent response', {
+                textLength: newPart.length,
+                textPreview: newPart.substring(0, 100),
+                turnComplete,
+                isSubstantial: newPart.length > 10,
+              });
+              conversationTracker.trackAgentResponse(newPart);
+              previousResponseTextRef.current = newText;
+            } else if (newPart) {
+              // Small chunk - wait for more or turnComplete
+              logger.debug('[handleServerMessage] Buffering small agent response chunk', {
+                chunkLength: newPart.length,
+                waitingForTurnComplete: !turnComplete,
+              });
+            }
+          }
+        } catch (error) {
+          // Don't let tracking errors break message processing
+          logger.warn('[handleServerMessage] Error in agent response tracking (non-blocking)', {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+        
+        return newText;
+      });
+    } else if (inline?.data && !textParts) {
+      // We have audio but no text - mark that we received agent audio
+      // This will be handled on turnComplete
+      logger.debug('[handleServerMessage] Agent audio received but no text available', {
+        hasAudio: true,
+        turnComplete,
+      });
     }
-  }, [ensureOutputContext]);
+    
+    // If turnComplete, handle agent response tracking (non-blocking)
+    try {
+      if (turnComplete) {
+        // Track agent response if we have text
+        if (enableTracking && conversationTracker && currentResponseTextRef.current && currentResponseTextRef.current !== previousResponseTextRef.current) {
+          const remainingText = currentResponseTextRef.current.substring(previousResponseTextRef.current.length).trim();
+          if (remainingText) {
+            logger.info('[handleServerMessage] 📝 Tracking remaining agent response on turnComplete', {
+              textLength: remainingText.length,
+              textPreview: remainingText.substring(0, 100),
+            });
+            conversationTracker.trackAgentResponse(remainingText);
+            previousResponseTextRef.current = currentResponseTextRef.current;
+          }
+        }
+        
+        // If we received agent audio but no text, we need to track that the agent responded
+        // For native audio, responses are often audio-only without text transcription
+        // We'll track a placeholder to indicate the agent responded
+        if (enableTracking && conversationTracker && agentAudioResponseRef.current) {
+          // Check if we have any text at all
+          const hasAnyText = currentResponseTextRef.current.trim().length > 0;
+          
+          // If we have audio but no text, and we haven't tracked this turn yet
+          if (!hasAnyText && !lastAgentResponseTurnCompleteRef.current) {
+            logger.info('[handleServerMessage] 📝 Tracking agent audio response (no text available)', {
+              note: 'Agent responded with audio but no text transcription available in this message',
+              hasAudio: agentAudioResponseRef.current,
+            });
+            // Track a placeholder - but try to avoid if we already tracked text in this turn
+            // Only track if we truly have no text response
+            conversationTracker.trackAgentResponse('[Agent audio response - text transcription not available in message]');
+            lastAgentResponseTurnCompleteRef.current = true;
+          } else if (hasAnyText) {
+            // We have text, so don't track the placeholder
+            logger.debug('[handleServerMessage] Agent response has text, skipping audio-only placeholder');
+          }
+        }
+        
+        // Reset flags for next turn
+        agentAudioResponseRef.current = false;
+        lastAgentResponseTurnCompleteRef.current = false;
+        
+        // Reset user input buffer on turnComplete (new turn starting)
+        // If there's any remaining buffered input that wasn't tracked, track it now
+        if (userInputBufferRef.current.trim() && userInputBufferRef.current.trim() !== lastTrackedUserInputRef.current) {
+          if (enableTracking && conversationTracker) {
+            logger.info('[handleServerMessage] 📝 Tracking final user input buffer on turnComplete', {
+              textLength: userInputBufferRef.current.length,
+              textPreview: userInputBufferRef.current.substring(0, 100),
+            });
+            conversationTracker.trackUserInput(userInputBufferRef.current.trim());
+            lastTrackedUserInputRef.current = userInputBufferRef.current.trim();
+          }
+        }
+        // Clear buffer for next turn
+        userInputBufferRef.current = '';
+      }
+    } catch (error) {
+      // Don't let tracking errors break message processing
+      logger.warn('[handleServerMessage] Error in turnComplete tracking (non-blocking)', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [ensureOutputContext, enableTracking, conversationTracker]);
 
   // Tool: submit_user_email → POST /api/waitlist
   const postUserData = useCallback(async (email: string) => {
@@ -516,6 +772,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       }
       // Improve turn detection to match live behavior
       cfg.inputAudioTranscription = {};
+      cfg.outputAudioTranscription = {};
       cfg.realtimeInputConfig = {
         automaticActivityDetection: {
           startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
@@ -560,6 +817,19 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
           },
           onmessage: async (m: LiveServerMessage) => {
             try {
+              // Log full message structure for debugging
+              const sc: any = (m as any).serverContent;
+              logger.debug('[onmessage] Full message structure', {
+                hasServerContent: !!sc,
+                serverContentKeys: sc ? Object.keys(sc) : [],
+                hasInputTranscription: !!sc?.inputTranscription,
+                hasModelTurn: !!sc?.modelTurn,
+                hasTurnComplete: !!sc?.turnComplete,
+                messageKeys: Object.keys(m || {}),
+                // Log the actual serverContent object structure
+                serverContentPreview: sc ? JSON.stringify(sc).substring(0, 500) : 'none',
+              });
+
               if ((m as any).toolCall) {
                 const functionCalls = (m as any).toolCall.functionCalls || [];
                 const names = functionCalls.map((fc: any) => fc?.name);
@@ -567,7 +837,6 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
                   logger.debug('toolCalls', { count: functionCalls.length, names });
                 }
               }
-              const sc: any = (m as any).serverContent;
               const parts: any[] = sc?.modelTurn?.parts || [];
               const execCodes = parts.filter((p: any) => p?.executableCode);
               const execKinds = execCodes.map((ec: any) => ({ language: ec?.executableCode?.language, hasCode: !!ec?.executableCode?.code }));
@@ -597,7 +866,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             // closed WebSocket.
             sessionRef.current = null;
           },
-          onclose: (e: CloseEvent) => {
+          onclose: async (e: CloseEvent) => {
             logger.debug('onclose - setting status to closed', {
               code: e.code,
               reason: e.reason,
@@ -614,6 +883,12 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
             // Clear session reference so sendRealtimeMedia/others no-op when
             // the socket has been closed by the server.
             sessionRef.current = null;
+            
+            // End conversation and generate summary (only if not already ended by close())
+            // The close() method will handle ending the conversation, so we skip here to avoid double-ending
+            // if (enableTracking) {
+            //   await conversationTracker.endConversation();
+            // }
           },
         },
         config: cfg,
@@ -640,7 +915,63 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       hasSession: !!sessionRef.current,
       currentStatus: status,
       sessionExists: !!sessionRef.current,
+      enableTracking,
     });
+    
+    // Flush any remaining buffered user input before closing
+    if (enableTracking && userInputBufferRef.current.trim()) {
+      const remainingInput = userInputBufferRef.current.trim();
+      if (remainingInput !== lastTrackedUserInputRef.current) {
+        logger.info('📝 Flushing remaining user input buffer on close', {
+          textLength: remainingInput.length,
+          textPreview: remainingInput.substring(0, 100),
+        });
+        conversationTracker.trackUserInput(remainingInput);
+        userInputBufferRef.current = '';
+      }
+    }
+    
+    // Flush any remaining agent response text
+    if (enableTracking && currentResponseTextRef.current && currentResponseTextRef.current !== previousResponseTextRef.current) {
+      const remainingResponse = currentResponseTextRef.current.substring(previousResponseTextRef.current.length).trim();
+      if (remainingResponse) {
+        logger.info('📝 Flushing remaining agent response on close', {
+          textLength: remainingResponse.length,
+          textPreview: remainingResponse.substring(0, 100),
+        });
+        conversationTracker.trackAgentResponse(remainingResponse);
+        previousResponseTextRef.current = currentResponseTextRef.current;
+      }
+    }
+    
+    // End conversation and generate summary BEFORE closing (to ensure we have the session data)
+    // This will be called only once even if close() is called multiple times
+    if (enableTracking) {
+      try {
+        const transcript = conversationTracker.getTranscript();
+        logger.info('📝 Ending conversation before session close', {
+          sessionId: sessionIdRef.current,
+          messageCount: transcript.length,
+          hasMessages: transcript.length > 0,
+        });
+        
+        // Only end if we have messages (prevent ending empty conversations during React StrictMode)
+        if (transcript.length > 0) {
+          await conversationTracker.endConversation();
+        } else {
+          logger.debug('⏭️ Skipping endConversation - no messages tracked yet', {
+            sessionId: sessionIdRef.current,
+          });
+        }
+      } catch (error) {
+        logger.error('❌ Error ending conversation in close()', {
+          error: error instanceof Error ? error.message : String(error),
+          errorStack: error instanceof Error ? error.stack : undefined,
+        });
+      }
+    } else {
+      logger.debug('⏭️ Conversation tracking disabled, skipping endConversation');
+    }
     
     // Check if session exists before attempting to close
     if (!sessionRef.current) {
@@ -679,7 +1010,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       setStatus('closed');
       logger.debug('✅ Session closed and cleared');
     }
-  }, [status]);
+  }, [status, enableTracking, conversationTracker, sessionIdRef]);
 
   const sendRealtimeMedia = useCallback(async (blob: Blob) => {
     // Be tolerant of status races: as long as we have a live session reference,
@@ -755,9 +1086,18 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
 
   const sendTurns = useCallback(async (turns: string | string[]) => {
     if (!sessionRef.current) return;
+    
+    // Track user input for conversation summary
+    if (enableTracking) {
+      const inputText = Array.isArray(turns) ? turns.join(' ') : turns;
+      if (inputText?.trim()) {
+        conversationTracker.trackUserInput(inputText);
+      }
+    }
+    
     const payload = Array.isArray(turns) ? turns : [turns];
     await sessionRef.current.sendClientContent({ turns: payload });
-  }, []);
+  }, [enableTracking, conversationTracker]);
 
   const waitForTurn = useCallback(async () => {
     // Dumb wait helper – in native flow we rely on audio callbacks rather than a queue

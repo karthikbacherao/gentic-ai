@@ -1,7 +1,12 @@
 /**
  * Email Utilities
  * 
- * Handles sending emails using nodemailer for Exotel call summaries.
+ * Handles sending emails using nodemailer for conversation summaries.
+ * Supports both Exotel phone call summaries and website conversation summaries.
+ * 
+ * Note: For conversation summary emails, use sendConversationSummaryEmail
+ * from conversation-summary.ts which provides unified email formatting
+ * for both phone calls and website conversations.
  */
 
 import { createTransport } from 'nodemailer';

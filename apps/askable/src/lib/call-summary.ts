@@ -1,18 +1,30 @@
 /**
- * Call Summarization Utilities
+ * Call Summarization Utilities (Exotel Phone Calls)
  * 
- * Generates call summaries using Gemini API and stores them in Redis.
+ * This module provides phone call-specific summary functions that wrap the
+ * shared conversation summary functionality. It maintains backward compatibility
+ * with existing Exotel call summary code while using the unified conversation
+ * summary module under the hood.
+ * 
+ * For website agent summaries, use the conversation-summary module directly.
  */
 
-import { GoogleGenAI } from '@google/genai';
 import { createLogger } from '@/lib/utils/logger';
-import { storeCallSummary, CallSummary, normalizePhoneNumber } from '@/lib/phone';
+import { CallSummary, normalizePhoneNumber } from '@/lib/phone';
+import {
+  generateConversationSummary,
+  generateAndStoreConversationSummary,
+  ConversationSummary,
+} from '@/lib/conversation-summary';
 import { sendCallSummaryEmail } from '@/lib/email';
 
 const logger = createLogger('call-summary');
 
 /**
  * Generate a call summary from conversation transcript
+ * 
+ * This function wraps the shared generateConversationSummary function
+ * with phone call-specific defaults.
  * 
  * @param conversationTranscript - Array of conversation turns (user and assistant messages)
  * @param apiKey - Google Generative AI API key
@@ -24,72 +36,22 @@ export async function generateCallSummary(
   apiKey: string,
   agentId?: string
 ): Promise<string> {
-  try {
-    if (!conversationTranscript || conversationTranscript.length === 0) {
-      logger.warn('Empty conversation transcript, returning default summary');
-      return 'No conversation occurred during this call.';
-    }
-
-    // Format conversation transcript
-    const formattedTranscript = conversationTranscript
-      .map((turn) => {
-        const speaker = turn.role === 'user' ? 'Caller' : 'Agent';
-        return `${speaker}: ${turn.content}`;
-      })
-      .join('\n\n');
-
-    // Create summary prompt
-    const summaryPrompt = `You are a call summarization assistant. Please provide a concise summary of the following phone call conversation.
-
-Call Transcript:
-${formattedTranscript}
-
-Please provide a summary that includes:
-1. Main topics discussed
-2. Key points or decisions made
-3. Any action items or follow-ups mentioned
-4. Overall outcome or resolution
-5. All data collected from the call by the agent including phone numbers, email addresses, names, etc.
-
-Keep the summary concise (2-4 sentences) and professional but do not omit any important details.`;
-
-    const genAI = new GoogleGenAI({ apiKey });
-    
-    logger.info('Generating call summary', {
-      transcriptLength: conversationTranscript.length,
-      transcriptChars: formattedTranscript.length,
-      agentId,
-    });
-
-    const result = await genAI.models.generateContent({
-      model: 'gemini-2.0-flash-exp',
-      contents: summaryPrompt,
-    });
-    
-    const summary = (result as any)?.outputText
-      || (result as any)?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text).filter(Boolean).join('\n')
-      || 'Unable to generate summary.';
-
-    logger.info('Call summary generated', {
-      summaryLength: summary.length,
-      agentId,
-    });
-
-    return summary;
-  } catch (error) {
-    logger.error('Error generating call summary', {
-      error: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
-      agentId,
-    });
-    
-    // Return a fallback summary if generation fails
-    return `Call summary generation failed. Call duration: ${conversationTranscript.length} exchanges.`;
-  }
+  // Use shared conversation summary generation
+  // Note: parameter order is (transcript, apiKey, agentId?, conversationType?)
+  return generateConversationSummary(
+    conversationTranscript,
+    apiKey,
+    agentId,
+    'phone'
+  );
 }
 
 /**
  * Generate and store call summary
+ * 
+ * This function wraps the shared generateAndStoreConversationSummary function
+ * with phone call-specific parameters and maintains backward compatibility
+ * with the CallSummary interface.
  * 
  * @param sessionId - Session ID of the call
  * @param phoneNumber - Phone number (From)
@@ -98,7 +60,7 @@ Keep the summary concise (2-4 sentences) and professional but do not omit any im
  * @param callDuration - Call duration in milliseconds (optional)
  * @param agentId - Agent ID used for the call (optional)
  * @param toPhoneNumber - To phone number (called number - optional)
- * @returns Stored call summary
+ * @returns Stored call summary (CallSummary format for backward compatibility)
  */
 export async function generateAndStoreCallSummary(
   sessionId: string,
@@ -118,39 +80,57 @@ export async function generateAndStoreCallSummary(
       agentId,
     });
 
-    // Generate summary
-    const summary = await generateCallSummary(conversationTranscript, apiKey, agentId);
+    // Normalize phone numbers
+    const normalizedPhoneNumber = normalizePhoneNumber(phoneNumber) || phoneNumber;
+    const normalizedToPhoneNumber = toPhoneNumber ? normalizePhoneNumber(toPhoneNumber) : undefined;
 
-    // Store summary
-    await storeCallSummary(sessionId, phoneNumber, summary, callDuration, agentId, toPhoneNumber);
-
-    const callSummary: CallSummary = {
+    // Use shared conversation summary generation
+    const conversationSummary = await generateAndStoreConversationSummary(
       sessionId,
-      phoneNumber,
-      toPhoneNumber,
-      summary,
-      callDuration,
-      timestamp: Date.now(),
-      agentId,
+      conversationTranscript,
+      apiKey,
+      {
+        agentId,
+        duration: callDuration,
+        conversationType: 'phone',
+        phoneNumber: normalizedPhoneNumber,
+        toPhoneNumber: normalizedToPhoneNumber,
+        sendEmail: false, // We'll handle email separately for backward compatibility
+      }
+    );
+
+    if (!conversationSummary) {
+      return null;
+    }
+
+    // Convert to CallSummary format for backward compatibility
+    const callSummary: CallSummary = {
+      sessionId: conversationSummary.sessionId,
+      phoneNumber: normalizedPhoneNumber,
+      toPhoneNumber: normalizedToPhoneNumber,
+      summary: conversationSummary.summary,
+      callDuration: conversationSummary.duration,
+      timestamp: conversationSummary.timestamp,
+      agentId: conversationSummary.agentId,
     };
 
     logger.info('Call summary generated and stored successfully', {
       sessionId,
-      phoneNumber,
-      summaryLength: summary.length,
+      phoneNumber: normalizedPhoneNumber,
+      summaryLength: callSummary.summary.length,
       callDuration,
       agentId,
     });
 
-    // Automatically send email if recipient email is configured
+    // Automatically send email if recipient email is configured (backward compatibility)
     const recipientEmail = process.env.ADMIN_EMAILS || process.env.CALL_SUMMARY_EMAIL;
     if (recipientEmail) {
       // Send email asynchronously (don't block or fail if email fails)
       sendCallSummaryEmail(
         callSummary,
         recipientEmail,
-        normalizePhoneNumber(phoneNumber) || phoneNumber,
-        toPhoneNumber ? normalizePhoneNumber(toPhoneNumber) : undefined
+        normalizedPhoneNumber,
+        normalizedToPhoneNumber
       ).catch((emailError) => {
         logger.warn('Failed to send call summary email automatically', {
           error: emailError instanceof Error ? emailError.message : String(emailError),
@@ -163,7 +143,7 @@ export async function generateAndStoreCallSummary(
       logger.info('Call summary email sending initiated', {
         sessionId,
         recipientEmail,
-        phoneNumber,
+        phoneNumber: normalizedPhoneNumber,
       });
     } else {
       logger.debug('Call summary email not sent - no recipient email configured', {

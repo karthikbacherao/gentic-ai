@@ -96,7 +96,9 @@ export function createGeminiConnection(
         setup: {
           model: session.model,
           generation_config: {
-            response_modalities: ['AUDIO'],
+            // Include both AUDIO and TEXT so we can track conversation transcripts
+            // TEXT is needed for conversation summary generation
+            response_modalities: ['AUDIO', 'TEXT'],
             speech_config: {
               voice_config: {
                 prebuilt_voice_config: { voice_name: 'Puck' }
@@ -107,7 +109,8 @@ export function createGeminiConnection(
           // Transcription settings go here, at the same level as generation_config
           // Place this at the root of the 'setup' object
           input_audio_transcription: {},
-          realtimeInputConfig: {
+          output_audio_transcription: {},
+          /*realtimeInputConfig: {
             automaticActivityDetection: {
               disabled: false, // default
               startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH as any,
@@ -115,7 +118,7 @@ export function createGeminiConnection(
               prefixPaddingMs: 20,
               silenceDurationMs: 200,
             }
-          },
+          },*/
           /*realtime_input_config: {
             automatic_activity_detection: {
               // Lower threshold = more sensitive to short utterances like "yes" or "no"
