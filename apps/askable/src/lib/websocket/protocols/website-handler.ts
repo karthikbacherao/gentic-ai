@@ -33,6 +33,10 @@ export async function handleWebsiteConnection(
   const startTimestamp = Date.now();
   let summaryGenerated = false;
   
+  // Buffer for user input chunks (transcriptions come in chunks, need to combine on turnComplete)
+  let userInputBuffer = '';
+  let lastTrackedUserInput = '';
+  
   // Extract visitor info from WebSocket request if available
   const visitorInfo = {
     ipAddress: (clientWs as any).socket?.remoteAddress || undefined,
@@ -44,6 +48,66 @@ export async function handleWebsiteConnection(
   const visitorId = visitorInfo.ipAddress 
     ? `visitor_${visitorInfo.ipAddress.replace(/:/g, '_')}_${Date.now()}`
     : `visitor_${session.sessionId}`;
+
+  // Helper function to trigger summary generation
+  const triggerSummaryGeneration = () => {
+    if (summaryGenerated) {
+      return; // Already generated
+    }
+    
+    summaryGenerated = true;
+    const duration = Date.now() - startTimestamp;
+    
+    // Check if email should be sent (similar to Exotel - use env vars)
+    const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
+    const emailRecipient = process.env.ADMIN_EMAILS || process.env.WEBSITE_CONVERSATION_EMAIL || process.env.CALL_SUMMARY_EMAIL;
+    
+    logger.info('📝 [Website] Starting conversation summary generation', {
+      sessionId: session.sessionId,
+      transcriptLength: conversationTranscript.length,
+      duration,
+      agentId: session.siteId,
+      willSendEmail: shouldSendEmail && !!emailRecipient,
+      transcriptPreview: conversationTranscript.slice(0, 2).map(m => ({ role: m.role, contentLength: m.content.length })),
+    });
+    
+    // Generate summary asynchronously (don't block)
+    generateAndStoreConversationSummary(
+      session.sessionId,
+      conversationTranscript,
+      session.apiKey,
+      {
+        agentId: session.siteId,
+        duration,
+        conversationType: 'website',
+        visitorId,
+        visitorInfo,
+        sendEmail: shouldSendEmail && !!emailRecipient,
+        emailRecipient: emailRecipient || undefined,
+      }
+    )
+      .then((summary) => {
+        if (summary) {
+          logger.info('✅ [Website] Conversation summary generated and stored successfully', {
+            sessionId: session.sessionId,
+            summaryLength: summary.summary.length,
+            duration: summary.duration,
+            messageCount: summary.messageCount,
+          });
+        } else {
+          logger.warn('⚠️ [Website] Conversation summary generation returned null', {
+            sessionId: session.sessionId,
+          });
+        }
+      })
+      .catch((error) => {
+        logger.error('❌ [Website] Failed to generate conversation summary', {
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+          sessionId: session.sessionId,
+        });
+      });
+  };
 
   // Create Gemini connection
   geminiConnection = createGeminiConnection(session, {
@@ -92,24 +156,45 @@ export async function handleWebsiteConnection(
       }
     },
     onUserInput: (text: string) => {
-      // Track user speech transcription for conversation summary
+      // Buffer user input chunks - accumulate until turnComplete
+      // Transcriptions come in chunks as the user speaks (e.g., " got", " me a", " little")
       if (text && text.trim()) {
-        conversationTranscript.push({
-          role: 'user',
-          content: text.trim(),
-        });
-        logger.info('📝 [Website] Added user message to transcript', {
+        userInputBuffer += text;
+        logger.debug('📝 [Website] Buffered user input chunk', {
           sessionId: session.sessionId,
-          textLength: text.length,
-          textPreview: text.substring(0, 100),
-          transcriptLength: conversationTranscript.length,
+          chunk: text,
+          bufferLength: userInputBuffer.length,
+          bufferPreview: userInputBuffer.substring(0, 100),
         });
-      } else {
-        logger.debug('⚠️ [Website] onUserInput called with empty text', {
-          sessionId: session.sessionId,
-          text: text,
-          textType: typeof text,
-        });
+      }
+    },
+    onTurnComplete: () => {
+      // When turn completes, add the complete buffered user input to transcript
+      if (userInputBuffer.trim()) {
+        const completeUserInput = userInputBuffer.trim();
+        
+        // Only add if it's different from the last tracked input (avoid duplicates)
+        if (completeUserInput !== lastTrackedUserInput) {
+          conversationTranscript.push({
+            role: 'user',
+            content: completeUserInput,
+          });
+          logger.info('📝 [Website] Added complete user message to transcript (turnComplete)', {
+            sessionId: session.sessionId,
+            textLength: completeUserInput.length,
+            textPreview: completeUserInput.substring(0, 100),
+            transcriptLength: conversationTranscript.length,
+          });
+          lastTrackedUserInput = completeUserInput;
+        } else {
+          logger.debug('⚠️ [Website] Skipping duplicate user input', {
+            sessionId: session.sessionId,
+            textPreview: completeUserInput.substring(0, 50),
+          });
+        }
+        
+        // Clear buffer after processing
+        userInputBuffer = '';
       }
     },
     onInterrupted: () => {
@@ -136,43 +221,9 @@ export async function handleWebsiteConnection(
     onClose: () => {
       logger.debug('Gemini connection closed');
       
-      // Generate conversation summary when connection closes (similar to Exotel handler)
+      // Generate conversation summary when connection closes (if not already generated)
       if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
-        summaryGenerated = true;
-        const duration = Date.now() - startTimestamp;
-        
-        // Check if email should be sent (similar to Exotel - use env vars)
-        const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
-        const emailRecipient = process.env.ADMIN_EMAILS || process.env.WEBSITE_CONVERSATION_EMAIL || process.env.CALL_SUMMARY_EMAIL;
-        
-        // Generate summary asynchronously (don't block connection close)
-        generateAndStoreConversationSummary(
-          session.sessionId,
-          conversationTranscript,
-          session.apiKey,
-          {
-            agentId: session.siteId,
-            duration,
-            conversationType: 'website',
-            visitorId,
-            visitorInfo,
-            sendEmail: shouldSendEmail && !!emailRecipient,
-            emailRecipient: emailRecipient || undefined,
-          }
-        ).catch((error) => {
-          logger.error('Failed to generate conversation summary', {
-            error: error instanceof Error ? error.message : String(error),
-            sessionId: session.sessionId,
-          });
-        });
-        
-        logger.info('📝 [Website] Conversation summary generation initiated', {
-          sessionId: session.sessionId,
-          transcriptLength: conversationTranscript.length,
-          duration,
-          agentId: session.siteId,
-          willSendEmail: shouldSendEmail && !!emailRecipient,
-        });
+        triggerSummaryGeneration();
       }
       
       if (clientWs.readyState === WebSocket.OPEN) {
@@ -196,6 +247,8 @@ export async function handleWebsiteConnection(
         // Website sends audio in 16kHz PCM format (already correct for Gemini)
         geminiConnection?.sendAudio(message.audio, 16000);
       } else if (message.type === 'audioStreamEnd') {
+        // audioStreamEnd indicates the user finished speaking (end of audio chunk)
+        // This triggers Gemini to respond, but doesn't mean the conversation is over
         geminiConnection?.sendAudioStreamEnd();
       }
     } catch (error) {

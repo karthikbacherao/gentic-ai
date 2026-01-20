@@ -16,6 +16,7 @@ export interface GeminiConnectionCallbacks {
   onAudioReceived: (audioData: string, mimeType: string) => void;
   onTextReceived?: (text: string) => void;
   onUserInput?: (text: string) => void; // User speech transcription
+  onTurnComplete?: () => void; // Called when Gemini completes a turn (turnComplete or generationComplete)
   onInterrupted?: () => void;
   onError?: (error: Error) => void;
   onClose?: () => void;
@@ -96,9 +97,9 @@ export function createGeminiConnection(
         setup: {
           model: session.model,
           generation_config: {
-            // Include both AUDIO and TEXT so we can track conversation transcripts
-            // TEXT is needed for conversation summary generation
-            response_modalities: ['AUDIO', 'TEXT'],
+            // Native audio models only support AUDIO modality
+            // Text transcripts come via output_audio_transcription instead
+            response_modalities: ['AUDIO'],
             speech_config: {
               voice_config: {
                 prebuilt_voice_config: { voice_name: 'Puck' }
@@ -110,22 +111,15 @@ export function createGeminiConnection(
           // Place this at the root of the 'setup' object
           input_audio_transcription: {},
           output_audio_transcription: {},
-          /*realtimeInputConfig: {
-            automaticActivityDetection: {
-              disabled: false, // default
-              startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH as any,
-              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH as any,
-              prefixPaddingMs: 20,
-              silenceDurationMs: 200,
-            }
-          },*/
-          /*realtime_input_config: {
+          realtime_input_config: {
             automatic_activity_detection: {
-              // Lower threshold = more sensitive to short utterances like "yes" or "no"
-              start_threshold: 0.3, // More sensitive start detection
-              end_threshold: 0.5    // Controls how quickly it stops listening
+              disabled: false, // default
+              start_of_speech_sensitivity: 0.5,
+              end_of_speech_sensitivity: 0.5,
+              prefix_padding_ms: 20,
+              silence_duration_ms: 200,
             }
-          },*/
+          },
           system_instruction: {
             parts: [{ text: session.systemPrompt }]
           }
@@ -156,18 +150,38 @@ export function createGeminiConnection(
     geminiWs.on('message', (data: WebSocket.Data) => {
       try {
         const rawData = data.toString();
-        logger.debug('📥 [Gemini] Message received', {
-          dataLength: rawData.length,
-          dataPreview: rawData.substring(0, 200),
-          timestamp: new Date().toISOString(),
-        });
-        logger.debug('📥 [Gemini] Message received', {
-          dataLength: rawData.length,
-          dataPreview: rawData.substring(0, 200),
-          timestamp: new Date().toISOString(),
-        });
+        // Disabled verbose logging - uncomment for debugging
+        // logger.debug('📥 [Gemini] Message received', {
+        //   dataLength: rawData.length,
+        //   dataPreview: rawData.substring(0, 200),
+        //   timestamp: new Date().toISOString(),
+        // });
         
         const message = JSON.parse(rawData);
+        
+        // Handle both camelCase (v1beta) and snake_case (v1alpha) formats
+        const serverContent = (message as any).serverContent || (message as any).server_content;
+        
+        // Log full message structure for debugging transcription issues
+        if (serverContent) {
+          const hasInputTranscription = !!(serverContent.inputTranscription || serverContent.input_transcription);
+          const hasOutputTranscription = !!(serverContent.outputAudioTranscription || serverContent.output_audio_transcription);
+          const hasModelTurn = !!(serverContent.modelTurn || serverContent.model_turn);
+          const modelTurn = serverContent.modelTurn || serverContent.model_turn;
+          const parts = modelTurn?.parts;
+          const hasTextParts = parts && Array.isArray(parts) && parts.some((p: any) => p.text || (p as any).text);
+          
+          if (hasInputTranscription || hasOutputTranscription || hasTextParts) {
+            logger.info('🔍 [Gemini] Message contains transcription or text', {
+              hasInputTranscription,
+              hasOutputTranscription,
+              hasModelTurn,
+              hasTextParts,
+              partsCount: parts?.length || 0,
+              serverContentKeys: Object.keys(serverContent),
+            });
+          }
+        }
         
         // Send initial message after setup is confirmed (first message from Gemini)
         if (setupSent && !initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
@@ -208,22 +222,54 @@ export function createGeminiConnection(
           }
           processMessageQueue();
         }
-        
-        // Handle both camelCase (v1beta) and snake_case (v1alpha) formats
-        const serverContent = (message as any).serverContent || (message as any).server_content;
         const modelTurn = serverContent?.modelTurn || serverContent?.model_turn;
         const parts = modelTurn?.parts;
         const interrupted = serverContent?.interrupted;
+        
+        // Check for turn completion signals
+        const turnComplete = serverContent?.turnComplete || serverContent?.turn_complete;
+        const generationComplete = serverContent?.generationComplete || serverContent?.generation_complete;
+        
+        // Handle turn completion
+        if ((turnComplete || generationComplete) && callbacks.onTurnComplete) {
+          logger.info('✅ [Gemini] Turn/generation complete detected', {
+            turnComplete: !!turnComplete,
+            generationComplete: !!generationComplete,
+          });
+          callbacks.onTurnComplete();
+        }
         
         // Handle user input transcription (user speech)
         const inputTranscription = serverContent?.inputTranscription || serverContent?.input_transcription;
         if (inputTranscription?.text && callbacks.onUserInput) {
           const userText = inputTranscription.text;
-          logger.debug('💬 [Gemini] User input transcription received', {
+          logger.info('💬 [Gemini] User input transcription received', {
             textLength: userText.length,
-            text: userText.substring(0, 100), // Preview first 100 chars
+            textPreview: userText.substring(0, 100), // Preview first 100 chars
           });
           callbacks.onUserInput(userText);
+        } else if (inputTranscription?.text && !callbacks.onUserInput) {
+          logger.warn('⚠️ [Gemini] User input transcription received but onUserInput callback not provided', {
+            textLength: inputTranscription.text.length,
+            textPreview: inputTranscription.text.substring(0, 100),
+          });
+        }
+        
+        // Handle output audio transcription (assistant speech - text transcript of audio responses)
+        // This is used when response_modalities only includes AUDIO (native audio models)
+        const outputTranscription = serverContent?.outputAudioTranscription || serverContent?.output_audio_transcription;
+        if (outputTranscription?.text && callbacks.onTextReceived) {
+          const assistantText = outputTranscription.text;
+          logger.info('📝 [Gemini] Output audio transcription received (assistant speech)', {
+            textLength: assistantText.length,
+            textPreview: assistantText.substring(0, 100),
+          });
+          callbacks.onTextReceived(assistantText);
+        } else if (outputTranscription?.text && !callbacks.onTextReceived) {
+          logger.warn('⚠️ [Gemini] Output audio transcription received but onTextReceived callback not provided', {
+            textLength: outputTranscription.text.length,
+            textPreview: outputTranscription.text.substring(0, 100),
+          });
         }
         
         logger.debug('🔍 [Gemini] Parsing message structure', {
@@ -232,6 +278,8 @@ export function createGeminiConnection(
           partsCount: parts?.length || 0,
           isPartsArray: Array.isArray(parts),
           hasInputTranscription: !!inputTranscription,
+          hasOutputTranscription: !!outputTranscription,
+          serverContentKeys: serverContent ? Object.keys(serverContent) : [],
           hasOnAudioReceived: !!callbacks.onAudioReceived,
           hasOnTextReceived: !!callbacks.onTextReceived,
           hasOnUserInput: !!callbacks.onUserInput,
@@ -254,10 +302,20 @@ export function createGeminiConnection(
             const inlineData = (part as any).inlineData || (part as any).inline_data;
             const text = (part as any).text;
             
+            // Log text parts to debug transcript tracking
+            if (text) {
+              logger.info('📝 [Gemini] Text part received', {
+                textLength: text.length,
+                textPreview: text.substring(0, 100),
+                hasOnTextReceived: !!callbacks.onTextReceived,
+              });
+            }
+            
             logger.debug('🔍 [Gemini] Checking part', {
               hasInlineData: !!inlineData,
               hasInlineDataData: !!inlineData?.data,
               hasText: !!text,
+              textLength: text?.length || 0,
               inlineDataKeys: inlineData ? Object.keys(inlineData) : [],
               mimeType: inlineData?.mimeType || inlineData?.mime_type,
               dataLength: inlineData?.data?.length || 0,
@@ -308,7 +366,16 @@ export function createGeminiConnection(
             }
             
             if (text && callbacks.onTextReceived) {
+              logger.info('📤 [Gemini] Calling onTextReceived callback', {
+                textLength: text.length,
+                textPreview: text.substring(0, 100),
+              });
               callbacks.onTextReceived(text);
+            } else if (text && !callbacks.onTextReceived) {
+              logger.warn('⚠️ [Gemini] Text received but onTextReceived callback not provided', {
+                textLength: text.length,
+                textPreview: text.substring(0, 100),
+              });
             }
           }
         } else {
@@ -370,11 +437,12 @@ export function createGeminiConnection(
   // Return connection interface
   return {
     sendAudio: (audioData: string, sampleRate: number = 16000) => {
+      // Use snake_case format to match voice-proxy.js (which works)
       const realtimeInput = {
         realtime_input: {
           media_chunks: [
             {
-              mime_type: `audio/pcm;rate=${sampleRate}`,
+              mime_type: `audio/pcm;rate=${sampleRate}`, // snake_case to match working implementation
               data: audioData,
             },
           ],

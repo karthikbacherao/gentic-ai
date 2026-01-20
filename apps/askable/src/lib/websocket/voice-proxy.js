@@ -217,6 +217,52 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     }
   }
 
+  // Route website to TypeScript handler (has conversation tracking and summary generation)
+  /*
+  if (detectedProtocol === 'website') {
+    try {
+      // Try to load TypeScript handler using ts-node/tsx
+      // First try direct require (if compiled JS exists)
+      let handleWebsiteConnection;
+      try {
+        const handler = require('./protocols/website-handler.js');
+        handleWebsiteConnection = handler.handleWebsiteConnection;
+      } catch (e) {
+        // If JS doesn't exist, try TypeScript with ts-node
+        const handler = require('./protocols/website-handler.ts');
+        handleWebsiteConnection = handler.handleWebsiteConnection;
+      }
+      
+      if (!handleWebsiteConnection || typeof handleWebsiteConnection !== 'function') {
+        throw new Error('handleWebsiteConnection not found or not a function');
+      }
+      
+      const session = await getSession(sessionId);
+      
+      if (!session) {
+        logger.error('Session not found for website handler:', sessionId);
+        clientWs.close(1008, 'Session not found');
+        return;
+      }
+      
+      logger.debug('Routing to website handler', {
+        sessionId,
+        hasSession: !!session,
+        siteId: session.siteId,
+      });
+      
+      await handleWebsiteConnection(clientWs, session);
+      return;
+    } catch (error) {
+      logger.error('Failed to load website handler, falling back to direct connection:', {
+        error: error.message,
+        stack: error.stack,
+      });
+      // Fall through to direct connection below (legacy behavior)
+    }
+  }
+*/
+
   const session = await getSession(sessionId);
   
   if (!session) {
@@ -230,7 +276,34 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     siteId: session.siteId,
   });
 
-  // Connect to Google Gemini WebSocket
+  // For website protocol, route to website-handler which has conversation tracking
+  /*
+  if (detectedProtocol === 'website1') {
+    try {
+      const { handleWebsiteConnection } = require('./protocols/website-handler.js');
+      
+      if (!handleWebsiteConnection || typeof handleWebsiteConnection !== 'function') {
+        throw new Error('handleWebsiteConnection not found or not a function');
+      }
+      
+      logger.debug('Routing to website handler', {
+        sessionId,
+        hasSession: !!session,
+      });
+      
+      await handleWebsiteConnection(clientWs, session);
+      return;
+    } catch (error) {
+      logger.error('Failed to load website handler, falling back to direct connection:', {
+        error: error.message,
+        stack: error.stack,
+      });
+      // Fall through to direct connection below
+    }
+  }
+*/
+
+  // Connect to Google Gemini WebSocket (fallback for website or if handler fails)
   const geminiWsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(session.apiKey)}`;
   
   logger.debug('Connecting to Gemini WebSocket:', {
@@ -267,13 +340,58 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
     geminiWs.on('open', () => {
       logger.debug('Connected to Gemini WebSocket');
-      
+     
+      const setupMessage = {
+        setup: {
+          model: session.model,
+          generation_config: {
+            // Native audio models only support AUDIO modality
+            // Text transcripts come via output_audio_transcription instead
+            response_modalities: ['AUDIO'],
+            speech_config: {
+              voice_config: {
+                prebuilt_voice_config: { voice_name: 'Puck' }
+              }
+            },
+          },
+          // Enable input audio transcription to get user speech transcripts
+          // Transcription settings go here, at the same level as generation_config
+          // Place this at the root of the 'setup' object
+          input_audio_transcription: {},
+          output_audio_transcription: {},
+          /*
+          realtime_input_config: {
+            automatic_activity_detection: {
+              disabled: false, // default
+              //start_threshold: "SENSITIVITY_HIGH",
+              //end_threshold: "SENSITIVITY_HIGH",
+              prefix_padding_ms: 20,
+              silence_duration_ms: 500,
+            }
+          },
+          */
+          system_instruction: {
+            parts: [{ text: session.systemPrompt }]
+          }
+        }
+      };
+/*
       // Send setup message immediately to activate Native Audio model features
       const setupMessage = {
         setup: {
           model: session.model,
           generation_config: {
             response_modalities: ['AUDIO'],
+            input_audio_transcription: {},
+            output_audio_transcription: {},
+            realtime_input_config: {
+              automatic_activity_detection: {
+                start_threshold: 0.3, // More sensitive start detection
+                end_threshold: 0.5, // Controls how quickly it stops listening, lower is more sensitive
+                prefix_padding_ms: 20, // Add padding to the start of the speech
+                silence_duration_ms: 500, // Stop listening after silence for this duration
+              },
+            },
             speech_config: {
               voice_config: {
                 prebuilt_voice_config: { voice_name: 'Puck' }
@@ -285,8 +403,19 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
         }
       };
-
+*/
       const setupJson = JSON.stringify(setupMessage);
+      
+      // Log setup message structure for debugging (without sensitive data)
+      logger.debug('Setup message structure:', {
+        setupKeys: Object.keys(setupMessage.setup),
+        generationConfigKeys: Object.keys(setupMessage.setup.generation_config || {}),
+        hasRealtimeInputConfig: !!setupMessage.setup.realtime_input_config,
+        realtimeInputConfigKeys: setupMessage.setup.realtime_input_config ? Object.keys(setupMessage.setup.realtime_input_config) : [],
+        hasAutomaticActivityDetection: !!setupMessage.setup.realtime_input_config?.automatic_activity_detection,
+        automaticActivityDetectionKeys: setupMessage.setup.realtime_input_config?.automatic_activity_detection ? Object.keys(setupMessage.setup.realtime_input_config.automatic_activity_detection) : [],
+      });
+      
       geminiWs.send(setupJson);
       setupSent = true;
       logger.debug('Setup message sent to Gemini', {
@@ -300,10 +429,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     geminiWs.on('message', (data) => {
       try {
         const rawData = data.toString();
-        logger.debug('Received message from Gemini', {
-          dataLength: rawData.length,
-          dataPreview: rawData.substring(0, 200),
-        });
+        // Disabled verbose logging - uncomment for debugging
+        // logger.debug('Received message from Gemini', {
+        //   dataLength: rawData.length,
+        //   dataPreview: rawData.substring(0, 200),
+        // });
         
         const message = JSON.parse(rawData);
         
@@ -335,15 +465,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         const parts = modelTurn?.parts;
         const interrupted = serverContent?.interrupted;
         
-        logger.debug('Parsed Gemini message', {
-          hasServerContent: !!serverContent,
-          hasModelTurn: !!modelTurn,
-          hasParts: !!parts,
-          partsCount: parts?.length || 0,
-          interrupted: !!interrupted,
-          messageKeys: Object.keys(message),
-          serverContentKeys: serverContent ? Object.keys(serverContent) : [],
-        });
+        // Disabled verbose logging - uncomment for debugging
+        // logger.debug('Parsed Gemini message', {
+        //   hasServerContent: !!serverContent,
+        //   hasModelTurn: !!modelTurn,
+        //   hasParts: !!parts,
+        //   partsCount: parts?.length || 0,
+        //   interrupted: !!interrupted,
+        //   messageKeys: Object.keys(message),
+        //   serverContentKeys: serverContent ? Object.keys(serverContent) : [],
+        // });
         
         // Handle server_content with audio
         if (parts && Array.isArray(parts)) {
@@ -353,12 +484,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             const inlineData = part.inlineData || part.inline_data;
             const text = part.text;
             
-            logger.debug('Processing part', {
-              hasInlineData: !!inlineData,
-              hasText: !!text,
-              inlineDataMimeType: inlineData?.mimeType || inlineData?.mime_type,
-              inlineDataLength: inlineData?.data?.length || 0,
-            });
+            // Disabled verbose logging - uncomment for debugging
+            // logger.debug('Processing part', {
+            //   hasInlineData: !!inlineData,
+            //   hasText: !!text,
+            //   inlineDataMimeType: inlineData?.mimeType || inlineData?.mime_type,
+            //   inlineDataLength: inlineData?.data?.length || 0,
+            // });
             
             if (inlineData?.data) {
               // Forward audio to client
@@ -368,14 +500,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                 mimeType: inlineData.mimeType || inlineData.mime_type || 'audio/pcm',
               };
               
-              logger.debug('Forwarding audio to client', {
-                dataLength: audioMessage.data.length,
-                mimeType: audioMessage.mimeType,
-              });
+              // Disabled verbose logging - uncomment for debugging
+              // logger.debug('Forwarding audio to client', {
+              //   dataLength: audioMessage.data.length,
+              //   mimeType: audioMessage.mimeType,
+              // });
               
               if (clientWs.readyState === WebSocket.OPEN) {
                 clientWs.send(JSON.stringify(audioMessage));
-                logger.debug('Audio message sent to client');
+                // Disabled verbose logging - uncomment for debugging
+                // logger.debug('Audio message sent to client');
               } else {
                 logger.warn('Client WebSocket not open, cannot send audio', {
                   readyState: clientWs.readyState,
@@ -425,6 +559,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         message: error.message,
         code: error.code,
         type: error.type,
+        stack: error.stack,
         url: geminiWsUrl.replace(session.apiKey, '***REDACTED***'),
       });
       if (clientWs.readyState === WebSocket.OPEN) {
@@ -436,8 +571,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       }
     });
 
-    geminiWs.on('close', () => {
-      logger.debug('Gemini WebSocket closed');
+    geminiWs.on('close', (code, reason) => {
+      const reasonString = reason ? reason.toString() : 'No reason provided';
+      logger.error('Gemini WebSocket closed', {
+        code,
+        reason: reasonString,
+        setupSent,
+        initialMessageSent,
+        queuedMessages: messageQueue.length,
+        timestamp: new Date().toISOString(),
+      });
       if (clientWs.readyState === WebSocket.OPEN) {
         clientWs.close();
       }
@@ -447,17 +590,19 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     clientWs.on('message', (data) => {
       try {
         const rawData = data.toString();
-        logger.debug('Received message from client', {
-          dataLength: rawData.length,
-          dataPreview: rawData.substring(0, 100),
-        });
+        // Disabled verbose logging - uncomment for debugging
+        // logger.debug('Received message from client', {
+        //   dataLength: rawData.length,
+        //   dataPreview: rawData.substring(0, 100),
+        // });
         
         const message = JSON.parse(rawData);
-        logger.debug('Parsed client message', {
-          type: message.type,
-          hasAudio: !!message.audio,
-          audioLength: message.audio?.length || 0,
-        });
+        // Disabled verbose logging - uncomment for debugging
+        // logger.debug('Parsed client message', {
+        //   type: message.type,
+        //   hasAudio: !!message.audio,
+        //   audioLength: message.audio?.length || 0,
+        // });
         
         // Prepare message to send to Gemini
         let messageToSend = null;
@@ -476,11 +621,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           };
           
           messageToSend = JSON.stringify(realtimeInput);
-          logger.debug('Prepared audio message for Gemini', {
-            messageLength: messageToSend.length,
-            audioDataLength: message.audio.length,
-            mimeType: 'audio/pcm;rate=16000',
-          });
+          // Disabled verbose logging - uncomment for debugging
+          // logger.debug('Prepared audio message for Gemini', {
+          //   messageLength: messageToSend.length,
+          //   audioDataLength: message.audio.length,
+          //   mimeType: 'audio/pcm;rate=16000',
+          // });
         }
 
         // Handle audio stream end
@@ -499,7 +645,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         if (messageToSend) {
           if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
             geminiWs.send(messageToSend);
-            logger.debug('Message sent to Gemini successfully');
+            // Disabled verbose logging - uncomment for debugging
+            // logger.debug('Message sent to Gemini successfully');
           } else {
             // Queue message for later
             messageQueue.push(messageToSend);

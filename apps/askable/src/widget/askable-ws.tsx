@@ -30,10 +30,7 @@ interface AskableWidgetConfig {
 type DisplayState =
   | 'Connecting...'
   | 'Listening'
-  | 'Speaking'
-  | 'Submitting email address...'
-  | 'Done'
-  | 'Click mic to start';
+  | 'Click to start';
 
 interface WidgetState {
   isRecording: boolean;
@@ -169,7 +166,7 @@ function AskableWSWidgetComponent(props: {
 }) {
   const { language, wsUrl, sessionId, onStateChange, onMicApiReady, initialConnected = false } = props;
 
-  const [displayState, setDisplayState] = useState<DisplayState>('Click mic to start');
+  const [displayState, setDisplayState] = useState<DisplayState>('Click to start');
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isConnected, setIsConnected] = useState(initialConnected);
@@ -280,13 +277,17 @@ function AskableWSWidgetComponent(props: {
       if (!url.searchParams.has('protocol')) {
         url.searchParams.set('protocol', 'website');
       }
+      // Add sample rate parameter for proper audio processing
+      if (!url.searchParams.has('sampleRate')) {
+        url.searchParams.set('sampleRate', '16000');
+      }
       const ws = new WebSocket(url.toString());
       wsRef.current = ws;
 
       ws.onopen = () => {
         logger.debug('WebSocket connected');
         setIsConnected(true);
-        setDisplayState('Click mic to start');
+        setDisplayState('Click to start');
       };
 
       ws.onmessage = (event) => {
@@ -301,7 +302,7 @@ function AskableWSWidgetComponent(props: {
             logger.debug('Text response:', message.text);
           } else if (message.type === 'error') {
             logger.error('Error from server:', message.message);
-            setDisplayState('Click mic to start');
+            setDisplayState('Click to start');
           }
         } catch (error) {
           logger.error('Error parsing message:', error);
@@ -310,7 +311,7 @@ function AskableWSWidgetComponent(props: {
 
       ws.onerror = (error) => {
         logger.error('WebSocket error:', error);
-        setDisplayState('Click mic to start');
+        setDisplayState('Click to start');
         setIsConnected(false);
       };
 
@@ -318,11 +319,11 @@ function AskableWSWidgetComponent(props: {
         logger.debug('WebSocket closed');
         setIsConnected(false);
         setIsRecording(false);
-        setDisplayState('Click mic to start');
+        setDisplayState('Click to start');
       };
     } catch (error) {
       logger.error('Connection error:', error);
-      setDisplayState('Click mic to start');
+      setDisplayState('Click to start');
     }
   }, [wsUrl, playAudioChunk, stopAllPlayback]);
 
@@ -354,11 +355,11 @@ function AskableWSWidgetComponent(props: {
       setDisplayState('Listening');
     } catch (error) {
       logger.error('Error starting recording:', error);
-      setDisplayState('Click mic to start');
+      setDisplayState('Click to start');
     }
   }, [isRecording, ensureOutputContext, resumeAudio]);
 
-  // Stop recording
+  // Stop recording and disconnect
   const stopRecording = useCallback(() => {
     if (resamplerRef.current) {
       resamplerRef.current.stop();
@@ -369,10 +370,15 @@ function AskableWSWidgetComponent(props: {
       wsRef.current.send(JSON.stringify({
         type: 'audioStreamEnd',
       }));
+      
+      // Close WebSocket immediately to disconnect
+      logger.debug('Closing WebSocket to disconnect');
+      wsRef.current.close();
     }
 
     setIsRecording(false);
-    setDisplayState('Click mic to start');
+    setIsConnected(false);
+    setDisplayState('Click to start');
   }, []);
 
   // Handle mic click
@@ -438,18 +444,10 @@ function AskableWSWidgetComponent(props: {
     }
   }, [isRecording, isSpeaking, isConnected, displayState, language, onStateChange]);
 
-  // Update display state based on speaking/recording
+  // Keep display state as "Listening" when recording, regardless of speaking
   useEffect(() => {
-    if (displayState === 'Submitting email address...' || displayState === 'Done') {
-      return;
-    }
-    if (isSpeaking) {
-      if (displayState === 'Connecting...' || displayState === 'Listening') {
-        setDisplayState('Speaking');
-      }
-    } else if (!isSpeaking && isRecording && displayState === 'Speaking') {
-      setDisplayState('Listening');
-    }
+    // Don't change display state when speaking - keep it as "Listening"
+    // This simplifies the UI to just two states
   }, [isSpeaking, isRecording, displayState]);
 
   return null;
@@ -586,7 +584,7 @@ class AskableWSWidget {
         height: 64px;
         border-radius: 50%;
         border: none;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
         color: white;
         cursor: pointer;
         display: flex;
@@ -605,10 +603,6 @@ class AskableWSWidget {
       .askable-mic-button.recording {
         background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
         animation: pulse 1.5s ease-in-out infinite;
-      }
-
-      .askable-mic-button.connected {
-        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
       }
 
       @keyframes pulse {
@@ -702,7 +696,7 @@ class AskableWSWidget {
         isRecording: false,
         isSpeaking: false,
         isConnected: false,
-        displayState: 'Click mic to start',
+        displayState: 'Click to start',
         language: this.config.language || 'en',
       };
 
@@ -712,15 +706,9 @@ class AskableWSWidget {
     if (effectiveState.isRecording) {
       micButton.classList.add('recording');
       status.classList.add('recording');
-    } else if (effectiveState.isConnected) {
-      micButton.classList.add('connected');
     }
 
-    if (effectiveState.isSpeaking) {
-      status.classList.add('speaking');
-    }
-
-    status.textContent = effectiveState.displayState || 'Click mic to start';
+    status.textContent = effectiveState.displayState || 'Click to start';
   }
 
   private showError(message: string) {
