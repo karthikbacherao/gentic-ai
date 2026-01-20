@@ -276,6 +276,102 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     siteId: session.siteId,
   });
 
+  // Conversation tracking for summary generation
+  const conversationTranscript = [];
+  const startTimestamp = Date.now();
+  let summaryGenerated = false;
+  
+  // Buffer for user input chunks (transcriptions come in chunks, need to combine on turn completion)
+  let userInputBuffer = '';
+  let lastTrackedUserInput = '';
+  
+  // Buffer for assistant output chunks (for consolidated logging per turn)
+  let assistantOutputBuffer = '';
+  let turnStartTime = Date.now();
+  
+  // Extract visitor info from WebSocket request if available
+  const visitorInfo = {
+    ipAddress: clientWs?.socket?.remoteAddress || undefined,
+    userAgent: clientWs?.upgradeReq?.headers?.['user-agent'] || undefined,
+    referrer: clientWs?.upgradeReq?.headers?.referer || undefined,
+  };
+  
+  // Generate visitor ID from available info
+  const visitorId = visitorInfo.ipAddress 
+    ? `visitor_${visitorInfo.ipAddress.replace(/:/g, '_')}_${Date.now()}`
+    : `visitor_${sessionId}`;
+
+  // Helper function to trigger summary generation
+  const triggerSummaryGeneration = async () => {
+    if (summaryGenerated) {
+      return; // Already generated
+    }
+    
+    summaryGenerated = true;
+    const duration = Date.now() - startTimestamp;
+    
+    // Check if email should be sent (similar to website-handler)
+    const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
+    const emailRecipient = process.env.ADMIN_EMAILS || process.env.WEBSITE_CONVERSATION_EMAIL || process.env.CALL_SUMMARY_EMAIL;
+    
+    logger.info('📝 [VoiceProxy] Starting conversation summary generation', {
+      sessionId,
+      transcriptLength: conversationTranscript.length,
+      duration,
+      agentId: session.siteId,
+      willSendEmail: shouldSendEmail && !!emailRecipient,
+      transcriptPreview: conversationTranscript.slice(0, 2).map(m => ({ role: m.role, contentLength: m.content.length })),
+    });
+    
+    // Import generateAndStoreConversationSummary dynamically
+    try {
+      const { generateAndStoreConversationSummary } = require('@/lib/conversation-summary.ts');
+      
+      // Generate summary asynchronously (don't block)
+      generateAndStoreConversationSummary(
+        sessionId,
+        conversationTranscript,
+        session.apiKey,
+        {
+          agentId: session.siteId,
+          duration,
+          conversationType: 'website',
+          visitorId,
+          visitorInfo,
+          sendEmail: shouldSendEmail && !!emailRecipient,
+          emailRecipient: emailRecipient || undefined,
+        }
+      )
+        .then((summary) => {
+          if (summary) {
+            logger.info('✅ [VoiceProxy] Conversation summary generated and stored successfully', {
+              sessionId,
+              summaryLength: summary.summary.length,
+              duration: summary.duration,
+              messageCount: summary.messageCount,
+            });
+          } else {
+            logger.warn('⚠️ [VoiceProxy] Conversation summary generation returned null', {
+              sessionId,
+            });
+          }
+        })
+        .catch((error) => {
+          logger.error('❌ [VoiceProxy] Failed to generate conversation summary', {
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
+            sessionId,
+          });
+        });
+    } catch (error) {
+      logger.error('❌ [VoiceProxy] Failed to import conversation summary module', {
+        error: error.message,
+        stack: error.stack,
+        sessionId,
+      });
+    }
+  };
+
   // For website protocol, route to website-handler which has conversation tracking
   /*
   if (detectedProtocol === 'website1') {
@@ -344,21 +440,43 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       const setupMessage = {
         setup: {
           model: session.model,
+          input_audio_transcription: {},
+          output_audio_transcription: {},
           generation_config: {
             // Native audio models only support AUDIO modality
             // Text transcripts come via output_audio_transcription instead
             response_modalities: ['AUDIO'],
+            //inputAudioTranscription: {}, 
+            //outputAudioTranscription: {},
             speech_config: {
               voice_config: {
                 prebuilt_voice_config: { voice_name: 'Puck' }
               }
             },
           },
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              disabled: false, // default
+              startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
+              endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+              prefixPaddingMs: 20,
+              silenceDurationMs: 200,
+            }
+          },
+          /*realtime_input_config: {
+            automatic_activity_detection: {
+              //start_of_speech_sensitivity: "START_SENSITIVITY_MEDIUM",
+              //end_of_speech_sensitivity: "END_SENSITIVITY_HIGH",
+              startOfSpeechSensitivity: "START_SENSITIVITY_LOW", 
+              endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+              // Ensure these are numbers, not strings
+              silence_duration_ms: 500, 
+              prefix_padding_ms: 20
+            }
+          },*/
           // Enable input audio transcription to get user speech transcripts
           // Transcription settings go here, at the same level as generation_config
           // Place this at the root of the 'setup' object
-          input_audio_transcription: {},
-          output_audio_transcription: {},
           /*
           realtime_input_config: {
             automatic_activity_detection: {
@@ -429,12 +547,6 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     geminiWs.on('message', (data) => {
       try {
         const rawData = data.toString();
-        // Disabled verbose logging - uncomment for debugging
-        // logger.debug('Received message from Gemini', {
-        //   dataLength: rawData.length,
-        //   dataPreview: rawData.substring(0, 200),
-        // });
-        
         const message = JSON.parse(rawData);
         
         // Send initial message after setup is confirmed (first message from Gemini)
@@ -459,8 +571,90 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           processMessageQueue();
         }
         
-        // Handle both camelCase (v1beta) and snake_case (v1alpha) formats
+        // Track conversation for summary generation
         const serverContent = message.serverContent || message.server_content;
+        
+        // Handle turn completion (when user finishes speaking)
+        const turnComplete = serverContent?.turnComplete || serverContent?.turn_complete;
+        const generationComplete = serverContent?.generationComplete || serverContent?.generation_complete;
+        
+        if (turnComplete || generationComplete) {
+          const turnDuration = Date.now() - turnStartTime;
+          
+          // Log consolidated turn information
+          logger.info('🔄 [VoiceProxy] Turn completed', {
+            sessionId,
+            turnDuration: `${turnDuration}ms`,
+            userInput: userInputBuffer.trim() || '(no speech detected)',
+            assistantOutput: assistantOutputBuffer.trim() || '(no response yet)',
+            transcriptLength: conversationTranscript.length,
+          });
+          
+          // When turn completes, add the complete buffered user input to transcript
+          if (userInputBuffer.trim()) {
+            const completeUserInput = userInputBuffer.trim();
+            
+            // Only add if it's different from the last tracked input (avoid duplicates)
+            if (completeUserInput !== lastTrackedUserInput) {
+              conversationTranscript.push({
+                role: 'user',
+                content: completeUserInput,
+              });
+              lastTrackedUserInput = completeUserInput;
+            }
+            
+            // Clear buffer after processing
+            userInputBuffer = '';
+          }
+          
+          // Reset for next turn
+          assistantOutputBuffer = '';
+          turnStartTime = Date.now();
+        }
+        
+        // 1. Handle user input transcription (user speech) - camelCase format from Gemini
+        const inputTranscription = serverContent?.inputTranscription || serverContent?.input_transcription;
+        if (inputTranscription?.text) {
+          const userText = inputTranscription.text;
+          // Buffer user input chunks - accumulate until turnComplete
+          if (userText && userText.trim()) {
+            userInputBuffer += userText;
+          }
+        }
+        
+        // 2. Handle output transcription (AI response transcription) - camelCase format from Gemini
+        const outputTranscription = serverContent?.outputTranscription || serverContent?.output_transcription;
+        if (outputTranscription?.text) {
+          const assistantText = outputTranscription.text;
+          // Track assistant responses for conversation summary
+          if (assistantText && assistantText.trim()) {
+            assistantOutputBuffer += assistantText.trim() + ' ';
+            conversationTranscript.push({
+              role: 'assistant',
+              content: assistantText.trim(),
+            });
+          }
+        }
+        
+        // 3. Handle text parts in model_turn.parts (alternative format for some versions)
+        const modelTurnParts = serverContent?.modelTurn?.parts || serverContent?.model_turn?.parts;
+        if (modelTurnParts && Array.isArray(modelTurnParts)) {
+          const textPart = modelTurnParts.find(p => p.text);
+          if (textPart?.text) {
+            const assistantText = textPart.text;
+            // Track assistant text responses for conversation summary (avoid duplicates from outputTranscription)
+            if (assistantText && assistantText.trim() && !outputTranscription?.text) {
+              assistantOutputBuffer += assistantText.trim() + ' ';
+              conversationTranscript.push({
+                role: 'assistant',
+                content: assistantText.trim(),
+              });
+            }
+          }
+        }
+        
+        // Handle both camelCase (v1beta) and snake_case (v1alpha) formats
+        // serverContent already declared above for conversation tracking
         const modelTurn = serverContent?.modelTurn || serverContent?.model_turn;
         const parts = modelTurn?.parts;
         const interrupted = serverContent?.interrupted;
@@ -562,6 +756,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         stack: error.stack,
         url: geminiWsUrl.replace(session.apiKey, '***REDACTED***'),
       });
+      
+      // Generate conversation summary on Gemini error if we have conversation data
+      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+        logger.info('📝 [VoiceProxy] Gemini error, triggering summary generation', {
+          sessionId,
+          transcriptLength: conversationTranscript.length,
+        });
+        triggerSummaryGeneration();
+      }
+      
       if (clientWs.readyState === WebSocket.OPEN) {
         clientWs.send(JSON.stringify({
           type: 'error',
@@ -581,6 +785,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         queuedMessages: messageQueue.length,
         timestamp: new Date().toISOString(),
       });
+      
+      // Generate conversation summary when Gemini connection closes (if not already generated)
+      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+        logger.info('📝 [VoiceProxy] Gemini closed, triggering summary generation', {
+          sessionId,
+          transcriptLength: conversationTranscript.length,
+        });
+        triggerSummaryGeneration();
+      }
+      
       if (clientWs.readyState === WebSocket.OPEN) {
         clientWs.close();
       }
@@ -664,7 +878,22 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     });
 
     clientWs.on('close', () => {
-      logger.debug('Client disconnected');
+      logger.info('Client disconnected', {
+        sessionId,
+        transcriptLength: conversationTranscript.length,
+        summaryGenerated,
+        hasApiKey: !!session.apiKey,
+      });
+      
+      // Generate conversation summary when client disconnects (if not already generated)
+      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+        logger.info('📝 [VoiceProxy] Client disconnected, triggering summary generation', {
+          sessionId,
+          transcriptLength: conversationTranscript.length,
+        });
+        triggerSummaryGeneration();
+      }
+      
       if (geminiWs) {
         geminiWs.close();
       }
@@ -672,6 +901,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
     clientWs.on('error', (error) => {
       logger.error('Client WebSocket error:', error);
+      
+      // Generate conversation summary on error if we have conversation data
+      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+        logger.info('📝 [VoiceProxy] Client error, triggering summary generation', {
+          sessionId,
+          transcriptLength: conversationTranscript.length,
+        });
+        triggerSummaryGeneration();
+      }
+      
       if (geminiWs) {
         geminiWs.close();
       }
