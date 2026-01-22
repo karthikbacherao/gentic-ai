@@ -430,9 +430,15 @@ function AskableWSWidgetComponent(props: {
   }, [connect, stopAllPlayback]);
   */
 
+  // Store callback in ref to avoid dependency issues
+  const onStateChangeRef = useRef(onStateChange);
+  useEffect(() => {
+    onStateChangeRef.current = onStateChange;
+  }, [onStateChange]);
+
   // Update state
   useEffect(() => {
-    if (onStateChange) {
+    if (onStateChangeRef.current) {
       const state: WidgetState = {
         isRecording,
         isSpeaking,
@@ -440,9 +446,9 @@ function AskableWSWidgetComponent(props: {
         displayState,
         language,
       };
-      onStateChange(state);
+      onStateChangeRef.current(state);
     }
-  }, [isRecording, isSpeaking, isConnected, displayState, language, onStateChange]);
+  }, [isRecording, isSpeaking, isConnected, displayState, language]);
 
   // Keep display state as "Listening" when recording, regardless of speaking
   useEffect(() => {
@@ -566,6 +572,11 @@ class AskableWSWidget {
     if (!this.shadowRoot) return;
     const style = document.createElement('style');
     style.textContent = `
+      :host {
+        all: initial; /* Reset any inherited styles */
+        display: block;
+      }
+      
       * {
         box-sizing: border-box;
         margin: 0;
@@ -601,8 +612,8 @@ class AskableWSWidget {
       }
 
       .askable-mic-button.recording {
-        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-        animation: pulse 1.5s ease-in-out infinite;
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important;
+        animation: pulse 1.5s ease-in-out infinite !important;
       }
 
       @keyframes pulse {
@@ -677,6 +688,17 @@ class AskableWSWidget {
         },
       }),
     );
+
+    // Trigger initial state update after mounting
+    setTimeout(() => {
+      this.updateUIFromReact({
+        isRecording: false,
+        isSpeaking: false,
+        isConnected: true, // Since initialConnected is true
+        displayState: 'Click to start',
+        language: this.config.language || 'en',
+      });
+    }, 100);
   }
 
   private handleMicClick() {
@@ -686,29 +708,43 @@ class AskableWSWidget {
   }
 
   private updateUIFromReact(state?: WidgetState) {
-    const micButton = (this.shadowRoot as any)?.micButton as HTMLElement | undefined;
-    const status = (this.shadowRoot as any)?.status as HTMLElement | undefined;
+    // Use requestAnimationFrame to ensure DOM is ready
+    requestAnimationFrame(() => {
+      const micButton = (this.shadowRoot as any)?.micButton as HTMLElement | undefined;
+      const status = (this.shadowRoot as any)?.status as HTMLElement | undefined;
 
-    if (!micButton || !status) return;
+      if (!micButton || !status) {
+        // Retry once if elements not found (might be timing issue)
+        setTimeout(() => this.updateUIFromReact(state), 50);
+        return;
+      }
 
-    const effectiveState: WidgetState =
-      state || {
-        isRecording: false,
-        isSpeaking: false,
-        isConnected: false,
-        displayState: 'Click to start',
-        language: this.config.language || 'en',
-      };
+      const effectiveState: WidgetState =
+        state || {
+          isRecording: false,
+          isSpeaking: false,
+          isConnected: false,
+          displayState: 'Click to start',
+          language: this.config.language || 'en',
+        };
 
-    micButton.className = 'askable-mic-button';
-    status.className = 'askable-status';
+      // Clear all classes first
+      micButton.className = 'askable-mic-button';
+      status.className = 'askable-status';
 
-    if (effectiveState.isRecording) {
-      micButton.classList.add('recording');
-      status.classList.add('recording');
-    }
+      // Apply recording state
+      if (effectiveState.isRecording) {
+        micButton.classList.add('recording');
+        status.classList.add('recording');
+      }
 
-    status.textContent = effectiveState.displayState || 'Click to start';
+      // Apply speaking state (if needed)
+      if (effectiveState.isSpeaking) {
+        status.classList.add('speaking');
+      }
+
+      status.textContent = effectiveState.displayState || 'Click to start';
+    });
   }
 
   private showError(message: string) {

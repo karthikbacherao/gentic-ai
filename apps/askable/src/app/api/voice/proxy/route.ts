@@ -21,6 +21,19 @@ export const runtime = 'nodejs';
  * 4. Client connects to WebSocket proxy which relays to Google Gemini
  */
 
+/**
+ * Helper function to add CORS headers to any response
+ */
+function addCorsHeaders(response: NextResponse, origin: string | null): NextResponse {
+  if (origin) {
+    response.headers.set('Access-Control-Allow-Origin', origin);
+  }
+  response.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Origin');
+  response.headers.set('Access-Control-Allow-Credentials', 'true');
+  return response;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -32,44 +45,55 @@ export async function POST(request: NextRequest) {
       language: language || 'not provided (defaults to en)',
     });
 
+    // Get origin early for CORS headers
+    const origin = request.headers.get('origin');
+
     if (!siteId) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { error: 'siteId is required' },
         { status: 400 }
       );
+      return addCorsHeaders(response, origin);
     }
 
     if (!fingerprint) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { error: 'fingerprint is required' },
         { status: 400 }
       );
+      return addCorsHeaders(response, origin);
     }
 
     // Security Check 1: Validate Origin header
-    const origin = request.headers.get('origin');
     if (!origin) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { error: 'Origin header is required' },
         { status: 400 }
       );
+      // Still add CORS headers even for missing origin (allows wildcard)
+      response.headers.set('Access-Control-Allow-Origin', '*');
+      response.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Origin');
+      return response;
     }
 
     // Get agent configuration
     const agentConfig = await getAgentConfigBySiteId(siteId);
     if (!agentConfig) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { error: 'Agent not found or inactive' },
         { status: 404 }
       );
+      return addCorsHeaders(response, origin);
     }
 
     // Validate origin against allowed domains
     if (!validateOrigin(origin, agentConfig.allowedDomains || [])) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { error: 'Origin not allowed' },
         { status: 403 }
       );
+      return addCorsHeaders(response, origin);
     }
 
     // Security Check 2: Quota check using browser fingerprint
@@ -92,10 +116,11 @@ export async function POST(request: NextRequest) {
     if (!shouldBypassQuota) {
       const hasQuota = await checkQuota(fingerprint);
       if (!hasQuota) {
-        return NextResponse.json(
+        const response = NextResponse.json(
           { error: 'Daily quota exceeded. Please try again tomorrow.' },
           { status: 429 }
         );
+        return addCorsHeaders(response, origin);
       }
       await incrementQuota(fingerprint);
     }
@@ -107,10 +132,11 @@ export async function POST(request: NextRequest) {
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     if (!apiKey) {
       console.error('[voice-proxy] GOOGLE_GENERATIVE_AI_API_KEY is not set');
-      return NextResponse.json(
+      const response = NextResponse.json(
         { error: 'Server configuration error: API key not set' },
         { status: 500 }
       );
+      return addCorsHeaders(response, origin);
     }
 
     // Generate session ID
@@ -168,18 +194,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       wsUrl,
       sessionId,
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: language || 'en',
-    }, {
-      headers: {
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Origin',
-      },
     });
+    return addCorsHeaders(response, origin);
 
   } catch (error: any) {
     console.error('[voice-proxy] Unexpected error:', {
@@ -187,28 +208,36 @@ export async function POST(request: NextRequest) {
       stack: error?.stack,
     });
     
-    return NextResponse.json(
+    const origin = request.headers.get('origin');
+    const response = NextResponse.json(
       { 
         error: 'Internal server error',
         details: error?.message || 'Unknown error occurred',
       },
       { status: 500 }
     );
+    return addCorsHeaders(response, origin);
   }
 }
 
-// Handle OPTIONS for CORS
+// Handle OPTIONS for CORS preflight requests
 export async function OPTIONS(request: NextRequest) {
   const origin = request.headers.get('origin');
   
-  return new NextResponse(null, {
+  const response = new NextResponse(null, {
     status: 200,
-    headers: {
-      'Access-Control-Allow-Origin': origin || '*',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Origin',
-      'Access-Control-Max-Age': '86400',
-    },
   });
+  
+  if (origin) {
+    response.headers.set('Access-Control-Allow-Origin', origin);
+  } else {
+    response.headers.set('Access-Control-Allow-Origin', '*');
+  }
+  response.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Origin');
+  response.headers.set('Access-Control-Allow-Credentials', 'true');
+  response.headers.set('Access-Control-Max-Age', '86400');
+  
+  return response;
 }
 

@@ -301,7 +301,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     ? `visitor_${visitorInfo.ipAddress.replace(/:/g, '_')}_${Date.now()}`
     : `visitor_${sessionId}`;
 
-  // Helper function to trigger summary generation
+  // Helper function to trigger summary generation via API route
   const triggerSummaryGeneration = async () => {
     if (summaryGenerated) {
       return; // Already generated
@@ -310,63 +310,91 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     summaryGenerated = true;
     const duration = Date.now() - startTimestamp;
     
-    // Check if email should be sent (similar to website-handler)
-    const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
-    const emailRecipient = process.env.ADMIN_EMAILS || process.env.WEBSITE_CONVERSATION_EMAIL || process.env.CALL_SUMMARY_EMAIL;
-    
-    logger.info('📝 [VoiceProxy] Starting conversation summary generation', {
+    logger.info('📝 [VoiceProxy] Starting conversation summary generation via API', {
       sessionId,
       transcriptLength: conversationTranscript.length,
       duration,
       agentId: session.siteId,
-      willSendEmail: shouldSendEmail && !!emailRecipient,
       transcriptPreview: conversationTranscript.slice(0, 2).map(m => ({ role: m.role, contentLength: m.content.length })),
     });
     
-    // Import generateAndStoreConversationSummary dynamically
     try {
-      const { generateAndStoreConversationSummary } = require('@/lib/conversation-summary.ts');
+      // Determine API base URL
+      // Try environment variable first, then construct from request if available
+      let apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL;
       
-      // Generate summary asynchronously (don't block)
-      generateAndStoreConversationSummary(
+      if (!apiBaseUrl && clientWs?.upgradeReq) {
+        // Construct from request headers
+        const host = clientWs.upgradeReq.headers.host || 'localhost:3000';
+        const protocol = clientWs.upgradeReq.headers['x-forwarded-proto'] || 
+                        (clientWs.upgradeReq.secure ? 'https' : 'http') ||
+                        'http';
+        apiBaseUrl = `${protocol}://${host}`;
+      }
+      
+      // Fallback to localhost for development
+      if (!apiBaseUrl) {
+        apiBaseUrl = process.env.NODE_ENV === 'production' 
+          ? 'https://askable.gentic.in' 
+          : 'http://localhost:3000';
+      }
+      
+      const apiUrl = `${apiBaseUrl}/api/conversations/summarize`;
+      
+      logger.debug('📡 [VoiceProxy] Calling conversation summary API', {
         sessionId,
-        conversationTranscript,
-        session.apiKey,
-        {
+        apiUrl: apiUrl.replace(/\/\/.*@/, '//***'), // Hide credentials if any
+        transcriptLength: conversationTranscript.length,
+      });
+      
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId,
           agentId: session.siteId,
+          transcript: conversationTranscript,
           duration,
           conversationType: 'website',
           visitorId,
           visitorInfo,
-          sendEmail: shouldSendEmail && !!emailRecipient,
-          emailRecipient: emailRecipient || undefined,
+          apiKey: session.apiKey, // Pass API key for summary generation
+        }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorData;
+        try {
+          errorData = JSON.parse(errorText);
+        } catch {
+          errorData = { error: errorText || `HTTP ${response.status}` };
         }
-      )
-        .then((summary) => {
-          if (summary) {
-            logger.info('✅ [VoiceProxy] Conversation summary generated and stored successfully', {
-              sessionId,
-              summaryLength: summary.summary.length,
-              duration: summary.duration,
-              messageCount: summary.messageCount,
-            });
-          } else {
-            logger.warn('⚠️ [VoiceProxy] Conversation summary generation returned null', {
-              sessionId,
-            });
-          }
-        })
-        .catch((error) => {
-          logger.error('❌ [VoiceProxy] Failed to generate conversation summary', {
-            error: error instanceof Error ? error.message : String(error),
-            stack: error instanceof Error ? error.stack : undefined,
-            sessionId,
-          });
+        throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+      }
+      
+      const result = await response.json();
+      
+      if (result.success && result.summary) {
+        logger.info('✅ [VoiceProxy] Conversation summary generated and stored via API', {
+          sessionId,
+          summaryId: result.summaryId,
+          summaryLength: result.summary.summary?.length,
+          duration: result.summary.duration,
+          messageCount: result.summary.messageCount,
         });
+      } else {
+        logger.warn('⚠️ [VoiceProxy] Conversation summary API returned unexpected response', {
+          sessionId,
+          result: result,
+        });
+      }
     } catch (error) {
-      logger.error('❌ [VoiceProxy] Failed to import conversation summary module', {
-        error: error.message,
-        stack: error.stack,
+      logger.error('❌ [VoiceProxy] Failed to generate conversation summary via API', {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
         sessionId,
       });
     }
