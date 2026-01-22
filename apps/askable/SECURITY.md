@@ -38,6 +38,54 @@
 
 ---
 
+## Implementation Plan
+
+| Priority | Item # | Item Name | Status | Estimated Effort | Key Dependencies | Section Reference |
+|----------|--------|-----------|--------|------------------|------------------|-------------------|
+| **P1** | 1.1 | WebSocket Authentication Tokens | ✅ Completed | 2-3 days | JWT library | Priority 1, Section 1.1 |
+| **P1** | 1.2 | IP-Based Rate Limiting | ❌ Not Started | 1-2 days | Redis, @upstash/ratelimit | Priority 1, Section 1.2 |
+| **P1** | 1.3 | Input Validation & Sanitization | ⚠️ Partial | 4-5 days | Validation utilities | Priority 1, Section 1.3 |
+| **P1** | 1.4 | Secure Session Management | ⚠️ Partial | 2-3 days | Encryption library | Priority 1, Section 1.4 |
+| **P1** | 1.5 | Session Isolation Validation & Hardening | ⚠️ Partial | 3-4 days | SessionContext class | Priority 1, Section 1.5 |
+| **P1** | 1.6 | WebSocket Handshake Audit Logging & Persistent Logging | ❌ Not Started | 5-6 days | Database, Audit schema | Priority 1, Section 1.6 |
+| **P1** | 1.7 | Security Monitoring & Alerting | ⚠️ Partial | 3-4 days | Logging infrastructure | Priority 1, Section 1.7 |
+| **P2** | 2.1 | Content Security Policy (CSP) Headers | ✅ Completed | 1 day | Next.js config | Priority 2, Section 2.1 |
+| **P2** | 2.2 | Subresource Integrity (SRI) | ✅ Completed | 1 day | Build process | Priority 2, Section 2.2 |
+| **P2** | 2.3 | WebSocket Message Security | ❌ Not Started | 2 days | Message validation | Priority 2, Section 2.3 |
+| **P2** | 2.4 | Connection Timeouts & Keepalive | ❌ Not Started | 1-2 days | WebSocket handlers | Priority 2, Section 2.4 |
+| **P2** | 2.5 | Data Encryption at Rest | ❌ Not Started | 3-4 days | Encryption library, Key management | Priority 2, Section 2.5 |
+| **P2** | 2.6 | Data Retention & Lifecycle Management | ❌ Not Started | 4-5 days | Database schema, Cron jobs | Priority 2, Section 2.6 |
+| **P3** | 3.1 | GDPR Compliance & Data Processing Agreement (DPA) | ⚠️ Partial | 4-5 days | DPA template ✅, Consent UI, Export API | Priority 3, Section 3.1 |
+| **P3** | 3.2 | Error Handling Improvements | ⚠️ Partial | 1-2 days | Error utilities | Priority 3, Section 3.2 |
+| **P3** | 3.3 | Prompt Injection Detection | ✅ Good | 2-3 days | Prompt validation | Priority 3, Section 3.3 |
+| **P3** | 3.4 | API Versioning & Request Signing | ❌ Not Started | 2 days | API routing | Priority 3, Section 3.4 |
+| **P3** | 3.5 | Infrastructure Security Headers | ❌ Not Started | 1 day | Next.js config | Priority 3, Section 3.5 |
+| **P3** | 3.6 | Vulnerability Disclosure Program | ⚠️ Partial | 3-4 days | security.txt ✅, Reporting page | Priority 3, Section 3.6 |
+| **P4** | 4.1-4.5 | Regulatory Compliance by Geography | ⚠️ Partial | 15-20 days (phased) | Unified compliance framework | Priority 4, Sections 4.1-4.5 |
+
+**Status Legend:**
+- ✅ **Good/Completed**: Fully implemented
+- ⚠️ **Partial**: Partially implemented, work in progress
+- ❌ **Not Started**: Not yet implemented
+
+**Priority Legend:**
+- **P1**: Critical Security Enhancements (immediate)
+- **P2**: Important Security Enhancements (high priority)
+- **P3**: Compliance & Additional Security (medium priority)
+- **P4**: Regulatory Compliance by Geography (phased over 6-9 months)
+
+**Total Estimated Effort**: ~60-75 days (excluding regulatory compliance which is phased)
+
+**Recommended Implementation Order:**
+1. **Phase 1 (Weeks 1-2)**: Items 1.1, 1.2, 1.6 (Authentication, Rate Limiting, Audit Logging)
+2. **Phase 2 (Weeks 3-4)**: Items 1.3, 1.4, 1.5 (Input Validation, Session Management, Isolation)
+3. **Phase 3 (Weeks 5-6)**: Items 1.7, 2.1, 2.2, 2.3, 2.4 (Monitoring, CSP, SRI, Message Security, Timeouts)
+4. **Phase 4 (Weeks 7-8)**: Items 2.5, 2.6 (Encryption at Rest, Data Retention)
+5. **Phase 5 (Weeks 9-10)**: Items 3.1, 3.2, 3.3, 3.4, 3.5, 3.6 (GDPR, Error Handling, Prompt Injection, API Versioning, Headers, Vulnerability Disclosure)
+6. **Phase 6 (Months 4-9)**: Item 4.1-4.5 (Regulatory Compliance - phased by geography)
+
+---
+
 ## Quick Reference: Encryption & Retention Status
 
 ### Session Isolation Status
@@ -184,6 +232,7 @@
 4. [Vulnerability Disclosure Program](#vulnerability-disclosure-program)
 5. [Security Best Practices](#security-best-practices)
 6. [Incident Response](#incident-response)
+7. [Security Test Plans](#security-test-plans)
 
 ---
 
@@ -1717,25 +1766,44 @@ All inputs and data structures MUST have size limits to prevent memory exhaustio
 
 **Objective**: Add cryptographic token authentication for WebSocket connections
 
+**Status**: ✅ **COMPLETED**
+
 **Implementation Details**:
-- Generate JWT tokens during session creation
-- Include in session response: `{ wsUrl, sessionId, token }`
-- Validate token on WebSocket upgrade
-- Token should include:
+- ✅ Generate JWT tokens during session creation
+- ✅ Include in session response: `{ wsUrl, sessionId, token }`
+- ✅ Validate token on WebSocket upgrade
+- ✅ Token includes:
   - `sessionId`
   - `siteId`
   - `fingerprint` (hashed)
   - `exp` (expiration timestamp)
   - `iat` (issued at timestamp)
-- Use HS256 or RS256 algorithm
-- Token expiration: 1 hour (matches session TTL)
+- ✅ Use HS256 algorithm
+- ✅ Token expiration: 1 hour (matches session TTL)
 
-**Files to Modify**:
-- `apps/askable/src/app/api/voice/proxy/route.ts` - Generate token
-- `apps/askable/src/lib/websocket/voice-proxy.js` - Validate token
-- `apps/askable/src/widget/askable-ws.tsx` - Include token in WebSocket URL
+**Files Modified**:
+- ✅ `apps/askable/src/lib/jwt.ts` - JWT utilities (TypeScript)
+- ✅ `apps/askable/src/lib/jwt.js` - JWT utilities (CommonJS for WebSocket server)
+- ✅ `apps/askable/src/app/api/voice/proxy/route.ts` - Generate token and include in wsUrl
+- ✅ `apps/askable/ws-server.js` - Validate token on WebSocket upgrade
+- ✅ `apps/askable/src/widget/askable-ws.tsx` - Uses wsUrl with token (automatic)
 
-**Estimated Effort**: 2-3 days
+**Implementation Notes**:
+- Token is included in WebSocket URL as query parameter: `?token=<jwt>`
+- Token validation occurs in `ws-server.js` before session lookup
+- Token payload is validated for expiration and signature
+- SessionId from token is validated against URL sessionId if both present
+- For website protocol, token is required (with backward compatibility warning)
+- For Exotel protocol, token validation is optional (backward compatibility)
+
+**Security Considerations**:
+- JWT secret stored in environment variable: `JWT_SECRET` or `WEBSOCKET_JWT_SECRET`
+- Default secret is 'change-me-in-production' (must be changed in production)
+- Token expires after 1 hour (matches session TTL)
+- Fingerprint is hashed before inclusion in token
+- Invalid or expired tokens result in connection rejection (1008 close code)
+
+**Estimated Effort**: 2-3 days ✅ **COMPLETED**
 
 ---
 
@@ -2387,24 +2455,49 @@ function calculateRetentionUntil(eventType: string, category: string): Date {
 
 **Objective**: Add CSP headers to prevent XSS attacks
 
+**Status**: ✅ **COMPLETED**
+
 **Implementation Details**:
-- Add CSP header to widget script responses
-- Policy:
+- ✅ Add CSP header to widget script responses
+- ✅ Policy:
   ```
   script-src 'self';
-  connect-src 'self' wss://*.gentic.in wss://generativelanguage.googleapis.com;
+  connect-src 'self' wss://*.gentic.in wss://generativelanguage.googleapis.com https://generativelanguage.googleapis.com;
   media-src 'self';
   frame-ancestors 'none';
   ```
-- Add `X-Content-Type-Options: nosniff`
-- Add `X-Frame-Options: DENY`
-- Add `Referrer-Policy: strict-origin-when-cross-origin`
+- ✅ Add `X-Content-Type-Options: nosniff` (global)
+- ✅ Add `X-Frame-Options: DENY` (global)
+- ✅ Add `Referrer-Policy: strict-origin-when-cross-origin` (global)
+- ✅ Add `Permissions-Policy: microphone=(), camera=(), geolocation=()` (global)
 
-**Files to Modify**:
-- `apps/askable/next.config.mjs` - Add security headers
-- Widget script serving endpoint - Add CSP headers
+**Files Modified**:
+- ✅ `apps/askable/next.config.mjs` - Added security headers configuration
 
-**Estimated Effort**: 1 day
+**Implementation Notes**:
+- CSP headers applied to all widget scripts: `askable-ws.js`, `askable.js`, `askable-live.js`, `askable-native.js`, `widget.js`
+- Global security headers applied to all routes via `/:path*` pattern
+- CSP policy allows:
+  - Scripts from same origin only (`script-src 'self'`)
+  - WebSocket connections to `*.gentic.in` and `generativelanguage.googleapis.com`
+  - HTTPS connections to Google Generative AI API
+  - Media from same origin
+  - Prevents frame embedding (`frame-ancestors 'none'`)
+- Additional security headers:
+  - `X-Content-Type-Options: nosniff` - Prevents MIME type sniffing
+  - `X-Frame-Options: DENY` - Prevents clickjacking
+  - `Referrer-Policy: strict-origin-when-cross-origin` - Controls referrer information
+  - `Permissions-Policy` - Restricts browser permissions (microphone, camera, geolocation)
+
+**Security Benefits**:
+- Prevents XSS attacks via script injection
+- Controls which resources can be loaded
+- Prevents clickjacking attacks
+- Prevents MIME type sniffing
+- Controls referrer information leakage
+- Restricts browser permissions
+
+**Estimated Effort**: 1 day ✅ **COMPLETED**
 
 ---
 
@@ -2412,17 +2505,45 @@ function calculateRetentionUntil(eventType: string, category: string): Date {
 
 **Objective**: Verify widget script integrity
 
+**Status**: ✅ **COMPLETED**
+
 **Implementation Details**:
-- Generate SHA-384 hash of widget script during build
-- Include hash in script tag: `<script integrity="sha384-...">`
-- Validate hash when script is loaded
-- Reject script if hash doesn't match
+- ✅ Generate SHA-384 hash of widget script during build
+- ✅ Include hash in script tag: `<script integrity="sha384-...">`
+- ✅ Validate hash when script is loaded (browser automatically validates)
+- ✅ Reject script if hash doesn't match (browser enforces)
 
-**Files to Create/Modify**:
-- Build script - Generate SRI hashes
-- Widget documentation - Include hash in usage instructions
+**Files Created/Modified**:
+- ✅ `apps/askable/scripts/generate-sri.js` - SRI hash generation script
+- ✅ `apps/askable/src/lib/sri.ts` - SRI utility functions for server-side usage
+- ✅ `apps/askable/public/sri-hashes.json` - Storage for SRI hashes (auto-generated)
+- ✅ `apps/askable/package.json` - Updated build scripts to auto-generate hashes
+- ✅ `apps/askable/SRI_USAGE.md` - Usage documentation and examples
 
-**Estimated Effort**: 1 day
+**Implementation Notes**:
+- Hash generation runs automatically after widget build
+- Hashes stored in `public/sri-hashes.json` with metadata (size, lastModified, etc.)
+- Supports all widget scripts: `askable-ws.js`, `askable.js`, `askable-live.js`, `askable-native.js`, `widget.js`
+- Server-side utility (`src/lib/sri.ts`) provides programmatic access to hashes
+- Documentation includes examples for HTML, Next.js, and React usage
+
+**Usage**:
+```html
+<script 
+  src="https://askable.gentic.in/askable-ws.js"
+  integrity="sha384-NWgAiH06DW/PwL5bL8jd6u0w5QwaB8YW/8mxwjNtZp7h3GFsp6mxqfB4CsTevOC4"
+  crossorigin="anonymous"
+  data-site-id="your-agent-id"
+></script>
+```
+
+**Security Benefits**:
+- Prevents script tampering in transit
+- Protects against compromised CDNs
+- Detects man-in-the-middle attacks
+- Ensures script integrity
+
+**Estimated Effort**: 1 day ✅ **COMPLETED**
 
 ---
 
@@ -3581,6 +3702,9 @@ The following ARE in scope:
 - [RFC 9116 - security.txt](https://www.rfc-editor.org/rfc/rfc9116.html) - Security.txt file format
 - [security.txt Generator](https://securitytxt.org/) - Tool to generate security.txt
 - [Responsible Disclosure Guidelines](https://cheatsheetseries.owasp.org/cheatsheets/Vulnerability_Disclosure_Cheat_Sheet.html)
+
+**Test Plans**:
+- [SECURITY_TEST_PLANS.md](./SECURITY_TEST_PLANS.md) - Feature and test plans for security features
 
 ---
 

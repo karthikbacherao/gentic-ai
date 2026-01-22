@@ -17,52 +17,104 @@ const nextConfig = {
     ],
   },
   async headers() {
-    return [
+    // Security headers for all routes
+    const securityHeaders = [
       {
-        // Widget files - use must-revalidate to ensure latest version
+        key: 'X-Content-Type-Options',
+        value: 'nosniff',
+      },
+      {
+        key: 'X-Frame-Options',
+        value: 'DENY',
+      },
+      {
+        key: 'Referrer-Policy',
+        value: 'strict-origin-when-cross-origin',
+      },
+      {
+        key: 'Permissions-Policy',
+        value: 'microphone=(), camera=(), geolocation=()',
+      },
+    ];
+
+    // CSP header for widget scripts
+    const widgetCSP = "script-src 'self'; connect-src 'self' wss://*.gentic.in wss://generativelanguage.googleapis.com https://generativelanguage.googleapis.com; media-src 'self'; frame-ancestors 'none';";
+
+    return [
+      // Global security headers for all routes
+      {
+        source: '/:path*',
+        headers: securityHeaders,
+      },
+      // Widget files - CSP headers + cache control
+      {
         source: '/askable-ws.js',
         headers: [
           {
-            key: 'Cache-Control',
-            value: 'public, max-age=0, must-revalidate',
+            key: 'Content-Security-Policy',
+            value: widgetCSP,
           },
-        ],
-      },
-      {
-        // Other widget files
-        source: '/askable.js',
-        headers: [
           {
             key: 'Cache-Control',
             value: 'public, max-age=0, must-revalidate',
           },
+          ...securityHeaders,
+        ],
+      },
+      {
+        source: '/askable.js',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: widgetCSP,
+          },
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=0, must-revalidate',
+          },
+          ...securityHeaders,
         ],
       },
       {
         source: '/askable-native.js',
         headers: [
           {
+            key: 'Content-Security-Policy',
+            value: widgetCSP,
+          },
+          {
             key: 'Cache-Control',
             value: 'public, max-age=0, must-revalidate',
           },
+          ...securityHeaders,
         ],
       },
       {
         source: '/askable-live.js',
         headers: [
           {
+            key: 'Content-Security-Policy',
+            value: widgetCSP,
+          },
+          {
             key: 'Cache-Control',
             value: 'public, max-age=0, must-revalidate',
           },
+          ...securityHeaders,
         ],
       },
       {
         source: '/widget.js',
         headers: [
           {
+            key: 'Content-Security-Policy',
+            value: widgetCSP,
+          },
+          {
             key: 'Cache-Control',
             value: 'public, max-age=0, must-revalidate',
           },
+          ...securityHeaders,
         ],
       },
     ];

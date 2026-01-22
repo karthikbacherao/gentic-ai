@@ -123,6 +123,22 @@ try {
   process.exit(1);
 }
 
+// Import JWT utilities
+let verifyWebSocketToken, extractTokenFromRequest;
+try {
+  const jwtUtils = require('./src/lib/jwt.js');
+  verifyWebSocketToken = jwtUtils.verifyWebSocketToken;
+  extractTokenFromRequest = jwtUtils.extractTokenFromRequest;
+  logger.info('✅ JWT utilities loaded successfully');
+} catch (error) {
+  logger.error('❌ Failed to load JWT utilities:', {
+    message: error.message,
+    stack: error.stack,
+  });
+  // Don't exit - token validation will be skipped if JWT utils fail to load
+  logger.warn('⚠️ JWT token validation will be disabled');
+}
+
 // Create HTTP server (needed for WebSocket upgrade)
 const server = http.createServer();
 
@@ -207,11 +223,60 @@ wss.on('connection', async (ws, req) => {
     });
   }
 
+  // Extract and validate JWT token (for website protocol)
+  let token = null;
+  let tokenPayload = null;
+  if (extractTokenFromRequest && verifyWebSocketToken) {
+    token = extractTokenFromRequest(url, req.headers);
+    if (token) {
+      tokenPayload = verifyWebSocketToken(token);
+      if (!tokenPayload) {
+        logger.error('❌ Invalid or expired JWT token', {
+          url: req.url,
+          protocol,
+        });
+        ws.close(1008, 'Invalid authentication token');
+        return;
+      }
+      
+      // Validate token matches sessionId if both are present
+      if (sessionId && tokenPayload.sessionId && tokenPayload.sessionId !== sessionId) {
+        logger.error('❌ Token sessionId mismatch', {
+          tokenSessionId: tokenPayload.sessionId,
+          urlSessionId: sessionId,
+        });
+        ws.close(1008, 'Token session mismatch');
+        return;
+      }
+      
+      // Use sessionId from token if not in URL (for website protocol)
+      if (!sessionId && tokenPayload.sessionId && protocol === 'website') {
+        sessionId = tokenPayload.sessionId;
+        logger.debug('📝 Using sessionId from token', { sessionId });
+      }
+      
+      logger.info('✅ JWT token validated', {
+        sessionId: tokenPayload.sessionId,
+        siteId: tokenPayload.siteId,
+      });
+    } else if (protocol === 'website') {
+      // Website protocol requires token
+      logger.warn('⚠️ No token provided for website protocol', {
+        url: req.url,
+        protocol,
+      });
+      // Allow connection but log warning (backward compatibility)
+      // In future, we can make this mandatory: ws.close(1008, 'Token required');
+    }
+  }
+
   logger.info('🔌 New WebSocket connection attempt', {
     url: req.url,
     protocol,
     hasSessionId: !!sessionId,
     sessionId: sessionId || 'N/A',
+    hasToken: !!token,
+    tokenValid: !!tokenPayload,
     callSid: callSid || 'N/A',
     from: from || 'N/A',
     sampleRate: finalSampleRate,

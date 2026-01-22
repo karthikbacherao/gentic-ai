@@ -4,6 +4,7 @@ import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
+import { generateWebSocketToken } from '@/lib/jwt';
 
 export const runtime = 'nodejs';
 
@@ -142,6 +143,9 @@ export async function POST(request: NextRequest) {
     // Generate session ID
     const sessionId = `session_${Date.now()}_${fingerprint.substring(0, 8)}`;
 
+    // Generate JWT token for WebSocket authentication
+    const token = generateWebSocketToken(sessionId, siteId, fingerprint);
+
     // Store session info for WebSocket handler
     await storeSession(sessionId, {
       sessionId,
@@ -174,12 +178,12 @@ export async function POST(request: NextRequest) {
     if (useSeparateWsServer) {
       // Development: Use separate WebSocket server on WS_PORT
       const wsPort = process.env.WS_PORT;
-      wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}&protocol=website`;
+      wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
     } else if (isProduction) {
       // Production: Use separate WebSocket hostname (askable-ws.gentic.in)
       // Default to askable-ws.gentic.in if not set via environment variable
       const wsHost = wsHostname || 'askable-ws.gentic.in';
-      wsUrl = `${protocol}://${wsHost}/api/voice/ws?sessionId=${sessionId}&protocol=website`;
+      wsUrl = `${protocol}://${wsHost}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
     } else {
       // Development: Use same hostname (omit port for standard ports)
       const hostPort = host.includes(':') ? host.split(':')[1] : null;
@@ -187,16 +191,17 @@ export async function POST(request: NextRequest) {
       
       if (isStandardPort) {
         // Omit port for standard ports - browser/reverse proxy will handle it
-        wsUrl = `${protocol}://${hostname}/api/voice/ws?sessionId=${sessionId}&protocol=website`;
+        wsUrl = `${protocol}://${hostname}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
       } else {
         // Use explicit port for non-standard ports
-        wsUrl = `${protocol}://${hostname}:${hostPort}/api/voice/ws?sessionId=${sessionId}&protocol=website`;
+        wsUrl = `${protocol}://${hostname}:${hostPort}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
       }
     }
 
     const response = NextResponse.json({
       wsUrl,
       sessionId,
+      token, // Include token in response for client to use
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: language || 'en',
     });
