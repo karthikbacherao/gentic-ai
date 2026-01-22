@@ -177,6 +177,7 @@ function AskableWSWidgetComponent(props: {
   const resamplerRef = useRef<AudioResampler | null>(null);
   const nextStartTimeRef = useRef<number>(0);
   const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
+  const willStartRecordingRef = useRef<boolean>(false); // Track if we're about to start recording
 
   // Initialize output audio context (24kHz)
   const ensureOutputContext = useCallback(() => {
@@ -287,7 +288,11 @@ function AskableWSWidgetComponent(props: {
       ws.onopen = () => {
         logger.debug('WebSocket connected');
         setIsConnected(true);
-        setDisplayState('Click to start');
+        // Don't reset displayState if we're about to start recording
+        // This prevents the UI from showing "Click to start" when it should show "Listening"
+        if (!willStartRecordingRef.current) {
+          setDisplayState('Click to start');
+        }
       };
 
       ws.onmessage = (event) => {
@@ -313,6 +318,8 @@ function AskableWSWidgetComponent(props: {
         logger.error('WebSocket error:', error);
         setDisplayState('Click to start');
         setIsConnected(false);
+        // Clear the flag on error
+        willStartRecordingRef.current = false;
       };
 
       ws.onclose = () => {
@@ -320,10 +327,14 @@ function AskableWSWidgetComponent(props: {
         setIsConnected(false);
         setIsRecording(false);
         setDisplayState('Click to start');
+        // Clear the flag on close
+        willStartRecordingRef.current = false;
       };
     } catch (error) {
       logger.error('Connection error:', error);
       setDisplayState('Click to start');
+      // Clear the flag on connection error
+      willStartRecordingRef.current = false;
     }
   }, [wsUrl, playAudioChunk, stopAllPlayback]);
 
@@ -353,9 +364,13 @@ function AskableWSWidgetComponent(props: {
       resamplerRef.current = resampler;
       setIsRecording(true);
       setDisplayState('Listening');
+      // Clear the flag after successfully starting recording
+      willStartRecordingRef.current = false;
     } catch (error) {
       logger.error('Error starting recording:', error);
       setDisplayState('Click to start');
+      // Clear the flag on error
+      willStartRecordingRef.current = false;
     }
   }, [isRecording, ensureOutputContext, resumeAudio]);
 
@@ -392,6 +407,8 @@ function AskableWSWidgetComponent(props: {
     setDisplayState('Connecting...');
     
     if (!isConnected || wsRef.current?.readyState !== WebSocket.OPEN) {
+      // Mark that we're about to start recording after connection
+      willStartRecordingRef.current = true;
       // Connect first, then start recording after connection is established
       await connect();
       // Wait a bit for connection to establish
@@ -399,6 +416,11 @@ function AskableWSWidgetComponent(props: {
       if (wsRef.current?.readyState === WebSocket.OPEN) {
         stopAllPlayback();
         startRecording();
+        // Clear the flag after starting recording
+        willStartRecordingRef.current = false;
+      } else {
+        // Connection failed, clear the flag
+        willStartRecordingRef.current = false;
       }
     } else {
       // Already connected, just start recording
@@ -436,7 +458,7 @@ function AskableWSWidgetComponent(props: {
     onStateChangeRef.current = onStateChange;
   }, [onStateChange]);
 
-  // Update state
+  // Update state - force update when recording starts to ensure UI transitions properly
   useEffect(() => {
     if (onStateChangeRef.current) {
       const state: WidgetState = {
@@ -449,6 +471,25 @@ function AskableWSWidgetComponent(props: {
       onStateChangeRef.current(state);
     }
   }, [isRecording, isSpeaking, isConnected, displayState, language]);
+
+  // Force state update after recording state changes to ensure UI updates
+  useEffect(() => {
+    if (isRecording && onStateChangeRef.current) {
+      // Small delay to ensure state has settled
+      const timeoutId = setTimeout(() => {
+        if (onStateChangeRef.current) {
+          onStateChangeRef.current({
+            isRecording,
+            isSpeaking,
+            isConnected,
+            displayState,
+            language,
+          });
+        }
+      }, 50);
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isRecording]);
 
   // Keep display state as "Listening" when recording, regardless of speaking
   useEffect(() => {
