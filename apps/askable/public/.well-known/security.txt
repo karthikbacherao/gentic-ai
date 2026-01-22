@@ -1,0 +1,53 @@
+# Security Policy and Vulnerability Disclosure
+
+# Our security policy
+Contact: mailto:security@gentic.in
+Contact: https://askable.gentic.in/security/report
+Expires: 2025-12-31T23:59:59.000Z
+Encryption: https://askable.gentic.in/.well-known/pgp-key.txt
+Acknowledgments: https://askable.gentic.in/security/acknowledgments
+Preferred-Languages: en
+Canonical: https://askable.gentic.in/.well-known/security.txt
+Policy: https://askable.gentic.in/security/policy
+
+# Scope
+# The following systems are in scope for vulnerability disclosure:
+# - askable.gentic.in (production)
+# - *.gentic.in (all subdomains)
+# - Askable Voice AI Widget (all versions)
+# - WebSocket API endpoints
+# - REST API endpoints
+
+# Out of scope:
+# - Denial of Service (DoS) attacks
+# - Social engineering attacks
+# - Physical attacks
+# - Issues requiring physical access to devices
+# - Issues in third-party services (please report to vendor)
+
+# Reporting Guidelines
+# Please include:
+# - Description of the vulnerability
+# - Steps to reproduce
+# - Potential impact
+# - Suggested fix (if any)
+# - Your contact information
+
+# Response Timeline
+# - Initial response: Within 48 hours
+# - Status update: Within 7 days
+# - Resolution: Depends on severity (see policy)
+
+# Safe Harbor
+# We provide safe harbor for security researchers who:
+# - Act in good faith
+# - Do not access or modify user data
+# - Do not cause harm to our services
+# - Comply with applicable laws
+# - Report vulnerabilities responsibly
+
+# Rewards
+# We do not currently offer monetary rewards, but we:
+# - Acknowledge researchers on our security page
+# - Provide recognition for responsible disclosure
+# - May offer rewards in the future

@@ -178,6 +178,7 @@ function AskableWSWidgetComponent(props: {
   const nextStartTimeRef = useRef<number>(0);
   const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const willStartRecordingRef = useRef<boolean>(false); // Track if we're about to start recording
+  const onStateChangeRef = useRef(onStateChange); // Store callback ref early for use in callbacks
 
   // Initialize output audio context (24kHz)
   const ensureOutputContext = useCallback(() => {
@@ -286,12 +287,20 @@ function AskableWSWidgetComponent(props: {
       wsRef.current = ws;
 
       ws.onopen = () => {
-        logger.debug('WebSocket connected');
+        logger.info('🔌 [Widget] WebSocket connected (onopen fired)', {
+          willStartRecording: willStartRecordingRef.current,
+          currentDisplayState: displayState,
+          wsReadyState: wsRef.current?.readyState,
+        });
         setIsConnected(true);
         // Don't reset displayState if we're about to start recording
         // This prevents the UI from showing "Click to start" when it should show "Listening"
         if (!willStartRecordingRef.current) {
+          logger.info('🔌 [Widget] willStartRecording is false, setting displayState to "Click to start"');
           setDisplayState('Click to start');
+        } else {
+          logger.info('🔌 [Widget] willStartRecording is true, NOT resetting displayState (keeping "Connecting...")');
+          logger.info('🔌 [Widget] handleMicClick polling should detect connection and start recording');
         }
       };
 
@@ -362,10 +371,43 @@ function AskableWSWidgetComponent(props: {
 
       await resampler.start(stream);
       resamplerRef.current = resampler;
+      
+      logger.info('🎙️ [Widget] Resampler started, setting recording state...', {
+        willStartRecording: willStartRecordingRef.current,
+        currentDisplayState: displayState,
+        currentIsRecording: isRecording,
+      });
+      
+      // Set both states together
       setIsRecording(true);
       setDisplayState('Listening');
+      
+      logger.info('🎙️ [Widget] State updated: isRecording=true, displayState="Listening"');
+      
+      // Force immediate state update to Shadow DOM using requestAnimationFrame
+      // This ensures the update happens after React processes the state changes
+      requestAnimationFrame(() => {
+        logger.info('🎙️ [Widget] requestAnimationFrame callback - forcing state update to Shadow DOM', {
+          hasOnStateChangeRef: !!onStateChangeRef.current,
+        });
+        if (onStateChangeRef.current) {
+          const stateToSend: WidgetState = {
+            isRecording: true,
+            isSpeaking: false,
+            isConnected: true,
+            displayState: 'Listening' as DisplayState,
+            language,
+          };
+          logger.info('🎙️ [Widget] Calling onStateChangeRef with state:', stateToSend);
+          onStateChangeRef.current(stateToSend);
+        } else {
+          logger.error('🎙️ [Widget] onStateChangeRef.current is null!');
+        }
+      });
+      
       // Clear the flag after successfully starting recording
       willStartRecordingRef.current = false;
+      logger.info('🎙️ [Widget] Recording started successfully, cleared willStartRecording flag');
     } catch (error) {
       logger.error('Error starting recording:', error);
       setDisplayState('Click to start');
@@ -398,36 +440,71 @@ function AskableWSWidgetComponent(props: {
 
   // Handle mic click
   const handleMicClick = useCallback(async () => {
+    logger.info('🎤 [Widget] handleMicClick called', {
+      isRecording,
+      isConnected,
+      wsReadyState: wsRef.current?.readyState,
+      currentDisplayState: displayState,
+    });
+
     if (isRecording) {
+      logger.info('🎤 [Widget] Already recording, stopping...');
       stopRecording();
       return;
     }
 
     // Always show "Connecting..." first, then connect and start recording
+    logger.info('🎤 [Widget] Setting displayState to "Connecting..."');
     setDisplayState('Connecting...');
     
     if (!isConnected || wsRef.current?.readyState !== WebSocket.OPEN) {
       // Mark that we're about to start recording after connection
       willStartRecordingRef.current = true;
+      logger.info('🎤 [Widget] Will start recording after connection', {
+        willStartRecording: willStartRecordingRef.current,
+        isConnected,
+        wsReadyState: wsRef.current?.readyState,
+      });
+      
       // Connect first, then start recording after connection is established
+      logger.info('🎤 [Widget] Calling connect()...');
       await connect();
-      // Wait a bit for connection to establish
-      await new Promise(resolve => setTimeout(resolve, 300));
-      if (wsRef.current?.readyState === WebSocket.OPEN) {
-        stopAllPlayback();
-        startRecording();
-        // Clear the flag after starting recording
-        willStartRecordingRef.current = false;
-      } else {
-        // Connection failed, clear the flag
-        willStartRecordingRef.current = false;
+      
+      // Poll for WebSocket to be open (with timeout)
+      logger.info('🎤 [Widget] Waiting for WebSocket to open...');
+      const maxWait = 5000; // 5 second timeout
+      const startTime = Date.now();
+      const checkInterval = 50; // Check every 50ms
+      
+      while (wsRef.current?.readyState !== WebSocket.OPEN) {
+        if (Date.now() - startTime > maxWait) {
+          logger.error('🎤 [Widget] WebSocket connection timeout', {
+            wsReadyState: wsRef.current?.readyState,
+            elapsed: Date.now() - startTime,
+          });
+          willStartRecordingRef.current = false;
+          setDisplayState('Click to start');
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, checkInterval));
       }
+      
+      logger.info('🎤 [Widget] WebSocket is open, starting recording...', {
+        willStartRecording: willStartRecordingRef.current,
+        elapsed: Date.now() - startTime,
+      });
+      stopAllPlayback();
+      startRecording();
+      // Clear the flag after starting recording
+      willStartRecordingRef.current = false;
+      logger.info('🎤 [Widget] Recording started, cleared willStartRecording flag');
     } else {
       // Already connected, just start recording
+      logger.info('🎤 [Widget] Already connected, starting recording directly...');
       stopAllPlayback();
       startRecording();
     }
-  }, [isRecording, isConnected, connect, startRecording, stopRecording, stopAllPlayback]);
+  }, [isRecording, isConnected, connect, startRecording, stopRecording, stopAllPlayback, displayState]);
 
   // Expose mic API
   useEffect(() => {
@@ -452,8 +529,7 @@ function AskableWSWidgetComponent(props: {
   }, [connect, stopAllPlayback]);
   */
 
-  // Store callback in ref to avoid dependency issues
-  const onStateChangeRef = useRef(onStateChange);
+  // Update callback ref when it changes
   useEffect(() => {
     onStateChangeRef.current = onStateChange;
   }, [onStateChange]);
@@ -468,7 +544,17 @@ function AskableWSWidgetComponent(props: {
         displayState,
         language,
       };
+      // Only log state changes that matter (recording state changes)
+      if (isRecording || displayState === 'Listening' || displayState === 'Connecting...') {
+        logger.info('🔄 [Widget] State changed (useEffect)', {
+          isRecording,
+          displayState,
+          isConnected,
+        });
+      }
       onStateChangeRef.current(state);
+    } else {
+      logger.error('🔄 [Widget] onStateChangeRef.current is null in useEffect!');
     }
   }, [isRecording, isSpeaking, isConnected, displayState, language]);
 
@@ -513,6 +599,12 @@ class AskableWSWidget {
   private wsUrl: string | null = null;
   private sessionId: string | null = null;
   private micApi: { handleMicClick: () => void } | null = null;
+  private lastScrollY: number = 0;
+  private isVisible: boolean = true;
+  private scrollTimeout: number | null = null;
+  private initialScrollTimer: number | null = null;
+  private isRecording: boolean = false;
+  private isSpeaking: boolean = false;
 
   constructor(config: AskableWidgetConfig) {
     this.config = {
@@ -567,6 +659,9 @@ class AskableWSWidget {
       ${this.config.position?.includes('bottom') ? 'bottom: 20px;' : 'top: 20px;'}
       z-index: 999999;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+      transform: translateY(0);
+      opacity: 1;
     `;
 
     this.shadowRoot = this.hostElement.attachShadow({ mode: 'open' });
@@ -575,6 +670,9 @@ class AskableWSWidget {
     this.mountReactComponent();
 
     document.body.appendChild(this.hostElement);
+    
+    // Initialize scroll detection
+    this.initScrollDetection();
   }
 
   private async generateFingerprint(): Promise<string> {
@@ -684,6 +782,109 @@ class AskableWSWidget {
     this.shadowRoot.appendChild(style);
   }
 
+  private initScrollDetection() {
+    // Check initial scroll position
+    const initialScrollY = window.scrollY || document.documentElement.scrollTop;
+    this.lastScrollY = initialScrollY;
+
+    // If user is already scrolled down, show widget for 10 seconds then hide
+    if (initialScrollY > 50) {
+      logger.info('📜 [Widget] User already scrolled on load, will hide after 10 seconds');
+      this.initialScrollTimer = window.setTimeout(() => {
+        this.hideWidget();
+      }, 10000);
+    } else {
+      // User is at top, widget should be visible
+      this.showWidget();
+    }
+
+    // Add scroll event listener with throttling
+    let ticking = false;
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          this.handleScroll();
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    
+    // Store cleanup function
+    (this as any).__scrollCleanup = () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (this.scrollTimeout) {
+        clearTimeout(this.scrollTimeout);
+      }
+      if (this.initialScrollTimer) {
+        clearTimeout(this.initialScrollTimer);
+      }
+    };
+  }
+
+  private handleScroll() {
+    if (!this.hostElement) return;
+
+    const currentScrollY = window.scrollY || document.documentElement.scrollTop;
+    const scrollDifference = currentScrollY - this.lastScrollY;
+    const scrollThreshold = 10; // Minimum scroll distance to trigger show/hide
+
+    // Only react to significant scroll movements
+    if (Math.abs(scrollDifference) < scrollThreshold) {
+      return;
+    }
+
+    // Clear any pending timeout
+    if (this.scrollTimeout) {
+      clearTimeout(this.scrollTimeout);
+    }
+
+    // Determine scroll direction
+    const isScrollingDown = scrollDifference > 0;
+    const isScrollingUp = scrollDifference < 0;
+    const isAtTop = currentScrollY < 50;
+
+    // If at top, always show
+    if (isAtTop) {
+      this.showWidget();
+      this.lastScrollY = currentScrollY;
+      return;
+    }
+
+    // Throttle show/hide actions with a small delay for smoother UX
+    this.scrollTimeout = window.setTimeout(() => {
+      // Don't hide if user is recording or speaking
+      if (isScrollingDown && this.isVisible && !this.isRecording && !this.isSpeaking) {
+        this.hideWidget();
+      } else if (isScrollingUp && !this.isVisible) {
+        this.showWidget();
+      }
+      this.lastScrollY = currentScrollY;
+    }, 150);
+  }
+
+  private showWidget() {
+    if (!this.hostElement || this.isVisible) return;
+    
+    this.isVisible = true;
+    this.hostElement.style.transform = 'translateY(0)';
+    this.hostElement.style.opacity = '1';
+    logger.debug('📜 [Widget] Widget shown');
+  }
+
+  private hideWidget() {
+    if (!this.hostElement || !this.isVisible) return;
+    
+    this.isVisible = false;
+    // Calculate translateY based on position
+    const translateY = this.config.position?.includes('bottom') ? '100%' : '-100%';
+    this.hostElement.style.transform = `translateY(${translateY})`;
+    this.hostElement.style.opacity = '0';
+    logger.debug('📜 [Widget] Widget hidden');
+  }
+
   private createUI() {
     if (!this.shadowRoot) return;
 
@@ -749,12 +950,42 @@ class AskableWSWidget {
   }
 
   private updateUIFromReact(state?: WidgetState) {
+    console.log('🎨 [Widget] updateUIFromReact called', {
+      hasState: !!state,
+      state: state ? {
+        isRecording: state.isRecording,
+        isSpeaking: state.isSpeaking,
+        isConnected: state.isConnected,
+        displayState: state.displayState,
+      } : 'undefined',
+    });
+
+    // Update recording/speaking state for scroll detection
+    if (state) {
+      this.isRecording = state.isRecording;
+      this.isSpeaking = state.isSpeaking;
+      
+      // Always show widget when recording or speaking
+      if ((state.isRecording || state.isSpeaking) && !this.isVisible) {
+        this.showWidget();
+        // Clear initial scroll timer if user starts interacting
+        if (this.initialScrollTimer) {
+          clearTimeout(this.initialScrollTimer);
+          this.initialScrollTimer = null;
+        }
+      }
+    }
+
     // Use requestAnimationFrame to ensure DOM is ready
     requestAnimationFrame(() => {
       const micButton = (this.shadowRoot as any)?.micButton as HTMLElement | undefined;
       const status = (this.shadowRoot as any)?.status as HTMLElement | undefined;
 
       if (!micButton || !status) {
+        console.warn('🎨 [Widget] DOM elements not found, retrying...', {
+          hasMicButton: !!micButton,
+          hasStatus: !!status,
+        });
         // Retry once if elements not found (might be timing issue)
         setTimeout(() => this.updateUIFromReact(state), 50);
         return;
@@ -765,9 +996,17 @@ class AskableWSWidget {
           isRecording: false,
           isSpeaking: false,
           isConnected: false,
-          displayState: 'Click to start',
+          displayState: 'Click to start' as DisplayState,
           language: this.config.language || 'en',
         };
+
+      console.log('🎨 [Widget] Updating UI with state:', {
+        isRecording: effectiveState.isRecording,
+        displayState: effectiveState.displayState,
+        micButtonClasses: micButton.className,
+        statusClasses: status.className,
+        statusText: status.textContent,
+      });
 
       // Clear all classes first
       micButton.className = 'askable-mic-button';
@@ -777,14 +1016,26 @@ class AskableWSWidget {
       if (effectiveState.isRecording) {
         micButton.classList.add('recording');
         status.classList.add('recording');
+        console.log('🎨 [Widget] Added "recording" class to mic button and status');
+      } else {
+        console.log('🎨 [Widget] NOT adding "recording" class (isRecording is false)');
       }
 
       // Apply speaking state (if needed)
       if (effectiveState.isSpeaking) {
         status.classList.add('speaking');
+        console.log('🎨 [Widget] Added "speaking" class to status');
       }
 
-      status.textContent = effectiveState.displayState || 'Click to start';
+      const newStatusText = effectiveState.displayState || 'Click to start';
+      status.textContent = newStatusText;
+      
+      console.log('🎨 [Widget] UI update complete', {
+        micButtonClasses: micButton.className,
+        statusClasses: status.className,
+        statusText: newStatusText,
+        isRecording: effectiveState.isRecording,
+      });
     });
   }
 
