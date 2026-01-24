@@ -102,7 +102,15 @@ Please provide a summary that includes:
 4. Overall outcome or resolution
 5. All data collected from the conversation by the agent including phone numbers, email addresses, names, preferences, etc.
 
-Keep the summary concise (2-4 sentences) and professional but do not omit any important details.`;
+Create a summary section and a call details section. The summary must be concise (2-4 sentences) and call details section must be one or two paragraphs. 
+The summary should be professional but do not omit any important details. The call details section should be more detailed and include all the
+ important details including the following sections separated by new lines:
+  - detailed conversational summary in one or two paragraphs,
+  - action items, 
+  - follow-ups, 
+  - sentiment of the conversation (positive, negative, neutral) and noting any emotional states or feelings expressed by the user or the agent, 
+  - data collected from the conversation by the agent including phone numbers, email addresses, names, preferences, etc.
+`;
 
     const genAI = new GoogleGenAI({ apiKey });
     
