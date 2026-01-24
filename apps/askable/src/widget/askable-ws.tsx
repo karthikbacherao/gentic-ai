@@ -179,6 +179,7 @@ function AskableWSWidgetComponent(props: {
   const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const willStartRecordingRef = useRef<boolean>(false); // Track if we're about to start recording
   const onStateChangeRef = useRef(onStateChange); // Store callback ref early for use in callbacks
+  const connectionTimeoutRef = useRef<number | null>(null); // Track WebSocket connection timeout
 
   // Initialize output audio context (24kHz)
   const ensureOutputContext = useCallback(() => {
@@ -269,6 +270,12 @@ function AskableWSWidgetComponent(props: {
       return;
     }
 
+    // Clear any existing connection timeout
+    if (connectionTimeoutRef.current) {
+      clearTimeout(connectionTimeoutRef.current);
+      connectionTimeoutRef.current = null;
+    }
+
     try {
       setDisplayState('Connecting...');
       // Don't reset isConnected here - it's already true after initialization
@@ -286,7 +293,34 @@ function AskableWSWidgetComponent(props: {
       const ws = new WebSocket(url.toString());
       wsRef.current = ws;
 
+      // Set WebSocket connection timeout (30 seconds, configurable via environment variable)
+      const connectionTimeoutMs = typeof window !== 'undefined' && (window as any).__askableWsConnectionTimeout
+        ? parseInt((window as any).__askableWsConnectionTimeout, 10)
+        : 30000; // Default 30 seconds
+      
+      connectionTimeoutRef.current = window.setTimeout(() => {
+        if (wsRef.current?.readyState !== WebSocket.OPEN && wsRef.current?.readyState !== WebSocket.CLOSED) {
+          logger.error('🔌 [Widget] WebSocket connection timeout', {
+            wsReadyState: wsRef.current?.readyState,
+            timeoutMs: connectionTimeoutMs,
+          });
+          if (wsRef.current) {
+            wsRef.current.close();
+          }
+          setDisplayState('Connection timeout. Please try again.');
+          setIsConnected(false);
+          willStartRecordingRef.current = false;
+          connectionTimeoutRef.current = null;
+        }
+      }, connectionTimeoutMs);
+
       ws.onopen = () => {
+        // Clear connection timeout on successful connection
+        if (connectionTimeoutRef.current) {
+          clearTimeout(connectionTimeoutRef.current);
+          connectionTimeoutRef.current = null;
+        }
+        
         logger.info('🔌 [Widget] WebSocket connected (onopen fired)', {
           willStartRecording: willStartRecordingRef.current,
           currentDisplayState: displayState,
@@ -324,6 +358,12 @@ function AskableWSWidgetComponent(props: {
       };
 
       ws.onerror = (error) => {
+        // Clear connection timeout on error
+        if (connectionTimeoutRef.current) {
+          clearTimeout(connectionTimeoutRef.current);
+          connectionTimeoutRef.current = null;
+        }
+        
         logger.error('WebSocket error:', error);
         setDisplayState('Click to start');
         setIsConnected(false);
@@ -332,6 +372,12 @@ function AskableWSWidgetComponent(props: {
       };
 
       ws.onclose = () => {
+        // Clear connection timeout on close
+        if (connectionTimeoutRef.current) {
+          clearTimeout(connectionTimeoutRef.current);
+          connectionTimeoutRef.current = null;
+        }
+        
         logger.debug('WebSocket closed');
         setIsConnected(false);
         setIsRecording(false);
@@ -340,12 +386,18 @@ function AskableWSWidgetComponent(props: {
         willStartRecordingRef.current = false;
       };
     } catch (error) {
+      // Clear connection timeout on exception
+      if (connectionTimeoutRef.current) {
+        clearTimeout(connectionTimeoutRef.current);
+        connectionTimeoutRef.current = null;
+      }
+      
       logger.error('Connection error:', error);
       setDisplayState('Click to start');
       // Clear the flag on connection error
       willStartRecordingRef.current = false;
     }
-  }, [wsUrl, playAudioChunk, stopAllPlayback]);
+  }, [wsUrl, playAudioChunk, stopAllPlayback, displayState]);
 
   // Start recording
   const startRecording = useCallback(async () => {
@@ -472,7 +524,11 @@ function AskableWSWidgetComponent(props: {
       
       // Poll for WebSocket to be open (with timeout)
       logger.info('🎤 [Widget] Waiting for WebSocket to open...');
-      const maxWait = 5000; // 5 second timeout
+      // Use configurable timeout (30 seconds default, supports cold boot scenarios)
+      // Can be configured via window.__askableWsConnectionTimeout (in milliseconds)
+      const maxWait = typeof window !== 'undefined' && (window as any).__askableWsConnectionTimeout
+        ? parseInt((window as any).__askableWsConnectionTimeout, 10)
+        : 30000; // Default 30 seconds to handle cold boot scenarios
       const startTime = Date.now();
       const checkInterval = 50; // Check every 50ms
       
@@ -481,9 +537,10 @@ function AskableWSWidgetComponent(props: {
           logger.error('🎤 [Widget] WebSocket connection timeout', {
             wsReadyState: wsRef.current?.readyState,
             elapsed: Date.now() - startTime,
+            maxWait,
           });
           willStartRecordingRef.current = false;
-          setDisplayState('Click to start');
+          setDisplayState('Connection timeout. Please try again.');
           return;
         }
         await new Promise(resolve => setTimeout(resolve, checkInterval));
@@ -595,6 +652,16 @@ function AskableWSWidgetComponent(props: {
       setDisplayState('Listening');
     }
   }, [isSpeaking, isRecording, displayState]);
+
+  // Cleanup connection timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (connectionTimeoutRef.current) {
+        clearTimeout(connectionTimeoutRef.current);
+        connectionTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   return null;
 }
