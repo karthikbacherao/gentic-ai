@@ -108,6 +108,7 @@ The summary should be professional but do not omit any important details. The ca
   - detailed conversational summary in one or two paragraphs,
   - action items, 
   - follow-ups, 
+  - resolution: was the agent able to resolve the user's query? If not, why not? If yes, what was the resolution?
   - sentiment of the conversation (positive, negative, neutral) and noting any emotional states or feelings expressed by the user or the agent, 
   - data collected from the conversation by the agent including phone numbers, email addresses, names, preferences, etc.
 `;
