@@ -502,12 +502,6 @@ export async function generateAndStoreConversationSummary(
       <span class="details-value">${visitorId}</span>
     </div>
     ` : ''}
-    ${visitorInfo?.ipAddress ? `
-    <div class="details-row">
-      <span class="details-label">IP Address:</span>
-      <span class="details-value">${visitorInfo.ipAddress}</span>
-    </div>
-    ` : ''}
     <div class="details-row">
       <span class="details-label">Conversation Date:</span>
       <span class="details-value">${new Date(emailTimestamp).toLocaleString()}</span>
@@ -543,7 +537,7 @@ export async function generateAndStoreConversationSummary(
 WEBSITE CONVERSATION SUMMARY
 ============================
 
-${emailAgentId ? `Agent ID: ${emailAgentId}\n` : ''}${tenantId ? `Tenant ID: ${tenantId}\n` : ''}${visitorId ? `Visitor ID: ${visitorId}\n` : ''}${visitorInfo?.ipAddress ? `IP Address: ${visitorInfo.ipAddress}\n` : ''}Conversation Date: ${new Date(emailTimestamp).toLocaleString()}
+${emailAgentId ? `Agent ID: ${emailAgentId}\n` : ''}${tenantId ? `Tenant ID: ${tenantId}\n` : ''}${visitorId ? `Visitor ID: ${visitorId}\n` : ''}Conversation Date: ${new Date(emailTimestamp).toLocaleString()}
 Duration: ${durationText}
 Message Count: ${emailMessageCount || 'N/A'}
 Session ID: ${sessionId}

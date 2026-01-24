@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Box } from '@mui/material';
+import Script from 'next/script';
 import MainHero from '../components/MainHero';
 import SolutionsOverview from '../components/SolutionsOverview';
 import IndustryFocus from '../components/IndustryFocus';
@@ -28,6 +29,16 @@ export default function HomePage() {
       <BusinessImpact />
       <WaitlistSignup />
       <SimpleFooter />
+      {/*<Script
+        src={`/askable-ws.js?v=${Date.now()}`}
+        data-site-id="askable-phone-agent"
+        integrity="sha384-FPDnBy+elGc7RgUUToO7tpaCRrpjmiAq7SUOwfuaYFUz6vfCnrqYtEx2oB8syFrr"
+        crossOrigin="anonymous"
+        data-widget-type="ws"
+        data-api-base-url={typeof window !== 'undefined' ? window.location.origin : 'https://askable.gentic.in'}
+        strategy="afterInteractive"
+      />
+      */}
     </Box>
   );
 }

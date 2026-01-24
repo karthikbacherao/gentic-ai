@@ -577,10 +577,23 @@ function AskableWSWidgetComponent(props: {
     }
   }, [isRecording]);
 
-  // Keep display state as "Listening" when recording, regardless of speaking
+  // Update display state based on speaking status
   useEffect(() => {
-    // Don't change display state when speaking - keep it as "Listening"
-    // This simplifies the UI to just two states
+    // Don't override tool call states or other special states
+    if (displayState === 'Submitting email address...' || displayState === 'Done') {
+      return;
+    }
+    
+    // When agent starts speaking, transition to "Speaking"
+    if (isSpeaking) {
+      if (displayState === 'Connecting...' || displayState === 'Listening') {
+        setDisplayState('Speaking');
+      }
+    }
+    // When agent stops speaking and we're still recording, set back to "Listening"
+    else if (!isSpeaking && isRecording && displayState === 'Speaking') {
+      setDisplayState('Listening');
+    }
   }, [isSpeaking, isRecording, displayState]);
 
   return null;
@@ -839,6 +852,7 @@ class AskableWSWidget {
     // Clear any pending timeout
     if (this.scrollTimeout) {
       clearTimeout(this.scrollTimeout);
+      this.scrollTimeout = null;
     }
 
     // Determine scroll direction
@@ -853,16 +867,15 @@ class AskableWSWidget {
       return;
     }
 
-    // Throttle show/hide actions with a small delay for smoother UX
-    this.scrollTimeout = window.setTimeout(() => {
-      // Don't hide if user is recording or speaking
-      if (isScrollingDown && this.isVisible && !this.isRecording && !this.isSpeaking) {
-        this.hideWidget();
-      } else if (isScrollingUp && !this.isVisible) {
-        this.showWidget();
-      }
-      this.lastScrollY = currentScrollY;
-    }, 150);
+    // Show/hide immediately based on scroll direction
+    // Don't hide if user is recording or speaking
+    if (isScrollingDown && this.isVisible && !this.isRecording && !this.isSpeaking) {
+      this.hideWidget();
+    } else if (isScrollingUp && !this.isVisible) {
+      this.showWidget();
+    }
+    
+    this.lastScrollY = currentScrollY;
   }
 
   private showWidget() {

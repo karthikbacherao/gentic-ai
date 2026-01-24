@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Script from 'next/script';
 import {
   Box,
   Container,
@@ -239,14 +238,6 @@ export default function CreateDemoPage() {
         </Box>
       </Box>
       <SimpleFooter />
-      <Script
-        src={(process.env.NEXT_PUBLIC_WIDGET_URL || "https://askable.gentic.in") + "/askable-ws.js?v=" + Date.now()}
-        data-site-id="gentic-website-agent"
-        data-widget-type="ws"
-        data-api-base-url={process.env.NEXT_PUBLIC_API_URL || 'https://askable.gentic.in'}
-        strategy="afterInteractive"
-      />
     </Box>
   );
 }
-

@@ -1,7 +1,7 @@
 # Security Policy and Vulnerability Disclosure
 
 # Our security policy
-Contact: mailto:security@gentic.in
+Contact: mailto:admin@gentic.in
 Contact: https://askable.gentic.in/security/report
 Expires: 2025-12-31T23:59:59.000Z
 Encryption: https://askable.gentic.in/.well-known/pgp-key.txt

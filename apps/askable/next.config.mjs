@@ -33,12 +33,28 @@ const nextConfig = {
       },
       {
         key: 'Permissions-Policy',
-        value: 'microphone=(), camera=(), geolocation=()',
+        value: 'microphone=*, camera=(), geolocation=()',
       },
     ];
 
     // CSP header for widget scripts
     const widgetCSP = "script-src 'self'; connect-src 'self' wss://*.gentic.in wss://generativelanguage.googleapis.com https://generativelanguage.googleapis.com; media-src 'self'; frame-ancestors 'none';";
+
+    // CORS headers for widget scripts (required for SRI validation on cross-origin requests)
+    const corsHeaders = [
+      {
+        key: 'Access-Control-Allow-Origin',
+        value: '*',
+      },
+      {
+        key: 'Access-Control-Allow-Methods',
+        value: 'GET, OPTIONS',
+      },
+      {
+        key: 'Access-Control-Allow-Headers',
+        value: 'Content-Type',
+      },
+    ];
 
     return [
       // Global security headers for all routes
@@ -46,7 +62,7 @@ const nextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
-      // Widget files - CSP headers + cache control
+      // Widget files - CSP headers + cache control + CORS headers
       {
         source: '/askable-ws.js',
         headers: [
@@ -58,6 +74,7 @@ const nextConfig = {
             key: 'Cache-Control',
             value: 'public, max-age=0, must-revalidate',
           },
+          ...corsHeaders,
           ...securityHeaders,
         ],
       },
@@ -72,6 +89,7 @@ const nextConfig = {
             key: 'Cache-Control',
             value: 'public, max-age=0, must-revalidate',
           },
+          ...corsHeaders,
           ...securityHeaders,
         ],
       },
@@ -86,6 +104,7 @@ const nextConfig = {
             key: 'Cache-Control',
             value: 'public, max-age=0, must-revalidate',
           },
+          ...corsHeaders,
           ...securityHeaders,
         ],
       },
@@ -100,6 +119,7 @@ const nextConfig = {
             key: 'Cache-Control',
             value: 'public, max-age=0, must-revalidate',
           },
+          ...corsHeaders,
           ...securityHeaders,
         ],
       },
@@ -114,6 +134,7 @@ const nextConfig = {
             key: 'Cache-Control',
             value: 'public, max-age=0, must-revalidate',
           },
+          ...corsHeaders,
           ...securityHeaders,
         ],
       },
