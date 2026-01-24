@@ -1,0 +1,630 @@
+# Askable Performance Documentation
+
+| Version | Status | Last Updated |
+|---------|--------|--------------|
+| 0.1.0 | ⚠️ Partial | January 2025 |
+
+---
+
+## Executive Summary
+
+The Askable platform is currently at version 0.1.0 with partial performance optimization implementation. Core performance features including 30-second connection timeouts for cold boot scenarios, optimized widget bundle builds with minification and tree-shaking, real-time audio processing with minimal latency, and efficient WebSocket message handling are implemented and functional. Widget bundle sizes range from ~196KB (askable-ws.js) to ~449KB (askable.js with React), and the knowledge service provides sub-second vector search response times. However, significant performance enhancements remain to be implemented including Redis caching for frequently accessed data, CDN integration for global widget script delivery, connection pooling for WebSocket servers, and comprehensive performance monitoring and metrics collection. These improvements are critical for scaling to enterprise-level deployments and ensuring optimal user experience across all geographic regions.
+
+---
+
+## Detailed Overview
+
+| Component | Status | Version | Key Features |
+|-----------|--------|---------|--------------|
+| **Connection Timeouts** | ✅ Production | 0.1.0 | 30-second timeout, cold boot support, configurable via environment, graceful error handling |
+| **Widget Bundle Optimization** | ✅ Production | 0.1.0 | Minification, tree-shaking, code splitting, optimized builds, SRI hash generation |
+| **Audio Processing** | ✅ Production | 0.1.0 | Real-time resampling (44.1/48kHz → 16kHz), 24kHz playback, minimal latency, efficient processing |
+| **WebSocket Performance** | ✅ Production | 0.1.0 | Concurrent connections, message queuing, connection state management, efficient message handling |
+| **Knowledge Service Performance** | ✅ Production | 0.1.0 | Sub-second vector search, batch processing for embeddings, optimized queries, connection pooling |
+| **Redis Caching** | ❌ Not Started | - | No caching layer implemented, all data fetched from database |
+| **CDN Integration** | ❌ Not Started | - | Widget scripts served directly, no global CDN distribution |
+| **Connection Pooling** | ❌ Not Started | - | No connection pooling for WebSocket server, cold boot times can be 20+ seconds |
+| **Performance Monitoring** | ❌ Not Started | - | Basic logging only, no metrics collection, no APM integration |
+| **Database Optimization** | ⚠️ Partial | 0.1.0 | Basic connection management, no read replicas, no query optimization monitoring |
+
+---
+
+## Features Roadmap
+
+### Version 0.2.0 (Next Release)
+
+| Feature | Priority | Status | Description | Implementation Details |
+|---------|----------|--------|-------------|----------------------|
+| **Redis Caching Layer** | High | ❌ Not Started | Implement Redis caching for agent configs, session data, and frequently accessed data | Cache strategy, TTL management, cache invalidation, cache warming |
+| **CDN Integration** | High | ❌ Not Started | Integrate CDN for widget script delivery to reduce global latency | CDN configuration, asset optimization, cache headers, geographic distribution |
+| **Connection Pooling** | High | ❌ Not Started | Implement connection pooling for WebSocket server to reduce cold boot times | Pool management, connection reuse, health checks, failover |
+| **Performance Monitoring** | High | ❌ Not Started | Implement comprehensive performance monitoring and metrics collection | Metrics collection, APM integration, dashboards, alerting |
+| **Database Query Optimization** | Medium | ❌ Not Started | Optimize database queries, add indexes, implement query monitoring | Query analysis, index optimization, slow query logging, query caching |
+
+### Version 0.3.0 (Future Release)
+
+| Feature | Priority | Status | Description | Implementation Details |
+|---------|----------|--------|-------------|----------------------|
+| **Advanced Caching Strategies** | High | ❌ Not Started | Multi-level caching, cache warming, intelligent cache invalidation | L1/L2 cache, predictive caching, cache analytics |
+| **Load Balancing** | High | ❌ Not Started | Implement load balancing for WebSocket servers and API endpoints | Load balancer configuration, health checks, session affinity |
+| **Database Read Replicas** | Medium | ❌ Not Started | Implement read replicas for improved read performance | Replica configuration, read/write splitting, replication lag monitoring |
+| **Edge Computing** | Medium | ❌ Not Started | Deploy edge functions for reduced latency in global deployments | Edge function deployment, geographic distribution, edge caching |
+| **Performance Budgets** | Low | ❌ Not Started | Define and enforce performance budgets for bundle sizes and load times | Budget definitions, CI/CD integration, automated alerts |
+
+---
+
+## Detailed Feature Specifications
+
+### Version 0.2.0 Features
+
+#### 1. Redis Caching Layer
+
+**Objective**: Implement a comprehensive Redis caching layer to reduce database load, improve response times, and enhance scalability for frequently accessed data.
+
+**Current State**: 
+- Redis is used only for session storage and quota management
+- No caching for agent configurations, knowledge sources, or other frequently accessed data
+- All data fetched directly from database on every request
+- No cache warming or invalidation strategies
+
+**Implementation Requirements**:
+- **Cache Strategy Design**:
+  - Identify cacheable data types (agent configs, knowledge sources, website configs, user data)
+  - Define cache keys and namespaces
+  - Determine TTL (Time To Live) for different data types
+  - Design cache invalidation strategies
+  - Plan cache warming for critical data
+  
+- **Cache Implementation**:
+  - Create cache utility functions
+  - Implement cache get/set/delete operations
+  - Add cache hit/miss tracking
+  - Implement cache versioning for invalidation
+  - Add cache statistics and monitoring
+  
+- **Cache Invalidation**:
+  - Event-based invalidation (on data updates)
+  - Time-based invalidation (TTL)
+  - Manual invalidation (admin controls)
+  - Pattern-based invalidation (wildcard keys)
+  - Cache versioning for atomic updates
+  
+- **Cache Warming**:
+  - Pre-load frequently accessed data
+  - Warm cache on application startup
+  - Warm cache on user login
+  - Background cache warming jobs
+  - Predictive cache warming
+  
+- **Cache Monitoring**:
+  - Cache hit/miss ratios
+  - Cache size monitoring
+  - Cache performance metrics
+  - Cache error tracking
+  - Cache health checks
+
+**Success Criteria**:
+- Cache hit rate > 80% for frequently accessed data
+- Response time improvement > 50% for cached data
+- Database load reduction > 40%
+- Cache operations < 10ms latency
+- Zero cache-related errors
+
+**Files to Create/Modify**:
+- `apps/askable/src/lib/cache/redis-cache.ts` - Redis cache implementation
+- `apps/askable/src/lib/cache/cache-manager.ts` - Cache manager with invalidation
+- `apps/askable/src/lib/cache/cache-utils.ts` - Cache utility functions
+- `apps/askable/src/lib/cache/cache-warming.ts` - Cache warming logic
+- `apps/askable/src/lib/db/operations.ts` - Add caching to database operations
+- `apps/askable/src/app/api/agents/*/route.ts` - Add caching to agent endpoints
+- `apps/askable/src/app/api/knowledge/*/route.ts` - Add caching to knowledge endpoints
+
+**Cache Keys Structure**:
+```
+askable:cache:agent:{agentId}                    # Agent configuration
+askable:cache:knowledge:{knowledgeId}            # Knowledge source
+askable:cache:website:{websiteId}                # Website configuration
+askable:cache:user:{userId}                      # User data
+askable:cache:session:{sessionId}                 # Session data (already exists)
+askable:cache:widget:config:{siteId}             # Widget configuration
+```
+
+**TTL Configuration**:
+- Agent configs: 1 hour
+- Knowledge sources: 30 minutes
+- Website configs: 1 hour
+- User data: 15 minutes
+- Widget configs: 1 hour
+- Session data: 1 hour (existing)
+
+---
+
+#### 2. CDN Integration
+
+**Objective**: Integrate a Content Delivery Network (CDN) to deliver widget scripts globally with reduced latency and improved performance.
+
+**Current State**: 
+- Widget scripts served directly from Next.js server
+- No CDN integration
+- No geographic distribution
+- Cache headers configured but no CDN caching
+- Scripts served from single origin
+
+**Implementation Requirements**:
+- **CDN Provider Selection**:
+  - Evaluate CDN providers (Cloudflare, AWS CloudFront, Vercel Edge Network)
+  - Consider cost, performance, features, integration complexity
+  - Choose provider with good global coverage
+  - Ensure support for custom headers (SRI, CSP)
+  
+- **CDN Configuration**:
+  - Configure CDN for widget script delivery
+  - Set up cache rules and TTL
+  - Configure cache invalidation
+  - Set up custom headers (CORS, CSP, SRI)
+  - Configure compression (gzip, brotli)
+  
+- **Asset Optimization**:
+  - Enable compression (gzip/brotli)
+  - Configure cache headers
+  - Set up cache versioning (query params or path-based)
+  - Optimize asset delivery
+  - Configure HTTP/2 and HTTP/3
+  
+- **Cache Invalidation**:
+  - Invalidate cache on widget script updates
+  - Implement cache purging API
+  - Set up automatic cache invalidation on deploy
+  - Manual cache purge capability
+  - Partial cache invalidation support
+  
+- **Monitoring**:
+  - CDN performance metrics
+  - Cache hit rates
+  - Geographic performance data
+  - Error rates and availability
+  - Bandwidth usage
+
+**Success Criteria**:
+- Global latency reduction > 50% for widget scripts
+- Cache hit rate > 90% for widget scripts
+- Script load time < 500ms globally (p95)
+- Zero CDN-related errors
+- Cost-effective CDN usage
+
+**Files to Create/Modify**:
+- `apps/askable/next.config.mjs` - Add CDN configuration
+- `apps/askable/scripts/cdn-purge.ts` - Cache purge script
+- `apps/askable/src/lib/cdn/cdn-utils.ts` - CDN utility functions
+- `apps/askable/src/app/api/cdn/purge/route.ts` - Cache purge API
+- Deployment configuration for CDN setup
+- CI/CD pipeline for automatic cache invalidation
+
+**CDN Configuration Example**:
+```javascript
+// next.config.mjs
+const cdnConfig = {
+  assetPrefix: process.env.CDN_URL || '',
+  cdnCacheControl: 'public, max-age=31536000, immutable',
+  cacheInvalidation: {
+    onDeploy: true,
+    manual: true,
+  },
+};
+```
+
+---
+
+#### 3. Connection Pooling
+
+**Objective**: Implement connection pooling for the WebSocket server to reduce cold boot times and improve connection establishment performance.
+
+**Current State**: 
+- WebSocket server creates new connections on demand
+- No connection pooling
+- Cold boot times can be 20+ seconds
+- Each connection requires full initialization
+- No connection reuse
+
+**Implementation Requirements**:
+- **Pool Design**:
+  - Define pool size and configuration
+  - Implement connection pool manager
+  - Design connection lifecycle (create, reuse, destroy)
+  - Plan for pool scaling (dynamic sizing)
+  - Design health check mechanism
+  
+- **Connection Management**:
+  - Pre-warm connections on server startup
+  - Maintain pool of ready connections
+  - Connection health monitoring
+  - Automatic connection replacement
+  - Connection timeout handling
+  
+- **Pool Operations**:
+  - Acquire connection from pool
+  - Return connection to pool
+  - Handle connection failures
+  - Pool exhaustion handling
+  - Connection cleanup on shutdown
+  
+- **Health Checks**:
+  - Periodic connection health checks
+  - Automatic unhealthy connection removal
+  - Connection validation before use
+  - Health check metrics
+  - Alerting on pool issues
+  
+- **Monitoring**:
+  - Pool size metrics
+  - Connection wait times
+  - Pool utilization
+  - Connection failure rates
+  - Cold boot time improvements
+
+**Success Criteria**:
+- Cold boot time reduction > 80% (from 20s to <4s)
+- Connection establishment < 2 seconds (p95)
+- Pool utilization > 70%
+- Zero connection pool exhaustion errors
+- Automatic recovery from connection failures
+
+**Files to Create/Modify**:
+- `apps/askable/ws-server.js` - Add connection pooling
+- `apps/askable/src/lib/websocket/pool-manager.ts` - Connection pool manager
+- `apps/askable/src/lib/websocket/connection-pool.ts` - Pool implementation
+- `apps/askable/src/lib/websocket/health-check.ts` - Health check logic
+- Configuration for pool size and settings
+
+**Pool Configuration**:
+```javascript
+const poolConfig = {
+  minSize: 5,           // Minimum pool size
+  maxSize: 50,          // Maximum pool size
+  acquireTimeout: 5000, // Timeout to acquire connection
+  idleTimeout: 30000,    // Idle connection timeout
+  healthCheckInterval: 60000, // Health check interval
+};
+```
+
+---
+
+#### 4. Performance Monitoring
+
+**Objective**: Implement comprehensive performance monitoring and metrics collection to identify bottlenecks, track performance trends, and enable proactive optimization.
+
+**Current State**: 
+- Basic logging with logger utility
+- No structured metrics collection
+- No APM (Application Performance Monitoring) integration
+- No performance dashboards
+- No alerting for performance issues
+
+**Implementation Requirements**:
+- **Metrics Collection**:
+  - Define key performance metrics (latency, throughput, error rates)
+  - Implement metrics collection library
+  - Add instrumentation to critical paths
+  - Collect custom business metrics
+  - Implement metrics aggregation
+  
+- **APM Integration**:
+  - Choose APM provider (Datadog, New Relic, Sentry, etc.)
+  - Integrate APM SDK
+  - Configure distributed tracing
+  - Set up error tracking
+  - Configure performance monitoring
+  
+- **Dashboards**:
+  - Create performance dashboards
+  - Real-time metrics visualization
+  - Historical performance trends
+  - Service-level indicators (SLIs)
+  - Custom metric visualization
+  
+- **Alerting**:
+  - Define performance thresholds
+  - Set up alert rules
+  - Configure alert channels (email, Slack, PagerDuty)
+  - Implement alert deduplication
+  - Create runbooks for alerts
+  
+- **Performance Analysis**:
+  - Slow query identification
+  - Bottleneck detection
+  - Performance regression detection
+  - Resource utilization tracking
+  - Performance optimization recommendations
+
+**Success Criteria**:
+- All critical paths instrumented
+- Real-time metrics available
+- Performance dashboards functional
+- Alerting operational
+- Performance trends tracked
+
+**Files to Create/Modify**:
+- `apps/askable/src/lib/monitoring/metrics.ts` - Metrics collection
+- `apps/askable/src/lib/monitoring/apm.ts` - APM integration
+- `apps/askable/src/lib/monitoring/tracing.ts` - Distributed tracing
+- `apps/askable/src/lib/monitoring/alerts.ts` - Alerting configuration
+- `apps/askable/src/app/api/metrics/route.ts` - Metrics API endpoint
+- Instrumentation in WebSocket server, API routes, and widget code
+
+**Key Metrics to Track**:
+- **Latency**: P50, P95, P99 response times
+- **Throughput**: Requests per second, messages per second
+- **Error Rates**: Error percentage, error counts by type
+- **Resource Usage**: CPU, memory, network usage
+- **Business Metrics**: Active connections, conversations, widget loads
+- **Custom Metrics**: Cold boot times, cache hit rates, connection pool utilization
+
+---
+
+#### 5. Database Query Optimization
+
+**Objective**: Optimize database queries, add appropriate indexes, and implement query monitoring to improve database performance.
+
+**Current State**: 
+- Basic database queries without optimization
+- No query performance monitoring
+- No slow query logging
+- Limited indexing
+- No query caching
+
+**Implementation Requirements**:
+- **Query Analysis**:
+  - Identify slow queries
+  - Analyze query execution plans
+  - Find missing indexes
+  - Identify N+1 query problems
+  - Analyze query patterns
+  
+- **Index Optimization**:
+  - Add indexes for frequently queried columns
+  - Create composite indexes for multi-column queries
+  - Optimize existing indexes
+  - Remove unused indexes
+  - Monitor index usage
+  
+- **Query Optimization**:
+  - Rewrite inefficient queries
+  - Implement query pagination
+  - Add query result limits
+  - Optimize JOIN operations
+  - Use database-specific optimizations
+  
+- **Query Monitoring**:
+  - Implement slow query logging
+  - Track query performance metrics
+  - Monitor query execution times
+  - Alert on slow queries
+  - Generate query performance reports
+  
+- **Query Caching**:
+  - Implement query result caching
+  - Cache frequently executed queries
+  - Invalidate cache on data updates
+  - Monitor cache effectiveness
+  - Optimize cache strategies
+
+**Success Criteria**:
+- Query performance improvement > 50%
+- All slow queries (>100ms) optimized
+- Appropriate indexes added
+- Query monitoring operational
+- Database load reduction > 30%
+
+**Files to Create/Modify**:
+- Database schema files - Add indexes
+- `apps/askable/src/lib/db/query-optimizer.ts` - Query optimization utilities
+- `apps/askable/src/lib/db/query-monitor.ts` - Query monitoring
+- `apps/askable/src/lib/db/slow-query-logger.ts` - Slow query logging
+- Prisma schema - Add index definitions
+- Database migration files
+
+**Index Strategy**:
+```prisma
+// Example indexes to add
+model Agent {
+  @@index([tenantId, isActive])
+  @@index([createdAt])
+}
+
+model Conversation {
+  @@index([tenantId, createdAt])
+  @@index([agentId, createdAt])
+  @@index([sessionId])
+}
+
+model KnowledgeSource {
+  @@index([tenantId, status])
+  @@index([type, status])
+}
+```
+
+---
+
+### Version 0.3.0 Features
+
+#### 1. Advanced Caching Strategies
+
+**Objective**: Implement multi-level caching, cache warming, and intelligent cache invalidation for optimal performance.
+
+**Implementation Requirements**:
+- **Multi-Level Caching**:
+  - L1 cache (in-memory)
+  - L2 cache (Redis)
+  - L3 cache (CDN)
+  - Cache hierarchy management
+  - Cache coherence
+  
+- **Predictive Caching**:
+  - Machine learning for cache prediction
+  - Pre-fetch likely needed data
+  - User behavior analysis
+  - Pattern-based caching
+  - Adaptive cache strategies
+  
+- **Cache Analytics**:
+  - Cache hit/miss analysis
+  - Cache performance metrics
+  - Cache optimization recommendations
+  - Cache cost analysis
+  - Cache effectiveness tracking
+
+**Success Criteria**:
+- Multi-level cache operational
+- Predictive caching functional
+- Cache analytics available
+- Performance improvement > 60%
+
+---
+
+#### 2. Load Balancing
+
+**Objective**: Implement load balancing for WebSocket servers and API endpoints to distribute load and improve availability.
+
+**Implementation Requirements**:
+- **Load Balancer Configuration**:
+  - Choose load balancer (Nginx, HAProxy, AWS ALB)
+  - Configure health checks
+  - Set up session affinity (sticky sessions)
+  - Configure SSL termination
+  - Set up failover
+  
+- **Health Checks**:
+  - Endpoint health checks
+  - Service health monitoring
+  - Automatic unhealthy server removal
+  - Health check metrics
+  - Recovery detection
+  
+- **Session Affinity**:
+  - WebSocket session affinity
+  - User session affinity
+  - Connection routing
+  - Session migration
+  - Failover handling
+
+**Success Criteria**:
+- Load balancing operational
+- Health checks functional
+- Session affinity working
+- Zero downtime deployments
+- Improved availability
+
+---
+
+#### 3. Database Read Replicas
+
+**Objective**: Implement read replicas to improve read performance and distribute database load.
+
+**Implementation Requirements**:
+- **Replica Configuration**:
+  - Set up read replicas
+  - Configure replication lag monitoring
+  - Set up read/write splitting
+  - Configure failover
+  - Monitor replica health
+  
+- **Read/Write Splitting**:
+  - Route reads to replicas
+  - Route writes to primary
+  - Handle replication lag
+  - Automatic failover
+  - Load distribution
+
+**Success Criteria**:
+- Read replicas operational
+- Read performance improvement > 40%
+- Replication lag < 1 second
+- Automatic failover working
+
+---
+
+#### 4. Edge Computing
+
+**Objective**: Deploy edge functions for reduced latency in global deployments.
+
+**Implementation Requirements**:
+- **Edge Function Deployment**:
+  - Deploy edge functions (Vercel Edge, Cloudflare Workers)
+  - Geographic distribution
+  - Edge caching
+  - Edge routing
+  - Edge analytics
+
+**Success Criteria**:
+- Edge functions deployed
+- Latency reduction > 50% globally
+- Global coverage achieved
+
+---
+
+#### 5. Performance Budgets
+
+**Objective**: Define and enforce performance budgets for bundle sizes and load times.
+
+**Implementation Requirements**:
+- **Budget Definitions**:
+  - Bundle size budgets
+  - Load time budgets
+  - Performance score budgets
+  - Resource usage budgets
+  
+- **CI/CD Integration**:
+  - Automated budget checking
+  - Build-time budget validation
+  - Budget violation alerts
+  - Budget reporting
+  - Budget optimization recommendations
+
+**Success Criteria**:
+- Performance budgets defined
+- CI/CD integration complete
+- Budget violations prevented
+- Performance maintained
+
+---
+
+## Performance Targets
+
+### Current Performance Metrics
+
+| Metric | Current | Target (v0.2.0) | Target (v0.3.0) |
+|--------|---------|------------------|-----------------|
+| **Widget Load Time** | ~2-3s | <1s | <500ms |
+| **Cold Boot Time** | 20-30s | <4s | <2s |
+| **WebSocket Connection** | 2-5s | <1s | <500ms |
+| **API Response Time (p95)** | ~200ms | <100ms | <50ms |
+| **Vector Search Time** | <1s | <500ms | <300ms |
+| **Cache Hit Rate** | 0% | >80% | >90% |
+| **Database Query Time (p95)** | ~150ms | <50ms | <30ms |
+
+### Bundle Size Targets
+
+| Widget | Current | Target (v0.2.0) | Target (v0.3.0) |
+|--------|---------|------------------|-----------------|
+| **askable-ws.js** | ~196KB | <150KB | <100KB |
+| **askable.js** | ~449KB | <300KB | <200KB |
+| **askable-native.js** | ~246KB | <200KB | <150KB |
+| **askable-live.js** | ~242KB | <200KB | <150KB |
+
+---
+
+## Implementation Notes
+
+- All performance optimizations should maintain security and data integrity
+- Performance improvements should not compromise functionality
+- Monitoring should be lightweight and not impact performance
+- Caching strategies should consider data freshness requirements
+- Performance budgets should be realistic and achievable
+- All optimizations should be tested for regression
+- Performance metrics should be tracked continuously
+- Performance improvements should be documented
+
+---
+
+**Last Updated:** January 2025  
+**Maintained By:** Askable Development Team

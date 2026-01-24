@@ -30,7 +30,11 @@ interface AskableWidgetConfig {
 type DisplayState =
   | 'Connecting...'
   | 'Listening'
-  | 'Click to start';
+  | 'Speaking'
+  | 'Click to start'
+  | 'Connection timeout. Please try again.'
+  | 'Submitting email address...'
+  | 'Done';
 
 interface WidgetState {
   isRecording: boolean;

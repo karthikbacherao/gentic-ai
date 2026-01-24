@@ -1,0 +1,550 @@
+# Askable WS Server Documentation
+
+| Version | Status | Last Updated |
+|---------|--------|--------------|
+| 0.1.0 | ✅ Production | January 2025 |
+
+---
+
+## Executive Summary
+
+The Askable WebSocket Server is currently at version 0.1.0 and is fully operational in production. The server provides a secure backend proxy for voice AI interactions, handling WebSocket connections from website widgets and telephony systems (Exotel). It implements JWT authentication, Redis-based session management, and protocol-specific handlers for website and telephony connections. The server successfully proxies audio streams to Google Gemini's Multimodal Live API while keeping API keys and system prompts hidden from clients. Connection handling includes 30-second timeouts, cold boot support, and graceful error handling. While core functionality is complete and stable, there are opportunities to implement connection pooling, load balancing, enhanced monitoring, and horizontal scaling capabilities to support enterprise-scale deployments.
+
+---
+
+## Detailed Overview
+
+| Component | Status | Version | Key Features |
+|-----------|--------|---------|--------------|
+| **WebSocket Server** | ✅ Production | 0.1.0 | Standalone Node.js server, HTTP upgrade handling, path-based routing, port configuration |
+| **JWT Authentication** | ✅ Production | 0.1.0 | Token generation, validation, session matching, 1-hour expiration |
+| **Session Management** | ✅ Production | 0.1.0 | Redis storage, 1-hour TTL, session lookup, multi-tenant isolation |
+| **Protocol Handlers** | ✅ Production | 0.1.0 | Website protocol handler, Exotel protocol handler, protocol detection |
+| **Gemini Integration** | ✅ Production | 0.1.0 | WebSocket proxy, setup message handling, audio/text streaming, message queuing |
+| **Connection Handling** | ✅ Production | 0.1.0 | 30-second timeout, cold boot support, graceful error handling, connection state tracking |
+| **Audio Processing** | ✅ Production | 0.1.0 | Real-time audio forwarding, format conversion, 16kHz input, 24kHz output |
+| **Conversation Tracking** | ✅ Production | 0.1.0 | Transcript accumulation, summary generation triggers, conversation metadata |
+| **Error Handling** | ✅ Production | 0.1.0 | Connection error handling, Gemini error forwarding, graceful disconnection |
+| **Logging** | ✅ Production | 0.1.0 | Structured logging, log levels, connection tracking, error logging |
+| **Connection Pooling** | ❌ Not Started | - | No connection pooling, each connection creates new Gemini WebSocket |
+| **Load Balancing** | ❌ Not Started | - | No load balancing, single server instance |
+| **Health Monitoring** | ⚠️ Partial | 0.1.0 | Basic logging, no health endpoints, no metrics collection |
+| **Horizontal Scaling** | ❌ Not Started | - | No multi-instance support, no shared state management |
+
+---
+
+## Features Roadmap
+
+### Version 0.2.0 (Next Release)
+
+| Feature | Priority | Status | Description | Implementation Details |
+|---------|----------|--------|-------------|----------------------|
+| **Connection Pooling** | High | ❌ Not Started | Reuse Gemini WebSocket connections to reduce cold boot times and improve efficiency | Connection pool manager, connection reuse logic, pool size configuration, connection health checks |
+| **Health Monitoring Endpoints** | High | ❌ Not Started | HTTP health check endpoints for load balancers and monitoring systems | Health check route, readiness probe, liveness probe, metrics endpoint |
+| **Enhanced Error Handling** | High | ❌ Not Started | Comprehensive error categorization, retry logic, error recovery mechanisms | Error classification, automatic retry, circuit breaker pattern, error recovery |
+| **Connection Metrics Collection** | Medium | ❌ Not Started | Real-time metrics for connections, latency, throughput, and error rates | Metrics collection library, Prometheus integration, custom metrics, dashboard integration |
+| **Graceful Shutdown** | Medium | ❌ Not Started | Proper connection cleanup and graceful server shutdown | Signal handling, connection draining, cleanup procedures, shutdown hooks |
+
+### Version 0.3.0 (Future Release)
+
+| Feature | Priority | Status | Description | Implementation Details |
+|---------|----------|--------|-------------|----------------------|
+| **Load Balancing Support** | High | ❌ Not Started | Support for multiple server instances with load balancing | Sticky sessions, session affinity, shared Redis state, load balancer configuration |
+| **Horizontal Scaling** | High | ❌ Not Started | Multi-instance deployment with shared state and session management | Shared session storage, distributed locking, instance coordination, scaling configuration |
+| **Advanced Monitoring** | Medium | ❌ Not Started | Comprehensive APM integration, distributed tracing, performance profiling | APM tool integration, distributed tracing, performance profiling, alerting |
+| **Rate Limiting** | Medium | ❌ Not Started | Per-connection and per-IP rate limiting to prevent abuse | Rate limiting middleware, Redis-based rate limiting, IP-based limits, connection-based limits |
+| **Connection Timeout Configuration** | Low | ❌ Not Started | Configurable connection timeouts per protocol or agent | Timeout configuration, protocol-specific timeouts, agent-specific timeouts, dynamic timeout adjustment |
+
+---
+
+## Detailed Feature Specifications
+
+### Version 0.2.0 Features
+
+#### 1. Connection Pooling
+
+**Objective**: Reuse Gemini WebSocket connections to reduce cold boot times, improve connection establishment speed, and optimize resource usage.
+
+**Current State**: 
+- Each WebSocket connection creates a new Gemini WebSocket connection
+- No connection reuse
+- Cold boot times can be 20+ seconds
+- High connection overhead
+
+**Implementation Requirements**:
+- **Connection Pool Manager**:
+  - Create connection pool class
+  - Manage pool of pre-established Gemini connections
+  - Connection lifecycle management (create, reuse, destroy)
+  - Pool size configuration (min/max connections)
+  - Connection health monitoring
+  
+- **Connection Reuse Logic**:
+  - Check pool for available connections
+  - Reuse healthy connections
+  - Create new connections when pool exhausted
+  - Return connections to pool after use
+  - Handle connection failures gracefully
+  
+- **Pool Configuration**:
+  - Configurable pool size (environment variables)
+  - Per-agent connection pools (optional)
+  - Pool warm-up on server start
+  - Connection timeout settings
+  
+- **Connection Health Checks**:
+  - Ping/pong mechanism for connection health
+  - Automatic connection replacement for unhealthy connections
+  - Connection age tracking
+  - Maximum connection lifetime
+
+**Success Criteria**:
+- Connection pool functional
+- Cold boot time reduced by 50%+ (from 20s to <10s)
+- Connection reuse rate > 70%
+- No connection leaks
+- Graceful handling of pool exhaustion
+- Improved server resource utilization
+
+**Files to Create/Modify**:
+- `apps/askable/src/lib/websocket/connection-pool.ts` - Connection pool manager
+- `apps/askable/src/lib/websocket/protocols/gemini-connection.ts` - Integrate pool usage
+- `apps/askable/src/lib/websocket/voice-proxy.ts` - Use connection pool
+- `apps/askable/ws-server.js` - Pool initialization and configuration
+
+---
+
+#### 2. Health Monitoring Endpoints
+
+**Objective**: Provide HTTP health check endpoints for load balancers, monitoring systems, and orchestration platforms.
+
+**Current State**: 
+- No health check endpoints
+- No readiness/liveness probes
+- No metrics endpoint
+- Difficult to monitor server health
+
+**Implementation Requirements**:
+- **Health Check Endpoint**:
+  - `GET /health` - Basic health check
+  - Returns 200 if server is running
+  - Returns 503 if server is unhealthy
+  - Response includes server status, uptime, version
+  
+- **Readiness Probe**:
+  - `GET /health/ready` - Readiness check
+  - Verifies Redis connection
+  - Verifies database connection (if applicable)
+  - Returns 200 when ready to accept connections
+  - Returns 503 when not ready
+  
+- **Liveness Probe**:
+  - `GET /health/live` - Liveness check
+  - Verifies server process is alive
+  - Returns 200 if process is running
+  - Returns 503 if process is dead
+  
+- **Metrics Endpoint**:
+  - `GET /metrics` - Prometheus-compatible metrics
+  - Active connections count
+  - Total connections since startup
+  - Error rates
+  - Average connection duration
+  - Gemini connection pool metrics
+  - Memory usage
+  - CPU usage
+
+**Success Criteria**:
+- All health endpoints functional
+- Load balancers can use health checks
+- Kubernetes readiness/liveness probes work
+- Metrics endpoint provides useful data
+- Response times < 100ms
+- No performance impact
+
+**Files to Create/Modify**:
+- `apps/askable/ws-server.js` - Add HTTP server with health routes
+- `apps/askable/src/lib/websocket/health-checks.ts` - Health check logic
+- `apps/askable/src/lib/websocket/metrics.ts` - Metrics collection
+
+---
+
+#### 3. Enhanced Error Handling
+
+**Objective**: Implement comprehensive error categorization, automatic retry logic, and error recovery mechanisms.
+
+**Current State**: 
+- Basic error handling
+- Errors logged but not categorized
+- No automatic retry logic
+- No error recovery mechanisms
+
+**Implementation Requirements**:
+- **Error Classification**:
+  - Categorize errors (network, authentication, Gemini API, client, server)
+  - Error severity levels (critical, warning, info)
+  - Error codes for programmatic handling
+  - Error context preservation
+  
+- **Automatic Retry Logic**:
+  - Retry transient errors (network, timeouts)
+  - Exponential backoff for retries
+  - Maximum retry attempts
+  - Retry configuration per error type
+  - Circuit breaker for persistent failures
+  
+- **Error Recovery**:
+  - Automatic reconnection for dropped connections
+  - Session recovery mechanisms
+  - Graceful degradation
+  - Error notification to clients
+  - Error reporting to monitoring systems
+  
+- **Error Handling Patterns**:
+  - Circuit breaker pattern for external services
+  - Bulkhead pattern for isolation
+  - Timeout handling
+  - Dead letter queue for unrecoverable errors
+
+**Success Criteria**:
+- Errors properly categorized
+- Automatic retry functional
+- Error recovery mechanisms work
+- Circuit breaker prevents cascading failures
+- Improved system resilience
+- Better error visibility
+
+**Files to Create/Modify**:
+- `apps/askable/src/lib/websocket/error-handler.ts` - Error handling utilities
+- `apps/askable/src/lib/websocket/retry-logic.ts` - Retry mechanisms
+- `apps/askable/src/lib/websocket/circuit-breaker.ts` - Circuit breaker implementation
+- `apps/askable/src/lib/websocket/protocols/*.ts` - Integrate error handling
+
+---
+
+#### 4. Connection Metrics Collection
+
+**Objective**: Collect real-time metrics for connections, latency, throughput, and error rates to enable monitoring and optimization.
+
+**Current State**: 
+- Basic logging only
+- No metrics collection
+- No performance tracking
+- No analytics
+
+**Implementation Requirements**:
+- **Metrics Collection Library**:
+  - Choose metrics library (Prometheus client, StatsD, or custom)
+  - Create metrics wrapper
+  - Define metric types (counter, gauge, histogram)
+  - Metric aggregation
+  
+- **Connection Metrics**:
+  - Active connections count
+  - Total connections since startup
+  - Connection duration histogram
+  - Connection establishment time
+  - Connection success/failure rates
+  - Per-protocol metrics (website vs exotel)
+  
+- **Latency Metrics**:
+  - Message round-trip time
+  - Audio processing latency
+  - Gemini API response time
+  - End-to-end latency
+  
+- **Throughput Metrics**:
+  - Messages per second
+  - Audio chunks per second
+  - Bytes transferred
+  - Connections per minute
+  
+- **Error Metrics**:
+  - Error rate by type
+  - Error rate by protocol
+  - Timeout rate
+  - Retry rate
+  
+- **Integration**:
+  - Prometheus integration
+  - Grafana dashboard creation
+  - Alert rule configuration
+  - Metric export
+
+**Success Criteria**:
+- All key metrics collected
+- Prometheus integration functional
+- Grafana dashboard available
+- Metrics updated in real-time
+- No performance impact
+- Useful for optimization
+
+**Files to Create/Modify**:
+- `apps/askable/src/lib/websocket/metrics.ts` - Metrics collection
+- `apps/askable/src/lib/websocket/protocols/*.ts` - Add metric tracking
+- `apps/askable/ws-server.js` - Metrics endpoint
+- Grafana dashboard configuration files
+
+---
+
+#### 5. Graceful Shutdown
+
+**Objective**: Implement proper connection cleanup and graceful server shutdown to prevent data loss and ensure clean restarts.
+
+**Current State**: 
+- No graceful shutdown handling
+- Connections may be terminated abruptly
+- Potential data loss on shutdown
+- No cleanup procedures
+
+**Implementation Requirements**:
+- **Signal Handling**:
+  - Handle SIGTERM signal
+  - Handle SIGINT signal
+  - Handle SIGHUP signal (optional)
+  - Signal propagation to child processes
+  
+- **Connection Draining**:
+  - Stop accepting new connections
+  - Wait for active connections to complete
+  - Configurable drain timeout
+  - Force close after timeout
+  
+- **Cleanup Procedures**:
+  - Close all WebSocket connections gracefully
+  - Close Gemini connections
+  - Flush pending messages
+  - Save conversation state (if needed)
+  - Close Redis connections
+  - Clean up resources
+  
+- **Shutdown Hooks**:
+  - Register cleanup functions
+- **Shutdown Hooks**:
+  - Register cleanup functions
+  - Execute cleanup in order
+  - Handle cleanup errors
+  - Shutdown logging
+  
+- **Health Status During Shutdown**:
+  - Health endpoint returns 503 during shutdown
+  - Readiness probe fails during drain
+  - Clear shutdown status indication
+
+**Success Criteria**:
+- Graceful shutdown functional
+- No data loss on shutdown
+- Connections closed cleanly
+- Clean restarts possible
+- Shutdown completes within timeout
+- Proper logging of shutdown process
+
+**Files to Create/Modify**:
+- `apps/askable/ws-server.js` - Add signal handlers and shutdown logic
+- `apps/askable/src/lib/websocket/shutdown.ts` - Shutdown utilities
+- `apps/askable/src/lib/websocket/protocols/*.ts` - Cleanup on shutdown
+
+---
+
+### Version 0.3.0 Features
+
+#### 1. Load Balancing Support
+
+**Objective**: Enable multiple server instances behind a load balancer with proper session affinity and shared state management.
+
+**Implementation Requirements**:
+- **Sticky Sessions**:
+  - Session affinity based on sessionId
+  - Load balancer configuration
+  - Session routing logic
+  - Fallback mechanisms
+  
+- **Shared State Management**:
+  - All state in Redis (already implemented)
+  - No in-memory state dependencies
+  - Stateless server design
+  - Shared connection pool (optional)
+  
+- **Load Balancer Configuration**:
+  - Health check configuration
+  - Session affinity rules
+  - Weighted routing
+  - Failover configuration
+  
+- **Multi-Instance Coordination**:
+  - Instance registration
+  - Instance health tracking
+  - Dynamic instance discovery
+  - Instance removal on failure
+
+**Success Criteria**:
+- Multiple instances work correctly
+- Session affinity maintained
+- No session loss on instance failure
+- Load distributed evenly
+- Failover functional
+
+---
+
+#### 2. Horizontal Scaling
+
+**Objective**: Support horizontal scaling with multiple server instances, shared session management, and distributed coordination.
+
+**Implementation Requirements**:
+- **Distributed Session Management**:
+  - Redis-based session storage (already implemented)
+  - No local session state
+  - Session locking for updates
+  - Distributed session cleanup
+  
+- **Instance Coordination**:
+  - Instance discovery mechanism
+  - Instance health monitoring
+  - Leader election (if needed)
+  - Coordination via Redis
+  
+- **Scaling Configuration**:
+  - Environment-based scaling
+  - Auto-scaling triggers
+  - Scaling policies
+  - Resource limits
+  
+- **State Synchronization**:
+  - Shared connection pool state
+  - Metrics aggregation
+  - Log aggregation
+  - Configuration synchronization
+
+**Success Criteria**:
+- Horizontal scaling functional
+- No state conflicts
+- Proper load distribution
+- Auto-scaling works
+- Performance scales linearly
+
+---
+
+#### 3. Advanced Monitoring
+
+**Objective**: Implement comprehensive APM integration, distributed tracing, and performance profiling.
+
+**Implementation Requirements**:
+- **APM Integration**:
+  - Choose APM tool (New Relic, Datadog, or custom)
+  - Instrument code with APM SDK
+  - Custom metrics and events
+  - Error tracking integration
+  
+- **Distributed Tracing**:
+  - Trace ID propagation
+  - Span creation for operations
+  - Trace context across services
+  - Trace visualization
+  
+- **Performance Profiling**:
+  - CPU profiling
+  - Memory profiling
+  - Connection profiling
+  - Bottleneck identification
+  
+- **Alerting**:
+  - Alert rule configuration
+  - Multi-channel alerting (email, Slack, PagerDuty)
+  - Alert aggregation
+  - Alert escalation
+
+**Success Criteria**:
+- APM integration functional
+- Distributed tracing works
+- Performance profiling available
+- Alerts trigger appropriately
+- Comprehensive observability
+
+---
+
+#### 4. Rate Limiting
+
+**Objective**: Implement per-connection and per-IP rate limiting to prevent abuse and ensure fair resource usage.
+
+**Implementation Requirements**:
+- **Rate Limiting Middleware**:
+  - Rate limit check on connection
+  - Per-IP rate limiting
+  - Per-connection rate limiting
+  - Per-agent rate limiting
+  
+- **Redis-Based Rate Limiting**:
+  - Use Redis for rate limit counters
+  - Sliding window algorithm
+  - Token bucket algorithm
+  - Distributed rate limiting
+  
+- **Rate Limit Configuration**:
+  - Configurable limits per protocol
+  - Configurable limits per agent
+  - Dynamic limit adjustment
+  - Rate limit headers in responses
+  
+- **Rate Limit Handling**:
+  - Graceful rate limit responses
+  - Rate limit error messages
+  - Rate limit logging
+  - Rate limit metrics
+
+**Success Criteria**:
+- Rate limiting functional
+- Prevents abuse effectively
+- Configurable limits
+- No false positives
+- Performance impact minimal
+
+---
+
+#### 5. Connection Timeout Configuration
+
+**Objective**: Provide configurable connection timeouts per protocol, agent, or use case.
+
+**Implementation Requirements**:
+- **Timeout Configuration**:
+  - Protocol-specific timeouts
+  - Agent-specific timeouts
+  - Environment-based timeouts
+  - Dynamic timeout adjustment
+  
+- **Timeout Management**:
+  - Configurable timeout values
+  - Timeout override mechanisms
+  - Timeout logging
+  - Timeout metrics
+  
+- **Adaptive Timeouts**:
+  - Adjust timeouts based on network conditions
+  - Learn optimal timeout values
+  - Timeout recommendations
+  - Automatic timeout tuning
+
+**Success Criteria**:
+- Configurable timeouts functional
+- Protocol-specific timeouts work
+- Agent-specific timeouts work
+- Adaptive timeouts improve performance
+- Timeout configuration easy to manage
+
+---
+
+## Implementation Notes
+
+- All features should maintain backward compatibility
+- Security features (JWT, session management) must be preserved
+- Performance optimizations should not compromise reliability
+- Monitoring should have minimal performance impact
+- Horizontal scaling requires stateless server design
+- Connection pooling should be configurable and optional
+- Health checks should be lightweight and fast
+- Error handling should be comprehensive but not verbose
+- Metrics collection should be efficient and non-blocking
+
+---
+
+**Last Updated:** January 2025  
+**Maintained By:** Askable Development Team
