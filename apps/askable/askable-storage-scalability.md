@@ -34,23 +34,23 @@ The Askable platform is currently at version 0.1.0 with partial storage and scal
 
 ### Version 0.2.0 (Next Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Horizontal Scaling** | High | ❌ Not Started | Implement load balancing and connection distribution for WebSocket servers | Load balancer setup, session affinity, health checks, failover |
-| **Data Partitioning** | High | ❌ Not Started | Implement data partitioning strategies for large-scale deployments | Partitioning by tenantId, date-based partitioning, table partitioning |
-| **Database Connection Pooling** | High | ❌ Not Started | Implement connection pooling for improved performance and resource management | Pool configuration, connection reuse, pool monitoring, pool sizing |
-| **Read Replicas** | Medium | ❌ Not Started | Implement read replicas for improved read performance | Replica setup, read/write splitting, replication lag monitoring |
-| **Data Archival** | Medium | ❌ Not Started | Implement data archival and lifecycle management for old data | Archival policies, automated archival, cold storage, data retention |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-STOR-2-1** | **Horizontal Scaling** | High | ❌ Not Started | Implement load balancing and connection distribution for WebSocket servers | Load balancer setup, session affinity, health checks, failover |
+| **AS-STOR-2-2** | **Data Partitioning** | High | ❌ Not Started | Implement data partitioning strategies for large-scale deployments | Partitioning by tenantId, date-based partitioning, table partitioning |
+| **AS-STOR-2-3** | **Database Connection Pooling** | High | ❌ Not Started | Implement connection pooling for improved performance and resource management | Pool configuration, connection reuse, pool monitoring, pool sizing |
+| **AS-STOR-2-4** | **Read Replicas** | Medium | ❌ Not Started | Implement read replicas for improved read performance | Replica setup, read/write splitting, replication lag monitoring |
+| **AS-STOR-2-5** | **Data Archival** | Medium | ❌ Not Started | Implement data archival and lifecycle management for old data | Archival policies, automated archival, cold storage, data retention |
 
 ### Version 0.3.0 (Future Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Database Sharding** | High | ❌ Not Started | Implement database sharding for extreme scale | Shard key selection, shard routing, cross-shard queries, shard rebalancing |
-| **Auto-scaling** | High | ❌ Not Started | Implement automatic scaling based on load | Auto-scaling policies, metrics-based scaling, predictive scaling |
-| **Distributed Caching** | Medium | ❌ Not Started | Implement distributed caching layer | Cache distribution, cache coherence, cache invalidation, cache warming |
-| **Data Compression** | Medium | ❌ Not Started | Implement data compression for storage optimization | Compression algorithms, compression ratios, decompression performance |
-| **Disaster Recovery** | Medium | ❌ Not Started | Implement comprehensive disaster recovery | Backup strategies, recovery procedures, RTO/RPO targets, failover testing |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-STOR-3-1** | **Database Sharding** | High | ❌ Not Started | Implement database sharding for extreme scale | Shard key selection, shard routing, cross-shard queries, shard rebalancing |
+| **AS-STOR-3-2** | **Auto-scaling** | High | ❌ Not Started | Implement automatic scaling based on load | Auto-scaling policies, metrics-based scaling, predictive scaling |
+| **AS-STOR-3-3** | **Distributed Caching** | Medium | ❌ Not Started | Implement distributed caching layer | Cache distribution, cache coherence, cache invalidation, cache warming |
+| **AS-STOR-3-4** | **Data Compression** | Medium | ❌ Not Started | Implement data compression for storage optimization | Compression algorithms, compression ratios, decompression performance |
+| **AS-STOR-3-5** | **Disaster Recovery** | Medium | ❌ Not Started | Implement comprehensive disaster recovery | Backup strategies, recovery procedures, RTO/RPO targets, failover testing |
 
 ---
 
@@ -58,7 +58,7 @@ The Askable platform is currently at version 0.1.0 with partial storage and scal
 
 ### Version 0.2.0 Features
 
-#### 1. Horizontal Scaling
+#### AS-STOR-2-1: Horizontal Scaling
 
 **Objective**: Implement horizontal scaling for WebSocket servers with load balancing and connection distribution to support thousands of concurrent connections.
 
@@ -145,7 +145,7 @@ server {
 
 ---
 
-#### 2. Data Partitioning
+#### AS-STOR-2-2: Data Partitioning
 
 **Objective**: Implement data partitioning strategies to support large-scale deployments with millions of records and improve query performance.
 
@@ -228,7 +228,7 @@ CREATE TABLE conversations_2025_02 PARTITION OF conversations
 
 ---
 
-#### 3. Database Connection Pooling
+#### AS-STOR-2-3: Database Connection Pooling
 
 **Objective**: Implement database connection pooling to improve performance, reduce connection overhead, and prevent connection exhaustion.
 
@@ -386,7 +386,7 @@ async function queryWithReplica<T>(
 
 ---
 
-#### 5. Data Archival
+#### AS-STOR-2-5: Data Archival
 
 **Objective**: Implement data archival and lifecycle management to automatically archive old data, reduce database size, and maintain performance.
 
@@ -473,7 +473,7 @@ const archivalPolicies = {
 
 ### Version 0.3.0 Features
 
-#### 1. Database Sharding
+#### AS-STOR-3-1: Database Sharding
 
 **Objective**: Implement database sharding for extreme scale, distributing data across multiple database instances.
 
@@ -508,7 +508,7 @@ const archivalPolicies = {
 
 ---
 
-#### 2. Auto-scaling
+#### AS-STOR-3-2: Auto-scaling
 
 **Objective**: Implement automatic scaling based on load to optimize resource usage and costs.
 
@@ -543,7 +543,7 @@ const archivalPolicies = {
 
 ---
 
-#### 3. Distributed Caching
+#### AS-STOR-3-3: Distributed Caching
 
 **Objective**: Implement distributed caching layer for improved performance and reduced database load.
 
@@ -578,7 +578,7 @@ const archivalPolicies = {
 
 ---
 
-#### 4. Data Compression
+#### AS-STOR-3-4: Data Compression
 
 **Objective**: Implement data compression to optimize storage usage and reduce costs.
 
@@ -606,7 +606,7 @@ const archivalPolicies = {
 
 ---
 
-#### 5. Disaster Recovery
+#### AS-STOR-3-5: Disaster Recovery
 
 **Objective**: Implement comprehensive disaster recovery procedures to ensure business continuity.
 

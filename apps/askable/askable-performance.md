@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-The Askable platform is currently at version 0.1.0 with partial performance optimization implementation. Core performance features including 30-second connection timeouts for cold boot scenarios, optimized widget bundle builds with minification and tree-shaking, real-time audio processing with minimal latency, and efficient WebSocket message handling are implemented and functional. Widget bundle sizes range from ~196KB (askable-ws.js) to ~449KB (askable.js with React), and the knowledge service provides sub-second vector search response times. However, significant performance enhancements remain to be implemented including Redis caching for frequently accessed data, CDN integration for global widget script delivery, connection pooling for WebSocket servers, and comprehensive performance monitoring and metrics collection. These improvements are critical for scaling to enterprise-level deployments and ensuring optimal user experience across all geographic regions.
+The Askable platform is currently at version 0.1.0 with partial performance optimization implementation. Core performance features including 30-second connection timeouts, optimized widget bundle builds with minification and tree-shaking, real-time audio processing with minimal latency, and efficient WebSocket message handling are implemented and functional. Widget bundle sizes range from ~196KB (askable-ws.js) to ~449KB (askable.js with React), and the knowledge service provides sub-second vector search response times. However, significant performance enhancements remain to be implemented including Redis caching for frequently accessed data, CDN integration for global widget script delivery, connection pooling for WebSocket servers, and comprehensive performance monitoring and metrics collection. These improvements are critical for scaling to enterprise-level deployments and ensuring optimal user experience across all geographic regions.
 
 ---
 
@@ -16,14 +16,14 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 
 | Component | Status | Version | Key Features |
 |-----------|--------|---------|--------------|
-| **Connection Timeouts** | ✅ Production | 0.1.0 | 30-second timeout, cold boot support, configurable via environment, graceful error handling |
+| **Connection Timeouts** | ✅ Production | 0.1.0 | 30-second timeout, configurable via environment, graceful error handling |
 | **Widget Bundle Optimization** | ✅ Production | 0.1.0 | Minification, tree-shaking, code splitting, optimized builds, SRI hash generation |
 | **Audio Processing** | ✅ Production | 0.1.0 | Real-time resampling (44.1/48kHz → 16kHz), 24kHz playback, minimal latency, efficient processing |
 | **WebSocket Performance** | ✅ Production | 0.1.0 | Concurrent connections, message queuing, connection state management, efficient message handling |
 | **Knowledge Service Performance** | ✅ Production | 0.1.0 | Sub-second vector search, batch processing for embeddings, optimized queries, connection pooling |
 | **Redis Caching** | ❌ Not Started | - | No caching layer implemented, all data fetched from database |
 | **CDN Integration** | ❌ Not Started | - | Widget scripts served directly, no global CDN distribution |
-| **Connection Pooling** | ❌ Not Started | - | No connection pooling for WebSocket server, cold boot times can be 20+ seconds |
+| **Connection Pooling** | ❌ Not Started | - | No connection pooling for WebSocket server |
 | **Performance Monitoring** | ❌ Not Started | - | Basic logging only, no metrics collection, no APM integration |
 | **Database Optimization** | ⚠️ Partial | 0.1.0 | Basic connection management, no read replicas, no query optimization monitoring |
 
@@ -33,23 +33,23 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 
 ### Version 0.2.0 (Next Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Redis Caching Layer** | High | ❌ Not Started | Implement Redis caching for agent configs, session data, and frequently accessed data | Cache strategy, TTL management, cache invalidation, cache warming |
-| **CDN Integration** | High | ❌ Not Started | Integrate CDN for widget script delivery to reduce global latency | CDN configuration, asset optimization, cache headers, geographic distribution |
-| **Connection Pooling** | High | ❌ Not Started | Implement connection pooling for WebSocket server to reduce cold boot times | Pool management, connection reuse, health checks, failover |
-| **Performance Monitoring** | High | ❌ Not Started | Implement comprehensive performance monitoring and metrics collection | Metrics collection, APM integration, dashboards, alerting |
-| **Database Query Optimization** | Medium | ❌ Not Started | Optimize database queries, add indexes, implement query monitoring | Query analysis, index optimization, slow query logging, query caching |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-PERF-2-1** | **Redis Caching Layer** | High | ❌ Not Started | Implement Redis caching for agent configs, session data, and frequently accessed data | Cache strategy, TTL management, cache invalidation, cache warming |
+| **AS-PERF-2-2** | **CDN Integration** | High | ❌ Not Started | Integrate CDN for widget script delivery to reduce global latency | CDN configuration, asset optimization, cache headers, geographic distribution |
+| **AS-PERF-2-3** | **Connection Pooling** | High | ❌ Not Started | Implement connection pooling for WebSocket server to improve connection establishment speed | Pool management, connection reuse, health checks, failover |
+| **AS-PERF-2-4** | **Performance Monitoring** | High | ❌ Not Started | Implement comprehensive performance monitoring and metrics collection | Metrics collection, APM integration, dashboards, alerting |
+| **AS-PERF-2-5** | **Database Query Optimization** | Medium | ❌ Not Started | Optimize database queries, add indexes, implement query monitoring | Query analysis, index optimization, slow query logging, query caching |
 
 ### Version 0.3.0 (Future Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Advanced Caching Strategies** | High | ❌ Not Started | Multi-level caching, cache warming, intelligent cache invalidation | L1/L2 cache, predictive caching, cache analytics |
-| **Load Balancing** | High | ❌ Not Started | Implement load balancing for WebSocket servers and API endpoints | Load balancer configuration, health checks, session affinity |
-| **Database Read Replicas** | Medium | ❌ Not Started | Implement read replicas for improved read performance | Replica configuration, read/write splitting, replication lag monitoring |
-| **Edge Computing** | Medium | ❌ Not Started | Deploy edge functions for reduced latency in global deployments | Edge function deployment, geographic distribution, edge caching |
-| **Performance Budgets** | Low | ❌ Not Started | Define and enforce performance budgets for bundle sizes and load times | Budget definitions, CI/CD integration, automated alerts |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-PERF-3-1** | **Advanced Caching Strategies** | High | ❌ Not Started | Multi-level caching, cache warming, intelligent cache invalidation | L1/L2 cache, predictive caching, cache analytics |
+| **AS-PERF-3-2** | **Load Balancing** | High | ❌ Not Started | Implement load balancing for WebSocket servers and API endpoints | Load balancer configuration, health checks, session affinity |
+| **AS-PERF-3-3** | **Database Read Replicas** | Medium | ❌ Not Started | Implement read replicas for improved read performance | Replica configuration, read/write splitting, replication lag monitoring |
+| **AS-PERF-3-4** | **Edge Computing** | Medium | ❌ Not Started | Deploy edge functions for reduced latency in global deployments | Edge function deployment, geographic distribution, edge caching |
+| **AS-PERF-3-5** | **Performance Budgets** | Low | ❌ Not Started | Define and enforce performance budgets for bundle sizes and load times | Budget definitions, CI/CD integration, automated alerts |
 
 ---
 
@@ -57,7 +57,7 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 
 ### Version 0.2.0 Features
 
-#### 1. Redis Caching Layer
+#### AS-PERF-2-1: Redis Caching Layer
 
 **Objective**: Implement a comprehensive Redis caching layer to reduce database load, improve response times, and enhance scalability for frequently accessed data.
 
@@ -215,14 +215,14 @@ const cdnConfig = {
 
 ---
 
-#### 3. Connection Pooling
+#### AS-PERF-2-3: Connection Pooling
 
-**Objective**: Implement connection pooling for the WebSocket server to reduce cold boot times and improve connection establishment performance.
+**Objective**: Implement connection pooling for the WebSocket server to improve connection establishment performance and optimize resource usage.
 
 **Current State**: 
 - WebSocket server creates new connections on demand
 - No connection pooling
-- Cold boot times can be 20+ seconds
+- No connection pooling for WebSocket server
 - Each connection requires full initialization
 - No connection reuse
 
@@ -260,10 +260,10 @@ const cdnConfig = {
   - Connection wait times
   - Pool utilization
   - Connection failure rates
-  - Cold boot time improvements
+  - Connection establishment time improvements
 
 **Success Criteria**:
-- Cold boot time reduction > 80% (from 20s to <4s)
+- Connection establishment time significantly reduced
 - Connection establishment < 2 seconds (p95)
 - Pool utilization > 70%
 - Zero connection pool exhaustion errors
@@ -357,11 +357,11 @@ const poolConfig = {
 - **Error Rates**: Error percentage, error counts by type
 - **Resource Usage**: CPU, memory, network usage
 - **Business Metrics**: Active connections, conversations, widget loads
-- **Custom Metrics**: Cold boot times, cache hit rates, connection pool utilization
+- **Custom Metrics**: Connection establishment times, cache hit rates, connection pool utilization
 
 ---
 
-#### 5. Database Query Optimization
+#### AS-PERF-2-5: Database Query Optimization
 
 **Objective**: Optimize database queries, add appropriate indexes, and implement query monitoring to improve database performance.
 
@@ -447,7 +447,7 @@ model KnowledgeSource {
 
 ### Version 0.3.0 Features
 
-#### 1. Advanced Caching Strategies
+#### AS-PERF-3-1: Advanced Caching Strategies
 
 **Objective**: Implement multi-level caching, cache warming, and intelligent cache invalidation for optimal performance.
 
@@ -481,7 +481,7 @@ model KnowledgeSource {
 
 ---
 
-#### 2. Load Balancing
+#### AS-PERF-3-2: Load Balancing
 
 **Objective**: Implement load balancing for WebSocket servers and API endpoints to distribute load and improve availability.
 
@@ -516,7 +516,7 @@ model KnowledgeSource {
 
 ---
 
-#### 3. Database Read Replicas
+#### AS-PERF-3-3: Database Read Replicas
 
 **Objective**: Implement read replicas to improve read performance and distribute database load.
 
@@ -562,7 +562,7 @@ model KnowledgeSource {
 
 ---
 
-#### 5. Performance Budgets
+#### AS-PERF-3-5: Performance Budgets
 
 **Objective**: Define and enforce performance budgets for bundle sizes and load times.
 
@@ -595,7 +595,7 @@ model KnowledgeSource {
 | Metric | Current | Target (v0.2.0) | Target (v0.3.0) |
 |--------|---------|------------------|-----------------|
 | **Widget Load Time** | ~2-3s | <1s | <500ms |
-| **Cold Boot Time** | 20-30s | <4s | <2s |
+| **Connection Establishment Time** | Variable | <2s | <1s |
 | **WebSocket Connection** | 2-5s | <1s | <500ms |
 | **API Response Time (p95)** | ~200ms | <100ms | <50ms |
 | **Vector Search Time** | <1s | <500ms | <300ms |

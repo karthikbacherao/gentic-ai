@@ -38,23 +38,23 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ### Version 0.2.0 (Next Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Cross-lingual Search** | High | ❌ Not Started | Enable search across multiple languages with automatic language detection and translation | Multi-language embeddings, language detection, query translation, cross-language matching |
-| **Advanced Reranking with Cross-encoder** | High | ❌ Not Started | Implement neural cross-encoder models for improved search result relevance | Cross-encoder model integration, model selection, inference optimization, result reranking |
-| **Document Connector Support** | Medium | ❌ Not Started | Add support for indexing PDF, Word, Excel, and other document formats | Document parsing libraries, format converters, metadata extraction, chunking strategies |
-| **Query Expansion** | Medium | ❌ Not Started | Implement query expansion with synonyms, related terms, and semantic variations | Synonym dictionaries, semantic expansion, query rewriting, expansion strategies |
-| **Search Analytics Dashboard** | Medium | ❌ Not Started | Comprehensive analytics for search queries, results, and user behavior | Query analytics, result click-through rates, search trends, performance metrics |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-KS-2-1** | **Cross-lingual Search** | High | ❌ Not Started | Enable search across multiple languages with automatic language detection and translation | Multi-language embeddings, language detection, query translation, cross-language matching |
+| **AS-KS-2-2** | **Advanced Reranking with Cross-encoder** | High | ❌ Not Started | Implement neural cross-encoder models for improved search result relevance | Cross-encoder model integration, model selection, inference optimization, result reranking |
+| **AS-KS-2-3** | **Document Connector Support** | Medium | ❌ Not Started | Add support for indexing PDF, Word, Excel, and other document formats | Document parsing libraries, format converters, metadata extraction, chunking strategies |
+| **AS-KS-2-4** | **Query Expansion** | Medium | ❌ Not Started | Implement query expansion with synonyms, related terms, and semantic variations | Synonym dictionaries, semantic expansion, query rewriting, expansion strategies |
+| **AS-KS-2-5** | **Search Analytics Dashboard** | Medium | ❌ Not Started | Comprehensive analytics for search queries, results, and user behavior | Query analytics, result click-through rates, search trends, performance metrics |
 
 ### Version 0.3.0 (Future Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Real-time Indexing** | High | ❌ Not Started | Support for real-time content updates and incremental indexing | Webhook integration, change detection, incremental updates, real-time sync |
-| **Advanced Filtering** | Medium | ❌ Not Started | Enhanced filtering with faceted search, date ranges, and complex queries | Faceted search, advanced query builder, filter combinations, filter analytics |
-| **Knowledge Graph Integration** | Medium | ❌ Not Started | Build and leverage knowledge graphs for enhanced search and relationships | Graph database integration, entity extraction, relationship mapping, graph queries |
-| **Content Quality Scoring** | Medium | ❌ Not Started | Automatic content quality assessment and ranking | Quality metrics, content scoring algorithms, quality-based filtering |
-| **API Rate Limiting** | Low | ❌ Not Started | Implement rate limiting for API endpoints to prevent abuse | Rate limiting middleware, per-tenant limits, API key management, quota tracking |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-KS-3-1** | **Real-time Indexing** | High | ❌ Not Started | Support for real-time content updates and incremental indexing | Webhook integration, change detection, incremental updates, real-time sync |
+| **AS-KS-3-2** | **Advanced Filtering** | Medium | ❌ Not Started | Enhanced filtering with faceted search, date ranges, and complex queries | Faceted search, advanced query builder, filter combinations, filter analytics |
+| **AS-KS-3-3** | **Knowledge Graph Integration** | Medium | ❌ Not Started | Build and leverage knowledge graphs for enhanced search and relationships | Graph database integration, entity extraction, relationship mapping, graph queries |
+| **AS-KS-3-4** | **Content Quality Scoring** | Medium | ❌ Not Started | Automatic content quality assessment and ranking | Quality metrics, content scoring algorithms, quality-based filtering |
+| **AS-KS-3-5** | **API Rate Limiting** | Low | ❌ Not Started | Implement rate limiting for API endpoints to prevent abuse | Rate limiting middleware, per-tenant limits, API key management, quota tracking |
 
 ---
 
@@ -62,7 +62,7 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ### Version 0.2.0 Features
 
-#### 1. Cross-lingual Search
+#### AS-KS-2-1: Cross-lingual Search
 
 **Objective**: Enable users to search across content in multiple languages, automatically detecting query language and finding relevant results regardless of content language.
 
@@ -114,7 +114,7 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ---
 
-#### 2. Advanced Reranking with Cross-encoder
+#### AS-KS-2-2: Advanced Reranking with Cross-encoder
 
 **Objective**: Implement neural cross-encoder models for significantly improved search result relevance through deep semantic understanding.
 
@@ -164,7 +164,7 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ---
 
-#### 3. Document Connector Support
+#### AS-KS-2-3: Document Connector Support
 
 **Objective**: Enable indexing of various document formats (PDF, Word, Excel, PowerPoint, etc.) in addition to web pages.
 
@@ -220,7 +220,7 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ---
 
-#### 4. Query Expansion
+#### AS-KS-2-4: Query Expansion
 
 **Objective**: Improve search recall by expanding queries with synonyms, related terms, and semantic variations.
 
@@ -333,7 +333,7 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ### Version 0.3.0 Features
 
-#### 1. Real-time Indexing
+#### AS-KS-3-1: Real-time Indexing
 
 **Objective**: Support real-time content updates and incremental indexing without full reindexing.
 
@@ -409,7 +409,7 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ---
 
-#### 3. Knowledge Graph Integration
+#### AS-KS-3-3: Knowledge Graph Integration
 
 **Objective**: Build and leverage knowledge graphs to enhance search with entity relationships and semantic connections.
 
@@ -447,7 +447,7 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ---
 
-#### 4. Content Quality Scoring
+#### AS-KS-3-4: Content Quality Scoring
 
 **Objective**: Automatically assess and rank content quality to improve search result relevance.
 
@@ -480,7 +480,7 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ---
 
-#### 5. API Rate Limiting
+#### AS-KS-3-5: API Rate Limiting
 
 **Objective**: Implement rate limiting for API endpoints to prevent abuse and ensure fair resource usage.
 

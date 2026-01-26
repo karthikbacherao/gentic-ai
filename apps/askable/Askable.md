@@ -14,7 +14,7 @@ Askable is currently at version 0.1.0 with core production features deployed and
 |-----------|--------|---------|--------------|------------|
 | **Website - Messaging** | ✅ Production | 0.1.0 | Interactive voice demo, waitlist signup, value proposition messaging, industry-specific pages | Voice widget activation, improved conversion messaging, A/B testing |
 | **Askable Widget** | ✅ Production | 0.1.0 | Multiple widget types (WS, Native, Live), Shadow DOM isolation, SRI/CSP | Performance optimization, additional widget variants |
-| **Askable WS Server** | ✅ Production | 0.1.0 | WebSocket proxy, JWT authentication, session management, cold boot handling | Connection pooling, load balancing |
+| **Askable WS Server** | ✅ Production | 0.1.0 | WebSocket proxy, JWT authentication, session management, connection handling | Connection pooling, load balancing |
 | **Knowledge Service** | ✅ Production | 0.1.0 | Vector search, BM25, reranking, multi-tenant, Trigger.dev jobs | Cross-lingual search, advanced reranking |
 | **Askable Dashboard** | ⚠️ Partial | 0.1.0 | Agent management, analytics, knowledge management | Complete UI implementation, advanced analytics |
 | **Security & Compliance** | ⚠️ Partial | 1.0 | JWT auth, SRI, CSP, DPA template, security.txt | Encryption at rest, comprehensive audit logging |
@@ -30,7 +30,7 @@ Askable is currently at version 0.1.0 with core production features deployed and
 
 ---
 
-## Detailed Overview
+## Detailed Pages 
 
 | Section Name | Current Version | Status | Detailed Documentation |
 |--------------|----------------|--------|----------------------|
@@ -111,7 +111,7 @@ Askable is currently at version 0.1.0 with core production features deployed and
   - `askable.js` - React-based widget with hooks
 - **Security Features**: Shadow DOM isolation, Subresource Integrity (SRI), Content Security Policy (CSP), JWT authentication
 - **UI Features**: Smooth scroll hide/show, state transitions, language selector, microphone button with visual feedback
-- **Connection Handling**: 30-second timeout for cold boot scenarios, automatic retry logic, connection state management
+- **Connection Handling**: 30-second timeout, automatic retry logic, connection state management
 - **Audio Features**: Audio resampling (44.1kHz/48kHz → 16kHz), playback at 24kHz, echo cancellation, noise suppression
 - **Build System**: Automated SRI hash generation, TypeScript compilation, minification
 
@@ -135,7 +135,7 @@ Performance optimization for widget bundle sizes, implement widget analytics and
 - **Authentication**: JWT token validation for WebSocket connections
 - **Session Management**: Redis-based session storage and retrieval
 - **Gemini Integration**: Proxy connection to Google Gemini Multimodal Live API
-- **Connection Handling**: 30-second connection timeout, cold boot support, graceful error handling
+- **Connection Handling**: 30-second connection timeout, graceful error handling
 - **Audio Processing**: Real-time audio streaming, format conversion, resampling
 - **Conversation Tracking**: Transcript accumulation for summary generation
 - **Multi-tenant Support**: Tenant isolation via session scoping
@@ -228,7 +228,7 @@ Implement encryption at rest for session data and conversation transcripts. Add 
 
 ### Current Performance Level
 
-- **Connection Timeout**: 30 seconds (handles cold boot scenarios up to 20+ seconds)
+- **Connection Timeout**: 30 seconds (configurable timeout for connection establishment)
 - **Widget Bundle Sizes**: 
   - `askable-ws.js`: ~196KB (minified)
   - `askable-native.js`: ~246KB (minified)
@@ -240,7 +240,7 @@ Implement encryption at rest for session data and conversation transcripts. Add 
 
 ### What Needs to Be Done Next
 
-Implement Redis caching layer for frequently accessed data (agent configs, session data). Add CDN integration for widget script delivery to reduce latency globally. Implement connection pooling for WebSocket server to reduce cold boot times. Add performance monitoring and metrics collection for proactive optimization.
+Implement Redis caching layer for frequently accessed data (agent configs, session data). Add CDN integration for widget script delivery to reduce latency globally. Implement connection pooling for WebSocket server to improve connection establishment speed. Add performance monitoring and metrics collection for proactive optimization.
 
 **Detailed Documentation:** [askable-performance.md](./askable-performance.md)
 

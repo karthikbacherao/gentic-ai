@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-The Askable WebSocket Server is currently at version 0.1.0 and is fully operational in production. The server provides a secure backend proxy for voice AI interactions, handling WebSocket connections from website widgets and telephony systems (Exotel). It implements JWT authentication, Redis-based session management, and protocol-specific handlers for website and telephony connections. The server successfully proxies audio streams to Google Gemini's Multimodal Live API while keeping API keys and system prompts hidden from clients. Connection handling includes 30-second timeouts, cold boot support, and graceful error handling. While core functionality is complete and stable, there are opportunities to implement connection pooling, load balancing, enhanced monitoring, and horizontal scaling capabilities to support enterprise-scale deployments.
+The Askable WebSocket Server is currently at version 0.1.0 and is fully operational in production. The server provides a secure backend proxy for voice AI interactions, handling WebSocket connections from website widgets and telephony systems (Exotel). It implements JWT authentication, Redis-based session management, and protocol-specific handlers for website and telephony connections. The server successfully proxies audio streams to Google Gemini's Multimodal Live API while keeping API keys and system prompts hidden from clients. Connection handling includes 30-second timeouts and graceful error handling. While core functionality is complete and stable, there are opportunities to implement connection pooling to improve connection establishment speed, load balancing, enhanced monitoring, and horizontal scaling capabilities to support enterprise-scale deployments.
 
 ---
 
@@ -21,7 +21,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 | **Session Management** | ✅ Production | 0.1.0 | Redis storage, 1-hour TTL, session lookup, multi-tenant isolation |
 | **Protocol Handlers** | ✅ Production | 0.1.0 | Website protocol handler, Exotel protocol handler, protocol detection |
 | **Gemini Integration** | ✅ Production | 0.1.0 | WebSocket proxy, setup message handling, audio/text streaming, message queuing |
-| **Connection Handling** | ✅ Production | 0.1.0 | 30-second timeout, cold boot support, graceful error handling, connection state tracking |
+| **Connection Handling** | ✅ Production | 0.1.0 | 30-second timeout, graceful error handling, connection state tracking |
 | **Audio Processing** | ✅ Production | 0.1.0 | Real-time audio forwarding, format conversion, 16kHz input, 24kHz output |
 | **Conversation Tracking** | ✅ Production | 0.1.0 | Transcript accumulation, summary generation triggers, conversation metadata |
 | **Error Handling** | ✅ Production | 0.1.0 | Connection error handling, Gemini error forwarding, graceful disconnection |
@@ -37,23 +37,23 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ### Version 0.2.0 (Next Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Connection Pooling** | High | ❌ Not Started | Reuse Gemini WebSocket connections to reduce cold boot times and improve efficiency | Connection pool manager, connection reuse logic, pool size configuration, connection health checks |
-| **Health Monitoring Endpoints** | High | ❌ Not Started | HTTP health check endpoints for load balancers and monitoring systems | Health check route, readiness probe, liveness probe, metrics endpoint |
-| **Enhanced Error Handling** | High | ❌ Not Started | Comprehensive error categorization, retry logic, error recovery mechanisms | Error classification, automatic retry, circuit breaker pattern, error recovery |
-| **Connection Metrics Collection** | Medium | ❌ Not Started | Real-time metrics for connections, latency, throughput, and error rates | Metrics collection library, Prometheus integration, custom metrics, dashboard integration |
-| **Graceful Shutdown** | Medium | ❌ Not Started | Proper connection cleanup and graceful server shutdown | Signal handling, connection draining, cleanup procedures, shutdown hooks |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-WS-2-1** | **Connection Pooling** | High | ❌ Not Started | Reuse Gemini WebSocket connections to improve connection establishment speed and efficiency | Connection pool manager, connection reuse logic, pool size configuration, connection health checks |
+| **AS-WS-2-2** | **Health Monitoring Endpoints** | High | ❌ Not Started | HTTP health check endpoints for load balancers and monitoring systems | Health check route, readiness probe, liveness probe, metrics endpoint |
+| **AS-WS-2-3** | **Enhanced Error Handling** | High | ❌ Not Started | Comprehensive error categorization, retry logic, error recovery mechanisms | Error classification, automatic retry, circuit breaker pattern, error recovery |
+| **AS-WS-2-4** | **Connection Metrics Collection** | Medium | ❌ Not Started | Real-time metrics for connections, latency, throughput, and error rates | Metrics collection library, Prometheus integration, custom metrics, dashboard integration |
+| **AS-WS-2-5** | **Graceful Shutdown** | Medium | ❌ Not Started | Proper connection cleanup and graceful server shutdown | Signal handling, connection draining, cleanup procedures, shutdown hooks |
 
 ### Version 0.3.0 (Future Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Load Balancing Support** | High | ❌ Not Started | Support for multiple server instances with load balancing | Sticky sessions, session affinity, shared Redis state, load balancer configuration |
-| **Horizontal Scaling** | High | ❌ Not Started | Multi-instance deployment with shared state and session management | Shared session storage, distributed locking, instance coordination, scaling configuration |
-| **Advanced Monitoring** | Medium | ❌ Not Started | Comprehensive APM integration, distributed tracing, performance profiling | APM tool integration, distributed tracing, performance profiling, alerting |
-| **Rate Limiting** | Medium | ❌ Not Started | Per-connection and per-IP rate limiting to prevent abuse | Rate limiting middleware, Redis-based rate limiting, IP-based limits, connection-based limits |
-| **Connection Timeout Configuration** | Low | ❌ Not Started | Configurable connection timeouts per protocol or agent | Timeout configuration, protocol-specific timeouts, agent-specific timeouts, dynamic timeout adjustment |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-WS-3-1** | **Load Balancing Support** | High | ❌ Not Started | Support for multiple server instances with load balancing | Sticky sessions, session affinity, shared Redis state, load balancer configuration |
+| **AS-WS-3-2** | **Horizontal Scaling** | High | ❌ Not Started | Multi-instance deployment with shared state and session management | Shared session storage, distributed locking, instance coordination, scaling configuration |
+| **AS-WS-3-3** | **Advanced Monitoring** | Medium | ❌ Not Started | Comprehensive APM integration, distributed tracing, performance profiling | APM tool integration, distributed tracing, performance profiling, alerting |
+| **AS-WS-3-4** | **Rate Limiting** | Medium | ❌ Not Started | Per-connection and per-IP rate limiting to prevent abuse | Rate limiting middleware, Redis-based rate limiting, IP-based limits, connection-based limits |
+| **AS-WS-3-5** | **Connection Timeout Configuration** | Low | ❌ Not Started | Configurable connection timeouts per protocol or agent | Timeout configuration, protocol-specific timeouts, agent-specific timeouts, dynamic timeout adjustment |
 
 ---
 
@@ -61,14 +61,13 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ### Version 0.2.0 Features
 
-#### 1. Connection Pooling
+#### AS-WS-2-1: Connection Pooling
 
-**Objective**: Reuse Gemini WebSocket connections to reduce cold boot times, improve connection establishment speed, and optimize resource usage.
+**Objective**: Reuse Gemini WebSocket connections to improve connection establishment speed and optimize resource usage.
 
 **Current State**: 
 - Each WebSocket connection creates a new Gemini WebSocket connection
 - No connection reuse
-- Cold boot times can be 20+ seconds
 - High connection overhead
 
 **Implementation Requirements**:
@@ -100,7 +99,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 **Success Criteria**:
 - Connection pool functional
-- Cold boot time reduced by 50%+ (from 20s to <10s)
+- Connection establishment time significantly reduced
 - Connection reuse rate > 70%
 - No connection leaks
 - Graceful handling of pool exhaustion
@@ -114,7 +113,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ---
 
-#### 2. Health Monitoring Endpoints
+#### AS-WS-2-2: Health Monitoring Endpoints
 
 **Objective**: Provide HTTP health check endpoints for load balancers, monitoring systems, and orchestration platforms.
 
@@ -169,7 +168,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ---
 
-#### 3. Enhanced Error Handling
+#### AS-WS-2-3: Enhanced Error Handling
 
 **Objective**: Implement comprehensive error categorization, automatic retry logic, and error recovery mechanisms.
 
@@ -222,7 +221,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ---
 
-#### 4. Connection Metrics Collection
+#### AS-WS-2-4: Connection Metrics Collection
 
 **Objective**: Collect real-time metrics for connections, latency, throughput, and error rates to enable monitoring and optimization.
 
@@ -287,7 +286,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ---
 
-#### 5. Graceful Shutdown
+#### AS-WS-2-5: Graceful Shutdown
 
 **Objective**: Implement proper connection cleanup and graceful server shutdown to prevent data loss and ensure clean restarts.
 
@@ -348,7 +347,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ### Version 0.3.0 Features
 
-#### 1. Load Balancing Support
+#### AS-WS-3-1: Load Balancing Support
 
 **Objective**: Enable multiple server instances behind a load balancer with proper session affinity and shared state management.
 
@@ -386,7 +385,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ---
 
-#### 2. Horizontal Scaling
+#### AS-WS-3-2: Horizontal Scaling
 
 **Objective**: Support horizontal scaling with multiple server instances, shared session management, and distributed coordination.
 
@@ -424,7 +423,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ---
 
-#### 3. Advanced Monitoring
+#### AS-WS-3-3: Advanced Monitoring
 
 **Objective**: Implement comprehensive APM integration, distributed tracing, and performance profiling.
 
@@ -462,7 +461,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ---
 
-#### 4. Rate Limiting
+#### AS-WS-3-4: Rate Limiting
 
 **Objective**: Implement per-connection and per-IP rate limiting to prevent abuse and ensure fair resource usage.
 
@@ -500,7 +499,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ---
 
-#### 5. Connection Timeout Configuration
+#### AS-WS-3-5: Connection Timeout Configuration
 
 **Objective**: Provide configurable connection timeouts per protocol, agent, or use case.
 

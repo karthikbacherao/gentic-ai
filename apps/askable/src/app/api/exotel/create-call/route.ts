@@ -124,11 +124,9 @@ export async function POST(request: NextRequest) {
 
     // Build the applet URL
     // Format: http://my.exotel.com/{account_sid}/exoml/start_voice/{applet_id}
-    // Add agentId as query parameter if found
-    let appletUrl = `http://my.exotel.com/${accountSid}/exoml/start_voice/${appletId}`;
-    if (agentId) {
-      appletUrl += `?agentId=${encodeURIComponent(agentId)}`;
-    }
+    // Note: Exotel does NOT support query parameters in the applet URL
+    // Custom parameters must be passed via CustomField instead
+    const appletUrl = `http://my.exotel.com/${accountSid}/exoml/start_voice/${appletId}`;
 
     // Prepare POST parameters for Exotel API
     const params = new URLSearchParams();
@@ -136,15 +134,21 @@ export async function POST(request: NextRequest) {
     params.append('CallerId', callerId);
     params.append('Url', appletUrl);
 
-    // Add optional parameters
+    // Pass custom parameters via CustomField
+    // Exotel passes CustomField to the applet, which can then forward it as custom_parameters
+    // Format: JSON string with agentId and optional task
+    const customFieldData: Record<string, string> = {};
+    if (agentId) {
+      customFieldData.agentId = agentId;
+    }
     if (task) {
-      // Pass task as CustomField so it can be accessed in the applet
-      params.append('CustomField', task);
+      customFieldData.task = task;
     }
     
-    // Also pass agentId as a custom parameter if found
-    // Exotel supports custom parameters via CustomField or in the applet URL
-    // We're using the applet URL query parameter approach for better compatibility
+    // Only add CustomField if we have data to pass
+    if (Object.keys(customFieldData).length > 0) {
+      params.append('CustomField', JSON.stringify(customFieldData));
+    }
 
     // Optional: Set call type to transactional
     params.append('CallType', 'trans');

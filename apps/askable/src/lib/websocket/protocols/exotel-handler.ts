@@ -963,6 +963,15 @@ export async function handleExotelConnection(
   let lastAudioReceivedTime: number | null = null;
   const SILENCE_TIMEOUT_MS = 750; // Send audio_stream_end after 750ms of silence (same as useGeminiNativeAudio)
   
+  // Voicemail detection: timeout after agent finishes speaking
+  let noResponseTimeout: NodeJS.Timeout | null = null;
+  let agentFinishedSpeaking = false; // Track if agent has finished speaking
+  const NO_RESPONSE_TIMEOUT_MS = 30000; // 30 seconds - terminate if no user response after agent speaks
+  
+  // Maximum call duration: prevent infinite sessions
+  let maxCallDurationTimeout: NodeJS.Timeout | null = null;
+  const MAX_CALL_DURATION_MS = 10 * 60 * 1000; // 10 minutes maximum call duration
+  
   // Conversation tracking for call summary
   const conversationTranscript: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   let phoneNumber: string | null = extractedPhoneNumber || null; // Track phone number for summary storage (initialize from URL)
@@ -1004,6 +1013,96 @@ export async function handleExotelConnection(
       }, SILENCE_TIMEOUT_MS);
     }
   };
+  
+  // Helper function to terminate call gracefully
+  const terminateCall = (reason: string) => {
+    logger.info('🛑 [Exotel] Terminating call', {
+      reason,
+      callDuration: Date.now() - connectionStartTime,
+      agentFinishedSpeaking,
+      hasUserInput: conversationTranscript.some(msg => msg.role === 'user'),
+    });
+    
+    // Clean up all timers
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+    if (noResponseTimeout) {
+      clearTimeout(noResponseTimeout);
+      noResponseTimeout = null;
+    }
+    if (maxCallDurationTimeout) {
+      clearTimeout(maxCallDurationTimeout);
+      maxCallDurationTimeout = null;
+    }
+    
+    // Close Gemini connection
+    if (geminiConnection) {
+      try {
+        geminiConnection.close();
+      } catch (error) {
+        logger.error('❌ [Exotel] Error closing Gemini connection', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    
+    // Close WebSocket connection
+    if (clientWs.readyState === WebSocket.OPEN) {
+      clientWs.close(1000, reason);
+    }
+  };
+  
+  // Helper function to start no-response timeout after agent finishes speaking
+  const startNoResponseTimeout = () => {
+    // Clear existing timeout
+    if (noResponseTimeout) {
+      clearTimeout(noResponseTimeout);
+      noResponseTimeout = null;
+    }
+    
+    // Only start timeout if agent has finished speaking
+    if (agentFinishedSpeaking) {
+      logger.info('⏱️ [Exotel] Starting no-response timeout', {
+        timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+        timeoutSeconds: NO_RESPONSE_TIMEOUT_MS / 1000,
+      });
+      
+      noResponseTimeout = setTimeout(() => {
+        logger.warn('⏰ [Exotel] No user response timeout expired - likely voicemail', {
+          timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+          callDuration: Date.now() - connectionStartTime,
+        });
+        terminateCall('No user response - voicemail detected');
+      }, NO_RESPONSE_TIMEOUT_MS);
+    }
+  };
+  
+  // Helper function to reset no-response timeout when user input is received
+  const resetNoResponseTimeout = () => {
+    if (noResponseTimeout) {
+      clearTimeout(noResponseTimeout);
+      noResponseTimeout = null;
+      logger.debug('🔄 [Exotel] No-response timeout reset - user input received');
+    }
+    // Reset agent finished speaking flag since user responded
+    agentFinishedSpeaking = false;
+  };
+  
+  // Start maximum call duration timer
+  logger.info('⏱️ [Exotel] Starting maximum call duration timer', {
+    maxDurationMs: MAX_CALL_DURATION_MS,
+    maxDurationMinutes: MAX_CALL_DURATION_MS / (60 * 1000),
+  });
+  
+  maxCallDurationTimeout = setTimeout(() => {
+    logger.warn('⏰ [Exotel] Maximum call duration exceeded - terminating call', {
+      maxDurationMs: MAX_CALL_DURATION_MS,
+      callDuration: Date.now() - connectionStartTime,
+    });
+    terminateCall('Maximum call duration exceeded');
+  }, MAX_CALL_DURATION_MS);
   
   // Set a timeout to detect if we never receive a start event
   // If we receive media messages but no start event within 5 seconds, likely in-progress stream
@@ -1256,6 +1355,14 @@ export async function handleExotelConnection(
     
     geminiConnection = createGeminiConnection(sessionInfo, {
     onAudioReceived: (audioData: string, mimeType: string) => {
+      // Agent is speaking - cancel no-response timeout if it's running
+      if (noResponseTimeout) {
+        clearTimeout(noResponseTimeout);
+        noResponseTimeout = null;
+        agentFinishedSpeaking = false; // Agent is speaking again
+        logger.debug('🔄 [Exotel] No-response timeout cancelled - agent is speaking');
+      }
+      
       // Log ALL audio received from Gemini to track if it's working
       logger.debug('🎵 [Exotel] Audio received from Gemini', {
         audioDataLength: audioData.length,
@@ -1523,7 +1630,19 @@ export async function handleExotelConnection(
           textLength: text.length,
           transcriptLength: conversationTranscript.length,
         });
+        
+        // Reset no-response timeout since user is responding
+        resetNoResponseTimeout();
       }
+    },
+    onTurnComplete: () => {
+      // Agent has finished speaking - start no-response timeout
+      logger.info('✅ [Exotel] Agent turn completed - waiting for user response', {
+        callDuration: Date.now() - connectionStartTime,
+      });
+      
+      agentFinishedSpeaking = true;
+      startNoResponseTimeout();
     },
     onInterrupted: () => {
       logger.info('🛑 [Exotel] Audio interrupted');
@@ -2465,6 +2584,18 @@ export async function handleExotelConnection(
     if (silenceTimer) {
       clearTimeout(silenceTimer);
       silenceTimer = null;
+    }
+    
+    // Clean up no-response timeout
+    if (noResponseTimeout) {
+      clearTimeout(noResponseTimeout);
+      noResponseTimeout = null;
+    }
+    
+    // Clean up maximum call duration timeout
+    if (maxCallDurationTimeout) {
+      clearTimeout(maxCallDurationTimeout);
+      maxCallDurationTimeout = null;
     }
     
     // Clean up audio pacer

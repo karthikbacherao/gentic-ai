@@ -34,23 +34,23 @@ The Askable platform is currently at version 0.1.0 with partial testing and test
 
 ### Version 0.2.0 (Next Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Unit Testing Framework** | High | ❌ Not Started | Implement unit testing framework with Jest/Vitest | Test framework setup, test utilities, mocking libraries, test configuration |
-| **Integration Testing** | High | ❌ Not Started | Implement integration tests for API routes and services | API testing framework, test database setup, service integration tests |
-| **E2E Testing Framework** | High | ❌ Not Started | Implement end-to-end testing with Playwright/Cypress | E2E framework setup, browser automation, test scenarios, CI integration |
-| **Test Coverage Reporting** | High | ❌ Not Started | Implement test coverage reporting and tracking | Coverage tools, coverage thresholds, coverage reports, CI integration |
-| **Test Fixtures & Mocks** | Medium | ❌ Not Started | Create test fixtures and mocks for isolated testing | Mock data, test fixtures, mock services, isolated test environments |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-TEST-2-1** | **Unit Testing Framework** | High | ❌ Not Started | Implement unit testing framework with Jest/Vitest | Test framework setup, test utilities, mocking libraries, test configuration |
+| **AS-TEST-2-2** | **Integration Testing** | High | ❌ Not Started | Implement integration tests for API routes and services | API testing framework, test database setup, service integration tests |
+| **AS-TEST-2-3** | **E2E Testing Framework** | High | ❌ Not Started | Implement end-to-end testing with Playwright/Cypress | E2E framework setup, browser automation, test scenarios, CI integration |
+| **AS-TEST-2-4** | **Test Coverage Reporting** | High | ❌ Not Started | Implement test coverage reporting and tracking | Coverage tools, coverage thresholds, coverage reports, CI integration |
+| **AS-TEST-2-5** | **Test Fixtures & Mocks** | Medium | ❌ Not Started | Create test fixtures and mocks for isolated testing | Mock data, test fixtures, mock services, isolated test environments |
 
 ### Version 0.3.0 (Future Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Performance Testing** | High | ❌ Not Started | Implement performance and load testing | Load testing tools, stress testing, performance benchmarks, performance regression tests |
-| **Visual Regression Testing** | Medium | ❌ Not Started | Implement visual regression testing for UI components | Visual testing tools, screenshot comparison, visual diff detection |
-| **Contract Testing** | Medium | ❌ Not Started | Implement contract testing for API contracts | Contract testing tools, API contract definitions, contract validation |
-| **Chaos Engineering** | Low | ❌ Not Started | Implement chaos engineering for resilience testing | Chaos testing tools, failure injection, resilience validation |
-| **Test Analytics** | Low | ❌ Not Started | Implement test analytics and insights | Test metrics, test trends, flaky test detection, test optimization |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-TEST-3-1** | **Performance Testing** | High | ❌ Not Started | Implement performance and load testing | Load testing tools, stress testing, performance benchmarks, performance regression tests |
+| **AS-TEST-3-2** | **Visual Regression Testing** | Medium | ❌ Not Started | Implement visual regression testing for UI components | Visual testing tools, screenshot comparison, visual diff detection |
+| **AS-TEST-3-3** | **Contract Testing** | Medium | ❌ Not Started | Implement contract testing for API contracts | Contract testing tools, API contract definitions, contract validation |
+| **AS-TEST-3-4** | **Chaos Engineering** | Low | ❌ Not Started | Implement chaos engineering for resilience testing | Chaos testing tools, failure injection, resilience validation |
+| **AS-TEST-3-5** | **Test Analytics** | Low | ❌ Not Started | Implement test analytics and insights | Test metrics, test trends, flaky test detection, test optimization |
 
 ---
 
@@ -58,7 +58,7 @@ The Askable platform is currently at version 0.1.0 with partial testing and test
 
 ### Version 0.2.0 Features
 
-#### 1. Unit Testing Framework
+#### AS-TEST-2-1: Unit Testing Framework
 
 **Objective**: Implement comprehensive unit testing framework to test individual components, functions, and utilities in isolation.
 
@@ -143,7 +143,7 @@ export default defineConfig({
 
 ---
 
-#### 2. Integration Testing
+#### AS-TEST-2-2: Integration Testing
 
 **Objective**: Implement integration tests to verify API routes, services, and database interactions work correctly together.
 
@@ -232,7 +232,7 @@ describe('POST /api/voice/proxy', () => {
 
 ---
 
-#### 3. E2E Testing Framework
+#### AS-TEST-2-3: E2E Testing Framework
 
 **Objective**: Implement end-to-end testing framework to test complete user workflows and system interactions.
 
@@ -311,7 +311,7 @@ test.describe('Widget Connection Flow', () => {
 
 ---
 
-#### 4. Test Coverage Reporting
+#### AS-TEST-2-4: Test Coverage Reporting
 
 **Objective**: Implement test coverage reporting and tracking to measure test effectiveness and identify untested code.
 
@@ -389,7 +389,7 @@ export default defineConfig({
 
 ---
 
-#### 5. Test Fixtures & Mocks
+#### AS-TEST-2-5: Test Fixtures & Mocks
 
 **Objective**: Create comprehensive test fixtures and mocks to enable isolated testing and reduce test dependencies.
 
@@ -469,7 +469,7 @@ export const createTestAgentConfig = (overrides = {}) => ({
 
 ### Version 0.3.0 Features
 
-#### 1. Performance Testing
+#### AS-TEST-3-1: Performance Testing
 
 **Objective**: Implement comprehensive performance and load testing to ensure system can handle expected load and identify performance bottlenecks.
 
@@ -511,7 +511,7 @@ export const createTestAgentConfig = (overrides = {}) => ({
 
 ---
 
-#### 2. Visual Regression Testing
+#### AS-TEST-3-2: Visual Regression Testing
 
 **Objective**: Implement visual regression testing to detect UI changes and ensure visual consistency.
 
@@ -546,7 +546,7 @@ export const createTestAgentConfig = (overrides = {}) => ({
 
 ---
 
-#### 3. Contract Testing
+#### AS-TEST-3-3: Contract Testing
 
 **Objective**: Implement contract testing to ensure API contracts are maintained and validated.
 
@@ -581,7 +581,7 @@ export const createTestAgentConfig = (overrides = {}) => ({
 
 ---
 
-#### 4. Chaos Engineering
+#### AS-TEST-3-4: Chaos Engineering
 
 **Objective**: Implement chaos engineering to test system resilience and failure handling.
 
@@ -616,7 +616,7 @@ export const createTestAgentConfig = (overrides = {}) => ({
 
 ---
 
-#### 5. Test Analytics
+#### AS-TEST-3-5: Test Analytics
 
 **Objective**: Implement test analytics and insights to optimize testing and identify testing issues.
 

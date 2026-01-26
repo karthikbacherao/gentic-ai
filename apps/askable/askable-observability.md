@@ -33,23 +33,23 @@ The Askable platform is currently at version 0.1.0 with partial observability im
 
 ### Version 0.2.0 (Next Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **APM Integration** | High | ❌ Not Started | Integrate Application Performance Monitoring tool for comprehensive monitoring | APM tool selection, SDK integration, instrumentation, performance tracking |
-| **Real-time Alerting** | High | ❌ Not Started | Implement alerting for critical errors, connection failures, and performance issues | Alert rules, notification channels, alert escalation, alert management |
-| **Metrics Dashboards** | High | ❌ Not Started | Create dashboards for real-time metrics visualization | Dashboard creation, metric visualization, real-time updates, custom dashboards |
-| **Distributed Tracing** | Medium | ❌ Not Started | Implement distributed tracing for request flow across services | Tracing SDK, trace collection, trace analysis, service map |
-| **Log Aggregation** | Medium | ❌ Not Started | Implement centralized log aggregation and analysis | Log aggregation tool, log shipping, log search, log analysis |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-OBS-2-1** | **APM Integration** | High | ❌ Not Started | Integrate Application Performance Monitoring tool for comprehensive monitoring | APM tool selection, SDK integration, instrumentation, performance tracking |
+| **AS-OBS-2-2** | **Real-time Alerting** | High | ❌ Not Started | Implement alerting for critical errors, connection failures, and performance issues | Alert rules, notification channels, alert escalation, alert management |
+| **AS-OBS-2-3** | **Metrics Dashboards** | High | ❌ Not Started | Create dashboards for real-time metrics visualization | Dashboard creation, metric visualization, real-time updates, custom dashboards |
+| **AS-OBS-2-4** | **Distributed Tracing** | Medium | ❌ Not Started | Implement distributed tracing for request flow across services | Tracing SDK, trace collection, trace analysis, service map |
+| **AS-OBS-2-5** | **Log Aggregation** | Medium | ❌ Not Started | Implement centralized log aggregation and analysis | Log aggregation tool, log shipping, log search, log analysis |
 
 ### Version 0.3.0 (Future Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Advanced Analytics** | High | ❌ Not Started | Implement advanced analytics and insights from observability data | Analytics engine, anomaly detection, predictive analytics, insights generation |
-| **Synthetic Monitoring** | Medium | ❌ Not Started | Implement synthetic monitoring for proactive issue detection | Synthetic tests, uptime monitoring, performance monitoring, alerting |
-| **Custom Metrics** | Medium | ❌ Not Started | Support for custom business metrics and KPIs | Custom metric definition, metric collection, metric visualization |
-| **Log Retention & Archival** | Medium | ❌ Not Started | Implement log retention policies and archival | Retention policies, automated archival, log compression, cold storage |
-| **Observability as Code** | Low | ❌ Not Started | Define observability configuration as code | Infrastructure as code, configuration management, version control |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-OBS-3-1** | **Advanced Analytics** | High | ❌ Not Started | Implement advanced analytics and insights from observability data | Analytics engine, anomaly detection, predictive analytics, insights generation |
+| **AS-OBS-3-2** | **Synthetic Monitoring** | Medium | ❌ Not Started | Implement synthetic monitoring for proactive issue detection | Synthetic tests, uptime monitoring, performance monitoring, alerting |
+| **AS-OBS-3-3** | **Custom Metrics** | Medium | ❌ Not Started | Support for custom business metrics and KPIs | Custom metric definition, metric collection, metric visualization |
+| **AS-OBS-3-4** | **Log Retention & Archival** | Medium | ❌ Not Started | Implement log retention policies and archival | Retention policies, automated archival, log compression, cold storage |
+| **AS-OBS-3-5** | **Observability as Code** | Low | ❌ Not Started | Define observability configuration as code | Infrastructure as code, configuration management, version control |
 
 ---
 
@@ -57,7 +57,7 @@ The Askable platform is currently at version 0.1.0 with partial observability im
 
 ### Version 0.2.0 Features
 
-#### 1. APM Integration
+#### AS-OBS-2-1: APM Integration
 
 **Objective**: Integrate a comprehensive Application Performance Monitoring (APM) tool to track application performance, identify bottlenecks, and enable proactive optimization.
 
@@ -146,7 +146,7 @@ export function trackPerformance(name: string, fn: () => Promise<any>) {
 
 ---
 
-#### 2. Real-time Alerting
+#### AS-OBS-2-2: Real-time Alerting
 
 **Objective**: Implement comprehensive alerting system for critical errors, connection failures, performance degradation, and other important events.
 
@@ -347,7 +347,7 @@ export const metrics = {
 
 ---
 
-#### 4. Distributed Tracing
+#### AS-OBS-2-4: Distributed Tracing
 
 **Objective**: Implement distributed tracing to track request flow across services, identify bottlenecks, and enable end-to-end performance analysis.
 
@@ -437,7 +437,7 @@ span.end();
 
 ---
 
-#### 5. Log Aggregation
+#### AS-OBS-2-5: Log Aggregation
 
 **Objective**: Implement centralized log aggregation and analysis to enable efficient log search, analysis, and troubleshooting.
 
@@ -531,7 +531,7 @@ export const logger = createLogger({
 
 ### Version 0.3.0 Features
 
-#### 1. Advanced Analytics
+#### AS-OBS-3-1: Advanced Analytics
 
 **Objective**: Implement advanced analytics and insights from observability data to enable predictive analysis and proactive issue detection.
 
@@ -573,7 +573,7 @@ export const logger = createLogger({
 
 ---
 
-#### 2. Synthetic Monitoring
+#### AS-OBS-3-2: Synthetic Monitoring
 
 **Objective**: Implement synthetic monitoring for proactive issue detection and uptime monitoring.
 
@@ -608,7 +608,7 @@ export const logger = createLogger({
 
 ---
 
-#### 3. Custom Metrics
+#### AS-OBS-3-3: Custom Metrics
 
 **Objective**: Support for custom business metrics and KPIs to track business-specific performance indicators.
 
@@ -643,7 +643,7 @@ export const logger = createLogger({
 
 ---
 
-#### 4. Log Retention & Archival
+#### AS-OBS-3-4: Log Retention & Archival
 
 **Objective**: Implement log retention policies and automated archival to optimize storage costs while maintaining compliance.
 
@@ -678,7 +678,7 @@ export const logger = createLogger({
 
 ---
 
-#### 5. Observability as Code
+#### AS-OBS-3-5: Observability as Code
 
 **Objective**: Define observability configuration as code for version control, reproducibility, and infrastructure management.
 

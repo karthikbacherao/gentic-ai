@@ -36,23 +36,23 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ### Version 0.2.0 (Next Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Analytics Dashboard Implementation** | High | ❌ Not Started | Complete analytics dashboards with real data, charts, and metrics | Data fetching APIs, chart components, real-time updates, metric calculations |
-| **Workflow Builder Functionality** | High | ❌ Not Started | Functional workflow builder with drag-and-drop, logic configuration, and execution | Workflow engine, visual builder, step configuration, workflow execution, testing |
-| **Security Features Implementation** | High | ❌ Not Started | Complete security management (audit logging, encryption, PII management, RBAC) | Audit log backend, encryption management, PII detection, role-based access control |
-| **Billing Integration** | Medium | ❌ Not Started | Payment processing, subscription management, usage tracking, invoice generation | Payment gateway integration, subscription logic, usage metering, invoice system |
-| **Real-time Data Updates** | Medium | ❌ Not Started | Real-time updates for analytics, agent status, and conversation metrics | WebSocket integration, server-sent events, polling mechanisms, state management |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-DASH-2-1** | **Analytics Dashboard Implementation** | High | ❌ Not Started | Complete analytics dashboards with real data, charts, and metrics | Data fetching APIs, chart components, real-time updates, metric calculations |
+| **AS-DASH-2-2** | **Workflow Builder Functionality** | High | ❌ Not Started | Functional workflow builder with drag-and-drop, logic configuration, and execution | Workflow engine, visual builder, step configuration, workflow execution, testing |
+| **AS-DASH-2-3** | **Security Features Implementation** | High | ❌ Not Started | Complete security management (audit logging, encryption, PII management, RBAC) | Audit log backend, encryption management, PII detection, role-based access control |
+| **AS-DASH-2-4** | **Billing Integration** | Medium | ❌ Not Started | Payment processing, subscription management, usage tracking, invoice generation | Payment gateway integration, subscription logic, usage metering, invoice system |
+| **AS-DASH-2-5** | **Real-time Data Updates** | Medium | ❌ Not Started | Real-time updates for analytics, agent status, and conversation metrics | WebSocket integration, server-sent events, polling mechanisms, state management |
 
 ### Version 0.3.0 (Future Release)
 
-| Feature | Priority | Status | Description | Implementation Details |
-|---------|----------|--------|-------------|----------------------|
-| **Advanced Analytics** | High | ❌ Not Started | Custom reports, data export, advanced filtering, predictive analytics | Report builder, export functionality, advanced filters, ML-based insights |
-| **Integration Implementations** | High | ❌ Not Started | Functional CRM, marketing, and ticketing system integrations | API integrations, webhook handling, data synchronization, error handling |
-| **Team Collaboration** | Medium | ❌ Not Started | Team management, permissions, collaboration features, activity feeds | Team CRUD, permission system, activity tracking, notification system |
-| **Custom Dashboards** | Medium | ❌ Not Started | User-customizable dashboards with drag-and-drop widgets | Dashboard builder, widget system, layout persistence, sharing |
-| **Mobile Responsive Optimization** | Low | ⚠️ Partial | Enhanced mobile experience with optimized layouts and touch interactions | Mobile-first components, touch gestures, responsive charts, mobile navigation |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details |
+|-----------|---------|----------|--------|-------------|----------------------|
+| **AS-DASH-3-1** | **Advanced Analytics** | High | ❌ Not Started | Custom reports, data export, advanced filtering, predictive analytics | Report builder, export functionality, advanced filters, ML-based insights |
+| **AS-DASH-3-2** | **Integration Implementations** | High | ❌ Not Started | Functional CRM, marketing, and ticketing system integrations | API integrations, webhook handling, data synchronization, error handling |
+| **AS-DASH-3-3** | **Team Collaboration** | Medium | ❌ Not Started | Team management, permissions, collaboration features, activity feeds | Team CRUD, permission system, activity tracking, notification system |
+| **AS-DASH-3-4** | **Custom Dashboards** | Medium | ❌ Not Started | User-customizable dashboards with drag-and-drop widgets | Dashboard builder, widget system, layout persistence, sharing |
+| **AS-DASH-3-5** | **Mobile Responsive Optimization** | Low | ⚠️ Partial | Enhanced mobile experience with optimized layouts and touch interactions | Mobile-first components, touch gestures, responsive charts, mobile navigation |
 
 ---
 
@@ -60,7 +60,7 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ### Version 0.2.0 Features
 
-#### 1. Analytics Dashboard Implementation
+#### AS-DASH-2-1: Analytics Dashboard Implementation
 
 **Objective**: Complete analytics dashboards with real data integration, interactive charts, and comprehensive metrics for agents, conversations, and performance.
 
@@ -130,7 +130,7 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ---
 
-#### 2. Workflow Builder Functionality
+#### AS-DASH-2-2: Workflow Builder Functionality
 
 **Objective**: Implement a functional workflow builder with drag-and-drop interface, step configuration, and workflow execution engine.
 
@@ -200,7 +200,7 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ---
 
-#### 3. Security Features Implementation
+#### AS-DASH-2-3: Security Features Implementation
 
 **Objective**: Complete security management features including audit logging, encryption management, PII detection, and role-based access control.
 
@@ -266,7 +266,7 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ---
 
-#### 4. Billing Integration
+#### AS-DASH-2-4: Billing Integration
 
 **Objective**: Implement complete billing functionality with payment processing, subscription management, usage tracking, and invoice generation.
 
@@ -332,7 +332,7 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ---
 
-#### 5. Real-time Data Updates
+#### AS-DASH-2-5: Real-time Data Updates
 
 **Objective**: Implement real-time data updates for analytics, agent status, and conversation metrics without page refresh.
 
@@ -396,7 +396,7 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ### Version 0.3.0 Features
 
-#### 1. Advanced Analytics
+#### AS-DASH-3-1: Advanced Analytics
 
 **Objective**: Provide custom report building, data export, advanced filtering, and predictive analytics capabilities.
 
@@ -484,7 +484,7 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ---
 
-#### 3. Team Collaboration
+#### AS-DASH-3-3: Team Collaboration
 
 **Objective**: Enable team management, permissions, collaboration features, and activity feeds.
 
@@ -568,7 +568,7 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ---
 
-#### 5. Mobile Responsive Optimization
+#### AS-DASH-3-5: Mobile Responsive Optimization
 
 **Objective**: Enhance mobile experience with optimized layouts, touch interactions, and mobile-specific features.
 

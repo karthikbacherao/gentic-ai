@@ -111,6 +111,16 @@ export function createGeminiConnection(
           // Place this at the root of the 'setup' object
           input_audio_transcription: {},
           output_audio_transcription: {},
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              disabled: false, // default
+              startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH as any,
+              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH as any,
+              prefixPaddingMs: 20,
+              silenceDurationMs: 200,
+            }
+          },
+          /*
           realtime_input_config: {
             automatic_activity_detection: {
               disabled: false, // default
@@ -119,7 +129,7 @@ export function createGeminiConnection(
               prefix_padding_ms: 20,
               silence_duration_ms: 200,
             }
-          },
+          },*/
           system_instruction: {
             parts: [{ text: session.systemPrompt }]
           }

@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-The Askable Widget system is currently at version 0.1.0 and is fully operational in production. The platform offers four distinct widget implementations to suit different use cases: a React-based widget for production deployments, vanilla JS variants for smaller bundle sizes, and a WebSocket proxy widget for maximum security. All widgets feature Shadow DOM isolation, Subresource Integrity (SRI), Content Security Policy (CSP) headers, and JWT authentication. The widgets support smooth scroll hide/show behavior, real-time state transitions, multi-language support, and robust connection handling with 30-second timeouts for cold boot scenarios. While core functionality is complete, there are opportunities to optimize bundle sizes, implement widget analytics, add customization options, and create a widget configuration UI in the dashboard for easier management.
+The Askable Widget system is currently at version 0.1.0 and is fully operational in production. The platform offers four distinct widget implementations to suit different use cases: a React-based widget for production deployments, vanilla JS variants for smaller bundle sizes, and a WebSocket proxy widget for maximum security. All widgets feature Shadow DOM isolation, Subresource Integrity (SRI), Content Security Policy (CSP) headers, and JWT authentication. The widgets support smooth scroll hide/show behavior, real-time state transitions, multi-language support, and robust connection handling with 30-second timeouts. While core functionality is complete, there are opportunities to optimize bundle sizes, implement widget analytics, add customization options, and create a widget configuration UI in the dashboard for easier management.
 
 ---
 
@@ -22,7 +22,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 | **askable-live.js** | ✅ Production | 0.1.0 | Vanilla JS, Live API, ~242KB, maximum browser compatibility |
 | **Security Features** | ✅ Production | 0.1.0 | Shadow DOM isolation, SRI hashes, CSP headers, JWT authentication, origin validation |
 | **UI Features** | ✅ Production | 0.1.0 | Smooth scroll hide/show, state transitions (Connecting/Listening/Speaking), language selector, mic button |
-| **Connection Handling** | ✅ Production | 0.1.0 | 30-second timeout, cold boot support, automatic retry, connection state management |
+| **Connection Handling** | ✅ Production | 0.1.0 | 30-second timeout, automatic retry, connection state management |
 | **Audio Processing** | ✅ Production | 0.1.0 | 16kHz input resampling, 24kHz playback, echo cancellation, noise suppression |
 | **Build System** | ✅ Production | 0.1.0 | Automated SRI generation, TypeScript compilation, minification, tsup bundling |
 | **Widget Analytics** | ❌ Not Started | - | No usage tracking or analytics implemented |
@@ -35,24 +35,24 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ### Version 0.2.0 (Next Release) - Prioritized for askable-ws.js
 
-| Feature | Priority | Status | Description | Implementation Details | askable-ws Focus |
-|---------|----------|--------|-------------|----------------------|------------------|
-| **Performance Monitoring** | High | ❌ Not Started | Real-time performance metrics, connection quality monitoring, audio quality indicators | Performance API integration, connection quality metrics, audio latency tracking | **Critical**: WebSocket connection quality, cold boot monitoring, connection stability metrics |
-| **Widget Analytics Integration** | High | ❌ Not Started | Track widget usage, interactions, errors, and performance metrics | Analytics SDK integration, event tracking, error logging, performance monitoring | **Critical**: WebSocket connection events, timeout tracking, retry analytics, error categorization |
-| **Widget Configuration UI** | High | ❌ Not Started | Dashboard interface for configuring widget settings, preview, and deployment | React components, form validation, live preview, configuration export/import | **High Value**: Enterprise deployment ease, WebSocket URL configuration, agent selection |
-| **Enhanced Customization** | Medium | ❌ Not Started | Add theme customization, sizing options, positioning flexibility, and branding options | Theme system, CSS variables, size presets, custom color schemes, logo/branding support | **Medium**: Enterprise branding needs, white-label capabilities |
-| **Bundle Size Optimization** | Medium | ❌ Not Started | Reduce widget bundle sizes through code splitting, tree shaking, and dependency optimization | Analyze bundle composition, remove unused code, optimize React usage, lazy loading | **Lower Priority**: Already smallest at ~196KB, focus on other widgets first |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details | askable-ws Focus |
+|-----------|---------|----------|--------|-------------|----------------------|------------------|
+| **AS-WIDGET-2-1** | **Performance Monitoring** | High | ❌ Not Started | Real-time performance metrics, connection quality monitoring, audio quality indicators | Performance API integration, connection quality metrics, audio latency tracking | **Critical**: WebSocket connection quality, connection establishment monitoring, connection stability metrics |
+| **AS-WIDGET-2-2** | **Widget Analytics Integration** | High | ❌ Not Started | Track widget usage, interactions, errors, and performance metrics | Analytics SDK integration, event tracking, error logging, performance monitoring | **Critical**: WebSocket connection events, timeout tracking, retry analytics, error categorization |
+| **AS-WIDGET-2-3** | **Widget Configuration UI** | High | ❌ Not Started | Dashboard interface for configuring widget settings, preview, and deployment | React components, form validation, live preview, configuration export/import | **High Value**: Enterprise deployment ease, WebSocket URL configuration, agent selection |
+| **AS-WIDGET-2-4** | **Enhanced Customization** | Medium | ❌ Not Started | Add theme customization, sizing options, positioning flexibility, and branding options | Theme system, CSS variables, size presets, custom color schemes, logo/branding support | **Medium**: Enterprise branding needs, white-label capabilities |
+| **AS-WIDGET-2-5** | **Bundle Size Optimization** | Medium | ❌ Not Started | Reduce widget bundle sizes through code splitting, tree shaking, and dependency optimization | Analyze bundle composition, remove unused code, optimize React usage, lazy loading | **Lower Priority**: Already smallest at ~196KB, focus on other widgets first |
 
 ### Version 0.3.0 (Future Release) - Prioritized for askable-ws.js
 
-| Feature | Priority | Status | Description | Implementation Details | askable-ws Focus |
-|---------|----------|--------|-------------|----------------------|------------------|
-| **Connection Health Dashboard** | High | ❌ Not Started | Real-time dashboard showing WebSocket connection health, latency, and reliability metrics | Connection monitoring UI, health indicators, alerting system, historical data | **Critical**: Enterprise monitoring needs, SLA tracking, connection quality visibility |
-| **Advanced Theming System** | High | ❌ Not Started | Comprehensive theming with custom CSS, animations, and widget appearance controls | Theme builder UI, CSS injection, animation presets, custom styling API | **High Value**: Enterprise white-labeling, brand consistency requirements |
-| **Accessibility Enhancements** | Medium | ❌ Not Started | WCAG 2.1 AA compliance, keyboard navigation, screen reader support, ARIA labels | Keyboard shortcuts, focus management, screen reader announcements, ARIA attributes | **Medium**: Enterprise compliance requirements, accessibility standards |
-| **Widget SDK** | Medium | ❌ Not Started | JavaScript SDK for programmatic widget control and integration | SDK API, event system, programmatic methods, integration examples | **Medium**: Enterprise integration needs, custom implementations |
-| **Multi-instance Support** | Low | ❌ Not Started | Support for multiple widget instances on the same page | Instance management, conflict resolution, resource sharing, independent configurations | **Low**: Less common use case for enterprise deployments |
-| **Widget Variants** | Low | ❌ Not Started | Additional widget variants for specific use cases (minimal, compact, full-featured) | Variant configurations, size presets, feature toggles, variant-specific builds | **Low**: askable-ws already optimized, variants less needed |
+| Feature ID | Feature | Priority | Status | Description | Implementation Details | askable-ws Focus |
+|-----------|---------|----------|--------|-------------|----------------------|------------------|
+| **AS-WIDGET-3-1** | **Connection Health Dashboard** | High | ❌ Not Started | Real-time dashboard showing WebSocket connection health, latency, and reliability metrics | Connection monitoring UI, health indicators, alerting system, historical data | **Critical**: Enterprise monitoring needs, SLA tracking, connection quality visibility |
+| **AS-WIDGET-3-2** | **Advanced Theming System** | High | ❌ Not Started | Comprehensive theming with custom CSS, animations, and widget appearance controls | Theme builder UI, CSS injection, animation presets, custom styling API | **High Value**: Enterprise white-labeling, brand consistency requirements |
+| **AS-WIDGET-3-3** | **Accessibility Enhancements** | Medium | ❌ Not Started | WCAG 2.1 AA compliance, keyboard navigation, screen reader support, ARIA labels | Keyboard shortcuts, focus management, screen reader announcements, ARIA attributes | **Medium**: Enterprise compliance requirements, accessibility standards |
+| **AS-WIDGET-3-4** | **Widget SDK** | Medium | ❌ Not Started | JavaScript SDK for programmatic widget control and integration | SDK API, event system, programmatic methods, integration examples | **Medium**: Enterprise integration needs, custom implementations |
+| **AS-WIDGET-3-5** | **Multi-instance Support** | Low | ❌ Not Started | Support for multiple widget instances on the same page | Instance management, conflict resolution, resource sharing, independent configurations | **Low**: Less common use case for enterprise deployments |
+| **AS-WIDGET-3-6** | **Widget Variants** | Low | ❌ Not Started | Additional widget variants for specific use cases (minimal, compact, full-featured) | Variant configurations, size presets, feature toggles, variant-specific builds | **Low**: askable-ws already optimized, variants less needed |
 
 ---
 
@@ -60,7 +60,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ### Version 0.2.0 Features
 
-#### 1. Bundle Size Optimization
+#### AS-WIDGET-2-5: Bundle Size Optimization
 
 **Objective**: Reduce widget bundle sizes to improve load times and user experience, especially for mobile users.
 
@@ -119,7 +119,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-#### 2. Widget Analytics Integration (askable-ws Priority)
+#### AS-WIDGET-2-2: Widget Analytics Integration (askable-ws Priority)
 
 **Objective**: Track widget usage, user interactions, errors, and performance with special focus on WebSocket-specific metrics for askable-ws.js.
 
@@ -133,7 +133,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 - **WebSocket-Specific Analytics (askable-ws Critical)**:
   - WebSocket connection attempts (success/failure)
   - Connection timeout events
-  - Cold boot detection and timing
+  - Connection establishment time tracking
   - Retry attempt tracking
   - Connection duration
   - Message throughput
@@ -180,7 +180,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 - All key events tracked (especially WebSocket events for askable-ws)
 - WebSocket connection analytics comprehensive
 - Error reporting functional with WebSocket error categorization
-- Performance metrics collected (connection times, cold boot metrics)
+- Performance metrics collected (connection times, connection establishment metrics)
 - Analytics dashboard accessible with WebSocket focus
 - Privacy compliance maintained
 - No performance impact on widget
@@ -195,7 +195,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-#### 3. Enhanced Customization
+#### AS-WIDGET-2-4: Enhanced Customization
 
 **Objective**: Provide comprehensive customization options for widget appearance, behavior, and branding.
 
@@ -253,7 +253,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-#### 4. Widget Configuration UI (askable-ws Priority)
+#### AS-WIDGET-2-3: Widget Configuration UI (askable-ws Priority)
 
 **Objective**: Provide a user-friendly dashboard interface for configuring widget settings, with special focus on askable-ws.js WebSocket configuration and enterprise deployment needs.
 
@@ -330,7 +330,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-#### 5. Performance Monitoring (askable-ws Priority)
+#### AS-WIDGET-2-1: Performance Monitoring (askable-ws Priority)
 
 **Objective**: Monitor widget performance in real-time, with special focus on WebSocket connection quality critical for askable-ws.js.
 
@@ -343,7 +343,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 **Implementation Requirements**:
 - **WebSocket Connection Monitoring (askable-ws Critical)**:
   - Connection establishment time tracking
-  - Cold boot detection and timing
+  - Connection initialization time tracking
   - Connection stability metrics
   - Reconnection frequency and reasons
   - Message round-trip time (RTT)
@@ -377,14 +377,14 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 - **Real-time Monitoring**:
   - Performance dashboard with WebSocket focus
   - Alert system for connection degradation
-  - Cold boot performance tracking
+  - Connection establishment performance tracking
   - Performance trends
   - Comparative analysis
   - Connection health indicators
 
 **Success Criteria**:
 - WebSocket connection metrics fully tracked
-- Cold boot performance visible
+- Connection establishment performance visible
 - Connection quality visible and actionable
 - Audio quality indicators functional
 - Alerts trigger appropriately for connection issues
@@ -402,7 +402,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ### Version 0.3.0 Features
 
-#### 1. Connection Health Dashboard (askable-ws Priority)
+#### AS-WIDGET-3-1: Connection Health Dashboard (askable-ws Priority)
 
 **Objective**: Provide real-time visibility into WebSocket connection health, latency, and reliability for askable-ws.js deployments.
 
@@ -412,7 +412,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
   - Connection quality score visualization
   - Latency graphs and trends
   - Connection success rate metrics
-  - Cold boot performance tracking
+  - Connection establishment performance tracking
   - Timeout event visualization
   
 - **Health Indicators**:
@@ -451,7 +451,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-#### 2. Advanced Theming System
+#### AS-WIDGET-3-2: Advanced Theming System
 
 **Objective**: Provide comprehensive theming capabilities with custom CSS, animations, and complete widget appearance control, prioritized for enterprise white-labeling needs.
 
@@ -491,7 +491,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-#### 2. Widget Variants
+#### AS-WIDGET-3-6: Widget Variants
 
 **Objective**: Create specialized widget variants optimized for different use cases and deployment scenarios.
 
@@ -522,7 +522,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-#### 3. Accessibility Enhancements
+#### AS-WIDGET-3-3: Accessibility Enhancements
 
 **Objective**: Ensure widget is fully accessible and WCAG 2.1 AA compliant.
 
@@ -559,7 +559,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-#### 4. Multi-instance Support
+#### AS-WIDGET-3-5: Multi-instance Support
 
 **Objective**: Enable multiple widget instances on the same page for different agents or use cases.
 
@@ -590,7 +590,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-#### 5. Widget SDK
+#### AS-WIDGET-3-4: Widget SDK
 
 **Objective**: Provide a JavaScript SDK for programmatic widget control and advanced integrations.
 
