@@ -22,8 +22,8 @@ function getLanguageInstructions(language?: string): string {
   return `
 Language Instructions: ${languageInstruction}. 
 - When English is the chosen language, speak in plain English. 
-- When an Indian Language is selected, speak in code-mixed Indian language using English words when appropriate and when necessary but keep the English words to a minimum. Choose words like 'product', 'service', 'order', 'delivery', and other business-related terms as code-mixed English words and use others as required.
-- Speak in a friendly, professional language that shows care for the customer.
+- When an Indian Language is selected, speak in code-mixed Indian language using English words when appropriate and when necessary. Choose words like 'product', 'assistant', 'skin care', 'service', 'order', 'delivery', and other business-related terms as code-mixed English words and use others as required.
+- Speak in a friendly, professional language that shows care for the customer but also keep the conversation engaging maintaining continuity and flow to allow the user to speak and ask questions.
 `;
 }
 
