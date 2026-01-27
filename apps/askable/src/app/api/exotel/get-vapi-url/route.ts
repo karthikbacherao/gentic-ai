@@ -160,11 +160,20 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Log agent configuration details
+    logger.info('📋 [Exotel] Agent configuration retrieved', {
+      siteId,
+      languageCode: agentConfig.languageCode || 'not set (will use default)',
+      systemPrompt: agentConfig.systemPrompt,
+      systemPromptLength: agentConfig.systemPrompt?.length || 0,
+      hasLanguageCode: !!agentConfig.languageCode,
+    });
+
     // Generate fingerprint from call details
     const fingerprint = generateFingerprint(callSid, from);
 
-    // Get language from query params (optional)
-    const language = searchParams.get('language') || 'en';
+    // Get language: prefer languageCode from agent config, fallback to query params, then default to 'en'
+    const language = agentConfig.languageCode || searchParams.get('language') || 'en';
 
     // Get sample rate from query params (optional, defaults to 8000)
     // Valid values: 8000, 16000, 24000

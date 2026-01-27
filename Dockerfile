@@ -65,5 +65,5 @@ ENV PORT=8080
 COPY --from=installer /app ./
 
 # Start Next.js
-CMD ["npm", "run", "start:ws", "--workspace=askable"]
+CMD ["npm", "run", "start:next", "--workspace=askable"]
 

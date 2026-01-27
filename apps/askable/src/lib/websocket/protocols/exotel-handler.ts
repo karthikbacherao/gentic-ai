@@ -797,11 +797,14 @@ async function createSessionFromExotelParams(
     hasSystemPrompt: !!agentConfig.systemPrompt,
     systemPromptLength: agentConfig.systemPrompt?.length || 0,
     allowedDomains: agentConfig.allowedDomains || [],
+    languageCode: agentConfig.languageCode,
   });
 
-  const language = customParams?.language || 'en';
+  // Use languageCode from agent config, fallback to custom params, then default to 'en'
+  const language = agentConfig.languageCode || customParams?.language || 'en';
   logger.debug('📝 [Exotel] Building system prompt', {
     language,
+    languageSource: agentConfig.languageCode ? 'agent-config' : customParams?.language ? 'custom-params' : 'default',
     hasSystemPrompt: !!agentConfig.systemPrompt,
   });
   

@@ -26,6 +26,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 | **Conversation Tracking** | ✅ Production | 0.1.0 | Transcript accumulation, summary generation triggers, conversation metadata |
 | **Error Handling** | ✅ Production | 0.1.0 | Connection error handling, Gemini error forwarding, graceful disconnection |
 | **Logging** | ✅ Production | 0.1.0 | Structured logging, log levels, connection tracking, error logging |
+| **Multilingual Support** | ✅ Production | 0.1.0 | Language code parsing from agent config, multilingual system prompts, language fallback chain |
 | **Connection Pooling** | ❌ Not Started | - | No connection pooling, each connection creates new Gemini WebSocket |
 | **Load Balancing** | ❌ Not Started | - | No load balancing, single server instance |
 | **Health Monitoring** | ⚠️ Partial | 0.1.0 | Basic logging, no health endpoints, no metrics collection |
@@ -531,6 +532,69 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 ---
 
+## Multilingual Support for Phone Call Agents
+
+### Overview
+
+The Askable WS Server supports multilingual phone call agents through the `languageCode` field in agent configuration. This allows agents to be configured with a default language, which is used when building system prompts for phone calls.
+
+### Implementation Details
+
+**Agent Configuration:**
+- Agents can include a `languageCode` field in their `configuration` object
+- The `languageCode` is parsed by `getAgentConfigBySiteId()` function
+- Supported language codes: `en`, `hi`, `mr`, `ta`, `te`, `bn`, `kn`, `ml`, `de`, `th`
+- Language codes are case-insensitive and normalized to lowercase
+
+**Language Resolution Priority:**
+1. **Agent Configuration** (`configuration.languageCode`) - Highest priority
+2. **Custom Parameters** (`customParams.language` in Exotel calls) - Medium priority
+3. **Default** (`'en'`) - Fallback
+
+**System Prompt Building:**
+- The `buildFullSystemPrompt()` function uses the resolved language code to generate language-specific instructions
+- Language instructions are appended to the system prompt in the `[LANGUAGE_INSTRUCTIONS]` section
+- For Indian languages, the system uses code-mixed language (English words when appropriate)
+- For other languages, the system uses native language instructions
+
+**Usage in Phone Calls:**
+- When Exotel calls `/api/exotel/get-vapi-url`, the system:
+  1. Fetches agent configuration using `getAgentConfigBySiteId()`
+  2. Extracts `languageCode` from agent configuration
+  3. Falls back to query parameter `language` if not in config
+  4. Defaults to `'en'` if neither is available
+  5. Builds enhanced system prompt with language instructions
+  6. Stores language in session for WebSocket handler
+
+**Agent Creation:**
+- Test page available at `/create-agent` for creating agents with multilingual support
+- API endpoint: `POST /api/create-agent`
+- Required fields: `name`, `tenantId`, `userId`, `type`, `configuration.systemPrompt`
+- Optional fields: `configuration.languageCode`, `status`, `knowledgeSourceIds`
+- Endpoint only supports creation (no updates or modifications)
+
+**Example Agent Configuration:**
+```json
+{
+  "name": "Hindi Support Agent",
+  "tenantId": "test-tenant",
+  "userId": "user-001",
+  "type": "support",
+  "status": "active",
+  "configuration": {
+    "systemPrompt": "You are a helpful customer support agent for an e-commerce company.",
+    "languageCode": "hi"
+  },
+  "knowledgeSourceIds": []
+}
+```
+
+**Testing:**
+- Use `/create-agent` page to create test agents
+- Agents can be tested via Exotel phone calls
+- Language code from agent config will be used automatically
+- Can be overridden by passing `language` query parameter in Exotel calls
+
 ## Implementation Notes
 
 - All features should maintain backward compatibility
@@ -542,6 +606,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 - Health checks should be lightweight and fast
 - Error handling should be comprehensive but not verbose
 - Metrics collection should be efficient and non-blocking
+- Multilingual support maintains backward compatibility (defaults to English if languageCode not provided)
 
 ---
 

@@ -6,6 +6,8 @@ export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.0-flash-live-001';
 // Native audio model for the experimental native audio hook
 export const ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-12-2025';
 
+export const CONFIG_SUPPORTED_LANGUAGES = ['en', 'hi', 'ta', 'mr', 'kn', 'te', 'ml', 'bn', 'de', 'th'];
+
 //Response Language: You MUST respond only in the language the configuration specifies. (e.g., If the user asks in Spanish, you must answer in Spanish).
 
 export const ASKABLE_AGENT_SYSTEM_PROMPT = `
@@ -54,7 +56,7 @@ Auto-Detect: You MUST detect the language of the user's query automatically.
 
 Response Language: You MUST respond only in the configured language. Even if the input speech is in a different language, always respond in the configured language.
 
-Supported Languages: Your responses are limited to the languages defined in [CONFIG_SUPPORTED_LANGUAGES].
+Supported Languages: Your responses are limited to the languages defined in ${CONFIG_SUPPORTED_LANGUAGES.join(', ')}.
 
 Unsupported Language: If the user speaks a language not on the supported list, you must respond in the [CONFIG_DEFAULT_LANGUAGE] (e.g., English - US) and state: "I'm sorry, I don't support that language yet."
 

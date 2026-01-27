@@ -2,6 +2,7 @@ import prisma from '@repo/database';
 
 export interface AgentConfig {
   systemPrompt: string;
+  languageCode?: string;
   allowedDomains?: string[];
   tenantId: string;
   userId: string;
@@ -61,6 +62,14 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       config?.prompt ||
       'You are a helpful AI assistant.';
 
+    // Extract language code from configuration
+    // This is used for multilingual phone call agents
+    const languageCode = 
+      config?.languageCode || 
+      config?.language || 
+      config?.lang ||
+      undefined;
+
     // Extract allowed domains from configuration or deployment settings
     const allowedDomains = 
       config?.allowedDomains || 
@@ -69,6 +78,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
 
     return {
       systemPrompt,
+      languageCode,
       allowedDomains: Array.isArray(allowedDomains) ? allowedDomains : [],
       tenantId: agent.tenantId,
       userId: agent.userId,

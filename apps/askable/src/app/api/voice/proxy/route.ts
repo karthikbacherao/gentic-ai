@@ -126,8 +126,11 @@ export async function POST(request: NextRequest) {
       await incrementQuota(fingerprint);
     }
 
+    // Use languageCode from agent config, fallback to request body, then default to 'en'
+    const finalLanguage = agentConfig.languageCode || language || 'en';
+    
     // Build enhanced system prompt with language instructions
-    const enhancedSystemPrompt = buildFullSystemPrompt(agentConfig.systemPrompt, language);
+    const enhancedSystemPrompt = buildFullSystemPrompt(agentConfig.systemPrompt, finalLanguage);
 
     // Get API key
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -154,7 +157,7 @@ export async function POST(request: NextRequest) {
       systemPrompt: enhancedSystemPrompt,
       apiKey: apiKey,
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
-      language: language || 'en',
+      language: finalLanguage,
     });
 
     // Return connection information
