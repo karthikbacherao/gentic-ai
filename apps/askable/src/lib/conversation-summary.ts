@@ -123,7 +123,7 @@ The summary should be professional but do not omit any important details. The ca
     });
 
     const result = await genAI.models.generateContent({
-      model: 'gemini-2.0-flash-exp',
+      model: 'gemini-2.5-flash',
       contents: summaryPrompt,
     });
     

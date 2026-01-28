@@ -312,7 +312,7 @@ Format your response as JSON with "subject" and "body" fields. The body should b
 
     const genAI = new GoogleGenAI({ apiKey });
     const result = await genAI.models.generateContent({
-      model: 'gemini-2.0-flash-exp',
+      model: 'gemini-2.5-flash',
       contents: emailPrompt,
     });
 
@@ -495,7 +495,7 @@ Format your response as JSON with "subject" and "body" fields. The body should b
 
     const genAI = new GoogleGenAI({ apiKey });
     const result = await genAI.models.generateContent({
-      model: 'gemini-2.0-flash-exp',
+      model: 'gemini-2.5-flash',
       contents: emailPrompt,
     });
 
