@@ -45,6 +45,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 | **AS-WS-2-3** | **Enhanced Error Handling** | High | ❌ Not Started | Comprehensive error categorization, retry logic, error recovery mechanisms | Error classification, automatic retry, circuit breaker pattern, error recovery |
 | **AS-WS-2-4** | **Connection Metrics Collection** | Medium | ❌ Not Started | Real-time metrics for connections, latency, throughput, and error rates | Metrics collection library, Prometheus integration, custom metrics, dashboard integration |
 | **AS-WS-2-5** | **Graceful Shutdown** | Medium | ❌ Not Started | Proper connection cleanup and graceful server shutdown | Signal handling, connection draining, cleanup procedures, shutdown hooks |
+| **AS-WS-2-6** | **Dynamic Handoff to Human Agents** | High | ❌ Not Started | Intelligent handoff from AI agent to one or more real human sales or support agents configured in groups, with dynamic phone selection and CRM updates | Agent-led qualifying questions, dynamic group-based phone number selection, sticky routing, pre-connection call summaries for humans, live CRM status updates during handoff |
 
 ### Version 0.3.0 (Future Release)
 
@@ -343,6 +344,64 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 - `apps/askable/ws-server.js` - Add signal handlers and shutdown logic
 - `apps/askable/src/lib/websocket/shutdown.ts` - Shutdown utilities
 - `apps/askable/src/lib/websocket/protocols/*.ts` - Cleanup on shutdown
+
+---
+
+#### AS-WS-2-6: Dynamic Handoff to Human Agents
+
+**Objective**: Enable intelligent, dynamic handoff from the AI voice agent to real human sales or support agents, while preserving full context and keeping downstream systems (CRM) in sync.
+
+**Current State**:
+- All calls are handled entirely by the AI agent
+- No native support for controlled escalation to human agents
+- No standardized way to summarize the call for humans or update CRM status in real time
+
+**Implementation Requirements**:
+- **Qualifying Conversation Flow**:
+  - Agent must ask a configurable sequence of leading, qualifying questions (e.g., intent, budget, product interest, urgency)
+  - Qualifying logic should determine when a human handoff is appropriate (e.g., high-intent lead, complex support issue)
+  - Handoff decision should be configurable per agent/tenant
+
+- **Group-Based Human Routing**:
+  - Define one or more human agent groups (e.g., `sales-india`, `support-level-2`) with associated phone numbers
+  - Groups and phone numbers must be configured dynamically per tenant/agent (e.g., via DB / settings)
+  - Support multiple phone numbers per group with prioritization or rotation strategies
+
+- **Dynamic, Sticky Phone Selection**:
+  - At handoff time, dynamically select the best human phone number from the configured group
+  - Implement sticky routing: once a caller is connected to a human agent, future handoffs in the same session (and optionally future sessions) should prefer the same human where possible
+  - Store and reuse the mapping between caller/session and human agent for stickiness
+
+- **Pre-Connection Human Summary**:
+  - Before connecting the call to the human agent, generate a brief, structured summary of the AI conversation (e.g., intent, key details, action requested)
+  - Deliver this summary to the human channel (e.g., TTS preamble on the call, SMS/WhatsApp, or internal system view)
+  - Ensure the summary is concise and tailored for fast human understanding
+
+- **Live CRM Status Updates**:
+  - Integrate with CRM or CRM-like data store to:
+    - Create or update a lead/ticket for the caller
+    - Mark status transitions (e.g., `ai_qualifying` → `handoff_in_progress` → `connected_to_human` → `completed`)
+    - Attach the AI transcript, summary, and selected human agent metadata
+  - Updates should be performed live as the handoff progresses
+
+- **Observability & Safety**:
+  - Log all handoff decisions, selected phone numbers (masked where required), and CRM updates for auditing
+  - Provide configuration flags to enable/disable handoff per agent/tenant
+  - Ensure fallback paths if no human is available (e.g., voicemail, schedule callback, continue with AI)
+
+**Success Criteria**:
+- AI agent can reliably identify when a human handoff is needed using qualifying questions
+- Calls are routed to the correct human group and phone number dynamically
+- Sticky routing reuses the same human where possible for an ongoing relationship
+- Human agents receive a clear, actionable summary before speaking to the customer
+- CRM records reflect real-time call status and contain conversation context
+- Feature is configurable per agent/tenant and does not impact agents where handoff is disabled
+
+**Files to Create/Modify (Future Work)**:
+- `apps/askable/src/lib/websocket/protocols/exotel-handler.ts` - Handoff orchestration and call control
+- `apps/askable/src/lib/db/agentConfig.ts` - Handoff configuration (groups, rules) per agent
+- `apps/askable/src/lib/crm/*` (new) - CRM integration and status update helpers
+- `apps/askable/askable-ws-server.md` & related docs - Configuration and operational runbooks
 
 ---
 

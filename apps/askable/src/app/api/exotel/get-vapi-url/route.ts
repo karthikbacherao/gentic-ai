@@ -164,7 +164,7 @@ export async function GET(request: NextRequest) {
     logger.info('📋 [Exotel] Agent configuration retrieved', {
       siteId,
       languageCode: agentConfig.languageCode || 'not set (will use default)',
-      systemPrompt: agentConfig.systemPrompt,
+      //systemPrompt: agentConfig.systemPrompt,
       systemPromptLength: agentConfig.systemPrompt?.length || 0,
       hasLanguageCode: !!agentConfig.languageCode,
     });

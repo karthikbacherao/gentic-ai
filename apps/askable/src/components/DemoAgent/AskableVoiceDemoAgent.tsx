@@ -80,6 +80,7 @@ export default function AskableVoiceDemoAgent({
   const [hasGreeted, setHasGreeted] = React.useState<boolean>(false);
   const [selectedLanguage, setSelectedLanguage] = React.useState<string>(initialLanguage);
   const [agentDisplayState, setAgentDisplayState] = React.useState<'Connecting...' | 'Listening' | 'Speaking' | 'Submitting email address...' | 'Done' | 'Click mic to start'>('Click mic to start');
+  const [isLanguageChanging, setIsLanguageChanging] = React.useState<boolean>(false);
 
   // Live (current) hook
   const { status: liveStatus, responseText, error: liveError, connect: liveConnect, disconnect: liveDisconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd } = useGeminiLiveText(ASKABLE_DEMO_MODEL_ID, selectedLanguage);
@@ -156,6 +157,9 @@ export default function AskableVoiceDemoAgent({
 
     previousLanguageRef.current = selectedLanguage;
 
+    // Set language changing flag to prevent mic clicks during reconnection
+    setIsLanguageChanging(true);
+
     // Close existing session and reconnect with new language
     (async () => {
       try {
@@ -169,11 +173,22 @@ export default function AskableVoiceDemoAgent({
         setAgentDisplayState('Click mic to start');
         setAnswer(null);
         setHasGreeted(false);
+        // Note: We'll clear the flag when connection status becomes 'open' (see useEffect below)
       } catch (e) {
         logger.error('[AskableVoiceDemo] Error reconnecting native session on language change', e);
+        // Clear flag even on error to prevent blocking
+        setIsLanguageChanging(false);
       }
     })();
   }, [ENGINE, selectedLanguage, nativeClose, nativeConnect]);
+
+  // Clear language changing flag when connection is ready (for native engine)
+  React.useEffect(() => {
+    if (ENGINE === 'native' && isLanguageChanging && nativeStatus === 'open') {
+      logger.debug('[AskableVoiceDemo] Language change complete - connection ready');
+      setIsLanguageChanging(false);
+    }
+  }, [ENGINE, isLanguageChanging, nativeStatus]);
 
   React.useEffect(() => {
     if (responseText && responseText.length > 0) {
@@ -228,6 +243,15 @@ export default function AskableVoiceDemoAgent({
 
   // Simple status display based on agentDisplayState
   const getStatusInfo = React.useMemo(() => {
+    // Show language changing status if in progress
+    if (isLanguageChanging) {
+      return {
+        text: 'Changing language...',
+        color: 'rgba(255, 255, 255, 0.7)',
+        bg: 'rgba(156, 163, 175, 0.2)',
+      };
+    }
+    
     const stateText = agentDisplayState;
     let color = 'rgba(255, 255, 255, 0.5)';
     let bg = 'rgba(255, 255, 255, 0.1)';
@@ -244,9 +268,21 @@ export default function AskableVoiceDemoAgent({
     }
     
     return { text: stateText, color, bg };
-  }, [agentDisplayState]);
+  }, [agentDisplayState, isLanguageChanging]);
 
   const handleVoiceToggle = React.useCallback(() => {
+    // Prevent mic clicks while language is changing
+    if (isLanguageChanging) {
+      logger.debug('[AskableVoiceDemo] Mic click ignored - language change in progress');
+      return;
+    }
+
+    // For native engine, ensure connection is ready before starting recording
+    if (ENGINE === 'native' && !isRecording && nativeStatus !== 'open') {
+      logger.debug('[AskableVoiceDemo] Mic click ignored - connection not ready', { nativeStatus });
+      return;
+    }
+
     // Track mic click event
     trackMicClick(isRecording);
     
@@ -295,7 +331,7 @@ export default function AskableVoiceDemoAgent({
         }
       }
     }
-  }, [isRecording, startVoiceRecording, stopVoiceRecording, sendAudioStreamEnd, liveStatus, voiceStatus, sendText, hasGreeted, sendTurns, waitForTurn, nativeStatus, nativeSendAudioStreamEnd, resumeAudio, sendInitialPrompt, stopAllPlayback, ENGINE]);
+  }, [isRecording, startVoiceRecording, stopVoiceRecording, sendAudioStreamEnd, liveStatus, voiceStatus, sendText, hasGreeted, sendTurns, waitForTurn, nativeStatus, nativeSendAudioStreamEnd, resumeAudio, sendInitialPrompt, stopAllPlayback, ENGINE, isLanguageChanging]);
 
   return (
     <AppTheme themeId={resolvedThemeId} disableCustomTheme={false}>
@@ -309,6 +345,7 @@ export default function AskableVoiceDemoAgent({
                 value={selectedLanguage}
                 label="Language"
                 onChange={(e) => setSelectedLanguage(e.target.value)}
+                disabled={isLanguageChanging}
                 sx={{
                   color: 'white',
                   '& .MuiOutlinedInput-notchedOutline': {
@@ -360,19 +397,22 @@ export default function AskableVoiceDemoAgent({
                 width: { xs: 120, sm: 150, md: 180 },
                 height: { xs: 120, sm: 150, md: 180 },
                 borderRadius: '50%',
-                background: isRecording 
+                background: isLanguageChanging
+                  ? 'linear-gradient(45deg, #9ca3af, #6b7280)'
+                  : isRecording 
                   ? 'linear-gradient(45deg, #FF6B6B, #FF8E53)' 
                   : 'linear-gradient(45deg, #22c1c3, #0ea5e9)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: 'pointer',
+                cursor: isLanguageChanging ? 'not-allowed' : 'pointer',
                 mb: 1,
+                opacity: isLanguageChanging ? 0.6 : 1,
                 boxShadow: isRecording 
                   ? '0 8px 32px rgba(255, 107, 107, 0.4)' 
                   : '0 8px 32px rgba(34, 193, 195, 0.4)',
                 transition: 'all 0.3s ease',
-                animation: isRecording ? 'none' : 'glow 2s ease-in-out infinite alternate',
+                animation: isRecording || isLanguageChanging ? 'none' : 'glow 2s ease-in-out infinite alternate',
                 '@keyframes glow': {
                   '0%': {
                     boxShadow: '0 0 20px rgba(34, 193, 195, 0.5), 0 0 40px rgba(34, 193, 195, 0.3)',
@@ -382,8 +422,10 @@ export default function AskableVoiceDemoAgent({
                   },
                 },
                 '&:hover': {
-                  transform: 'scale(1.05)',
-                  boxShadow: isRecording 
+                  transform: isLanguageChanging ? 'none' : 'scale(1.05)',
+                  boxShadow: isLanguageChanging 
+                    ? '0 8px 32px rgba(156, 163, 175, 0.4)'
+                    : isRecording 
                     ? '0 12px 40px rgba(255, 107, 107, 0.6)' 
                     : '0 12px 40px rgba(34, 193, 195, 0.6)',
                 },
@@ -477,6 +519,7 @@ export default function AskableVoiceDemoAgent({
                 value={selectedLanguage}
                 label="Language"
                 onChange={(e) => setSelectedLanguage(e.target.value)}
+                disabled={isLanguageChanging}
               >
                 {languages.map((lang) => (
                   <MenuItem key={lang.code} value={lang.code}>
@@ -496,19 +539,22 @@ export default function AskableVoiceDemoAgent({
                 width: { xs: 150, sm: 200, md: 250 },
                 height: { xs: 150, sm: 200, md: 250 },
                 borderRadius: '50%',
-                background: isRecording 
+                background: isLanguageChanging
+                  ? 'linear-gradient(45deg, #9ca3af, #6b7280)'
+                  : isRecording 
                   ? 'linear-gradient(45deg, #FF6B6B, #FF8E53)' 
                   : 'linear-gradient(45deg, #22c1c3, #0ea5e9)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: 'pointer',
+                cursor: isLanguageChanging ? 'not-allowed' : 'pointer',
                 mb: 2,
+                opacity: isLanguageChanging ? 0.6 : 1,
                 boxShadow: isRecording 
                   ? '0 8px 32px rgba(255, 107, 107, 0.4)' 
                   : '0 8px 32px rgba(34, 193, 195, 0.4)',
                 transition: 'all 0.3s ease',
-                animation: isRecording ? 'none' : 'glow 2s ease-in-out infinite alternate',
+                animation: isRecording || isLanguageChanging ? 'none' : 'glow 2s ease-in-out infinite alternate',
                 '@keyframes glow': {
                   '0%': {
                     boxShadow: '0 0 20px rgba(34, 193, 195, 0.5), 0 0 40px rgba(34, 193, 195, 0.3)',
@@ -518,8 +564,10 @@ export default function AskableVoiceDemoAgent({
                   },
                 },
                 '&:hover': {
-                  transform: 'scale(1.05)',
-                  boxShadow: isRecording 
+                  transform: isLanguageChanging ? 'none' : 'scale(1.05)',
+                  boxShadow: isLanguageChanging 
+                    ? '0 8px 32px rgba(156, 163, 175, 0.4)'
+                    : isRecording 
                     ? '0 12px 40px rgba(255, 107, 107, 0.6)' 
                     : '0 12px 40px rgba(34, 193, 195, 0.6)',
                 },
