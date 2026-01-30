@@ -12,9 +12,10 @@ const gtmId="GTM-P6JKX3BB";
 const gaId="G-VERXP2E4Q5";
 //const gaId = settings.gaId;
 
+import { homepageMetadata } from './page-metadata';
+
 export const metadata: Metadata = {
-  title: 'Askable - Convert Your Website Into a Talking AI Agent',
-  description: 'Add an intelligent AI voice channel to your website that understands your business, speaks multiple languages, and converts visitors into customers 24/7. Perfect for BFSI, E-commerce, Travel, and Real Estate industries.',
+  ...homepageMetadata,
   keywords: [
     'AI chatbot',
     'voice AI',
@@ -32,50 +33,17 @@ export const metadata: Metadata = {
     'real estate AI',
     'document processing',
     'product detailing',
-    'customer support automation'
+    'customer support automation',
+    'AI voice assistant',
+    'website AI agent',
+    '24/7 customer support',
+    'automated customer service',
+    'voice chatbot',
+    'AI sales assistant',
   ],
   authors: [{ name: 'Gentic AI' }],
   creator: 'Gentic AI',
   publisher: 'Gentic AI',
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
-  openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    url: 'https://askable.gentic.in',
-    siteName: 'Askable',
-    title: 'Askable - Convert Your Website Into a Talking AI Agent',
-    description: 'Add an intelligent AI voice channel to your website that understands your business, speaks multiple languages, and converts visitors into customers 24/7. Perfect for BFSI, E-commerce, Travel, and Real Estate industries.',
-    images: [
-      {
-        url: 'https://askable.gentic.in/og-image.svg',
-        width: 1200,
-        height: 630,
-        alt: 'Askable - Intelligent Voice AI for Your Website',
-        type: 'image/svg+xml',
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    site: '@GenticAI',
-    creator: '@GenticAI',
-    title: 'Askable - Convert Your Website Into a Talking AI Agent',
-    description: 'Add an intelligent AI voice channel to your website that understands your business, speaks multiple languages, and converts visitors into customers 24/7.',
-    images: ['https://askable.gentic.in/twitter-card.svg'],
-  },
-  alternates: {
-    //canonical: 'https://askable.gentic.in',
-  },
   category: 'Technology',
   classification: 'AI Software',
   other: {

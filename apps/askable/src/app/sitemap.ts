@@ -3,36 +3,40 @@ import type { MetadataRoute } from 'next'
 const URL = "https://askable.gentic.in";
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const baseDate = new Date();
+  
   return [
+    // Homepage
     {
       url: `${URL}`,
-      lastModified: new Date(),
+      lastModified: baseDate,
       changeFrequency: 'weekly',
       priority: 1,
     },
-		{
+    // Industry Pages
+    {
       url: `${URL}/industries/bfsi`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 1,
+      lastModified: baseDate,
+      changeFrequency: 'monthly',
+      priority: 0.9,
     },
-		{
+    {
       url: `${URL}/industries/travel`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 1,
+      lastModified: baseDate,
+      changeFrequency: 'monthly',
+      priority: 0.9,
     },
-		{
+    {
       url: `${URL}/industries/realestate`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 1,
+      lastModified: baseDate,
+      changeFrequency: 'monthly',
+      priority: 0.9,
     },
-		{
+    {
       url: `${URL}/industries/ecommerce`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 1,
+      lastModified: baseDate,
+      changeFrequency: 'monthly',
+      priority: 0.9,
     },
-	]
+  ]
 }
