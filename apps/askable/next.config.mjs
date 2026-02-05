@@ -14,6 +14,11 @@ const nextConfig = {
         hostname: 'public.blob.vercel-storage.com',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'askable.gentic.in',
+        pathname: '/**',
+      },
     ],
   },
   async headers() {
