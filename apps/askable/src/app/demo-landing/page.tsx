@@ -8,7 +8,8 @@ import DemoLandingCTASection from './DemoLandingCTASection';
 import DemoLandingFooter from './DemoLandingFooter';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const askableCms = require('@cms/askable');
+// Load CMS content from the askable-local cms folder so this works in all environments (including Docker builds)
+const askableCms = require('../../cms/askable');
 const demoLandingContent = askableCms.demoLanding || {};
 
 /**

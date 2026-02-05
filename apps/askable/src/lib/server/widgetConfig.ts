@@ -41,7 +41,7 @@ let cachedCms: AskableWidgetCms | null = null;
 function loadAskableCms(): AskableWidgetCms {
   if (cachedCms) return cachedCms;
   // eslint-disable-next-line global-require, @typescript-eslint/no-var-requires
-  const cmsModule = require('@cms/askable');
+  const cmsModule = require('../../cms/askable');
   const cmsCandidate: Partial<{ widget: AskableWidgetCms }> = cmsModule?.default
     ? cmsModule.default
     : cmsModule;

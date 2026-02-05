@@ -17,7 +17,10 @@
     "start:next": "NODE_ENV=production next start -p 8080",
     "start:ws": "NODE_ENV=production node ws-server.js",
     "start:combined": "NODE_ENV=production node server.js",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest",
+    "test:watch": "vitest --watch",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@ai-sdk/google": "^1.0.11",
@@ -51,14 +54,21 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
     "@types/node": "latest",
     "@types/nodemailer": "^7.0.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/ws": "^8.5.10",
+    "@vitejs/plugin-react": "^5.0.0",
+    "@vitest/coverage-v8": "^4.0.18",
     "eslint": "latest",
     "eslint-config-next": "^15.4.2",
+    "happy-dom": "^20.5.0",
+    "jsdom": "^28.0.0",
     "tsx": "^4.19.2",
-    "typescript": "latest"
+    "typescript": "latest",
+    "vitest": "^4.0.18"
   }
 }

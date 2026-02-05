@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import AskableHeader from '@/components/AskableHeader';
 import SimpleFooter from '@/components/SimpleFooter';
+import { buildCreateDemoPayload } from '@/lib/demo/createDemoPayload';
 
 export default function CreateDemoPage() {
   const [url, setUrl] = useState('');
@@ -35,7 +36,7 @@ export default function CreateDemoPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify(buildCreateDemoPayload({ url })),
       });
 
       const data = await response.json();

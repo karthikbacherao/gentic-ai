@@ -22,14 +22,9 @@ const bpoDashboardConfig = {
         'Sales - Outbound',
         'Tech Support',
       ],
-      periods: [
-        'Last Hour',
-        'Today',
-        'Last 7 Days',
-        'Custom Range',
-      ],
+      periods: ['Last Hour', 'Today', 'Last 7 Days', 'Custom Range'],
     },
-    searchPlaceholder: 'Search agent, customer, ticket...'
+    searchPlaceholder: 'Search agent, customer, ticket...',
   },
   sections: {
     performanceOverview: {
@@ -68,4 +63,5 @@ const bpoDashboardConfig = {
   },
 };
 
-export default bpoDashboardConfig; 
+export default bpoDashboardConfig;
+

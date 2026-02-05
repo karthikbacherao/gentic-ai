@@ -17,6 +17,8 @@
     "db:push": "turbo run db:push",
     "db:seed": "turbo run db:seed",
     "generate": "turbo run generate",
+    "test:unit": "turbo run test --filter=askable",
+    "test": "vitest run",
     "test:integration": "turbo run test:integration",
     "test:regression": "turbo run test:regression",
     "test:smoke": "turbo run test:smoke",

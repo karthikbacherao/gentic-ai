@@ -29,12 +29,13 @@ async function loadTypeScriptModules() {
     logger.info('📦 Loading TypeScript modules...');
     
     // Load all TypeScript modules in parallel
-    const [loggerModule, agentConfigModule, sessionStorageModule, systemPromptModule, geminiModule] = await Promise.all([
+    const [loggerModule, agentConfigModule, sessionStorageModule, systemPromptModule, geminiModule, exotelTsModule] = await Promise.all([
       import('../../utils/logger.ts'),
       import('../../db/agentConfig.ts'),
       import('../session-storage.ts'),
       import('../../utils/system-prompt.ts'),
       import('./gemini-connection.ts'),
+      import('./exotel-handler.ts'),
     ]);
     
     createLogger = loggerModule.createLogger || loggerModule.default?.createLogger;
@@ -42,6 +43,11 @@ async function loadTypeScriptModules() {
     storeSession = sessionStorageModule.storeSession || sessionStorageModule.default?.storeSession;
     buildFullSystemPrompt = systemPromptModule.buildFullSystemPrompt || systemPromptModule.default?.buildFullSystemPrompt;
     createGeminiConnection = geminiModule.createGeminiConnection || geminiModule.default?.createGeminiConnection;
+    
+    // Re-export selected pure helpers from the TypeScript module so tests can import from JS entrypoint
+    module.exports.validateExotelWebhookMessage = exotelTsModule.validateExotelWebhookMessage;
+    module.exports.mapExotelToInternalEvent = exotelTsModule.mapExotelToInternalEvent;
+    module.exports.isConversationClosureMessage = exotelTsModule.isConversationClosureMessage;
     
     if (!createLogger || !getAgentConfigBySiteId || !storeSession || !buildFullSystemPrompt || !createGeminiConnection) {
       const missing = [];

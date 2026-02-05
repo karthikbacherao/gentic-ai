@@ -160,7 +160,7 @@ class AudioResampler {
 /**
  * Internal React component for WebSocket widget
  */
-function AskableWSWidgetComponent(props: {
+export function AskableWSWidgetComponent(props: {
   language: string;
   wsUrl: string;
   sessionId: string;
