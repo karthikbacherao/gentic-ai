@@ -24,6 +24,7 @@ coverage
 # Coding agent/editor config and skills - ignore for Cursor, Claude, Gemini, Antigravity, etc.
 
 # Cursor configs
+.cursor
 .cursor/
 .cursor-rules/
 .cursor-commands/

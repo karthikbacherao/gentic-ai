@@ -58,6 +58,22 @@
       "cache": false,
       "persistent": true
     },
-		"clean": { }
+		"clean": { },
+		"test:integration": {
+			"dependsOn": ["^build"],
+			"inputs": ["$TURBO_DEFAULT$", "**/*.integration.test.ts", "**/*.integration.spec.ts"],
+			"outputs": ["coverage/**"],
+			"cache": false
+		},
+		"test:regression": {
+			"dependsOn": ["build"],
+			"inputs": ["$TURBO_DEFAULT$", "**/e2e/regression/**"],
+			"cache": false
+		},
+		"test:smoke": {
+			"dependsOn": ["build"],
+			"inputs": ["$TURBO_DEFAULT$", "**/e2e/smoke/**"],
+			"cache": false
+		}
   }
 }
