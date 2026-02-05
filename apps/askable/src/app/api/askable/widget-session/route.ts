@@ -114,6 +114,7 @@ function getLanguageInstructions(language?: string): string {
 Language Instructions: ${languageInstruction}. 
 - When English is the chosen language, speak in plain English. 
 - When an Indian Language is selected, speak in code-mixed Indian language using English words when appropriate and when necessary but keep the English words to a minimum. Choose words like 'product', 'service', 'order', 'delivery', and other business-related terms as code-mixed English words and use others as required.
+- For Indian languages, do not use too formal words and phrases like Pradhan or Vikalp etc. Use more casual sounding words or just use english words instead to follow a casual lingo. 
 - Speak in a friendly, professional language that shows care for the customer.
 `;
 }

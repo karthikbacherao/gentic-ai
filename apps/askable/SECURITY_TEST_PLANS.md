@@ -1814,6 +1814,8 @@ expectedScripts.forEach(script => {
 
 *Test plans for other security features will be added here as they are implemented.*
 
+- **Recommended Product URL Redirection (v0.3)** – When the widget supports recommended product URLs and redirects ([askable-widget.md](askable-widget.md) AS-WIDGET-3-7), add test plan covering: open redirect prevention (reject non-allowlisted URLs), allowlist validation (server-side only), token-based redirect endpoint (valid token → allowlisted URL, invalid/expired token rejected), scheme validation (reject `javascript:`, `data:`; allow only `https`), and link attributes (`rel="noopener noreferrer"`, `target="_blank"` where applicable). See [SECURITY.md](SECURITY.md) Section 8 (Client-Side Security – Planned: Recommended Product URL Redirection).
+
 ---
 
 ## Test Execution Log

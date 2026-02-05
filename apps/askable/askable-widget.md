@@ -42,6 +42,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 | **AS-WIDGET-2-3** | **Widget Configuration UI** | High | ❌ Not Started | Dashboard interface for configuring widget settings, preview, and deployment | React components, form validation, live preview, configuration export/import | **High Value**: Enterprise deployment ease, WebSocket URL configuration, agent selection |
 | **AS-WIDGET-2-4** | **Enhanced Customization** | Medium | ❌ Not Started | Add theme customization, sizing options, positioning flexibility, and branding options | Theme system, CSS variables, size presets, custom color schemes, logo/branding support | **Medium**: Enterprise branding needs, white-label capabilities |
 | **AS-WIDGET-2-5** | **Bundle Size Optimization** | Medium | ❌ Not Started | Reduce widget bundle sizes through code splitting, tree shaking, and dependency optimization | Analyze bundle composition, remove unused code, optimize React usage, lazy loading | **Lower Priority**: Already smallest at ~196KB, focus on other widgets first |
+| **AS-WIDGET-2-6** | **Embeddable Voice Widget** | High | ❌ Not Started | Dedicated embed widget for in-page placement (e.g. demo landing CTA): inline container, config-driven, mic button, optional auto-open/auto-start, programmatic API | New bundle `askable-embed.js`; config via data attributes; single mic + optional panel; reuse WebSocket/audio pipeline from askable-ws. See [Embed Widget Plan](src/widget/EMBED-WIDGET-PLAN.md). | **High Value**: Demo/sales pages, “Try voice” CTAs, one-click session start from host button |
 
 ### Version 0.3.0 (Future Release) - Prioritized for askable-ws.js
 
@@ -53,6 +54,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 | **AS-WIDGET-3-4** | **Widget SDK** | Medium | ❌ Not Started | JavaScript SDK for programmatic widget control and integration | SDK API, event system, programmatic methods, integration examples | **Medium**: Enterprise integration needs, custom implementations |
 | **AS-WIDGET-3-5** | **Multi-instance Support** | Low | ❌ Not Started | Support for multiple widget instances on the same page | Instance management, conflict resolution, resource sharing, independent configurations | **Low**: Less common use case for enterprise deployments |
 | **AS-WIDGET-3-6** | **Widget Variants** | Low | ❌ Not Started | Additional widget variants for specific use cases (minimal, compact, full-featured) | Variant configurations, size presets, feature toggles, variant-specific builds | **Low**: askable-ws already optimized, variants less needed |
+| **AS-WIDGET-3-7** | **Recommended Product URLs & Secure Redirection** | High | ❌ Not Started | Surface URLs of recommended products in conversation and allow secure redirect (e.g. to product pages) from the widget | Allowlist-based URL validation, server-side redirect proxy, open-redirect prevention, optional new-tab with rel attributes | **High Value**: Conversational commerce, product discovery; security-critical to prevent open redirects |
 
 ---
 
@@ -116,6 +118,18 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 - `apps/askable/askable-live.config.ts` - Optimize tsup config
 - `apps/askable/src/widget/*.tsx` - Code splitting and lazy loading
 - `apps/askable/package.json` - Add bundle analysis scripts
+
+#### AS-WIDGET-2-6: Embeddable Voice Widget
+
+**Objective**: Provide a dedicated embed widget for in-page placement (e.g. demo landing CTA, product pages) with config-driven behavior, a single mic button, optional auto-open/auto-start, and a programmatic API so host pages can trigger a voice session in one click.
+
+**Plan**: Full implementation plan, configuration options, feature list, and phased rollout are documented in **[Embed Widget Plan](src/widget/EMBED-WIDGET-PLAN.md)**.
+
+**Key deliverables** (see plan for details):
+- New bundle `askable-embed.js`; config via script-tag data attributes
+- Inline container (host-provided or auto-created); no floating UI
+- Mic button with clear states; optional auto-open / auto-start; programmatic API and events
+- Reuse of existing WebSocket proxy and audio pipeline
 
 ---
 
@@ -627,10 +641,62 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
+#### AS-WIDGET-3-7: Recommended Product URLs & Secure Redirection
+
+**Objective**: Allow the widget to display URLs of recommended products in the conversation and support secure redirection (e.g. to product pages) when the user chooses a recommendation, without exposing the host to open-redirect or phishing risks.
+
+**Use Cases**:
+- Agent recommends a product; user sees a clickable link or “View product” action in the transcript.
+- User says “take me to that product” or taps a recommendation; widget or host performs a safe redirect.
+- Host page (e.g. e‑commerce) can open the recommended product URL in same tab, new tab, or in-app route, under strict security controls.
+
+**Security Requirements** (critical):
+
+- **Open-redirect prevention**: The widget must never redirect to arbitrary URLs. Only URLs that have been validated and approved by the backend may be used for navigation.
+- **Allowlist-based validation**: 
+  - Backend maintains a configurable allowlist of permitted origins/hosts (and optionally path prefixes) for product URLs (e.g. `https://shop.example.com`, `https://cdn.example.com/products/*`).
+  - Any URL returned to the widget for display or redirect must be validated server-side against this allowlist before being sent to the client.
+- **Server-side redirect proxy (recommended)**:
+  - Widget does not receive raw external product URLs. Backend returns an opaque redirect token or a same-origin URL (e.g. `/api/widget/redirect?token=...`) that the widget uses for links/redirects.
+  - When the user follows the link, the backend resolves the token to the allowlisted product URL and issues an HTTP redirect (302/303) or returns the URL to the client only after validation. This keeps external URLs off the client until the moment of redirect and limits abuse.
+- **Protocol and scheme**: Only `https` URLs (or configurable `https`-only) for product links; reject `javascript:`, `data:`, and other non-http(s) schemes.
+- **Link presentation**: When opening external links, use `rel="noopener noreferrer"` and preferably `target="_blank"` for new-tab behavior to reduce tab-napping and referrer leakage.
+- **CSP and SRI**: Existing widget CSP and SRI practices remain; no relaxation for inline scripts or arbitrary outbound links. Redirect endpoint must be part of the trusted backend and documented in CSP where relevant.
+
+**Implementation Requirements**:
+
+- **Backend**:
+  - Allowlist configuration per tenant/site (e.g. in dashboard or env): allowed origins/hosts and optional path patterns.
+  - API or WebSocket message contract: when the agent recommends a product, backend includes a stable product identifier or an already-validated URL. If using redirect tokens: endpoint that accepts a token, validates it, checks allowlist, and returns HTTP redirect or a one-time allowlisted URL.
+  - Validation: all URLs that can be shown or redirected to must pass allowlist and scheme checks on the server; no client-only validation for security.
+- **Widget**:
+  - Display of recommended product links in the conversation UI (e.g. as inline links or “View product” buttons) using only backend-provided data (token or pre-validated URL).
+  - On user action (click “View product” or “Go to product”): open same-origin redirect URL or token URL in same tab or new tab per config; for new tab, use `target="_blank"` and `rel="noopener noreferrer"`.
+  - Optional: callback or event to host page (e.g. `onProductRecommendationClick`) so the host can handle navigation in-app (e.g. client-side route) instead of full redirect, still using only backend-approved targets.
+- **Configuration**:
+  - Widget/config option for redirect behavior: same-tab vs new-tab; optional host callback for in-app navigation.
+  - Allowlist and redirect endpoint configuration live in backend/dashboard, not in the widget bundle.
+
+**Success Criteria**:
+- Recommended product URLs appear in the conversation and are clickable.
+- Redirects only occur to allowlisted, server-validated URLs; no open redirects.
+- Redirect proxy (or equivalent) is implemented and documented; widget never trusts raw external URLs for navigation.
+- Optional host callback allows in-app navigation without weakening security (host still receives only validated target or token).
+- Security review confirms allowlist, server-side validation, and link attributes (`rel`, `target`) are correctly applied.
+
+**Files to Create/Modify** (v0.3 plan):
+- Backend: allowlist config store/schema, redirect proxy endpoint (e.g. `GET /api/widget/redirect?token=...`), validation utility for product URLs.
+- Widget: conversation message type for “product recommendation” with link/button; click handler that uses token URL or validated URL with `rel="noopener noreferrer"` and configurable target; optional `onProductRecommendationClick` in widget API.
+- Dashboard: allowlist configuration UI for permitted product URL origins/patterns (v0.3 or follow-up).
+- Docs: security section in askable-widget.md and embed plan describing recommended product URLs and secure redirection.
+
+---
+
 ## Implementation Notes
 
 - All widget variants should maintain backward compatibility
 - Security features (SRI, CSP, JWT) must be preserved in all enhancements
+- **Recommended product URLs and redirects (v0.3)**: Any feature that surfaces or redirects to product URLs must use server-side allowlist validation and a redirect proxy (or equivalent) to prevent open redirects; see AS-WIDGET-3-7.
 - Performance optimizations should not compromise functionality
 - Accessibility improvements should be prioritized
 - Mobile responsiveness is critical for all features

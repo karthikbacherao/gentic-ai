@@ -61,6 +61,7 @@
 | **P3** | 3.4 | API Versioning & Request Signing | ❌ Not Started | 2 days | API routing | Priority 3, Section 3.4 |
 | **P3** | 3.5 | Infrastructure Security Headers | ❌ Not Started | 1 day | Next.js config | Priority 3, Section 3.5 |
 | **P3** | 3.6 | Vulnerability Disclosure Program | ⚠️ Partial | 3-4 days | security.txt ✅, Reporting page | Priority 3, Section 3.6 |
+| **P3** | 3.7 | Recommended Product URL Redirection (Open Redirect Prevention) | ❌ Not Started | 2-3 days | Widget v0.3 feature | [askable-widget.md](askable-widget.md) AS-WIDGET-3-7; allowlist, server-side redirect proxy |
 | **P4** | 4.1-4.5 | Regulatory Compliance by Geography | ⚠️ Partial | 15-20 days (phased) | Unified compliance framework | Priority 4, Sections 4.1-4.5 |
 
 **Status Legend:**
@@ -1648,6 +1649,17 @@ All inputs and data structures MUST have size limits to prevent memory exhaustio
    - No verification that widget script hasn't been tampered
    - No Subresource Integrity (SRI) hashes
    - No version verification
+
+#### Planned: Recommended Product URL Redirection (v0.3)
+
+When the widget supports **recommended product URLs and redirects** (see [askable-widget.md](askable-widget.md) AS-WIDGET-3-7), the following security controls are required to prevent **open redirect** and phishing:
+
+- **Open redirect prevention**: The widget must never redirect to arbitrary URLs. Only backend-validated, allowlisted URLs may be used for navigation.
+- **Allowlist-based validation**: Backend maintains a configurable allowlist of permitted origins/hosts (and optional path patterns) for product URLs. Any URL returned to the widget for display or redirect must be validated server-side against this allowlist.
+- **Server-side redirect proxy**: Prefer returning an opaque redirect token or same-origin URL (e.g. `/api/widget/redirect?token=...`) to the widget; the backend resolves the token to the allowlisted URL and performs the redirect. Raw external URLs must not be sent to the client for navigation.
+- **Scheme and link safety**: Only `https` URLs; reject `javascript:`, `data:`, etc. Use `rel="noopener noreferrer"` and optionally `target="_blank"` for external links.
+
+Implementation plan and success criteria are in **askable-widget.md** (AS-WIDGET-3-7). Security test plan: **SECURITY_TEST_PLANS.md** (Future Items – Recommended Product URL Redirection).
 
 ---
 

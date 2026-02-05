@@ -117,7 +117,7 @@ Askable is currently at version 0.1.0 with core production features deployed and
 
 ### What Needs to Be Done Next
 
-Performance optimization for widget bundle sizes, implement widget analytics and usage tracking, add support for additional widget customization options (themes, positioning, sizing). Create widget configuration UI in dashboard.
+Performance optimization for widget bundle sizes, implement widget analytics and usage tracking, add support for additional widget customization options (themes, positioning, sizing). Create widget configuration UI in dashboard. **Planned for v0.3:** recommended product URLs and secure redirection from conversation (display and redirect to product pages with open-redirect prevention; see [askable-widget.md](./askable-widget.md) AS-WIDGET-3-7).
 
 **Detailed Documentation:** [askable-widget.md](./askable-widget.md)
 

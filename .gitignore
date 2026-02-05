@@ -21,6 +21,43 @@ coverage
 
 # Vercel
 .vercel
+# Coding agent/editor config and skills - ignore for Cursor, Claude, Gemini, Antigravity, etc.
+
+# Cursor configs
+.cursor/
+.cursor-rules/
+.cursor-commands/
+.cursor_settings.json
+cursor-settings.json
+/.cursor/skills/
+~/.cursor/
+~/.cursor/skills/
+~/.cursor/skills-cursor/
+~/.cursor-agent/
+~/.cursor-rules/
+~/.cursor-commands/
+
+# Claude configs
+.claude/
+.claude-config/
+claude-config.json
+
+# Gemini configs
+.gemini/
+gemini-config.json
+
+# Antigravity configs
+.antigravity/
+antigravity.config.json
+
+# General agent/AI/LLM config patterns
+*.agentconfig
+*.skillconfig
+skills/
+agent_configs/
+agent-config.json
+ai-config.json
+llm-config.json
 
 # Build Outputs
 .next/

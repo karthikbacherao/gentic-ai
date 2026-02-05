@@ -1,0 +1,165 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import {
+  Box,
+  Container,
+  Typography,
+  Stack,
+  useTheme,
+  useMediaQuery,
+  Grid,
+} from '@mui/material';
+import Script from 'next/script';
+import DemoSignupForm from './DemoSignupForm';
+
+type CTAContent = {
+  headline: string;
+  subheadline: string;
+  formTitle: string;
+  formSubtext: string;
+  benefits: string[];
+};
+
+const defaultContent: CTAContent = {
+  headline: 'See Askable in Action',
+  subheadline:
+    'Get a personalized demo and see how voice AI can transform your customer experience and lead conversion.',
+  formTitle: 'Request a Demo',
+  formSubtext: "We'll reach out within one business day to schedule your demo.",
+  benefits: ['Free setup consultation', 'Custom use-case walkthrough', 'No commitment required'],
+};
+
+export default function DemoLandingCTASection({ content }: { content?: Partial<CTAContent> }) {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const cta = { ...defaultContent, ...content };
+  const [apiBaseUrl, setApiBaseUrl] = useState('https://askable.gentic.in');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setApiBaseUrl(window.location.origin);
+    }
+  }, []);
+
+  return (
+    <Box
+      id="request-demo"
+      sx={{
+        py: { xs: 8, md: 12 },
+        background: 'linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%)',
+        position: 'relative',
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: `
+            radial-gradient(circle at 70% 30%, rgba(102, 126, 234, 0.2) 0%, transparent 50%),
+            radial-gradient(circle at 30% 70%, rgba(118, 75, 162, 0.2) 0%, transparent 50%)
+          `,
+          pointerEvents: 'none',
+        },
+      }}
+    >
+      {/* Embeddable Voice Widget (askable-embed.js) – planned for v0.2; see src/widget/EMBED-WIDGET-PLAN.md. Until implemented, script may 404; container shows placeholder. */}
+      <Script
+        src={`/askable-embed.js?v=${Date.now()}`}
+        data-site-id="askable-phone-agent"
+        data-api-base-url={apiBaseUrl}
+        data-embed-container="#askable-embed-container"
+        data-language="en"
+        data-auto-open="false"
+        data-auto-start="false"
+        data-theme="dark"
+        data-size="medium"
+        data-label="Try the voice agent"
+        strategy="afterInteractive"
+      />
+      <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 1 }}>
+        <Stack spacing={5} alignItems="center" textAlign="center">
+          <Stack spacing={2}>
+            <Typography
+              variant={isMobile ? 'h4' : 'h3'}
+              sx={{
+                fontWeight: 700,
+                color: 'white',
+                lineHeight: 1.2,
+              }}
+            >
+              {cta.headline}
+            </Typography>
+            <Typography
+              variant="h6"
+              sx={{
+                color: 'rgba(255,255,255,0.8)',
+                fontWeight: 400,
+                maxWidth: 560,
+                mx: 'auto',
+                lineHeight: 1.5,
+              }}
+            >
+              {cta.subheadline}
+            </Typography>
+          </Stack>
+
+          <Grid container spacing={4} justifyContent="center" alignItems="stretch">
+            <Grid size={{ xs: 12, md: 5 }}>
+              {/* Embed widget renders its own mic button and UI here (askable-embed.js, v0.2). Until then, container is empty. */}
+              <Box
+                id="askable-embed-container"
+                sx={{
+                  height: '100%',
+                  p: 4,
+                  borderRadius: 3,
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: 220,
+                }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, md: 5 }}>
+              <Box
+                sx={{
+                  width: '100%',
+                  maxWidth: 440,
+                  mx: 'auto',
+                  p: 4,
+                  borderRadius: 3,
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
+                }}
+              >
+                <Stack spacing={3} alignItems="stretch">
+                  <Typography variant="h5" sx={{ fontWeight: 600, color: 'white' }}>
+                    {cta.formTitle}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)' }}>
+                    {cta.formSubtext}
+                  </Typography>
+                  <DemoSignupForm />
+                </Stack>
+              </Box>
+            </Grid>
+          </Grid>
+
+          <Stack direction="row" flexWrap="wrap" justifyContent="center" gap={2}>
+            {cta.benefits.map((b, i) => (
+              <Typography key={i} variant="body2" sx={{ color: 'rgba(255,255,255,0.65)' }}>
+                ✓ {b}
+              </Typography>
+            ))}
+          </Stack>
+        </Stack>
+      </Container>
+    </Box>
+  );
+}
