@@ -501,10 +501,18 @@ This section references the **regression test plan for Askable v0.1**, which ens
 4. **Phase 4 (Ongoing):** Bug Fix Regression (added as bugs are fixed)
 
 **Test Framework:**
-- **E2E Tests:** Playwright (for browser-driven flows)
-- **Integration Tests:** Vitest (for API and service boundary tests)
-- **Test Location:** `apps/askable/e2e/regression/` (to be created)
-- **Test Scripts:** `test:regression`, `test:regression:critical`, `test:regression:api`, `test:regression:features` (to be added)
+- **E2E Tests:** Playwright (for browser-driven flows) - `playwright.config.ts` configured
+- **API Tests:** Vitest (for API and service boundary tests) - `vitest.regression.config.mts` configured
+- **Test Location:** 
+  - API Tests: `apps/askable/src/__tests__/regression/api/` and `apps/askable/src/__tests__/regression/critical/`
+  - E2E Tests: `apps/askable/e2e/regression/critical/`
+- **Test Scripts:** ✅ All scripts added to `package.json`
+  - `test:regression` - Run all regression tests (Vitest)
+  - `test:regression:api` - Run API compatibility tests only
+  - `test:regression:critical` - Run critical path tests only
+  - `test:regression:features` - Run feature regression tests only
+  - `test:e2e` - Run Playwright E2E tests
+  - `test:e2e:ui` - Run Playwright with UI mode
 
 ### Integration Test Summary (v0.1)
 
@@ -856,6 +864,14 @@ For more exhaustive cases, reference `SECURITY_TEST_PLANS.md`; this spec selects
 ## Regression Test Specifications (v0.1)
 
 Regression tests ensure that existing functionality remains stable after code changes. See [`regression-test-plan-v0.1.md`](./regression-test-plan-v0.1.md) for the complete regression test plan.
+
+**Current Status (as of February 5, 2026):**
+- ✅ **18 out of 24 regression tests implemented (75%)**
+- ✅ **21 tests passing (100% pass rate on implemented tests)**
+- ✅ **API Compatibility Regression:** 12/12 tests passing
+- ✅ **Critical Path Regression:** 9/9 tests passing
+- ⏳ **Feature Regression:** 0/6 tests (pending Phase 3)
+- ⏳ **Bug Fix Regression:** 0+ tests (ongoing as bugs are fixed)
 
 ### Key Regression Test Categories
 

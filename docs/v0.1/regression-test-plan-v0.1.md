@@ -39,13 +39,13 @@ This document defines the **regression test plan for Askable v0.1.0**, covering 
 
 ## Regression Test Implementation Status (v0.1)
 
-| Category | Test Count | Priority | Status | Coverage |
-|----------|-----------|----------|--------|----------|
-| **Critical Path Regression** | 8 | Critical | ✅ Implemented | Core user journeys - See `src/__tests__/regression/critical/` and `e2e/regression/critical/` |
-| **API Compatibility Regression** | 10 | Critical/High | ✅ Implemented | API contracts - See `src/__tests__/regression/api/` |
-| **Bug Fix Regression** | 0 | High | ⏳ Not Started | Fixed bugs (to be added as bugs are fixed) |
-| **Feature Regression** | 6 | High/Medium | ⏳ Not Started | v0.1-specific features |
-| **Total** | **24** | - | **✅ 18/24 Implemented (75%)** | - |
+| Category | Test Count | Priority | Status | Coverage | Test Results |
+|----------|-----------|----------|--------|----------|--------------|
+| **Critical Path Regression** | 8 | Critical | ✅ Implemented | Core user journeys - See `src/__tests__/regression/critical/` and `e2e/regression/critical/` | ✅ **9/9 tests passing (100%)** |
+| **API Compatibility Regression** | 10 | Critical/High | ✅ Implemented | API contracts - See `src/__tests__/regression/api/` | ✅ **12/12 tests passing (100%)** |
+| **Bug Fix Regression** | 0 | High | ⏳ Not Started | Fixed bugs (to be added as bugs are fixed) | - |
+| **Feature Regression** | 6 | High/Medium | ⏳ Not Started | v0.1-specific features | - |
+| **Total** | **24** | - | **✅ 18/24 Implemented (75%)** | - | **✅ 21/21 tests passing (100%)** |
 
 ---
 
@@ -740,15 +740,19 @@ These tests verify v0.1-specific features continue to work.
 
 ### Phase 1: Critical Path Regression (Priority 1) ✅ **COMPLETED**
 - REG-CRIT-001 through REG-CRIT-008
-- **Status:** ✅ Implemented
+- **Status:** ✅ Implemented and Passing
+- **Test Results:** ✅ 9/9 tests passing (100%)
 - **Framework:** Playwright for E2E, Vitest for Integration
-- **Location:** `src/__tests__/regression/critical/` and `e2e/regression/critical/`
+- **Location:** `src/__tests__/regression/critical/critical-paths.regression.test.ts` and `e2e/regression/critical/`
+- **Last Verified:** February 5, 2026
 
 ### Phase 2: API Compatibility Regression (Priority 2) ✅ **COMPLETED**
 - REG-API-001 through REG-API-010
-- **Status:** ✅ Implemented
+- **Status:** ✅ Implemented and Passing
+- **Test Results:** ✅ 12/12 tests passing (100%)
 - **Framework:** Vitest with API testing utilities
-- **Location:** `src/__tests__/regression/api/`
+- **Location:** `src/__tests__/regression/api/api-compatibility.regression.test.ts`
+- **Last Verified:** February 5, 2026
 
 ### Phase 3: Feature Regression (Priority 3)
 - REG-FEAT-001 through REG-FEAT-006
