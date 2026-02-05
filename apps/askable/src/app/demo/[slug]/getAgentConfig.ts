@@ -44,8 +44,13 @@ export interface AgentConfig {
 
 export async function getAgentConfig(slug: string): Promise<AgentConfig> {
   try {
+    // 'next' is a Next.js specific field on fetch in App Router to control caching.
+    // Add a cache tag 'agent-config' for invalidation, in addition to revalidation time.
     const response = await fetch(`https://gentic.in/api/get-agent-config/${slug}`, {
-      next: { revalidate: 3600 }, // Revalidate every hour
+      next: {
+        revalidate: 24 * 3600, // Revalidate every 24 hours
+        tags: [`agent-config-${slug}`], // Add cache tags for invalidation
+      } as any // Type assertion to avoid TypeScript error for unknown 'next' property
     });
 
     if (!response.ok) {
