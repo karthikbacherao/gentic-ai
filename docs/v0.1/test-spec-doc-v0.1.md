@@ -464,6 +464,36 @@ Below are representative, high-value test cases that should be implemented as a 
 
 ---
 
+## Integration Test Plan for v0.1
+
+This section references the **integration test plan for Askable v0.1**, which covers API routes, service boundaries (database, Redis, external services), and multi-component interactions.
+
+**See:** [`integration-test-plan-v0.1.md`](./integration-test-plan-v0.1.md) for the complete integration test specification with detailed test cases, implementation status, and setup instructions.
+
+### Integration Test Summary (v0.1)
+
+| IT Group | Test Count | Priority | Status | Coverage |
+|---------|-----------|----------|--------|----------|
+| **IT-1: Waitlist API** | 4 | Critical/High | ⏳ Not Started | `/api/waitlist` endpoint, DB persistence |
+| **IT-2: WebSocket Session Creation** | 5 | Critical/High | ⏳ Not Started | Session APIs, Redis storage |
+| **IT-3: WebSocket Authentication** | 5 | Critical/High | ⏳ Not Started | JWT validation, tenant isolation |
+| **IT-4: Exotel Telephony Integration** | 4 | Critical/High | ⏳ Not Started | VAPI URL, passthru, session creation |
+| **IT-5: Knowledge Service - Search** | 5 | High/Medium | ⏳ Not Started | Vector/hybrid search, tenant isolation |
+| **IT-6: Knowledge Service - Indexing** | 5 | High/Medium | ⏳ Not Started | Indexing APIs, Trigger.dev integration |
+| **IT-7: Database Operations** | 4 | Critical/High | ⏳ Not Started | Prisma queries, multi-tenant isolation |
+| **IT-8: Dashboard API Integration** | 5 | High/Medium | ⏳ Not Started | Agent APIs, authentication |
+| **IT-9: Customer Demo Creation** | 2 | Medium | ⏳ Not Started | Demo creation API |
+| **IT-10: Conversation Summarization** | 2 | Medium/Low | ⏳ Not Started | Summary API |
+| **Total** | **41** | - | **⏳ Not Started** | - |
+
+**Key Integration Test Areas:**
+- API routes: Waitlist, WebSocket session creation, Knowledge search/indexing, Exotel telephony, Dashboard APIs
+- Service boundaries: Prisma + Supabase (DB), Redis (sessions), Trigger.dev (background jobs)
+- Authentication & Authorization: JWT validation, tenant isolation, session management
+- External integrations: Exotel webhooks, knowledge-source service, Trigger.dev jobs
+
+---
+
 ## Unit Test Plan for v0.1
 
 This section defines the **unit test plan for Askable v0.1**, scoped to the highest‑value areas where we can add automated coverage quickly without heavy integration or E2E setup.
