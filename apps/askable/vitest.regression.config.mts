@@ -1,0 +1,27 @@
+import { defineConfig } from 'vitest/config';
+import path from 'node:path';
+
+/**
+ * Vitest configuration for regression tests
+ * These tests verify API compatibility and critical paths
+ */
+export default defineConfig({
+  test: {
+    name: 'regression',
+    include: ['src/__tests__/regression/**/*.regression.test.ts', 'src/__tests__/regression/**/*.{test,spec}.ts'],
+    environment: 'node',
+    globals: true,
+    testTimeout: 30000, // Longer timeout for regression tests
+    setupFiles: [path.resolve(__dirname, './src/test-utils/setup-integration-tests.ts')],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/__tests__/unit/**', '**/__tests__/integration/**'],
+  },
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src'),
+      '@repo/ui': path.resolve(__dirname, '../../packages/ui/src'),
+      '@repo/lib': path.resolve(__dirname, '../../packages/lib/src'),
+      '@repo/themes': path.resolve(__dirname, '../../packages/themes/src'),
+      '@cms': path.resolve(__dirname, '../../cms'),
+    },
+  },
+});
