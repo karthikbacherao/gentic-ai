@@ -8,7 +8,7 @@ import DemoLandingCTASection from './DemoLandingCTASection';
 import DemoLandingFooter from './DemoLandingFooter';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const askableCms = require('../../../../../cms/askable');
+const askableCms = require('@cms/askable');
 const demoLandingContent = askableCms.demoLanding || {};
 
 /**

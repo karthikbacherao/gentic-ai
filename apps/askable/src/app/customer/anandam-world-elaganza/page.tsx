@@ -14,28 +14,28 @@ export default function AnandamWorldElaganzaPage() {
         sx={{
           margin: 0,
           padding: 0,
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: '#000',
+          overflowX: 'hidden',
         }}
       >
         <Box
           sx={{
             position: 'relative',
             width: '100%',
-            maxWidth: 1600,
-            height: { xs: '80vh', md: '100vh' },
+            minHeight: '100vh',
           }}
         >
           <Image
             src={IMAGE_URL}
             alt="Anandam World Elaganza Homepage"
-            fill
+            width={1920}
+            height={1080}
             priority
-            sizes="(max-width: 768px) 100vw, 100vw"
-            style={{ objectFit: 'contain' }}
+            sizes="100vw"
+            style={{
+              width: '100%',
+              height: 'auto',
+              display: 'block',
+            }}
           />
         </Box>
       </Box>

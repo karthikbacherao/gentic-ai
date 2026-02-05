@@ -14,7 +14,8 @@
       "@repo/lib/*": ["../../packages/lib/*"],
       "@repo/lib/hooks/*": ["../../packages/lib/src/hooks/*"],
       "@repo/lib/utils/*": ["../../packages/lib/src/utils/*"],
-      "@repo/themes/*": ["../../packages/themes/*"]
+      "@repo/themes/*": ["../../packages/themes/*"],
+      "@cms/*": ["../../cms/*"]
     },
     "types": [
       "node"
