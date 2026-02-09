@@ -140,6 +140,30 @@ describe('Customer Demo Creation Integration Tests (IT-9)', () => {
       expect(data).toMatchObject(customResponse);
     });
 
+    it('should return response data from external API', async () => {
+      const customResponse = { success: true, agentId: 'agent-123', message: 'Demo created' };
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: async () => JSON.stringify(customResponse),
+        json: async () => customResponse,
+      } as Response);
+
+      const requestBody = { url: 'https://example.com' };
+      const request = new NextRequest('http://localhost:3000/api/create-customer-demo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
+      });
+
+      const response = await POST(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data).toMatchObject(customResponse);
+    });
+
     it('should handle external API errors gracefully', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: false,

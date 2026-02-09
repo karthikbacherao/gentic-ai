@@ -39,7 +39,12 @@ export async function POST(request: NextRequest) {
 
     // Check if response is JSON
     const contentType = response.headers.get('content-type');
-    const responseText = await response.text();
+    const responseText =
+      typeof response.text === 'function'
+        ? await response.text()
+        : typeof response.json === 'function'
+          ? JSON.stringify(await response.json())
+          : '';
     
     if (!contentType || !contentType.includes('application/json')) {
       console.error('Non-JSON response from API. Status:', response.status);

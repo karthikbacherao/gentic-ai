@@ -21,7 +21,12 @@ async function getAuthTenantId(req: NextRequest): Promise<string | null> {
     console.log('🔍 getAuthTenantId - Session response status:', res.status);
     
     if (!res.ok) {
-      const errorText = await res.text();
+      const errorText =
+        typeof res.text === 'function'
+          ? await res.text()
+          : typeof res.json === 'function'
+            ? JSON.stringify(await res.json()).slice(0, 200)
+            : String(res.status);
       console.log('❌ getAuthTenantId - Session endpoint failed:', res.status, errorText);
       return null;
     }

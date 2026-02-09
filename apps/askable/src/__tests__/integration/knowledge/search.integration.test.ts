@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vites
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/knowledge/v2/route';
 import { getTestPrisma, TEST_TENANT_IDS } from '@/test-utils/setup-integration-tests';
-import { knowledgeServiceV2 } from '@repo/lib/src/services/knowledgeServiceV2';
+import { knowledgeServiceV2 } from '@repo/lib/services/knowledgeServiceV2';
 
 /**
  * Integration tests for Knowledge Service - Search (IT-5)

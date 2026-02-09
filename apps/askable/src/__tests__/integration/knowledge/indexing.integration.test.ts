@@ -379,7 +379,7 @@ describe('Knowledge Service Indexing Integration Tests (IT-6)', () => {
       expect(response.status).toBe(200);
       expect(data).toHaveProperty('success', true);
       expect(data).toHaveProperty('message');
-      expect(data.message).toContain('reindexing job queued');
+      expect(data.message.toLowerCase()).toContain('reindexing job queued');
     });
 
     it('should forward request to knowledge-source reindex endpoint', async () => {
