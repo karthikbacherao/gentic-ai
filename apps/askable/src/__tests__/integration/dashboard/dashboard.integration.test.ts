@@ -111,9 +111,29 @@ describe('Dashboard API Integration Tests (IT-8)', () => {
     });
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     // Reset mocks
     vi.clearAllMocks();
+    
+    // Recreate test agent if cleaned by shared afterEach (cleanupTestData deletes id starting with 'test-')
+    const existingAgent = await testPrisma.askbAgent.findUnique({ where: { id: testAgentId } });
+    if (!existingAgent) {
+      await testPrisma.askbAgent.create({
+        data: {
+          id: testAgentId,
+          tenantId: TEST_TENANT_IDS.DASHBOARD,
+          userId: testUserId,
+          name: 'Test Dashboard Agent',
+          type: 'support',
+          status: 'active',
+          knowledgeSourceIds: [],
+          configuration: {
+            systemPrompt: 'You are a helpful dashboard test agent.',
+            languageCode: 'en',
+          },
+        },
+      });
+    }
   });
 
   describe('IT-DASH-003: Dashboard authentication', () => {

@@ -104,12 +104,15 @@ export function validateOrigin(origin: string, allowedDomains: string[]): boolea
   try {
     const originUrl = new URL(origin);
     const originHost = originUrl.hostname.toLowerCase();
+    const originHostWithPort = originUrl.port
+      ? `${originHost}:${originUrl.port}`
+      : originHost;
 
     return allowedDomains.some((domain) => {
       const domainPattern = domain.toLowerCase().replace(/^https?:\/\//, '');
       
-      // Exact match
-      if (domainPattern === originHost) {
+      // Exact match (hostname only or hostname:port)
+      if (domainPattern === originHost || domainPattern === originHostWithPort) {
         return true;
       }
       

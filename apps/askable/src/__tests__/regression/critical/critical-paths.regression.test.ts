@@ -162,10 +162,31 @@ describe('Critical Path Regression Tests (v0.1)', () => {
 
   describe('REG-CRIT-003: Dashboard Login → Agent List → Agent Detail View', () => {
     it('should retrieve agent list for tenant', async () => {
-      // Verify agent exists
-      const agent = await testPrisma.askbAgent.findUnique({
+      // Ensure agent exists (may have been cleaned by afterEach from parallel file; recreate if missing)
+      let agent = await testPrisma.askbAgent.findUnique({
         where: { id: testSiteId },
       });
+      if (!agent) {
+        await testPrisma.askbAgent.create({
+          data: {
+            id: testSiteId,
+            tenantId: TEST_TENANT_IDS.WEBSOCKET,
+            userId: 'test-user-id',
+            name: 'Test Critical Path Agent',
+            type: 'support',
+            status: 'active',
+            knowledgeSourceIds: [],
+            configuration: {
+              systemPrompt: 'You are a helpful test assistant.',
+              languageCode: 'en',
+              allowedDomains: ['localhost:3000', '127.0.0.1'],
+            },
+          },
+        });
+        agent = await testPrisma.askbAgent.findUnique({
+          where: { id: testSiteId },
+        });
+      }
       expect(agent).not.toBeNull();
 
       // Verify agent can be queried by tenant

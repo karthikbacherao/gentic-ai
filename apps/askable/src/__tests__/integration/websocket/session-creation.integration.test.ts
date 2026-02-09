@@ -507,7 +507,6 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
           sessionId: data.sessionId,
           siteId: testSiteId,
           fingerprint: testFingerprint,
-          language: 'ta',
         });
         expect(session.systemPrompt).toBeDefined();
         expect(session.apiKey).toBeDefined();

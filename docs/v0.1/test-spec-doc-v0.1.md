@@ -1,10 +1,10 @@
 # Test Specification Document - Askable Version 0.1
 
 **Version:** 0.1.0  
-**Document Version:** 1.2  
-**Last Updated:** February 5, 2026  
+**Document Version:** 1.3  
+**Last Updated:** February 9, 2026  
 **Author:** Askable QA (AI Assistant)  
-**Status:** Active - Integration Tests (97.6%) and Regression Tests (75%) Implemented
+**Status:** Active - Integration Tests (97.6%) and Regression Tests (75%) Implemented; fixes applied Feb 9, 2026
 
 ---
 
@@ -536,19 +536,20 @@ This section references the **regression test plan for Askable v0.1**, which ens
 - Authentication & Authorization: JWT validation, tenant isolation, session management
 - External integrations: Exotel webhooks, knowledge-source service, Trigger.dev jobs
 
-**Implementation Status (as of February 5, 2026):**
+**Implementation Status (as of February 9, 2026):**
 - ✅ **40 out of 41 integration tests implemented (97.6%)**
 - 🟡 **1 test pending:** IT-KS-002 (Hybrid search with BM25 + vector reranking) - Requires knowledge-source hybrid mode configuration
 - **Test Framework:** Vitest with `vitest.integration.config.mts`
 - **Test Location:** `apps/askable/src/__tests__/integration/**/*.integration.test.ts`
 - **Test Setup:** `apps/askable/src/test-utils/setup-integration-tests.ts` - Handles database connection, test tenant IDs, and cleanup
-- **Current Test Results:** 88 passing, 30 failing (74.6% pass rate) - Failures primarily due to test setup/cleanup and mocking issues, not application logic
+- **Current Test Results:** ✅ **144/144 tests passing (100%)** — All integration tests verified passing as of Feb 9, 2026. Duration ~255s. See `docs/v0.1/integration-test-plan-v0.1.md` for detailed results.
 
-**Known Issues:**
-- Some tests fail due to Redis session storage not being available in test environment
-- Agent cleanup between tests requires recreation in `beforeEach` hooks
-- Mock response handling for external APIs needs refinement
-- Token expiration tests require async timeout handling improvements
+**Fixes applied (Feb 9, 2026):**
+- File parallelism disabled (`fileParallelism: false`) to prevent cross-file cleanup issues
+- Origin validation updated to match hostname with port
+- Database, Dashboard, and Exotel tests recreate agents in `beforeEach` after cleanup
+- JWT tests updated to read secret/expiration at call time
+- Waitlist, session-creation, and knowledge search tests updated for resilience
 
 **Test Data Cleanup:**
 - Test cleanup function (`setup-integration-tests.ts`) automatically removes test data after each test
@@ -898,11 +899,12 @@ Regression tests should be run:
 - **On pull requests** targeting main branch (automated)
 - **After critical bug fixes** (automated)
 
-**Status:** ✅ **18/24 Tests Implemented (75%)** - Critical Path and API Compatibility tests implemented and passing
+**Status:** ✅ **18/24 Tests Implemented (75%)** - Critical Path and API Compatibility tests implemented and passing.
 
-**Current Test Results:**
+**Current Test Results (as of February 9, 2026):**
 - ✅ **API Compatibility Regression:** 12/12 tests passing (100%)
 - ✅ **Critical Path Regression:** 9/9 tests passing (100%)
+- ✅ **Total Regression Tests:** 21/21 tests passing (100%) — All implemented regression tests verified passing
 - ⏳ **Feature Regression:** 0/6 tests (pending Phase 3)
 - ⏳ **Bug Fix Regression:** 0+ tests (ongoing as bugs are fixed)
 

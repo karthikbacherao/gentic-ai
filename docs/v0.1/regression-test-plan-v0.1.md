@@ -1,10 +1,22 @@
 # Regression Test Plan for Askable v0.1
 
 **Version:** 0.1.0  
-**Document Version:** 1.2  
-**Last Updated:** February 5, 2026  
+**Document Version:** 1.3  
+**Last Updated:** February 9, 2026  
 **Author:** Askable QA (AI Assistant)  
-**Status:** Active - 18/24 Tests Implemented (75%), 21 Tests Passing
+**Status:** Active - 18/24 Tests Implemented (75%), 21/21 Tests Passing (100%)
+
+---
+
+## Latest test run results (v0.1)
+
+| Run date       | Command              | Result   | Notes |
+|----------------|----------------------|----------|--------|
+| February 9, 2026 | `npm run test:regression` | **21/21 passed** | Vitest regression only (no Playwright E2E). |
+
+**Intermittent fixes applied (Feb 9, 2026):**
+- **File parallelism:** Regression config now uses `fileParallelism: false` so test files run sequentially. This prevents cross-file `afterEach` cleanup from deleting another file’s test data (e.g. agent for REG-CRIT-003, waitlist for REG-CRIT-006) before assertions run.
+- **REG-CRIT-003:** "Dashboard Login → Agent List" test now ensures the test agent exists at the start of the test (create if missing), so it is resilient if cleanup had run earlier.
 
 ---
 

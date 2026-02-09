@@ -7,9 +7,16 @@
 
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || process.env.WEBSOCKET_JWT_SECRET || 'change-me-in-production';
 const JWT_ALGORITHM: jwt.Algorithm = 'HS256';
-const JWT_EXPIRATION = '1h'; // 1 hour, matches session TTL
+const DEFAULT_JWT_EXPIRATION = '1h'; // 1 hour, matches session TTL
+
+function getJwtSecret(): string {
+  return process.env.JWT_SECRET || process.env.WEBSOCKET_JWT_SECRET || 'change-me-in-production';
+}
+
+function getJwtExpiration(): string {
+  return process.env.JWT_EXPIRATION || DEFAULT_JWT_EXPIRATION;
+}
 
 export interface WebSocketTokenPayload {
   sessionId: string;
@@ -41,9 +48,11 @@ export function generateWebSocketToken(
     fingerprint: hashedFingerprint,
   };
 
-  const token = jwt.sign(payload, JWT_SECRET, {
+  const expiration = getJwtExpiration();
+  const secret = getJwtSecret();
+  const token = jwt.sign(payload, secret, {
     algorithm: JWT_ALGORITHM,
-    expiresIn: JWT_EXPIRATION,
+    expiresIn: expiration as jwt.SignOptions['expiresIn'],
   });
 
   return token;
@@ -57,7 +66,7 @@ export function generateWebSocketToken(
  */
 export function verifyWebSocketToken(token: string): WebSocketTokenPayload | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET, {
+    const decoded = jwt.verify(token, getJwtSecret(), {
       algorithms: [JWT_ALGORITHM],
     }) as WebSocketTokenPayload;
 

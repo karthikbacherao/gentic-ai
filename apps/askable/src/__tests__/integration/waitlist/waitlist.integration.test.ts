@@ -61,12 +61,26 @@ describe('Waitlist API Integration Tests (IT-1)', () => {
     });
 
     it('should persist waitlist entry in database with correct tenantId', async () => {
+      // Create entry in this test so we don't rely on previous test (cleanup may run between tests)
+      const persistEmail = `test-persist-${Date.now()}@example.com`;
+      await POST(
+        new NextRequest('http://localhost:3000/api/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: persistEmail,
+            firstName: 'Test',
+            source: 'homepage',
+            companyWebsite: 'https://example.com',
+          }),
+        })
+      );
       const dbEntry = await testPrisma.waitlist.findUnique({
-        where: { email: testEmail.toLowerCase() },
+        where: { email: persistEmail.toLowerCase() },
       });
 
       expect(dbEntry).not.toBeNull();
-      expect(dbEntry?.email).toBe(testEmail.toLowerCase());
+      expect(dbEntry?.email).toBe(persistEmail.toLowerCase());
       expect(dbEntry?.tenantId).toBe('askable');
       expect(dbEntry?.status).toBe('pending');
       expect(dbEntry?.metadata).toMatchObject({

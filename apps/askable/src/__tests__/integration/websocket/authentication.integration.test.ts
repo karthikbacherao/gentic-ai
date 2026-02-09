@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import jwt from 'jsonwebtoken';
 import { generateWebSocketToken, verifyWebSocketToken } from '@/lib/jwt';
 import { getSession, storeSession } from '@/lib/websocket/session-storage';
 import { getTestPrisma, TEST_TENANT_IDS } from '@/test-utils/setup-integration-tests';
@@ -152,18 +153,15 @@ describe('WebSocket Authentication Integration Tests (IT-3)', () => {
     });
 
     it('should reject token signed with wrong secret', () => {
-      // Generate token with one secret
-      const token = generateWebSocketToken(testSessionId, testSiteId, testFingerprint);
-      
-      // Change secret and try to verify
-      const originalSecret = process.env.JWT_SECRET;
-      process.env.JWT_SECRET = 'different-secret';
-      
+      // Create a token signed with a different secret (so verify with app secret fails)
+      const hashedFp = Buffer.from(testFingerprint).toString('base64').substring(0, 32);
+      const token = jwt.sign(
+        { sessionId: testSessionId, siteId: testSiteId, fingerprint: hashedFp },
+        'wrong-secret-not-app-secret',
+        { algorithm: 'HS256', expiresIn: '1h' }
+      );
       const decoded = verifyWebSocketToken(token);
       expect(decoded).toBeNull();
-      
-      // Restore original secret
-      process.env.JWT_SECRET = originalSecret;
     });
 
     it('should reject empty token', () => {
@@ -174,24 +172,15 @@ describe('WebSocket Authentication Integration Tests (IT-3)', () => {
 
   describe('IT-WS-AUTH-003: Expired JWT token rejection', () => {
     it('should reject token with past expiration', async () => {
-      // Create a token with very short expiration (1 second)
-      const originalExpiration = process.env.JWT_EXPIRATION;
-      process.env.JWT_EXPIRATION = '1s';
-      
-      const token = generateWebSocketToken(testSessionId, testSiteId, testFingerprint);
-      
-      // Wait for token to expire
-      await new Promise<void>((resolve) => {
-        setTimeout(() => {
-          resolve();
-        }, 2000); // Wait 2 seconds to ensure expiration
-      });
-      
+      // Create a token that is already expired (exp in the past)
+      const hashedFp = Buffer.from(testFingerprint).toString('base64').substring(0, 32);
+      const token = jwt.sign(
+        { sessionId: testSessionId, siteId: testSiteId, fingerprint: hashedFp },
+        process.env.JWT_SECRET || 'test-jwt-secret',
+        { algorithm: 'HS256', expiresIn: '-1s' } // already expired
+      );
       const decoded = verifyWebSocketToken(token);
       expect(decoded).toBeNull();
-      
-      // Restore original expiration
-      process.env.JWT_EXPIRATION = originalExpiration;
     });
 
     // Note: Testing actual 1-hour expiration would require waiting,

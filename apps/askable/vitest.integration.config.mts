@@ -11,6 +11,8 @@ export default defineConfig({
     setupFiles: [path.resolve(__dirname, './src/test-utils/setup-integration-tests.ts')],
     // Exclude unit tests from integration test runs
     exclude: ['**/node_modules/**', '**/dist/**', '**/__tests__/unit/**'],
+    // Run test files sequentially so afterEach cleanup in one file doesn't delete another file's data
+    fileParallelism: false,
   },
   resolve: {
     alias: {

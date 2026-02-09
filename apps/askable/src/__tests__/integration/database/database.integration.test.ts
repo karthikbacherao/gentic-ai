@@ -59,6 +59,48 @@ describe('Database Operations Integration Tests (IT-7)', () => {
     });
   });
 
+  beforeEach(async () => {
+    // Recreate test agents if cleaned by shared afterEach (cleanupTestData deletes id starting with 'test-')
+    const existingA = await testPrisma.askbAgent.findUnique({ where: { id: testAgentIdA } });
+    const existingB = await testPrisma.askbAgent.findUnique({ where: { id: testAgentIdB } });
+    if (!existingA) {
+      await testPrisma.askbAgent.create({
+        data: {
+          id: testAgentIdA,
+          tenantId: testTenantA,
+          userId: testUserId,
+          name: 'Test Agent Tenant A',
+          type: 'support',
+          status: 'active',
+          knowledgeSourceIds: [],
+          configuration: {
+            systemPrompt: 'You are a helpful assistant for tenant A.',
+            languageCode: 'en',
+            allowedDomains: ['localhost:3000'],
+          },
+        },
+      });
+    }
+    if (!existingB) {
+      await testPrisma.askbAgent.create({
+        data: {
+          id: testAgentIdB,
+          tenantId: testTenantB,
+          userId: testUserId,
+          name: 'Test Agent Tenant B',
+          type: 'support',
+          status: 'active',
+          knowledgeSourceIds: [],
+          configuration: {
+            systemPrompt: 'You are a helpful assistant for tenant B.',
+            languageCode: 'hi',
+            allowedDomains: ['tenant-b.com'],
+          },
+        },
+      });
+    }
+  });
+
   afterAll(async () => {
     // Clean up test data
     await testPrisma.askbAgent.deleteMany({

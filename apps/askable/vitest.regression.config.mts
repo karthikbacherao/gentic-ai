@@ -14,6 +14,8 @@ export default defineConfig({
     testTimeout: 30000, // Longer timeout for regression tests
     setupFiles: [path.resolve(__dirname, './src/test-utils/setup-integration-tests.ts')],
     exclude: ['**/node_modules/**', '**/dist/**', '**/__tests__/unit/**', '**/__tests__/integration/**'],
+    // Run test files sequentially to avoid cross-file cleanup deleting data (e.g. agent, waitlist) before assertions
+    fileParallelism: false,
   },
   resolve: {
     alias: {
