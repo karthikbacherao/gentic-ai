@@ -2,7 +2,7 @@
 
 | Version | Status | Last Updated |
 |---------|--------|--------------|
-| 0.1.0 | ✅ Production | January 2025 |
+| 0.1.0 | ✅ Production | January 2026 |
 
 ---
 
@@ -531,5 +531,5 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ---
 
-**Last Updated:** January 2025  
+**Last Updated:** January 2026  
 **Maintained By:** Askable Development Team

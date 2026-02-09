@@ -35,7 +35,7 @@
     "@repo/lib": "*",
     "@repo/themes": "*",
     "@repo/ui": "*",
-    "next": "15.4.2",
+    "next": "15.5.10",
     "react": "latest"
   }
 }

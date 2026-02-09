@@ -55,7 +55,8 @@
     "react-dom": "^19.0.0"
   },
   "overrides": {
-    "next": "15.1.0",
+    "lodash": ">=4.17.21",
+    "next": "15.5.10",
     "@mui/material": "^7.2.0",
     "@mui/icons-material": "^7.2.0",
     "@mui/material-nextjs": "^7.2.0",

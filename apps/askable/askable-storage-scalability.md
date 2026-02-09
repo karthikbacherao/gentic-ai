@@ -2,7 +2,7 @@
 
 | Version | Status | Last Updated |
 |---------|--------|--------------|
-| 0.1.0 | ⚠️ Partial | January 2025 |
+| 0.1.0 | ⚠️ Partial | January 2026 |
 
 ---
 
@@ -219,11 +219,11 @@ CREATE TABLE conversations (
 ) PARTITION BY RANGE (createdAt);
 
 -- Create monthly partitions
-CREATE TABLE conversations_2025_01 PARTITION OF conversations
-    FOR VALUES FROM ('2025-01-01') TO ('2025-02-01');
+CREATE TABLE conversations_2026_01 PARTITION OF conversations
+    FOR VALUES FROM ('2026-01-01') TO ('2026-02-01');
 
-CREATE TABLE conversations_2025_02 PARTITION OF conversations
-    FOR VALUES FROM ('2025-02-01') TO ('2025-03-01');
+CREATE TABLE conversations_2026_02 PARTITION OF conversations
+    FOR VALUES FROM ('2026-02-01') TO ('2026-03-01');
 ```
 
 ---
@@ -734,5 +734,5 @@ const archivalPolicies = {
 
 ---
 
-**Last Updated:** January 2025  
+**Last Updated:** January 2026  
 **Maintained By:** Askable Development Team

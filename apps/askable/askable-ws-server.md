@@ -2,7 +2,7 @@
 
 | Version | Status | Last Updated |
 |---------|--------|--------------|
-| 0.1.0 | ✅ Production | January 2025 |
+| 0.1.0 | ✅ Production | January 2026 |
 
 ---
 
@@ -669,5 +669,5 @@ The Askable WS Server supports multilingual phone call agents through the `langu
 
 ---
 
-**Last Updated:** January 2025  
+**Last Updated:** January 2026  
 **Maintained By:** Askable Development Team

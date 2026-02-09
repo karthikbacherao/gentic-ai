@@ -2,7 +2,7 @@
 
 | Version | Status | Last Updated |
 |---------|--------|--------------|
-| 0.1.0 | ⚠️ Partial | January 2025 |
+| 0.1.0 | ⚠️ Partial | January 2026 |
 
 ---
 
@@ -884,5 +884,5 @@ jobs:
 
 ---
 
-**Last Updated:** January 2025  
+**Last Updated:** January 2026  
 **Maintained By:** Askable Development Team

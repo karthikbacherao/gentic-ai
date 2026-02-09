@@ -2,7 +2,7 @@
 
 | Version | Status | Last Updated |
 |---------|--------|--------------|
-| 0.1.0 | ⚠️ Partial | January 2025 |
+| 0.1.0 | ⚠️ Partial | January 2026 |
 
 ---
 
@@ -625,5 +625,5 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ---
 
-**Last Updated:** January 2025  
+**Last Updated:** January 2026  
 **Maintained By:** Askable Development Team

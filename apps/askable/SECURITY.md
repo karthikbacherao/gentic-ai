@@ -3528,7 +3528,7 @@ CREATE INDEX "idx_vulnerability_severity" ON "VulnerabilityReport"("severity");
 | Field | Required | Status | Value |
 |------|----------|--------|-------|
 | **Contact** | Required | ✅ Implemented | security@gentic.in, web form URL |
-| **Expires** | Required | ✅ Implemented | 2025-12-31 |
+| **Expires** | Required | ✅ Implemented | 2026-12-31 |
 | **Encryption** | Optional | ⚠️ Planned | PGP key location |
 | **Acknowledgments** | Optional | ⚠️ Planned | Acknowledgments page |
 | **Policy** | Optional | ⚠️ Planned | Security policy page |
