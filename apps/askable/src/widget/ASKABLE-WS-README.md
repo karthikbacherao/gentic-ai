@@ -85,6 +85,8 @@ ASKABLE_WIDGET_BYPASS_QUOTA=true  # For development
   data-site-id="your-agent-id"
   data-widget-type="ws"
   data-api-base-url="https://your-domain.com"
+  data-auto-open="true"
+  data-auto-open-delay="5000"
 ></script>
 ```
 
@@ -95,9 +97,16 @@ const widget = window.initAskableWSWidget({
   siteId: 'your-agent-id',
   apiBaseUrl: 'https://your-domain.com',
   position: 'bottom-right',
-  language: 'en'
+  language: 'en',
+  autoOpen: true,          // optional: auto-open after page load
+  autoOpenDelayMs: 5000,   // optional: delay (ms) before auto-open
 });
 ```
+
+> **Note:** The current auto-open implementation is a simple, time-based trigger that
+> programmatically starts the voice session (equivalent to a mic click) after the
+> configured delay. Future versions may add **intent-based auto-open triggers**
+> (e.g. scroll depth, exit intent, or user inactivity) as a follow-up enhancement.
 
 ## Technical Details
 

@@ -16,7 +16,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 | Component | Status | Version | Key Features |
 |-----------|--------|---------|--------------|
-| **askable-ws.js** | ✅ Production | 0.1.0 | WebSocket proxy, backend processing, ~196KB, maximum security, JWT auth, 30s timeout |
+| **askable-ws.js** | ✅ Production | 0.1.0 | WebSocket proxy, backend processing, ~196KB, maximum security, JWT auth, 30s timeout, optional time-based auto-open |
 | **askable.js** | ✅ Production | 0.1.0 | React-based, hooks pattern, ~449KB, native audio model, matches DemoAgent |
 | **askable-native.js** | ✅ Production | 0.1.0 | Vanilla JS, native audio, ~246KB, no React dependency |
 | **askable-live.js** | ✅ Production | 0.1.0 | Vanilla JS, Live API, ~242KB, maximum browser compatibility |
@@ -55,6 +55,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 | **AS-WIDGET-3-5** | **Multi-instance Support** | Low | ❌ Not Started | Support for multiple widget instances on the same page | Instance management, conflict resolution, resource sharing, independent configurations | **Low**: Less common use case for enterprise deployments |
 | **AS-WIDGET-3-6** | **Widget Variants** | Low | ❌ Not Started | Additional widget variants for specific use cases (minimal, compact, full-featured) | Variant configurations, size presets, feature toggles, variant-specific builds | **Low**: askable-ws already optimized, variants less needed |
 | **AS-WIDGET-3-7** | **Recommended Product URLs & Secure Redirection** | High | ❌ Not Started | Surface URLs of recommended products in conversation and allow secure redirect (e.g. to product pages) from the widget | Allowlist-based URL validation, server-side redirect proxy, open-redirect prevention, optional new-tab with rel attributes | **High Value**: Conversational commerce, product discovery; security-critical to prevent open redirects |
+| **AS-WIDGET-3-8** | **Intent-Based Auto-Open Triggers** | Medium | ❌ Not Started | Automatically open or expand the widget when user behavior indicates strong intent (e.g. scroll depth, time-on-page, exit intent, repeat visits); requested as an external feature for v0.3.0. | Configurable rules engine for auto-open triggers (scroll %, idle time, URL patterns, referrers, exit intent), per-tenant rate limiting and cooldowns, analytics events for trigger activations, and safeguards to respect user dismissals and consent. | **Medium**: Primarily front-end trigger logic; minimal changes to askable-ws connection behavior, but must not spam connections. |
 
 ---
 
@@ -128,7 +129,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 **Key deliverables** (see plan for details):
 - New bundle `askable-embed.js`; config via script-tag data attributes
 - Inline container (host-provided or auto-created); no floating UI
-- Mic button with clear states; optional auto-open / auto-start; programmatic API and events
+- Mic button with clear states; optional auto-open / auto-start; programmatic API and events. The existing `askable-ws.js` widget already supports a simple **time-based auto-open** (configurable delay); **intent-based auto-open triggers** (e.g. scroll depth, exit intent, or user inactivity) are planned for v0.3 under AS-WIDGET-3-8.
 - Reuse of existing WebSocket proxy and audio pipeline
 
 ---
@@ -705,5 +706,5 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ---
 
-**Last Updated:** January 2026  
+**Last Updated:** February 2026  
 **Maintained By:** Askable Development Team

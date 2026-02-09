@@ -14,7 +14,8 @@
  * - Fingerprinting and domain validation
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as React from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { createLogger } from '@/lib/utils/logger';
 
@@ -25,6 +26,18 @@ interface AskableWidgetConfig {
   apiBaseUrl?: string;
   position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
   language?: string;
+  /**
+   * Auto-open behavior:
+   * - autoOpen: when true, the widget will automatically trigger the
+   *   same behavior as a mic button click after an optional delay.
+   * - autoOpenDelayMs: delay in milliseconds before auto-open runs.
+   *
+   * NOTE: This is a simple time-based trigger. Intent-based triggers
+   * (e.g. scroll depth, exit intent, user inactivity) are planned as
+   * a follow-up enhancement.
+   */
+  autoOpen?: boolean;
+  autoOpenDelayMs?: number;
 }
 
 type DisplayState =
@@ -244,14 +257,14 @@ export function AskableWSWidgetComponent(props: {
 
   // Stop all playback
   const stopAllPlayback = useCallback(() => {
-    if (sourcesRef.current.size > 0) {
-      for (const src of sourcesRef.current.values()) {
-        try {
-          src.stop();
-        } catch {}
-        sourcesRef.current.delete(src);
+    sourcesRef.current.forEach((src) => {
+      try {
+        src.stop();
+      } catch {
+        // ignore
       }
-    }
+      sourcesRef.current.delete(src);
+    });
     nextStartTimeRef.current = 0;
     setIsSpeaking(false);
   }, []);
@@ -689,6 +702,8 @@ class AskableWSWidget {
   private initialScrollTimer: number | null = null;
   private isRecording: boolean = false;
   private isSpeaking: boolean = false;
+  private autoOpenTimeout: number | null = null;
+  private shouldAutoOpen: boolean = false;
 
   constructor(config: AskableWidgetConfig) {
     this.config = {
@@ -696,6 +711,8 @@ class AskableWSWidget {
       apiBaseUrl: config.apiBaseUrl || (typeof window !== 'undefined' ? window.location.origin : ''),
       position: config.position || 'bottom-right',
       language: config.language || 'en',
+      autoOpen: config.autoOpen,
+      autoOpenDelayMs: config.autoOpenDelayMs,
     };
     this.init();
   }
@@ -757,6 +774,9 @@ class AskableWSWidget {
     
     // Initialize scroll detection
     this.initScrollDetection();
+
+    // Initialize auto-open behavior (time-based)
+    this.initAutoOpen();
   }
 
   private async generateFingerprint(): Promise<string> {
@@ -908,6 +928,67 @@ class AskableWSWidget {
     };
   }
 
+  /**
+   * Initialize simple time-based auto-open.
+   *
+   * When enabled, this will:
+   * - ensure the widget is visible, and
+   * - programmatically trigger the same behavior as a mic click
+   *   (connection + recording) after an optional delay.
+   *
+   * Future enhancement: replace or extend this with intent-based
+   * triggers (scroll depth, exit intent, idle time, etc.).
+   */
+  private initAutoOpen() {
+    if (!this.config.autoOpen || typeof window === 'undefined') {
+      return;
+    }
+
+    // Guard against multiple initializations
+    if (this.autoOpenTimeout !== null || this.shouldAutoOpen) {
+      return;
+    }
+
+    const delay =
+      typeof this.config.autoOpenDelayMs === 'number' && this.config.autoOpenDelayMs > 0
+        ? this.config.autoOpenDelayMs
+        : 0;
+
+    this.shouldAutoOpen = true;
+    this.autoOpenTimeout = window.setTimeout(() => {
+      this.autoOpenTimeout = null;
+      this.triggerAutoOpenIfReady();
+    }, delay);
+  }
+
+  /**
+   * Attempt to run auto-open if we have everything we need.
+   * If the React mic API is not yet ready, this will retry once
+   * shortly after.
+   */
+  private triggerAutoOpenIfReady() {
+    if (!this.shouldAutoOpen) return;
+
+    // If the widget has been destroyed or user is already interacting, abort.
+    if (!this.hostElement || this.isRecording || this.isSpeaking) {
+      this.shouldAutoOpen = false;
+      return;
+    }
+
+    if (this.micApi && typeof this.micApi.handleMicClick === 'function') {
+      // Ensure widget is visible before starting the session
+      this.showWidget();
+      this.micApi.handleMicClick();
+      this.shouldAutoOpen = false;
+      return;
+    }
+
+    // Mic API not yet ready; retry once after a short delay.
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => this.triggerAutoOpenIfReady(), 100);
+    }
+  }
+
   private handleScroll() {
     if (!this.hostElement) return;
 
@@ -1011,6 +1092,8 @@ class AskableWSWidget {
         onStateChange: (state: WidgetState) => this.updateUIFromReact(state),
         onMicApiReady: (api: { handleMicClick: () => void }) => {
           this.micApi = api;
+          // If auto-open is configured and pending, attempt it now.
+          this.triggerAutoOpenIfReady();
         },
       }),
     );
@@ -1131,6 +1214,20 @@ class AskableWSWidget {
   }
 
   public destroy() {
+    // Clear scroll listeners and timers
+    if ((this as any).__scrollCleanup) {
+      try {
+        (this as any).__scrollCleanup();
+      } catch {
+        // ignore
+      }
+    }
+    if (this.autoOpenTimeout !== null) {
+      clearTimeout(this.autoOpenTimeout);
+      this.autoOpenTimeout = null;
+    }
+    this.shouldAutoOpen = false;
+
     if (this.reactRoot) {
       this.reactRoot.unmount();
       this.reactRoot = null;
@@ -1155,6 +1252,15 @@ if (typeof window !== 'undefined') {
     const apiBaseUrl = script.getAttribute('data-api-base-url');
     const position = script.getAttribute('data-position') as any;
     const language = script.getAttribute('data-language');
+    const autoOpenAttr = script.getAttribute('data-auto-open');
+    const autoOpenDelayAttr = script.getAttribute('data-auto-open-delay');
+
+    const autoOpen =
+      autoOpenAttr === 'true' ||
+      autoOpenAttr === '1' ||
+      autoOpenAttr === '' /* presence without value means enabled */;
+
+    const autoOpenDelayMs = autoOpenDelayAttr ? parseInt(autoOpenDelayAttr, 10) : undefined;
 
     if (siteId) {
       (window as any).askableWSWidget = new AskableWSWidget({
@@ -1162,6 +1268,8 @@ if (typeof window !== 'undefined') {
         apiBaseUrl: apiBaseUrl || undefined,
         position: position || undefined,
         language: language || undefined,
+        autoOpen: autoOpen || undefined,
+        autoOpenDelayMs: Number.isFinite(autoOpenDelayMs as number) ? autoOpenDelayMs : undefined,
       });
     }
   }
