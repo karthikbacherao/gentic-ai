@@ -313,6 +313,9 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
       expect(data.wsUrl).toContain('/api/voice/ws');
       expect(data.wsUrl).toContain('sessionId=');
       expect(data.wsUrl).toContain('token=');
+      expect(data).toHaveProperty('widgetConfig');
+      expect(data.widgetConfig).toHaveProperty('statusTexts');
+      expect(data.widgetConfig.statusTexts?.clickToSpeak).toBe('Click to speak');
     });
 
     it('should store session in Redis with correct key format', async () => {

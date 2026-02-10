@@ -201,12 +201,31 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Widget UI config from agent (color, status texts); used by askable-ws widget
+    const defaultStatusTexts = {
+      clickToSpeak: 'Click to speak',
+      connecting: 'Connecting...',
+      listening: 'Listening',
+      speaking: 'Speaking',
+      connectionTimeout: 'Connection timeout. Please try again.',
+      submittingEmail: 'Submitting email address...',
+      done: 'Done',
+    };
+    const widgetConfig = {
+      color: agentConfig.widgetUi?.color ?? undefined,
+      statusTexts: {
+        ...defaultStatusTexts,
+        ...(agentConfig.widgetUi?.statusTexts || {}),
+      },
+    };
+
     const response = NextResponse.json({
       wsUrl,
       sessionId,
       token, // Include token in response for client to use
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: language || 'en',
+      widgetConfig,
     });
     return addCorsHeaders(response, origin);
 

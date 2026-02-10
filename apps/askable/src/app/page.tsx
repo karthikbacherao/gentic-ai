@@ -29,10 +29,10 @@ export default function HomePage() {
       <BusinessImpact />
       <WaitlistSignup />
       <SimpleFooter />
-      {/*<Script
+      {/*}
+      <Script
         src={`/askable-ws.js?v=${Date.now()}`}
         data-site-id="askable-phone-agent"
-        integrity="sha384-FPDnBy+elGc7RgUUToO7tpaCRrpjmiAq7SUOwfuaYFUz6vfCnrqYtEx2oB8syFrr"
         crossOrigin="anonymous"
         data-widget-type="ws"
         data-api-base-url={typeof window !== 'undefined' ? window.location.origin : 'https://askable.gentic.in'}

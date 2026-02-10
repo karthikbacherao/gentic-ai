@@ -49,6 +49,32 @@ type DisplayState =
   | 'Submitting email address...'
   | 'Done';
 
+/** Status text keys for widget status area (from agentConfig.widgetUi.statusTexts). */
+const DEFAULT_STATUS_TEXTS: Record<string, string> = {
+  clickToSpeak: 'Click to speak',
+  connecting: 'Connecting...',
+  listening: 'Listening',
+  speaking: 'Speaking',
+  connectionTimeout: 'Connection timeout. Please try again.',
+  submittingEmail: 'Submitting email address...',
+  done: 'Done',
+};
+
+const DISPLAY_STATE_TO_KEY: Record<DisplayState, string> = {
+  'Click to start': 'clickToSpeak',
+  'Connecting...': 'connecting',
+  'Listening': 'listening',
+  'Speaking': 'speaking',
+  'Connection timeout. Please try again.': 'connectionTimeout',
+  'Submitting email address...': 'submittingEmail',
+  'Done': 'done',
+};
+
+export interface WidgetConfigFromApi {
+  color?: string;
+  statusTexts?: Record<string, string>;
+}
+
 interface WidgetState {
   isRecording: boolean;
   isSpeaking: boolean;
@@ -704,6 +730,8 @@ class AskableWSWidget {
   private isSpeaking: boolean = false;
   private autoOpenTimeout: number | null = null;
   private shouldAutoOpen: boolean = false;
+  /** Widget UI from agent (color, status texts); set from /api/voice/proxy response. */
+  private widgetConfig: WidgetConfigFromApi = { statusTexts: { ...DEFAULT_STATUS_TEXTS } };
 
   constructor(config: AskableWidgetConfig) {
     this.config = {
@@ -740,10 +768,20 @@ class AskableWSWidget {
       const data = await response.json();
       this.wsUrl = data.wsUrl;
       this.sessionId = data.sessionId;
+      if (data.widgetConfig && typeof data.widgetConfig === 'object') {
+        this.widgetConfig = {
+          color: data.widgetConfig.color,
+          statusTexts: {
+            ...DEFAULT_STATUS_TEXTS,
+            ...(data.widgetConfig.statusTexts || {}),
+          },
+        };
+      }
 
       logger.debug('Connection info received', {
         hasWsUrl: !!this.wsUrl,
         hasSessionId: !!this.sessionId,
+        hasWidgetConfig: !!data.widgetConfig,
       });
     } catch (error: any) {
       logger.error('Failed to fetch connection info', error);
@@ -771,12 +809,19 @@ class AskableWSWidget {
     this.mountReactComponent();
 
     document.body.appendChild(this.hostElement);
-    
+
     // Initialize scroll detection
     this.initScrollDetection();
 
     // Initialize auto-open behavior (time-based)
     this.initAutoOpen();
+  }
+
+  /** Resolve status area text from display state using agentConfig statusTexts. */
+  private getStatusText(displayState: DisplayState): string {
+    const key = DISPLAY_STATE_TO_KEY[displayState];
+    const texts = this.widgetConfig?.statusTexts ?? DEFAULT_STATUS_TEXTS;
+    return (key && texts[key]) || texts.clickToSpeak || 'Click to speak';
   }
 
   private async generateFingerprint(): Promise<string> {
@@ -813,32 +858,34 @@ class AskableWSWidget {
 
   private injectStyles() {
     if (!this.shadowRoot) return;
+
+    const primaryColor = this.widgetConfig?.color || '#4facfe';
+    const primaryGradientEnd = this.widgetConfig?.color ? this.lightenHex(primaryColor, 0.2) : '#00f2fe';
+    const primaryRgb = this.hexToRgb(primaryColor);
+
     const style = document.createElement('style');
     style.textContent = `
       :host {
-        all: initial; /* Reset any inherited styles */
+        all: initial;
         display: block;
       }
-      
       * {
         box-sizing: border-box;
         margin: 0;
         padding: 0;
       }
-
       .askable-widget-container {
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 12px;
       }
-
       .askable-mic-button {
         width: 64px;
         height: 64px;
         border-radius: 50%;
         border: none;
-        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        background: linear-gradient(135deg, ${primaryColor} 0%, ${primaryGradientEnd} 100%);
         color: white;
         cursor: pointer;
         display: flex;
@@ -848,42 +895,80 @@ class AskableWSWidget {
         transition: all 0.3s ease;
         font-size: 24px;
       }
-
       .askable-mic-button:hover {
         transform: scale(1.05);
         box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
       }
-
       .askable-mic-button.recording {
         background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important;
         animation: pulse 1.5s ease-in-out infinite !important;
       }
-
       @keyframes pulse {
         0%, 100% { transform: scale(1); }
         50% { transform: scale(1.1); }
       }
-
+      /* Liquid glass: translucent, frosted, works on light and dark backgrounds */
       .askable-status {
         font-size: 12px;
-        color: #666;
+        color: #333;
         text-align: center;
-        padding: 4px 8px;
-        border-radius: 4px;
-        background: rgba(0, 0, 0, 0.05);
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.2);
       }
-
       .askable-status.recording {
-        color: #f5576c;
-        background: rgba(245, 87, 108, 0.1);
+        color: #c62828;
+        background: rgba(255, 255, 255, 0.16);
+        border-color: rgba(245, 87, 108, 0.35);
+        box-shadow: 0 2px 12px rgba(245, 87, 108, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.2);
       }
-
       .askable-status.speaking {
-        color: #4facfe;
-        background: rgba(79, 172, 254, 0.1);
+        color: ${primaryColor};
+        background: rgba(255, 255, 255, 0.16);
+        border-color: rgba(${primaryRgb}, 0.4);
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.2);
       }
     `;
     this.shadowRoot.appendChild(style);
+  }
+
+  private lightenHex(hex: string, factor: number): string {
+    const clean = hex.replace('#', '');
+    if (clean.length !== 6 && clean.length !== 3) return '#00f2fe';
+    const r = clean.length === 3
+      ? parseInt(clean[0] + clean[0], 16)
+      : parseInt(clean.slice(0, 2), 16);
+    const g = clean.length === 3
+      ? parseInt(clean[1] + clean[1], 16)
+      : parseInt(clean.slice(2, 4), 16);
+    const b = clean.length === 3
+      ? parseInt(clean[2] + clean[2], 16)
+      : parseInt(clean.slice(4, 6), 16);
+    const lr = Math.min(255, Math.round(r + (255 - r) * factor));
+    const lg = Math.min(255, Math.round(g + (255 - g) * factor));
+    const lb = Math.min(255, Math.round(b + (255 - b) * factor));
+    return `#${[lr, lg, lb].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+  }
+
+  private hexToRgb(hex: string): string {
+    const clean = hex.replace('#', '');
+    if (clean.length === 3) {
+      const r = parseInt(clean[0] + clean[0], 16);
+      const g = parseInt(clean[1] + clean[1], 16);
+      const b = parseInt(clean[2] + clean[2], 16);
+      return `${r}, ${g}, ${b}`;
+    }
+    if (clean.length === 6) {
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return `${r}, ${g}, ${b}`;
+    }
+    return '79, 172, 254';
   }
 
   private initScrollDetection() {
@@ -1064,7 +1149,7 @@ class AskableWSWidget {
 
     const status = document.createElement('div');
     status.className = 'askable-status';
-    status.textContent = 'Click to start';
+    status.textContent = this.getStatusText('Click to start');
 
     container.appendChild(micButton);
     container.appendChild(status);
@@ -1158,12 +1243,13 @@ class AskableWSWidget {
         return;
       }
 
+      const fallbackState: DisplayState = 'Click to start';
       const effectiveState: WidgetState =
         state || {
           isRecording: false,
           isSpeaking: false,
           isConnected: false,
-          displayState: 'Click to start' as DisplayState,
+          displayState: fallbackState,
           language: this.config.language || 'en',
         };
 
@@ -1194,7 +1280,7 @@ class AskableWSWidget {
         console.log('🎨 [Widget] Added "speaking" class to status');
       }
 
-      const newStatusText = effectiveState.displayState || 'Click to start';
+      const newStatusText = this.getStatusText(effectiveState.displayState || fallbackState);
       status.textContent = newStatusText;
       
       console.log('🎨 [Widget] UI update complete', {

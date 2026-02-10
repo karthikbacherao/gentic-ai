@@ -108,6 +108,15 @@ const widget = window.initAskableWSWidget({
 > configured delay. Future versions may add **intent-based auto-open triggers**
 > (e.g. scroll depth, exit intent, or user inactivity) as a follow-up enhancement.
 
+### Widget UI from agent config
+
+The widget loads **color** and **status texts** from the agent’s configuration. The `/api/voice/proxy` response includes a `widgetConfig` object built from the agent’s `configuration.widgetUi` (if present). You can set these in the agent’s `configuration` JSON in the database:
+
+- **`widgetUi.color`** – Primary color for the mic button (hex, e.g. `#4facfe`).
+- **`widgetUi.statusTexts`** – Labels for each state. Keys: `clickToSpeak`, `connecting`, `listening`, `speaking`, `connectionTimeout`, `submittingEmail`, `done`. Default for the idle state is **"Click to speak"**; others use the existing labels (e.g. "Connecting...", "Listening", "Speaking") if not overridden.
+
+The status area uses a **liquid glass** style: translucent background, backdrop blur, and a light border so it stays readable on both light and dark pages.
+
 ## Technical Details
 
 ### Audio Format

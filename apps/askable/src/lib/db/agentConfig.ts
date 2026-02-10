@@ -1,11 +1,30 @@
 import prisma from '@repo/database';
 
+/** Status text keys for askable-ws widget; values are shown in the status area. */
+export interface WidgetStatusTexts {
+  clickToSpeak?: string;
+  connecting?: string;
+  listening?: string;
+  speaking?: string;
+  connectionTimeout?: string;
+  submittingEmail?: string;
+  done?: string;
+}
+
+/** Widget UI config from agent configuration (color, status texts). */
+export interface WidgetUiConfig {
+  color?: string;
+  statusTexts?: WidgetStatusTexts;
+}
+
 export interface AgentConfig {
   systemPrompt: string;
   languageCode?: string;
   allowedDomains?: string[];
   tenantId: string;
   userId: string;
+  /** Optional widget UI (color, status texts) for askable-ws widget. */
+  widgetUi?: WidgetUiConfig;
 }
 
 /**
@@ -76,12 +95,23 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       config?.deploymentSettings?.allowedDomains ||
       [];
 
+    // Extract widget UI config (color, status texts for askable-ws)
+    const widgetUi = config?.widgetUi
+      ? {
+          color: config.widgetUi.color,
+          statusTexts: config.widgetUi.statusTexts && typeof config.widgetUi.statusTexts === 'object'
+            ? config.widgetUi.statusTexts
+            : undefined,
+        }
+      : undefined;
+
     return {
       systemPrompt,
       languageCode,
       allowedDomains: Array.isArray(allowedDomains) ? allowedDomains : [],
       tenantId: agent.tenantId,
       userId: agent.userId,
+      widgetUi,
     };
   } catch (error) {
     console.error('[getAgentConfigBySiteId] Error fetching agent config:', error);

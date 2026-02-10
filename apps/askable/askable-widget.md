@@ -26,7 +26,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 | **Audio Processing** | ✅ Production | 0.1.0 | 16kHz input resampling, 24kHz playback, echo cancellation, noise suppression |
 | **Build System** | ✅ Production | 0.1.0 | Automated SRI generation, TypeScript compilation, minification, tsup bundling |
 | **Widget Analytics** | ❌ Not Started | - | No usage tracking or analytics implemented |
-| **Customization Options** | ⚠️ Partial | 0.1.0 | Basic positioning and language, lacks theme customization, sizing options |
+| **Customization Options** | ⚠️ Partial | 0.1.0 / 0.2.0 | Positioning, language; askable-ws: agent-driven color and status texts (v0.2.0), liquid glass status area; theme/sizing UI not yet in dashboard |
 | **Configuration UI** | ❌ Not Started | - | No dashboard UI for widget configuration |
 
 ---
@@ -43,6 +43,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 | **AS-WIDGET-2-4** | **Enhanced Customization** | Medium | ❌ Not Started | Add theme customization, sizing options, positioning flexibility, and branding options | Theme system, CSS variables, size presets, custom color schemes, logo/branding support | **Medium**: Enterprise branding needs, white-label capabilities |
 | **AS-WIDGET-2-5** | **Bundle Size Optimization** | Medium | ❌ Not Started | Reduce widget bundle sizes through code splitting, tree shaking, and dependency optimization | Analyze bundle composition, remove unused code, optimize React usage, lazy loading | **Lower Priority**: Already smallest at ~196KB, focus on other widgets first |
 | **AS-WIDGET-2-6** | **Embeddable Voice Widget** | High | ❌ Not Started | Dedicated embed widget for in-page placement (e.g. demo landing CTA): inline container, config-driven, mic button, optional auto-open/auto-start, programmatic API | New bundle `askable-embed.js`; config via data attributes; single mic + optional panel; reuse WebSocket/audio pipeline from askable-ws. See [Embed Widget Plan](src/widget/EMBED-WIDGET-PLAN.md). | **High Value**: Demo/sales pages, “Try voice” CTAs, one-click session start from host button |
+| **AS-WIDGET-2-7** | **Agent config widget UI (askable-ws)** | Medium | ✅ Completed | Color and status texts from agent config; default status "Click to speak"; liquid glass status area | agentConfig.widgetUi (color, statusTexts); /api/voice/proxy returns widgetConfig; askable-ws uses it for mic color and status labels; status area uses translucent liquid glass styling | **Completed**: v0.2.0; unit tests in AskableWSWidgetWidgetConfig.test.tsx; integration assertion in session-creation |
 
 ### Version 0.3.0 (Future Release) - Prioritized for askable-ws.js
 
@@ -131,6 +132,22 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 - Inline container (host-provided or auto-created); no floating UI
 - Mic button with clear states; optional auto-open / auto-start; programmatic API and events. The existing `askable-ws.js` widget already supports a simple **time-based auto-open** (configurable delay); **intent-based auto-open triggers** (e.g. scroll depth, exit intent, or user inactivity) are planned for v0.3 under AS-WIDGET-3-8.
 - Reuse of existing WebSocket proxy and audio pipeline
+
+---
+
+#### AS-WIDGET-2-7: Agent config widget UI (askable-ws) ✅ Completed
+
+**Objective**: Drive askable-ws widget color and status texts from agent configuration; default idle label "Click to speak"; status area styled as translucent liquid glass for visibility on light and dark backgrounds.
+
+**Implementation** (completed in v0.2.0):
+- **agentConfig**: `AgentConfig.widgetUi` with optional `color` (hex) and `statusTexts` (clickToSpeak, connecting, listening, speaking, connectionTimeout, submittingEmail, done). Extracted from `configuration.widgetUi` in DB.
+- **API**: `POST /api/voice/proxy` response includes `widgetConfig: { color, statusTexts }` with defaults (clickToSpeak: "Click to speak", etc.).
+- **Widget**: askable-ws reads `widgetConfig` from proxy response; uses it for mic button primary color and for resolving status area text per state; default status text is "Click to speak".
+- **Liquid glass**: Status area uses `backdrop-filter: blur(12px)`, translucent white background, and subtle border/inset shadow.
+
+**Tests**: Unit tests in `AskableWSWidgetWidgetConfig.test.tsx` (default "Click to speak", custom statusTexts, liquid glass CSS). Integration test in `session-creation.integration.test.ts` asserts proxy response includes `widgetConfig.statusTexts.clickToSpeak === 'Click to speak'`.
+
+**Files**: `apps/askable/src/lib/db/agentConfig.ts`, `apps/askable/src/app/api/voice/proxy/route.ts`, `apps/askable/src/widget/askable-ws.tsx`, `apps/askable/src/widget/ASKABLE-WS-README.md`.
 
 ---
 
