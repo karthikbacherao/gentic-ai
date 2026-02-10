@@ -2,7 +2,7 @@
 
 **Release version:** v0.1.0  
 **Rlse mgmt owner:** Karthik Bacherao  
-**Last updated:** 2026-02-10 (pre-release checklist run; DB migrate not run per process)
+**Last updated:** 2026-02-10 (deploy release completed; tag v0.1.0 created, not pushed)
 
 ---
 
@@ -13,7 +13,7 @@
 | Dev status | <span style="color:green">**Complete**</span> | 2026-01-30 |
 | QA status | <span style="color:green">**Complete**</span> | 2026-02-09 |
 | Integration status | <span style="color:green">**Complete**</span> | 2026-02-09 |
-| Overall release status | <span style="color:green">**Ready for release**</span> | 2026-02-15 |
+| Overall release status | <span style="color:green">**Deployed**</span> | 2026-02-10 (tag v0.1.0) |
 
 *Legend: <span style="color:green">**Green**</span> = Complete / Released · <span style="color:#e67700">**Orange**</span> = In progress / On track · <span style="color:#c00">**Red**</span> = Not started / Blocked*
 
@@ -52,7 +52,7 @@ v0.1.0 is the first production release of the **Askable** platform. It delivers 
 | QA – Integration | 2026-02-13 | <span style="color:green">**Complete**</span> — API/DB integration tests pass (144/144 tests) |
 | QA – Sign-off | 2026-02-14 | <span style="color:green">**Complete**</span> — All test suites passing, ready for release |
 | Go/no-go | 2026-02-14 | <span style="color:green">**Complete**</span> — RELEASE APPROVED (Karthik Bacherao, 2026-02-10) |
-| Release date | 2026-02-15 | <span style="color:#808080">**Target**</span> — Production release |
+| Release date | 2026-02-15 | <span style="color:green">**Deployed**</span> — 2026-02-10 (tag v0.1.0 created; push tag manually when ready) |
 
 ---
 

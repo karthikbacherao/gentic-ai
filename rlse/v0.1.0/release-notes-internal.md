@@ -22,7 +22,6 @@ v0.1.0 is the first production release of the **Askable** platform. It delivers 
 - **Askable Widget variants** — Native and Live widget builds; versioned assets under `public/versions/` (v0.1.0, latest).
 - **WebSocket server** — JWT validation, session storage (Redis), quota bypass for local/test.
 - **Knowledge Service integration** — Vector search, BM25, reranking, multi-tenant; v1/v2 API routes.
-- **Lead notification workflow** — Workflow APIs: approve, edit, send-sales-email.
 - **Dashboard (agent/knowledge)** — Agent and knowledge management UI (askable/agent/create, askable/knowledge, askable/settings).
 - **Security** — JWT for widget/voice proxy, SRI hashes for widget script, security.txt, basic auth flows (login/logout/session).
 - **Exotel telephony** — Add phone number, create call, get VAPI URL, passthru, send call summary.
@@ -34,6 +33,7 @@ v0.1.0 is the first production release of the **Askable** platform. It delivers 
 - **Shared packages** — @repo/database (Prisma), @repo/lib, @repo/ui, @repo/themes; multi-tenant schema with tenantId/userId.
 - **Redis sessions** — Session storage for voice proxy and Exotel flows (Upstash Redis).
 - **Supabase vector store** — Used by Knowledge Service for vector search.
+- **Lead notification workflow** — Workflow APIs: approve, edit, send-sales-email.
 - **Release notification workflow** — Pre-release summary and production release emails to DEV group (POST /api/release-notification/pre-release, /production).
 - **Test suite** — Unit (34), integration (144), regression (21); combined integration+regression coverage 57.08% (meets v0.1.0 target 50%).
 
