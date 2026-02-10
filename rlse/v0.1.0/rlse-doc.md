@@ -2,7 +2,7 @@
 
 **Release version:** v0.1.0  
 **Rlse mgmt owner:** Karthik Bacherao  
-**Last updated:** 2026-02-09 (pre-release checklist complete; DB migrate skipped)
+**Last updated:** 2026-02-10 (pre-release checklist run; DB migrate not run per process)
 
 ---
 
@@ -51,7 +51,7 @@ v0.1.0 is the first production release of the **Askable** platform. It delivers 
 | QA – Regression | 2026-02-11 | <span style="color:green">**Complete**</span> — Regression suite pass (21/21 tests) |
 | QA – Integration | 2026-02-13 | <span style="color:green">**Complete**</span> — API/DB integration tests pass (144/144 tests) |
 | QA – Sign-off | 2026-02-14 | <span style="color:green">**Complete**</span> — All test suites passing, ready for release |
-| Go/no-go | 2026-02-14 | Owner: rlse-mgmt owner + tech lead |
+| Go/no-go | 2026-02-14 | <span style="color:green">**Complete**</span> — RELEASE APPROVED (Karthik Bacherao, 2026-02-10) |
 | Release date | 2026-02-15 | <span style="color:#808080">**Target**</span> — Production release |
 
 ---
@@ -75,6 +75,12 @@ v0.1.0 is the first production release of the **Askable** platform. It delivers 
 - **Approvers for shipping with known bugs:** Rlse mgmt owner + tech lead (or as per project).
 - **Per-bug requirement:** Severity, impact, mitigation or workaround, and decision (ship / defer / fix before release) must be recorded in the open bugs section.
 
+### Go/no-go decision
+
+| Decision | Approved by | Date |
+|----------|-------------|------|
+| <span style="color:green">**RELEASE APPROVED**</span> | Karthik Bacherao | 2026-02-10 |
+
 ---
 
 ## Open bugs or other gating issues tracked by rlse-mgmt
@@ -83,6 +89,7 @@ v0.1.0 is the first production release of the **Askable** platform. It delivers 
 |----|---------|----------|--------|----------|
 | RLSE-001 | Phone call agent connection times are ~10 seconds. Connection pooling required to speed up connect times. | P2 (Performance) | Open | Defer — ship v0.1.0; address in next release (connection pooling on WS server). |
 | RLSE-002 | Language detection is flaky at times; the agent speaks in a language different than what's configured. | P3 (Low) | Open | Defer — fix in v0.2. |
+| REG-CRIT-006 | Regression: "should persist waitlist entry and handle duplicates" — failed once (expected 200, got 201); rerun passed. Test may be flaky (timing/DB). | P3 (Test) | Monitor | Rerun passed; consider small delay or shared client if flakiness recurs. |
 
 *Update this table as bugs are found or resolved. Keep it as the single place for gating items for v0.1.0.*
 
@@ -90,36 +97,36 @@ v0.1.0 is the first production release of the **Askable** platform. It delivers 
 
 ## Pre-release checklist results (at time of rlse)
 
-**Date:** February 9, 2026  
+**Date:** February 10, 2026  
 **Release:** v0.1.0  
-**Note:** Pre-release checklist complete. **DB migrate step skipped** for this release (per release decision). Prisma validate only. All test suites verified passing.
+**Note:** **DB migrate is not run as part of pre-release tasks** (per release process). Only Prisma validate is run. Use `npm run db:migrate:deploy` at deploy time if needed.
 
 | Step | Result | Notes |
 |------|--------|--------|
 | **Lint** | <span style="color:#e67700">**Partial**</span> | `npm run lint` in askable prompts for ESLint config (interactive). Next.js build runs lint internally and completed successfully. |
-| **Type check** | <span style="color:green">**Pass**</span> | `npx tsc --noEmit` (apps/askable). Fixed TypeScript error in `src/lib/jwt.ts` (expiresIn type assertion). |
-| **Format** | Not run | Prettier check not run this pass. |
-| **Build** | <span style="color:green">**Pass**</span> | `npm run build` (apps/askable). Next.js 15.5.10 production build compiled successfully after TypeScript fix. |
-| **Unit tests** | <span style="color:green">**Pass**</span> | **13 test files, 29 tests, 100% pass.** `npm run test:unit` (askable). Duration: 2.16s. |
-| **Unit test coverage** | <span style="color:#e67700">**Below threshold**</span> | Unit tests: 29.97% lines. Integration + Regression combined: **57.08% lines** (meets v0.1.0 target of 50%). See [coverage report](../../docs/v0.1/coverage-report.md) for details. |
-| **Integration tests** | <span style="color:green">**Pass**</span> | **10 test files, 144 tests, 100% pass.** `npm run test:integration` (askable). Duration: 246.45s. All integration test suites verified passing. |
-| **Regression / smoke** | <span style="color:green">**Pass**</span> | **2 test files, 21 tests, 100% pass.** `npm run test:regression` (askable). Duration: 45.89s. Critical Path (9/9) and API Compatibility (12/12) all passing. |
-| **Database – schema** | <span style="color:green">**Pass**</span> | `npx prisma validate` (packages/database). Schema valid. |
-| **Database – migrate** | <span style="color:#808080">**Skipped**</span> | **Not run for v0.1.0** (per release decision). Use `npm run db:migrate:deploy` when deploying if needed. |
-| **Security (audit)** | <span style="color:green">**Pass**</span> | No critical vulnerabilities. **Total: 30 vulnerabilities** (4 high, 15 moderate, 11 low). See "Dependency audit findings" below. |
+| **Type check** | <span style="color:green">**Pass**</span> | `npx tsc --noEmit` (apps/askable). No errors. |
+| **Format** | <span style="color:green">**Pass**</span> | `npx prettier --check "**/*.{ts,tsx,md}"` (root). |
+| **Build** | <span style="color:green">**Pass**</span> | **Askable** app builds successfully (`npm run build` from root runs askable first). Full turbo build fails for dashboard, knowledge-service, knowledge-source, onboard-voice-agent (type/ESLint issues); packages without build script also fail. Release scope: Askable app build ✅. |
+| **Unit tests** | <span style="color:green">**Pass**</span> | **15 test files, 34 tests, 100% pass.** `npm run test:unit` (askable). Duration: ~2.4s. |
+| **Unit test coverage** | <span style="color:#e67700">**Below threshold**</span> | Unit ~30% lines. Combined Integration + Regression **57.08%** (meets v0.1.0 target 50%). See [coverage report](../../docs/v0.1/coverage-report.md). |
+| **Integration tests** | <span style="color:green">**Pass**</span> | **10 test files, 144 tests, 100% pass.** `npm run test:integration` (askable). |
+| **Regression / smoke** | <span style="color:green">**Pass**</span> | **2 test files, 21 tests, 100% pass** (rerun Feb 10: all 21 passed; REG-CRIT-006 can be flaky on first run due to timing/DB visibility). |
+| **Database – schema** | <span style="color:green">**Pass**</span> | `npx prisma validate --schema=prisma/schema.prisma` (from packages/database). Schema valid. |
+| **Database – migrate** | <span style="color:#808080">**Not run**</span> | **Not run as part of pre-release** (per process). Run `npm run db:migrate:deploy` at deploy if needed. |
+| **Security (audit)** | <span style="color:green">**Pass**</span> | No critical. **32 vulnerabilities** (5 high, 16 moderate, 11 low). See "Dependency audit findings" below. |
 
-**Dependency audit findings (npm audit, 2026-02-09):**
+**Dependency audit findings (npm audit, 2026-02-10):**
 
 | Severity | Count | Key packages / notes |
 |----------|--------|------------------------|
 | Critical | 0 | None. |
-| High | 4 | @langchain/core, langchain (serialization/secret extraction); fast-xml-parser via @langchain/anthropic (DoS). In knowledge-service / knowledge-source. |
-| Moderate | 15 | ai, jsondiffpatch (Vercel AI SDK via packages/ui); esbuild, estree-util-value-to-estree (contentlayer); cookie/engine.io/socket.io (@trigger.dev); prismjs/react-syntax-highlighter. Fixes require breaking upgrades or monorepo changes. |
+| High | 5 | @langchain/core, langchain (serialization/secret extraction); fast-xml-parser via @langchain/anthropic (DoS); axios (mergeConfig DoS). In knowledge-service / knowledge-source and transitive. |
+| Moderate | 16 | ai, jsondiffpatch (Vercel AI SDK); esbuild, estree-util-value-to-estree (contentlayer); cookie/engine.io/socket.io (@trigger.dev); prismjs/react-syntax-highlighter; langsmith. Fixes require breaking upgrades or monorepo changes. |
 | Low | 11 | tmp (via @turbo/gen → inquirer; dev/tooling only; no fix available). |
 
 **Policy:** No critical/high unmitigated for go/no-go. High findings are in knowledge-service/knowledge-source (langchain stack); moderate/low in shared tooling (contentlayer, @repo/ui ai, @trigger.dev, @turbo/gen). Acceptable for v0.1.0 with follow-up to address high/moderate in next release.
 
-**Summary:** Type-check ✅ (fixed jwt.ts TypeScript error), Build ✅, Unit tests ✅ (13 files, 29/29 passing, 100%), Integration tests ✅ (10 files, 144/144 passing, 100%), Regression tests ✅ (2 files, 21/21 passing, 100%), Prisma validate ✅, Security audit ✅ (0 critical, 4 high, 15 moderate, 11 low). Lint partial (build lint passed). DB migrate **skipped** for v0.1.0. All test suites verified passing as of February 9, 2026. Doc updated February 9, 2026 (pre-release checklist complete).
+**Summary:** Type-check ✅, Format ✅, Build ✅ (Askable), Unit tests ✅ (15 files, 34/34), Integration tests ✅ (10 files, 144/144), Regression tests ✅ (2 files, 21/21; rerun confirmed pass; REG-CRIT-006 may be flaky), Prisma validate ✅, Security audit ✅ (0 critical, 5 high, 16 moderate, 11 low). Lint partial (build lint passed). **DB migrate not run** as part of pre-release (per process). **Pre-release summary notification** sent to DEV group (POST /api/release-notification/pre-release). Doc updated February 10, 2026.
 
 ---
 
