@@ -13,7 +13,7 @@
 | Dev status | <span style="color:#e67700">**Not started**</span> | 2026-03-05 |
 | QA status | <span style="color:#c00">**Not started**</span> | 2026-03-10 |
 | Integration status | <span style="color:#c00">**Not started**</span> | 2026-03-12 |
-| Overall release status | <span style="color:#e67700">**Planning**</span> | 2026-03-15 |
+| Overall release status | <span style="color:#e67700">**Planned**</span> | 2026-03-15 |
 
 *Legend: <span style="color:green">**Green**</span> = Complete / Released · <span style="color:#e67700">**Orange**</span> = In progress / On track · <span style="color:#c00">**Red**</span> = Not started / Blocked*
 
@@ -149,6 +149,8 @@ No features planned for v0.2.0; storage and scalability enhancements are deferre
 | RLSE-002 | Language detection flaky; agent may speak in wrong language. | P3 (Low) | Open | Target fix in v0.2.0. |
 
 *Update this table as bugs are found or resolved. Keep it as the single place for gating items for v0.2.0.*
+
+**Fixed bugs:** See [bug-fixes.md](./bug-fixes.md) for a list of bugs fixed in this release.
 
 ---
 

@@ -29,7 +29,6 @@ import { getAgentConfigBySiteId } from '@/lib/db/agentConfig';
 import { storeSession } from '../session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { resample } from 'wave-resampler';
-import { generateAndStoreCallSummary } from '@/lib/call-summary';
 import { normalizePhoneNumber, storeCallSidToPhoneMapping, getPhoneNumberFromCallSid } from '@/lib/phone';
 // Note: mulaw import removed - we no longer encode to μ-law (Exotel expects 16-bit PCM)
 // Exotel sends 16-bit PCM (raw/slin), not μ-law, so we process it directly
@@ -1074,6 +1073,47 @@ export async function handleExotelConnection(
   let phoneNumber: string | null = extractedPhoneNumber || null; // Track phone number for summary storage (initialize from URL)
   let toPhoneNumber: string | null = null; // Track "To" phone number (called number)
   let summaryGenerated = false; // Prevent duplicate summary generation
+
+  // API base URL for triggering call summary via HTTP (so summary runs in API process, not tied to socket lifecycle)
+  let apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL;
+  if (!apiBaseUrl && (clientWs as any).upgradeReq) {
+    const req = (clientWs as any).upgradeReq;
+    const host = req.headers?.host || 'localhost:3000';
+    const protocol = req.headers?.['x-forwarded-proto'] || (req.headers?.['x-forwarded-ssl'] === 'on' ? 'https' : 'http') || 'http';
+    apiBaseUrl = `${protocol}://${host}`;
+  }
+  if (!apiBaseUrl) {
+    apiBaseUrl = process.env.NODE_ENV === 'production' ? 'https://askable.gentic.in' : 'http://localhost:3000';
+  }
+
+  const triggerCallSummaryViaApi = async (payload: {
+    sessionId: string;
+    phoneNumber: string;
+    toPhoneNumber?: string;
+    transcript: Array<{ role: 'user' | 'assistant'; content: string }>;
+    apiKey: string;
+    duration?: number;
+    agentId?: string;
+  }): Promise<void> => {
+    const url = `${apiBaseUrl}/api/exotel/trigger-call-summary`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: payload.sessionId,
+        phoneNumber: payload.phoneNumber,
+        toPhoneNumber: payload.toPhoneNumber ?? undefined,
+        transcript: payload.transcript,
+        apiKey: payload.apiKey,
+        duration: payload.duration,
+        agentId: payload.agentId,
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || `HTTP ${res.status}`);
+    }
+  };
   
   // Helper function to reset silence timer
   const resetSilenceTimer = () => {
@@ -2475,14 +2515,10 @@ export async function handleExotelConnection(
               silenceTimer = null;
             }
             
-            // Generate and store call summary before closing
+            // Generate and store call summary via API (so it runs in HTTP context and completes before we close the socket)
             if (currentSession && !summaryGenerated && conversationTranscript.length > 0) {
-              summaryGenerated = true; // Prevent duplicate generation
-              
-              // Get phone number: try multiple sources
+              summaryGenerated = true;
               let callPhoneNumber = phoneNumber;
-              
-              // Fallback to session fingerprint if still no phone number
               if (!callPhoneNumber && currentSession.fingerprint?.includes('_')) {
                 const fingerprintParts = currentSession.fingerprint.split('_');
                 if (fingerprintParts.length >= 3 && fingerprintParts[0] === 'exotel') {
@@ -2496,91 +2532,64 @@ export async function handleExotelConnection(
                   }
                 }
               }
-              
-              // If we have phone number, generate summary immediately
-              if (callPhoneNumber && currentSession.apiKey) {
-                const callDuration = startTimestamp ? Date.now() - startTimestamp : undefined;
-                
-                // Generate summary asynchronously (don't block call termination)
-                generateAndStoreCallSummary(
-                  currentSession.sessionId,
-                  callPhoneNumber,
-                  conversationTranscript,
-                  currentSession.apiKey,
-                  callDuration,
-                  currentSession.siteId,
-                  toPhoneNumber || undefined
-                ).catch((error) => {
-                  logger.error('Failed to generate call summary', {
-                    error: error instanceof Error ? error.message : String(error),
+              const callDuration = startTimestamp ? Date.now() - startTimestamp : undefined;
+              try {
+                if (callPhoneNumber && currentSession.apiKey) {
+                  await triggerCallSummaryViaApi({
+                    sessionId: currentSession.sessionId,
+                    phoneNumber: callPhoneNumber,
+                    toPhoneNumber: toPhoneNumber ?? undefined,
+                    transcript: conversationTranscript,
+                    apiKey: currentSession.apiKey,
+                    duration: callDuration,
+                    agentId: currentSession.siteId,
+                  });
+                  logger.info('📝 [Exotel] Call summary completed via API before close', {
+                    sessionId: currentSession.sessionId,
+                    phoneNumber: callPhoneNumber,
+                    transcriptLength: conversationTranscript.length,
+                    callDuration,
+                  });
+                } else if (callSid && currentSession.apiKey) {
+                  const lookedUpPhone = await getPhoneNumberFromCallSid(callSid);
+                  if (lookedUpPhone) {
+                    const foundPhoneNumber = normalizePhoneNumber(lookedUpPhone);
+                    logger.info('✅ [Exotel] Phone number found from call SID for summary', {
+                      callSid,
+                      phoneNumber: foundPhoneNumber,
+                    });
+                    await triggerCallSummaryViaApi({
+                      sessionId: currentSession.sessionId,
+                      phoneNumber: foundPhoneNumber,
+                      toPhoneNumber: toPhoneNumber ?? undefined,
+                      transcript: conversationTranscript,
+                      apiKey: currentSession.apiKey,
+                      duration: callDuration,
+                      agentId: currentSession.siteId,
+                    });
+                    logger.info('📝 [Exotel] Call summary completed via API after phone lookup', {
+                      sessionId: currentSession.sessionId,
+                      phoneNumber: foundPhoneNumber,
+                      transcriptLength: conversationTranscript.length,
+                      callDuration,
+                    });
+                  } else {
+                    logger.warn('⚠️ [Exotel] Cannot generate call summary - phone lookup returned no number', {
+                      callSid,
+                      sessionId: currentSession.sessionId,
+                    });
+                  }
+                } else {
+                  logger.warn('⚠️ [Exotel] Cannot generate call summary - missing phone number or API key', {
+                    hasPhoneNumber: !!callPhoneNumber,
+                    hasApiKey: !!currentSession.apiKey,
+                    hasCallSid: !!callSid,
                     sessionId: currentSession.sessionId,
                   });
-                });
-                
-                logger.info('📝 [Exotel] Call summary generation initiated', {
-                  sessionId: currentSession.sessionId,
-                  phoneNumber: callPhoneNumber,
-                  transcriptLength: conversationTranscript.length,
-                  callDuration,
-                });
-              } else if (callSid) {
-                // If no phone number but we have call SID, try async lookup
-                logger.debug('ℹ️ [Exotel] Attempting phone number lookup from call SID for summary', {
-                  callSid,
-                  sessionId: currentSession.sessionId,
-                });
-                
-                getPhoneNumberFromCallSid(callSid)
-                  .then((lookedUpPhone) => {
-                    if (lookedUpPhone && currentSession && currentSession.apiKey) {
-                      const foundPhoneNumber = normalizePhoneNumber(lookedUpPhone);
-                      logger.info('✅ [Exotel] Phone number found from call SID for summary', {
-                        callSid,
-                        phoneNumber: foundPhoneNumber,
-                      });
-                      
-                      // Generate summary with found phone number
-                      const callDuration = startTimestamp ? Date.now() - startTimestamp : undefined;
-                      generateAndStoreCallSummary(
-                        currentSession.sessionId,
-                        foundPhoneNumber,
-                        conversationTranscript,
-                        currentSession.apiKey,
-                        callDuration,
-                        currentSession.siteId,
-                        toPhoneNumber || undefined
-                      ).catch((error) => {
-                        logger.error('Failed to generate call summary after phone lookup in stop event', {
-                          error: error instanceof Error ? error.message : String(error),
-                          sessionId: currentSession.sessionId,
-                        });
-                      });
-                      
-                      logger.info('📝 [Exotel] Call summary generation initiated after phone lookup', {
-                        sessionId: currentSession.sessionId,
-                        phoneNumber: foundPhoneNumber,
-                        transcriptLength: conversationTranscript.length,
-                        callDuration,
-                      });
-                    } else {
-                      logger.warn('⚠️ [Exotel] Cannot generate call summary after phone lookup - missing data', {
-                        hasPhoneNumber: !!lookedUpPhone,
-                        hasApiKey: !!currentSession?.apiKey,
-                        sessionId: currentSession?.sessionId,
-                      });
-                    }
-                  })
-                  .catch((error) => {
-                    logger.warn('⚠️ [Exotel] Error looking up phone number from call SID for summary', {
-                      error: error instanceof Error ? error.message : String(error),
-                      callSid,
-                    });
-                  });
-              } else {
-                logger.warn('⚠️ [Exotel] Cannot generate call summary - missing phone number or API key', {
-                  hasPhoneNumber: !!callPhoneNumber,
-                  hasApiKey: !!currentSession.apiKey,
-                  hasCallSid: !!callSid,
+                }
+              } catch (summaryError) {
+                logger.error('Failed to generate call summary via API (stop event)', {
+                  error: summaryError instanceof Error ? summaryError.message : String(summaryError),
                   sessionId: currentSession.sessionId,
                 });
               }
@@ -2591,11 +2600,11 @@ export async function handleExotelConnection(
               });
             } else if (summaryGenerated) {
               logger.debug('ℹ️ [Exotel] Call summary already generated', {
-                sessionId: currentSession.sessionId,
+                sessionId: currentSession?.sessionId,
               });
             } else if (conversationTranscript.length === 0) {
               logger.debug('ℹ️ [Exotel] No conversation transcript to summarize', {
-                sessionId: currentSession.sessionId,
+                sessionId: currentSession?.sessionId,
               });
             }
             
@@ -2705,123 +2714,67 @@ export async function handleExotelConnection(
       });
     }
     
-    // Generate and store call summary if not already generated
+    // If summary was not generated in stop event (e.g. abrupt close), trigger via API fire-and-forget so it runs in HTTP context
     if (currentSession && !summaryGenerated && conversationTranscript.length > 0) {
-      summaryGenerated = true; // Prevent duplicate generation
-      
-      // Get phone number: try multiple sources
+      summaryGenerated = true;
       let callPhoneNumber = phoneNumber;
-      
-      // Try to get call SID from the tracked callSid variable or session fingerprint
       let callSidForLookup: string | null = callSid || null;
-      
-      // If we don't have callSid yet, try to extract from session fingerprint
       if (!callSidForLookup && currentSession.fingerprint?.includes('_')) {
         const fingerprintParts = currentSession.fingerprint.split('_');
         if (fingerprintParts.length >= 2 && fingerprintParts[0] === 'exotel') {
           callSidForLookup = fingerprintParts[1];
         }
       }
-      
-      // If we have a call SID but no phone number, try async lookup
-      if (!callPhoneNumber && callSidForLookup) {
-        // Async lookup - handle in promise (don't block close handler)
-        getPhoneNumberFromCallSid(callSidForLookup)
-          .then((lookedUpPhone) => {
-            if (lookedUpPhone && currentSession && currentSession.apiKey) {
-              const foundPhoneNumber = normalizePhoneNumber(lookedUpPhone);
-              logger.info('✅ [Exotel] Phone number found from call SID lookup on close', {
-                callSid: callSidForLookup,
-                phoneNumber: foundPhoneNumber,
-              });
-              
-              // Generate summary with the found phone number
-              const callDuration = startTimestamp ? Date.now() - startTimestamp : undefined;
-              generateAndStoreCallSummary(
-                currentSession.sessionId,
-                foundPhoneNumber,
-                conversationTranscript,
-                currentSession.apiKey,
-                callDuration,
-                currentSession.siteId,
-                toPhoneNumber || undefined
-              ).catch((error) => {
-                logger.error('Failed to generate call summary after phone lookup', {
-                  error: error instanceof Error ? error.message : String(error),
-                  sessionId: currentSession.sessionId,
-                });
-              });
-              
-              logger.info('📝 [Exotel] Call summary generation initiated after phone lookup', {
-                sessionId: currentSession.sessionId,
-                phoneNumber: foundPhoneNumber,
-                transcriptLength: conversationTranscript.length,
-                callDuration,
-              });
-            }
-          })
-          .catch((error) => {
-            logger.warn('⚠️ [Exotel] Error looking up phone number from call SID on close', {
-              error: error instanceof Error ? error.message : String(error),
-              callSid: callSidForLookup,
-            });
-          });
-      }
-      
-      // Fallback to session fingerprint if still no phone number
       if (!callPhoneNumber && currentSession.fingerprint?.includes('_')) {
         const fingerprintParts = currentSession.fingerprint.split('_');
         if (fingerprintParts.length >= 3 && fingerprintParts[0] === 'exotel') {
           const extractedPhone = fingerprintParts[2];
           if (extractedPhone && extractedPhone !== 'unknown') {
             callPhoneNumber = normalizePhoneNumber(extractedPhone);
-            logger.debug('📞 [Exotel] Phone number from fingerprint fallback on close', {
-              phoneNumber: callPhoneNumber,
-              source: 'session fingerprint',
-            });
           }
         }
       }
-      
-      // Generate summary if we have phone number now (synchronous path)
-      if (callPhoneNumber && currentSession.apiKey) {
-        const callDuration = startTimestamp ? Date.now() - startTimestamp : undefined;
-        
-        // Generate summary asynchronously (don't block connection cleanup)
-        generateAndStoreCallSummary(
-          currentSession.sessionId,
-          callPhoneNumber,
-          conversationTranscript,
-          currentSession.apiKey,
-          callDuration,
-          currentSession.siteId,
-          toPhoneNumber || undefined
-        ).catch((error) => {
-          logger.error('Failed to generate call summary on close', {
-            error: error instanceof Error ? error.message : String(error),
-            sessionId: currentSession.sessionId,
+      const callDuration = startTimestamp ? Date.now() - startTimestamp : undefined;
+      const payload = {
+        sessionId: currentSession.sessionId,
+        transcript: conversationTranscript,
+        apiKey: currentSession.apiKey,
+        duration: callDuration,
+        agentId: currentSession.siteId,
+        toPhoneNumber: toPhoneNumber ?? undefined,
+      };
+      if (callPhoneNumber) {
+        triggerCallSummaryViaApi({ ...payload, phoneNumber: callPhoneNumber }).catch((err) => {
+          logger.error('Failed to generate call summary via API on close', {
+            error: err instanceof Error ? err.message : String(err),
+            sessionId: currentSession!.sessionId,
           });
         });
-        
-        logger.info('📝 [Exotel] Call summary generation initiated on close', {
+        logger.info('📝 [Exotel] Call summary triggered via API on close (fire-and-forget)', {
           sessionId: currentSession.sessionId,
           phoneNumber: callPhoneNumber,
-          transcriptLength: conversationTranscript.length,
-          callDuration,
         });
-      } else if (!callSidForLookup) {
-        // Only log warning if we're not trying async lookup
-        logger.warn('⚠️ [Exotel] Cannot generate call summary on close - missing phone number or API key', {
-          hasPhoneNumber: !!callPhoneNumber,
-          hasApiKey: !!currentSession.apiKey,
+      } else if (callSidForLookup) {
+        getPhoneNumberFromCallSid(callSidForLookup)
+          .then((lookedUp) => {
+            if (lookedUp && currentSession?.apiKey) {
+              return triggerCallSummaryViaApi({
+                ...payload,
+                phoneNumber: normalizePhoneNumber(lookedUp),
+              });
+            }
+          })
+          .catch((err) => {
+            logger.warn('⚠️ [Exotel] Call summary on close: phone lookup or API failed', {
+              error: err instanceof Error ? err.message : String(err),
+              callSid: callSidForLookup,
+              sessionId: currentSession?.sessionId,
+            });
+          });
+      } else {
+        logger.warn('⚠️ [Exotel] Cannot trigger call summary on close - missing phone number', {
           sessionId: currentSession.sessionId,
           hasCallSid: !!callSidForLookup,
-        });
-      } else {
-        // We're trying async lookup, summary will be generated in the promise callback
-        logger.debug('ℹ️ [Exotel] Attempting async phone number lookup from call SID for summary', {
-          callSid: callSidForLookup,
-          sessionId: currentSession.sessionId,
         });
       }
     }
@@ -2887,39 +2840,40 @@ export async function handleExotelConnection(
   clientWs.on('error', (error) => {
     logger.error('❌ [Exotel] Client WebSocket error', { error: error.message });
     
-    // Generate call summary on error if we have conversation data
-    // This handles cases where the connection fails unexpectedly
+    // Generate call summary on error if we have conversation data (fire-and-forget via API)
     if (currentSession && !summaryGenerated && conversationTranscript.length > 0) {
-      summaryGenerated = true; // Prevent duplicate generation
-      
-      const callPhoneNumber = phoneNumber || (currentSession.fingerprint?.includes('_') 
-        ? currentSession.fingerprint.split('_')[1] 
-        : null);
-      
+      summaryGenerated = true;
+      let callPhoneNumber = phoneNumber;
+      if (!callPhoneNumber && currentSession.fingerprint?.includes('_')) {
+        const parts = currentSession.fingerprint.split('_');
+        if (parts.length >= 3 && parts[0] === 'exotel') {
+          const extracted = parts[2];
+          if (extracted && extracted !== 'unknown') {
+            callPhoneNumber = normalizePhoneNumber(extracted);
+          }
+        }
+      }
       if (callPhoneNumber && currentSession.apiKey) {
         const callDuration = startTimestamp ? Date.now() - startTimestamp : undefined;
-        
-        generateAndStoreCallSummary(
-          currentSession.sessionId,
-          callPhoneNumber,
-          conversationTranscript,
-          currentSession.apiKey,
-          callDuration,
-          currentSession.siteId,
-          toPhoneNumber || undefined
-        ).catch((summaryError) => {
-          logger.error('Failed to generate call summary on error', {
+        triggerCallSummaryViaApi({
+          sessionId: currentSession.sessionId,
+          phoneNumber: callPhoneNumber,
+          toPhoneNumber: toPhoneNumber ?? undefined,
+          transcript: conversationTranscript,
+          apiKey: currentSession.apiKey,
+          duration: callDuration,
+          agentId: currentSession.siteId,
+        }).catch((summaryError) => {
+          logger.error('Failed to generate call summary via API on error', {
             error: summaryError instanceof Error ? summaryError.message : String(summaryError),
             sessionId: currentSession.sessionId,
             originalError: error.message,
           });
         });
-        
-        logger.info('📝 [Exotel] Call summary generation initiated on error', {
+        logger.info('📝 [Exotel] Call summary triggered via API on error (fire-and-forget)', {
           sessionId: currentSession.sessionId,
           phoneNumber: callPhoneNumber,
           transcriptLength: conversationTranscript.length,
-          callDuration,
           error: error.message,
         });
       }
