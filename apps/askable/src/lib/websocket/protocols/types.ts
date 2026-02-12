@@ -4,6 +4,16 @@
 
 export type ProtocolType = 'website' | 'exotel';
 
+/** Collected lead/customer data from send_collected_data tool (phone, email, name, qualifiers, otherData). */
+export interface CollectedData {
+  name?: string;
+  email?: string;
+  phone?: string;
+  /** Additional data in text format from the agent (notes, comments, preferences, etc.). */
+  otherData?: string;
+  [key: string]: unknown;
+}
+
 export interface SessionInfo {
   sessionId: string;
   siteId: string;
@@ -13,6 +23,8 @@ export interface SessionInfo {
   model: string;
   language: string;
   sampleRate?: number; // Optional: Sample rate for Exotel connections (8000, 16000, or 24000)
+  /** When true, Gemini setup includes send_collected_data tool for leads/data collection agents. */
+  collectDataEnabled?: boolean;
 }
 
 // Exotel Protocol Types

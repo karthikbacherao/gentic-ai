@@ -13,9 +13,14 @@
  */
 
 import WebSocket from 'ws';
-import { createLogger } from '@/lib/utils/logger';
+import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
-import { createGeminiConnection, GeminiConnection } from './gemini-connection';
+import {
+  createGeminiConnection,
+  GeminiConnection,
+  type GeminiFunctionCall,
+  type GeminiFunctionResponse,
+} from './gemini-connection';
 import {
   ExotelIncomingMessage,
   ExotelOutgoingMediaMessage,
@@ -923,8 +928,9 @@ async function createSessionFromExotelParams(
     fingerprint: `exotel_${customParams?.callSid || 'unknown'}`,
     systemPrompt: enhancedSystemPrompt,
     apiKey,
-    model: 'models/gemini-2.5-flash-native-audio-preview-12-2025',
+    model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
     language,
+    collectDataEnabled: agentConfig.collectDataEnabled === true,
   };
 
   logger.info('💾 [Exotel] Storing session in Redis', {
@@ -1073,6 +1079,8 @@ export async function handleExotelConnection(
   let phoneNumber: string | null = extractedPhoneNumber || null; // Track phone number for summary storage (initialize from URL)
   let toPhoneNumber: string | null = null; // Track "To" phone number (called number)
   let summaryGenerated = false; // Prevent duplicate summary generation
+  /** Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled). */
+  let collectedData: Record<string, unknown> | null = null;
 
   // API base URL for triggering call summary via HTTP (so summary runs in API process, not tied to socket lifecycle)
   let apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL;
@@ -1094,6 +1102,7 @@ export async function handleExotelConnection(
     apiKey: string;
     duration?: number;
     agentId?: string;
+    collectedData?: Record<string, unknown>;
   }): Promise<void> => {
     const url = `${apiBaseUrl}/api/exotel/trigger-call-summary`;
     const res = await fetch(url, {
@@ -1107,6 +1116,7 @@ export async function handleExotelConnection(
         apiKey: payload.apiKey,
         duration: payload.duration,
         agentId: payload.agentId,
+        collectedData: payload.collectedData ?? undefined,
       }),
     });
     if (!res.ok) {
@@ -1804,6 +1814,55 @@ export async function handleExotelConnection(
       if (clientWs.readyState === WebSocket.OPEN) {
         clientWs.close();
       }
+    },
+    onToolCall: async (functionCalls: GeminiFunctionCall[]): Promise<GeminiFunctionResponse[]> => {
+      logger.info('🔧 [Exotel] Tool call execution started', {
+        sessionId: currentSession?.sessionId,
+        count: functionCalls.length,
+        toolNames: functionCalls.map((fc) => fc.name),
+      });
+      const responses: GeminiFunctionResponse[] = [];
+      for (const fc of functionCalls) {
+        const argsKeys = fc.args && typeof fc.args === 'object' ? Object.keys(fc.args) : [];
+        const argsValues = formatToolCallArgsForLog(
+          fc.args && typeof fc.args === 'object' ? (fc.args as Record<string, unknown>) : undefined
+        );
+        logger.debug('🔧 [Exotel] Executing tool', {
+          sessionId: currentSession?.sessionId,
+          toolCallId: fc.id,
+          toolName: fc.name,
+          argsKeys,
+          argsValues,
+        });
+        if (fc.name === 'send_collected_data' && fc.args) {
+          collectedData = { ...(collectedData ?? {}), ...fc.args } as Record<string, unknown>;
+          const storedValues = formatToolCallArgsForLog(collectedData);
+          logger.info('📋 [Exotel] send_collected_data executed: collected data stored', {
+            sessionId: currentSession?.sessionId,
+            keys: Object.keys(collectedData),
+            argsValues: storedValues,
+            otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
+          });
+          responses.push({ id: fc.id, name: fc.name, response: { success: true } });
+        } else {
+          logger.warn('🔧 [Exotel] Tool not supported', {
+            sessionId: currentSession?.sessionId,
+            toolName: fc.name,
+            toolCallId: fc.id,
+          });
+          responses.push({
+            id: fc.id,
+            name: fc.name,
+            response: { success: false, error: 'Unknown or unsupported tool' },
+          });
+        }
+      }
+      logger.info('🔧 [Exotel] Tool call execution completed', {
+        sessionId: currentSession?.sessionId,
+        responseCount: responses.length,
+        results: responses.map((r) => ({ name: r.name, success: (r.response as any)?.success === true })),
+      });
+      return responses;
     },
     onClose: () => {
       logger.info('🔌 [Exotel] Gemini connection closed');
@@ -2543,6 +2602,7 @@ export async function handleExotelConnection(
                     apiKey: currentSession.apiKey,
                     duration: callDuration,
                     agentId: currentSession.siteId,
+                    collectedData: collectedData ?? undefined,
                   });
                   logger.info('📝 [Exotel] Call summary completed via API before close', {
                     sessionId: currentSession.sessionId,
@@ -2566,6 +2626,7 @@ export async function handleExotelConnection(
                       apiKey: currentSession.apiKey,
                       duration: callDuration,
                       agentId: currentSession.siteId,
+                      collectedData: collectedData ?? undefined,
                     });
                     logger.info('📝 [Exotel] Call summary completed via API after phone lookup', {
                       sessionId: currentSession.sessionId,
@@ -2742,6 +2803,7 @@ export async function handleExotelConnection(
         duration: callDuration,
         agentId: currentSession.siteId,
         toPhoneNumber: toPhoneNumber ?? undefined,
+        collectedData: collectedData ?? undefined,
       };
       if (callPhoneNumber) {
         triggerCallSummaryViaApi({ ...payload, phoneNumber: callPhoneNumber }).catch((err) => {
@@ -2863,6 +2925,7 @@ export async function handleExotelConnection(
           apiKey: currentSession.apiKey,
           duration: callDuration,
           agentId: currentSession.siteId,
+          collectedData: collectedData ?? undefined,
         }).catch((summaryError) => {
           logger.error('Failed to generate call summary via API on error', {
             error: summaryError instanceof Error ? summaryError.message : String(summaryError),

@@ -61,13 +61,15 @@ export interface ConversationSummary {
  * @param apiKey - Google Generative AI API key
  * @param agentId - Agent ID used for the conversation (optional)
  * @param conversationType - Type of conversation: 'phone', 'website', or 'other' (default: 'website')
+ * @param collectedData - Lead/customer data from send_collected_data tool (optional)
  * @returns Generated summary text
  */
 export async function generateConversationSummary(
   conversationTranscript: Array<{ role: 'user' | 'assistant'; content: string }>,
   apiKey: string,
   agentId?: string,
-  conversationType: 'phone' | 'website' | 'other' = 'website'
+  conversationType: 'phone' | 'website' | 'other' = 'website',
+  collectedData?: Record<string, unknown>
 ): Promise<string> {
   try {
     if (!conversationTranscript || conversationTranscript.length === 0) {
@@ -90,10 +92,15 @@ export async function generateConversationSummary(
       ? 'phone call conversation'
       : 'website conversation';
     
+    const collectedDataBlock =
+      collectedData && Object.keys(collectedData).length > 0
+        ? `\n\nData collected by the agent (include this in the "data collected" section):\n${JSON.stringify(collectedData, null, 2)}`
+        : '';
+
     const summaryPrompt = `You are a conversation summarization assistant. Please provide a concise summary of the following ${conversationContext}.
 
 Conversation Transcript:
-${formattedTranscript}
+${formattedTranscript}${collectedDataBlock}
 
 Please provide a summary that includes:
 1. Main topics discussed
@@ -297,6 +304,7 @@ export async function generateAndStoreConversationSummary(
     };
     sendEmail?: boolean; // Whether to automatically send email notification
     emailRecipient?: string; // Email address to send summary to
+    collectedData?: Record<string, unknown>; // Lead/customer data from send_collected_data tool
   } = {}
 ): Promise<ConversationSummary | null> {
   try {
@@ -311,6 +319,7 @@ export async function generateAndStoreConversationSummary(
       visitorInfo,
       sendEmail = false,
       emailRecipient,
+      collectedData,
     } = options;
 
     logger.info('Starting conversation summary generation and storage', {
@@ -323,12 +332,13 @@ export async function generateAndStoreConversationSummary(
       hasVisitorId: !!visitorId,
     });
 
-    // Generate summary
+    // Generate summary (include collected data in prompt so summary has "data collected" section)
     const summaryText = await generateConversationSummary(
       conversationTranscript,
       apiKey,
       agentId,
-      conversationType
+      conversationType,
+      collectedData
     );
 
     // Create summary object
@@ -380,7 +390,8 @@ export async function generateAndStoreConversationSummary(
           callSummary,
           emailRecipient,
           normalizedPhone || phoneNumber,
-          normalizedToPhone
+          normalizedToPhone,
+          collectedData
         ).catch((emailError) => {
           logger.warn('Failed to send conversation summary email', {
             error: emailError instanceof Error ? emailError.message : String(emailError),
@@ -533,6 +544,22 @@ export async function generateAndStoreConversationSummary(
     <h2>Summary</h2>
     <div class="summary-content">${emailSummaryText.replace(/\n/g, '<br>')}</div>
   </div>
+  ${collectedData && Object.keys(collectedData).length > 0 ? `
+  <div class="summary" style="margin-top: 20px;">
+    <h2>Data collected</h2>
+    <div class="details">
+      ${Object.entries(collectedData)
+        .map(
+          ([k, v]) =>
+            `<div class="details-row">
+        <span class="details-label">${k}:</span>
+        <span class="details-value">${v != null ? (typeof v === 'object' ? JSON.stringify(v) : String(v)) : ''}</span>
+      </div>`
+        )
+        .join('')}
+    </div>
+  </div>
+  ` : ''}
 
   <div class="footer">
     <p>This is an automated email from Askable Website Agent Integration.</p>
@@ -554,6 +581,14 @@ Session ID: ${sessionId}
 SUMMARY
 -------
 ${emailSummaryText}
+${collectedData && Object.keys(collectedData).length > 0 ? `
+
+DATA COLLECTED
+--------------
+${Object.entries(collectedData)
+  .map(([k, v]) => `${k}: ${v != null ? (typeof v === 'object' ? JSON.stringify(v) : String(v)) : ''}`)
+  .join('\n')}
+` : ''}
 
 ---
 This is an automated email from Askable Website Agent Integration.
@@ -595,7 +630,8 @@ Generated at ${new Date().toISOString()}
           callSummary,
           recipientEmail,
           normalizedPhone || phoneNumber,
-          normalizedToPhone
+          normalizedToPhone,
+          collectedData
         ).catch((emailError) => {
           logger.warn('Failed to send conversation summary email automatically', {
             error: emailError instanceof Error ? emailError.message : String(emailError),

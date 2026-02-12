@@ -68,6 +68,16 @@ function formatTimestamp(timestamp: number): string {
   });
 }
 
+/** Escape HTML for use in email body. */
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * Send call summary email
  * 
@@ -75,13 +85,15 @@ function formatTimestamp(timestamp: number): string {
  * @param toEmail - Recipient email address
  * @param fromPhoneNumber - Caller's phone number (From)
  * @param toPhoneNumber - Called phone number (To) - optional
+ * @param collectedData - Lead/customer data from send_collected_data tool (optional)
  * @returns Promise that resolves when email is sent
  */
 export async function sendCallSummaryEmail(
   callSummary: CallSummary,
   toEmail: string,
   fromPhoneNumber: string,
-  toPhoneNumber?: string
+  toPhoneNumber?: string,
+  collectedData?: Record<string, unknown>
 ): Promise<void> {
   try {
     if (!toEmail || !toEmail.trim()) {
@@ -219,6 +231,22 @@ export async function sendCallSummaryEmail(
     <h2>Summary</h2>
     <div class="summary-content">${callSummary.summary.replace(/\n/g, '<br>')}</div>
   </div>
+  ${collectedData && Object.keys(collectedData).length > 0 ? `
+  <div class="summary" style="margin-top: 20px;">
+    <h2>Data collected</h2>
+    <div class="details">
+      ${Object.entries(collectedData)
+        .map(
+          ([key, value]) => `
+      <div class="details-row">
+        <span class="details-label">${escapeHtml(String(key))}:</span>
+        <span class="details-value">${escapeHtml(value != null ? (typeof value === 'object' ? JSON.stringify(value) : String(value)) : '')}</span>
+      </div>`
+        )
+        .join('')}
+    </div>
+  </div>
+  ` : ''}
 
   <div class="footer">
     <p>This is an automated email from Askable Exotel Integration.</p>
@@ -241,6 +269,14 @@ ${callSummary.agentId ? `Agent ID: ${callSummary.agentId}\n` : ''}Session ID: ${
 SUMMARY
 -------
 ${callSummary.summary}
+${collectedData && Object.keys(collectedData).length > 0 ? `
+
+DATA COLLECTED
+--------------
+${Object.entries(collectedData)
+  .map(([k, v]) => `${k}: ${v != null ? String(v) : ''}`)
+  .join('\n')}
+` : ''}
 
 ---
 This is an automated email from Askable Exotel Integration.

@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
       duration,
       conversationType = 'website',
       apiKey: providedApiKey,
+      collectedData,
     } = body;
 
     logger.info('📝 [Conversations] Summary generation request received', {
@@ -234,6 +235,7 @@ export async function POST(request: NextRequest) {
         visitorInfo: enhancedVisitorInfo,
         sendEmail: shouldSendEmail && !!emailRecipient, // Send email if enabled and recipient configured
         emailRecipient: emailRecipient || undefined,
+        collectedData: collectedData ?? undefined,
       }
     );
 

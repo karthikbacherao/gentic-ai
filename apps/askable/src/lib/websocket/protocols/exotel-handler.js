@@ -271,7 +271,7 @@ async function createSessionFromExotelParams(customParams) {
     fingerprint: `exotel_${customParams?.callSid || 'unknown'}`,
     systemPrompt: enhancedSystemPrompt,
     apiKey,
-    model: 'models/gemini-2.5-flash-native-audio-preview-12-2025',
+    model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
     language,
   };
 

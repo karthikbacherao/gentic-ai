@@ -135,6 +135,25 @@ describe('POST /api/exotel/trigger-call-summary', () => {
       expect(data.sessionId).toBe(validPayload.sessionId);
       expect(data.message).toMatch(/generated and stored/);
     });
+
+    it('passes collectedData to generateAndStoreCallSummary when provided', async () => {
+      const payloadWithData = {
+        ...validPayload,
+        collectedData: { name: 'Jane', email: 'jane@example.com', phone: '+919876543210' },
+      };
+      const res = await POST(request(payloadWithData));
+      expect(res.status).toBe(200);
+      expect(mockGenerateAndStoreCallSummary).toHaveBeenCalledWith(
+        payloadWithData.sessionId,
+        payloadWithData.phoneNumber,
+        payloadWithData.transcript,
+        payloadWithData.apiKey,
+        payloadWithData.duration,
+        payloadWithData.agentId,
+        payloadWithData.toPhoneNumber,
+        payloadWithData.collectedData
+      );
+    });
   });
 
   describe('errors (500)', () => {

@@ -6,11 +6,25 @@
  */
 
 import WebSocket from 'ws';
-import { createLogger } from '@/lib/utils/logger';
+import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
 import { StartSensitivity, EndSensitivity } from '@google/genai';
 
 const logger = createLogger('gemini-connection');
+
+/** One function call from Gemini (toolCall.functionCalls[]. */
+export interface GeminiFunctionCall {
+  id: string;
+  name: string;
+  args?: Record<string, unknown>;
+}
+
+/** One function response to send back to Gemini (toolResponse.functionResponses[]. */
+export interface GeminiFunctionResponse {
+  id: string;
+  name: string;
+  response: unknown;
+}
 
 export interface GeminiConnectionCallbacks {
   onAudioReceived: (audioData: string, mimeType: string) => void;
@@ -20,6 +34,8 @@ export interface GeminiConnectionCallbacks {
   onInterrupted?: () => void;
   onError?: (error: Error) => void;
   onClose?: () => void;
+  /** Handle tool/function calls (e.g. send_collected_data). Return responses to send back to Gemini. */
+  onToolCall?: (functionCalls: GeminiFunctionCall[]) => Promise<GeminiFunctionResponse[]>;
 }
 
 export interface GeminiConnection {
@@ -92,6 +108,38 @@ export function createGeminiConnection(
         timestamp: new Date().toISOString(),
       });
       
+      // Optional tools for leads/data-collection agents (send_collected_data invoked before call end)
+      const tools = session.collectDataEnabled
+        ? [
+            {
+              functionDeclarations: [
+                {
+                  name: 'send_collected_data',
+                  description:
+                    'Submit the lead or customer data you have collected during this call (name, email, phone, qualifiers, and otherData). Call this when you have collected the requested information and before ending the call, so the data is saved and included in the call summary email.',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      name: { type: 'STRING', description: 'Customer or lead name' },
+                      email: { type: 'STRING', description: 'Email address' },
+                      phone: { type: 'STRING', description: 'Phone number' },
+                      qualifiers: {
+                        type: 'OBJECT',
+                        description: 'Any additional qualifier fields (e.g. interest, budget, product)',
+                      },
+                      otherData: {
+                        type: 'STRING',
+                        description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
+                      },
+                    },
+                    required: [] as string[],
+                  },
+                },
+              ],
+            },
+          ]
+        : undefined;
+
       // Send setup message
       const setupMessage = {
         setup: {
@@ -132,7 +180,8 @@ export function createGeminiConnection(
           },*/
           system_instruction: {
             parts: [{ text: session.systemPrompt }]
-          }
+          },
+          ...(tools && tools.length > 0 ? { tools } : {}),
         }
       };
 
@@ -168,9 +217,89 @@ export function createGeminiConnection(
         // });
         
         const message = JSON.parse(rawData);
-        
+        const msg = message as any;
+
+        // Handle tool/function calls (e.g. send_collected_data for leads agents)
+        const toolCall = msg.toolCall || msg.tool_call;
+        if (toolCall && callbacks.onToolCall && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+          const functionCalls: GeminiFunctionCall[] = (toolCall.functionCalls || toolCall.function_calls || []).map(
+            (fc: any) => ({
+              id: fc.id ?? fc.name,
+              name: fc.name ?? 'send_collected_data',
+              args: fc.args ?? {},
+            })
+          );
+          if (functionCalls.length > 0) {
+            for (const fc of functionCalls) {
+              const argsKeys = fc.args && typeof fc.args === 'object' ? Object.keys(fc.args) : [];
+              const argsValues = formatToolCallArgsForLog(
+                fc.args && typeof fc.args === 'object' ? (fc.args as Record<string, unknown>) : undefined
+              );
+              logger.info('🔧 [Gemini] Tool call received', {
+                toolCallId: fc.id,
+                toolName: fc.name,
+                argsKeys,
+                argsValues,
+                otherDataLength: typeof (fc.args as any)?.otherData === 'string' ? (fc.args as any).otherData.length : undefined,
+              });
+            }
+            logger.info('🔧 [Gemini] Tool call execution starting', {
+              count: functionCalls.length,
+              names: functionCalls.map((fc) => fc.name),
+            });
+            (async () => {
+              try {
+                const functionResponses = await callbacks.onToolCall!(functionCalls);
+                for (const fr of functionResponses) {
+                  const success = (fr.response as any)?.success === true;
+                  logger.info('🔧 [Gemini] Tool call execution result', {
+                    toolCallId: fr.id,
+                    toolName: fr.name,
+                    success,
+                  });
+                }
+                if (functionResponses.length > 0 && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+                  const toolResponseMessage = {
+                    toolResponse: {
+                      functionResponses: functionResponses.map((fr) => ({
+                        id: fr.id,
+                        name: fr.name,
+                        response: fr.response,
+                      })),
+                    },
+                  };
+                  geminiWs.send(JSON.stringify(toolResponseMessage));
+                  logger.info('🔧 [Gemini] Tool response sent to model', {
+                    responseCount: functionResponses.length,
+                    toolNames: functionResponses.map((fr) => fr.name),
+                  });
+                }
+              } catch (err) {
+                logger.error('🔧 [Gemini] onToolCall failed', {
+                  error: err instanceof Error ? err.message : String(err),
+                  stack: err instanceof Error ? err.stack : undefined,
+                  toolNames: functionCalls.map((fc) => fc.name),
+                });
+                if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+                  const fallbackResponses = functionCalls.map((fc) => ({
+                    id: fc.id,
+                    name: fc.name,
+                    response: { success: false, error: 'Tool handler failed' },
+                  }));
+                  geminiWs.send(
+                    JSON.stringify({ toolResponse: { functionResponses: fallbackResponses } })
+                  );
+                  logger.warn('🔧 [Gemini] Fallback tool response sent (failure)', {
+                    count: fallbackResponses.length,
+                  });
+                }
+              }
+            })();
+          }
+        }
+
         // Handle both camelCase (v1beta) and snake_case (v1alpha) formats
-        const serverContent = (message as any).serverContent || (message as any).server_content;
+        const serverContent = msg.serverContent || msg.server_content;
         
         // Log full message structure for debugging transcription issues
         if (serverContent) {

@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
     // Generate JWT token for WebSocket authentication
     const token = generateWebSocketToken(sessionId, siteId, fingerprint);
 
-    // Store session info for WebSocket handler
+    // Store session info for WebSocket handler (collectDataEnabled enables send_collected_data tool for leads agents)
     await storeSession(sessionId, {
       sessionId,
       siteId,
@@ -158,6 +158,7 @@ export async function POST(request: NextRequest) {
       apiKey: apiKey,
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: finalLanguage,
+      collectDataEnabled: agentConfig.collectDataEnabled === true,
     });
 
     // Return connection information

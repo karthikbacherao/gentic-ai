@@ -104,3 +104,32 @@ export function createLogger(prefix?: string): Logger {
  */
 export const logger = createLogger();
 
+const MAX_LOG_STRING_LENGTH = 300;
+
+/**
+ * Format tool-call args for logging: include values, truncate long strings to avoid huge logs.
+ */
+export function formatToolCallArgsForLog(
+  args: Record<string, unknown> | undefined
+): Record<string, unknown> | undefined {
+  if (!args || typeof args !== 'object') return args;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(args)) {
+    if (typeof v === 'string') {
+      out[k] =
+        v.length <= MAX_LOG_STRING_LENGTH
+          ? v
+          : v.slice(0, MAX_LOG_STRING_LENGTH) + `... (${v.length} chars)`;
+    } else if (v !== null && typeof v === 'object') {
+      const str = JSON.stringify(v);
+      out[k] =
+        str.length <= MAX_LOG_STRING_LENGTH
+          ? v
+          : str.slice(0, MAX_LOG_STRING_LENGTH) + `... (${str.length} chars)`;
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+

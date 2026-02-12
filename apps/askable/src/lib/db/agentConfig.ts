@@ -25,6 +25,8 @@ export interface AgentConfig {
   userId: string;
   /** Optional widget UI (color, status texts) for askable-ws widget. */
   widgetUi?: WidgetUiConfig;
+  /** When true, agent is configured to collect lead/customer data (e.g. Leads agents); enables send_collected_data tool on phone/Exotel. */
+  collectDataEnabled?: boolean;
 }
 
 /**
@@ -105,6 +107,12 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         }
       : undefined;
 
+    // Leads/data-collection agents: enable send_collected_data tool on phone/Exotel
+    const collectDataEnabled =
+      config?.collectDataEnabled === true ||
+      config?.dataCollection === true ||
+      (typeof config?.type === 'string' && config.type.toLowerCase() === 'leads');
+
     return {
       systemPrompt,
       languageCode,
@@ -112,6 +120,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       tenantId: agent.tenantId,
       userId: agent.userId,
       widgetUi,
+      collectDataEnabled: !!collectDataEnabled,
     };
   } catch (error) {
     console.error('[getAgentConfigBySiteId] Error fetching agent config:', error);

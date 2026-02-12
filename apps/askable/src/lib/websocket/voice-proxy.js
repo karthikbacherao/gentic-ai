@@ -98,6 +98,23 @@ const createLogger = (prefix) => {
 
 const logger = createLogger('voice-proxy');
 
+const MAX_LOG_STRING_LENGTH = 300;
+function formatToolCallArgsForLog(args) {
+  if (!args || typeof args !== 'object') return args;
+  const out = {};
+  for (const [k, v] of Object.entries(args)) {
+    if (typeof v === 'string') {
+      out[k] = v.length <= MAX_LOG_STRING_LENGTH ? v : v.slice(0, MAX_LOG_STRING_LENGTH) + `... (${v.length} chars)`;
+    } else if (v !== null && typeof v === 'object') {
+      const str = JSON.stringify(v);
+      out[k] = str.length <= MAX_LOG_STRING_LENGTH ? v : str.slice(0, MAX_LOG_STRING_LENGTH) + `... (${str.length} chars)`;
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 // Initialize Redis client
 const redis = new Redis({
   url: process.env.UPSTASH_REDIS_URL || 'https://frank-bonefish-33271.upstash.io',
@@ -280,7 +297,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   const conversationTranscript = [];
   const startTimestamp = Date.now();
   let summaryGenerated = false;
-  
+  // Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled)
+  let collectedData = null;
+
   // Buffer for user input chunks (transcriptions come in chunks, need to combine on turn completion)
   let userInputBuffer = '';
   let lastTrackedUserInput = '';
@@ -361,6 +380,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           visitorId,
           visitorInfo,
           apiKey: session.apiKey, // Pass API key for summary generation
+          collectedData: collectedData || undefined,
         }),
       });
       
@@ -464,12 +484,45 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
     geminiWs.on('open', () => {
       logger.debug('Connected to Gemini WebSocket');
-     
+
+      // Optional tools for leads/data-collection agents (send_collected_data)
+      const tools = session.collectDataEnabled
+        ? [
+            {
+              functionDeclarations: [
+                {
+                  name: 'send_collected_data',
+                  description:
+                    'Submit the lead or customer data you have collected during this conversation (name, email, phone, qualifiers, and otherData). Call this when you have collected the requested information and before ending the conversation, so the data is saved and included in the summary email.',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      name: { type: 'STRING', description: 'Customer or lead name' },
+                      email: { type: 'STRING', description: 'Email address' },
+                      phone: { type: 'STRING', description: 'Phone number' },
+                      qualifiers: {
+                        type: 'OBJECT',
+                        description: 'Any additional qualifier fields (e.g. interest, budget, product)',
+                      },
+                      otherData: {
+                        type: 'STRING',
+                        description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
+                      },
+                    },
+                    required: [],
+                  },
+                },
+              ],
+            },
+          ]
+        : undefined;
+
       const setupMessage = {
         setup: {
           model: session.model,
           input_audio_transcription: {},
           output_audio_transcription: {},
+          ...(tools && tools.length > 0 ? { tools } : {}),
           generation_config: {
             // Native audio models only support AUDIO modality
             // Text transcripts come via output_audio_transcription instead
@@ -576,7 +629,69 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       try {
         const rawData = data.toString();
         const message = JSON.parse(rawData);
-        
+
+        // Handle tool/function calls (e.g. send_collected_data for leads agents)
+        const toolCall = message.toolCall || message.tool_call;
+        if (toolCall && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+          const functionCalls = toolCall.functionCalls || toolCall.function_calls || [];
+          if (functionCalls.length > 0) {
+            logger.info('🔧 [VoiceProxy] Tool call execution started', {
+              sessionId,
+              count: functionCalls.length,
+              toolNames: functionCalls.map((fc) => fc.name),
+            });
+            const functionResponses = [];
+            for (const fc of functionCalls) {
+              const argsKeys = fc.args && typeof fc.args === 'object' ? Object.keys(fc.args) : [];
+              const argsValues = formatToolCallArgsForLog(fc.args);
+              logger.info('🔧 [VoiceProxy] Tool call received', {
+                sessionId,
+                toolCallId: fc.id || fc.name,
+                toolName: fc.name,
+                argsKeys,
+                argsValues,
+                otherDataLength: typeof fc.args?.otherData === 'string' ? fc.args.otherData.length : undefined,
+              });
+              if (fc.name === 'send_collected_data' && fc.args) {
+                collectedData = { ...(collectedData || {}), ...fc.args };
+                const storedValues = formatToolCallArgsForLog(collectedData);
+                logger.info('📋 [VoiceProxy] send_collected_data executed: collected data stored', {
+                  sessionId,
+                  keys: Object.keys(collectedData),
+                  argsValues: storedValues,
+                  otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
+                });
+                functionResponses.push({ id: fc.id || fc.name, name: fc.name || 'send_collected_data', response: { success: true } });
+              } else {
+                logger.warn('🔧 [VoiceProxy] Tool not supported', {
+                  sessionId,
+                  toolName: fc.name,
+                  toolCallId: fc.id || fc.name,
+                });
+                functionResponses.push({
+                  id: fc.id || fc.name,
+                  name: fc.name || 'send_collected_data',
+                  response: { success: false, error: 'Unknown or unsupported tool' },
+                });
+              }
+            }
+            if (functionResponses.length > 0) {
+              const toolResponseMessage = {
+                toolResponse: {
+                  functionResponses,
+                },
+              };
+              geminiWs.send(JSON.stringify(toolResponseMessage));
+              logger.info('🔧 [VoiceProxy] Tool response sent to model', {
+                sessionId,
+                responseCount: functionResponses.length,
+                toolNames: functionResponses.map((fr) => fr.name),
+                results: functionResponses.map((fr) => ({ name: fr.name, success: fr.response?.success === true })),
+              });
+            }
+          }
+        }
+
         // Send initial message after setup is confirmed (first message from Gemini)
         if (setupSent && !initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
           initialMessageSent = true;

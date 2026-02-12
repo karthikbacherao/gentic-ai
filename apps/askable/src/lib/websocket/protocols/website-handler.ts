@@ -9,9 +9,14 @@
  */
 
 import WebSocket from 'ws';
-import { createLogger } from '@/lib/utils/logger';
+import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
-import { createGeminiConnection, GeminiConnection } from './gemini-connection';
+import {
+  createGeminiConnection,
+  GeminiConnection,
+  type GeminiFunctionCall,
+  type GeminiFunctionResponse,
+} from './gemini-connection';
 import { WebsiteIncomingMessage } from './types';
 import { generateAndStoreConversationSummary } from '@/lib/conversation-summary';
 
@@ -32,7 +37,9 @@ export async function handleWebsiteConnection(
   const conversationTranscript: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   const startTimestamp = Date.now();
   let summaryGenerated = false;
-  
+  /** Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled). */
+  let collectedData: Record<string, unknown> | null = null;
+
   // Buffer for user input chunks (transcriptions come in chunks, need to combine on turnComplete)
   let userInputBuffer = '';
   let lastTrackedUserInput = '';
@@ -84,6 +91,7 @@ export async function handleWebsiteConnection(
         visitorInfo,
         sendEmail: shouldSendEmail && !!emailRecipient,
         emailRecipient: emailRecipient || undefined,
+        collectedData: collectedData ?? undefined,
       }
     )
       .then((summary) => {
@@ -218,6 +226,55 @@ export async function handleWebsiteConnection(
         clientWs.close();
       }
     },
+    onToolCall: async (functionCalls: GeminiFunctionCall[]): Promise<GeminiFunctionResponse[]> => {
+      logger.info('🔧 [Website] Tool call execution started', {
+        sessionId: session.sessionId,
+        count: functionCalls.length,
+        toolNames: functionCalls.map((fc) => fc.name),
+      });
+      const responses: GeminiFunctionResponse[] = [];
+      for (const fc of functionCalls) {
+        const argsKeys = fc.args && typeof fc.args === 'object' ? Object.keys(fc.args) : [];
+        const argsValues = formatToolCallArgsForLog(
+          fc.args && typeof fc.args === 'object' ? (fc.args as Record<string, unknown>) : undefined
+        );
+        logger.debug('🔧 [Website] Executing tool', {
+          sessionId: session.sessionId,
+          toolCallId: fc.id,
+          toolName: fc.name,
+          argsKeys,
+          argsValues,
+        });
+        if (fc.name === 'send_collected_data' && fc.args) {
+          collectedData = { ...(collectedData ?? {}), ...fc.args } as Record<string, unknown>;
+          const storedValues = formatToolCallArgsForLog(collectedData);
+          logger.info('📋 [Website] send_collected_data executed: collected data stored', {
+            sessionId: session.sessionId,
+            keys: Object.keys(collectedData),
+            argsValues: storedValues,
+            otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
+          });
+          responses.push({ id: fc.id, name: fc.name, response: { success: true } });
+        } else {
+          logger.warn('🔧 [Website] Tool not supported', {
+            sessionId: session.sessionId,
+            toolName: fc.name,
+            toolCallId: fc.id,
+          });
+          responses.push({
+            id: fc.id,
+            name: fc.name,
+            response: { success: false, error: 'Unknown or unsupported tool' },
+          });
+        }
+      }
+      logger.info('🔧 [Website] Tool call execution completed', {
+        sessionId: session.sessionId,
+        responseCount: responses.length,
+        results: responses.map((r) => ({ name: r.name, success: (r.response as any)?.success === true })),
+      });
+      return responses;
+    },
     onClose: () => {
       logger.debug('Gemini connection closed');
       
@@ -295,6 +352,7 @@ export async function handleWebsiteConnection(
           visitorInfo,
           sendEmail: shouldSendEmail && !!emailRecipient,
           emailRecipient: emailRecipient || undefined,
+          collectedData: collectedData ?? undefined,
         }
       )
         .then((summary) => {
@@ -356,6 +414,7 @@ export async function handleWebsiteConnection(
           visitorInfo,
           sendEmail: shouldSendEmail && !!emailRecipient,
           emailRecipient: emailRecipient || undefined,
+          collectedData: collectedData ?? undefined,
         }
       ).catch((error) => {
         logger.error('Failed to generate conversation summary on error', {

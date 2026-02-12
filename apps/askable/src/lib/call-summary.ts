@@ -60,6 +60,7 @@ export async function generateCallSummary(
  * @param callDuration - Call duration in milliseconds (optional)
  * @param agentId - Agent ID used for the call (optional)
  * @param toPhoneNumber - To phone number (called number - optional)
+ * @param collectedData - Lead/customer data from send_collected_data tool (optional)
  * @returns Stored call summary (CallSummary format for backward compatibility)
  */
 export async function generateAndStoreCallSummary(
@@ -69,7 +70,8 @@ export async function generateAndStoreCallSummary(
   apiKey: string,
   callDuration?: number,
   agentId?: string,
-  toPhoneNumber?: string
+  toPhoneNumber?: string,
+  collectedData?: Record<string, unknown>
 ): Promise<CallSummary | null> {
   try {
     logger.info('Starting call summary generation and storage', {
@@ -96,6 +98,7 @@ export async function generateAndStoreCallSummary(
         phoneNumber: normalizedPhoneNumber,
         toPhoneNumber: normalizedToPhoneNumber,
         sendEmail: false, // We'll handle email separately for backward compatibility
+        collectedData,
       }
     );
 
@@ -130,7 +133,8 @@ export async function generateAndStoreCallSummary(
         callSummary,
         recipientEmail,
         normalizedPhoneNumber,
-        normalizedToPhoneNumber
+        normalizedToPhoneNumber,
+        collectedData
       ).catch((emailError) => {
         logger.warn('Failed to send call summary email automatically', {
           error: emailError instanceof Error ? emailError.message : String(emailError),

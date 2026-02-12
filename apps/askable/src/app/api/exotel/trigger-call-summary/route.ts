@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
       apiKey,
       duration,
       agentId,
+      collectedData,
     } = body;
 
     if (!sessionId || !phoneNumber || !transcript || !apiKey) {
@@ -74,7 +75,8 @@ export async function POST(request: NextRequest) {
       apiKey,
       duration,
       agentId,
-      toPhoneNumber
+      toPhoneNumber,
+      collectedData
     );
 
     if (!summary) {
