@@ -36,6 +36,10 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 
 ### Version 0.2.0 (Next Release)
 
+No features planned for v0.2.0; dashboard enhancements are deferred to future releases.
+
+### Version 0.3.0 (Future Release)
+
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
 | **AS-DASH-2-1** | **Analytics Dashboard Implementation** | High | ❌ Not Started | Complete analytics dashboards with real data, charts, and metrics | Data fetching APIs, chart components, real-time updates, metric calculations |
@@ -43,11 +47,6 @@ The Askable Dashboard is currently at version 0.1.0 with partial implementation 
 | **AS-DASH-2-3** | **Security Features Implementation** | High | ❌ Not Started | Complete security management (audit logging, encryption, PII management, RBAC) | Audit log backend, encryption management, PII detection, role-based access control |
 | **AS-DASH-2-4** | **Billing Integration** | Medium | ❌ Not Started | Payment processing, subscription management, usage tracking, invoice generation | Payment gateway integration, subscription logic, usage metering, invoice system |
 | **AS-DASH-2-5** | **Real-time Data Updates** | Medium | ❌ Not Started | Real-time updates for analytics, agent status, and conversation metrics | WebSocket integration, server-sent events, polling mechanisms, state management |
-
-### Version 0.3.0 (Future Release)
-
-| Feature ID | Feature | Priority | Status | Description | Implementation Details |
-|-----------|---------|----------|--------|-------------|----------------------|
 | **AS-DASH-3-1** | **Advanced Analytics** | High | ❌ Not Started | Custom reports, data export, advanced filtering, predictive analytics | Report builder, export functionality, advanced filters, ML-based insights |
 | **AS-DASH-3-2** | **Integration Implementations** | High | ❌ Not Started | Functional CRM, marketing, and ticketing system integrations | API integrations, webhook handling, data synchronization, error handling |
 | **AS-DASH-3-3** | **Team Collaboration** | Medium | ❌ Not Started | Team management, permissions, collaboration features, activity feeds | Team CRUD, permission system, activity tracking, notification system |

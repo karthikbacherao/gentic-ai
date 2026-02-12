@@ -1,0 +1,170 @@
+# Release v0.2.0 — Master release document
+
+**Release version:** v0.2.0  
+**Rlse mgmt owner:** Karthik Bacherao  
+**Last updated:** 2026-02-12
+
+---
+
+## Status (top-level)
+
+| Status | Value | Target date |
+|--------|--------|-------------|
+| Dev status | <span style="color:#e67700">**Not started**</span> | 2026-03-05 |
+| QA status | <span style="color:#c00">**Not started**</span> | 2026-03-10 |
+| Integration status | <span style="color:#c00">**Not started**</span> | 2026-03-12 |
+| Overall release status | <span style="color:#e67700">**Planning**</span> | 2026-03-15 |
+
+*Legend: <span style="color:green">**Green**</span> = Complete / Released · <span style="color:#e67700">**Orange**</span> = In progress / On track · <span style="color:#c00">**Red**</span> = Not started / Blocked*
+
+---
+
+## Executive summary
+
+v0.2.0 is the second production release of the **Askable** platform, building on v0.1.0. It targets improvements from v0.1.0 deferred items: connection pooling for faster phone/agent connect times, language detection fixes, coverage uplift to 60% (combined integration + regression), and any additional features defined in the v0.2 project/version plan.
+
+**Timelines:** Code freeze March 4, 2026; DEV complete March 5; UT complete March 7; QA window March 10–13; go/no-go March 14; **release target March 15, 2026**.
+
+**Scope:**
+
+- **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), test coverage 60% (combined integration + regression), security/dependency follow-up, and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
+- **Out of scope / deferred for v0.2.0 unless explicitly added:** Full dashboard UI completion, encryption at rest, comprehensive audit logging, horizontal scaling, full E2E automation. Items explicitly marked for v0.3.0 in the askable docs (e.g. load balancing, recommended product URLs, intent-based auto-open) remain out of scope for v0.2.0.
+
+**Project / apps:** Askable (apps/askable), Knowledge Service (apps/knowledge-service), Dashboard (apps/dashboard); shared packages (packages/ui, packages/lib, packages/database).
+
+---
+
+## Planned scope (from askable docs)
+
+The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use these as the source of truth for what *can* be planned; final scope for the March 15 release should be agreed by the team (subset by priority/capacity).
+
+### Askable WS Server — [askable-ws-server.md](../../apps/askable/askable-ws-server.md)
+
+| Feature ID | Feature | Priority | Description |
+|------------|---------|----------|-------------|
+| **AS-WS-2-1** | Connection Pooling | High | Reuse Gemini WebSocket connections to improve connection establishment speed (addresses RLSE-001). Pool manager, reuse logic, health checks, pool size config. |
+| **AS-WS-2-6** | Dynamic Handoff to Human Agents | High | Intelligent handoff from AI agent to human sales/support agents; groups, dynamic phone selection, sticky routing, pre-call summaries, live CRM updates. |
+| **AS-WS-2-7** | Leads & Customer Data Collection | High | Collect lead/customer details (phone, email, name, basic qualifiers) from both website and phone-call agents as first-class WS features. |
+| **AS-WS-2-8** | LeadsQual Agent Flows | High | Specialized “LeadsQual” agent flows for qualifying inbound leads before human handoff, integrated with data collection. |
+| **AS-WS-2-9** | PreSales Agent Flows | High | Pre-sales agents that guide users through discovery/objections and then hand off warm leads to sales. |
+| **AS-WS-2-10** | Customer Service Agents with Data Collection & Knowledgeable Answering | High | Customer service agents that collect case data and answer questions via Knowledge Service before optionally escalating. |
+
+### Askable Widget — [askable-widget.md](../../apps/askable/askable-widget.md)
+
+| Feature ID | Feature | Priority | Description |
+|------------|---------|----------|-------------|
+| **AS-WIDGET-2-6** | Embeddable Voice Widget with Dynamic Actions | High | In-page embeddable voice widget (`askable-embed.js`) with configurable dynamic action buttons (e.g. “Request callback”, “Book demo”). |
+| **AS-WIDGET-2-8** | Embeddable Voice Forms for Data Collection | High | Voice-powered embeddable forms for collecting lead/customer data (name, email, phone, qualifiers) and submitting to backend/CRM. |
+| **AS-WIDGET-2-2** | Basic Widget Analytics | High | Basic analytics to track widget loads, mic clicks, sessions started/ended, and key error events. |
+| **AS-WIDGET-2-4** | Enhanced Customization | Medium | Theme, sizing, positioning, and branding options to align widgets with tenant branding. |
+
+### Knowledge Service — [askable-knowledge-service.md](../../apps/askable/askable-knowledge-service.md)
+
+No additional v0.2.0 features planned; Knowledge Service roadmap items remain future (post v0.2.0).
+
+### Dashboard — [askable-dashboard.md](../../apps/askable/askable-dashboard.md)
+
+No additional v0.2.0 features planned; dashboard enhancements remain future (post v0.2.0).
+
+### Performance — [askable-performance.md](../../apps/askable/askable-performance.md)
+
+| Feature ID | Feature | Priority | Description |
+|------------|---------|----------|-------------|
+| **AS-PERF-2-1** | Redis Caching Layer | High | Cache agent configs, session data, frequently accessed data; TTL, invalidation, warming. |
+| **AS-PERF-2-2** | CDN Integration | High | CDN for widget script delivery to reduce global latency. |
+| **AS-PERF-2-3** | Connection Pooling | High | Same as AS-WS-2-1 (WebSocket server). |
+
+### Observability — [askable-observability.md](../../apps/askable/askable-observability.md)
+
+| Feature ID | Feature | Priority | Description |
+|------------|---------|----------|-------------|
+| **AS-OBS-2-2** | Real-time Alerting | High | Alerts for critical errors, connection failures, and performance issues; alert rules, notification channels, escalation. |
+
+### Storage & Scalability — [askable-storage-scalability.md](../../apps/askable/askable-storage-scalability.md)
+
+No features planned for v0.2.0; storage and scalability enhancements are deferred to future releases.
+
+### Testing & Testability — [askable-testing-testability.md](../../apps/askable/askable-testing-testability.md)
+
+| Feature ID | Feature | Priority | Description |
+|------------|---------|----------|-------------|
+| **AS-TEST-2-1** | Unit Testing Framework | High | ✅ **Completed** — Vitest-based unit testing framework and utilities. |
+| **AS-TEST-2-2** | Integration Testing (Framework + Test Cases) | High | Integration testing framework and core API/service test cases with defined coverage requirements. |
+| **AS-TEST-2-3** | E2E Testing Framework & Common Scenarios | High | E2E framework (Playwright/Cypress) and test cases for common user scenarios (widget, WS, key flows). |
+| **AS-TEST-2-4** | Test Coverage Requirements & Reporting (60% v0.2.0)** | High | Coverage requirements and reporting targeting **60% combined** for v0.2.0, wired into CI and go/no-go criteria. |
+
+### Release-level fixes (from v0.1.0)
+
+| ID | Summary | Source |
+|----|---------|--------|
+| **RLSE-001** | Connection pooling for faster phone/agent connect (~10s today) | v0.1.0 open bugs → AS-WS-2-1 / AS-PERF-2-3 |
+| **RLSE-002** | Language detection robustness (agent language vs configured) | v0.1.0 open bugs; relates to AS-KS-2-1 / multilingual and agent config |
+
+**Note:** The askable docs also define v0.3.0 roadmaps (e.g. load balancing, advanced theming, recommended product URLs, intent-based auto-open). Those are out of scope for v0.2.0.
+
+---
+
+## Timeline
+
+| Milestone | Target date | Status / notes |
+|-----------|-------------|----------------|
+| Code freeze | 2026-03-04 | Only fixes after this date |
+| DEV complete | 2026-03-05 | All planned features implemented |
+| UT complete | 2026-03-07 | Unit tests green; coverage threshold met |
+| QA – Smoke | 2026-03-10 | Regression/smoke suite pass |
+| QA – Regression | 2026-03-11 | Full regression suite pass |
+| QA – Integration | 2026-03-12 | API/DB integration tests pass |
+| QA – Sign-off | 2026-03-13 | All test suites passing, ready for release |
+| Go/no-go | 2026-03-14 | Owner: Karthik Bacherao |
+| Release date | 2026-03-15 | Target ship date |
+
+---
+
+## Go/no-go decision criteria
+
+### Expected targets at go/no-go
+
+- **Code coverage:** Minimum **60%** combined integration + regression line coverage (per v0.1.0 roadmap). Measured via `npm run test:unit:coverage` and combined integration/regression coverage. Exceptions documented in this doc.
+- **Integration test pass rate:** 100% (or documented exceptions and process).
+- **Regression run status:** All critical tests passing; process for known flakes or skipped tests documented.
+- **Perf run status:** No critical regressions; performance tests run if defined; baseline or "no regression" policy.
+- **Security test run status:** `npm audit` and secret scan run; no critical/high unmitigated; exceptions require rlse-mgmt owner approval and mitigation plan.
+- **Open bugs:** See "Deciding on open bugs at release date" below.
+
+### Deciding on open bugs at release date
+
+- **P0 / P1:** No open P0 or P1 bugs at go/no-go. If one is found, fix before release or slip release.
+- **P2:** May ship with open P2 only if: (1) documented in "Open bugs and gating issues" below, (2) impact and mitigation/workaround described, (3) rlse-mgmt owner and tech lead approve.
+- **P3+:** May be deferred with a tracking issue; list in open bugs with "defer" decision.
+- **Approvers for shipping with known bugs:** Rlse mgmt owner + tech lead (or as per project).
+- **Per-bug requirement:** Severity, impact, mitigation or workaround, and decision (ship / defer / fix before release) must be recorded in the open bugs section.
+
+---
+
+## Open bugs or other gating issues tracked by rlse-mgmt
+
+| ID | Summary | Severity | Status | Decision |
+|----|---------|----------|--------|----------|
+| RLSE-001 | Phone call agent connection times ~10s; connection pooling required. | P2 (Performance) | Open | Target fix in v0.2.0 (connection pooling on WS server). |
+| RLSE-002 | Language detection flaky; agent may speak in wrong language. | P3 (Low) | Open | Target fix in v0.2.0. |
+
+*Update this table as bugs are found or resolved. Keep it as the single place for gating items for v0.2.0.*
+
+---
+
+## Related docs
+
+- [Release v0.1.0](../v0.1.0/rlse-doc.md) — previous release
+- [Askable platform overview](../../apps/askable/Askable.md)
+- **v0.2.0 scope source:** `apps/askable/askable-*.md` (askable-ws-server.md, askable-widget.md, askable-knowledge-service.md, askable-dashboard.md, askable-performance.md, askable-observability.md, askable-storage-scalability.md, askable-testing-testability.md)
+- Test spec / regression plan (v0.2 when created): `docs/v0.2/` — reference `.cursor/commands/testing/run-tests.md` for running suites
+- Security: `.cursor/commands/security/run-security-checks.md`, optionally `run-audit-reports.md` before release
+
+---
+
+## Next steps
+
+1. **Complete v0.2 project/version plan** — Use `.cursor/commands/project-mgmt/create-new-project-version.md` and `create-project-plan-with-documents.md` if not already done.
+2. **Development** — Implement features and fixes; track progress in this doc.
+3. **Pre-release** — When dev is complete, run `.cursor/commands/rlse-mgmt/pre-release-checklist.md` and fix any failures.
+4. **Deploy** — When checklist passes, use `.cursor/commands/rlse-mgmt/deploy-release.md` to perform the release.

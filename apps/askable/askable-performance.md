@@ -38,13 +38,13 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 | **AS-PERF-2-1** | **Redis Caching Layer** | High | ❌ Not Started | Implement Redis caching for agent configs, session data, and frequently accessed data | Cache strategy, TTL management, cache invalidation, cache warming |
 | **AS-PERF-2-2** | **CDN Integration** | High | ❌ Not Started | Integrate CDN for widget script delivery to reduce global latency | CDN configuration, asset optimization, cache headers, geographic distribution |
 | **AS-PERF-2-3** | **Connection Pooling** | High | ❌ Not Started | Implement connection pooling for WebSocket server to improve connection establishment speed | Pool management, connection reuse, health checks, failover |
-| **AS-PERF-2-4** | **Performance Monitoring** | High | ❌ Not Started | Implement comprehensive performance monitoring and metrics collection | Metrics collection, APM integration, dashboards, alerting |
-| **AS-PERF-2-5** | **Database Query Optimization** | Medium | ❌ Not Started | Optimize database queries, add indexes, implement query monitoring | Query analysis, index optimization, slow query logging, query caching |
 
 ### Version 0.3.0 (Future Release)
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
+| **AS-PERF-2-4** | **Performance Monitoring** | High | ❌ Not Started | Implement comprehensive performance monitoring and metrics collection | Metrics collection, APM integration, dashboards, alerting |
+| **AS-PERF-2-5** | **Database Query Optimization** | Medium | ❌ Not Started | Optimize database queries, add indexes, implement query monitoring | Query analysis, index optimization, slow query logging, query caching |
 | **AS-PERF-3-1** | **Advanced Caching Strategies** | High | ❌ Not Started | Multi-level caching, cache warming, intelligent cache invalidation | L1/L2 cache, predictive caching, cache analytics |
 | **AS-PERF-3-2** | **Load Balancing** | High | ❌ Not Started | Implement load balancing for WebSocket servers and API endpoints | Load balancer configuration, health checks, session affinity |
 | **AS-PERF-3-3** | **Database Read Replicas** | Medium | ❌ Not Started | Implement read replicas for improved read performance | Replica configuration, read/write splitting, replication lag monitoring |

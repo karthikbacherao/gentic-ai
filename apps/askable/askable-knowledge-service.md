@@ -38,6 +38,10 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 
 ### Version 0.2.0 (Next Release)
 
+No features planned for v0.2.0; Knowledge Service enhancements are deferred to future releases.
+
+### Version 0.3.0 (Future Release)
+
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
 | **AS-KS-2-1** | **Cross-lingual Search** | High | ❌ Not Started | Enable search across multiple languages with automatic language detection and translation | Multi-language embeddings, language detection, query translation, cross-language matching |
@@ -45,11 +49,6 @@ The Askable Knowledge Service is currently at version 0.1.0 and is fully operati
 | **AS-KS-2-3** | **Document Connector Support** | Medium | ❌ Not Started | Add support for indexing PDF, Word, Excel, and other document formats | Document parsing libraries, format converters, metadata extraction, chunking strategies |
 | **AS-KS-2-4** | **Query Expansion** | Medium | ❌ Not Started | Implement query expansion with synonyms, related terms, and semantic variations | Synonym dictionaries, semantic expansion, query rewriting, expansion strategies |
 | **AS-KS-2-5** | **Search Analytics Dashboard** | Medium | ❌ Not Started | Comprehensive analytics for search queries, results, and user behavior | Query analytics, result click-through rates, search trends, performance metrics |
-
-### Version 0.3.0 (Future Release)
-
-| Feature ID | Feature | Priority | Status | Description | Implementation Details |
-|-----------|---------|----------|--------|-------------|----------------------|
 | **AS-KS-3-1** | **Real-time Indexing** | High | ❌ Not Started | Support for real-time content updates and incremental indexing | Webhook integration, change detection, incremental updates, real-time sync |
 | **AS-KS-3-2** | **Advanced Filtering** | Medium | ❌ Not Started | Enhanced filtering with faceted search, date ranges, and complex queries | Faceted search, advanced query builder, filter combinations, filter analytics |
 | **AS-KS-3-3** | **Knowledge Graph Integration** | Medium | ❌ Not Started | Build and leverage knowledge graphs for enhanced search and relationships | Graph database integration, entity extraction, relationship mapping, graph queries |

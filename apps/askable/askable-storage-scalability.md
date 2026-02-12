@@ -34,6 +34,10 @@ The Askable platform is currently at version 0.1.0 with partial storage and scal
 
 ### Version 0.2.0 (Next Release)
 
+No features planned for v0.2.0; storage and scalability enhancements are deferred to future releases.
+
+### Version 0.3.0 (Future Release)
+
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
 | **AS-STOR-2-1** | **Horizontal Scaling** | High | ❌ Not Started | Implement load balancing and connection distribution for WebSocket servers | Load balancer setup, session affinity, health checks, failover |
@@ -41,11 +45,6 @@ The Askable platform is currently at version 0.1.0 with partial storage and scal
 | **AS-STOR-2-3** | **Database Connection Pooling** | High | ❌ Not Started | Implement connection pooling for improved performance and resource management | Pool configuration, connection reuse, pool monitoring, pool sizing |
 | **AS-STOR-2-4** | **Read Replicas** | Medium | ❌ Not Started | Implement read replicas for improved read performance | Replica setup, read/write splitting, replication lag monitoring |
 | **AS-STOR-2-5** | **Data Archival** | Medium | ❌ Not Started | Implement data archival and lifecycle management for old data | Archival policies, automated archival, cold storage, data retention |
-
-### Version 0.3.0 (Future Release)
-
-| Feature ID | Feature | Priority | Status | Description | Implementation Details |
-|-----------|---------|----------|--------|-------------|----------------------|
 | **AS-STOR-3-1** | **Database Sharding** | High | ❌ Not Started | Implement database sharding for extreme scale | Shard key selection, shard routing, cross-shard queries, shard rebalancing |
 | **AS-STOR-3-2** | **Auto-scaling** | High | ❌ Not Started | Implement automatic scaling based on load | Auto-scaling policies, metrics-based scaling, predictive scaling |
 | **AS-STOR-3-3** | **Distributed Caching** | Medium | ❌ Not Started | Implement distributed caching layer | Cache distribution, cache coherence, cache invalidation, cache warming |

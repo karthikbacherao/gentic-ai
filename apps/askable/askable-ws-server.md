@@ -40,17 +40,21 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
-| **AS-WS-2-1** | **Connection Pooling** | High | ❌ Not Started | Reuse Gemini WebSocket connections to improve connection establishment speed and efficiency | Connection pool manager, connection reuse logic, pool size configuration, connection health checks |
-| **AS-WS-2-2** | **Health Monitoring Endpoints** | High | ❌ Not Started | HTTP health check endpoints for load balancers and monitoring systems | Health check route, readiness probe, liveness probe, metrics endpoint |
-| **AS-WS-2-3** | **Enhanced Error Handling** | High | ❌ Not Started | Comprehensive error categorization, retry logic, error recovery mechanisms | Error classification, automatic retry, circuit breaker pattern, error recovery |
-| **AS-WS-2-4** | **Connection Metrics Collection** | Medium | ❌ Not Started | Real-time metrics for connections, latency, throughput, and error rates | Metrics collection library, Prometheus integration, custom metrics, dashboard integration |
-| **AS-WS-2-5** | **Graceful Shutdown** | Medium | ❌ Not Started | Proper connection cleanup and graceful server shutdown | Signal handling, connection draining, cleanup procedures, shutdown hooks |
-| **AS-WS-2-6** | **Dynamic Handoff to Human Agents** | High | ❌ Not Started | Intelligent handoff from AI agent to one or more real human sales or support agents configured in groups, with dynamic phone selection and CRM updates | Agent-led qualifying questions, dynamic group-based phone number selection, sticky routing, pre-connection call summaries for humans, live CRM status updates during handoff |
+| **AS-WS-2-1** | **Connection Pooling** | High | ❌ Not Started | Reuse Gemini WebSocket connections to improve connection establishment speed and efficiency (addresses RLSE-001). | Connection pool manager, connection reuse logic, pool size configuration, connection health checks |
+| **AS-WS-2-6** | **Dynamic Handoff to Human Agents** | High | ❌ Not Started | Intelligent handoff from AI agent to one or more real human sales or support agents configured in groups, with dynamic phone selection and CRM updates. | Agent-led qualifying questions, dynamic group-based phone number selection, sticky routing, pre-connection call summaries for humans, live CRM status updates during handoff |
+| **AS-WS-2-7** | **Leads & Customer Data Collection** | High | ❌ Not Started | First-class support in WS flows to collect lead/customer details (phone, email, name, basic qualifiers) from both website and phone-call agents. | Standardized message types for data capture, validation, storage schema for lead/customer profiles, hooks into workflow/CRM pipelines. |
+| **AS-WS-2-8** | **LeadsQual Agent Flows** | High | ❌ Not Started | Specialized “LeadsQual” agent behavior for qualifying inbound leads before handoff. | Configurable qualifying questions, scoring rules, tagging, and integration with dynamic handoff and lead storage. |
+| **AS-WS-2-9** | **PreSales Agent Flows** | High | ❌ Not Started | Pre-sales conversation flows that combine product discovery, objection handling, and warm handoff to sales. | Agent configuration templates, scripted pre-sales flows, tight integration with lead data and CRM updates. |
+| **AS-WS-2-10** | **Customer Service Agents with Data Collection** | High | ❌ Not Started | Customer service–oriented agents that collect case details and perform knowledgeable answering using the Knowledge Service. | Standardized ticket/case data capture, linkage to knowledge search results, and optional escalation via dynamic handoff. |
 
 ### Version 0.3.0 (Future Release)
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
+| **AS-WS-2-2** | **Health Monitoring Endpoints** | High | ❌ Not Started | HTTP health check endpoints for load balancers and monitoring systems | Health check route, readiness probe, liveness probe, metrics endpoint |
+| **AS-WS-2-3** | **Enhanced Error Handling** | High | ❌ Not Started | Comprehensive error categorization, retry logic, error recovery mechanisms | Error classification, automatic retry, circuit breaker pattern, error recovery |
+| **AS-WS-2-4** | **Connection Metrics Collection** | Medium | ❌ Not Started | Real-time metrics for connections, latency, throughput, and error rates | Metrics collection library, Prometheus integration, custom metrics, dashboard integration |
+| **AS-WS-2-5** | **Graceful Shutdown** | Medium | ❌ Not Started | Proper connection cleanup and graceful server shutdown | Signal handling, connection draining, cleanup procedures, shutdown hooks |
 | **AS-WS-3-1** | **Load Balancing Support** | High | ❌ Not Started | Support for multiple server instances with load balancing | Sticky sessions, session affinity, shared Redis state, load balancer configuration |
 | **AS-WS-3-2** | **Horizontal Scaling** | High | ❌ Not Started | Multi-instance deployment with shared state and session management | Shared session storage, distributed locking, instance coordination, scaling configuration |
 | **AS-WS-3-3** | **Advanced Monitoring** | Medium | ❌ Not Started | Comprehensive APM integration, distributed tracing, performance profiling | APM tool integration, distributed tracing, performance profiling, alerting |

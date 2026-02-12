@@ -35,16 +35,16 @@ The Askable platform is currently at version 0.1.0 with partial observability im
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
-| **AS-OBS-2-1** | **APM Integration** | High | ❌ Not Started | Integrate Application Performance Monitoring tool for comprehensive monitoring | APM tool selection, SDK integration, instrumentation, performance tracking |
 | **AS-OBS-2-2** | **Real-time Alerting** | High | ❌ Not Started | Implement alerting for critical errors, connection failures, and performance issues | Alert rules, notification channels, alert escalation, alert management |
-| **AS-OBS-2-3** | **Metrics Dashboards** | High | ❌ Not Started | Create dashboards for real-time metrics visualization | Dashboard creation, metric visualization, real-time updates, custom dashboards |
-| **AS-OBS-2-4** | **Distributed Tracing** | Medium | ❌ Not Started | Implement distributed tracing for request flow across services | Tracing SDK, trace collection, trace analysis, service map |
-| **AS-OBS-2-5** | **Log Aggregation** | Medium | ❌ Not Started | Implement centralized log aggregation and analysis | Log aggregation tool, log shipping, log search, log analysis |
 
 ### Version 0.3.0 (Future Release)
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
+| **AS-OBS-2-1** | **APM Integration** | High | ❌ Not Started | Integrate Application Performance Monitoring tool for comprehensive monitoring | APM tool selection, SDK integration, instrumentation, performance tracking |
+| **AS-OBS-2-3** | **Metrics Dashboards** | High | ❌ Not Started | Create dashboards for real-time metrics visualization | Dashboard creation, metric visualization, real-time updates, custom dashboards |
+| **AS-OBS-2-4** | **Distributed Tracing** | Medium | ❌ Not Started | Implement distributed tracing for request flow across services | Tracing SDK, trace collection, trace analysis, service map |
+| **AS-OBS-2-5** | **Log Aggregation** | Medium | ❌ Not Started | Implement centralized log aggregation and analysis | Log aggregation tool, log shipping, log search, log analysis |
 | **AS-OBS-3-1** | **Advanced Analytics** | High | ❌ Not Started | Implement advanced analytics and insights from observability data | Analytics engine, anomaly detection, predictive analytics, insights generation |
 | **AS-OBS-3-2** | **Synthetic Monitoring** | Medium | ❌ Not Started | Implement synthetic monitoring for proactive issue detection | Synthetic tests, uptime monitoring, performance monitoring, alerting |
 | **AS-OBS-3-3** | **Custom Metrics** | Medium | ❌ Not Started | Support for custom business metrics and KPIs | Custom metric definition, metric collection, metric visualization |

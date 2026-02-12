@@ -36,11 +36,10 @@ The Askable platform is currently at version 0.1.0 with partial testing and test
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
-| **AS-TEST-2-1** | **Unit Testing Framework** | High | ✅ Completed | Implement unit testing framework with Vitest | Vitest workspace + app config (happy-dom), test utilities and mocks created, example unit test added, npm scripts wired, Vitest test run passing |
-| **AS-TEST-2-2** | **Integration Testing** | High | ❌ Not Started | Implement integration tests for API routes and services | API testing framework, test database setup, service integration tests |
-| **AS-TEST-2-3** | **E2E Testing Framework** | High | ❌ Not Started | Implement end-to-end testing with Playwright/Cypress | E2E framework setup, browser automation, test scenarios, CI integration |
-| **AS-TEST-2-4** | **Test Coverage Reporting** | High | ❌ Not Started | Implement test coverage reporting and tracking | Coverage tools, coverage thresholds, coverage reports, CI integration |
-| **AS-TEST-2-5** | **Test Fixtures & Mocks** | Medium | ❌ Not Started | Create test fixtures and mocks for isolated testing | Mock data, test fixtures, mock services, isolated test environments |
+| **AS-TEST-2-1** | **Unit Testing Framework** | High | ✅ Completed | Vitest-based unit testing framework and test utilities. | Vitest workspace + app config (happy-dom), test utilities and mocks created, example unit test added, npm scripts wired, Vitest test run passing. |
+| **AS-TEST-2-2** | **Integration Testing (Framework + Test Cases)** | High | ❌ Not Started | Implement integration testing framework and core API/service test cases with clear coverage requirements. | API testing framework, test database setup, service integration tests, and coverage goals per component. |
+| **AS-TEST-2-3** | **E2E Testing Framework & Common Scenarios** | High | ❌ Not Started | Implement end-to-end testing with Playwright/Cypress and cover common user flows (widget, WS connection, basic dashboard flows). | E2E framework setup, browser automation, core scenario suite, and CI integration. |
+| **AS-TEST-2-4** | **Test Coverage Requirements & Reporting (60% v0.2.0)** | High | ❌ Not Started | Define and enforce coverage targets (minimum 60% combined for v0.2.0) with reporting in CI. | Coverage tools, thresholds, reports, CI integration; align with rlse v0.2.0 go/no-go criteria. |
 
 ### Version 0.3.0 (Future Release)
 

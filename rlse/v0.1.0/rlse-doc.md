@@ -12,8 +12,8 @@
 |--------|--------|-------------|
 | Dev status | <span style="color:green">**Complete**</span> | 2026-01-30 |
 | QA status | <span style="color:green">**Complete**</span> | 2026-02-09 |
-| Integration status | <span style="color:green">**Complete**</span> | 2026-02-09 |
-| Overall release status | <span style="color:green">**Deployed**</span> | 2026-02-10 (tag v0.1.0) |
+| Integration status | <span style="color:green">**Complete**</span> | 2026-02-13 |
+| Overall release status | <span style="color:green">**Deployed on 2026-02-10**</span> | 2026-02-15 (tag v0.1.0) |
 
 *Legend: <span style="color:green">**Green**</span> = Complete / Released · <span style="color:#e67700">**Orange**</span> = In progress / On track · <span style="color:#c00">**Red**</span> = Not started / Blocked*
 
@@ -92,6 +92,8 @@ v0.1.0 is the first production release of the **Askable** platform. It delivers 
 | REG-CRIT-006 | Regression: "should persist waitlist entry and handle duplicates" — failed once (expected 200, got 201); rerun passed. Test may be flaky (timing/DB). | P3 (Test) | Monitor | Rerun passed; consider small delay or shared client if flakiness recurs. |
 
 *Update this table as bugs are found or resolved. Keep it as the single place for gating items for v0.1.0.*
+
+**Fixed bugs:** See [bug-fixes.md](./bug-fixes.md) for a list of bugs fixed in this release.
 
 ---
 
