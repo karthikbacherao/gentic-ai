@@ -474,6 +474,14 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       }
     }
     if (clientWs.readyState === WebSocket.OPEN) {
+      try {
+        clientWs.send(JSON.stringify({
+          type: 'session_ended',
+          reason: reason || 'Session ended',
+        }));
+      } catch (e) {
+        logger.debug('Could not send session_ended (ignored):', e?.message);
+      }
       clientWs.close(1000, reason && reason.length <= 120 ? reason : 'Session ended');
     }
   };

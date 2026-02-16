@@ -394,6 +394,20 @@ export function AskableWSWidgetComponent(props: {
           } else if (message.type === 'error') {
             logger.error('Error from server:', message.message);
             setDisplayState('Click to start');
+          } else if (message.type === 'session_ended') {
+            // Server is disconnecting (timeout, max duration, etc.) – reset UI and stop mic
+            const reason = message.reason || 'Session ended';
+            logger.info('🔌 [Widget] Session ended by server', { reason });
+            stopAllPlayback();
+            if (resamplerRef.current) {
+              resamplerRef.current.stop();
+              resamplerRef.current = null;
+            }
+            wsRef.current = null;
+            setDisplayState(reason.length <= 40 ? reason : 'Session ended');
+            setIsConnected(false);
+            setIsRecording(false);
+            willStartRecordingRef.current = false;
           }
         } catch (error) {
           logger.error('Error parsing message:', error);
@@ -406,11 +420,14 @@ export function AskableWSWidgetComponent(props: {
           clearTimeout(connectionTimeoutRef.current);
           connectionTimeoutRef.current = null;
         }
-        
+        if (resamplerRef.current) {
+          resamplerRef.current.stop();
+          resamplerRef.current = null;
+        }
+        wsRef.current = null;
         logger.error('WebSocket error:', error);
         setDisplayState('Click to start');
         setIsConnected(false);
-        // Clear the flag on error
         willStartRecordingRef.current = false;
       };
 
@@ -420,12 +437,16 @@ export function AskableWSWidgetComponent(props: {
           clearTimeout(connectionTimeoutRef.current);
           connectionTimeoutRef.current = null;
         }
-        
+        // Stop microphone and reset refs so UI and mic state are fully disconnected
+        if (resamplerRef.current) {
+          resamplerRef.current.stop();
+          resamplerRef.current = null;
+        }
+        wsRef.current = null;
         logger.debug('WebSocket closed');
         setIsConnected(false);
         setIsRecording(false);
         setDisplayState('Click to start');
-        // Clear the flag on close
         willStartRecordingRef.current = false;
       };
     } catch (error) {
