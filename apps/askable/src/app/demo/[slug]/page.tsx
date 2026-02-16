@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Typography, Container } from '@mui/material';
+import Script from 'next/script';
 import DemoHero from '@/components/demo/DemoHero';
 import SimpleFooter from '@/components/SimpleFooter';
 import { getAgentConfig } from './getAgentConfig';
@@ -12,10 +13,11 @@ interface DemoPageProps {
 
 export default async function DemoPage({ params }: DemoPageProps) {
   const { slug } = await params;
-  
+
   try {
     const agentConfig = await getAgentConfig(slug);
-    
+    const useAskableWsWidget = agentConfig.isLegacyAgent === false;
+
     return (
       <Box
         sx={{
@@ -24,7 +26,16 @@ export default async function DemoPage({ params }: DemoPageProps) {
           overflowX: 'hidden',
         }}
       >
-        <DemoHero agentConfig={agentConfig} />
+        <DemoHero agentConfig={agentConfig} useAskableWsWidget={useAskableWsWidget} />
+        {useAskableWsWidget && (
+          <Script
+            src="/askable-ws.js"
+            data-site-id={slug}
+            data-widget-type="ws"
+            crossOrigin="anonymous"
+            strategy="afterInteractive"
+          />
+        )}
         <SimpleFooter />
       </Box>
     );

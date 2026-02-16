@@ -1,6 +1,21 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { getAgentConfig } from '@/app/demo/[slug]/getAgentConfig';
 
+vi.mock('@/lib/redis', () => ({
+  default: {
+    get: vi.fn().mockResolvedValue(null),
+    set: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
+vi.mock('@repo/database', () => ({
+  default: {
+    askbAgent: {
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
+  },
+}));
+
 // UT-DEMO-CUST-001/002: getAgentConfig behaviour
 
 describe('getAgentConfig', () => {
@@ -31,6 +46,7 @@ describe('getAgentConfig', () => {
 
     const result = await getAgentConfig('test-slug');
     expect(result.slug).toBe('test-slug');
+    expect(result.isLegacyAgent).toBe(true);
     expect(global.fetch).toHaveBeenCalledWith(
       'https://gentic.in/api/get-agent-config/test-slug',
       expect.any(Object),

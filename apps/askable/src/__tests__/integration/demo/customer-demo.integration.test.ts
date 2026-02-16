@@ -111,25 +111,36 @@ describe('Customer Demo Creation Integration Tests (IT-9)', () => {
         success: true,
         agentId: 'custom-agent-id',
         demoUrl: 'https://demo.gentic.in/custom-agent-id',
-        customField: 'custom-value',
       };
 
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        headers: new Headers({ 'content-type': 'application/json' }),
-        json: async () => customResponse,
-      } as Response);
+      global.fetch = vi.fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => customResponse,
+        } as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            agent_persona: { agent_name: 'Test', persona: '', role: '', voice_tone: '', locale: 'en-IN' },
+            business_info: { business_name: 'Test' },
+            agentPrompt: 'Test',
+            slug: 'custom-agent-id',
+            screenshot_url: '',
+            desktopScreenshotUrl: '',
+            original_url: 'https://example.com',
+            timestamp: new Date().toISOString(),
+          }),
+        } as Response);
 
-      const requestBody = {
-        url: 'https://example.com',
-      };
+      const requestBody = { url: 'https://example.com' };
 
       const request = new NextRequest('http://localhost:3000/api/create-customer-demo', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody),
       });
 
@@ -137,7 +148,10 @@ describe('Customer Demo Creation Integration Tests (IT-9)', () => {
       const data = await response.json();
 
       expect(response.status).toBe(200);
-      expect(data).toMatchObject(customResponse);
+      expect(data.success).toBe(true);
+      expect(data.agentId).toBe('custom-agent-id');
+      expect(data.demoUrl).toBe('/demo/custom-agent-id');
+      expect(data.slug).toBe('custom-agent-id');
     });
 
     it('should return response data from external API', async () => {
@@ -296,22 +310,18 @@ describe('Customer Demo Creation Integration Tests (IT-9)', () => {
         text: async () => '<html>Error</html>',
       } as Response);
 
-      const requestBody = {
-        url: 'https://example.com',
-      };
+      const requestBody = { url: 'https://example.com' };
 
       const request = new NextRequest('http://localhost:3000/api/create-customer-demo', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody),
       });
 
       const response = await POST(request);
       const data = await response.json();
 
-      expect(response.status).toBeGreaterThanOrEqual(500);
+      expect(response.status).toBeGreaterThanOrEqual(400);
       expect(data).toHaveProperty('success', false);
     });
   });

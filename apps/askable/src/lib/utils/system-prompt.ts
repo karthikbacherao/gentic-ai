@@ -28,6 +28,39 @@ Language Instructions: ${languageInstruction}.
 }
 
 /**
+ * Build real-time details (date, time, timezone, day of week) for the current moment.
+ * Uses UTC by default; can be overridden for testing.
+ */
+function getRealTimeDetails(now: Date = new Date()): string {
+  const iso = now.toISOString();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const dateStr = `${y}-${m}-${d}`; // local date YYYY-MM-DD
+  const timeStr = now.toTimeString().slice(0, 8); // local HH:MM:SS
+  const tzOffset = -now.getTimezoneOffset();
+  const tzSign = tzOffset >= 0 ? '+' : '-';
+  const tzHours = Math.floor(Math.abs(tzOffset) / 60);
+  const tzMins = Math.abs(tzOffset) % 60;
+  const tzStr = `UTC${tzSign}${String(tzHours).padStart(2, '0')}:${String(tzMins).padStart(2, '0')}`;
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dayOfWeek = dayNames[now.getDay()];
+  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const monthName = monthNames[now.getMonth()];
+  const dayOfMonth = now.getDate();
+  const year = now.getFullYear();
+
+  return [
+    `Current date (local, YYYY-MM-DD): ${dateStr}`,
+    `Current time (local, HH:MM:SS): ${timeStr}`,
+    `Day of week: ${dayOfWeek}`,
+    `Calendar date: ${monthName} ${dayOfMonth}, ${year}`,
+    `Timezone offset: ${tzStr}`,
+    `ISO 8601 (UTC): ${iso}`,
+  ].join('\n');
+}
+
+/**
  * Build the full system prompt for this session
  */
 export function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | undefined, language?: string): string {
@@ -67,10 +100,20 @@ export function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | u
     ].join('\n'),
   );
 
-  // 3) USER_SECTION – agent context, language instructions
+  // 3) USER_SECTION – agent context, language instructions, real-time details
   const userSectionParts: string[] = [];
 
-  // 3a) Agent / tenant-specific prompt from DB (optional)
+  // 3a) Real-time details (current date, time, timezone, day of week)
+  userSectionParts.push(
+    [
+      '[REAL_TIME_DETAILS]',
+      'Use the following real-time information when relevant (e.g. greeting with time of day, referring to "today", scheduling, or time-sensitive answers). Do not invent dates or times.',
+      '',
+      getRealTimeDetails(),
+    ].join('\n'),
+  );
+
+  // 3b) Agent / tenant-specific prompt from DB (optional)
   if (agentSystemPromptFromDb && agentSystemPromptFromDb.trim().length > 0) {
     userSectionParts.push(
       [
@@ -81,7 +124,7 @@ export function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | u
     );
   }
 
-  // 3b) Language instructions
+  // 3c) Language instructions
   const languageInstructions = getLanguageInstructions(language);
   userSectionParts.push(
     [

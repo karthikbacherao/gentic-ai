@@ -16,9 +16,11 @@ import { AgentConfig } from '@/app/demo/[slug]/getAgentConfig';
 
 interface DemoHeroProps {
   agentConfig: AgentConfig;
+  /** When true, the askable-ws script is used instead of the client-side drawer; hide Fab and drawer. */
+  useAskableWsWidget?: boolean;
 }
 
-export default function DemoHero({ agentConfig }: DemoHeroProps) {
+export default function DemoHero({ agentConfig, useAskableWsWidget = false }: DemoHeroProps) {
   const [isDemoOpen, setIsDemoOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
@@ -102,7 +104,7 @@ export default function DemoHero({ agentConfig }: DemoHeroProps) {
           </Box>
         </Box>
 
-        {/* Floating Demo Button with Loud Callout - Bottom Right */}
+        {/* Floating Demo Callout - Bottom Right; Fab only for legacy (client-side) demos */}
         <Box
           sx={{
             position: 'fixed',
@@ -115,7 +117,6 @@ export default function DemoHero({ agentConfig }: DemoHeroProps) {
             gap: 2,
           }}
         >
-          {/* Loud, Visible Callout */}
           <Box
             sx={{
               px: 3,
@@ -127,12 +128,8 @@ export default function DemoHero({ agentConfig }: DemoHeroProps) {
               position: 'relative',
               animation: 'bounce 2s infinite',
               '@keyframes bounce': {
-                '0%, 100%': {
-                  transform: 'translateY(0)',
-                },
-                '50%': {
-                  transform: 'translateY(-10px)',
-                },
+                '0%, 100%': { transform: 'translateY(0)' },
+                '50%': { transform: 'translateY(-10px)' },
               },
               '&::after': {
                 content: '""',
@@ -163,45 +160,41 @@ export default function DemoHero({ agentConfig }: DemoHeroProps) {
               👆 Click Here to Start Demo
             </Typography>
           </Box>
-
-          {/* Floating Mic Button */}
-          <Fab
-            onClick={handleDemoClick}
-            sx={{
-              width: { xs: 80, sm: 100, md: 120 },
-              height: { xs: 80, sm: 100, md: 120 },
-              background: 'linear-gradient(45deg, #FF6B6B, #FF8E53)',
-              boxShadow: '0 8px 32px rgba(255, 107, 107, 0.5)',
-              animation: 'pulse 2s infinite',
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                transform: 'scale(1.1)',
-                boxShadow: '0 12px 40px rgba(255, 107, 107, 0.7)',
-              },
-              '@keyframes pulse': {
-                '0%': {
-                  boxShadow: '0 0 0 0 rgba(255, 107, 107, 0.7)',
+          {!useAskableWsWidget && (
+            <Fab
+              onClick={handleDemoClick}
+              sx={{
+                width: { xs: 80, sm: 100, md: 120 },
+                height: { xs: 80, sm: 100, md: 120 },
+                background: 'linear-gradient(45deg, #FF6B6B, #FF8E53)',
+                boxShadow: '0 8px 32px rgba(255, 107, 107, 0.5)',
+                animation: 'pulse 2s infinite',
+                transition: 'all 0.3s ease',
+                '&:hover': {
+                  transform: 'scale(1.1)',
+                  boxShadow: '0 12px 40px rgba(255, 107, 107, 0.7)',
                 },
-                '70%': {
-                  boxShadow: '0 0 0 30px rgba(255, 107, 107, 0)',
+                '@keyframes pulse': {
+                  '0%': { boxShadow: '0 0 0 0 rgba(255, 107, 107, 0.7)' },
+                  '70%': { boxShadow: '0 0 0 30px rgba(255, 107, 107, 0)' },
+                  '100%': { boxShadow: '0 0 0 0 rgba(255, 107, 107, 0)' },
                 },
-                '100%': {
-                  boxShadow: '0 0 0 0 rgba(255, 107, 107, 0)',
-                },
-              },
-            }}
-          >
-            <Mic sx={{ fontSize: { xs: '2.5rem', sm: '3rem', md: '3.5rem' }, color: 'white' }} />
-          </Fab>
+              }}
+            >
+              <Mic sx={{ fontSize: { xs: '2.5rem', sm: '3rem', md: '3.5rem' }, color: 'white' }} />
+            </Fab>
+          )}
         </Box>
       </Box>
 
-      <DemoVoiceDemoDrawer 
-        open={isDemoOpen} 
-        onClose={() => setIsDemoOpen(false)} 
-        fullScreen={isFullScreen}
-        agentConfig={agentConfig}
-      />
+      {!useAskableWsWidget && (
+        <DemoVoiceDemoDrawer
+          open={isDemoOpen}
+          onClose={() => setIsDemoOpen(false)}
+          fullScreen={isFullScreen}
+          agentConfig={agentConfig}
+        />
+      )}
     </>
   );
 }

@@ -1,103 +1,132 @@
 import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@repo/database';
+import redis from '@/lib/redis';
+import { buildDemoSystemPrompt, type LegacyDemoConfig } from '@/lib/demo/buildDemoSystemPrompt';
 
-export async function POST(request: NextRequest) {
+const EXTERNAL_CREATE_DEMO_URL = process.env.CREATE_DEMO_AGENT_URL ?? 'https://www.gentic.in/api/create-demo-agent';
+const EXTERNAL_GET_CONFIG_BASE = process.env.GET_AGENT_CONFIG_BASE ?? 'https://gentic.in';
+const AGENT_CONFIG_CACHE_PREFIX = 'agent-config:';
+
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json();
-    const { url } = body;
+    const body = await req.json();
+    const { url, source, email, company } = body;
+    if (!url || typeof url !== 'string') {
+      return NextResponse.json({ success: false, message: 'URL is required' }, { status: 400 });
+    }
 
-    if (!url) {
+    const createPayload: Record<string, string> = { url: url.trim() };
+    if (source) createPayload.source = source;
+    if (email) createPayload.email = email;
+    if (company) createPayload.company = company;
+
+    const createRes = await fetch(EXTERNAL_CREATE_DEMO_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(createPayload),
+    });
+
+    const createData =
+      typeof createRes.json === 'function'
+        ? await createRes.json().catch(() => ({}))
+        : {};
+    if (!createRes.ok) {
       return NextResponse.json(
-        { success: false, message: 'URL is required' },
+        { success: false, message: createData.message ?? createData.error ?? 'Failed to create demo' },
+        { status: createRes.status >= 400 ? createRes.status : 500 }
+      );
+    }
+
+    if (!createData.success) {
+      return NextResponse.json(
+        { success: false, message: createData.message ?? 'Demo creation failed' },
         { status: 400 }
       );
     }
 
-    // Proxy the request to the external API
-    const apiUrl = 'https://www.gentic.in/api/create-demo-agent';
-    console.log('Making request to:', apiUrl, 'with body:', { url });
-    
-    const response = await fetch(apiUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify({ url }),
-    });
-
-    console.log('Response status:', response.status);
-    console.log('Response headers:', Object.fromEntries(response.headers.entries()));
-
-    // Handle 405 Method Not Allowed
-    if (response.status === 405) {
-      console.error('Method not allowed (405) - endpoint may not support POST or requires different method');
+    const slug = (createData.slug ?? createData.agentId) as string;
+    if (!slug) {
       return NextResponse.json(
-        { success: false, message: 'The API endpoint does not support this request method. Please contact support.' },
-        { status: 405 }
-      );
-    }
-
-    // Check if response is JSON
-    const contentType = response.headers.get('content-type');
-    const responseText =
-      typeof response.text === 'function'
-        ? await response.text()
-        : typeof response.json === 'function'
-          ? JSON.stringify(await response.json())
-          : '';
-    
-    if (!contentType || !contentType.includes('application/json')) {
-      console.error('Non-JSON response from API. Status:', response.status);
-      console.error('Response preview:', responseText.substring(0, 1000));
-      
-      // If it's a 404 or the endpoint doesn't exist, provide a helpful message
-      if (response.status === 404 || responseText.includes('__next_error__')) {
-        return NextResponse.json(
-          { success: false, message: 'The demo creation service is currently unavailable. Please try again later.' },
-          { status: 503 }
-        );
-      }
-      
-      return NextResponse.json(
-        { success: false, message: 'Invalid response from server. Please try again later.' },
+        { success: false, message: 'External API did not return slug or agentId' },
         { status: 500 }
       );
     }
 
-    let data;
+    const baseResponse = {
+      success: true,
+      slug,
+      demoUrl: `/demo/${slug}`,
+      agentId: slug,
+      message: createData.message ?? 'Demo created successfully',
+    };
+
     try {
-      data = JSON.parse(responseText);
-    } catch (parseError) {
-      console.error('Failed to parse JSON response:', parseError);
-      return NextResponse.json(
-        { success: false, message: 'Invalid response format from server.' },
-        { status: 500 }
-      );
+      const configUrl = `${EXTERNAL_GET_CONFIG_BASE}/api/get-agent-config/${slug}`;
+      const configRes = await fetch(configUrl);
+      if (!configRes.ok) {
+        return NextResponse.json({ ...baseResponse, message: 'Demo created; config fetch failed' }, { status: 200 });
+      }
+
+      const legacyConfig = (await configRes.json()) as LegacyDemoConfig & {
+        desktopScreenshotUrl?: string;
+        mobileScreenshotUrl?: string;
+        screenshot_url?: string;
+        original_url?: string;
+      };
+
+      const systemPrompt = buildDemoSystemPrompt(legacyConfig);
+      const desktopScreenshotUrl = legacyConfig.desktopScreenshotUrl ?? legacyConfig.screenshot_url ?? '';
+      const mobileScreenshotUrl = legacyConfig.mobileScreenshotUrl ?? '';
+      const originalUrl = legacyConfig.original_url ?? url;
+      const businessName = legacyConfig.business_info?.business_name ?? slug;
+      const languageCode =
+        legacyConfig.agent_persona?.voice_parameters?.language_code ??
+        legacyConfig.agent_persona?.locale ??
+        'en-IN';
+
+      const configuration = {
+        systemPrompt,
+        languageCode,
+        allowedDomains: [] as string[],
+        desktopScreenshotUrl,
+        mobileScreenshotUrl,
+        original_url: originalUrl,
+        businessName,
+        slug,
+        isLegacyAgent: false,
+      };
+
+      await prisma.askbAgent.upsert({
+        where: { id: slug },
+        create: {
+          id: slug,
+          tenantId: slug,
+          userId: 'demo-system',
+          name: businessName,
+          type: 'demo',
+          status: 'active',
+          knowledgeSourceIds: [],
+          configuration,
+        },
+        update: {
+          name: businessName,
+          status: 'active',
+          configuration,
+          updatedAt: new Date(),
+        },
+      });
+
+      const cacheKey = `${AGENT_CONFIG_CACHE_PREFIX}${slug}`;
+      await redis.del(cacheKey).catch(() => {});
+    } catch (dbOrConfigError) {
+      console.error('[create-customer-demo] DB/config step failed:', dbOrConfigError);
+      return NextResponse.json(baseResponse, { status: 200 });
     }
 
-    if (!response.ok) {
-      return NextResponse.json(
-        { success: false, message: data.message || 'Failed to create demo' },
-        { status: response.status }
-      );
-    }
-
-    return NextResponse.json(data);
-  } catch (error) {
-    console.error('Error creating customer demo:', error);
-    
-    // Handle JSON parsing errors specifically
-    if (error instanceof SyntaxError) {
-      return NextResponse.json(
-        { success: false, message: 'Invalid response from server. Please try again later.' },
-        { status: 500 }
-      );
-    }
-    
-    return NextResponse.json(
-      { success: false, message: 'An error occurred while creating the demo' },
-      { status: 500 }
-    );
+    return NextResponse.json(baseResponse);
+  } catch (error: unknown) {
+    console.error('[create-customer-demo]', error);
+    const message = error instanceof Error ? error.message : 'An error occurred';
+    return NextResponse.json({ success: false, message }, { status: 500 });
   }
 }
-
