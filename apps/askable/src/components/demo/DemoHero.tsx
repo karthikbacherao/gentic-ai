@@ -104,11 +104,11 @@ export default function DemoHero({ agentConfig, useAskableWsWidget = false }: De
           </Box>
         </Box>
 
-        {/* Floating Demo Callout - Bottom Right; Fab only for legacy (client-side) demos */}
+        {/* Floating Demo Callout - Bottom Right; for askable-ws, callout sits above the widget mic button */}
         <Box
           sx={{
             position: 'fixed',
-            bottom: 24,
+            bottom: useAskableWsWidget ? 140 : 24,
             right: 24,
             zIndex: 1000,
             display: 'flex',
