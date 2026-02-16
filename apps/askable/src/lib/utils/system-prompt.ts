@@ -1,27 +1,53 @@
 import { ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
 
 /**
- * Generate language instructions based on language code
+ * Generate language instructions based on language code.
+ * Matches legacy behavior: en-IN → Indian English, en-US → US, en-GB → UK, etc.
  */
 function getLanguageInstructions(language?: string): string {
   const lang = (language || 'en').trim().toLowerCase();
-  
-  const languageInstruction = 
-    lang === 'en' ? 'Speak in English (US)' :
-    lang === 'hi' ? 'Speak in Hindi' :
-    lang === 'mr' ? 'Speak in Marathi' :
-    lang === 'ta' ? 'Speak in Tamil' :
-    lang === 'te' ? 'Speak in Telugu' :
-    lang === 'bn' ? 'Speak in Bengali' :
-    lang === 'kn' ? 'Speak in Kannada' :
-    lang === 'ml' ? 'Speak in Malayalam' :
-    lang === 'de' ? 'Speak in German' :
-    lang === 'th' ? 'Speak in Thai' :
-    'Speak in English (US)';
+  const base = lang.split('-')[0] || '';
+
+  let languageInstruction: string;
+
+  // English variants (BCP-47 or short) – default to Indian English for en-IN as in legacy agents
+  if (lang.startsWith('en-')) {
+    if (lang === 'en-in') {
+      languageInstruction = 'Speak in English (Indian English)';
+    } else if (lang === 'en-gb' || lang === 'en-uk') {
+      languageInstruction = 'Speak in English (UK English)';
+    } else if (lang === 'en-us') {
+      languageInstruction = 'Speak in English (US English)';
+    } else {
+      languageInstruction = 'Speak in English';
+    }
+  } else if (base === 'en') {
+    languageInstruction = 'Speak in English (US English)';
+  } else if (base === 'hi') {
+    languageInstruction = 'Speak in Hindi';
+  } else if (base === 'mr') {
+    languageInstruction = 'Speak in Marathi';
+  } else if (base === 'ta') {
+    languageInstruction = 'Speak in Tamil';
+  } else if (base === 'te') {
+    languageInstruction = 'Speak in Telugu';
+  } else if (base === 'bn') {
+    languageInstruction = 'Speak in Bengali';
+  } else if (base === 'kn') {
+    languageInstruction = 'Speak in Kannada';
+  } else if (base === 'ml') {
+    languageInstruction = 'Speak in Malayalam';
+  } else if (base === 'de') {
+    languageInstruction = 'Speak in German';
+  } else if (base === 'th') {
+    languageInstruction = 'Speak in Thai';
+  } else {
+    languageInstruction = 'Speak in English (US English)';
+  }
 
   return `
 Language Instructions: ${languageInstruction}. 
-- When English is the chosen language, speak in plain English. 
+- When English is the chosen language, speak in natural English appropriate to the selected locale (e.g. Indian English for en-IN, US English for en-US, UK English for en-GB).
 - When an Indian Language is selected, speak in code-mixed Indian language using English words when appropriate and when necessary. Choose words like 'product', 'assistant', 'skin care', 'service', 'order', 'delivery', and other business-related terms as code-mixed English words and use others as required.
 - Speak in a friendly, professional language that shows care for the customer but also keep the conversation engaging maintaining continuity and flow to allow the user to speak and ask questions.
 `;

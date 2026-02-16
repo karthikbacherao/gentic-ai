@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Box } from '@mui/material';
+import Script from 'next/script';
 import TravelHero from '../../../components/industries/travel/TravelHero';
 import DeploymentSteps from '../../../components/industries/travel/DeploymentSteps';
 import IndustryChallenges from '../../../components/industries/travel/IndustryChallenges';
@@ -19,7 +20,14 @@ export default function TravelPage() {
         overflowX: 'hidden',
       }}
     >
-      <TravelHero />
+      <TravelHero useAskableWsWidget />
+      <Script
+        src="/askable-ws.js"
+        data-site-id="askable-travel"
+        data-widget-type="ws"
+        crossOrigin="anonymous"
+        strategy="afterInteractive"
+      />
       <DeploymentSteps />
       <IndustryChallenges />
       <TravelFeatures />

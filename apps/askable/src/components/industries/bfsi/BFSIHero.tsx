@@ -18,18 +18,30 @@ import AskableHeader from '../../AskableHeader';
 import BFSIVoiceDemoDrawer from './BFSIVoiceDemoDrawer';
 import FloatingVoiceButton from '../../FloatingVoiceButton';
 
-export default function BFSIHero() {
+interface BFSIHeroProps {
+  /** When true, use askable-ws widget (Script on page); hide drawer and floating button. */
+  useAskableWsWidget?: boolean;
+}
+
+export default function BFSIHero({ useAskableWsWidget = false }: BFSIHeroProps = {}) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [isDemoOpen, setIsDemoOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const handleDemoClick = () => {
+    if (useAskableWsWidget) {
+      if (typeof window !== 'undefined' && (window as any).askableWSWidget?.openAndStart) {
+        (window as any).askableWSWidget.openAndStart();
+      }
+      return;
+    }
     setIsFullScreen(false);
     setIsDemoOpen(true);
   };
 
   const handleOpenDemo = (fullScreen: boolean) => {
+    if (useAskableWsWidget) return;
     setIsFullScreen(fullScreen);
     setIsDemoOpen(true);
   };
@@ -209,13 +221,16 @@ export default function BFSIHero() {
         </Box>
       </Box>
 
-      <BFSIVoiceDemoDrawer 
-        open={isDemoOpen} 
-        onClose={() => setIsDemoOpen(false)} 
-        fullScreen={isFullScreen}
-      />
-      
-      <FloatingVoiceButton onOpenDemo={handleOpenDemo} />
+      {!useAskableWsWidget && (
+        <>
+          <BFSIVoiceDemoDrawer
+            open={isDemoOpen}
+            onClose={() => setIsDemoOpen(false)}
+            fullScreen={isFullScreen}
+          />
+          <FloatingVoiceButton onOpenDemo={handleOpenDemo} />
+        </>
+      )}
     </>
   );
 }

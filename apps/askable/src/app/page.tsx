@@ -21,7 +21,7 @@ export default function HomePage() {
         overflowX: 'hidden',
       }}
     >
-      <MainHero />
+      <MainHero useAskableWsWidget />
       <SolutionsOverview />
       <IndustryFocus />
       <UseCases />
@@ -29,16 +29,13 @@ export default function HomePage() {
       <BusinessImpact />
       <WaitlistSignup />
       <SimpleFooter />
-      {/*}
       <Script
-        src={`/askable-ws.js?v=${Date.now()}`}
-        data-site-id="askable-phone-agent"
-        crossOrigin="anonymous"
+        src="/askable-ws.js"
+        data-site-id="askable-homepage"
         data-widget-type="ws"
-        data-api-base-url={typeof window !== 'undefined' ? window.location.origin : 'https://askable.gentic.in'}
+        crossOrigin="anonymous"
         strategy="afterInteractive"
       />
-      */}
     </Box>
   );
 }

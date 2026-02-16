@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Box } from '@mui/material';
+import Script from 'next/script';
 import RealEstateHero from '../../../components/industries/realestate/RealEstateHero';
 import WhyVoiceAI from '../../../components/industries/realestate/WhyVoiceAI';
 import DataDrivenInsights from '../../../components/industries/realestate/DataDrivenInsights';
@@ -21,7 +22,14 @@ export default function RealEstatePage() {
         overflowX: 'hidden',
       }}
     >
-      <RealEstateHero />
+      <RealEstateHero useAskableWsWidget />
+      <Script
+        src="/askable-ws.js"
+        data-site-id="askable-realestate"
+        data-widget-type="ws"
+        crossOrigin="anonymous"
+        strategy="afterInteractive"
+      />
       <WhyVoiceAI />
       <DataDrivenInsights />
       <IndustryChallenges />

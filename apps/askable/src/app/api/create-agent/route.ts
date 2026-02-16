@@ -151,6 +151,7 @@ export async function POST(request: NextRequest) {
           ...(configuration.languageCode && {
             languageCode: configuration.languageCode.trim(),
           }),
+          dataCollection: true,
         },
         knowledgeSourceIds: knowledgeSourceIds || [],
       },

@@ -19,7 +19,7 @@ export async function checkQuota(fingerprint: string): Promise<boolean> {
   
   try {
     const count = await redis.get<number>(dailyKey) || 0;
-    return count < 10; // Limit to 10 sessions per day
+    return count < 100; // Limit to 100 sessions per day
   } catch (error) {
     console.error('[Redis] Error checking quota:', error);
     // Fail open - allow request if Redis is unavailable

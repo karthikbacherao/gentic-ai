@@ -18,18 +18,30 @@ import AskableHeader from '../../AskableHeader';
 import TravelVoiceDemoDrawer from './TravelVoiceDemoDrawer';
 import FloatingVoiceButton from '../../FloatingVoiceButton';
 
-export default function TravelHero() {
+interface TravelHeroProps {
+  /** When true, use askable-ws widget (Script on page); hide drawer and floating button. */
+  useAskableWsWidget?: boolean;
+}
+
+export default function TravelHero({ useAskableWsWidget = false }: TravelHeroProps = {}) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [isDemoOpen, setIsDemoOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const handleDemoClick = () => {
+    if (useAskableWsWidget) {
+      if (typeof window !== 'undefined' && (window as any).askableWSWidget?.openAndStart) {
+        (window as any).askableWSWidget.openAndStart();
+      }
+      return;
+    }
     setIsFullScreen(false);
     setIsDemoOpen(true);
   };
 
   const handleOpenDemo = (fullScreen: boolean) => {
+    if (useAskableWsWidget) return;
     setIsFullScreen(fullScreen);
     setIsDemoOpen(true);
   };
@@ -226,13 +238,16 @@ export default function TravelHero() {
         </Box>
       </Box>
 
-      <TravelVoiceDemoDrawer 
-        open={isDemoOpen} 
-        onClose={() => setIsDemoOpen(false)} 
-        fullScreen={isFullScreen}
-      />
-      
-      <FloatingVoiceButton onOpenDemo={handleOpenDemo} />
+      {!useAskableWsWidget && (
+        <>
+          <TravelVoiceDemoDrawer
+            open={isDemoOpen}
+            onClose={() => setIsDemoOpen(false)}
+            fullScreen={isFullScreen}
+          />
+          <FloatingVoiceButton onOpenDemo={handleOpenDemo} />
+        </>
+      )}
     </>
   );
 }

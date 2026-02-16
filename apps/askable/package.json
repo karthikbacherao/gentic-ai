@@ -13,6 +13,7 @@
     "widget-build:askable-native": "tsup --config askable-native.config.ts && node scripts/generate-sri.js askable-native.js",
     "widget-build:askable-ws": "tsup --config askable-ws.config.ts && node scripts/generate-sri.js askable-ws.js",
     "generate-sri": "node scripts/generate-sri.js",
+    "db:seed:homepage-industry-agents": "node scripts/create-homepage-industry-agents.js",
     "start": "NODE_ENV=production node server.js",
     "start:next": "NODE_ENV=production next start -p 8080",
     "start:ws": "NODE_ENV=production node ws-server.js",

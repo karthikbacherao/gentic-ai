@@ -94,6 +94,7 @@ export async function POST(req: NextRequest) {
         businessName,
         slug,
         isLegacyAgent: false,
+        dataCollection: true,
       };
 
       await prisma.askbAgent.upsert({

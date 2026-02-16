@@ -18,18 +18,30 @@ import AskableHeader from '../../AskableHeader';
 import EcommerceVoiceDemoDrawer from './EcommerceVoiceDemoDrawer';
 import FloatingVoiceButton from '../../FloatingVoiceButton';
 
-export default function EcommerceHero() {
+interface EcommerceHeroProps {
+  /** When true, use askable-ws widget (Script on page); hide drawer and floating button. */
+  useAskableWsWidget?: boolean;
+}
+
+export default function EcommerceHero({ useAskableWsWidget = false }: EcommerceHeroProps = {}) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [isDemoOpen, setIsDemoOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const handleDemoClick = () => {
+    if (useAskableWsWidget) {
+      if (typeof window !== 'undefined' && (window as any).askableWSWidget?.openAndStart) {
+        (window as any).askableWSWidget.openAndStart();
+      }
+      return;
+    }
     setIsFullScreen(false);
     setIsDemoOpen(true);
   };
 
   const handleOpenDemo = (fullScreen: boolean) => {
+    if (useAskableWsWidget) return;
     setIsFullScreen(fullScreen);
     setIsDemoOpen(true);
   };
@@ -226,13 +238,16 @@ export default function EcommerceHero() {
       </Box>
     </Box>
 
-    <EcommerceVoiceDemoDrawer 
-      open={isDemoOpen} 
-      onClose={() => setIsDemoOpen(false)} 
-      fullScreen={isFullScreen}
-    />
-    
-    <FloatingVoiceButton onOpenDemo={handleOpenDemo} />
+    {!useAskableWsWidget && (
+      <>
+        <EcommerceVoiceDemoDrawer
+          open={isDemoOpen}
+          onClose={() => setIsDemoOpen(false)}
+          fullScreen={isFullScreen}
+        />
+        <FloatingVoiceButton onOpenDemo={handleOpenDemo} />
+      </>
+    )}
     </>
   );
 }

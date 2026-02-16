@@ -1201,6 +1201,26 @@ class AskableWSWidget {
     }
   }
 
+  private openAndStartRetryCount = 0;
+  private static readonly OPEN_AND_START_MAX_RETRIES = 20;
+
+  /**
+   * Public API: show the widget and start the voice session (same as clicking the mic).
+   * Call from in-page CTA (e.g. large mic button) so the agent opens and starts speaking.
+   */
+  public openAndStart(): void {
+    this.showWidget();
+    if (this.micApi && typeof this.micApi.handleMicClick === 'function') {
+      this.openAndStartRetryCount = 0;
+      this.micApi.handleMicClick();
+    } else if (typeof window !== 'undefined' && this.openAndStartRetryCount < AskableWSWidget.OPEN_AND_START_MAX_RETRIES) {
+      this.openAndStartRetryCount += 1;
+      window.setTimeout(() => this.openAndStart(), 150);
+    } else {
+      this.openAndStartRetryCount = 0;
+    }
+  }
+
   private updateUIFromReact(state?: WidgetState) {
     console.log('🎨 [Widget] updateUIFromReact called', {
       hasState: !!state,

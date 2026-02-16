@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Box } from '@mui/material';
+import Script from 'next/script';
 import BFSIHero from '../../../components/industries/bfsi/BFSIHero';
 import DeploymentSteps from '../../../components/industries/bfsi/DeploymentSteps';
 import IndustryChallenges from '../../../components/industries/bfsi/IndustryChallenges';
@@ -19,7 +20,14 @@ export default function BFSIPage() {
         overflowX: 'hidden',
       }}
     >
-      <BFSIHero />
+      <BFSIHero useAskableWsWidget />
+      <Script
+        src="/askable-ws.js"
+        data-site-id="askable-bfsi"
+        data-widget-type="ws"
+        crossOrigin="anonymous"
+        strategy="afterInteractive"
+      />
       <ROISection />
       <DeploymentSteps />
       <IndustryChallenges />

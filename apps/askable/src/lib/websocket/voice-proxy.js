@@ -485,6 +485,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     geminiWs.on('open', () => {
       logger.debug('Connected to Gemini WebSocket');
 
+      // Choose voice based on language: Orus for English, Aoede for non-English
+      const langShort = (session.language || '').trim().toLowerCase();
+      const voiceName = langShort && !langShort.startsWith('en') ? 'Aoede' : 'Orus';
+
       // Optional tools for leads/data-collection agents (send_collected_data)
       const tools = session.collectDataEnabled
         ? [
@@ -531,7 +535,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             //outputAudioTranscription: {},
             speech_config: {
               voice_config: {
-                prebuilt_voice_config: { voice_name: 'Puck' }
+                prebuilt_voice_config: { voice_name: voiceName }
               }
             },
           },

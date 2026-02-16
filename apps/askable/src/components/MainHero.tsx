@@ -20,18 +20,30 @@ import VoiceDemoDrawer from './VoiceDemoDrawer';
 import AskableHeader from './AskableHeader';
 import FloatingVoiceButton from './FloatingVoiceButton';
 
-export default function MainHero() {
+interface MainHeroProps {
+  /** When true, use askable-ws widget (Script on page); hide drawer and floating button. */
+  useAskableWsWidget?: boolean;
+}
+
+export default function MainHero({ useAskableWsWidget = false }: MainHeroProps = {}) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [isDemoOpen, setIsDemoOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const handleDemoClick = () => {
+    if (useAskableWsWidget) {
+      if (typeof window !== 'undefined' && (window as any).askableWSWidget?.openAndStart) {
+        (window as any).askableWSWidget.openAndStart();
+      }
+      return;
+    }
     setIsFullScreen(false);
     setIsDemoOpen(true);
   };
 
   const handleOpenDemo = (fullScreen: boolean) => {
+    if (useAskableWsWidget) return;
     setIsFullScreen(fullScreen);
     setIsDemoOpen(true);
   };
@@ -255,13 +267,16 @@ export default function MainHero() {
         </Box>
             </Box>
 
-            <VoiceDemoDrawer 
-              open={isDemoOpen} 
-              onClose={() => setIsDemoOpen(false)} 
-              fullScreen={isFullScreen}
-            />
-            
-            <FloatingVoiceButton onOpenDemo={handleOpenDemo} />
+            {!useAskableWsWidget && (
+              <>
+                <VoiceDemoDrawer
+                  open={isDemoOpen}
+                  onClose={() => setIsDemoOpen(false)}
+                  fullScreen={isFullScreen}
+                />
+                <FloatingVoiceButton onOpenDemo={handleOpenDemo} />
+              </>
+            )}
           </>
         );
       }
