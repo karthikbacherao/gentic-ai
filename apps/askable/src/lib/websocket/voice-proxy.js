@@ -320,6 +320,20 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     ? `visitor_${visitorInfo.ipAddress.replace(/:/g, '_')}_${Date.now()}`
     : `visitor_${sessionId}`;
 
+  // --- Website (askable-ws) session timers ---
+  const SILENCE_TIMEOUT_MS = 750;       // Send audio_stream_end to Gemini after this much silence from client
+  const NO_RESPONSE_TIMEOUT_MS = 30000; // 30s - disconnect if user never speaks, or no response after agent spoke
+  const MAX_SESSION_DURATION_MS = 5 * 60 * 1000; // 5 minutes max per session
+
+  let silenceTimer = null;
+  let lastAudioReceivedTime = null;
+  let noResponseFromUserTimer = null;   // Fires if user never sends any audio within 30s of session ready
+  let noResponseAfterAgentTimer = null; // Fires if no user audio for 30s after agent finished speaking
+  let maxSessionDurationTimer = null;
+  let hasReceivedAnyAudioFromClient = false;
+  let agentFinishedSpeaking = false;
+  const connectionStartTime = Date.now();
+
   // Helper function to trigger summary generation via API route
   const triggerSummaryGeneration = async () => {
     if (summaryGenerated) {
@@ -418,6 +432,109 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         sessionId,
       });
     }
+  };
+
+  // Clear all website session timers
+  const clearAllWebsiteTimers = () => {
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+    if (noResponseFromUserTimer) {
+      clearTimeout(noResponseFromUserTimer);
+      noResponseFromUserTimer = null;
+    }
+    if (noResponseAfterAgentTimer) {
+      clearTimeout(noResponseAfterAgentTimer);
+      noResponseAfterAgentTimer = null;
+    }
+    if (maxSessionDurationTimer) {
+      clearTimeout(maxSessionDurationTimer);
+      maxSessionDurationTimer = null;
+    }
+  };
+
+  // Terminate website session: clear timers, optionally trigger summary, close connections
+  const terminateWebsiteSession = (reason) => {
+    logger.info('🛑 [VoiceProxy] Terminating website session', {
+      reason,
+      sessionId,
+      sessionDurationMs: Date.now() - connectionStartTime,
+      hasUserInput: conversationTranscript.some(m => m.role === 'user'),
+    });
+    clearAllWebsiteTimers();
+    if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+      triggerSummaryGeneration();
+    }
+    if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+      try {
+        geminiWs.close();
+      } catch (e) {
+        logger.debug('Gemini close error (ignored):', e?.message);
+      }
+    }
+    if (clientWs.readyState === WebSocket.OPEN) {
+      clientWs.close(1000, reason && reason.length <= 120 ? reason : 'Session ended');
+    }
+  };
+
+  // Reset silence timer: after SILENCE_TIMEOUT_MS with no audio from client, send audio_stream_end to Gemini
+  const resetSilenceTimer = () => {
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+    lastAudioReceivedTime = Date.now();
+    silenceTimer = setTimeout(() => {
+      silenceTimer = null;
+      if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+        const endMessage = JSON.stringify({
+          realtime_input: { audio_stream_end: true },
+        });
+        geminiWs.send(endMessage);
+        logger.debug('🔇 [VoiceProxy] Silence detected, sent audio_stream_end to Gemini', {
+          sessionId,
+          msSinceLastAudio: Date.now() - (lastAudioReceivedTime || 0),
+        });
+      }
+    }, SILENCE_TIMEOUT_MS);
+  };
+
+  const clearSilenceTimer = () => {
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+  };
+
+  // Start 30s no-response timer after agent finishes speaking; if no user audio, disconnect
+  const startNoResponseAfterAgentTimeout = () => {
+    if (noResponseAfterAgentTimer) {
+      clearTimeout(noResponseAfterAgentTimer);
+      noResponseAfterAgentTimer = null;
+    }
+    if (agentFinishedSpeaking) {
+      logger.debug('⏱️ [VoiceProxy] Starting no-response timeout after agent spoke', {
+        sessionId,
+        timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+      });
+      noResponseAfterAgentTimer = setTimeout(() => {
+        noResponseAfterAgentTimer = null;
+        logger.warn('⏰ [VoiceProxy] No user response after agent - disconnecting', {
+          sessionId,
+          timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+        });
+        terminateWebsiteSession('No user response - session ended');
+      }, NO_RESPONSE_TIMEOUT_MS);
+    }
+  };
+
+  const resetNoResponseAfterAgentTimeout = () => {
+    if (noResponseAfterAgentTimer) {
+      clearTimeout(noResponseAfterAgentTimer);
+      noResponseAfterAgentTimer = null;
+    }
+    agentFinishedSpeaking = false;
   };
 
   // For website protocol, route to website-handler which has conversation tracking
@@ -627,6 +744,31 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         hasSystemPrompt: !!setupMessage.setup.system_instruction?.parts?.[0]?.text,
         systemPromptLength: setupMessage.setup.system_instruction?.parts?.[0]?.text?.length || 0,
       });
+
+      // Start website session timers: no-response (user never speaks) and max session duration
+      logger.debug('⏱️ [VoiceProxy] Starting website session timers', {
+        noResponseMs: NO_RESPONSE_TIMEOUT_MS,
+        maxSessionMs: MAX_SESSION_DURATION_MS,
+      });
+      noResponseFromUserTimer = setTimeout(() => {
+        noResponseFromUserTimer = null;
+        if (!hasReceivedAnyAudioFromClient) {
+          logger.warn('⏰ [VoiceProxy] No user speech within timeout - disconnecting', {
+            sessionId,
+            timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+          });
+          terminateWebsiteSession('No user response - session ended');
+        }
+      }, NO_RESPONSE_TIMEOUT_MS);
+
+      maxSessionDurationTimer = setTimeout(() => {
+        maxSessionDurationTimer = null;
+        logger.warn('⏰ [VoiceProxy] Max session duration exceeded - disconnecting', {
+          sessionId,
+          maxDurationMs: MAX_SESSION_DURATION_MS,
+        });
+        terminateWebsiteSession('Max session duration exceeded');
+      }, MAX_SESSION_DURATION_MS);
     });
 
     geminiWs.on('message', (data) => {
@@ -757,6 +899,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           // Reset for next turn
           assistantOutputBuffer = '';
           turnStartTime = Date.now();
+
+          // Agent has finished speaking - start no-response timeout (user spoke once/twice then went silent)
+          agentFinishedSpeaking = true;
+          startNoResponseAfterAgentTimeout();
         }
         
         // 1. Handle user input transcription (user speech) - camelCase format from Gemini
@@ -834,6 +980,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             // });
             
             if (inlineData?.data) {
+              // Agent is speaking - cancel no-response-after-agent timeout
+              if (noResponseAfterAgentTimer) {
+                clearTimeout(noResponseAfterAgentTimer);
+                noResponseAfterAgentTimer = null;
+              }
+              agentFinishedSpeaking = false;
+
               // Forward audio to client
               const audioMessage = {
                 type: 'audio',
@@ -923,6 +1076,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     });
 
     geminiWs.on('close', (code, reason) => {
+      clearAllWebsiteTimers();
       const reasonString = reason ? reason.toString() : 'No reason provided';
       logger.error('Gemini WebSocket closed', {
         code,
@@ -970,6 +1124,14 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         
         // Handle audio chunks from client
         if (message.type === 'audio' && message.audio) {
+          hasReceivedAnyAudioFromClient = true;
+          if (noResponseFromUserTimer) {
+            clearTimeout(noResponseFromUserTimer);
+            noResponseFromUserTimer = null;
+          }
+          resetNoResponseAfterAgentTimeout();
+          resetSilenceTimer();
+
           const realtimeInput = {
             realtime_input: {
               media_chunks: [
@@ -990,8 +1152,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           // });
         }
 
-        // Handle audio stream end
+        // Handle audio stream end (client explicitly ended; clear server-side silence timer)
         if (message.type === 'audioStreamEnd') {
+          clearSilenceTimer();
           const endMessage = {
             realtime_input: {
               audio_stream_end: true,
@@ -1025,6 +1188,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     });
 
     clientWs.on('close', () => {
+      clearAllWebsiteTimers();
       logger.info('Client disconnected', {
         sessionId,
         transcriptLength: conversationTranscript.length,
