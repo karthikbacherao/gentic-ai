@@ -20,7 +20,7 @@ export const runtime = 'nodejs';
  *   - languageCode: string (optional) - Language code for multilingual support
  * - knowledgeSourceIds: string[] (optional)
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const body = await request.json();
     const { id, name, tenantId, userId, type, status, configuration, knowledgeSourceIds } = body;
