@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient } from '../generated/client'
 //import { withAccelerate } from '@prisma/extension-accelerate'
 
 //import { PrismaNeon } from '@prisma/adapter-neon'

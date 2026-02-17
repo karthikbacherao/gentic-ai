@@ -66,6 +66,9 @@ out/
 build
 dist
 
+# Prisma generated client
+packages/database/generated/
+
 
 # Debug
 npm-debug.log*

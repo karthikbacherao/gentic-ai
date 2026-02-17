@@ -11,8 +11,7 @@ const nextConfig = {
   // This forces the inclusion of the Prisma engine binary in the build
   outputFileTracingIncludes: {
     '/api/**/*': [
-      './node_modules/.prisma/client/*.node',
-      '../../node_modules/.prisma/client/*.node',
+      '../../packages/database/generated/client/*.node',
     ],
   },
 	webpack: (config, { isServer }) => {

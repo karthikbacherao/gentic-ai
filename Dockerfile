@@ -52,13 +52,19 @@ RUN ls -la apps/askable/
 # Generate Prisma client (from packages/database so schema path is default)
 WORKDIR /app/packages/database
 ENV PRISMA_CLIENT_ENGINE_TYPE=library
-RUN npx prisma generate
+RUN npx prisma generate --schema=./prisma/schema.prisma
 
-# Ensure generated client is accessible (copy to common resolution paths)
+# Verify Prisma client was generated successfully in the new location
+RUN test -d /app/packages/database/generated/client && echo "Prisma client generated successfully" || (echo "ERROR: Prisma client not found in generated/client" && exit 1)
+RUN ls -la /app/packages/database/generated/client/ | head -20 || echo "Cannot list Prisma client directory"
+
+# Verify @prisma/client package exists (still needed for types)
+RUN test -d /app/node_modules/@prisma/client && echo "@prisma/client package found" || (echo "ERROR: @prisma/client package not found" && exit 1)
+
+# Test that Prisma client can be imported from the generated location
+WORKDIR /app/packages/database
+RUN node -e "try { const { PrismaClient } = require('./generated/client'); console.log('PrismaClient imported from generated/client successfully'); } catch(e) { console.error('PrismaClient import error:', e.message); process.exit(1); }"
 WORKDIR /app
-RUN mkdir -p packages/database/node_modules apps/askable/node_modules && \
-    cp -r node_modules/.prisma packages/database/node_modules/.prisma 2>/dev/null || true && \
-    cp -r node_modules/.prisma apps/askable/node_modules/.prisma 2>/dev/null || true
 
 # Build Next.js app from app dir so path aliases (@/*) resolve correctly
 # Set NODE_PATH to ensure module resolution includes root node_modules
