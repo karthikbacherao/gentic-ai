@@ -1,9 +1,9 @@
 {
   "askable-ws.js": {
-    "hash": "sha384-r6VYMGkVJCsOXm4tZ86MM195ldIJSs87zYZZWILg7qs9Wn1a40pWYt1ViFRtPJoC",
+    "hash": "sha384-iIiKUqt9nLz9z+H5vIphKza7pME1WqG8qflTDnkJAWBCG4W2omOvs5nhy10+73iM",
     "algorithm": "sha384",
-    "size": 219257,
-    "lastModified": "2026-02-17T14:46:17.250Z",
-    "generatedAt": "2026-02-17T14:46:17.306Z"
+    "size": 218046,
+    "lastModified": "2026-02-17T15:00:30.193Z",
+    "generatedAt": "2026-02-17T15:00:30.242Z"
   }
 }
