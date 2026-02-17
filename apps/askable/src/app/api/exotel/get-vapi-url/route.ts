@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
-import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
@@ -9,6 +8,12 @@ import crypto from 'crypto';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+/** Dynamic import so Prisma is only loaded at request time */
+async function getAgentConfigHelpers() {
+  const { getAgentConfigBySiteId, validateOrigin } = await import('@/lib/db/agentConfig');
+  return { getAgentConfigBySiteId, validateOrigin };
+}
 
 const logger = createLogger('exotel-vapi-url');
 
@@ -151,6 +156,9 @@ export async function GET(request: NextRequest) {
       siteId = process.env.EXOTEL_DEFAULT_SITE_ID || 'askable-phone-agent'; // fallback for testing
     }
 
+    // Load Prisma-dependent helpers dynamically
+    const { getAgentConfigBySiteId, validateOrigin } = await getAgentConfigHelpers();
+    
     // Get agent configuration first to determine allowed origin
     const agentConfig = await getAgentConfigBySiteId(siteId);
     if (!agentConfig) {

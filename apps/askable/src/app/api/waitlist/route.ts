@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
 
 export const dynamic = 'force-dynamic';
 
+/** Dynamic import so Prisma is only loaded at request time */
+async function getPrisma() {
+  const { PrismaClient } = await import('@prisma/client');
+  return new PrismaClient();
+}
+
 export async function POST(request: NextRequest) {
   try {
+    const prisma = await getPrisma();
     const { email, firstName, companyWebsite, challenge, source, metadata } = await request.json();
 
     if (!email || !email.includes('@')) {

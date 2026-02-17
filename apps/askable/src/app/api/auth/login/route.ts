@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import prisma from '@repo/database';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -8,8 +7,15 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 
 export const dynamic = 'force-dynamic';
 
+/** Dynamic import so Prisma is only loaded at request time */
+async function getPrisma() {
+  const { default: prisma } = await import('@repo/database');
+  return prisma;
+}
+
 export async function POST(request: NextRequest) {
   try {
+    const prisma = await getPrisma();
     const { email, password, name } = await request.json();
 
     if (!email || !password) {
