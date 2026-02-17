@@ -1,4 +1,5 @@
 /** @type {import('next').NextConfig} */
+const path = require('path');
 const { PrismaPlugin } = require('@prisma/nextjs-monorepo-workaround-plugin')
 
 const nextConfig = {
@@ -8,8 +9,13 @@ const nextConfig = {
 	// This is required for monorepos in Next 15 to find the binaries
   outputFileTracingIncludes: {
     '/api/**/*': ['./node_modules/.prisma/client/*.node'],
-  },	
+  },
 	webpack: (config, { isServer }) => {
+    // Resolve @/ to src/ (ensures Docker/turbo prune builds resolve aliases)
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      '@': path.resolve(__dirname, 'src'),
+    };
     if (isServer) {
       // Prisma engine binary fix for Next.js 15 ESM
       config.plugins = [...config.plugins, new PrismaPlugin()];

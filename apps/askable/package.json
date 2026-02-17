@@ -61,11 +61,11 @@
     "tsup": "^8.5.1",
     "wave-resampler": "^1.0.0",
     "wavefile": "^11.0.0",
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "@prisma/nextjs-monorepo-workaround-plugin": "^7.4.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.1",
-    "@prisma/nextjs-monorepo-workaround-plugin": "^7.4.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "latest",

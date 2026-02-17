@@ -41,6 +41,8 @@ RUN npm ci --omit=dev --legacy-peer-deps
 
 # Copy full source to build
 COPY --from=pruner /app/out/full/ ./
+# Ensure askable src is present (turbo prune can omit files when .git is not in context)
+COPY --from=pruner /app/apps/askable/src ./apps/askable/src
 COPY packages/database/prisma ./packages/database/prisma
 RUN ls -la /app/packages/database/prisma
 
@@ -53,9 +55,10 @@ WORKDIR /app/packages/database
 # Generate prisma client
 RUN PRISMA_CLIENT_ENGINE_TYPE='library' npx prisma generate 
 
+# Build Next.js app from app dir so path aliases (@/*) resolve correctly
+WORKDIR /app/apps/askable
+RUN npm run build
 WORKDIR /app
-# Build Next.js app
-RUN npm run build --workspace=askable
 
 # Step 4: Runner
 FROM node:20-alpine AS runner
