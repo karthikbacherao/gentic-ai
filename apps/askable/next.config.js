@@ -6,9 +6,12 @@ const nextConfig = {
   output: 'standalone',
   transpilePackages: ['@repo/lib', '@repo/ui', '@repo/themes', '@repo/database'],
 	serverExternalPackages: ['@prisma/client'],
-	// This is required for monorepos in Next 15 to find the binaries
+	// This is required for monorepos in Next 15 to find the binaries (app and root node_modules)
   outputFileTracingIncludes: {
-    '/api/**/*': ['./node_modules/.prisma/client/*.node'],
+    '/api/**/*': [
+      './node_modules/.prisma/client/*.node',
+      '../../node_modules/.prisma/client/*.node',
+    ],
   },
 	webpack: (config, { isServer }) => {
     // Resolve @/ to src/ (ensures Docker/turbo prune builds resolve aliases)
