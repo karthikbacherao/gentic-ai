@@ -90,15 +90,24 @@ interface WidgetState {
 }
 
 /**
- * Audio resampling using AudioWorklet
+ * Audio resampling using ScriptProcessorNode
  * Converts browser audio (44.1kHz/48kHz) to 16kHz PCM
+ * 
+ * Uses ScriptProcessorNode instead of AudioWorklet to avoid CSP worker-src requirement.
+ * This is a deprecated API but still widely supported and doesn't require worker-src.
  */
 class AudioResampler {
   private audioContext: AudioContext;
-  private workletNode: AudioWorkletNode | null = null;
+  private processor: ScriptProcessorNode | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
+  private gainNode: GainNode | null = null;
   private onChunk: (data: string) => void;
   private stream: MediaStream | null = null;
+  private buffer: number[] = [];
+  private targetSampleRate: number = 16000;
+  private sourceSampleRate: number;
+  private ratio: number;
+  private counter: number = 0;
 
   constructor(
     audioContext: AudioContext,
@@ -106,99 +115,198 @@ class AudioResampler {
   ) {
     this.audioContext = audioContext;
     this.onChunk = onChunk;
+    this.sourceSampleRate = audioContext.sampleRate;
+    this.ratio = this.sourceSampleRate / this.targetSampleRate;
   }
 
   async start(stream: MediaStream): Promise<void> {
     this.stream = stream;
     
     try {
-      // Load AudioWorklet processor
-      await this.audioContext.audioWorklet.addModule(
-        URL.createObjectURL(
-          new Blob([`
-            class ResampleProcessor extends AudioWorkletProcessor {
-              constructor() {
-                super();
-                this.buffer = [];
-                this.targetSampleRate = 16000;
-                this.sourceSampleRate = sampleRate;
-                this.ratio = this.sourceSampleRate / this.targetSampleRate;
-                this.counter = 0;
-              }
-
-              process(inputs, outputs) {
-                const input = inputs[0];
-                if (input.length > 0) {
-                  const inputChannel = input[0];
-                  
-                  // Simple downsampling
-                  for (let i = 0; i < inputChannel.length; i++) {
-                    this.counter += this.ratio;
-                    if (this.counter >= 1.0) {
-                      const sample = inputChannel[i];
-                      // Convert to Int16
-                      const int16 = Math.max(-32768, Math.min(32767, Math.floor(sample * 32768)));
-                      this.buffer.push(int16);
-                      this.counter -= 1.0;
-                    }
-                  }
-
-                  // Send chunks every ~100ms (1600 samples at 16kHz)
-                  if (this.buffer.length >= 1600) {
-                    const chunk = new Int16Array(this.buffer.slice(0, 1600));
-                    this.buffer = this.buffer.slice(1600);
-                    this.port.postMessage({ audio: chunk });
-                  }
-                }
-                return true;
-              }
-            }
-            registerProcessor('resample-processor', ResampleProcessor);
-          `], { type: 'application/javascript' })
-        )
-      );
+      console.log('🎤 [AudioResampler] Starting audio capture', {
+        sourceSampleRate: this.sourceSampleRate,
+        targetSampleRate: this.targetSampleRate,
+        ratio: this.ratio,
+        audioContextState: this.audioContext.state,
+      });
 
       this.sourceNode = this.audioContext.createMediaStreamSource(stream);
-      this.workletNode = new AudioWorkletNode(
-        this.audioContext,
-        'resample-processor'
-      );
+      
+      // Add gain node to boost audio levels (helps with quiet microphones)
+      this.gainNode = this.audioContext.createGain();
+      this.gainNode.gain.value = 3.0; // Boost audio by 3x (~9.5dB) to ensure audio is detectable
+      this.sourceNode.connect(this.gainNode);
+      
+      // Use ScriptProcessorNode instead of AudioWorklet
+      // Buffer size: 4096 samples (common choice for good performance)
+      this.processor = this.audioContext.createScriptProcessor(4096, 1, 1);
+      
+      // Connect gain node to processor
+      this.gainNode.connect(this.processor);
+      
+      console.log('🎤 [AudioResampler] Audio processing setup', {
+        sourceSampleRate: this.sourceSampleRate,
+        targetSampleRate: this.targetSampleRate,
+        ratio: this.ratio,
+        needsResampling: Math.abs(this.ratio - 1.0) > 0.01,
+        gainValue: this.gainNode.gain.value,
+      });
 
-          this.workletNode.port.onmessage = (event) => {
-        if (event.data.audio) {
-          // Convert Int16Array to Base64 (handle large arrays efficiently)
-          const int16Array = event.data.audio;
-          const bytes = new Uint8Array(int16Array.buffer);
-          // Use chunked encoding to avoid stack overflow
+      let processCount = 0;
+      let lastChunkTime = Date.now();
+      let totalSamplesProcessed = 0;
+      let maxAmplitude = 0;
+
+      this.processor.onaudioprocess = (e) => {
+        processCount++;
+        const input = e.inputBuffer.getChannelData(0);
+        const inputLength = input.length;
+        
+        // Calculate audio level for debugging
+        let sumSquares = 0;
+        for (let i = 0; i < inputLength; i++) {
+          sumSquares += input[i] * input[i];
+        }
+        const rms = Math.sqrt(sumSquares / inputLength);
+        const amplitude = Math.abs(rms);
+        maxAmplitude = Math.max(maxAmplitude, amplitude);
+        
+        // Log audio levels periodically (every 50 process calls ~2-3 seconds)
+        if (processCount % 50 === 0) {
+          console.log('🎤 [AudioResampler] Processing audio', {
+            processCount,
+            inputLength,
+            bufferLength: this.buffer.length,
+            amplitude: amplitude.toFixed(4),
+            maxAmplitude: maxAmplitude.toFixed(4),
+            audioDetected: amplitude > 0.001,
+          });
+          maxAmplitude = 0; // Reset for next period
+        }
+        
+        // Simple downsampling: same logic as AudioWorklet processor
+        let samplesAdded = 0;
+        for (let i = 0; i < input.length; i++) {
+          this.counter += this.ratio;
+          if (this.counter >= 1.0) {
+            const sample = input[i];
+            // Clamp sample to [-1, 1] range before conversion
+            const clampedSample = Math.max(-1, Math.min(1, sample));
+            // Convert to Int16 with proper scaling
+            const int16 = Math.max(-32768, Math.min(32767, Math.floor(clampedSample * 32768)));
+            this.buffer.push(int16);
+            samplesAdded++;
+            this.counter -= 1.0;
+          }
+        }
+        totalSamplesProcessed += samplesAdded;
+        
+        // Prevent buffer from growing too large (shouldn't happen, but safety check)
+        if (this.buffer.length > 100000) {
+          console.warn('⚠️ [AudioResampler] Buffer too large, clearing excess', {
+            bufferLength: this.buffer.length,
+            samplesAdded,
+            ratio: this.ratio,
+          });
+          // Keep only the most recent samples
+          this.buffer = this.buffer.slice(-50000);
+        }
+
+        // Send chunks every ~100ms (1600 samples at 16kHz)
+        if (this.buffer.length >= 1600) {
+          const chunk = new Int16Array(this.buffer.slice(0, 1600));
+          this.buffer = this.buffer.slice(1600);
+          
+          // Calculate chunk statistics
+          let chunkSum = 0;
+          let chunkMax = 0;
+          for (let i = 0; i < chunk.length; i++) {
+            const abs = Math.abs(chunk[i]);
+            chunkSum += abs;
+            chunkMax = Math.max(chunkMax, abs);
+          }
+          const chunkAvg = chunkSum / chunk.length;
+          
+          // Convert Int16Array to Base64
+          const bytes = new Uint8Array(chunk.buffer);
           let binary = '';
           for (let i = 0; i < bytes.length; i++) {
             binary += String.fromCharCode(bytes[i]);
           }
           const base64 = btoa(binary);
+          
+          const now = Date.now();
+          const timeSinceLastChunk = now - lastChunkTime;
+          lastChunkTime = now;
+          
+          console.log('📤 [AudioResampler] Sending audio chunk', {
+            chunkSize: chunk.length,
+            base64Length: base64.length,
+            bufferRemaining: this.buffer.length,
+            timeSinceLastChunk,
+            chunkAvg: Math.round(chunkAvg),
+            chunkMax,
+            chunkMin: Math.min(...Array.from(chunk.map(Math.abs))),
+            hasAudio: chunkMax > 100, // Threshold for detecting actual audio
+            totalSamplesProcessed,
+            audioLevel: chunkMax > 1000 ? 'LOUD' : chunkMax > 100 ? 'NORMAL' : 'QUIET',
+          });
+          
           this.onChunk(base64);
         }
       };
 
-      this.sourceNode.connect(this.workletNode);
+      // Source -> Gain -> Processor -> Destination
+      // (gainNode.connect already done above)
+      this.processor.connect(this.audioContext.destination);
+      
+      console.log('✅ [AudioResampler] Audio capture started successfully', {
+        processorBufferSize: this.processor.bufferSize,
+        processorNumberOfInputs: this.processor.numberOfInputs,
+        processorNumberOfOutputs: this.processor.numberOfOutputs,
+      });
     } catch (error) {
-      logger.error('[AudioResampler] Error starting:', error);
+      console.error('[AudioResampler] Error starting:', error);
       throw error;
     }
   }
 
   stop(): void {
-    if (this.workletNode) {
-      this.workletNode.disconnect();
-      this.workletNode = null;
+    console.log('🛑 [AudioResampler] Stopping audio capture', {
+      hasProcessor: !!this.processor,
+      hasSourceNode: !!this.sourceNode,
+      hasGainNode: !!this.gainNode,
+      hasStream: !!this.stream,
+      bufferLength: this.buffer.length,
+    });
+    
+    if (this.processor) {
+      this.processor.disconnect();
+      this.processor = null;
+    }
+    if (this.gainNode) {
+      this.gainNode.disconnect();
+      this.gainNode = null;
     }
     if (this.sourceNode) {
       this.sourceNode.disconnect();
       this.sourceNode = null;
     }
     if (this.stream) {
-      this.stream.getTracks().forEach(track => track.stop());
+      this.stream.getTracks().forEach(track => {
+        console.log('🛑 [AudioResampler] Stopping track', {
+          trackId: track.id,
+          trackLabel: track.label,
+        });
+        track.stop();
+      });
       this.stream = null;
     }
+    // Reset buffer and counter
+    this.buffer = [];
+    this.counter = 0;
+    
+    console.log('✅ [AudioResampler] Audio capture stopped');
   }
 }
 
@@ -283,7 +391,7 @@ export function AskableWSWidgetComponent(props: {
         }
       });
     } catch (error) {
-      logger.error('[playAudioChunk] Error:', error);
+      console.error('[playAudioChunk] Error:', error);
     }
   }, [ensureOutputContext]);
 
@@ -308,7 +416,7 @@ export function AskableWSWidgetComponent(props: {
       try {
         await ctx.resume();
       } catch (e) {
-        logger.error('[resumeAudio] Error:', e);
+        console.error('[resumeAudio] Error:', e);
       }
     }
   }, [ensureOutputContext]);
@@ -349,7 +457,7 @@ export function AskableWSWidgetComponent(props: {
       
       connectionTimeoutRef.current = window.setTimeout(() => {
         if (wsRef.current?.readyState !== WebSocket.OPEN && wsRef.current?.readyState !== WebSocket.CLOSED) {
-          logger.error('🔌 [Widget] WebSocket connection timeout', {
+          console.error('🔌 [Widget] WebSocket connection timeout', {
             wsReadyState: wsRef.current?.readyState,
             timeoutMs: connectionTimeoutMs,
           });
@@ -381,31 +489,60 @@ export function AskableWSWidgetComponent(props: {
       ws.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
+          
+          console.log('📥 [WebSocket] Received message from server', {
+            messageType: message.type,
+            hasData: !!message.data,
+            dataLength: message.data ? message.data.length : 0,
+            messageKeys: Object.keys(message),
+          });
 
           if (message.type === 'audio' && message.data) {
+            console.log('🔊 [WebSocket] Playing audio chunk from server', {
+              audioDataLength: message.data.length,
+            });
             playAudioChunk(message.data);
           } else if (message.type === 'silence_detected') {
             // Server detected silence (750ms) - keep recording active, just update display state
             // Don't stop recording - user can continue speaking without clicking mic again
             // Don't stop the resampler - keep recording active for continuous conversation
+            console.log('🔇 [WebSocket] Server detected silence', {
+              isRecording,
+              hasResampler: !!resamplerRef.current,
+            });
             setDisplayState('Waiting for response...');
           } else if (message.type === 'agent_speaking') {
             // Agent started speaking - keep recording active, just update display state
             // Don't stop recording - user can interrupt or continue after agent finishes
             // Don't stop the resampler - keep recording active for continuous conversation
+            console.log('🗣️ [WebSocket] Agent is speaking', {
+              isRecording,
+              hasResampler: !!resamplerRef.current,
+            });
             setIsSpeaking(true); // Set speaking state immediately so button stays pink
             setDisplayState('Agent speaking...');
           } else if (message.type === 'interrupted' && message.stopAudio) {
+            console.log('⏸️ [WebSocket] Interrupted - stopping playback');
             stopAllPlayback();
           } else if (message.type === 'text') {
-            logger.debug('Text response:', message.text);
+            console.log('📝 [WebSocket] Text response from server', {
+              text: message.text,
+              textLength: message.text?.length || 0,
+            });
           } else if (message.type === 'error') {
-            logger.error('Error from server:', message.message);
+            console.error('❌ [WebSocket] Error from server:', {
+              error: message.message,
+              errorType: message.type,
+            });
             setDisplayState('Click to start');
           } else if (message.type === 'session_ended') {
             // Server is disconnecting (timeout, max duration, etc.) – reset UI and stop mic
             const reason = message.reason || 'Session ended';
-            logger.debug('Session ended by server', { reason });
+            console.log('🔌 [WebSocket] Session ended by server', {
+              reason,
+              isRecording,
+              hasResampler: !!resamplerRef.current,
+            });
             stopAllPlayback();
             if (resamplerRef.current) {
               resamplerRef.current.stop();
@@ -416,9 +553,17 @@ export function AskableWSWidgetComponent(props: {
             setIsConnected(false);
             setIsRecording(false);
             willStartRecordingRef.current = false;
+          } else {
+            console.log('❓ [WebSocket] Unknown message type', {
+              messageType: message.type,
+              message,
+            });
           }
         } catch (error) {
-          logger.error('Error parsing message:', error);
+          console.error('❌ [WebSocket] Error parsing message:', {
+            error,
+            eventData: event.data?.substring(0, 100), // First 100 chars for debugging
+          });
         }
       };
 
@@ -433,7 +578,7 @@ export function AskableWSWidgetComponent(props: {
           resamplerRef.current = null;
         }
         wsRef.current = null;
-        logger.error('WebSocket error:', error);
+        console.error('WebSocket error:', error);
         setDisplayState('Click to start');
         setIsConnected(false);
         willStartRecordingRef.current = false;
@@ -451,7 +596,7 @@ export function AskableWSWidgetComponent(props: {
           resamplerRef.current = null;
         }
         wsRef.current = null;
-        logger.debug('WebSocket closed');
+        console.log('WebSocket closed');
         setIsConnected(false);
         setIsRecording(false);
         setDisplayState('Click to start');
@@ -464,7 +609,7 @@ export function AskableWSWidgetComponent(props: {
         connectionTimeoutRef.current = null;
       }
       
-      logger.error('Connection error:', error);
+      console.error('Connection error:', error);
       setDisplayState('Click to start');
       // Clear the flag on connection error
       willStartRecordingRef.current = false;
@@ -484,17 +629,53 @@ export function AskableWSWidgetComponent(props: {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Request audio with specific sample rate to match target
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        audio: {
+          sampleRate: 16000,
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+        }
+      });
+      
+      // Create a separate AudioContext for input at 16kHz
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const inputCtx = new AudioCtx({ sampleRate: 16000 });
+      
       const ctx = ensureOutputContext();
       if (!ctx) {
         throw new Error('AudioContext not available');
       }
 
       await resumeAudio();
+      
+      console.log('🎤 [Widget] Audio stream obtained', {
+        streamId: stream.id,
+        audioTracks: stream.getAudioTracks().map(t => ({
+          id: t.id,
+          label: t.label,
+          enabled: t.enabled,
+          muted: t.muted,
+          readyState: t.readyState,
+        })),
+        inputContextSampleRate: inputCtx.sampleRate,
+        outputContextSampleRate: ctx.sampleRate,
+      });
 
-      const resampler = new AudioResampler(ctx, (base64Data) => {
+      const resampler = new AudioResampler(inputCtx, (base64Data) => {
         const wsReadyState = wsRef.current?.readyState;
         const isOpen = wsReadyState === WebSocket.OPEN;
+        
+        console.log('🔊 [Audio] Audio chunk callback triggered', {
+          wsReadyState,
+          isOpen,
+          base64Length: base64Data.length,
+          wsState: wsReadyState === WebSocket.OPEN ? 'OPEN' : 
+                   wsReadyState === WebSocket.CONNECTING ? 'CONNECTING' :
+                   wsReadyState === WebSocket.CLOSING ? 'CLOSING' :
+                   wsReadyState === WebSocket.CLOSED ? 'CLOSED' : 'UNKNOWN',
+        });
         
         if (isOpen) {
           try {
@@ -502,16 +683,45 @@ export function AskableWSWidgetComponent(props: {
               type: 'audio',
               audio: base64Data,
             });
+            
+            console.log('📡 [Audio] Sending audio to WebSocket', {
+              messageLength: message.length,
+              audioDataLength: base64Data.length,
+            });
+            
             wsRef.current.send(message);
+            
+            console.log('✅ [Audio] Audio chunk sent successfully');
           } catch (error) {
             console.error('❌ [Audio] Error sending audio chunk to WebSocket', error);
-            logger.error('[Audio] Error sending audio chunk:', error);
+            console.error('[Audio] Error sending audio chunk:', error);
           }
+        } else {
+          console.warn('⚠️ [Audio] WebSocket not open, dropping audio chunk', {
+            wsReadyState,
+            wsState: wsReadyState === WebSocket.CONNECTING ? 'CONNECTING' :
+                     wsReadyState === WebSocket.CLOSING ? 'CLOSING' :
+                     wsReadyState === WebSocket.CLOSED ? 'CLOSED' : 'UNKNOWN',
+          });
         }
       });
 
+      console.log('🎙️ [Widget] Starting audio resampler', {
+        streamId: stream.id,
+        audioTracks: stream.getAudioTracks().map(t => ({
+          id: t.id,
+          label: t.label,
+          enabled: t.enabled,
+          muted: t.muted,
+          readyState: t.readyState,
+        })),
+        audioContextSampleRate: ctx.sampleRate,
+      });
+      
       await resampler.start(stream);
       resamplerRef.current = resampler;
+      
+      console.log('✅ [Widget] Audio resampler started successfully');
       
       // Set both states together
       setIsRecording(true);
@@ -535,7 +745,7 @@ export function AskableWSWidgetComponent(props: {
       // Clear the flag after successfully starting recording
       willStartRecordingRef.current = false;
     } catch (error) {
-      logger.error('Error starting recording:', error);
+      console.error('Error starting recording:', error);
       setDisplayState('Click to start');
       // Clear the flag on error
       willStartRecordingRef.current = false;

@@ -22,7 +22,7 @@ export default function BFSIPage() {
     >
       <BFSIHero useAskableWsWidget />
       <Script
-        src="/askable-ws.js"
+        src="/versions/askable-ws-script-processor/askable-ws.js"
         data-site-id="askable-bfsi"
         data-widget-type="ws"
         crossOrigin="anonymous"
