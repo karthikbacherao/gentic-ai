@@ -10,6 +10,9 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 // Initialize database service
 const dbService = new DatabaseService();
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 // Helper function to get user from request
 async function getUserFromRequest(request: NextRequest): Promise<SecurityContext | null> {
   try {
@@ -71,7 +74,7 @@ async function getUserFromRequest(request: NextRequest): Promise<SecurityContext
 }
 
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     // Parse request body
     const body = await request.json();
@@ -133,7 +136,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const { searchParams } = new URL(request.url);
     
