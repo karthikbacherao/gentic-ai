@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
+import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
 
 export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
-
-/** Dynamic import so Prisma is only loaded at request time */
-async function getAgentConfigHelpers() {
-  const { getAgentConfigBySiteId, validateOrigin } = await import('@/lib/db/agentConfig');
-  return { getAgentConfigBySiteId, validateOrigin };
-}
 
 /**
  * WebSocket Proxy for Gemini Native Audio
@@ -83,9 +77,6 @@ export async function POST(request: NextRequest) {
       response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Origin');
       return response;
     }
-
-    // Load Prisma-dependent helpers dynamically
-    const { getAgentConfigBySiteId, validateOrigin } = await getAgentConfigHelpers();
 
     // Get agent configuration
     const agentConfig = await getAgentConfigBySiteId(siteId);

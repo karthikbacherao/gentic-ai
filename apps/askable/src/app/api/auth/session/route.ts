@@ -1,21 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import prisma from '@repo/database';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-export const dynamic = 'force-dynamic';
-
-/** Dynamic import so Prisma is only loaded at request time */
-async function getPrisma() {
-  const { default: prisma } = await import('@repo/database');
-  return prisma;
-}
-
 export async function GET(request: NextRequest) {
   try {
-    const prisma = await getPrisma();
     console.log('Session endpoint called');
     const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
     console.log('Auth header received:', authHeader ? `${authHeader.substring(0, 20)}...` : 'none');

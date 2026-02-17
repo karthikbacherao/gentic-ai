@@ -1,16 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
+import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID, ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
 
 export const runtime = 'nodejs';
-/** Force dynamic rendering - prevents Next.js from executing this route during "collect page data" build phase */
-export const dynamic = 'force-dynamic';
-
-/** Dynamic import so Prisma is only loaded at request time, avoiding "collect page data" build failure */
-async function getAgentConfigHelpers() {
-  const { getAgentConfigBySiteId, validateOrigin } = await import('@/lib/db/agentConfig');
-  return { getAgentConfigBySiteId, validateOrigin };
-}
 
 /**
  * PROMPT STRUCTURE FOR ASKABLE WIDGET SESSIONS
@@ -291,9 +284,6 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-
-    // Load Prisma-dependent helpers dynamically (only at request time, not during build)
-    const { getAgentConfigBySiteId, validateOrigin } = await getAgentConfigHelpers();
 
     // Get agent configuration
     const agentConfig = await getAgentConfigBySiteId(siteId);

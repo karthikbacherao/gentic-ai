@@ -3,7 +3,7 @@ import { defineConfig } from 'tsup';
 export default defineConfig({
   entry: ['src/widget/askable-ws.tsx'],
   format: ['iife'],
-  outDir: 'public',
+  outDir: 'public/versions/dev',
   outExtension: () => ({
     js: '.js',
   }),

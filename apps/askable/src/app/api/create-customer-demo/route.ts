@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@repo/database';
 import redis from '@/lib/redis';
 import { buildDemoSystemPrompt, type LegacyDemoConfig } from '@/lib/demo/buildDemoSystemPrompt';
 
@@ -6,17 +7,8 @@ const EXTERNAL_CREATE_DEMO_URL = process.env.CREATE_DEMO_AGENT_URL ?? 'https://w
 const EXTERNAL_GET_CONFIG_BASE = process.env.GET_AGENT_CONFIG_BASE ?? 'https://gentic.in';
 const AGENT_CONFIG_CACHE_PREFIX = 'agent-config:';
 
-export const dynamic = 'force-dynamic';
-
-/** Dynamic import so Prisma is only loaded at request time */
-async function getPrisma() {
-  const { default: prisma } = await import('@repo/database');
-  return prisma;
-}
-
 export async function POST(req: NextRequest) {
   try {
-    const prisma = await getPrisma();
     const body = await req.json();
     const { url, source, email, company } = body;
     if (!url || typeof url !== 'string') {

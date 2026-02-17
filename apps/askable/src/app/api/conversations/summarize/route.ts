@@ -28,15 +28,9 @@ import {
   generateAndStoreConversationSummary,
   ConversationSummary,
 } from '@/lib/conversation-summary';
+import { getAgentConfigBySiteId } from '@/lib/db/agentConfig';
 
 export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
-
-/** Dynamic import so Prisma is only loaded at request time */
-async function getAgentConfigHelpers() {
-  const { getAgentConfigBySiteId } = await import('@/lib/db/agentConfig');
-  return { getAgentConfigBySiteId };
-}
 
 const logger = createLogger('conversations-summarize');
 
@@ -107,8 +101,6 @@ export async function POST(request: NextRequest) {
 
     if (!apiKey && agentId) {
       try {
-        // Load Prisma-dependent helpers dynamically
-        const { getAgentConfigBySiteId } = await getAgentConfigHelpers();
         // Try to get agent config by agentId
         const agentConfig = await getAgentConfigBySiteId(agentId);
         // Note: AgentConfig doesn't include apiKey, so we'll need to fetch it from the agent record

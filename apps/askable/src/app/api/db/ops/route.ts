@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import DatabaseService, { DatabaseOperation, SecurityContext } from '@repo/database/service';
 import { createClient } from '@supabase/supabase-js';
-import type { DatabaseOperation, SecurityContext } from '@repo/database/service';
+import prisma from '@repo/database';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-export const dynamic = 'force-dynamic';
-
-/** Dynamic import so Prisma is only loaded at request time */
-async function getDatabaseService() {
-  const { default: DatabaseService } = await import('@repo/database/service');
-  return new DatabaseService();
-}
+// Initialize database service
+const dbService = new DatabaseService();
 
 // Helper function to get user from request
 async function getUserFromRequest(request: NextRequest): Promise<SecurityContext | null> {
@@ -77,8 +73,6 @@ async function getUserFromRequest(request: NextRequest): Promise<SecurityContext
 
 export async function POST(request: NextRequest) {
   try {
-    // Load Prisma-dependent service dynamically
-    const dbService = await getDatabaseService();
     // Parse request body
     const body = await request.json();
     
@@ -141,8 +135,6 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    // Load Prisma-dependent service dynamically
-    const dbService = await getDatabaseService();
     const { searchParams } = new URL(request.url);
     
     // For GET requests, we'll support listing records

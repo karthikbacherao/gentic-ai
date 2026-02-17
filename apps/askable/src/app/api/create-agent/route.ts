@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@repo/database';
 
 export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
-
-/** Dynamic import so Prisma is only loaded at request time */
-async function getPrisma() {
-  const { default: prisma } = await import('@repo/database');
-  return prisma;
-}
 
 /**
  * POST /api/create-agent
@@ -28,7 +22,6 @@ async function getPrisma() {
  */
 export async function POST(request: NextRequest) {
   try {
-    const prisma = await getPrisma();
     const body = await request.json();
     const { id, name, tenantId, userId, type, status, configuration, knowledgeSourceIds } = body;
 

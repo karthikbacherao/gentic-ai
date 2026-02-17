@@ -1,17 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
 
-export const dynamic = 'force-dynamic';
-
-/** Dynamic import so Prisma is only loaded at request time */
-async function getPrisma() {
-  const { PrismaClient } = await import('@prisma/client');
-  return new PrismaClient();
-}
+const prisma = new PrismaClient();
 
 export async function POST(request: NextRequest) {
-  let prisma: Awaited<ReturnType<typeof getPrisma>> | null = null;
   try {
-    prisma = await getPrisma();
     const { email, firstName, companyWebsite, challenge, source, metadata } = await request.json();
 
     if (!email || !email.includes('@')) {
@@ -65,8 +58,6 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   } finally {
-    if (prisma) {
-      await prisma.$disconnect().catch(() => {}); // Ignore disconnect errors
-    }
+    await prisma.$disconnect();
   }
 }
