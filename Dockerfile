@@ -54,13 +54,11 @@ WORKDIR /app/packages/database
 ENV PRISMA_CLIENT_ENGINE_TYPE=library
 RUN npx prisma generate
 
-# Make generated client visible from any resolution path (Next.js "collect page data" may resolve from app or package)
-# Copy (not symlink) so it works in Next.js worker threads/processes that may not follow symlinks
+# Ensure generated client is accessible (copy to common resolution paths)
 WORKDIR /app
 RUN mkdir -p packages/database/node_modules apps/askable/node_modules && \
     cp -r node_modules/.prisma packages/database/node_modules/.prisma 2>/dev/null || true && \
-    cp -r node_modules/.prisma apps/askable/node_modules/.prisma 2>/dev/null || true && \
-    ls -la node_modules/.prisma/client 2>/dev/null || echo "Warning: Generated client not found at root"
+    cp -r node_modules/.prisma apps/askable/node_modules/.prisma 2>/dev/null || true
 
 # Build Next.js app from app dir so path aliases (@/*) resolve correctly
 # Set NODE_PATH to ensure module resolution includes root node_modules

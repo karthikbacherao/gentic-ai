@@ -4,6 +4,8 @@ import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID, ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
 
 export const runtime = 'nodejs';
+/** Force dynamic rendering - prevents Next.js from executing this route during "collect page data" build phase */
+export const dynamic = 'force-dynamic';
 
 /**
  * PROMPT STRUCTURE FOR ASKABLE WIDGET SESSIONS
