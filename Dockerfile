@@ -34,10 +34,8 @@ WORKDIR /app
 COPY --from=pruner /app/out/json/ ./
 COPY --from=pruner /app/out/package-lock.json ./package-lock.json
 
-# Install dependencies (prod only). Use npm ci when lock file is in sync;
-# if turbo prune omits entries (see turborepo#2691), use npm install instead.
-# add this optionally if npm ci fails || npm install --omit=dev --legacy-peer-deps
-RUN npm ci --omit=dev --legacy-peer-deps 
+# Install all deps (include dev) so Next.js build has typescript + @types/* for type-check
+RUN npm ci --legacy-peer-deps 
 
 # Copy full source to build
 COPY --from=pruner /app/out/full/ ./
