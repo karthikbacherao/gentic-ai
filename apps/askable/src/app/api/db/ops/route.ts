@@ -141,6 +141,8 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    // Load Prisma-dependent service dynamically
+    const dbService = await getDatabaseService();
     const { searchParams } = new URL(request.url);
     
     // For GET requests, we'll support listing records
