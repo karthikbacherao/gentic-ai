@@ -7,7 +7,7 @@
     "dev:next": "next dev -p 3000",
     "dev:ws": "node ws-server.js",
     "pre-build": "cd ../../packages/database;PRISMA_CLIENT_ENGINE_TYPE='library' npx prisma generate; cd ../../apps/askable;",
-    "build": "next build",
+    "build": "cd ../../packages/database && PRISMA_CLIENT_ENGINE_TYPE=library npx prisma generate && cd ../../apps/askable && next build",
     "widget-build:widget": "tsup --config widget.config.ts && node scripts/generate-sri.js widget.js",
     "widget-build:askable": "tsup --config askable.config.ts && node scripts/generate-sri.js askable.js",
     "widget-build:askable-live": "tsup --config askable-live.config.ts && node scripts/generate-sri.js askable-live.js",

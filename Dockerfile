@@ -54,10 +54,6 @@ WORKDIR /app/packages/database
 ENV PRISMA_CLIENT_ENGINE_TYPE=library
 RUN npx prisma generate
 
-# Ensure Prisma client is findable when resolved from packages/database (monorepo hoisting)
-WORKDIR /app
-RUN mkdir -p packages/database/node_modules && ln -sf ../../../node_modules/.prisma packages/database/node_modules/.prisma
-
 # Build Next.js app from app dir so path aliases (@/*) resolve correctly
 WORKDIR /app/apps/askable
 RUN npm run build
