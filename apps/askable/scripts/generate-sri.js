@@ -50,37 +50,65 @@ function generateSRIHashes(scriptNames = []) {
     'widget.js',
   ];
 
+  // Some scripts may be emitted into versioned folders rather than directly
+  // under /public. Map those overrides here so the generator can find them.
+  // NOTE: The keys are the script names as they will appear in sri-hashes.json.
+  const SCRIPT_PATH_OVERRIDES = {
+    // askable-ws widget now builds into /public/versions/dev/askable-ws.js
+    'askable-ws.js': path.join(PUBLIC_DIR, 'versions', 'dev', 'askable-ws.js'),
+  };
+
   const scriptsToProcess = scriptNames.length > 0 
     ? scriptNames.filter(name => widgetScripts.includes(name))
     : widgetScripts;
 
-  const hashes = {};
-
-  // Load existing hashes if file exists
-  if (fs.existsSync(SRI_FILE)) {
-    try {
-      const existing = JSON.parse(fs.readFileSync(SRI_FILE, 'utf8'));
-      Object.assign(hashes, existing);
-    } catch (error) {
-      console.warn('⚠️  Could not read existing SRI hashes file, creating new one');
-    }
-  }
+  // Track hashes by their target directory
+  const hashesByDir = {};
 
   let updated = false;
 
   for (const scriptName of scriptsToProcess) {
-    const scriptPath = path.join(PUBLIC_DIR, scriptName);
+    // Prefer an explicit override path for the script (e.g. versioned output),
+    // but fall back to the legacy location directly under /public.
+    const candidatePaths = [];
+
+    if (SCRIPT_PATH_OVERRIDES[scriptName]) {
+      candidatePaths.push(SCRIPT_PATH_OVERRIDES[scriptName]);
+    }
+
+    candidatePaths.push(path.join(PUBLIC_DIR, scriptName));
+
+    const scriptPath = candidatePaths.find((p) => fs.existsSync(p));
     
-    if (!fs.existsSync(scriptPath)) {
+    if (!scriptPath) {
       console.warn(`⚠️  Script not found: ${scriptName}, skipping...`);
       continue;
+    }
+
+    // Determine the directory where the script is located
+    const scriptDir = path.dirname(scriptPath);
+    const sriFileForDir = path.join(scriptDir, 'sri-hashes.json');
+
+    // Initialize hashes object for this directory if needed
+    if (!hashesByDir[scriptDir]) {
+      hashesByDir[scriptDir] = {};
+      
+      // Load existing hashes from this directory if file exists
+      if (fs.existsSync(sriFileForDir)) {
+        try {
+          const existing = JSON.parse(fs.readFileSync(sriFileForDir, 'utf8'));
+          Object.assign(hashesByDir[scriptDir], existing);
+        } catch (error) {
+          console.warn(`⚠️  Could not read existing SRI hashes file at ${sriFileForDir}, creating new one`);
+        }
+      }
     }
 
     try {
       const sriHash = generateSRIHash(scriptPath);
       const fileStats = fs.statSync(scriptPath);
       
-      hashes[scriptName] = {
+      hashesByDir[scriptDir][scriptName] = {
         hash: sriHash,
         algorithm: 'sha384',
         size: fileStats.size,
@@ -91,7 +119,8 @@ function generateSRIHashes(scriptNames = []) {
       console.log(`✅ Generated SRI hash for ${scriptName}:`);
       console.log(`   Hash: ${sriHash}`);
       console.log(`   Size: ${fileStats.size} bytes`);
-      console.log(`   Last Modified: ${fileStats.mtime.toISOString()}`);
+      console.log(`   Location: ${scriptPath}`);
+      console.log(`   SRI file: ${sriFileForDir}`);
       console.log('');
       
       updated = true;
@@ -100,15 +129,24 @@ function generateSRIHashes(scriptNames = []) {
     }
   }
 
+  // Write hashes to their respective directories
   if (updated) {
-    // Write hashes to file
-    fs.writeFileSync(SRI_FILE, JSON.stringify(hashes, null, 2), 'utf8');
-    console.log(`✅ SRI hashes written to: ${SRI_FILE}`);
+    for (const [scriptDir, hashes] of Object.entries(hashesByDir)) {
+      const sriFileForDir = path.join(scriptDir, 'sri-hashes.json');
+      fs.writeFileSync(sriFileForDir, JSON.stringify(hashes, null, 2), 'utf8');
+      console.log(`✅ SRI hashes written to: ${sriFileForDir}`);
+    }
   } else {
     console.log('ℹ️  No hashes were updated');
   }
 
-  return hashes;
+  // Return combined hashes for backward compatibility
+  const allHashes = {};
+  for (const hashes of Object.values(hashesByDir)) {
+    Object.assign(allHashes, hashes);
+  }
+
+  return allHashes;
 }
 
 // Main execution

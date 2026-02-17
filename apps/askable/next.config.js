@@ -93,6 +93,21 @@ const nextConfig = {
         headers: securityHeaders,
       },
       // Widget files - CSP headers + cache control + CORS headers
+			{
+        source: '/versions/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: widgetCSP,
+          },
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=0, must-revalidate',
+          },
+          ...corsHeaders,
+          ...securityHeaders,
+        ],
+      },
       {
         source: '/askable-ws.js',
         headers: [

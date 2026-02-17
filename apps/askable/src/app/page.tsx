@@ -30,7 +30,7 @@ export default function HomePage() {
       <WaitlistSignup />
       <SimpleFooter />
       <Script
-        src="/askable-ws.js"
+        src="/versions/v0.1.2/askable-ws.js"
         data-site-id="askable-homepage"
         data-widget-type="ws"
         crossOrigin="anonymous"

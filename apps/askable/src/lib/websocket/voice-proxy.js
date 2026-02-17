@@ -968,6 +968,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           // Buffer user input chunks - accumulate until turnComplete
           if (userText && userText.trim()) {
             userInputBuffer += userText;
+            // User is actually speaking (transcription received) - reset no-response timeout
+            resetNoResponseAfterAgentTimeout();
+            logger.debug('🔄 [VoiceProxy] No-response timeout reset - user speech transcription received', {
+              sessionId,
+              transcription: userText.trim(),
+            });
           }
         }
         
@@ -1221,7 +1227,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             clearTimeout(noAgentResponseAfterSilenceTimer);
             noAgentResponseAfterSilenceTimer = null;
           }
-          resetNoResponseAfterAgentTimeout();
+          // Don't reset no-response timeout here - only reset when actual speech transcription is received
+          // resetNoResponseAfterAgentTimeout(); // Moved to transcription handler below
           resetSilenceTimer();
 
           const realtimeInput = {
