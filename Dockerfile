@@ -49,25 +49,20 @@ COPY apps/askable/.env.production ./apps/askable/.env.production
 RUN ls -la apps/askable/
 #COPY /app/apps/askable/.env.production ./apps/askable/.env.production
 
-# Generate Prisma client (schema path is prisma/schema.prisma relative to packages/database)
-#WORKDIR /app/packages/database
-#ENV PRISMA_CLIENT_ENGINE_TYPE=library
-#RUN npx prisma generate
-
-# Build Next.js app from app dir so path aliases (@/*) resolve correctly
-WORKDIR /app
+# Generate Prisma client (from packages/database so schema path is default)
+WORKDIR /app/packages/database
 ENV PRISMA_CLIENT_ENGINE_TYPE=library
-RUN npm run build -w @repo/database
+RUN npx prisma generate
 
-# 2. THE BRIDGE: Force the engine into the app's local node_modules
-# Next.js 15's worker thread looks here during "Collecting page data"
-RUN mkdir -p /app/apps/askable/node_modules/.prisma/client && \
-    cp /app/node_modules/.prisma/client/libquery_engine-linux-*.node \
-       /app/apps/askable/node_modules/.prisma/client/ 2>/dev/null || true
+# Make generated client visible from any resolution path (Next.js "collect page data" may resolve from app or package)
+# @prisma/client looks for node_modules/.prisma/client next to where it's installed; symlink so it's always found.
+WORKDIR /app
+RUN mkdir -p packages/database/node_modules apps/askable/node_modules && \
+    ln -sfn ../../../node_modules/.prisma packages/database/node_modules/.prisma && \
+    ln -sfn ../../../node_modules/.prisma apps/askable/node_modules/.prisma
 
 # Build Next.js app from app dir so path aliases (@/*) resolve correctly
 WORKDIR /app/apps/askable
-ENV PRISMA_CLIENT_ENGINE_TYPE=library
 RUN npm run build
 WORKDIR /app
 
