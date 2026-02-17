@@ -6,16 +6,6 @@ const nextConfig = {
   output: 'standalone',
   transpilePackages: ['@repo/lib', '@repo/ui', '@repo/themes', '@repo/database'],
 	serverExternalPackages: ['@prisma/client'],
-	experimental: {
-    // Force Next.js to trace the engine from the root node_modules
-    outputFileTracingRoot: path.join(__dirname, '../../'),
-    outputFileTracingIncludes: {
-      '/api/**/*': [
-        '../../node_modules/.prisma/client/*.node',
-        'node_modules/.prisma/client/*.node'
-      ],
-    },
-	},
 	// This is required for monorepos in Next 15 to find the binaries (app and root node_modules)
 	// This tells Next.js to look at the monorepo root for binaries
   outputFileTracingRoot: path.join(__dirname, '../../'),
