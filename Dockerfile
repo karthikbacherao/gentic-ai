@@ -59,9 +59,15 @@ WORKDIR /app
 ENV PRISMA_CLIENT_ENGINE_TYPE=library
 RUN npm run build -w @repo/database
 
+# 2. THE BRIDGE: Force the engine into the app's local node_modules
+# Next.js 15's worker thread looks here during "Collecting page data"
+RUN mkdir -p /app/apps/askable/node_modules/.prisma/client && \
+    cp /app/node_modules/.prisma/client/libquery_engine-linux-*.node \
+       /app/apps/askable/node_modules/.prisma/client/ 2>/dev/null || true
 
 # Build Next.js app from app dir so path aliases (@/*) resolve correctly
 WORKDIR /app/apps/askable
+ENV PRISMA_CLIENT_ENGINE_TYPE=library
 RUN npm run build
 WORKDIR /app
 
