@@ -7,6 +7,9 @@ const nextConfig = {
   transpilePackages: ['@repo/lib', '@repo/ui', '@repo/themes', '@repo/database'],
 	serverExternalPackages: ['@prisma/client'],
 	// This is required for monorepos in Next 15 to find the binaries (app and root node_modules)
+	// This tells Next.js to look at the monorepo root for binaries
+  outputFileTracingRoot: path.join(__dirname, '../../'),
+  // This forces the inclusion of the Prisma engine binary in the build
   outputFileTracingIncludes: {
     '/api/**/*': [
       './node_modules/.prisma/client/*.node',
