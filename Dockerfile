@@ -55,6 +55,11 @@ ENV PRISMA_CLIENT_ENGINE_TYPE=library
 RUN npx prisma generate
 
 # Build Next.js app from app dir so path aliases (@/*) resolve correctly
+WORKDIR /app
+RUN npm run build -w @repo/database
+
+
+# Build Next.js app from app dir so path aliases (@/*) resolve correctly
 WORKDIR /app/apps/askable
 RUN npm run build
 WORKDIR /app
