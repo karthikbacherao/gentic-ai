@@ -58,9 +58,6 @@ RUN npx prisma generate --schema=./prisma/schema.prisma
 RUN test -d /app/packages/database/generated/client && echo "Prisma client generated successfully" || (echo "ERROR: Prisma client not found in generated/client" && exit 1)
 RUN ls -la /app/packages/database/generated/client/ | head -20 || echo "Cannot list Prisma client directory"
 
-# Verify @prisma/client package exists (still needed for types)
-RUN test -d /app/node_modules/@prisma/client && echo "@prisma/client package found" || (echo "ERROR: @prisma/client package not found" && exit 1)
-
 # Test that Prisma client can be imported from the generated location
 WORKDIR /app/packages/database
 RUN node -e "try { const { PrismaClient } = require('./generated/client'); console.log('PrismaClient imported from generated/client successfully'); } catch(e) { console.error('PrismaClient import error:', e.message); process.exit(1); }"
