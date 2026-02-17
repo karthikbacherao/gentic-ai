@@ -50,12 +50,13 @@ RUN ls -la apps/askable/
 #COPY /app/apps/askable/.env.production ./apps/askable/.env.production
 
 # Generate Prisma client (schema path is prisma/schema.prisma relative to packages/database)
-WORKDIR /app/packages/database
-ENV PRISMA_CLIENT_ENGINE_TYPE=library
-RUN npx prisma generate
+#WORKDIR /app/packages/database
+#ENV PRISMA_CLIENT_ENGINE_TYPE=library
+#RUN npx prisma generate
 
 # Build Next.js app from app dir so path aliases (@/*) resolve correctly
 WORKDIR /app
+ENV PRISMA_CLIENT_ENGINE_TYPE=library
 RUN npm run build -w @repo/database
 
 
