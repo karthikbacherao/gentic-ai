@@ -9,8 +9,9 @@ async function getPrisma() {
 }
 
 export async function POST(request: NextRequest) {
+  let prisma: Awaited<ReturnType<typeof getPrisma>> | null = null;
   try {
-    const prisma = await getPrisma();
+    prisma = await getPrisma();
     const { email, firstName, companyWebsite, challenge, source, metadata } = await request.json();
 
     if (!email || !email.includes('@')) {
@@ -64,6 +65,8 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   } finally {
-    await prisma.$disconnect();
+    if (prisma) {
+      await prisma.$disconnect().catch(() => {}); // Ignore disconnect errors
+    }
   }
 }
