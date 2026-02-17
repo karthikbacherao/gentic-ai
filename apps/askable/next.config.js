@@ -1,7 +1,22 @@
 /** @type {import('next').NextConfig} */
+const { PrismaPlugin } = require('@prisma/nextjs-monorepo-workaround-plugin')
+
 const nextConfig = {
   output: 'standalone',
-  transpilePackages: ['@repo/lib', '@repo/ui', '@repo/themes'],
+  transpilePackages: ['@repo/lib', '@repo/ui', '@repo/themes', '@repo/database'],
+	serverExternalPackages: ['@prisma/client'],
+	// This is required for monorepos in Next 15 to find the binaries
+  outputFileTracingIncludes: {
+    '/api/**/*': ['./node_modules/.prisma/client/*.node'],
+  },	
+	webpack: (config, { isServer }) => {
+    if (isServer) {
+      // Prisma engine binary fix for Next.js 15 ESM
+      config.plugins = [...config.plugins, new PrismaPlugin()];
+      config.externals.push('@prisma/client');
+    }
+    return config;
+  },
   images: {
     remotePatterns: [
       {
@@ -147,6 +162,5 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
-
+module.exports = nextConfig;
 

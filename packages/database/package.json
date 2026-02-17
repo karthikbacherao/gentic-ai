@@ -1,7 +1,7 @@
 {
   "name": "@repo/database",
   "version": "1.0.0",
-	"files": [
+  "files": [
     "src",
     "prisma"
   ],
@@ -37,7 +37,7 @@
     "@prisma/adapter-neon": "^6.0.1",
     "@prisma/client": "^6.13.0",
     "@prisma/extension-accelerate": "^1.2.1",
-    "prisma": "^6.13.0"
+    "prisma": "6.13.0"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",

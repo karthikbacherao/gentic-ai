@@ -329,9 +329,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let lastAudioReceivedTime = null;
   let noResponseFromUserTimer = null;   // Fires if user never sends any audio within 30s of session ready
   let noResponseAfterAgentTimer = null; // Fires if no user audio for 30s after agent finished speaking
+  let noAgentResponseAfterSilenceTimer = null; // Fires if agent doesn't respond within 30s after silence timeout
   let maxSessionDurationTimer = null;
   let hasReceivedAnyAudioFromClient = false;
   let agentFinishedSpeaking = false;
+  let agentSpeakingNotificationSent = false; // Track if we've notified client that agent is speaking
   const connectionStartTime = Date.now();
 
   // Helper function to trigger summary generation via API route
@@ -448,6 +450,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       clearTimeout(noResponseAfterAgentTimer);
       noResponseAfterAgentTimer = null;
     }
+    if (noAgentResponseAfterSilenceTimer) {
+      clearTimeout(noAgentResponseAfterSilenceTimer);
+      noAgentResponseAfterSilenceTimer = null;
+    }
     if (maxSessionDurationTimer) {
       clearTimeout(maxSessionDurationTimer);
       maxSessionDurationTimer = null;
@@ -504,6 +510,47 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           sessionId,
           msSinceLastAudio: Date.now() - (lastAudioReceivedTime || 0),
         });
+        // Notify client that silence was detected so widget stops recording
+        if (clientWs.readyState === WebSocket.OPEN) {
+          try {
+            clientWs.send(JSON.stringify({
+              type: 'silence_detected',
+            }));
+            logger.debug('🔇 [VoiceProxy] Sent silence_detected to client', { sessionId });
+          } catch (e) {
+            logger.debug('Could not send silence_detected (ignored):', e?.message);
+          }
+        }
+        
+        // Start timer for agent response after silence timeout
+        // If agent doesn't respond within 30s, disconnect with message
+        if (noAgentResponseAfterSilenceTimer) {
+          clearTimeout(noAgentResponseAfterSilenceTimer);
+          noAgentResponseAfterSilenceTimer = null;
+        }
+        logger.debug('⏱️ [VoiceProxy] Starting agent response timeout after silence', {
+          sessionId,
+          timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+        });
+        noAgentResponseAfterSilenceTimer = setTimeout(() => {
+          noAgentResponseAfterSilenceTimer = null;
+          logger.warn('⏰ [VoiceProxy] No agent response after silence - disconnecting', {
+            sessionId,
+            timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+          });
+          // Send message to client before disconnecting
+          if (clientWs.readyState === WebSocket.OPEN) {
+            try {
+              clientWs.send(JSON.stringify({
+                type: 'text',
+                text: "I'm here if you need me. Just click the mic button to speak to me",
+              }));
+            } catch (e) {
+              logger.debug('Could not send disconnect message (ignored):', e?.message);
+            }
+          }
+          terminateWebsiteSession('No agent response after silence - session ended');
+        }, NO_RESPONSE_TIMEOUT_MS);
       }
     }, SILENCE_TIMEOUT_MS);
   };
@@ -907,6 +954,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           // Reset for next turn
           assistantOutputBuffer = '';
           turnStartTime = Date.now();
+          agentSpeakingNotificationSent = false; // Reset for next turn
 
           // Agent has finished speaking - start no-response timeout (user spoke once/twice then went silent)
           agentFinishedSpeaking = true;
@@ -927,6 +975,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         const outputTranscription = serverContent?.outputTranscription || serverContent?.output_transcription;
         if (outputTranscription?.text) {
           const assistantText = outputTranscription.text;
+          // Agent responded (text) - cancel agent response timeout
+          if (noAgentResponseAfterSilenceTimer) {
+            clearTimeout(noAgentResponseAfterSilenceTimer);
+            noAgentResponseAfterSilenceTimer = null;
+            logger.debug('🔊 [VoiceProxy] Agent responded with text, cancelled agent response timeout', { sessionId });
+          }
           // Track assistant responses for conversation summary
           if (assistantText && assistantText.trim()) {
             assistantOutputBuffer += assistantText.trim() + ' ';
@@ -943,6 +997,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           const textPart = modelTurnParts.find(p => p.text);
           if (textPart?.text) {
             const assistantText = textPart.text;
+            // Agent responded (text) - cancel agent response timeout
+            if (noAgentResponseAfterSilenceTimer && !outputTranscription?.text) {
+              clearTimeout(noAgentResponseAfterSilenceTimer);
+              noAgentResponseAfterSilenceTimer = null;
+              logger.debug('🔊 [VoiceProxy] Agent responded with text (modelTurn), cancelled agent response timeout', { sessionId });
+            }
             // Track assistant text responses for conversation summary (avoid duplicates from outputTranscription)
             if (assistantText && assistantText.trim() && !outputTranscription?.text) {
               assistantOutputBuffer += assistantText.trim() + ' ';
@@ -993,7 +1053,26 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                 clearTimeout(noResponseAfterAgentTimer);
                 noResponseAfterAgentTimer = null;
               }
+              // Agent responded - cancel no-agent-response-after-silence timeout
+              if (noAgentResponseAfterSilenceTimer) {
+                clearTimeout(noAgentResponseAfterSilenceTimer);
+                noAgentResponseAfterSilenceTimer = null;
+                logger.debug('🔊 [VoiceProxy] Agent responded, cancelled agent response timeout', { sessionId });
+              }
               agentFinishedSpeaking = false;
+
+              // Notify client that agent is speaking (first audio chunk only) so widget stops recording
+              if (!agentSpeakingNotificationSent && clientWs.readyState === WebSocket.OPEN) {
+                try {
+                  clientWs.send(JSON.stringify({
+                    type: 'agent_speaking',
+                  }));
+                  agentSpeakingNotificationSent = true;
+                  logger.debug('🔊 [VoiceProxy] Sent agent_speaking to client', { sessionId });
+                } catch (e) {
+                  logger.debug('Could not send agent_speaking (ignored):', e?.message);
+                }
+              }
 
               // Forward audio to client
               const audioMessage = {
@@ -1136,6 +1215,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           if (noResponseFromUserTimer) {
             clearTimeout(noResponseFromUserTimer);
             noResponseFromUserTimer = null;
+          }
+          // User is speaking - cancel agent response timeout (we're waiting for user to finish)
+          if (noAgentResponseAfterSilenceTimer) {
+            clearTimeout(noAgentResponseAfterSilenceTimer);
+            noAgentResponseAfterSilenceTimer = null;
           }
           resetNoResponseAfterAgentTimeout();
           resetSilenceTimer();

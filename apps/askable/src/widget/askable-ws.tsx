@@ -47,7 +47,9 @@ type DisplayState =
   | 'Click to start'
   | 'Connection timeout. Please try again.'
   | 'Submitting email address...'
-  | 'Done';
+  | 'Done'
+  | 'Waiting for response...'
+  | 'Agent speaking...';
 
 /** Status text keys for widget status area (from agentConfig.widgetUi.statusTexts). */
 const DEFAULT_STATUS_TEXTS: Record<string, string> = {
@@ -68,6 +70,8 @@ const DISPLAY_STATE_TO_KEY: Record<DisplayState, string> = {
   'Connection timeout. Please try again.': 'connectionTimeout',
   'Submitting email address...': 'submittingEmail',
   'Done': 'done',
+  'Waiting for response...': 'waitingForResponse',
+  'Agent speaking...': 'agentSpeaking',
 };
 
 export interface WidgetConfigFromApi {
@@ -387,6 +391,24 @@ export function AskableWSWidgetComponent(props: {
 
           if (message.type === 'audio' && message.data) {
             playAudioChunk(message.data);
+          } else if (message.type === 'silence_detected') {
+            // Server detected silence (750ms) - stop recording and show waiting state
+            logger.debug('🔇 [Widget] Silence detected by server');
+            if (resamplerRef.current) {
+              resamplerRef.current.stop();
+              resamplerRef.current = null;
+            }
+            setIsRecording(false);
+            setDisplayState('Waiting for response...');
+          } else if (message.type === 'agent_speaking') {
+            // Agent started speaking - stop recording if still active
+            logger.debug('🔊 [Widget] Agent is speaking');
+            if (resamplerRef.current) {
+              resamplerRef.current.stop();
+              resamplerRef.current = null;
+            }
+            setIsRecording(false);
+            setDisplayState('Agent speaking...');
           } else if (message.type === 'interrupted' && message.stopAudio) {
             stopAllPlayback();
           } else if (message.type === 'text') {

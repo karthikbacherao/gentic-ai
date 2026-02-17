@@ -60,9 +60,10 @@ export const navigationCustomizations: Components<Theme> = {
   },
   MuiSelect: {
     defaultProps: {
-      IconComponent: React.forwardRef<SVGSVGElement, SvgIconProps>((props, ref) => (
-        <UnfoldMoreRoundedIcon fontSize="small" {...props} ref={ref} />
-      )),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- props cast to avoid React 18 vs 19 Key type conflict in consuming apps
+      IconComponent: React.forwardRef<SVGSVGElement, SvgIconProps>((props, ref) =>
+        React.createElement(UnfoldMoreRoundedIcon, { fontSize: 'small', ...props, ref } as any)
+      ),
     },
     styleOverrides: {
       root: ({ theme }) => ({

@@ -32,6 +32,7 @@
     "@mui/icons-material": "latest",
     "@mui/material": "latest",
     "@mui/material-nextjs": "latest",
+    "@prisma/client": "^6.13.0",
     "@repo/lib": "*",
     "@repo/themes": "*",
     "@repo/ui": "*",

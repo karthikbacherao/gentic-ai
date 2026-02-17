@@ -49,7 +49,7 @@ RUN ls -la apps/askable/
 
 WORKDIR /app/packages/database
 # Generate prisma client
-RUN npx prisma generate 
+RUN PRISMA_CLIENT_ENGINE_TYPE='library' npx prisma generate 
 
 WORKDIR /app
 # Build Next.js app

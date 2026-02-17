@@ -16,8 +16,8 @@
     "env:check": "node -e \"console.log('Environment variables:'); Object.keys(process.env).filter(k => k.includes('DATABASE') || k.includes('TRIGGER') || k.includes('FIRE') || k.includes('SUPABASE') || k.includes('OPENAI') || k.includes('GOOGLE_AI') || k.includes('EMBEDDING')).forEach(k => console.log(k + '=' + (process.env[k] ? 'SET' : 'NOT SET')))\""
   },
   "dependencies": {
-    "@emotion/react": "^11.11.0",
     "@emotion/cache": "^11.11.0",
+    "@emotion/react": "^11.11.0",
     "@emotion/styled": "^11.11.1",
     "@google/generative-ai": "^0.24.1",
     "@langchain/google-genai": "^0.2.18",
@@ -25,6 +25,7 @@
     "@mui/icons-material": "^7.3.2",
     "@mui/material": "^7.2.0",
     "@mui/material-nextjs": "^7.2.0",
+    "@prisma/client": "^6.13.0",
     "@repo/database": "*",
     "@repo/themes": "*",
     "@supabase/supabase-js": "^2.57.4",
@@ -39,12 +40,12 @@
     "zod": "^3.25.67"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3",
     "@types/node": "latest",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "eslint": "latest",
     "eslint-config-next": "^15.4.2",
-    "typescript": "latest",
-    "@eslint/eslintrc": "^3"
+    "typescript": "latest"
   }
 }

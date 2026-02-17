@@ -443,7 +443,9 @@ export const gradientModernTheme = createTheme({
     },
     MuiSelect: {
       defaultProps: {
-        IconComponent: (props) => React.createElement(UnfoldMoreRoundedIcon, { fontSize: 'small', ...props }),
+        // Cast props to avoid React 18 vs 19 Key type conflict in consuming apps
+        IconComponent: (props) =>
+          React.createElement(UnfoldMoreRoundedIcon, { fontSize: 'small', ...props } as any),
       },
       styleOverrides: {
         root: {
