@@ -7,6 +7,7 @@ import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 /**
  * WebSocket Proxy for Gemini Native Audio

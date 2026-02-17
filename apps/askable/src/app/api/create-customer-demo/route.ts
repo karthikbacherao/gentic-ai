@@ -7,6 +7,8 @@ const EXTERNAL_CREATE_DEMO_URL = process.env.CREATE_DEMO_AGENT_URL ?? 'https://w
 const EXTERNAL_GET_CONFIG_BASE = process.env.GET_AGENT_CONFIG_BASE ?? 'https://gentic.in';
 const AGENT_CONFIG_CACHE_PREFIX = 'agent-config:';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();

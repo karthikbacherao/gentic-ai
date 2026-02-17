@@ -8,6 +8,7 @@ import { getAgentIdFromPhoneNumber, storeCallSidToPhoneMapping, normalizePhoneNu
 import crypto from 'crypto';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 const logger = createLogger('exotel-vapi-url');
 

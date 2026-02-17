@@ -31,6 +31,7 @@ import {
 import { getAgentConfigBySiteId } from '@/lib/db/agentConfig';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 const logger = createLogger('conversations-summarize');
 
