@@ -1,4 +1,6 @@
 import { defineConfig } from 'tsup';
+import { copyFileSync } from 'fs';
+import { join } from 'path';
 
 export default defineConfig({
   entry: ['src/widget/askable-ws.tsx'],
@@ -27,6 +29,17 @@ export default defineConfig({
     options.platform = 'browser';
     // JSX factory
     options.jsx = 'automatic';
+  },
+  onSuccess: async () => {
+    // Copy audio-processor.js to the same directory as the built widget
+    try {
+      const sourceFile = join(process.cwd(), 'public', 'audio-processor.js');
+      const destFile = join(process.cwd(), 'public', 'versions', 'dev', 'audio-processor.js');
+      copyFileSync(sourceFile, destFile);
+      console.log('✅ Copied audio-processor.js to public/versions/dev/');
+    } catch (error) {
+      console.warn('⚠️ Could not copy audio-processor.js:', error);
+    }
   },
 });
 

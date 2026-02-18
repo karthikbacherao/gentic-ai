@@ -129,16 +129,30 @@ class AudioResampler {
     // Try to get the current script's base URL
     const scripts = document.getElementsByTagName('script');
     for (let i = scripts.length - 1; i >= 0; i--) {
-      const src = scripts[i].src;
+      const script = scripts[i];
+      const src = script.src || (script as any).getAttribute?.('src');
       if (src && (src.includes('askable-ws.js') || src.includes('askable-ws'))) {
-        // Extract base URL and construct processor URL
-        const url = new URL(src, window.location.href);
-        const basePath = url.pathname.substring(0, url.pathname.lastIndexOf('/'));
-        return `${url.origin}${basePath}/audio-processor.js`;
+        try {
+          // Extract base URL and construct processor URL
+          const url = new URL(src, window.location.href);
+          const basePath = url.pathname.substring(0, url.pathname.lastIndexOf('/'));
+          const processorUrl = `${url.origin}${basePath}/audio-processor.js`;
+          logger.info('[AudioResampler] Detected processor URL from script tag', { 
+            scriptUrl: src, 
+            basePath,
+            processorUrl 
+          });
+          return processorUrl;
+        } catch (error) {
+          logger.warn('[AudioResampler] Error parsing script URL, using fallback', error);
+        }
       }
     }
-    // Fallback: use relative path
-    return '/audio-processor.js';
+    // Fallback: use relative path from root
+    // Try common locations where the processor file might be
+    const fallbackUrl = '/audio-processor.js';
+    logger.info('[AudioResampler] Using fallback processor URL', { fallbackUrl });
+    return fallbackUrl;
   }
 
   async start(stream: MediaStream): Promise<void> {
@@ -148,7 +162,11 @@ class AudioResampler {
     if (this.audioContext.audioWorklet) {
       try {
         const processorUrl = this.getProcessorUrl();
-        logger.info('[AudioResampler] Attempting AudioWorklet with separate file', { processorUrl });
+        logger.info('[AudioResampler] Attempting AudioWorklet with separate file', { 
+          processorUrl,
+          currentOrigin: window.location.origin,
+          currentPathname: window.location.pathname,
+        });
         
         await this.audioContext.audioWorklet.addModule(processorUrl);
         
