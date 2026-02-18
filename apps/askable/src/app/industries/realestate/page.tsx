@@ -24,7 +24,7 @@ export default function RealEstatePage() {
     >
       <RealEstateHero useAskableWsWidget />
       <Script
-        src="/askable-ws.js"
+        src="/versions/v0.1/askable-ws.js"
         data-site-id="askable-realestate"
         data-widget-type="ws"
         crossOrigin="anonymous"

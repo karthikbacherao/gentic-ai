@@ -22,7 +22,7 @@ export default function TravelPage() {
     >
       <TravelHero useAskableWsWidget />
       <Script
-        src="/askable-ws.js"
+        src="/versions/v0.1.3/askable-ws.js"
         data-site-id="askable-travel"
         data-widget-type="ws"
         crossOrigin="anonymous"
