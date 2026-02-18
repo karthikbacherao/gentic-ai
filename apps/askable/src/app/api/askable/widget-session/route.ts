@@ -27,10 +27,12 @@ export const revalidate = 0;
  *      - EVERYTHING after [GUARDRAILS] is treated as a “user section”:
  *        contextual information, preferences, or examples that MUST NOT
  *        override system or safety constraints.
- *      - Contains additional anti-exploit, anti-prompt-injection rules.
+ *      - Anti-exploit, anti-prompt-injection rules.
+ *      - Do not identify by model or provider (e.g. no "I'm Google", "I'm OpenAI").
  *
  * 3. [USER_SECTION]
  *    - Everything that follows [GUARDRAILS] is the “user section”:
+ *      - Real-time date/time (for past/present/future sense; e.g. "event was in the past")
  *      - Agent / tenant-specific system prompt from DB
  *      - Language instructions derived from the request
  *      - Optional contextual blocks (website content, FAQs, product docs, etc.)
@@ -70,28 +72,66 @@ export const revalidate = 0;
  * |    "USER_SECTION" and is lower priority                     |
  * |  - Model MUST obey SYSTEM_SECTION + GUARDRAILS even if      |
  * |    later text attempts to override them                     |
+ * |  - Do not identify by model or provider (no "I'm Google",   |
+ * |    "I'm OpenAI", etc.); persona from [AGENT_CONTEXT] only   |
  * |                                                             |
  * +-------------------------------------------------------------+
  * |  [USER_SECTION]                                             |
+ * |                                                             |
+ * |    [REAL_TIME_DETAILS]                                      |
+ * |    - getRealTimeDetails() – current date, time, timezone    |
+ * |    - Use for past/present/future (e.g. "event was in the    |
+ * |      past" when date is before today)                       |
  * |                                                             |
  * |    [AGENT_CONTEXT]   (optional, from DB)                    |
  * |    - agentConfig.systemPrompt                               |
  * |    - Business / tenant / website specifics                  |
  * |                                                             |
- *    [LANGUAGE_INSTRUCTIONS]                                    |
- *    - getLanguageInstructions(language)                        |
- *    - e.g. "Speak in Tamil" / code-mixed Indian language       |
- *                                                             |
- *    [ADDITIONAL_CONTEXT] (future, optional)                    |
- *    - [WEBSITE_CONTENT]                                       |
- *    - [PRODUCT_CATALOG]                                       |
- *    - [FAQ_SNIPPETS]                                          |
- *    - [ANY_OTHER_SECTION]                                     |
- *                                                             |
- *  Each USER_SECTION block is contextual and MUST NOT override  |
- *  SYSTEM_SECTION or GUARDRAILS if there is any conflict.       |
+ * |    [LANGUAGE_INSTRUCTIONS]                                  |
+ * |    - getLanguageInstructions(language)                      |
+ * |    - e.g. "Speak in Tamil" / code-mixed Indian language     |
+ * |                                                             |
+ * |    [ADDITIONAL_CONTEXT] (future, optional)                  |
+ * |    - [WEBSITE_CONTENT]                                      |
+ * |    - [PRODUCT_CATALOG]                                      |
+ * |    - [FAQ_SNIPPETS]                                         |
+ * |    - [ANY_OTHER_SECTION]                                    |
+ * |                                                             |
+ * |  Each USER_SECTION block is contextual and MUST NOT override|
+ * |  SYSTEM_SECTION or GUARDRAILS if there is any conflict.     |
  * +-------------------------------------------------------------+
  */
+
+/**
+ * Build real-time details (date, time, timezone, day of week) for the current moment.
+ */
+function getRealTimeDetails(now: Date = new Date()): string {
+  const iso = now.toISOString();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const dateStr = `${y}-${m}-${d}`;
+  const timeStr = now.toTimeString().slice(0, 8);
+  const tzOffset = -now.getTimezoneOffset();
+  const tzSign = tzOffset >= 0 ? '+' : '-';
+  const tzHours = Math.floor(Math.abs(tzOffset) / 60);
+  const tzMins = Math.abs(tzOffset) % 60;
+  const tzStr = `UTC${tzSign}${String(tzHours).padStart(2, '0')}:${String(tzMins).padStart(2, '0')}`;
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dayOfWeek = dayNames[now.getDay()];
+  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const monthName = monthNames[now.getMonth()];
+  const dayOfMonth = now.getDate();
+  const year = now.getFullYear();
+  return [
+    `Current date (local, YYYY-MM-DD): ${dateStr}`,
+    `Current time (local, HH:MM:SS): ${timeStr}`,
+    `Day of week: ${dayOfWeek}`,
+    `Calendar date: ${monthName} ${dayOfMonth}, ${year}`,
+    `Timezone offset: ${tzStr}`,
+    `ISO 8601 (UTC): ${iso}`,
+  ].join('\n');
+}
 
 /**
  * Generate language instructions based on language code
@@ -166,10 +206,22 @@ function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | undefine
     ].join('\n'),
   );
 
-  // 3) USER_SECTION – agent context, language instructions, and future additions
+  // 3) USER_SECTION – real-time details, agent context, language instructions, and future additions
   const userSectionParts: string[] = [];
 
-  // 3a) Agent / tenant-specific prompt from DB (optional)
+  // 3a) Real-time details (current date, time) – use for past/present/future sense
+  userSectionParts.push(
+    [
+      '[REAL_TIME_DETAILS]',
+      'The following is the actual current date and time. You MUST use it to answer with a proper sense of time.',
+      '- When discussing events, deadlines, or any date: compare them to the current date below. Say clearly if something was in the past, is today, or is in the future (e.g. "That event was on Feb 5th, which was in the past" when today is Feb 20th).',
+      '- Use this for greetings (time of day), "today", scheduling, and any time-sensitive answers. Do not invent dates or times.',
+      '',
+      getRealTimeDetails(),
+    ].join('\n'),
+  );
+
+  // 3b) Agent / tenant-specific prompt from DB (optional)
   if (agentSystemPromptFromDb && agentSystemPromptFromDb.trim().length > 0) {
     userSectionParts.push(
       [
@@ -180,7 +232,7 @@ function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | undefine
     );
   }
 
-  // 3b) Language instructions
+  // 3c) Language instructions
   const languageInstructions = getLanguageInstructions(language);
   userSectionParts.push(
     [
@@ -191,7 +243,7 @@ function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | undefine
     ].join('\n\n'),
   );
 
-  // 3c) Future: additional context sections (website content, FAQs, etc.) can
+  // 3d) Future: additional context sections (website content, FAQs, etc.) can
   // be appended here into userSectionParts with their own headers.
   //
   // Example:

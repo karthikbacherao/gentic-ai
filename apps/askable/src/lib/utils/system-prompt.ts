@@ -134,7 +134,9 @@ export function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | u
   userSectionParts.push(
     [
       '[REAL_TIME_DETAILS]',
-      'Use the following real-time information when relevant (e.g. greeting with time of day, referring to "today", scheduling, or time-sensitive answers). Do not invent dates or times.',
+      'The following is the actual current date and time. You MUST use it to answer with a proper sense of time.',
+      '- When discussing events, deadlines, or any date: compare them to the current date below. Say clearly if something was in the past, is today, or is in the future (e.g. "That event was on Feb 5th, which was in the past" when today is Feb 20th).',
+      '- Use this for greetings (time of day), "today", scheduling, and any time-sensitive answers. Do not invent dates or times.',
       '',
       getRealTimeDetails(),
     ].join('\n'),
