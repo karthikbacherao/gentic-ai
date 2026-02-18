@@ -41,7 +41,7 @@ export default function AnandamWorldElaganzaPage() {
       </Box>
 
       <Script
-        src={`/askable-ws.js?v=${Date.now()}`}
+        src={`/versions/v0.1.2/askable-ws.js?v=${Date.now()}`}
         data-site-id="anandam-eleganza"
         crossOrigin="anonymous"
         data-widget-type="ws"

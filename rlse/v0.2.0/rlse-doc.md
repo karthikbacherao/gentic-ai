@@ -10,7 +10,7 @@
 
 | Status | Value | Target date |
 |--------|--------|-------------|
-| Dev status | <span style="color:#e67700">**Not started**</span> | 2026-03-05 |
+| Dev status | <span style="color:#e67700">**In progress**</span> | 2026-03-05 |
 | QA status | <span style="color:#c00">**Not started**</span> | 2026-03-10 |
 | Integration status | <span style="color:#c00">**Not started**</span> | 2026-03-12 |
 | Overall release status | <span style="color:#e67700">**Planned**</span> | 2026-03-15 |
@@ -27,7 +27,7 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 
 **Scope:**
 
-- **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), test coverage 60% (combined integration + regression), security/dependency follow-up, and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
+- **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), **website agents non-responsive fix** (voice-proxy timers; see **Release-level fixes**), test coverage 60% (combined integration + regression), security/dependency follow-up, and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
 - **Out of scope / deferred for v0.2.0 unless explicitly added:** Full dashboard UI completion, encryption at rest, comprehensive audit logging, horizontal scaling, full E2E automation. Items explicitly marked for v0.3.0 in the askable docs (e.g. load balancing, recommended product URLs, intent-based auto-open) remain out of scope for v0.2.0.
 
 **Project / apps:** Askable (apps/askable), Knowledge Service (apps/knowledge-service), Dashboard (apps/dashboard); shared packages (packages/ui, packages/lib, packages/database).
@@ -93,12 +93,13 @@ No features planned for v0.2.0; storage and scalability enhancements are deferre
 | **AS-TEST-2-3** | E2E Testing Framework & Common Scenarios | High | E2E framework (Playwright/Cypress) and test cases for common user scenarios (widget, WS, key flows). |
 | **AS-TEST-2-4** | Test Coverage Requirements & Reporting (60% v0.2.0)** | High | Coverage requirements and reporting targeting **60% combined** for v0.2.0, wired into CI and go/no-go criteria. |
 
-### Release-level fixes (from v0.1.0)
+### Release-level fixes (from v0.1.0 and v0.2.0)
 
 | ID | Summary | Source |
 |----|---------|--------|
 | **RLSE-001** | Connection pooling for faster phone/agent connect (~10s today) | v0.1.0 open bugs → AS-WS-2-1 / AS-PERF-2-3 |
 | **RLSE-002** | Language detection robustness (agent language vs configured) | v0.1.0 open bugs; relates to AS-KS-2-1 / multilingual and agent config |
+| **RLSE-003** | Website agents non-responsive — users appeared unresponsive; sessions could hang. | v0.2.0 bug fix: website-only timers in voice-proxy (see [bug-fixes.md](./bug-fixes.md)). |
 
 **Note:** The askable docs also define v0.3.0 roadmaps (e.g. load balancing, advanced theming, recommended product URLs, intent-based auto-open). Those are out of scope for v0.2.0.
 
