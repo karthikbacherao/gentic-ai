@@ -29,7 +29,7 @@ export default async function DemoPage({ params }: DemoPageProps) {
         <DemoHero agentConfig={agentConfig} useAskableWsWidget={useAskableWsWidget} />
         {useAskableWsWidget && (
           <Script
-            src="/version/v0.1.2/askable-ws.js"
+            src="/versions/v0.1.2/askable-ws.js"
             data-site-id={slug}
             data-widget-type="ws"
             crossOrigin="anonymous"
