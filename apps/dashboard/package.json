@@ -25,6 +25,7 @@
     "swr": "^2.3.5"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
     "@types/node": "latest",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",

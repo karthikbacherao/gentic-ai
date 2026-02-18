@@ -90,15 +90,26 @@ interface WidgetState {
 }
 
 /**
- * Audio resampling using AudioWorklet
+ * Audio resampling with AudioWorklet (primary) and ScriptProcessorNode (fallback)
  * Converts browser audio (44.1kHz/48kHz) to 16kHz PCM
+ * 
+ * Tries AudioWorklet with separate file first for better performance.
+ * Falls back to ScriptProcessorNode if AudioWorklet is unavailable or fails.
  */
 class AudioResampler {
   private audioContext: AudioContext;
   private workletNode: AudioWorkletNode | null = null;
+  private processor: ScriptProcessorNode | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
+  private gainNode: GainNode | null = null;
   private onChunk: (data: string) => void;
   private stream: MediaStream | null = null;
+  private buffer: number[] = [];
+  private targetSampleRate: number = 16000;
+  private sourceSampleRate: number;
+  private ratio: number;
+  private counter: number = 0;
+  private useAudioWorklet: boolean = false;
 
   constructor(
     audioContext: AudioContext,
@@ -106,95 +117,175 @@ class AudioResampler {
   ) {
     this.audioContext = audioContext;
     this.onChunk = onChunk;
+    this.sourceSampleRate = audioContext.sampleRate;
+    this.ratio = this.sourceSampleRate / this.targetSampleRate;
+  }
+
+  /**
+   * Get the processor file URL
+   * Tries to detect the widget script URL and derive processor URL from it
+   */
+  private getProcessorUrl(): string {
+    // Try to get the current script's base URL
+    const scripts = document.getElementsByTagName('script');
+    for (let i = scripts.length - 1; i >= 0; i--) {
+      const src = scripts[i].src;
+      if (src && (src.includes('askable-ws.js') || src.includes('askable-ws'))) {
+        // Extract base URL and construct processor URL
+        const url = new URL(src, window.location.href);
+        const basePath = url.pathname.substring(0, url.pathname.lastIndexOf('/'));
+        return `${url.origin}${basePath}/audio-processor.js`;
+      }
+    }
+    // Fallback: use relative path
+    return '/audio-processor.js';
   }
 
   async start(stream: MediaStream): Promise<void> {
     this.stream = stream;
     
-    try {
-      // Load AudioWorklet processor
-      await this.audioContext.audioWorklet.addModule(
-        URL.createObjectURL(
-          new Blob([`
-            class ResampleProcessor extends AudioWorkletProcessor {
-              constructor() {
-                super();
-                this.buffer = [];
-                this.targetSampleRate = 16000;
-                this.sourceSampleRate = sampleRate;
-                this.ratio = this.sourceSampleRate / this.targetSampleRate;
-                this.counter = 0;
-              }
+    // Try AudioWorklet first (Option 2: separate file)
+    if (this.audioContext.audioWorklet) {
+      try {
+        const processorUrl = this.getProcessorUrl();
+        logger.info('[AudioResampler] Attempting AudioWorklet with separate file', { processorUrl });
+        
+        await this.audioContext.audioWorklet.addModule(processorUrl);
+        
+        this.sourceNode = this.audioContext.createMediaStreamSource(stream);
+        this.workletNode = new AudioWorkletNode(
+          this.audioContext,
+          'resample-processor'
+        );
 
-              process(inputs, outputs) {
-                const input = inputs[0];
-                if (input.length > 0) {
-                  const inputChannel = input[0];
-                  
-                  // Simple downsampling
-                  for (let i = 0; i < inputChannel.length; i++) {
-                    this.counter += this.ratio;
-                    if (this.counter >= 1.0) {
-                      const sample = inputChannel[i];
-                      // Convert to Int16
-                      const int16 = Math.max(-32768, Math.min(32767, Math.floor(sample * 32768)));
-                      this.buffer.push(int16);
-                      this.counter -= 1.0;
-                    }
-                  }
-
-                  // Send chunks every ~100ms (1600 samples at 16kHz)
-                  if (this.buffer.length >= 1600) {
-                    const chunk = new Int16Array(this.buffer.slice(0, 1600));
-                    this.buffer = this.buffer.slice(1600);
-                    this.port.postMessage({ audio: chunk });
-                  }
-                }
-                return true;
-              }
+        this.workletNode.port.onmessage = (event) => {
+          if (event.data.audio) {
+            // Convert Int16Array to Base64
+            const int16Array = event.data.audio;
+            const bytes = new Uint8Array(int16Array.buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) {
+              binary += String.fromCharCode(bytes[i]);
             }
-            registerProcessor('resample-processor', ResampleProcessor);
-          `], { type: 'application/javascript' })
-        )
-      );
+            const base64 = btoa(binary);
+            this.onChunk(base64);
+          }
+        };
+
+        this.sourceNode.connect(this.workletNode);
+        this.useAudioWorklet = true;
+        logger.info('[AudioResampler] Using AudioWorklet (separate file)');
+        return;
+      } catch (error) {
+        logger.warn('[AudioResampler] AudioWorklet failed, falling back to ScriptProcessorNode', error);
+        // Clean up any partial state
+        if (this.workletNode) {
+          this.workletNode.disconnect();
+          this.workletNode = null;
+        }
+        if (this.sourceNode) {
+          this.sourceNode.disconnect();
+          this.sourceNode = null;
+        }
+      }
+    }
+
+    // Fallback to ScriptProcessorNode (Option 1)
+    try {
+      logger.info('[AudioResampler] Using ScriptProcessorNode fallback');
+      this.useAudioWorklet = false;
 
       this.sourceNode = this.audioContext.createMediaStreamSource(stream);
-      this.workletNode = new AudioWorkletNode(
-        this.audioContext,
-        'resample-processor'
-      );
+      
+      // Add gain node to boost audio levels (helps with quiet microphones)
+      this.gainNode = this.audioContext.createGain();
+      this.gainNode.gain.value = 3.0; // Boost audio by 3x (~9.5dB)
+      this.sourceNode.connect(this.gainNode);
+      
+      // Use ScriptProcessorNode
+      // Buffer size: 4096 samples (common choice for good performance)
+      this.processor = this.audioContext.createScriptProcessor(4096, 1, 1);
+      
+      // Connect gain node to processor
+      this.gainNode.connect(this.processor);
 
-          this.workletNode.port.onmessage = (event) => {
-        if (event.data.audio) {
-          // Convert Int16Array to Base64 (handle large arrays efficiently)
-          const int16Array = event.data.audio;
-          const bytes = new Uint8Array(int16Array.buffer);
-          // Use chunked encoding to avoid stack overflow
+      this.processor.onaudioprocess = (e) => {
+        const input = e.inputBuffer.getChannelData(0);
+        
+        // Simple downsampling: same logic as AudioWorklet processor
+        for (let i = 0; i < input.length; i++) {
+          this.counter += this.ratio;
+          if (this.counter >= 1.0) {
+            const sample = input[i];
+            // Clamp sample to [-1, 1] range before conversion
+            const clampedSample = Math.max(-1, Math.min(1, sample));
+            // Convert to Int16 with proper scaling
+            const int16 = Math.max(-32768, Math.min(32767, Math.floor(clampedSample * 32768)));
+            this.buffer.push(int16);
+            this.counter -= 1.0;
+          }
+        }
+
+        // Prevent buffer from growing too large
+        if (this.buffer.length > 100000) {
+          logger.warn('[AudioResampler] Buffer too large, clearing excess', {
+            bufferLength: this.buffer.length,
+          });
+          this.buffer = this.buffer.slice(-50000);
+        }
+
+        // Send chunks every ~100ms (1600 samples at 16kHz)
+        if (this.buffer.length >= 1600) {
+          const chunk = new Int16Array(this.buffer.slice(0, 1600));
+          this.buffer = this.buffer.slice(1600);
+          
+          // Convert Int16Array to Base64
+          const bytes = new Uint8Array(chunk.buffer);
           let binary = '';
           for (let i = 0; i < bytes.length; i++) {
             binary += String.fromCharCode(bytes[i]);
           }
           const base64 = btoa(binary);
+          
           this.onChunk(base64);
         }
       };
 
-      this.sourceNode.connect(this.workletNode);
+      // Source -> Gain -> Processor -> Destination
+      this.processor.connect(this.audioContext.destination);
+      
+      logger.info('[AudioResampler] ScriptProcessorNode fallback initialized');
     } catch (error) {
-      logger.error('[AudioResampler] Error starting:', error);
+      logger.error('[AudioResampler] Error starting (both methods failed):', error);
       throw error;
     }
   }
 
   stop(): void {
-    if (this.workletNode) {
-      this.workletNode.disconnect();
-      this.workletNode = null;
+    if (this.useAudioWorklet) {
+      if (this.workletNode) {
+        this.workletNode.disconnect();
+        this.workletNode = null;
+      }
+    } else {
+      if (this.processor) {
+        this.processor.disconnect();
+        this.processor = null;
+      }
+      if (this.gainNode) {
+        this.gainNode.disconnect();
+        this.gainNode = null;
+      }
+      // Reset buffer and counter
+      this.buffer = [];
+      this.counter = 0;
     }
+    
     if (this.sourceNode) {
       this.sourceNode.disconnect();
       this.sourceNode = null;
     }
+    
     if (this.stream) {
       this.stream.getTracks().forEach(track => track.stop());
       this.stream = null;

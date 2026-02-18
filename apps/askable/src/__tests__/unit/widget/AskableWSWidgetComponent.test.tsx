@@ -51,13 +51,37 @@ describe('AskableWSWidgetComponent state machine (UT-WID-WS-001/002)', () => {
     };
 
     // @ts-expect-error define minimal AudioContext on window
+    // Mock AudioContext with AudioWorklet support for AS-WIDGET-2-9 tests
     (window as any).AudioContext = class {
-      sampleRate = 24000;
+      sampleRate = 48000; // Common browser sample rate
       state: 'running' | 'suspended' = 'running';
       currentTime = 0;
       destination = {};
+      audioWorklet = {
+        addModule: vi.fn().mockRejectedValue(new Error('CSP blocked or not available')),
+      };
       createGain() {
-        return { connect: vi.fn() };
+        return { 
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          gain: { value: 3.0 },
+        };
+      }
+      createMediaStreamSource() {
+        return { 
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+        };
+      }
+      createScriptProcessor() {
+        return {
+          onaudioprocess: null,
+          bufferSize: 4096,
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+        };
       }
       createBuffer() {
         return { getChannelData: () => new Float32Array(0) };
@@ -113,6 +137,150 @@ describe('AskableWSWidgetComponent state machine (UT-WID-WS-001/002)', () => {
     await waitFor(() => {
       expect(states).toContain('Connecting...');
     }, { timeout: 500 });
+  });
+
+  // AS-WIDGET-2-9: Test AudioWorklet fallback behavior
+  describe('AudioResampler fallback behavior (AS-WIDGET-2-9)', () => {
+    it('should fallback to ScriptProcessorNode when AudioWorklet fails', async () => {
+      const states: string[] = [];
+      const onStateChange = (state: any) => {
+        states.push(state.displayState);
+      };
+
+      // Mock AudioContext with AudioWorklet that fails
+      const MockAudioContext = class {
+        sampleRate = 48000;
+        state = 'running';
+        destination = {};
+        audioWorklet = {
+          addModule: vi.fn().mockRejectedValue(new Error('CSP blocked')),
+        };
+        createMediaStreamSource = vi.fn().mockReturnValue({
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+        });
+        createGain = vi.fn().mockReturnValue({
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          gain: { value: 3.0 },
+        });
+        createScriptProcessor = vi.fn().mockReturnValue({
+          onaudioprocess: null,
+          bufferSize: 4096,
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+        });
+        createBuffer = vi.fn().mockReturnValue({
+          getChannelData: () => new Float32Array(0),
+        });
+        createBufferSource = vi.fn().mockReturnValue({
+          connect: vi.fn(),
+          start: vi.fn(),
+          addEventListener: vi.fn(),
+        });
+        async resume() {
+          this.state = 'running';
+        }
+      };
+
+      (window as any).AudioContext = MockAudioContext;
+
+      let micApi: { handleMicClick: () => void } | null = null;
+      await act(async () => {
+        renderWithProviders(
+          <AskableWSWidgetComponent
+            language="en"
+            wsUrl="ws://example.com/api/voice/ws?sessionId=test&token=abc"
+            sessionId="session-test"
+            onStateChange={onStateChange}
+            onMicApiReady={(api) => {
+              micApi = api;
+            }}
+          />,
+        );
+      });
+
+      expect(micApi).not.toBeNull();
+      
+      // Trigger mic click - should attempt AudioWorklet, fail, and fallback to ScriptProcessorNode
+      await act(async () => {
+        micApi!.handleMicClick();
+      });
+
+      // Widget should still transition to connecting/listening state despite AudioWorklet failure
+      await waitFor(() => {
+        expect(states.length).toBeGreaterThan(0);
+      }, { timeout: 500 });
+    });
+
+    it('should work when AudioWorklet is not available', async () => {
+      const states: string[] = [];
+      const onStateChange = (state: any) => {
+        states.push(state.displayState);
+      };
+
+      // Mock AudioContext without AudioWorklet
+      const MockAudioContext = class {
+        sampleRate = 48000;
+        state = 'running';
+        destination = {};
+        // No audioWorklet property
+        createMediaStreamSource = vi.fn().mockReturnValue({
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+        });
+        createGain = vi.fn().mockReturnValue({
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          gain: { value: 3.0 },
+        });
+        createScriptProcessor = vi.fn().mockReturnValue({
+          onaudioprocess: null,
+          bufferSize: 4096,
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+        });
+        createBuffer = vi.fn().mockReturnValue({
+          getChannelData: () => new Float32Array(0),
+        });
+        createBufferSource = vi.fn().mockReturnValue({
+          connect: vi.fn(),
+          start: vi.fn(),
+          addEventListener: vi.fn(),
+        });
+        async resume() {
+          this.state = 'running';
+        }
+      };
+
+      (window as any).AudioContext = MockAudioContext;
+
+      let micApi: { handleMicClick: () => void } | null = null;
+      await act(async () => {
+        renderWithProviders(
+          <AskableWSWidgetComponent
+            language="en"
+            wsUrl="ws://example.com/api/voice/ws?sessionId=test&token=abc"
+            sessionId="session-test"
+            onStateChange={onStateChange}
+            onMicApiReady={(api) => {
+              micApi = api;
+            }}
+          />,
+        );
+      });
+
+      expect(micApi).not.toBeNull();
+      
+      // Should use ScriptProcessorNode directly when AudioWorklet unavailable
+      await act(async () => {
+        micApi!.handleMicClick();
+      });
+
+      await waitFor(() => {
+        expect(states.length).toBeGreaterThan(0);
+      }, { timeout: 500 });
+    });
   });
 });
 

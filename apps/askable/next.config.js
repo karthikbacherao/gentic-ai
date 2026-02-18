@@ -183,6 +183,21 @@ const nextConfig = {
           ...securityHeaders,
         ],
       },
+      {
+        source: '/audio-processor.js',
+        headers: [
+          {
+            key: 'Content-Type',
+            value: 'application/javascript',
+          },
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+          ...corsHeaders,
+          ...securityHeaders,
+        ],
+      },
     ];
   },
 };

@@ -41,6 +41,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 | **AS-WIDGET-2-8** | **Embeddable Voice Forms for Data Collection** | High | ❌ Not Started | Inline voice-powered forms to collect lead/customer data (name, email, phone, qualifiers) and submit to backend/CRM. | Configurable field schema, validation, and integration with WS flows and lead/CRM APIs; can be embedded in landing pages and product pages. | **Critical**: Seamless lead data capture from conversations. |
 | **AS-WIDGET-2-2** | **Basic Widget Analytics** | High | ❌ Not Started | Track core widget usage, interactions, and errors (load, mic clicks, sessions started/ended, connection errors). | Lightweight analytics SDK wrapper, a small set of events, and minimal performance overhead. | **Focus**: Usage + error visibility for askable-ws and embed widgets. |
 | **AS-WIDGET-2-4** | **Enhanced Customization** | Medium | ❌ Not Started | Add theme customization, sizing options, positioning flexibility, and branding options | Theme system, CSS variables, size presets, custom color schemes, logo/branding support | **Medium**: Enterprise branding needs, white-label capabilities |
+| **AS-WIDGET-2-9** | **CSP Evaluation & Implementation** | High | ✅ **Completed** | Evaluate CSP options for audio processing and implement the most secure option that balances performance and compatibility for websites with strict CSPs | Implemented hybrid approach: AudioWorklet with separate file (primary) for better performance, with automatic fallback to ScriptProcessorNode for maximum CSP compatibility. See [CSP-OPTIONS.md](src/widget/CSP-OPTIONS.md) and [design doc](../../rlse/v0.2.0/design-docs/as-widget-2-9-design.md). | **Critical**: Security hardening, CSP compliance for enterprise deployments with strict policies |
 
 ### Version 0.3.0 (Future Release) - Prioritized for askable-ws.js
 
@@ -64,62 +65,71 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 ### Version 0.2.0 Features
 
-#### AS-WIDGET-2-5: Bundle Size Optimization
+#### AS-WIDGET-2-9: CSP Evaluation & Implementation ✅ Completed
 
-**Objective**: Reduce widget bundle sizes to improve load times and user experience, especially for mobile users.
+**Objective**: Evaluate Content Security Policy (CSP) options for audio processing in the widget and implement the most secure approach that balances performance, compatibility, and ease of deployment for websites with strict CSP policies.
 
-**Current State**: 
-- `askable-ws.js`: ~196KB
-- `askable.js`: ~449KB (includes React)
-- `askable-native.js`: ~246KB
-- `askable-live.js`: ~242KB
+**Status**: ✅ **Completed** (v0.2.0)
 
-**Implementation Requirements**:
-- **Bundle Analysis**:
-  - Use webpack-bundle-analyzer or similar tools
-  - Identify largest dependencies and code chunks
-  - Analyze React bundle size in `askable.js`
-  - Identify duplicate code across widgets
-  
-- **Code Splitting**:
-  - Split React code into separate chunks
-  - Lazy load non-critical components
-  - Dynamic imports for optional features
-  - Separate vendor bundles
-  
-- **Tree Shaking**:
-  - Ensure proper ES module usage
-  - Remove unused exports
-  - Optimize imports (import only what's needed)
-  - Remove dead code
-  
-- **Dependency Optimization**:
-  - Replace heavy dependencies with lighter alternatives
-  - Use polyfills only where needed
-  - Remove unnecessary polyfills
-  - Optimize @google/genai usage (if applicable)
-  
-- **Build Optimization**:
-  - Enable minification optimizations
-  - Use compression (gzip/brotli)
-  - Optimize tsup configuration
-  - Consider using esbuild for faster builds
+**Implementation**: 
+Implemented a **hybrid approach** that provides the best of both worlds:
+- **Primary Method**: AudioWorklet with separate file (`audio-processor.js`) for better performance
+- **Fallback Method**: ScriptProcessorNode for maximum CSP compatibility
+- **Automatic Detection**: Widget automatically tries AudioWorklet first and falls back gracefully
 
-**Success Criteria**:
-- `askable.js` reduced to < 350KB (22% reduction)
-- `askable-ws.js` reduced to < 160KB (18% reduction)
-- `askable-native.js` reduced to < 200KB (19% reduction)
-- `askable-live.js` reduced to < 200KB (17% reduction)
-- No functionality loss
-- Improved load times on mobile networks
+**Solution Details**:
 
-**Files to Modify**:
-- `apps/askable/askable.config.ts` - Optimize tsup config
-- `apps/askable/askable-ws.config.ts` - Optimize tsup config
-- `apps/askable/widget.config.ts` - Optimize tsup config
-- `apps/askable/askable-live.config.ts` - Optimize tsup config
-- `apps/askable/src/widget/*.tsx` - Code splitting and lazy loading
-- `apps/askable/package.json` - Add bundle analysis scripts
+1. **AudioWorklet with Separate File** (Primary - Option 2) ✅
+   - **Status**: Implemented as primary method
+   - **CSP Requirements**: Requires `worker-src` directive
+   - **Pros**: Modern API, better performance (separate thread), future-proof
+   - **Implementation**: Processor code in `public/audio-processor.js`, loaded via `audioWorklet.addModule(processorUrl)`
+   - **Browser Support**: Chrome 66+, Firefox 76+, Safari 14.1+, Edge 79+ (widely available since April 2021)
+
+2. **ScriptProcessorNode** (Fallback - Option 1) ✅
+   - **Status**: Implemented as automatic fallback
+   - **CSP Requirements**: No `worker-src` or `blob:` needed
+   - **Pros**: Maximum CSP compatibility, no external files required
+   - **Implementation**: Automatic fallback when AudioWorklet fails or is unavailable
+   - **Browser Support**: All modern browsers (deprecated but still supported)
+
+**How It Works**:
+1. Widget attempts to load `audio-processor.js` and initialize AudioWorklet
+2. If AudioWorklet succeeds, it processes audio in a separate thread (better performance)
+3. If AudioWorklet fails (CSP blocking, browser support, file loading), automatically falls back to ScriptProcessorNode
+4. Logs indicate which method is active for debugging
+
+**CSP Requirements**:
+
+**For Best Performance (AudioWorklet):**
+```http
+Content-Security-Policy: 
+  script-src 'self' https://askable.gentic.in;
+  connect-src 'self' https://askable.gentic.in wss://askable.gentic.in wss://*.askable.gentic.in;
+  worker-src 'self' https://askable.gentic.in;
+```
+
+**For Maximum Compatibility (ScriptProcessorNode Fallback):**
+```http
+Content-Security-Policy: 
+  script-src 'self' https://askable.gentic.in;
+  connect-src 'self' https://askable.gentic.in wss://askable.gentic.in wss://*.askable.gentic.in;
+```
+
+**Deployment**:
+- Deploy `audio-processor.js` alongside widget script for best performance
+- File should be accessible at `/audio-processor.js` or same path as widget script
+- Widget works without processor file (uses ScriptProcessorNode fallback)
+
+**Files Modified**:
+- ✅ `apps/askable/src/widget/askable-ws.tsx` - Updated AudioResampler class with hybrid approach
+- ✅ `apps/askable/public/audio-processor.js` - Created AudioWorklet processor file
+- ✅ `apps/askable/src/widget/CSP-OPTIONS.md` - Updated documentation
+- ✅ `rlse/v0.2.0/design-docs/as-widget-2-9-design.md` - Design document
+
+**Related Documentation**:
+- [CSP-OPTIONS.md](src/widget/CSP-OPTIONS.md) - Comprehensive CSP options analysis
+- [Design Doc](../../rlse/v0.2.0/design-docs/as-widget-2-9-design.md) - Design decisions and rationale
 
 #### AS-WIDGET-2-6: Embeddable Voice Widget
 
@@ -433,6 +443,65 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 ---
 
 ### Version 0.3.0 Features
+
+#### AS-WIDGET-2-5: Bundle Size Optimization
+
+**Objective**: Reduce widget bundle sizes to improve load times and user experience, especially for mobile users.
+
+**Current State**: 
+- `askable-ws.js`: ~196KB
+- `askable.js`: ~449KB (includes React)
+- `askable-native.js`: ~246KB
+- `askable-live.js`: ~242KB
+
+**Implementation Requirements**:
+- **Bundle Analysis**:
+  - Use webpack-bundle-analyzer or similar tools
+  - Identify largest dependencies and code chunks
+  - Analyze React bundle size in `askable.js`
+  - Identify duplicate code across widgets
+  
+- **Code Splitting**:
+  - Split React code into separate chunks
+  - Lazy load non-critical components
+  - Dynamic imports for optional features
+  - Separate vendor bundles
+  
+- **Tree Shaking**:
+  - Ensure proper ES module usage
+  - Remove unused exports
+  - Optimize imports (import only what's needed)
+  - Remove dead code
+  
+- **Dependency Optimization**:
+  - Replace heavy dependencies with lighter alternatives
+  - Use polyfills only where needed
+  - Remove unnecessary polyfills
+  - Optimize @google/genai usage (if applicable)
+  
+- **Build Optimization**:
+  - Enable minification optimizations
+  - Use compression (gzip/brotli)
+  - Optimize tsup configuration
+  - Consider using esbuild for faster builds
+
+**Success Criteria**:
+- `askable.js` reduced to < 350KB (22% reduction)
+- `askable-ws.js` reduced to < 160KB (18% reduction)
+- `askable-native.js` reduced to < 200KB (19% reduction)
+- `askable-live.js` reduced to < 200KB (17% reduction)
+- No functionality loss
+- Improved load times on mobile networks
+
+**Files to Modify**:
+- `apps/askable/askable.config.ts` - Optimize tsup config
+- `apps/askable/askable-ws.config.ts` - Optimize tsup config
+- `apps/askable/widget.config.ts` - Optimize tsup config
+- `apps/askable/askable-live.config.ts` - Optimize tsup config
+- `apps/askable/src/widget/*.tsx` - Code splitting and lazy loading
+- `apps/askable/package.json` - Add bundle analysis scripts
+
+---
 
 #### AS-WIDGET-3-1: Connection Health Dashboard (askable-ws Priority)
 

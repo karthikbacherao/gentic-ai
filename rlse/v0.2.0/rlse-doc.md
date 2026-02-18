@@ -27,7 +27,7 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 
 **Scope:**
 
-- **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), **website agents non-responsive fix** (voice-proxy timers; see **Release-level fixes**), test coverage 60% (combined integration + regression), security/dependency follow-up, and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
+- **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), **website agents non-responsive fix** (voice-proxy timers; see **Release-level fixes**), **CSP evaluation & hardening for askable-widget audio processing** (see `apps/askable/src/widget/CSP-OPTIONS.md`), test coverage 60% (combined integration + regression), security/dependency follow-up, and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
 - **Out of scope / deferred for v0.2.0 unless explicitly added:** Full dashboard UI completion, encryption at rest, comprehensive audit logging, horizontal scaling, full E2E automation. Items explicitly marked for v0.3.0 in the askable docs (e.g. load balancing, recommended product URLs, intent-based auto-open) remain out of scope for v0.2.0.
 
 **Project / apps:** Askable (apps/askable), Knowledge Service (apps/knowledge-service), Dashboard (apps/dashboard); shared packages (packages/ui, packages/lib, packages/database).
@@ -57,6 +57,7 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 | **AS-WIDGET-2-8** | Embeddable Voice Forms for Data Collection | High | Voice-powered embeddable forms for collecting lead/customer data (name, email, phone, qualifiers) and submitting to backend/CRM. |
 | **AS-WIDGET-2-2** | Basic Widget Analytics | High | Basic analytics to track widget loads, mic clicks, sessions started/ended, and key error events. |
 | **AS-WIDGET-2-4** | Enhanced Customization | Medium | Theme, sizing, positioning, and branding options to align widgets with tenant branding. |
+| **AS-WIDGET-2-9** | CSP Evaluation & Implementation | High | ✅ **Completed** | Evaluate CSP options for audio processing (see `apps/askable/src/widget/CSP-OPTIONS.md`) and implement the most secure option that balances performance and compatibility for websites with strict CSPs. Implemented hybrid approach: AudioWorklet with separate file (primary) for better performance, with automatic fallback to ScriptProcessorNode for maximum CSP compatibility. See design doc: `rlse/v0.2.0/design-docs/as-widget-2-9-design.md`.
 
 ### Knowledge Service — [askable-knowledge-service.md](../../apps/askable/askable-knowledge-service.md)
 

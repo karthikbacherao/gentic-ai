@@ -39,6 +39,7 @@
     "@google/genai": "^1.19.0",
     "@next/third-parties": "^16.0.7",
     "@prisma/client": "^6.13.0",
+    "@prisma/nextjs-monorepo-workaround-plugin": "^7.4.0",
     "@repo/database": "*",
     "@repo/lib": "*",
     "@repo/themes": "*",
@@ -61,11 +62,11 @@
     "tsup": "^8.5.1",
     "wave-resampler": "^1.0.0",
     "wavefile": "^11.0.0",
-    "ws": "^8.18.0",
-    "@prisma/nextjs-monorepo-workaround-plugin": "^7.4.0"
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.1",
+    "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "latest",
