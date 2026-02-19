@@ -661,37 +661,219 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       const langShort = (session.language || '').trim().toLowerCase();
       const voiceName = langShort && !langShort.startsWith('en') ? 'Aoede' : 'Orus';
 
+      // Build tools array: data collection + e-commerce tools
+      const toolsArray = [];
+
       // Optional tools for leads/data-collection agents (send_collected_data)
-      const tools = session.collectDataEnabled
-        ? [
+      if (session.collectDataEnabled) {
+        toolsArray.push({
+          functionDeclarations: [
             {
-              functionDeclarations: [
-                {
-                  name: 'send_collected_data',
-                  description:
-                    'Submit the lead or customer data you have collected during this conversation (name, email, phone, qualifiers, and otherData). Call this when you have collected the requested information and before ending the conversation, so the data is saved and included in the summary email.',
-                  parameters: {
+              name: 'send_collected_data',
+              description:
+                'Submit the lead or customer data you have collected during this conversation (name, email, phone, qualifiers, and otherData). Call this when you have collected the requested information and before ending the conversation, so the data is saved and included in the summary email.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING', description: 'Customer or lead name' },
+                  email: { type: 'STRING', description: 'Email address' },
+                  phone: { type: 'STRING', description: 'Phone number' },
+                  qualifiers: {
                     type: 'OBJECT',
-                    properties: {
-                      name: { type: 'STRING', description: 'Customer or lead name' },
-                      email: { type: 'STRING', description: 'Email address' },
-                      phone: { type: 'STRING', description: 'Phone number' },
-                      qualifiers: {
-                        type: 'OBJECT',
-                        description: 'Any additional qualifier fields (e.g. interest, budget, product)',
-                      },
-                      otherData: {
-                        type: 'STRING',
-                        description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
-                      },
-                    },
-                    required: [],
+                    description: 'Any additional qualifier fields (e.g. interest, budget, product)',
+                  },
+                  otherData: {
+                    type: 'STRING',
+                    description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
                   },
                 },
-              ],
+                required: [],
+              },
             },
-          ]
-        : undefined;
+          ],
+        });
+      }
+
+      // E-commerce tools (if enabled)
+      if (session.enableEcommerce && session.eCommerceConfig) {
+        const ecommerceConfig = session.eCommerceConfig;
+
+        // Product search tool (if enabled)
+        if (ecommerceConfig.enableSearchProducts) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'search_products',
+                description:
+                  'Search for products in the e-commerce store. Use this when the user asks about products, wants to find items, or is looking for something specific.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    query: {
+                      type: 'STRING',
+                      description: 'Search query describing what products the user is looking for (e.g., "red jacket", "laptop under $1000", "running shoes")',
+                    },
+                    limit: {
+                      type: 'NUMBER',
+                      description: 'Maximum number of products to return (default: 10, max: 20)',
+                    },
+                  },
+                  required: ['query'],
+                },
+              },
+            ],
+          });
+        }
+
+        // Add to cart tool (if enabled)
+        if (ecommerceConfig.enableAddToCart) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'add_to_cart',
+                description:
+                  'Generate add-to-cart information for a product variant. Returns URLs and payload that the client can use to add items to cart via Shopify AJAX API or form redirect. Use this when the user wants to add an item to their cart. You should have the product variant ID from a previous search_products call. The variant ID can be the GID (gid://shopify/ProductVariant/123) or numeric ID.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    variantId: {
+                      type: 'STRING',
+                      description: 'Product variant ID (GID or numeric ID from search_products results)',
+                    },
+                    quantity: {
+                      type: 'NUMBER',
+                      description: 'Quantity to add (default: 1)',
+                    },
+                  },
+                  required: ['variantId'],
+                },
+              },
+            ],
+          });
+        }
+
+        // Begin checkout tool (if enabled)
+        if (ecommerceConfig.enableBeginCheckout) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'begin_checkout',
+                description:
+                  'Generate a checkout URL. Use this when the user wants to proceed to checkout or complete their purchase. Returns the checkout URL that the client should redirect to. Note: Items should already be in the cart (via add_to_cart) before calling this.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {},
+                  required: [],
+                },
+              },
+            ],
+          });
+        }
+
+        // Product recommendation workflow tool
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'send_product_recommendation',
+              description:
+                'Send a product recommendation to the customer via email, SMS, or WhatsApp. Use this when the user wants to share a product with someone, save it for later, or receive product details via a different channel.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  productId: {
+                    type: 'STRING',
+                    description: 'Product ID from search_products results',
+                  },
+                  productTitle: {
+                    type: 'STRING',
+                    description: 'Product title',
+                  },
+                  productUrl: {
+                    type: 'STRING',
+                    description: 'Product URL',
+                  },
+                  customerEmail: {
+                    type: 'STRING',
+                    description: 'Customer email address (optional, if available)',
+                  },
+                  customerPhone: {
+                    type: 'STRING',
+                    description: 'Customer phone number (optional, if available)',
+                  },
+                  message: {
+                    type: 'STRING',
+                    description: 'Optional custom message to include with the recommendation',
+                  },
+                },
+                required: ['productId', 'productTitle', 'productUrl'],
+              },
+            },
+          ],
+        });
+
+        // Customer call workflow tool
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'trigger_customer_call',
+              description:
+                'Trigger a phone call to the customer. Use this when the user requests a callback, wants to speak with someone, or when follow-up is needed.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  customerPhone: {
+                    type: 'STRING',
+                    description: 'Customer phone number',
+                  },
+                  reason: {
+                    type: 'STRING',
+                    description: 'Reason for the call (e.g., "product_recommendation", "cart_abandonment", "order_followup", "customer_support")',
+                  },
+                  productId: {
+                    type: 'STRING',
+                    description: 'Optional product ID if call is related to a specific product',
+                  },
+                  productTitle: {
+                    type: 'STRING',
+                    description: 'Optional product title if call is related to a specific product',
+                  },
+                },
+                required: ['customerPhone', 'reason'],
+              },
+            },
+          ],
+        });
+      }
+
+      const tools = toolsArray.length > 0 ? toolsArray : undefined;
+
+      // Log enabled tools for this agent
+      if (tools && tools.length > 0) {
+        const enabledTools = tools.flatMap(tool => 
+          tool.functionDeclarations?.map(fd => fd.name) || []
+        );
+        logger.info('🔧 [VoiceProxy] Enabled tools for agent:', {
+          sessionId,
+          siteId: session.siteId,
+          toolCount: enabledTools.length,
+          tools: enabledTools,
+          collectDataEnabled: session.collectDataEnabled || false,
+          enableEcommerce: session.enableEcommerce || false,
+          eCommerceConfig: session.eCommerceConfig ? {
+            shopifyUrl: session.eCommerceConfig.shopifyUrl,
+            enableSearchProducts: session.eCommerceConfig.enableSearchProducts || false,
+            enableAddToCart: session.eCommerceConfig.enableAddToCart || false,
+            enableBeginCheckout: session.eCommerceConfig.enableBeginCheckout || false,
+          } : undefined,
+        });
+      } else {
+        logger.info('🔧 [VoiceProxy] No tools enabled for agent', {
+          sessionId,
+          siteId: session.siteId,
+          collectDataEnabled: session.collectDataEnabled || false,
+          enableEcommerce: session.enableEcommerce || false,
+        });
+      }
 
       const setupMessage = {
         setup: {
@@ -841,55 +1023,123 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               count: functionCalls.length,
               toolNames: functionCalls.map((fc) => fc.name),
             });
-            const functionResponses = [];
-            for (const fc of functionCalls) {
-              const argsKeys = fc.args && typeof fc.args === 'object' ? Object.keys(fc.args) : [];
-              const argsValues = formatToolCallArgsForLog(fc.args);
-              logger.info('🔧 [VoiceProxy] Tool call received', {
-                sessionId,
-                toolCallId: fc.id || fc.name,
-                toolName: fc.name,
-                argsKeys,
-                argsValues,
-                otherDataLength: typeof fc.args?.otherData === 'string' ? fc.args.otherData.length : undefined,
-              });
-              if (fc.name === 'send_collected_data' && fc.args) {
-                collectedData = { ...(collectedData || {}), ...fc.args };
-                const storedValues = formatToolCallArgsForLog(collectedData);
-                logger.info('📋 [VoiceProxy] send_collected_data executed: collected data stored', {
+            // Use async IIFE to handle async tool calls
+            (async () => {
+              const functionResponses = [];
+              for (const fc of functionCalls) {
+                const argsKeys = fc.args && typeof fc.args === 'object' ? Object.keys(fc.args) : [];
+                const argsValues = formatToolCallArgsForLog(fc.args);
+                logger.info('🔧 [VoiceProxy] Tool call received', {
                   sessionId,
-                  keys: Object.keys(collectedData),
-                  argsValues: storedValues,
-                  otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
-                });
-                functionResponses.push({ id: fc.id || fc.name, name: fc.name || 'send_collected_data', response: { success: true } });
-              } else {
-                logger.warn('🔧 [VoiceProxy] Tool not supported', {
-                  sessionId,
-                  toolName: fc.name,
                   toolCallId: fc.id || fc.name,
+                  toolName: fc.name,
+                  argsKeys,
+                  argsValues,
+                  otherDataLength: typeof fc.args?.otherData === 'string' ? fc.args.otherData.length : undefined,
                 });
-                functionResponses.push({
-                  id: fc.id || fc.name,
-                  name: fc.name || 'send_collected_data',
-                  response: { success: false, error: 'Unknown or unsupported tool' },
+                if (fc.name === 'send_collected_data' && fc.args) {
+                  collectedData = { ...(collectedData || {}), ...fc.args };
+                  const storedValues = formatToolCallArgsForLog(collectedData);
+                  logger.info('📋 [VoiceProxy] send_collected_data executed: collected data stored', {
+                    sessionId,
+                    keys: Object.keys(collectedData),
+                    argsValues: storedValues,
+                    otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
+                  });
+                  functionResponses.push({ id: fc.id || fc.name, name: fc.name || 'send_collected_data', response: { success: true } });
+                } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
+                  // Handle e-commerce tools
+                  try {
+                    // Dynamically import TypeScript module
+                    const { handleEcommerceToolCall } = require('@/lib/ecommerce/tool-handlers');
+                    
+                    const ecommerceResponse = await handleEcommerceToolCall(
+                      {
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        args: fc.args,
+                      },
+                      {
+                        sessionId: sessionId,
+                        tenantId: session.siteId, // Using siteId as tenantId
+                        userId: 'system', // TODO: Get actual userId from session/agent config
+                        shopifyUrl: session.eCommerceConfig.shopifyUrl,
+                        storefrontAccessToken: process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN, // Optional: only needed for product search
+                      }
+                    );
+                    
+                    if (ecommerceResponse) {
+                      functionResponses.push(ecommerceResponse);
+                      try {
+                        const { getDisplayUrlIntentFromToolResponse } = require('@/lib/websocket/intent-messages');
+                        const intentMessage = getDisplayUrlIntentFromToolResponse(
+                          fc.name,
+                          ecommerceResponse.response || {}
+                        );
+                        if (intentMessage && clientWs.readyState === WebSocket.OPEN) {
+                          clientWs.send(JSON.stringify(intentMessage));
+                          logger.info('🔗 [VoiceProxy] Sent display-url intent to client', {
+                            sessionId,
+                            actionLabel: intentMessage.payload?.actionLabel,
+                          });
+                        }
+                      } catch (intentErr) {
+                        logger.warn('Could not send display-url intent', { error: intentErr?.message });
+                      }
+                    } else {
+                      logger.warn('🔧 [VoiceProxy] E-commerce tool call returned null', {
+                        sessionId,
+                        toolName: fc.name,
+                      });
+                      functionResponses.push({
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        response: { success: false, error: 'E-commerce tool handler returned null' },
+                      });
+                    }
+                  } catch (error) {
+                    logger.error('🔧 [VoiceProxy] E-commerce tool call failed', {
+                      error: error.message,
+                      stack: error.stack,
+                      sessionId,
+                      toolName: fc.name,
+                    });
+                    functionResponses.push({
+                      id: fc.id || fc.name,
+                      name: fc.name,
+                      response: { success: false, error: error.message || 'E-commerce tool execution failed' },
+                    });
+                  }
+                } else {
+                  logger.warn('🔧 [VoiceProxy] Tool not supported', {
+                    sessionId,
+                    toolName: fc.name,
+                    toolCallId: fc.id || fc.name,
+                  });
+                  functionResponses.push({
+                    id: fc.id || fc.name,
+                    name: fc.name || 'send_collected_data',
+                    response: { success: false, error: 'Unknown or unsupported tool' },
+                  });
+                }
+              }
+              
+              // Send responses after all tool calls are processed
+              if (functionResponses.length > 0 && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+                const toolResponseMessage = {
+                  toolResponse: {
+                    functionResponses,
+                  },
+                };
+                geminiWs.send(JSON.stringify(toolResponseMessage));
+                logger.info('🔧 [VoiceProxy] Tool response sent to model', {
+                  sessionId,
+                  responseCount: functionResponses.length,
+                  toolNames: functionResponses.map((fr) => fr.name),
+                  results: functionResponses.map((fr) => ({ name: fr.name, success: fr.response?.success === true })),
                 });
               }
-            }
-            if (functionResponses.length > 0) {
-              const toolResponseMessage = {
-                toolResponse: {
-                  functionResponses,
-                },
-              };
-              geminiWs.send(JSON.stringify(toolResponseMessage));
-              logger.info('🔧 [VoiceProxy] Tool response sent to model', {
-                sessionId,
-                responseCount: functionResponses.length,
-                toolNames: functionResponses.map((fr) => fr.name),
-                results: functionResponses.map((fr) => ({ name: fr.name, success: fr.response?.success === true })),
-              });
-            }
+            })();
           }
         }
 

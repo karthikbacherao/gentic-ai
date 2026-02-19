@@ -1,4 +1,5 @@
 import { ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
+import { ECommerceConfig } from '@/lib/db/agentConfig';
 
 /**
  * Generate language instructions based on language code.
@@ -89,7 +90,11 @@ function getRealTimeDetails(now: Date = new Date()): string {
 /**
  * Build the full system prompt for this session
  */
-export function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | undefined, language?: string): string {
+export function buildFullSystemPrompt(
+  agentSystemPromptFromDb: string | null | undefined,
+  language?: string,
+  eCommerceConfig?: ECommerceConfig | null
+): string {
   const sections: string[] = [];
 
   // 1) Core Askable system prompt (global) – SYSTEM_SECTION
@@ -163,6 +168,39 @@ export function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | u
       languageInstructions.trim(),
     ].join('\n\n'),
   );
+
+  // 3d) E-commerce capabilities (if enabled)
+  if (eCommerceConfig) {
+    const ecommerceInstructions: string[] = [
+      '[E_COMMERCE_CAPABILITIES]',
+      'You have access to e-commerce tools that allow you to help users shop and purchase products.',
+      '',
+      'Available e-commerce tools:',
+    ];
+
+    if (eCommerceConfig.enableSearchProducts) {
+      ecommerceInstructions.push(
+        '- search_products: Search for products in the store. Use this when users ask about products, want to find items, or are looking for something specific.'
+      );
+    }
+
+    if (eCommerceConfig.enableAddToCart) {
+      ecommerceInstructions.push(
+        '- add_to_cart: Add products to the shopping cart. Use this when users want to add items to their cart. You MUST call this tool when users request to add products to cart.',
+        '- begin_checkout: Generate checkout URL. Use this when users want to proceed to checkout or complete their purchase.'
+      );
+    }
+
+    ecommerceInstructions.push(
+      '',
+      'IMPORTANT: When users ask to add products to cart, search for products, or checkout, you MUST use the appropriate tools. Do not say you cannot do these actions - use the tools instead.'
+    );
+    if (eCommerceConfig.enableSearchProducts && eCommerceConfig.enableAddToCart) {
+      ecommerceInstructions.push('Always use search_products first to find products, then use add_to_cart to add them, and begin_checkout when ready to purchase.');
+    }
+
+    userSectionParts.push(ecommerceInstructions.join('\n'));
+  }
 
   sections.push(
     [

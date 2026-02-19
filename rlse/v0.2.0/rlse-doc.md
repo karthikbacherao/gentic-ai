@@ -2,7 +2,7 @@
 
 **Release version:** v0.2.0  
 **Rlse mgmt owner:** Karthik Bacherao  
-**Last updated:** 2026-02-12
+**Last updated:** 2026-02-18
 
 ---
 
@@ -27,7 +27,7 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 
 **Scope:**
 
-- **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), **website agents non-responsive fix** (voice-proxy timers; see **Release-level fixes**), **CSP evaluation & hardening for askable-widget audio processing** (see `apps/askable/src/widget/CSP-OPTIONS.md`), test coverage 60% (combined integration + regression), security/dependency follow-up, and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
+- **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), **website agents non-responsive fix** (voice-proxy timers; see **Release-level fixes**), **CSP evaluation & hardening for askable-widget audio processing** (see `apps/askable/src/widget/CSP-OPTIONS.md`), test coverage 60% (combined integration + regression), security/dependency follow-up, **basic e-commerce integration for product discovery and cart functionality** (FEAT-0.2-EXT-001, external request), and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
 - **Out of scope / deferred for v0.2.0 unless explicitly added:** Full dashboard UI completion, encryption at rest, comprehensive audit logging, horizontal scaling, full E2E automation. Items explicitly marked for v0.3.0 in the askable docs (e.g. load balancing, recommended product URLs, intent-based auto-open) remain out of scope for v0.2.0.
 
 **Project / apps:** Askable (apps/askable), Knowledge Service (apps/knowledge-service), Dashboard (apps/dashboard); shared packages (packages/ui, packages/lib, packages/database).
@@ -48,6 +48,7 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 | **AS-WS-2-8** | LeadsQual Agent Flows | High | Specialized “LeadsQual” agent flows for qualifying inbound leads before human handoff, integrated with data collection. |
 | **AS-WS-2-9** | PreSales Agent Flows | High | Pre-sales agents that guide users through discovery/objections and then hand off warm leads to sales. |
 | **AS-WS-2-10** | Customer Service Agents with Data Collection & Knowledgeable Answering | High | Customer service agents that collect case data and answer questions via Knowledge Service before optionally escalating. |
+| **AS-WS-2-11** | Basic E-commerce Integration | Medium | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations. **Source: External request (FEAT-0.2-EXT-001).** |
 
 ### Askable Widget — [askable-widget.md](../../apps/askable/askable-widget.md)
 
@@ -62,6 +63,12 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 ### Knowledge Service — [askable-knowledge-service.md](../../apps/askable/askable-knowledge-service.md)
 
 No additional v0.2.0 features planned; Knowledge Service roadmap items remain future (post v0.2.0).
+
+### External Feature Requests — [prd-v0.2.0.md](../../docs/v0.2/prd-v0.2.0.md)
+
+| Feature ID | Feature | Priority | Description |
+|------------|---------|----------|-------------|
+| **FEAT-0.2-EXT-001** | Basic E-commerce Integration | Medium | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations (add to cart, view cart). **Source: External request.** |
 
 ### Dashboard — [askable-dashboard.md](../../apps/askable/askable-dashboard.md)
 
@@ -161,6 +168,7 @@ No features planned for v0.2.0; storage and scalability enhancements are deferre
 - [Release v0.1.0](../v0.1.0/rlse-doc.md) — previous release
 - [Askable platform overview](../../apps/askable/Askable.md)
 - **v0.2.0 scope source:** `apps/askable/askable-*.md` (askable-ws-server.md, askable-widget.md, askable-knowledge-service.md, askable-dashboard.md, askable-performance.md, askable-observability.md, askable-storage-scalability.md, askable-testing-testability.md)
+- **v0.2.0 PRD:** [prd-v0.2.0.md](../../docs/v0.2/prd-v0.2.0.md) — product requirements including external feature requests
 - Test spec / regression plan (v0.2 when created): `docs/v0.2/` — reference `.cursor/commands/testing/run-tests.md` for running suites
 - Security: `.cursor/commands/security/run-security-checks.md`, optionally `run-audit-reports.md` before release
 

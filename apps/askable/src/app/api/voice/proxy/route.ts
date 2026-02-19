@@ -88,6 +88,29 @@ export async function POST(request: NextRequest) {
       return addCorsHeaders(response, origin);
     }
 
+    // Log retrieved agent configuration
+    console.log('[voice-proxy] ✅ Agent config retrieved:', {
+      siteId,
+      tenantId: agentConfig.tenantId,
+      userId: agentConfig.userId,
+      hasSystemPrompt: !!agentConfig.systemPrompt,
+      systemPromptLength: agentConfig.systemPrompt?.length || 0,
+      languageCode: agentConfig.languageCode,
+      allowedDomains: agentConfig.allowedDomains || [],
+      collectDataEnabled: agentConfig.collectDataEnabled || false,
+      enableEcommerce: agentConfig.enableEcommerce || false,
+      eCommerce: agentConfig.eCommerce ? {
+        shopifyUrl: agentConfig.eCommerce.shopifyUrl,
+        enableSearchProducts: agentConfig.eCommerce.enableSearchProducts || false,
+        enableAddToCart: agentConfig.eCommerce.enableAddToCart || false,
+        enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout || false,
+      } : undefined,
+      widgetUi: agentConfig.widgetUi ? {
+        hasColor: !!agentConfig.widgetUi.color,
+        hasStatusTexts: !!agentConfig.widgetUi.statusTexts,
+      } : undefined,
+    });
+
     // Validate origin against allowed domains
     if (!validateOrigin(origin, agentConfig.allowedDomains || [])) {
       const response = NextResponse.json(
@@ -129,8 +152,12 @@ export async function POST(request: NextRequest) {
     // Use languageCode from agent config, fallback to request body, then default to 'en'
     const finalLanguage = agentConfig.languageCode || language || 'en';
     
-    // Build enhanced system prompt with language instructions
-    const enhancedSystemPrompt = buildFullSystemPrompt(agentConfig.systemPrompt, finalLanguage);
+    // Build enhanced system prompt with language instructions and e-commerce capabilities
+    const enhancedSystemPrompt = buildFullSystemPrompt(
+      agentConfig.systemPrompt,
+      finalLanguage,
+      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined
+    );
 
     // Get API key
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -159,6 +186,15 @@ export async function POST(request: NextRequest) {
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: finalLanguage,
       collectDataEnabled: agentConfig.collectDataEnabled === true,
+      enableEcommerce: agentConfig.enableEcommerce === true,
+      eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce
+        ? {
+            shopifyUrl: agentConfig.eCommerce.shopifyUrl,
+            enableSearchProducts: agentConfig.eCommerce.enableSearchProducts === true,
+            enableAddToCart: agentConfig.eCommerce.enableAddToCart === true,
+            enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout === true,
+          }
+        : undefined,
     });
 
     // Return connection information

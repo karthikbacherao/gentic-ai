@@ -46,6 +46,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 | **AS-WS-2-8** | **LeadsQual Agent Flows** | High | ❌ Not Started | Specialized “LeadsQual” agent behavior for qualifying inbound leads before handoff. | Configurable qualifying questions, scoring rules, tagging, and integration with dynamic handoff and lead storage. |
 | **AS-WS-2-9** | **PreSales Agent Flows** | High | ❌ Not Started | Pre-sales conversation flows that combine product discovery, objection handling, and warm handoff to sales. | Agent configuration templates, scripted pre-sales flows, tight integration with lead data and CRM updates. |
 | **AS-WS-2-10** | **Customer Service Agents with Data Collection** | High | ❌ Not Started | Customer service–oriented agents that collect case details and perform knowledgeable answering using the Knowledge Service. | Standardized ticket/case data capture, linkage to knowledge search results, and optional escalation via dynamic handoff. |
+| **AS-WS-2-11** | **Basic E-commerce Integration** | Medium | ✅ **In Progress** | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations. | Product discovery via voice/text queries, integration with Shopify Storefront API, cart management (add to cart, view cart, begin checkout), product search and filtering, workflows for product recommendations and customer calls. **Source: External request (FEAT-0.2-EXT-001).** **Status: Implemented - Shopify integration complete, workflows created, Gemini tools integrated.**
 
 ### Version 0.3.0 (Future Release)
 
@@ -406,6 +407,80 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 - `apps/askable/src/lib/db/agentConfig.ts` - Handoff configuration (groups, rules) per agent
 - `apps/askable/src/lib/crm/*` (new) - CRM integration and status update helpers
 - `apps/askable/askable-ws-server.md` & related docs - Configuration and operational runbooks
+
+---
+
+#### AS-WS-2-11: Basic E-commerce Integration
+
+**Objective**: Enable AI agents to discover products from e-commerce platforms and add items to cart, allowing users to search for products via voice/text and perform basic cart operations.
+
+**Current State**:
+- No e-commerce integration capabilities
+- Agents cannot search product catalogs
+- No cart management functionality
+- Limited use cases for e-commerce customers
+
+**Implementation Requirements**:
+- **Product Discovery**:
+  - Integrate with e-commerce platform APIs (Shopify, WooCommerce, or custom REST APIs)
+  - Product search functionality via natural language queries
+  - Product filtering and sorting capabilities
+  - Product information retrieval (name, price, description, images, availability)
+  - Support for product variants (size, color, etc.)
+
+- **Cart Management**:
+  - Add products to cart via voice/text commands
+  - View cart contents
+  - Update cart quantities
+  - Remove items from cart
+  - Cart state persistence across sessions (optional)
+
+- **Agent Integration**:
+  - Gemini tools/functions for product search and cart operations
+  - Natural language understanding for product queries
+  - Context-aware product recommendations
+  - Integration with existing agent flows (PreSales, Customer Service)
+
+- **E-commerce Platform Support**:
+  - Shopify API integration (primary)
+  - WooCommerce API integration (secondary)
+  - Custom REST API adapter pattern for extensibility
+  - Platform-specific configuration per agent/tenant
+
+- **Security & Privacy**:
+  - Secure API key management for e-commerce platforms
+  - Cart isolation per user/session
+  - PCI compliance considerations for payment data (if applicable)
+  - Rate limiting for API calls
+
+**Success Criteria**:
+- Agents can search and discover products from connected e-commerce platforms
+- Users can add products to cart via voice/text commands
+- Basic cart operations (view, add, update, remove) are functional
+- Integration works with at least one major e-commerce platform (Shopify or WooCommerce)
+- Product search results are relevant and accurate
+- Cart state is maintained correctly during conversations
+- Feature is configurable per agent/tenant
+- No performance degradation to existing WS server functionality
+
+**Files to Create/Modify**:
+- `apps/askable/src/lib/ecommerce/*` (new) - E-commerce integration module
+  - `shopify-client.ts` - Shopify API client
+  - `woocommerce-client.ts` - WooCommerce API client
+  - `ecommerce-adapter.ts` - Abstract adapter interface
+  - `product-service.ts` - Product search and retrieval service
+  - `cart-service.ts` - Cart management service
+- `apps/askable/src/lib/websocket/protocols/*.ts` - Integrate e-commerce tools into agent flows
+- `apps/askable/src/lib/db/agentConfig.ts` - E-commerce platform configuration per agent
+- `packages/database/prisma/schema.prisma` - Add e-commerce configuration tables if needed
+- `apps/askable/askable-ws-server.md` - Update documentation
+
+**Related Features**:
+- Integrates with AS-WS-2-9 (PreSales Agent Flows) for product discovery and recommendations
+- Can leverage AS-WS-2-7 (Leads & Customer Data Collection) for cart abandonment follow-up
+- May use AS-WS-2-6 (Dynamic Handoff) for complex purchase assistance
+
+**Source**: External request (FEAT-0.2-EXT-001)
 
 ---
 

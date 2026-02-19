@@ -17,6 +17,15 @@ export interface WidgetUiConfig {
   statusTexts?: WidgetStatusTexts;
 }
 
+/** E-commerce configuration for agent */
+export interface ECommerceConfig {
+  shopifyUrl?: string;
+  enableSearchProducts?: boolean;
+  enableAddToCart?: boolean;
+  enableBeginCheckout?: boolean;
+  // Future: enableCustomerInfo, etc.
+}
+
 export interface AgentConfig {
   systemPrompt: string;
   languageCode?: string;
@@ -27,6 +36,10 @@ export interface AgentConfig {
   widgetUi?: WidgetUiConfig;
   /** When true, agent is configured to collect lead/customer data (e.g. Leads agents); enables send_collected_data tool on phone/Exotel. */
   collectDataEnabled?: boolean;
+  /** When true, enables e-commerce integration features (product search, cart, checkout). */
+  enableEcommerce?: boolean;
+  /** E-commerce platform configuration (Shopify, etc.) */
+  eCommerce?: ECommerceConfig;
 }
 
 /**
@@ -113,6 +126,17 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       config?.dataCollection === true ||
       (typeof config?.type === 'string' && config.type.toLowerCase() === 'leads');
 
+    // E-commerce integration: enable e-commerce features if flag is set
+    const enableEcommerce = config?.enableEcommerce === true;
+    const eCommerce = config?.eCommerce && typeof config.eCommerce === 'object'
+      ? {
+          shopifyUrl: config.eCommerce.shopifyUrl,
+          enableSearchProducts: config.eCommerce.enableSearchProducts === true,
+          enableAddToCart: config.eCommerce.enableAddToCart === true,
+          enableBeginCheckout: config.eCommerce.enableBeginCheckout === true,
+        }
+      : undefined;
+
     return {
       systemPrompt,
       languageCode,
@@ -121,6 +145,8 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       userId: agent.userId,
       widgetUi,
       collectDataEnabled: !!collectDataEnabled,
+      enableEcommerce: !!enableEcommerce,
+      eCommerce,
     };
   } catch (error) {
     console.error('[getAgentConfigBySiteId] Error fetching agent config:', error);

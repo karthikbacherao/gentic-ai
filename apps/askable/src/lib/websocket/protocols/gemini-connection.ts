@@ -9,6 +9,7 @@ import WebSocket from 'ws';
 import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
 import { StartSensitivity, EndSensitivity } from '@google/genai';
+import { buildEcommerceTools } from '@/lib/ecommerce/gemini-tools';
 
 const logger = createLogger('gemini-connection');
 
@@ -112,37 +113,46 @@ export function createGeminiConnection(
       const langShort = (session.language || '').trim().toLowerCase();
       const voiceName = langShort && !langShort.startsWith('en') ? 'Aoede' : 'Orus';
 
+      // Build tools array: data collection + e-commerce tools
+      const toolsArray: any[] = [];
+
       // Optional tools for leads/data-collection agents (send_collected_data invoked before call end)
-      const tools = session.collectDataEnabled
-        ? [
+      if (session.collectDataEnabled) {
+        toolsArray.push({
+          functionDeclarations: [
             {
-              functionDeclarations: [
-                {
-                  name: 'send_collected_data',
-                  description:
-                    'Submit the lead or customer data you have collected during this call (name, email, phone, qualifiers, and otherData). Call this when you have collected the requested information and before ending the call, so the data is saved and included in the call summary email.',
-                  parameters: {
+              name: 'send_collected_data',
+              description:
+                'Submit the lead or customer data you have collected during this call (name, email, phone, qualifiers, and otherData). Call this when you have collected the requested information and before ending the call, so the data is saved and included in the call summary email.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING', description: 'Customer or lead name' },
+                  email: { type: 'STRING', description: 'Email address' },
+                  phone: { type: 'STRING', description: 'Phone number' },
+                  qualifiers: {
                     type: 'OBJECT',
-                    properties: {
-                      name: { type: 'STRING', description: 'Customer or lead name' },
-                      email: { type: 'STRING', description: 'Email address' },
-                      phone: { type: 'STRING', description: 'Phone number' },
-                      qualifiers: {
-                        type: 'OBJECT',
-                        description: 'Any additional qualifier fields (e.g. interest, budget, product)',
-                      },
-                      otherData: {
-                        type: 'STRING',
-                        description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
-                      },
-                    },
-                    required: [] as string[],
+                    description: 'Any additional qualifier fields (e.g. interest, budget, product)',
+                  },
+                  otherData: {
+                    type: 'STRING',
+                    description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
                   },
                 },
-              ],
+                required: [] as string[],
+              },
             },
-          ]
-        : undefined;
+          ],
+        });
+      }
+
+      // E-commerce tools (if enabled)
+      const ecommerceTools = buildEcommerceTools(session);
+      if (ecommerceTools) {
+        toolsArray.push(...ecommerceTools);
+      }
+
+      const tools = toolsArray.length > 0 ? toolsArray : undefined;
 
       // Send setup message
       const setupMessage = {

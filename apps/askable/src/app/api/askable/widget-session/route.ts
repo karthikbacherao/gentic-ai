@@ -168,7 +168,11 @@ Language Instructions: ${languageInstruction}.
  * 3) Language instructions derived from the requested language
  * 4) Future: additional context sections (website content, FAQs, etc.)
  */
-function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | undefined, language?: string): string {
+function buildFullSystemPrompt(
+  agentSystemPromptFromDb: string | null | undefined,
+  language?: string,
+  eCommerceConfig?: { shopifyUrl?: string; enableSearchProducts?: boolean; enableAddToCart?: boolean; enableBeginCheckout?: boolean } | null
+): string {
   const sections: string[] = [];
 
   // 1) Core Askable system prompt (global) – SYSTEM_SECTION
@@ -243,7 +247,40 @@ function buildFullSystemPrompt(agentSystemPromptFromDb: string | null | undefine
     ].join('\n\n'),
   );
 
-  // 3d) Future: additional context sections (website content, FAQs, etc.) can
+  // 3d) E-commerce capabilities (if enabled)
+  if (eCommerceConfig) {
+    const ecommerceInstructions: string[] = [
+      '[E_COMMERCE_CAPABILITIES]',
+      'You have access to e-commerce tools that allow you to help users shop and purchase products.',
+      '',
+      'Available e-commerce tools:',
+    ];
+
+    if (eCommerceConfig.enableSearchProducts) {
+      ecommerceInstructions.push(
+        '- search_products: Search for products in the store. Use this when users ask about products, want to find items, or are looking for something specific.'
+      );
+    }
+
+    if (eCommerceConfig.enableAddToCart) {
+      ecommerceInstructions.push(
+        '- add_to_cart: Add products to the shopping cart. Use this when users want to add items to their cart. You MUST call this tool when users request to add products to cart.',
+        '- begin_checkout: Generate checkout URL. Use this when users want to proceed to checkout or complete their purchase.'
+      );
+    }
+
+    ecommerceInstructions.push(
+      '',
+      'IMPORTANT: When users ask to add products to cart, search for products, or checkout, you MUST use the appropriate tools. Do not say you cannot do these actions - use the tools instead.'
+    );
+    if (eCommerceConfig.enableSearchProducts && eCommerceConfig.enableAddToCart) {
+      ecommerceInstructions.push('Always use search_products first to find products, then use add_to_cart to add them, and begin_checkout when ready to purchase.');
+    }
+
+    userSectionParts.push(ecommerceInstructions.join('\n'));
+  }
+
+  // 3e) Future: additional context sections (website content, FAQs, etc.) can
   // be appended here into userSectionParts with their own headers.
   //
   // Example:
@@ -398,12 +435,17 @@ export async function POST(request: NextRequest) {
       await incrementQuota(fingerprint);
     }
 
-    // Enhance system prompt with language instructions
+    // Enhance system prompt with language instructions and e-commerce capabilities
     console.log('[widget-session] 📝 Enhancing system prompt with language instructions:', {
       language: language || 'en (default)',
       originalPromptLength: agentConfig.systemPrompt?.length || 0,
+      enableEcommerce: agentConfig.enableEcommerce || false,
     });
-    const enhancedSystemPrompt = buildFullSystemPrompt(agentConfig.systemPrompt, language);
+    const enhancedSystemPrompt = buildFullSystemPrompt(
+      agentConfig.systemPrompt,
+      language,
+      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined
+    );
     console.log('[widget-session] ✅ Enhanced prompt created:', {
       enhancedPromptLength: enhancedSystemPrompt.length,
       languageInstructionsAdded: true,

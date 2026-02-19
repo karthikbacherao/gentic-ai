@@ -19,6 +19,8 @@ import {
 } from './gemini-connection';
 import { WebsiteIncomingMessage } from './types';
 import { generateAndStoreConversationSummary } from '@/lib/conversation-summary';
+import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
+import { getDisplayUrlIntentFromToolResponse } from '../intent-messages';
 
 const logger = createLogger('website-protocol');
 
@@ -255,6 +257,39 @@ export async function handleWebsiteConnection(
             otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
           });
           responses.push({ id: fc.id, name: fc.name, response: { success: true } });
+        } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
+          // Handle e-commerce tools
+          const ecommerceResponse = await handleEcommerceToolCall(fc, {
+            sessionId: session.sessionId,
+            tenantId: session.siteId, // Using siteId as tenantId
+            userId: 'system', // TODO: Get actual userId from session/agent config
+            shopifyUrl: session.eCommerceConfig.shopifyUrl,
+            storefrontAccessToken: process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN, // Optional: only needed for product search
+          });
+          if (ecommerceResponse) {
+            responses.push(ecommerceResponse);
+            const intentMessage = getDisplayUrlIntentFromToolResponse(
+              fc.name,
+              ecommerceResponse.response as Record<string, unknown>
+            );
+            if (intentMessage && clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(JSON.stringify(intentMessage));
+              logger.debug('🔗 [Website] Sent display-url intent to client', {
+                sessionId: session.sessionId,
+                actionLabel: intentMessage.payload.actionLabel,
+              });
+            }
+          } else {
+            logger.warn('🔧 [Website] E-commerce tool call returned null', {
+              sessionId: session.sessionId,
+              toolName: fc.name,
+            });
+            responses.push({
+              id: fc.id,
+              name: fc.name,
+              response: { success: false, error: 'E-commerce tool handler returned null' },
+            });
+          }
         } else {
           logger.warn('🔧 [Website] Tool not supported', {
             sessionId: session.sessionId,

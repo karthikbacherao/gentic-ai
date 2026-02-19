@@ -161,12 +161,21 @@ export async function GET(request: NextRequest) {
     }
 
     // Log agent configuration details
-    logger.info('📋 [Exotel] Agent configuration retrieved', {
+    logger.info('📋 [Exotel] Agent configuration retrieved:', {
       siteId,
+      tenantId: agentConfig.tenantId,
+      userId: agentConfig.userId,
       languageCode: agentConfig.languageCode || 'not set (will use default)',
-      //systemPrompt: agentConfig.systemPrompt,
       systemPromptLength: agentConfig.systemPrompt?.length || 0,
       hasLanguageCode: !!agentConfig.languageCode,
+      allowedDomains: agentConfig.allowedDomains || [],
+      collectDataEnabled: agentConfig.collectDataEnabled || false,
+      enableEcommerce: agentConfig.enableEcommerce || false,
+      eCommerce: agentConfig.eCommerce ? {
+        shopifyUrl: agentConfig.eCommerce.shopifyUrl,
+        enableAddToCart: agentConfig.eCommerce.enableAddToCart || false,
+        enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout || false,
+      } : undefined,
     });
 
     // Generate fingerprint from call details
@@ -217,8 +226,12 @@ export async function GET(request: NextRequest) {
     });
 
     // Directly create session (skip HTTP call to avoid fetch failures)
-    // Build enhanced system prompt with language instructions
-    const enhancedSystemPrompt = buildFullSystemPrompt(agentConfig.systemPrompt, language);
+    // Build enhanced system prompt with language instructions and e-commerce capabilities
+    const enhancedSystemPrompt = buildFullSystemPrompt(
+      agentConfig.systemPrompt,
+      language,
+      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined
+    );
 
     // Get API key
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -244,6 +257,16 @@ export async function GET(request: NextRequest) {
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: language || 'en',
       sampleRate: finalSampleRate, // Store sample rate so it's available even if Exotel strips query params
+      collectDataEnabled: agentConfig.collectDataEnabled === true,
+      enableEcommerce: agentConfig.enableEcommerce === true,
+      eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce
+        ? {
+            shopifyUrl: agentConfig.eCommerce.shopifyUrl,
+            enableSearchProducts: agentConfig.eCommerce.enableSearchProducts === true,
+            enableAddToCart: agentConfig.eCommerce.enableAddToCart === true,
+            enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout === true,
+          }
+        : undefined,
     });
     
     // Store call SID to phone number mapping for call summary lookup

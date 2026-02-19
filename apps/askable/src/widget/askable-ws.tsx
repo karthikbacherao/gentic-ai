@@ -21,6 +21,31 @@ import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('AskableWS');
 
+const isDev =
+  typeof process !== 'undefined' &&
+  typeof process.env !== 'undefined' &&
+  process.env.NODE_ENV === 'development';
+
+/** In dev: console.* for visibility; in production: logger (respects log level). */
+const widgetLog = {
+  info: (message: string, data?: unknown) => {
+    if (isDev) console.log(message, data ?? '');
+    else logger.info(message, data ?? '');
+  },
+  warn: (message: string, data?: unknown) => {
+    if (isDev) console.warn(message, data ?? '');
+    else logger.warn(message, data ?? '');
+  },
+  error: (message: string, err?: unknown) => {
+    if (isDev) console.error(message, err ?? '');
+    else logger.error(message, err ?? '');
+  },
+  debug: (message: string, data?: unknown) => {
+    if (isDev) console.log(message, data ?? '');
+    else logger.debug(message, data ?? '');
+  },
+};
+
 interface AskableWidgetConfig {
   siteId: string;
   apiBaseUrl?: string;
@@ -314,15 +339,22 @@ class AudioResampler {
 /**
  * Internal React component for WebSocket widget
  */
+/** Payload for display-url intent (server → widget). */
+export interface DisplayUrlPayload {
+  url: string;
+  actionLabel: string;
+}
+
 export function AskableWSWidgetComponent(props: {
   language: string;
   wsUrl: string;
   sessionId: string;
   onStateChange?: (state: WidgetState) => void;
   onMicApiReady?: (api: { handleMicClick: () => void }) => void;
+  onDisplayUrl?: (payload: DisplayUrlPayload | null) => void;
   initialConnected?: boolean;
 }) {
-  const { language, wsUrl, sessionId, onStateChange, onMicApiReady, initialConnected = false } = props;
+  const { language, wsUrl, sessionId, onStateChange, onMicApiReady, onDisplayUrl, initialConnected = false } = props;
 
   const [displayState, setDisplayState] = useState<DisplayState>('Click to start');
   const [isRecording, setIsRecording] = useState(false);
@@ -337,6 +369,7 @@ export function AskableWSWidgetComponent(props: {
   const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const willStartRecordingRef = useRef<boolean>(false); // Track if we're about to start recording
   const onStateChangeRef = useRef(onStateChange); // Store callback ref early for use in callbacks
+  const onDisplayUrlRef = useRef(onDisplayUrl);
   const connectionTimeoutRef = useRef<number | null>(null); // Track WebSocket connection timeout
 
   // Initialize output audio context (24kHz)
@@ -491,6 +524,14 @@ export function AskableWSWidgetComponent(props: {
         try {
           const message = JSON.parse(event.data);
 
+          if (message.type === 'intent') {
+            widgetLog.info('[AskableWS] Received intent message', {
+              intent: message.intent,
+              hasPayload: !!message.payload,
+              payload: message.payload,
+            });
+          }
+
           if (message.type === 'audio' && message.data) {
             playAudioChunk(message.data);
           } else if (message.type === 'silence_detected') {
@@ -516,6 +557,7 @@ export function AskableWSWidgetComponent(props: {
             const reason = message.reason || 'Session ended';
             logger.debug('Session ended by server', { reason });
             stopAllPlayback();
+            onDisplayUrlRef.current?.(null);
             if (resamplerRef.current) {
               resamplerRef.current.stop();
               resamplerRef.current = null;
@@ -525,9 +567,29 @@ export function AskableWSWidgetComponent(props: {
             setIsConnected(false);
             setIsRecording(false);
             willStartRecordingRef.current = false;
+          } else if (message.type === 'intent' && message.intent === 'display-url' && message.payload) {
+            const payload = message.payload as { url?: string; actionLabel?: string };
+            if (payload.url && typeof payload.url === 'string') {
+              const displayPayload = {
+                url: payload.url,
+                actionLabel: typeof payload.actionLabel === 'string' ? payload.actionLabel : 'Open link',
+              };
+              widgetLog.info('[AskableWS] Dispatching display-url to widget', displayPayload);
+              const callback = onDisplayUrlRef.current;
+              if (callback) {
+                callback(displayPayload);
+                widgetLog.debug('[AskableWS] onDisplayUrl callback executed');
+              } else {
+                widgetLog.warn('[AskableWS] onDisplayUrl ref is not set – URL bar may not show');
+              }
+            } else {
+              widgetLog.warn('[AskableWS] display-url intent missing valid url', { payload });
+            }
+          } else if (message.type && message.type !== 'audio' && message.type !== 'text' && message.type !== 'silence_detected' && message.type !== 'agent_speaking' && message.type !== 'interrupted' && message.type !== 'error' && message.type !== 'session_ended') {
+            widgetLog.debug('[AskableWS] Unhandled message type', { type: message.type, message });
           }
         } catch (error) {
-          logger.error('Error parsing message:', error);
+          widgetLog.error('[AskableWS] Error parsing message', error);
         }
       };
 
@@ -778,10 +840,13 @@ export function AskableWSWidgetComponent(props: {
   }, [connect, stopAllPlayback]);
   */
 
-  // Update callback ref when it changes
+  // Update callback refs when they change
   useEffect(() => {
     onStateChangeRef.current = onStateChange;
   }, [onStateChange]);
+  useEffect(() => {
+    onDisplayUrlRef.current = onDisplayUrl;
+  }, [onDisplayUrl]);
 
   // Update state - force update when recording starts to ensure UI transitions properly
   useEffect(() => {
@@ -1087,6 +1152,58 @@ class AskableWSWidget {
         border-color: rgba(${primaryRgb}, 0.4);
         box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.2);
       }
+      /* Liquid glass URL bar (server-sent display-url intent) */
+      .askable-url-bar-container {
+        width: 100%;
+        max-width: 280px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .askable-url-bar {
+        font-size: 11px;
+        color: #333;
+        text-align: left;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        word-break: break-all;
+        line-height: 1.3;
+      }
+      .askable-url-action-btn {
+        width: 100%;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: none;
+        background: linear-gradient(135deg, ${primaryColor} 0%, ${primaryGradientEnd} 100%);
+        color: white;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+      .askable-url-action-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      }
+      .askable-url-dismiss {
+        align-self: flex-end;
+        font-size: 10px;
+        color: #666;
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: 2px 4px;
+        margin-top: -4px;
+      }
+      .askable-url-dismiss:hover {
+        color: #333;
+      }
     `;
     this.shadowRoot.appendChild(style);
   }
@@ -1324,12 +1441,67 @@ class AskableWSWidget {
     status.className = 'askable-status';
     status.textContent = this.getStatusText('Click to start');
 
+    const urlBarContainer = document.createElement('div');
+    urlBarContainer.className = 'askable-url-bar-container';
+    urlBarContainer.style.display = 'none';
+
     container.appendChild(micButton);
     container.appendChild(status);
+    container.appendChild(urlBarContainer);
     this.shadowRoot.appendChild(container);
 
     (this.shadowRoot as any).micButton = micButton;
     (this.shadowRoot as any).status = status;
+    (this.shadowRoot as any).urlBarContainer = urlBarContainer;
+  }
+
+  /**
+   * Show or hide the liquid glass URL bar (from server display-url intent).
+   * Called by the React component when it receives an intent message.
+   */
+  private setDisplayUrl(payload: DisplayUrlPayload | null): void {
+    widgetLog.info('[AskableWS] setDisplayUrl called', payload ? { url: payload.url, actionLabel: payload.actionLabel } : 'null (clear)');
+    const urlBarContainer = (this.shadowRoot as any)?.urlBarContainer as HTMLElement | undefined;
+    if (!urlBarContainer) {
+      widgetLog.warn('[AskableWS] setDisplayUrl: urlBarContainer not found in shadow root');
+      return;
+    }
+
+    urlBarContainer.innerHTML = '';
+    urlBarContainer.style.display = payload ? 'flex' : 'none';
+
+    if (!payload) return;
+
+    const maxUrlLen = 60;
+    const displayUrl = payload.url.length > maxUrlLen ? payload.url.slice(0, maxUrlLen) + '…' : payload.url;
+
+    const bar = document.createElement('div');
+    bar.className = 'askable-url-bar';
+    bar.textContent = displayUrl;
+    bar.setAttribute('title', payload.url);
+
+    const btn = document.createElement('button');
+    btn.className = 'askable-url-action-btn';
+    btn.textContent = payload.actionLabel || 'Open link';
+    btn.setAttribute('type', 'button');
+    btn.addEventListener('click', () => {
+      try {
+        window.open(payload.url, '_blank', 'noopener,noreferrer');
+      } catch {
+        (window as any).location.href = payload.url;
+      }
+    });
+
+    const dismiss = document.createElement('button');
+    dismiss.className = 'askable-url-dismiss';
+    dismiss.textContent = 'Dismiss';
+    dismiss.setAttribute('type', 'button');
+    dismiss.addEventListener('click', () => this.setDisplayUrl(null));
+
+    urlBarContainer.appendChild(bar);
+    urlBarContainer.appendChild(btn);
+    urlBarContainer.appendChild(dismiss);
+    widgetLog.debug('[AskableWS] URL bar DOM updated', { containerDisplay: urlBarContainer.style.display });
   }
 
   private mountReactComponent() {
@@ -1353,6 +1525,7 @@ class AskableWSWidget {
           // If auto-open is configured and pending, attempt it now.
           this.triggerAutoOpenIfReady();
         },
+        onDisplayUrl: (payload: DisplayUrlPayload | null) => this.setDisplayUrl(payload),
       }),
     );
 

@@ -35,6 +35,7 @@ import { storeSession } from '../session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { resample } from 'wave-resampler';
 import { normalizePhoneNumber, storeCallSidToPhoneMapping, getPhoneNumberFromCallSid } from '@/lib/phone';
+import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
 // Note: mulaw import removed - we no longer encode to μ-law (Exotel expects 16-bit PCM)
 // Exotel sends 16-bit PCM (raw/slin), not μ-law, so we process it directly
 
@@ -906,7 +907,11 @@ async function createSessionFromExotelParams(
     hasSystemPrompt: !!agentConfig.systemPrompt,
   });
   
-  const enhancedSystemPrompt = buildFullSystemPrompt(agentConfig.systemPrompt, language);
+  const enhancedSystemPrompt = buildFullSystemPrompt(
+    agentConfig.systemPrompt,
+    language,
+    agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined
+  );
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   
   if (!apiKey) {
@@ -931,6 +936,15 @@ async function createSessionFromExotelParams(
     model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
     language,
     collectDataEnabled: agentConfig.collectDataEnabled === true,
+    enableEcommerce: agentConfig.enableEcommerce === true,
+    eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce
+      ? {
+          shopifyUrl: agentConfig.eCommerce.shopifyUrl,
+          enableSearchProducts: agentConfig.eCommerce.enableSearchProducts === true,
+          enableAddToCart: agentConfig.eCommerce.enableAddToCart === true,
+          enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout === true,
+        }
+      : undefined,
   };
 
   logger.info('💾 [Exotel] Storing session in Redis', {
@@ -1844,6 +1858,28 @@ export async function handleExotelConnection(
             otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
           });
           responses.push({ id: fc.id, name: fc.name, response: { success: true } });
+        } else if (currentSession?.enableEcommerce && currentSession.eCommerceConfig?.shopifyUrl) {
+          // Handle e-commerce tools
+          const ecommerceResponse = await handleEcommerceToolCall(fc, {
+            sessionId: currentSession.sessionId,
+            tenantId: currentSession.siteId, // Using siteId as tenantId
+            userId: 'system', // TODO: Get actual userId from session/agent config
+            shopifyUrl: currentSession.eCommerceConfig.shopifyUrl,
+            storefrontAccessToken: process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN, // Optional: only needed for product search
+          });
+          if (ecommerceResponse) {
+            responses.push(ecommerceResponse);
+          } else {
+            logger.warn('🔧 [Exotel] E-commerce tool call returned null', {
+              sessionId: currentSession?.sessionId,
+              toolName: fc.name,
+            });
+            responses.push({
+              id: fc.id,
+              name: fc.name,
+              response: { success: false, error: 'E-commerce tool handler returned null' },
+            });
+          }
         } else {
           logger.warn('🔧 [Exotel] Tool not supported', {
             sessionId: currentSession?.sessionId,

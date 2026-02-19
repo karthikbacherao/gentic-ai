@@ -256,7 +256,11 @@ async function createSessionFromExotelParams(customParams) {
   }
 
   const language = customParams?.language || 'en';
-  const enhancedSystemPrompt = buildFullSystemPrompt(agentConfig.systemPrompt, language);
+  const enhancedSystemPrompt = buildFullSystemPrompt(
+    agentConfig.systemPrompt,
+    language,
+    agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined
+  );
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   
   if (!apiKey) {

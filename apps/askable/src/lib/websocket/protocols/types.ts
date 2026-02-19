@@ -25,6 +25,15 @@ export interface SessionInfo {
   sampleRate?: number; // Optional: Sample rate for Exotel connections (8000, 16000, or 24000)
   /** When true, Gemini setup includes send_collected_data tool for leads/data collection agents. */
   collectDataEnabled?: boolean;
+  /** When true, enables e-commerce integration features (product search, cart, checkout). */
+  enableEcommerce?: boolean;
+  /** E-commerce platform configuration (Shopify URL, feature flags). */
+  eCommerceConfig?: {
+    shopifyUrl?: string;
+    enableSearchProducts?: boolean;
+    enableAddToCart?: boolean;
+    enableBeginCheckout?: boolean;
+  };
 }
 
 // Exotel Protocol Types
