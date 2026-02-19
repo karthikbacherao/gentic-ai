@@ -9,10 +9,8 @@ import { createLogger } from '@/lib/utils/logger';
 import {
   getWorkflow,
   updateWorkflowStatus,
-  updateWorkflowStepStatus,
   addWorkflowUpdate,
   WorkflowStatus,
-  WorkflowStepStatus,
   WorkflowUpdateType,
 } from '../workflow-manager';
 import { CustomerCallData } from './ecommerce-workflows';
@@ -26,15 +24,19 @@ export async function triggerCustomerCall(
   workflowId: string,
   data: CustomerCallData
 ): Promise<void> {
-  const stepId = 'trigger_call';
-  
+  const workflow = await getWorkflow(workflowId);
+  if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
+  const userId = workflow.userId;
+
   try {
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.RUNNING);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.INFO,
-      message: `Triggering phone call to ${data.customerPhone} for ${data.reason}`,
-      data: { customerPhone: data.customerPhone, reason: data.reason },
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.INFO,
+      `Triggering phone call to ${data.customerPhone} for ${data.reason}`,
+      undefined,
+      { customerPhone: data.customerPhone, reason: data.reason }
+    );
 
     // TODO: Integrate with telephony service (e.g., Exotel, Twilio)
     // For Exotel integration, use the existing Exotel API endpoints
@@ -70,23 +72,26 @@ export async function triggerCustomerCall(
     // Simulate call triggering (replace with actual telephony service integration)
     await new Promise((resolve) => setTimeout(resolve, 1000));
 
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.COMPLETED);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.SUCCESS,
-      message: 'Customer call triggered successfully',
-      data: { callId: 'simulated-call-id' }, // Replace with actual call ID from telephony service
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      'Customer call triggered successfully',
+      undefined,
+      { callId: 'simulated-call-id' }
+    );
   } catch (error) {
     logger.error('Error triggering customer call', {
       error: error instanceof Error ? error.message : String(error),
       workflowId,
       data,
     });
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.FAILED);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.ERROR,
-      message: `Failed to trigger call: ${error instanceof Error ? error.message : String(error)}`,
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.ERROR,
+      `Failed to trigger call: ${error instanceof Error ? error.message : String(error)}`
+    );
     throw error;
   }
 }

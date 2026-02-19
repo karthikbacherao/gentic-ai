@@ -9,10 +9,8 @@ import { createLogger } from '@/lib/utils/logger';
 import {
   getWorkflow,
   updateWorkflowStatus,
-  updateWorkflowStepStatus,
   addWorkflowUpdate,
   WorkflowStatus,
-  WorkflowStepStatus,
   WorkflowUpdateType,
 } from '../workflow-manager';
 import { ProductRecommendationData } from './ecommerce-workflows';
@@ -26,15 +24,19 @@ export async function sendProductRecommendationEmail(
   workflowId: string,
   data: ProductRecommendationData
 ): Promise<void> {
-  const stepId = 'send_email';
-  
+  const workflow = await getWorkflow(workflowId);
+  if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
+  const userId = workflow.userId;
+
   try {
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.RUNNING);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.INFO,
-      message: `Sending product recommendation email for ${data.productTitle}`,
-      data: { productId: data.productId, customerEmail: data.customerEmail },
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.INFO,
+      `Sending product recommendation email for ${data.productTitle}`,
+      undefined,
+      { productId: data.productId, customerEmail: data.customerEmail }
+    );
 
     // TODO: Integrate with email service (e.g., SendGrid, AWS SES, Resend)
     // For now, log the email content
@@ -61,22 +63,24 @@ export async function sendProductRecommendationEmail(
     // Simulate email sending (replace with actual email service integration)
     await new Promise((resolve) => setTimeout(resolve, 500));
 
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.COMPLETED);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.SUCCESS,
-      message: 'Product recommendation email sent successfully',
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      'Product recommendation email sent successfully'
+    );
   } catch (error) {
     logger.error('Error sending product recommendation email', {
       error: error instanceof Error ? error.message : String(error),
       workflowId,
       data,
     });
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.FAILED);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.ERROR,
-      message: `Failed to send email: ${error instanceof Error ? error.message : String(error)}`,
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.ERROR,
+      `Failed to send email: ${error instanceof Error ? error.message : String(error)}`
+    );
     throw error;
   }
 }
@@ -88,15 +92,19 @@ export async function sendProductRecommendationSMS(
   workflowId: string,
   data: ProductRecommendationData
 ): Promise<void> {
-  const stepId = 'send_sms';
-  
+  const workflow = await getWorkflow(workflowId);
+  if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
+  const userId = workflow.userId;
+
   try {
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.RUNNING);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.INFO,
-      message: `Sending product recommendation SMS for ${data.productTitle}`,
-      data: { productId: data.productId, customerPhone: data.customerPhone },
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.INFO,
+      `Sending product recommendation SMS for ${data.productTitle}`,
+      undefined,
+      { productId: data.productId, customerPhone: data.customerPhone }
+    );
 
     // TODO: Integrate with SMS service (e.g., Twilio, AWS SNS)
     // For now, log the SMS content
@@ -115,22 +123,24 @@ export async function sendProductRecommendationSMS(
     // Simulate SMS sending (replace with actual SMS service integration)
     await new Promise((resolve) => setTimeout(resolve, 500));
 
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.COMPLETED);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.SUCCESS,
-      message: 'Product recommendation SMS sent successfully',
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      'Product recommendation SMS sent successfully'
+    );
   } catch (error) {
     logger.error('Error sending product recommendation SMS', {
       error: error instanceof Error ? error.message : String(error),
       workflowId,
       data,
     });
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.FAILED);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.ERROR,
-      message: `Failed to send SMS: ${error instanceof Error ? error.message : String(error)}`,
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.ERROR,
+      `Failed to send SMS: ${error instanceof Error ? error.message : String(error)}`
+    );
     throw error;
   }
 }
@@ -142,15 +152,19 @@ export async function sendProductRecommendationWhatsApp(
   workflowId: string,
   data: ProductRecommendationData
 ): Promise<void> {
-  const stepId = 'send_whatsapp';
-  
+  const workflow = await getWorkflow(workflowId);
+  if (!workflow) throw new Error(`Workflow ${workflowId} not found`);
+  const userId = workflow.userId;
+
   try {
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.RUNNING);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.INFO,
-      message: `Sending product recommendation WhatsApp for ${data.productTitle}`,
-      data: { productId: data.productId, customerPhone: data.customerPhone },
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.INFO,
+      `Sending product recommendation WhatsApp for ${data.productTitle}`,
+      undefined,
+      { productId: data.productId, customerPhone: data.customerPhone }
+    );
 
     // TODO: Integrate with WhatsApp Business API (e.g., Twilio WhatsApp, Meta Business API)
     // For now, log the WhatsApp content
@@ -169,22 +183,24 @@ export async function sendProductRecommendationWhatsApp(
     // Simulate WhatsApp sending (replace with actual WhatsApp service integration)
     await new Promise((resolve) => setTimeout(resolve, 500));
 
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.COMPLETED);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.SUCCESS,
-      message: 'Product recommendation WhatsApp sent successfully',
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      'Product recommendation WhatsApp sent successfully'
+    );
   } catch (error) {
     logger.error('Error sending product recommendation WhatsApp', {
       error: error instanceof Error ? error.message : String(error),
       workflowId,
       data,
     });
-    await updateWorkflowStepStatus(workflowId, stepId, WorkflowStepStatus.FAILED);
-    await addWorkflowUpdate(workflowId, {
-      type: WorkflowUpdateType.ERROR,
-      message: `Failed to send WhatsApp: ${error instanceof Error ? error.message : String(error)}`,
-    });
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.ERROR,
+      `Failed to send WhatsApp: ${error instanceof Error ? error.message : String(error)}`
+    );
     throw error;
   }
 }
