@@ -321,8 +321,21 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     : `visitor_${sessionId}`;
 
   // --- Website (askable-ws) session timers ---
-  const SILENCE_TIMEOUT_MS = 750;       // Send audio_stream_end to Gemini after this much silence from client
-  const NO_RESPONSE_TIMEOUT_MS = 30000; // 30s - disconnect if user never speaks, or no response after agent spoke
+  // Use more relaxed timeouts in development to account for higher latency / slower Gemini responses.
+  const IS_DEV_ENV =
+    (typeof process !== 'undefined' &&
+      typeof process.env !== 'undefined' &&
+      process.env.NODE_ENV === 'development') ||
+    process.env.ASKABLE_ENV === 'development';
+
+  // Silence: how long after last audio chunk we send audio_stream_end to Gemini.
+  // Prod: keep responsive at 750ms. Dev: slightly more forgiving.
+  const SILENCE_TIMEOUT_MS = IS_DEV_ENV ? 1500 : 750;
+
+  // No-response: how long we wait before treating the session as idle / timed out.
+  // Prod: 30s. Dev: allow up to 120s to tolerate slow Gemini responses.
+  const NO_RESPONSE_TIMEOUT_MS = IS_DEV_ENV ? 120000 : 30000;
+
   const MAX_SESSION_DURATION_MS = 5 * 60 * 1000; // 5 minutes max per session
 
   let silenceTimer = null;
@@ -637,18 +650,28 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   // Helper function to process queued messages
   const processMessageQueue = () => {
     if (!geminiWs || geminiWs.readyState !== WebSocket.OPEN) {
-      return;
+      return 0;
     }
     
+    let processedCount = 0;
     while (messageQueue.length > 0) {
       const queuedMessage = messageQueue.shift();
       if (queuedMessage && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
         geminiWs.send(queuedMessage);
-        logger.debug('Sent queued message to Gemini', {
-          remainingInQueue: messageQueue.length,
-        });
+        processedCount++;
+        if (process.env.NODE_ENV === 'development') {
+          // Try to detect if this is an audio message (contains media_chunks)
+          const isAudioMessage = queuedMessage.includes('media_chunks');
+          logger.debug('📤 [VoiceProxy] Sent queued message to Gemini', {
+            sessionId,
+            messageType: isAudioMessage ? 'audio chunk' : 'other',
+            remainingInQueue: messageQueue.length,
+            processedCount,
+          });
+        }
       }
     }
+    return processedCount;
   };
 
   try {
@@ -982,6 +1005,30 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         systemPromptLength: setupMessage.setup.system_instruction?.parts?.[0]?.text?.length || 0,
       });
 
+      // Process any queued messages immediately after setup is sent
+      // This ensures audio messages aren't delayed waiting for Gemini's first response
+      // In dev mode, Gemini might take longer to respond, so we process the queue proactively
+      // Try processing immediately first, then retry after a short delay
+      if (messageQueue.length > 0) {
+        logger.debug('📤 [VoiceProxy] Processing queued messages after setup sent', {
+          sessionId,
+          queuedCount: messageQueue.length,
+        });
+        // Try immediate processing first (setup might already be processed)
+        processMessageQueue();
+        // Also schedule a retry after a short delay to catch any messages that arrived during setup
+        setTimeout(() => {
+          const processed = processMessageQueue();
+          if (process.env.NODE_ENV === 'development' && processed > 0) {
+            logger.debug('📤 [VoiceProxy] Processed additional queued messages after setup delay', {
+              sessionId,
+              processedCount: processed,
+              remainingInQueue: messageQueue.length,
+            });
+          }
+        }, 100);
+      }
+
       // Start website session timers: no-response (user never speaks) and max session duration
       logger.debug('⏱️ [VoiceProxy] Starting website session timers', {
         noResponseMs: NO_RESPONSE_TIMEOUT_MS,
@@ -1012,6 +1059,20 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       try {
         const rawData = data.toString();
         const message = JSON.parse(rawData);
+
+        // Process queued messages whenever we receive a message from Gemini
+        // This ensures queued audio is sent as soon as Gemini is ready, not just after initial message
+        // This is especially important in dev mode where there may be delays
+        if (messageQueue.length > 0 && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+          const processed = processMessageQueue();
+          if (process.env.NODE_ENV === 'development' && processed > 0) {
+            logger.debug('📤 [VoiceProxy] Processed queued messages on Gemini message', {
+              sessionId,
+              processedCount: processed,
+              remainingInQueue: messageQueue.length,
+            });
+          }
+        }
 
         // Handle tool/function calls (e.g. send_collected_data for leads agents)
         const toolCall = message.toolCall || message.tool_call;
@@ -1148,8 +1209,22 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         }
 
         // Send initial message after setup is confirmed (first message from Gemini)
+        // NOTE: We can actually send audio immediately after setup, but we wait for Gemini's
+        // first message to confirm setup was successful. However, we process queued messages
+        // immediately to avoid delays in dev mode.
         if (setupSent && !initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
           initialMessageSent = true;
+          
+          // Process queued messages FIRST (especially audio) before sending initial text
+          // This ensures user audio is sent to Gemini immediately, reducing response delay
+          if (messageQueue.length > 0) {
+            logger.debug('📤 [VoiceProxy] Processing queued messages BEFORE initial message', {
+              sessionId,
+              queuedCount: messageQueue.length,
+            });
+            processMessageQueue();
+          }
+          
           const initialMessage = {
             realtime_input: {
               text: "You're now connected with the user. Start by introducing yourself."
@@ -1162,11 +1237,14 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             message: initialMessage.realtime_input.text,
           });
           
-          // After initial message is sent, process any queued client messages
-          logger.debug('Processing queued messages after initial message', {
-            queuedCount: messageQueue.length,
-          });
-          processMessageQueue();
+          // Process any remaining queued messages after initial message
+          if (messageQueue.length > 0) {
+            logger.debug('📤 [VoiceProxy] Processing remaining queued messages after initial message', {
+              sessionId,
+              queuedCount: messageQueue.length,
+            });
+            processMessageQueue();
+          }
         }
         
         // Track conversation for summary generation
@@ -1520,19 +1598,35 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         
         // Send immediately if Gemini is ready, otherwise queue it
         if (messageToSend) {
-          if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+          if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
+            // Gemini is ready and setup is sent - send immediately
+            const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
             geminiWs.send(messageToSend);
-            // Disabled verbose logging - uncomment for debugging
-            // logger.debug('Message sent to Gemini successfully');
+            // Log audio sends in dev mode to debug delays
+            if (process.env.NODE_ENV === 'development' && message.type === 'audio') {
+              logger.debug('📤 [VoiceProxy] Audio chunk sent to Gemini immediately', {
+                sessionId,
+                audioLength: message.audio?.length || 0,
+                queueSize: messageQueue.length,
+              });
+            }
           } else {
             // Queue message for later
             messageQueue.push(messageToSend);
+            const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
             logger.debug('Queued message for Gemini (not ready yet)', {
+              sessionId,
+              messageType,
               queueSize: messageQueue.length,
               geminiReadyState: geminiWs?.readyState,
+              setupSent,
+              audioLength: message.type === 'audio' ? message.audio?.length : undefined,
             });
             // Try to process queue in case Gemini just became ready
-            processMessageQueue();
+            // This helps in dev mode where there may be timing delays
+            if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
+              processMessageQueue();
+            }
           }
         }
       } catch (error) {
