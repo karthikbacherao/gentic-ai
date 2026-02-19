@@ -20,7 +20,10 @@ import {
 import { WebsiteIncomingMessage } from './types';
 import { generateAndStoreConversationSummary } from '@/lib/conversation-summary';
 import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
-import { getDisplayUrlIntentFromToolResponse } from '../intent-messages';
+import {
+  getDisplayUrlIntentFromToolResponse,
+  getSafeUrlDomainForLog,
+} from '../intent-messages';
 
 const logger = createLogger('website-protocol');
 
@@ -268,15 +271,21 @@ export async function handleWebsiteConnection(
           });
           if (ecommerceResponse) {
             responses.push(ecommerceResponse);
+            const allowedOrigins = session.eCommerceConfig?.shopifyUrl
+              ? [session.eCommerceConfig.shopifyUrl]
+              : [];
             const intentMessage = getDisplayUrlIntentFromToolResponse(
               fc.name,
-              ecommerceResponse.response as Record<string, unknown>
+              ecommerceResponse.response as Record<string, unknown>,
+              { allowedOrigins }
             );
             if (intentMessage && clientWs.readyState === WebSocket.OPEN) {
               clientWs.send(JSON.stringify(intentMessage));
-              logger.debug('🔗 [Website] Sent display-url intent to client', {
+              logger.info('🔗 [Website] Sent display-url intent to client', {
                 sessionId: session.sessionId,
+                intent: 'display-url',
                 actionLabel: intentMessage.payload.actionLabel,
+                domain: getSafeUrlDomainForLog(intentMessage.payload.url),
               });
             }
           } else {

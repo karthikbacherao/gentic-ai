@@ -1071,16 +1071,20 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                     if (ecommerceResponse) {
                       functionResponses.push(ecommerceResponse);
                       try {
-                        const { getDisplayUrlIntentFromToolResponse } = require('@/lib/websocket/intent-messages');
+                        const { getDisplayUrlIntentFromToolResponse, getSafeUrlDomainForLog } = require('@/lib/websocket/intent-messages');
+                        const allowedOrigins = session.eCommerceConfig?.shopifyUrl ? [session.eCommerceConfig.shopifyUrl] : [];
                         const intentMessage = getDisplayUrlIntentFromToolResponse(
                           fc.name,
-                          ecommerceResponse.response || {}
+                          ecommerceResponse.response || {},
+                          { allowedOrigins }
                         );
                         if (intentMessage && clientWs.readyState === WebSocket.OPEN) {
                           clientWs.send(JSON.stringify(intentMessage));
                           logger.info('🔗 [VoiceProxy] Sent display-url intent to client', {
                             sessionId,
+                            intent: 'display-url',
                             actionLabel: intentMessage.payload?.actionLabel,
+                            domain: getSafeUrlDomainForLog(intentMessage.payload?.url || ''),
                           });
                         }
                       } catch (intentErr) {

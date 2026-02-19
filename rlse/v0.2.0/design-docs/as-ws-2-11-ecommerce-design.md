@@ -172,6 +172,30 @@ This design implements basic e-commerce integration for Askable agents using Sho
 - Gives users a clear, tappable action for cart/checkout/product links from the agent.
 - Liquid glass styling matches the existing status area and works on light and dark backgrounds.
 
+### 9. Security (Intent Messages and Display URLs)
+
+**Intent messages (server → widget)** are used to show URLs (e.g. cart, checkout, product) in the widget. The following security measures apply.
+
+**Strict intent allowlist**
+- Only the `display-url` intent is defined and handled. The widget must ignore any other `type: 'intent'` or unknown `intent` values.
+- Payload shape is fixed: `{ url: string, actionLabel: string }`. No extra fields or arbitrary data are accepted for rendering.
+- Intents are created only on the server from trusted tool responses (e.g. `add_to_cart`, `begin_checkout`) via `getDisplayUrlIntentFromToolResponse()`. The server must never send intents derived from or echoing unvalidated client input.
+
+**URL whitelisting and validation**
+- Before sending a `display-url` intent, the server must validate the URL against an allowlist. Allowed URLs must be restricted to:
+  - The agent’s configured store origin (e.g. `shopifyUrl` from `eCommerce` config), and/or
+  - Any other explicitly allowlisted domains (e.g. `allowedDomains` or a dedicated list for intent URLs).
+- Validation must ensure the URL’s scheme is `https` (or `http` only in development if required) and that the host (and path if needed) belongs to the allowlist. Reject or do not send the intent for any URL that fails validation (e.g. open redirects, phishing domains).
+- The widget may perform a secondary check (e.g. same-origin or allowlist) before opening the URL if desired; server-side validation remains the primary control.
+
+**Logging display-url**
+- When the server sends a `display-url` intent, log it for security and support (e.g. session id, intent type, action label, and optionally domain or a non-sensitive URL fingerprint). Do not log full URLs if they can contain user- or session-specific tokens; log domain and path pattern or a hash instead where appropriate.
+- This supports auditing, abuse detection, and troubleshooting while limiting exposure of sensitive data in logs.
+
+**Rationale**:
+- Strict intents and URL validation reduce risk of phishing, open redirects, and injection of malicious links via a compromised or misconfigured tool.
+- Logging display-url events supports incident response and monitoring without over-logging sensitive URL content.
+
 ---
 
 ## Implementation Plan
@@ -183,7 +207,7 @@ This design implements basic e-commerce integration for Askable agents using Sho
 3. **Create workflow utilities** - `apps/askable/src/lib/workflow/e-commerce/`
 4. **Add Gemini tools** - Integrate into `gemini-connection.ts` and handlers
 5. **Update WS handlers** - Add tool call handlers in `website-handler.ts` and `exotel-handler.ts`
-6. **Intent messaging** - Add `intent-messages.ts`; send `display-url` intents from website-handler and voice-proxy when e-commerce tools return URLs
+6. **Intent messaging** - Add `intent-messages.ts`; send `display-url` intents from website-handler and voice-proxy when e-commerce tools return URLs; enforce strict intent allowlist; validate intent URLs against agent allowlist (e.g. shopifyUrl / allowedDomains) before sending; log display-url sends (session, actionLabel, domain or safe fingerprint, not full URLs with tokens)
 7. **Widget URL display** - Handle `intent` messages in askable-ws widget; show liquid glass URL bar and action button
 8. **Documentation** - Update `askable-ws-server.md` with implementation details
 

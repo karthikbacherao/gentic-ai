@@ -3,7 +3,13 @@
  *
  * Only these intents are sent by the server. The widget must only act on
  * known intent types and payloads (allowlist). Payloads are typed and validated.
+ * URLs in display-url intents must be validated against an allowlist before sending.
  */
+
+const isDev =
+  typeof process !== 'undefined' &&
+  typeof process.env !== 'undefined' &&
+  process.env.NODE_ENV === 'development';
 
 /** Allowed action labels for display-url (user-facing button text). */
 export const DISPLAY_URL_ACTION_LABELS = {
@@ -40,38 +46,82 @@ export function buildDisplayUrlIntent(url: string, actionLabel: string): Display
 }
 
 /**
+ * Validate that a URL is allowed for display-url intent.
+ * - Scheme must be https (or http only in development).
+ * - Origin must be in allowedOrigins (e.g. agent's shopifyUrl origin).
+ */
+export function isUrlAllowedForIntent(url: string, allowedOrigins: string[]): boolean {
+  if (!url || typeof url !== 'string' || allowedOrigins.length === 0) return false;
+  try {
+    const parsed = new URL(url.trim());
+    const scheme = parsed.protocol.replace(/:$/, '').toLowerCase();
+    if (scheme !== 'https' && !(isDev && scheme === 'http')) return false;
+    const origin = parsed.origin;
+    const normalized = allowedOrigins.map((o) => {
+      try {
+        return new URL(o).origin;
+      } catch {
+        return o;
+      }
+    });
+    return normalized.some((o) => origin === o);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Return a safe domain string for logging (no path, query, or tokens).
+ */
+export function getSafeUrlDomainForLog(url: string): string {
+  if (!url || typeof url !== 'string') return '(invalid)';
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.hostname || '(no-host)';
+  } catch {
+    return '(invalid)';
+  }
+}
+
+export interface GetDisplayUrlIntentOptions {
+  /** If provided, intent is returned only when payload URL is in this allowlist (origins). */
+  allowedOrigins?: string[];
+}
+
+/**
  * From e-commerce tool response, derive zero or one display-url intent.
- * Returns null if no URL should be shown.
+ * Returns null if no URL should be shown or if URL fails allowlist validation.
  */
 export function getDisplayUrlIntentFromToolResponse(
   toolName: string,
-  response: { success?: boolean; [key: string]: unknown }
+  response: { success?: boolean; [key: string]: unknown },
+  options?: GetDisplayUrlIntentOptions
 ): DisplayUrlIntentMessage | null {
   if (!response || response.success !== true) return null;
+
+  let candidate: DisplayUrlIntentMessage | null = null;
 
   if (toolName === 'add_to_cart') {
     const formUrl = response.formUrl as string | undefined;
     const cartUrl = response.cartUrl as string | undefined;
     const checkoutUrl = response.checkoutUrl as string | undefined;
     if (formUrl) {
-      return buildDisplayUrlIntent(formUrl, DISPLAY_URL_ACTION_LABELS.add_to_cart);
+      candidate = buildDisplayUrlIntent(formUrl, DISPLAY_URL_ACTION_LABELS.add_to_cart);
+    } else if (cartUrl) {
+      candidate = buildDisplayUrlIntent(cartUrl, DISPLAY_URL_ACTION_LABELS.view_cart);
+    } else if (checkoutUrl) {
+      candidate = buildDisplayUrlIntent(checkoutUrl, DISPLAY_URL_ACTION_LABELS.begin_checkout);
     }
-    if (cartUrl) {
-      return buildDisplayUrlIntent(cartUrl, DISPLAY_URL_ACTION_LABELS.view_cart);
-    }
-    if (checkoutUrl) {
-      return buildDisplayUrlIntent(checkoutUrl, DISPLAY_URL_ACTION_LABELS.begin_checkout);
-    }
-    return null;
-  }
-
-  if (toolName === 'begin_checkout') {
+  } else if (toolName === 'begin_checkout') {
     const checkoutUrl = response.checkoutUrl as string | undefined;
     if (checkoutUrl) {
-      return buildDisplayUrlIntent(checkoutUrl, DISPLAY_URL_ACTION_LABELS.begin_checkout);
+      candidate = buildDisplayUrlIntent(checkoutUrl, DISPLAY_URL_ACTION_LABELS.begin_checkout);
     }
-    return null;
   }
 
-  return null;
+  if (!candidate) return null;
+  if (options?.allowedOrigins?.length) {
+    if (!isUrlAllowedForIntent(candidate.payload.url, options.allowedOrigins)) return null;
+  }
+  return candidate;
 }
