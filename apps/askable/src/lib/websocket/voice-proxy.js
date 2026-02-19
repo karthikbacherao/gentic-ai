@@ -321,7 +321,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     : `visitor_${sessionId}`;
 
   // --- Website (askable-ws) session timers ---
-  // Use more relaxed timeouts in development to account for higher latency / slower Gemini responses.
+  // Use more relaxed timeouts (both locally and in prod) to account for
+  // higher latency / slower Gemini responses and long introductions.
   const IS_DEV_ENV =
     (typeof process !== 'undefined' &&
       typeof process.env !== 'undefined' &&
@@ -333,8 +334,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   const SILENCE_TIMEOUT_MS = IS_DEV_ENV ? 1500 : 750;
 
   // No-response: how long we wait before treating the session as idle / timed out.
-  // Prod: 30s. Dev: allow up to 120s to tolerate slow Gemini responses.
-  const NO_RESPONSE_TIMEOUT_MS = IS_DEV_ENV ? 120000 : 30000;
+  // Historically this was 30s, which is too aggressive for long intros / slow models.
+  // Now we always allow up to 120s, regardless of env, to avoid spurious disconnects.
+  const NO_RESPONSE_TIMEOUT_MS = 120000; // 2 minutes for both dev and prod
+
+  logger.debug('⏱️ [VoiceProxy] Configured no-response timeout', {
+    sessionId,
+    isDevEnv: IS_DEV_ENV,
+    silenceTimeoutMs: SILENCE_TIMEOUT_MS,
+    noResponseTimeoutMs: NO_RESPONSE_TIMEOUT_MS,
+  });
 
   const MAX_SESSION_DURATION_MS = 5 * 60 * 1000; // 5 minutes max per session
 
@@ -1297,6 +1306,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         const inputTranscription = serverContent?.inputTranscription || serverContent?.input_transcription;
         if (inputTranscription?.text) {
           const userText = inputTranscription.text;
+          logger.debug('🎤 [VoiceProxy] Received user input transcription from Gemini', {
+            sessionId,
+            transcription: userText.trim(),
+            transcriptionLength: userText.length,
+          });
           // Buffer user input chunks - accumulate until turnComplete
           if (userText && userText.trim()) {
             userInputBuffer += userText;
@@ -1305,6 +1319,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             logger.debug('🔄 [VoiceProxy] No-response timeout reset - user speech transcription received', {
               sessionId,
               transcription: userText.trim(),
+            });
+          }
+        } else {
+          // Log when we receive server content but no transcription (helps debug why audio isn't being recognized)
+          if (serverContent && Object.keys(serverContent).length > 0) {
+            logger.debug('🔍 [VoiceProxy] Received server content but no input transcription', {
+              sessionId,
+              hasOutputTranscription: !!(serverContent?.outputTranscription || serverContent?.output_transcription),
+              hasAudio: !!(serverContent?.inlineData?.data),
+              contentType: Object.keys(serverContent),
             });
           }
         }
@@ -1537,18 +1561,23 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         // });
         
         const message = JSON.parse(rawData);
-        // Disabled verbose logging - uncomment for debugging
-        // logger.debug('Parsed client message', {
-        //   type: message.type,
-        //   hasAudio: !!message.audio,
-        //   audioLength: message.audio?.length || 0,
-        // });
+        // Lightweight debug log for incoming client messages (dev-focused)
+        logger.debug('📥 [VoiceProxy] Received client message', {
+            sessionId,
+            type: message.type,
+            hasAudio: !!message.audio,
+            audioLength: message.audio?.length || 0,
+        });
         
         // Prepare message to send to Gemini
         let messageToSend = null;
         
         // Handle audio chunks from client
         if (message.type === 'audio' && message.audio) {
+          logger.debug('🎙️ [VoiceProxy] Received audio chunk from client', {
+            sessionId,
+            audioLength: message.audio.length,
+          });
           hasReceivedAnyAudioFromClient = true;
           if (noResponseFromUserTimer) {
             clearTimeout(noResponseFromUserTimer);
@@ -1575,12 +1604,14 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           };
           
           messageToSend = JSON.stringify(realtimeInput);
-          // Disabled verbose logging - uncomment for debugging
-          // logger.debug('Prepared audio message for Gemini', {
-          //   messageLength: messageToSend.length,
-          //   audioDataLength: message.audio.length,
-          //   mimeType: 'audio/pcm;rate=16000',
-          // });
+          logger.debug('📦 [VoiceProxy] Prepared audio message for Gemini', {
+            sessionId,
+            messageLength: messageToSend.length,
+            audioDataLength: message.audio.length,
+            mimeType: 'audio/pcm;rate=16000',
+            geminiReady: geminiWs?.readyState === WebSocket.OPEN,
+            setupSent,
+          });
         }
 
         // Handle audio stream end (client explicitly ended; clear server-side silence timer)
@@ -1601,15 +1632,18 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
             // Gemini is ready and setup is sent - send immediately
             const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
+            logger.debug('📤 [VoiceProxy] Sending message to Gemini', {
+              sessionId,
+              messageType,
+              audioLength: message.audio?.length || 0,
+              messageLength: messageToSend.length,
+              queueSize: messageQueue.length,
+            });
             geminiWs.send(messageToSend);
-            // Log audio sends in dev mode to debug delays
-            if (process.env.NODE_ENV === 'development' && message.type === 'audio') {
-              logger.debug('📤 [VoiceProxy] Audio chunk sent to Gemini immediately', {
-                sessionId,
-                audioLength: message.audio?.length || 0,
-                queueSize: messageQueue.length,
-              });
-            }
+            logger.debug('✅ [VoiceProxy] Message sent to Gemini successfully', {
+              sessionId,
+              messageType,
+            });
           } else {
             // Queue message for later
             messageQueue.push(messageToSend);

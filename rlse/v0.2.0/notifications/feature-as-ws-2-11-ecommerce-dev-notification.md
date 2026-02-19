@@ -103,7 +103,7 @@ curl -X POST "https://localhost:3000/api/release-notification/feature" \
     "featureIdOrName": "AS-WS-2-11 Basic E-commerce Integration",
     "version": "v0.2.0",
     "featureSummary": "Basic e-commerce integration for Askable agents: product search, add to cart, begin checkout, secure display-url intents with URL whitelisting and logging.",
-    "deliverables": ["Agent config and Shopify client", "Gemini e-commerce tools and handlers", "Intent layer with URL validation and safe logging", "Widget URL bar and action button", "E-commerce workflows (stubbed)", "Design doc and unit tests"],
+    "deliverables": ["Agent config and Shopify client", "E-Commerce tools and handlers", "Intent layer with URL validation and safe logging", "Widget URL bar and action button", "E-commerce workflows (stubbed)", "Design doc and unit tests"],
     "codePaths": ["apps/askable/src/lib/ecommerce", "apps/askable/src/lib/websocket/intent-messages.ts", "apps/askable/src/lib/workflow/e-commerce", "apps/askable/src/widget/askable-ws.tsx"],
     "followUps": ["Configure shopifyUrl and flags per agent", "Optional Storefront token for search", "Integrate notification and telephony for workflows"]
   }'
