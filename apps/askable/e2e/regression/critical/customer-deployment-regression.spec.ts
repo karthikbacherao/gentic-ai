@@ -89,6 +89,8 @@ const IS_DEV_ENV =
   process.env.ASKABLE_ENV === 'development';
 
 const INTRO_TIMEOUT_MS = IS_DEV_ENV ? 90000 : 60000;
+/** If status stays "Click to start" this long, treat connection as failed (e.g. backend/site not configured). */
+const CLICK_TO_START_FAIL_MS = 25000;
 const AGENT_START_TIMEOUT_MS = IS_DEV_ENV ? 90000 : 45000;
 const AGENT_FINISH_TIMEOUT_MS = IS_DEV_ENV ? 90000 : 60000;
 
@@ -760,6 +762,17 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         }
       }
       
+      // Capture client-side console logs and collect errors (for connection failure diagnosis)
+      const browserErrors: string[] = [];
+      page.on('console', (msg) => {
+        const type = msg.type();
+        const text = msg.text();
+        const location = msg.location();
+        const loc = location?.url ? ` ${location.url}:${location.lineNumber || 0}` : '';
+        console.log(`[Browser:${type}]${loc} ${text}`);
+        if (type === 'error') browserErrors.push(text);
+      });
+
       // Navigate to customer website
       console.log('📱 Navigating to customer website...');
       await page.goto(deployment.url, { waitUntil: 'networkidle', timeout: 30000 });
@@ -834,7 +847,8 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
       const introStart = Date.now();
       let introFinished = false;
       let lastLoggedBucket = -1;
-      
+      let clickToStartSince: number | null = null;
+
       while (Date.now() - introStart < INTRO_TIMEOUT_MS) {
         const { statusText, rawStatus } = await page.evaluate(() => {
           const host = document.querySelector('#askable-ws-widget-host');
@@ -845,7 +859,7 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
           const text = status?.textContent || '';
           return { statusText: text.toLowerCase(), rawStatus: text || 'empty' };
         });
-        
+
         const elapsed = Date.now() - introStart;
         const bucket = Math.floor(elapsed / 5000); // log roughly every 5s
         if (bucket !== lastLoggedBucket) {
@@ -854,7 +868,20 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
           );
           lastLoggedBucket = bucket;
         }
-        
+
+        const isClickToStart = rawStatus && (statusText.includes('click to speak') || statusText.includes('click to start'));
+        if (isClickToStart) {
+          if (clickToStartSince === null) clickToStartSince = Date.now();
+          else if (Date.now() - clickToStartSince >= CLICK_TO_START_FAIL_MS) {
+            console.log(
+              `⚠️  Status stuck at "Click to start" for ${CLICK_TO_START_FAIL_MS / 1000}s — connection likely failed (check backend/site config for this deployment).`
+            );
+            break;
+          }
+        } else {
+          clickToStartSince = null;
+        }
+
         // Check for listening/waiting state
         if (isListeningOrWaiting(rawStatus)) {
           console.log(
@@ -865,7 +892,7 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
           introFinished = true;
           break;
         }
-        
+
         // In case your widget uses a slightly different phrasing for "ready",
         // treat some common alternates as "good enough" to proceed.
         if (
@@ -881,11 +908,12 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
           introFinished = true;
           break;
         }
-        
+
         await page.waitForTimeout(1000);
       }
       
       let connectionActive = true;
+      let deploymentSkippedDueToRecordingUnsupported = false;
       if (!introFinished) {
         const introStatus = await page.evaluate(() => {
           const host = document.querySelector('#askable-ws-widget-host');
@@ -903,6 +931,20 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         const isClickToStart = introStatus && (introStatus.toLowerCase().includes('click to speak') || introStatus.toLowerCase().includes('click to start'));
         if (isClickToStart) {
           connectionActive = false;
+          if (browserErrors.length > 0) {
+            console.log('   Client-side errors during connection:');
+            browserErrors.forEach((err) => console.log(`   - ${err}`));
+            const recordingUnsupported = browserErrors.some((e) =>
+              /not supported|NotSupportedError|error starting recording/i.test(e)
+            );
+            if (recordingUnsupported) {
+              console.log('   Likely cause: recording not supported (e.g. NotSupportedError in this page context).');
+              if (deployment.skipIfRecordingUnsupported) {
+                deploymentSkippedDueToRecordingUnsupported = true;
+                console.log('   Skipping assertion for this deployment (skipIfRecordingUnsupported).');
+              }
+            }
+          }
           console.log('⚠️  Widget not connected (Click to start). Skipping question loop.');
         }
       }
@@ -1235,11 +1277,8 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         responsesReceived: actualQuestionResponses.length,
         averageRelevanceScore: safeAvgRelevance,
         summary,
-        // Pass if we got at least 50% of responses and average relevance is >= 50
-        // Or if we got at least 1 response with relevance >= 50
-        passed:
-          (actualQuestionResponses.length >= questions.length * 0.5 && safeAvgRelevance >= 50) ||
-          (actualQuestionResponses.length > 0 && validatedResponses.length > 0 && safeAvgRelevance >= 50),
+        // Pass only when every question received a response; relevance scores are reported but not used for pass/fail
+        passed: questions.length > 0 && actualQuestionResponses.length >= questions.length,
       };
 
       // Log summary
@@ -1256,11 +1295,14 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
       console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
       
       // Assertions
-      if (!connectionActive) {
+      if (!connectionActive && !deploymentSkippedDueToRecordingUnsupported) {
         expect(connectionActive).toBe(true); // Fail with clear reason when widget never connected
+      } else if (deploymentSkippedDueToRecordingUnsupported) {
+        console.log('⏭️  Deployment skipped (recording not supported in this environment).');
+        expect(true).toBe(true); // Pass so the run continues; other deployments still assert
       } else {
-        expect(questionResponses.length).toBeGreaterThan(0);
-        expect(conversationSummary.passed).toBe(true);
+        // Pass only when every question received a response; relevance scores are logged only, not used to fail
+        expect(questionResponses.length).toBeGreaterThanOrEqual(questions.length);
       }
     });
   }

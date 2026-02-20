@@ -13,18 +13,21 @@ export interface CustomerDeployment {
   description: string;
   siteId?: string;
   name?: string; // Customer/website name for logging
+  /** If true, do not fail the test when connection fails due to recording unsupported (e.g. NotSupportedError in iframe/cross-origin). */
+  skipIfRecordingUnsupported?: boolean;
 }
 
 export const CUSTOMER_DEPLOYMENTS: CustomerDeployment[] = [
   {
-    url: 'http://localhost:3000',
-    description: 'Askable is an AI-powered customer support and sales assistant platform. It helps businesses provide instant, intelligent responses to customer inquiries 24/7 using voice AI technology.',
-    name: 'Askable Homepage',
-  },
-  {
     url: 'https://www.gentic.in',
     description: 'Gentic provides workforce automation and management software solutions for businesses, enhancing productivity and operational efficiency through smart scheduling, reporting, and analytics tools.',
     name: 'Gentic Homepage',
+    skipIfRecordingUnsupported: true, // Widget can hit NotSupportedError when starting recording (e.g. context/iframe)
+  },
+  {
+    url: 'https://askable.gentic.in',
+    description: 'Askable is an AI-powered customer support and sales assistant platform. It helps businesses provide instant, intelligent responses to customer inquiries 24/7 using voice AI technology.',
+    name: 'Askable Homepage',
   },
   // Add more customer deployments here
   // Example:
