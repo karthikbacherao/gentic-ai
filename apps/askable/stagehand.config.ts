@@ -1,61 +1,46 @@
 /**
- * Stagehand Configuration
+ * Stagehand Configuration Reference
  * 
- * Configuration for Stagehand AI-powered browser automation tests
+ * NOTE: Stagehand V3 doesn't use a separate config file.
+ * Configuration is passed directly to the Stagehand constructor.
+ * 
+ * This file serves as documentation/reference for Stagehand V3 configuration options.
+ * 
+ * Example usage:
+ * ```typescript
+ * import { Stagehand } from '@browserbasehq/stagehand';
+ * 
+ * const stagehand = new Stagehand({
+ *   env: 'LOCAL', // or 'BROWSERBASE'
+ *   model: 'google/gemini-2.0-flash-exp', // or 'openai/gpt-4o', etc.
+ *   // API keys are auto-loaded from environment variables
+ * });
+ * 
+ * await stagehand.init();
+ * ```
  */
 
-import { defineConfig } from '@browserbasehq/stagehand';
+// Stagehand V3 Configuration Options Reference:
+// 
+// Required:
+// - env: 'LOCAL' | 'BROWSERBASE' - Environment to run in
+// 
+// Optional:
+// - model: string - LLM model in format 'provider/model-name'
+//   Examples: 'google/gemini-2.0-flash-exp', 'openai/gpt-4o', 'anthropic/claude-3-5-sonnet-20241022'
+// - apiKey: string - Browserbase API key (only if env is 'BROWSERBASE')
+// - projectId: string - Browserbase project ID (only if env is 'BROWSERBASE')
+// - verbose: 0 | 1 | 2 - Logging verbosity (0=errors, 1=info, 2=debug)
+// - domSettleTimeout: number - DOM settlement timeout in ms
+// 
+// API Keys (auto-loaded from environment):
+// - OPENAI_API_KEY - For OpenAI models
+// - ANTHROPIC_API_KEY - For Anthropic models
+// - GOOGLE_GENERATIVE_AI_API_KEY or GEMINI_API_KEY - For Google models
+// - And others based on provider
 
-export default defineConfig({
-  // Use local browser by default, set to 'BROWSERBASE' for cloud
-  env: process.env.STAGEHAND_ENV || 'LOCAL',
-  
-  // Browserbase credentials (only needed if env is 'BROWSERBASE')
-  apiKey: process.env.BROWSERBASE_API_KEY,
-  projectId: process.env.BROWSERBASE_PROJECT_ID,
-  
-  // LLM provider configuration
-  // Supported providers: 'openai', 'anthropic', 'google', 'azure', 'xai', 'deepseek', 
-  // 'perplexity', 'ollama', 'cerebras', 'groq', 'mistral'
-  // Defaults to OpenAI if OPENAI_API_KEY is set
-  // Stagehand also supports any LLM via Vercel AI SDK/Gateway
-  llm: {
-    provider: process.env.STAGEHAND_LLM_PROVIDER || 'openai',
-    // API key - set based on provider:
-    // OpenAI: OPENAI_API_KEY
-    // Anthropic: ANTHROPIC_API_KEY
-    // Google: GOOGLE_API_KEY or GEMINI_API_KEY
-    // Azure: AZURE_OPENAI_API_KEY
-    // xAI: XAI_API_KEY
-    // DeepSeek: DEEPSEEK_API_KEY
-    // Perplexity: PERPLEXITY_API_KEY
-    // Ollama: OLLAMA_API_KEY (or base URL)
-    // Cerebras: CEREBRAS_API_KEY
-    // Groq: GROQ_API_KEY
-    // Mistral: MISTRAL_API_KEY
-    apiKey: process.env.OPENAI_API_KEY || 
-            process.env.ANTHROPIC_API_KEY || 
-            process.env.GOOGLE_API_KEY ||
-            process.env.GEMINI_API_KEY,
-    // Model selection (optional - provider-specific defaults apply)
-    // Examples:
-    // OpenAI: 'gpt-4o', 'gpt-4-turbo', 'gpt-3.5-turbo'
-    // Anthropic: 'claude-3-5-sonnet-20241022', 'claude-3-haiku-20240307'
-    // Google: 'gemini-2.0-flash-exp', 'gemini-1.5-pro'
-    // model: process.env.STAGEHAND_LLM_MODEL,
-  },
-  
-  // Browser settings
-  browser: {
-    headless: process.env.CI === 'true',
-    viewport: {
-      width: 1280,
-      height: 720,
-    },
-  },
-  
-  // Test settings
-  test: {
-    timeout: 60000, // 60 seconds timeout for tests
-  },
-});
+export const stagehandConfigExample = {
+  env: (process.env.STAGEHAND_ENV as 'LOCAL' | 'BROWSERBASE') || 'LOCAL',
+  model: process.env.STAGEHAND_LLM_MODEL || 'openai/gpt-4o',
+  // API keys are loaded automatically from environment variables
+};

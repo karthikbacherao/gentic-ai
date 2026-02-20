@@ -1292,6 +1292,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             userInputBuffer = '';
           }
           
+          // Send one text message per turn to client (full buffered assistant response)
+          const fullTurnText = assistantOutputBuffer.trim();
+          if (fullTurnText && clientWs.readyState === WebSocket.OPEN) {
+            try {
+              clientWs.send(JSON.stringify({ type: 'text', text: fullTurnText }));
+            } catch (e) {
+              logger.debug('Could not send turn text to client (ignored):', e?.message);
+            }
+          }
+
           // Reset for next turn
           assistantOutputBuffer = '';
           turnStartTime = Date.now();
@@ -1343,7 +1353,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             noAgentResponseAfterSilenceTimer = null;
             logger.debug('🔊 [VoiceProxy] Agent responded with text, cancelled agent response timeout', { sessionId });
           }
-          // Track assistant responses for conversation summary
+          // Track assistant responses for conversation summary (buffer; send one per turn on turnComplete)
           if (assistantText && assistantText.trim()) {
             assistantOutputBuffer += assistantText.trim() + ' ';
             conversationTranscript.push({
@@ -1474,7 +1484,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
         }
 
-        // Handle text responses (optional)
+        // Handle text responses from model turn parts (e.g. intro); one full response per turn is sent on turnComplete
         if (parts && Array.isArray(parts)) {
           const textParts = parts
             .filter((p) => p.text)

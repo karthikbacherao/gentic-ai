@@ -46,8 +46,11 @@ describe('REG-CRIT-003-STAGEHAND: Widget Voice Interaction → Agent Response', 
       // For Browserbase cloud:
       // apiKey: process.env.BROWSERBASE_API_KEY,
       // projectId: process.env.BROWSERBASE_PROJECT_ID,
-      headless: process.env.CI === 'true', // Headless in CI
+      // Note: headless mode is controlled by the env setting, not a separate option
     });
+    
+    // Initialize Stagehand context (required in V3)
+    await stagehand.init();
   });
 
   afterAll(async () => {
@@ -70,8 +73,11 @@ describe('REG-CRIT-003-STAGEHAND: Widget Voice Interaction → Agent Response', 
 
     // Step 3: Wait for connection and verify widget state changes
     // Check that the widget status changes after clicking
-    // Stagehand provides access to the underlying Playwright page
-    const page = await stagehand.getPage();
+    // Stagehand V3 provides access to the underlying Playwright page via context
+    const page = stagehand.context.pages()[0] || stagehand.context.activePage();
+    if (!page) {
+      throw new Error('No page available in Stagehand context');
+    }
     const statusAfterClick = await page.evaluate(() => {
       const host = document.querySelector('#askable-ws-widget-host');
       if (!host) return null;

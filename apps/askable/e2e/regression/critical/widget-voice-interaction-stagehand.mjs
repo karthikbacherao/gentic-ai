@@ -40,10 +40,13 @@ async function runTest() {
       // For Browserbase cloud:
       // apiKey: process.env.BROWSERBASE_API_KEY,
       // projectId: process.env.BROWSERBASE_PROJECT_ID,
-      headless: process.env.CI === 'true', // Headless in CI
+      // Note: headless mode is controlled by the env setting, not a separate option
     });
 
     console.log('✅ Stagehand initialized');
+    
+    // Initialize Stagehand context (required in V3)
+    await stagehand.init();
 
     // Step 1: Navigate to homepage using Stagehand agent
     const agent = stagehand.agent({
@@ -62,8 +65,11 @@ async function runTest() {
 
     // Step 3: Wait for connection and verify widget state changes
     // Check that the widget status changes after clicking
-    // Get the underlying Playwright page for direct evaluation
-    const page = await stagehand.getPage();
+    // Get the underlying Playwright page for direct evaluation (V3 API)
+    const page = stagehand.context.pages()[0] || stagehand.context.activePage();
+    if (!page) {
+      throw new Error('No page available in Stagehand context');
+    }
     console.log('⏳ Waiting for widget to respond...');
     
     // Wait a bit for the widget to initialize
