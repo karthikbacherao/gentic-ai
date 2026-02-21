@@ -303,7 +303,8 @@ export async function generateAndStoreConversationSummary(
       location?: string;
     };
     sendEmail?: boolean; // Whether to automatically send email notification
-    emailRecipient?: string; // Email address to send summary to
+    emailRecipient?: string; // Email address(es) to send summary to (comma-separated)
+    emailBcc?: string; // Optional BCC (e.g. Askable admins for debugging when using agent-level to)
     collectedData?: Record<string, unknown>; // Lead/customer data from send_collected_data tool
   } = {}
 ): Promise<ConversationSummary | null> {
@@ -319,6 +320,7 @@ export async function generateAndStoreConversationSummary(
       visitorInfo,
       sendEmail = false,
       emailRecipient,
+      emailBcc,
       collectedData,
     } = options;
 
@@ -391,7 +393,8 @@ export async function generateAndStoreConversationSummary(
           emailRecipient,
           normalizedPhone || phoneNumber,
           normalizedToPhone,
-          collectedData
+          collectedData,
+          emailBcc
         ).catch((emailError) => {
           logger.warn('Failed to send conversation summary email', {
             error: emailError instanceof Error ? emailError.message : String(emailError),
@@ -597,6 +600,7 @@ Generated at ${new Date().toISOString()}
         
         sendEmail({
           to: emailRecipient,
+          bcc: emailBcc ? (emailBcc.includes(',') ? emailBcc.split(',').map((e) => e.trim()).filter(Boolean) : [emailBcc.trim()]) : undefined,
           subject,
           html: htmlContent,
           text: textContent,

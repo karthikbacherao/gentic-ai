@@ -17,6 +17,7 @@ import {
   ConversationSummary,
 } from '@/lib/conversation-summary';
 import { sendCallSummaryEmail } from '@/lib/email';
+import { getSummaryEmailOptions } from '@/lib/summary-email-options';
 
 const logger = createLogger('call-summary');
 
@@ -125,34 +126,34 @@ export async function generateAndStoreCallSummary(
       agentId,
     });
 
-    // Automatically send email if recipient email is configured (backward compatibility)
-    const recipientEmail = process.env.ADMIN_EMAILS || process.env.CALL_SUMMARY_EMAIL;
-    if (recipientEmail) {
-      // Send email asynchronously (don't block or fail if email fails)
+    // AS-WS-2-12: resolve to/BCC from agent config or env
+    const emailOptions = await getSummaryEmailOptions(agentId);
+    if (emailOptions?.to) {
       sendCallSummaryEmail(
         callSummary,
-        recipientEmail,
+        emailOptions.to,
         normalizedPhoneNumber,
         normalizedToPhoneNumber,
-        collectedData
+        collectedData,
+        emailOptions.bcc
       ).catch((emailError) => {
         logger.warn('Failed to send call summary email automatically', {
           error: emailError instanceof Error ? emailError.message : String(emailError),
           sessionId,
-          recipientEmail,
+          to: emailOptions.to,
           note: 'Call summary was still stored successfully',
         });
       });
-      
       logger.info('Call summary email sending initiated', {
         sessionId,
-        recipientEmail,
+        to: emailOptions.to,
+        hasBcc: !!emailOptions.bcc,
         phoneNumber: normalizedPhoneNumber,
       });
     } else {
       logger.debug('Call summary email not sent - no recipient email configured', {
         sessionId,
-        note: 'Set EXOTEL_CALL_SUMMARY_EMAIL or CALL_SUMMARY_EMAIL environment variable to enable automatic emails',
+        note: 'Set ADMIN_EMAILS, CALL_SUMMARY_EMAIL or agent summaryEmailRecipients to enable automatic emails',
       });
     }
 

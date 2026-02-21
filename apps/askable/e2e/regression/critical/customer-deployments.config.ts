@@ -29,6 +29,16 @@ export const CUSTOMER_DEPLOYMENTS: CustomerDeployment[] = [
     description: 'Askable is an AI-powered customer support and sales assistant platform. It helps businesses provide instant, intelligent responses to customer inquiries 24/7 using voice AI technology.',
     name: 'Askable Homepage',
   },
+  {
+    url: 'https://thementorsweb.com',
+    description: `Discover the World Through Language. Join over 40,000 students who have transformed their lives by learning new languages with India's premier language education platform.`,
+    name: 'The Mentors Web',
+  },
+  {
+    url: 'https://vvgc.org',
+    description: 'vvgc.org serves as the digital home for the Vaidica Vidhya Ganapathi Center, a spiritual hub with locations in San Martin and San Jose, California, dedicated to preserving Vedic traditions and Sanatana Dharma. The site provides devotees with essential information regarding daily temple timings, pooja services, and community initiatives like their Goshala and the Maha Prasadam (Anna Dhanam) program.',
+    name: 'Vaidica Vidhya Ganapathi Center',
+  },
   // Add more customer deployments here
   // Example:
   // {

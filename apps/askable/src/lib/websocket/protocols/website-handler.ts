@@ -19,6 +19,7 @@ import {
 } from './gemini-connection';
 import { WebsiteIncomingMessage } from './types';
 import { generateAndStoreConversationSummary } from '@/lib/conversation-summary';
+import { getSummaryEmailOptions } from '@/lib/summary-email-options';
 import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
 import {
   getDisplayUrlIntentFromToolResponse,
@@ -61,65 +62,65 @@ export async function handleWebsiteConnection(
     ? `visitor_${visitorInfo.ipAddress.replace(/:/g, '_')}_${Date.now()}`
     : `visitor_${session.sessionId}`;
 
-  // Helper function to trigger summary generation
-  const triggerSummaryGeneration = () => {
+  // Helper to run summary generation (async; use void when not awaiting)
+  const triggerSummaryGeneration = async () => {
     if (summaryGenerated) {
-      return; // Already generated
+      return;
     }
-    
     summaryGenerated = true;
     const duration = Date.now() - startTimestamp;
-    
-    // Check if email should be sent (similar to Exotel - use env vars)
+
     const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
-    const emailRecipient = process.env.ADMIN_EMAILS || process.env.WEBSITE_CONVERSATION_EMAIL || process.env.CALL_SUMMARY_EMAIL;
-    
+    const emailOptions = await getSummaryEmailOptions(session.siteId);
+    const emailRecipient = emailOptions?.to;
+    const emailBcc = emailOptions?.bcc;
+
     logger.info('📝 [Website] Starting conversation summary generation', {
       sessionId: session.sessionId,
       transcriptLength: conversationTranscript.length,
       duration,
       agentId: session.siteId,
       willSendEmail: shouldSendEmail && !!emailRecipient,
+      hasEmailBcc: !!emailBcc,
       transcriptPreview: conversationTranscript.slice(0, 2).map(m => ({ role: m.role, contentLength: m.content.length })),
     });
-    
-    // Generate summary asynchronously (don't block)
-    generateAndStoreConversationSummary(
-      session.sessionId,
-      conversationTranscript,
-      session.apiKey,
-      {
-        agentId: session.siteId,
-        duration,
-        conversationType: 'website',
-        visitorId,
-        visitorInfo,
-        sendEmail: shouldSendEmail && !!emailRecipient,
-        emailRecipient: emailRecipient || undefined,
-        collectedData: collectedData ?? undefined,
-      }
-    )
-      .then((summary) => {
-        if (summary) {
-          logger.info('✅ [Website] Conversation summary generated and stored successfully', {
-            sessionId: session.sessionId,
-            summaryLength: summary.summary.length,
-            duration: summary.duration,
-            messageCount: summary.messageCount,
-          });
-        } else {
-          logger.warn('⚠️ [Website] Conversation summary generation returned null', {
-            sessionId: session.sessionId,
-          });
+
+    try {
+      const summary = await generateAndStoreConversationSummary(
+        session.sessionId,
+        conversationTranscript,
+        session.apiKey,
+        {
+          agentId: session.siteId,
+          duration,
+          conversationType: 'website',
+          visitorId,
+          visitorInfo,
+          sendEmail: shouldSendEmail && !!emailRecipient,
+          emailRecipient: emailRecipient ?? undefined,
+          emailBcc: emailBcc ?? undefined,
+          collectedData: collectedData ?? undefined,
         }
-      })
-      .catch((error) => {
-        logger.error('❌ [Website] Failed to generate conversation summary', {
-          error: error instanceof Error ? error.message : String(error),
-          stack: error instanceof Error ? error.stack : undefined,
+      );
+      if (summary) {
+        logger.info('✅ [Website] Conversation summary generated and stored successfully', {
+          sessionId: session.sessionId,
+          summaryLength: summary.summary.length,
+          duration: summary.duration,
+          messageCount: summary.messageCount,
+        });
+      } else {
+        logger.warn('⚠️ [Website] Conversation summary generation returned null', {
           sessionId: session.sessionId,
         });
+      }
+    } catch (error) {
+      logger.error('❌ [Website] Failed to generate conversation summary', {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        sessionId: session.sessionId,
       });
+    }
   };
 
   // Create Gemini connection
@@ -321,12 +322,11 @@ export async function handleWebsiteConnection(
     },
     onClose: () => {
       logger.debug('Gemini connection closed');
-      
-      // Generate conversation summary when connection closes (if not already generated)
+
       if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
-        triggerSummaryGeneration();
+        void triggerSummaryGeneration();
       }
-      
+
       if (clientWs.readyState === WebSocket.OPEN) {
         clientWs.close();
       }
@@ -365,61 +365,8 @@ export async function handleWebsiteConnection(
       hasApiKey: !!session.apiKey,
     });
     
-    // Generate conversation summary when client disconnects (if not already generated)
     if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
-      summaryGenerated = true;
-      const duration = Date.now() - startTimestamp;
-      
-      // Check if email should be sent (similar to Exotel - use env vars)
-      const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
-      const emailRecipient = process.env.ADMIN_EMAILS || process.env.WEBSITE_CONVERSATION_EMAIL || process.env.CALL_SUMMARY_EMAIL;
-      
-      logger.info('📝 [Website] Starting conversation summary generation', {
-        sessionId: session.sessionId,
-        transcriptLength: conversationTranscript.length,
-        duration,
-        agentId: session.siteId,
-        willSendEmail: shouldSendEmail && !!emailRecipient,
-        transcriptPreview: conversationTranscript.slice(0, 2).map(m => ({ role: m.role, contentLength: m.content.length })),
-      });
-      
-      // Generate summary asynchronously (don't block connection close)
-      generateAndStoreConversationSummary(
-        session.sessionId,
-        conversationTranscript,
-        session.apiKey,
-        {
-          agentId: session.siteId,
-          duration,
-          conversationType: 'website',
-          visitorId,
-          visitorInfo,
-          sendEmail: shouldSendEmail && !!emailRecipient,
-          emailRecipient: emailRecipient || undefined,
-          collectedData: collectedData ?? undefined,
-        }
-      )
-        .then((summary) => {
-          if (summary) {
-            logger.info('✅ [Website] Conversation summary generated and stored successfully', {
-              sessionId: session.sessionId,
-              summaryLength: summary.summary.length,
-              duration: summary.duration,
-              messageCount: summary.messageCount,
-            });
-          } else {
-            logger.warn('⚠️ [Website] Conversation summary generation returned null', {
-              sessionId: session.sessionId,
-            });
-          }
-        })
-        .catch((error) => {
-          logger.error('❌ [Website] Failed to generate conversation summary on close', {
-            error: error instanceof Error ? error.message : String(error),
-            stack: error instanceof Error ? error.stack : undefined,
-            sessionId: session.sessionId,
-          });
-        });
+      void triggerSummaryGeneration();
     } else {
       // Log why summary wasn't generated
       logger.debug('⚠️ [Website] Conversation summary not generated', {
@@ -437,42 +384,8 @@ export async function handleWebsiteConnection(
   clientWs.on('error', (error) => {
     logger.error('Website client WebSocket error:', error);
     
-    // Generate conversation summary on error if we have conversation data
     if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
-      summaryGenerated = true;
-      const duration = Date.now() - startTimestamp;
-      
-      // Check if email should be sent (similar to Exotel - use env vars)
-      const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
-      const emailRecipient = process.env.ADMIN_EMAILS || process.env.WEBSITE_CONVERSATION_EMAIL || process.env.CALL_SUMMARY_EMAIL;
-      
-      generateAndStoreConversationSummary(
-        session.sessionId,
-        conversationTranscript,
-        session.apiKey,
-        {
-          agentId: session.siteId,
-          duration,
-          conversationType: 'website',
-          visitorId,
-          visitorInfo,
-          sendEmail: shouldSendEmail && !!emailRecipient,
-          emailRecipient: emailRecipient || undefined,
-          collectedData: collectedData ?? undefined,
-        }
-      ).catch((error) => {
-        logger.error('Failed to generate conversation summary on error', {
-          error: error instanceof Error ? error.message : String(error),
-          sessionId: session.sessionId,
-        });
-      });
-      
-      logger.info('📝 [Website] Conversation summary generation initiated on error', {
-        sessionId: session.sessionId,
-        transcriptLength: conversationTranscript.length,
-        duration,
-        willSendEmail: shouldSendEmail && !!emailRecipient,
-      });
+      void triggerSummaryGeneration();
     }
     
     geminiConnection?.close();

@@ -19,8 +19,11 @@ export default defineConfig({
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
   
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
+  /* Reporter: HTML report written outside test-results to avoid clash; teardown moves to test-results/playwright (last 10 kept) */
+  reporter: [['html', { outputFolder: 'playwright-report-current' }]],
+
+  /* Archive current report and keep only last 10 in test-results/playwright */
+  globalTeardown: './e2e/playwright-teardown.ts',
   
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {

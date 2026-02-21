@@ -40,6 +40,8 @@ export interface AgentConfig {
   enableEcommerce?: boolean;
   /** E-commerce platform configuration (Shopify, etc.) */
   eCommerce?: ECommerceConfig;
+  /** Comma-separated admin emails to receive conversation summary emails for this agent (AS-WS-2-12). When set, summaries are sent to these addresses and BCC to Askable admins from env. */
+  summaryEmailRecipients?: string;
 }
 
 /**
@@ -137,6 +139,12 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         }
       : undefined;
 
+    // AS-WS-2-12: agent-level conversation summary email recipients
+    const summaryEmailRecipients =
+      typeof config?.summaryEmailRecipients === 'string' && config.summaryEmailRecipients.trim()
+        ? config.summaryEmailRecipients.trim()
+        : undefined;
+
     return {
       systemPrompt,
       languageCode,
@@ -147,6 +155,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       collectDataEnabled: !!collectDataEnabled,
       enableEcommerce: !!enableEcommerce,
       eCommerce,
+      summaryEmailRecipients,
     };
   } catch (error) {
     console.error('[getAgentConfigBySiteId] Error fetching agent config:', error);

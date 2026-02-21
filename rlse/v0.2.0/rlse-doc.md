@@ -2,7 +2,7 @@
 
 **Release version:** v0.2.0  
 **Rlse mgmt owner:** Karthik Bacherao  
-**Last updated:** 2026-02-18
+**Last updated:** 2026-02-21
 
 ---
 
@@ -27,7 +27,7 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 
 **Scope:**
 
-- **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), **website agents non-responsive fix** (voice-proxy timers; see **Release-level fixes**), **CSP evaluation & hardening for askable-widget audio processing** (see `apps/askable/src/widget/CSP-OPTIONS.md`), test coverage 60% (combined integration + regression), security/dependency follow-up, **basic e-commerce integration for product discovery and cart functionality** (FEAT-0.2-EXT-001, external request), and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
+- **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), **website agents non-responsive fix** (voice-proxy timers; see **Release-level fixes**), **CSP evaluation & hardening for askable-widget audio processing** (see `apps/askable/src/widget/CSP-OPTIONS.md`), test coverage 60% (combined integration + regression), security/dependency follow-up, **basic e-commerce integration for product discovery and cart functionality** (FEAT-0.2-EXT-001, external request), **conversation summary emails only to configured admins (agent-level config)** (FEAT-0.2-RLSE-001), and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
 - **Out of scope / deferred for v0.2.0 unless explicitly added:** Full dashboard UI completion, encryption at rest, comprehensive audit logging, horizontal scaling, full E2E automation. Items explicitly marked for v0.3.0 in the askable docs (e.g. load balancing, recommended product URLs, intent-based auto-open) remain out of scope for v0.2.0.
 
 **Project / apps:** Askable (apps/askable), Knowledge Service (apps/knowledge-service), Dashboard (apps/dashboard); shared packages (packages/ui, packages/lib, packages/database).
@@ -49,6 +49,7 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 | **AS-WS-2-9** | PreSales Agent Flows | High | Pre-sales agents that guide users through discovery/objections and then hand off warm leads to sales. |
 | **AS-WS-2-10** | Customer Service Agents with Data Collection & Knowledgeable Answering | High | Customer service agents that collect case data and answer questions via Knowledge Service before optionally escalating. |
 | **AS-WS-2-11** | Basic E-commerce Integration | Medium | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations. **Source: External request (FEAT-0.2-EXT-001).** |
+| **AS-WS-2-12** | Conversation Summary Emails to Configured Admins | Medium | Send conversation summary emails only to configured admins; agent-level config for recipient list (fallback to env vars). See FEAT-0.2-RLSE-001 and [askable-ws-server.md](../../apps/askable/askable-ws-server.md). |
 
 ### Askable Widget — [askable-widget.md](../../apps/askable/askable-widget.md)
 
@@ -100,6 +101,12 @@ No features planned for v0.2.0; storage and scalability enhancements are deferre
 | **AS-TEST-2-2** | Integration Testing (Framework + Test Cases) | High | Integration testing framework and core API/service test cases with defined coverage requirements. |
 | **AS-TEST-2-3** | E2E Testing Framework & Common Scenarios | High | E2E framework (Playwright/Cypress) and test cases for common user scenarios (widget, WS, key flows). |
 | **AS-TEST-2-4** | Test Coverage Requirements & Reporting (60% v0.2.0)** | High | Coverage requirements and reporting targeting **60% combined** for v0.2.0, wired into CI and go/no-go criteria. |
+
+### Release-level features (added via rlse docs)
+
+| Feature ID | Feature | Priority | Description |
+|------------|---------|----------|-------------|
+| **FEAT-0.2-RLSE-001** | Conversation summary emails only to configured admins | Medium | ✅ **Completed.** Send conversation summary emails only to **configured admins**; **agent-level** config (`summaryEmailRecipients`). When set: to = agent list, BCC = Askable admins (env) for debugging/quality; otherwise to = env only. **AS-WS-2-12** in [askable-ws-server.md](../../apps/askable/askable-ws-server.md). Design: [as-ws-2-12-summary-email-admins-design.md](./design-docs/as-ws-2-12-summary-email-admins-design.md). |
 
 ### Release-level fixes (from v0.1.0 and v0.2.0)
 

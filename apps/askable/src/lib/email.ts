@@ -93,7 +93,8 @@ export async function sendCallSummaryEmail(
   toEmail: string,
   fromPhoneNumber: string,
   toPhoneNumber?: string,
-  collectedData?: Record<string, unknown>
+  collectedData?: Record<string, unknown>,
+  bcc?: string
 ): Promise<void> {
   try {
     if (!toEmail || !toEmail.trim()) {
@@ -298,6 +299,7 @@ Generated at ${new Date().toISOString()}
       subject,
       text: textContent,
       html: htmlContent,
+      ...(bcc && bcc.trim() ? { bcc: bcc.trim() } : {}),
     });
 
     const failed = result.rejected.concat(result.pending).filter(Boolean);

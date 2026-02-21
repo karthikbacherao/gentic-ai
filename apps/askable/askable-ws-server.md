@@ -47,6 +47,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 | **AS-WS-2-9** | **PreSales Agent Flows** | High | ❌ Not Started | Pre-sales conversation flows that combine product discovery, objection handling, and warm handoff to sales. | Agent configuration templates, scripted pre-sales flows, tight integration with lead data and CRM updates. |
 | **AS-WS-2-10** | **Customer Service Agents with Data Collection** | High | ❌ Not Started | Customer service–oriented agents that collect case details and perform knowledgeable answering using the Knowledge Service. | Standardized ticket/case data capture, linkage to knowledge search results, and optional escalation via dynamic handoff. |
 | **AS-WS-2-11** | **Basic E-commerce Integration** | Medium | ✅ **Completed** | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations. | Product discovery via voice/text, Shopify AJAX/Storefront, cart (add/view) and checkout, per-tool flags (enableSearchProducts, enableAddToCart, enableBeginCheckout), secure display-url intents with URL whitelisting and safe logging, widget URL bar and action button, e-commerce workflows (recommendation/call stubbed). **Source: External request (FEAT-0.2-EXT-001).** Design: `rlse/v0.2.0/design-docs/as-ws-2-11-ecommerce-design.md`. Notification: `rlse/v0.2.0/notifications/feature-as-ws-2-11-ecommerce-dev-notification.md`.
+| **AS-WS-2-12** | **Conversation Summary Emails to Configured Admins** | Medium | ✅ **Completed** | Send conversation summary emails (website and phone/call) only to configured admins. Configuration is **agent-level**: each agent can specify which admin email address(es) receive summaries for that agent. | Agent config field(s) for summary email recipients; when set, use agent-level list for that agent’s summaries; otherwise to = env only. When agent recipients are set, BCC to Askable admins (env) for debugging/quality. Design: `rlse/v0.2.0/design-docs/as-ws-2-12-summary-email-admins-design.md`. **Source: FEAT-0.2-RLSE-001 (rlse/v0.2.0/rlse-doc.md).** |
 
 ### Version 0.3.0 (Future Release)
 
@@ -481,6 +482,64 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 - May use AS-WS-2-6 (Dynamic Handoff) for complex purchase assistance
 
 **Source**: External request (FEAT-0.2-EXT-001)
+
+---
+
+#### AS-WS-2-12: Conversation Summary Emails to Configured Admins
+
+**Objective**: Send conversation summary emails (website and phone/call) only to **configured admins**, with **agent-level** configuration. Each agent can specify which admin email address(es) receive conversation summaries for that agent.
+
+**Current State**:
+- Summary emails use global env vars only: `ADMIN_EMAILS`, `CALL_SUMMARY_EMAIL`, `WEBSITE_CONVERSATION_EMAIL`.
+- All agents share the same recipient list; no per-agent override.
+- Summaries are sent when env is set; no agent-level enable/disable or recipient list.
+
+**Implementation Requirements**:
+- **Agent-level configuration**:
+  - Add optional field(s) to agent config for conversation summary email recipients (e.g. `summaryEmailRecipients` or `adminEmails` as comma-separated list).
+  - Optional: agent-level flag to enable/disable summary emails for that agent (e.g. `sendSummaryEmails`).
+  - Config must be read where summary generation is triggered (website handler, voice-proxy, summarize API, call-summary flow) and passed into summary/email logic.
+
+- **Recipient resolution**:
+  - When agent config has summary recipient(s) defined, use that list for that agent’s conversation summary emails.
+  - When agent config has no summary recipients (or feature not set), fall back to existing env: `ADMIN_EMAILS` then `CALL_SUMMARY_EMAIL` then `WEBSITE_CONVERSATION_EMAIL` for backward compatibility.
+  - Support comma-separated lists for multiple recipients per agent.
+
+- **Integration points**:
+  - Website: `website-handler.ts` and `POST /api/conversations/summarize` — resolve recipient from agent/site config when generating summary and sending email.
+  - Phone/Exotel: call summary flow and `generateAndStoreConversationSummary` / `sendCallSummaryEmail` — resolve recipient from agent config for the active agent.
+  - Voice-proxy (if it triggers summarize API): pass agent id/context so API can resolve agent-level recipients.
+
+- **Storage**:
+  - Agent config may live in existing agent config store (e.g. DB or CMS). Add schema or config shape for `summaryEmailRecipients` (and optional `sendSummaryEmails`) per agent; no new table required if agent config is JSON/key-value.
+
+**Success Criteria**:
+- When an agent has summary email recipients configured, conversation summary emails for that agent are sent only to those addresses.
+- When an agent has no summary recipients configured, behavior is unchanged: fall back to env vars.
+- Existing deployments without agent-level config continue to work (env-only).
+- Applies to both website conversation summaries and phone/call summary emails.
+
+**Files to Create/Modify**:
+- Agent config schema / types — add `summaryEmailRecipients?: string` (comma-separated) and optionally `sendSummaryEmails?: boolean`.
+- `apps/askable/src/lib/conversation-summary.ts` — accept optional `emailRecipient` from caller; callers resolve from agent config or env.
+- `apps/askable/src/app/api/conversations/summarize/route.ts` — resolve agent, load agent config, pass agent-level recipients (or env fallback) into summary generation.
+- `apps/askable/src/lib/websocket/protocols/website-handler.ts` — resolve agent config and pass agent-level summary recipients when triggering summary.
+- `apps/askable/src/lib/call-summary.ts` and Exotel/call summary flow — resolve agent config and pass agent-level recipients for call summary emails.
+- `apps/askable/src/lib/websocket/voice-proxy.js` — when calling summarize API, ensure agent id/context is sent so API can resolve agent-level config.
+- `apps/askable/askable-ws-server.md` — this section; update any agent-config docs that describe email behavior.
+
+**Related Features**:
+- Builds on AS-WS-2-7 (Leads & Customer Data Collection) — collected data is already included in summary emails; this feature only changes who receives the email per agent.
+- Conversation tracking and summary generation are existing; this is a configuration and recipient-resolution change.
+
+**Source**: FEAT-0.2-RLSE-001 (rlse/v0.2.0/rlse-doc.md)
+
+**Implementation notes (completed):**
+- Agent config: `summaryEmailRecipients` (comma-separated) in `AgentConfig` and `getAgentConfigBySiteId`.
+- `getSummaryEmailOptions(agentId)` in `@/lib/summary-email-options.ts` resolves to/BCC; when agent has recipients, BCC = Askable admins from env.
+- `generateAndStoreConversationSummary` accepts `emailBcc`; website path uses `sendEmail({ to, bcc })`; phone path passes bcc to `sendCallSummaryEmail`.
+- Summarize API and website-handler use `getSummaryEmailOptions(agentId)` and pass to + bcc. Call-summary uses same helper and passes bcc to `sendCallSummaryEmail`.
+- Design: `rlse/v0.2.0/design-docs/as-ws-2-12-summary-email-admins-design.md`.
 
 ---
 

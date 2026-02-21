@@ -26,8 +26,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
 import {
   generateAndStoreConversationSummary,
-  ConversationSummary,
 } from '@/lib/conversation-summary';
+import { getSummaryEmailOptions } from '@/lib/summary-email-options';
 import { getAgentConfigBySiteId } from '@/lib/db/agentConfig';
 
 export const runtime = 'nodejs';
@@ -210,16 +210,27 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Check if email should be sent (from env var or default to true for website conversations)
+    // AS-WS-2-12: resolve summary email to/BCC from agent config or env
     const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
-    const emailRecipient = process.env.ADMIN_EMAILS || process.env.CALL_SUMMARY_EMAIL || process.env.WEBSITE_CONVERSATION_EMAIL;
+    const emailOptions = await getSummaryEmailOptions(effectiveAgentId ?? agentId);
+    const emailRecipient = emailOptions?.to;
+    const emailBcc = emailOptions?.bcc;
 
     logger.debug('Email configuration for website conversation', {
       shouldSendEmail,
       hasEmailRecipient: !!emailRecipient,
-      emailRecipient: emailRecipient ? emailRecipient.substring(0, 20) + '...' : 'none',
+      hasEmailBcc: !!emailBcc,
       sendWebsiteEmailsEnv: process.env.SEND_WEBSITE_CONVERSATION_EMAILS,
     });
+    if (emailRecipient && !emailBcc && effectiveAgentId) {
+      logger.debug('BCC not set for agent-level summary email; set ADMIN_EMAILS or ASKABLE_SUMMARY_BCC_EMAILS in this process to BCC Askable admins', {
+        agentId: effectiveAgentId,
+        envCheck: {
+          hasAskableSummaryBcc: !!(process.env.ASKABLE_SUMMARY_BCC_EMAILS?.trim()),
+          hasAdminEmails: !!(process.env.ADMIN_EMAILS?.trim()),
+        },
+      });
+    }
 
     // Generate and store conversation summary
     const summary = await generateAndStoreConversationSummary(
@@ -233,8 +244,9 @@ export async function POST(request: NextRequest) {
         conversationType,
         visitorId,
         visitorInfo: enhancedVisitorInfo,
-        sendEmail: shouldSendEmail && !!emailRecipient, // Send email if enabled and recipient configured
-        emailRecipient: emailRecipient || undefined,
+        sendEmail: shouldSendEmail && !!emailRecipient,
+        emailRecipient: emailRecipient ?? undefined,
+        emailBcc: emailBcc ?? undefined,
         collectedData: collectedData ?? undefined,
       }
     );
@@ -260,6 +272,7 @@ export async function POST(request: NextRequest) {
       duration: summary.duration,
       messageCount: summary.messageCount,
       emailSent: shouldSendEmail && !!emailRecipient,
+      emailBcc: !!emailBcc,
     });
 
     return NextResponse.json({
