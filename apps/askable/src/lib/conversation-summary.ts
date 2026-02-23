@@ -49,6 +49,8 @@ export interface ConversationSummary {
   // Conversation metadata
   conversationType: 'phone' | 'website' | 'other';
   messageCount?: number; // Number of conversation turns
+  /** AS-W-2-6: Workflow/actions taken during the session (e.g. "Sales callback initiated via Exotel"). */
+  actionsTaken?: string[];
 }
 
 /**
@@ -69,7 +71,8 @@ export async function generateConversationSummary(
   apiKey: string,
   agentId?: string,
   conversationType: 'phone' | 'website' | 'other' = 'website',
-  collectedData?: Record<string, unknown>
+  collectedData?: Record<string, unknown>,
+  actionsTaken?: string[]
 ): Promise<string> {
   try {
     if (!conversationTranscript || conversationTranscript.length === 0) {
@@ -97,10 +100,15 @@ export async function generateConversationSummary(
         ? `\n\nData collected by the agent (include this in the "data collected" section):\n${JSON.stringify(collectedData, null, 2)}`
         : '';
 
+    const actionsTakenBlock =
+      actionsTaken && actionsTaken.length > 0
+        ? `\n\nActions/workflows executed during this session (include in summary and call details):\n${actionsTaken.map((a) => `- ${a}`).join('\n')}`
+        : '';
+
     const summaryPrompt = `You are a conversation summarization assistant. Please provide a concise summary of the following ${conversationContext}.
 
 Conversation Transcript:
-${formattedTranscript}${collectedDataBlock}
+${formattedTranscript}${collectedDataBlock}${actionsTakenBlock}
 
 Please provide a summary that includes:
 1. Main topics discussed
@@ -118,6 +126,7 @@ The summary should be professional but do not omit any important details. The ca
   - resolution: was the agent able to resolve the user's query? If not, why not? If yes, what was the resolution?
   - sentiment of the conversation (positive, negative, neutral) and noting any emotional states or feelings expressed by the user or the agent, 
   - data collected from the conversation by the agent including phone numbers, email addresses, names, preferences, etc.
+  - any actions or workflows executed (e.g. callback initiated, transfer to human agent).
 `;
 
     const genAI = new GoogleGenAI({ apiKey });
@@ -306,6 +315,7 @@ export async function generateAndStoreConversationSummary(
     emailRecipient?: string; // Email address(es) to send summary to (comma-separated)
     emailBcc?: string; // Optional BCC (e.g. Askable admins for debugging when using agent-level to)
     collectedData?: Record<string, unknown>; // Lead/customer data from send_collected_data tool
+    actionsTaken?: string[]; // AS-W-2-6: Workflow/actions executed (e.g. "Sales callback initiated via Exotel")
   } = {}
 ): Promise<ConversationSummary | null> {
   try {
@@ -322,6 +332,7 @@ export async function generateAndStoreConversationSummary(
       emailRecipient,
       emailBcc,
       collectedData,
+      actionsTaken,
     } = options;
 
     logger.info('Starting conversation summary generation and storage', {
@@ -334,13 +345,14 @@ export async function generateAndStoreConversationSummary(
       hasVisitorId: !!visitorId,
     });
 
-    // Generate summary (include collected data in prompt so summary has "data collected" section)
+    // Generate summary (include collected data and actionsTaken in prompt)
     const summaryText = await generateConversationSummary(
       conversationTranscript,
       apiKey,
       agentId,
       conversationType,
-      collectedData
+      collectedData,
+      actionsTaken
     );
 
     // Create summary object
@@ -357,6 +369,7 @@ export async function generateAndStoreConversationSummary(
       visitorInfo,
       conversationType,
       messageCount: conversationTranscript.length,
+      actionsTaken,
     };
 
     // Store summary

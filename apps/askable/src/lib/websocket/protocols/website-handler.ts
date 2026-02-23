@@ -25,6 +25,7 @@ import {
   getDisplayUrlIntentFromToolResponse,
   getSafeUrlDomainForLog,
 } from '../intent-messages';
+import { runInitiateSalesCallbackWorkflow } from '@/lib/workflow/sales-handoff';
 
 const logger = createLogger('website-protocol');
 
@@ -45,6 +46,8 @@ export async function handleWebsiteConnection(
   let summaryGenerated = false;
   /** Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled). */
   let collectedData: Record<string, unknown> | null = null;
+  /** AS-W-2-6: Workflow/actions taken (e.g. sales callback initiated) for summary. */
+  const actionsTaken: string[] = [];
 
   // Buffer for user input chunks (transcriptions come in chunks, need to combine on turnComplete)
   let userInputBuffer = '';
@@ -85,7 +88,7 @@ export async function handleWebsiteConnection(
       transcriptPreview: conversationTranscript.slice(0, 2).map(m => ({ role: m.role, contentLength: m.content.length })),
     });
 
-    try {
+        try {
       const summary = await generateAndStoreConversationSummary(
         session.sessionId,
         conversationTranscript,
@@ -100,6 +103,7 @@ export async function handleWebsiteConnection(
           emailRecipient: emailRecipient ?? undefined,
           emailBcc: emailBcc ?? undefined,
           collectedData: collectedData ?? undefined,
+          actionsTaken: actionsTaken.length ? actionsTaken : undefined,
         }
       );
       if (summary) {
@@ -261,6 +265,36 @@ export async function handleWebsiteConnection(
             otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
           });
           responses.push({ id: fc.id, name: fc.name, response: { success: true } });
+        } else if (fc.name === 'request_sales_callback' && session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length && fc.args) {
+          const args = fc.args as { phone?: string; name?: string };
+          const customerPhone = typeof args.phone === 'string' ? args.phone.trim() : '';
+          if (!customerPhone) {
+            responses.push({ id: fc.id, name: fc.name, response: { success: false, error: 'Phone number is required' } });
+          } else {
+            try {
+              const salesPhone = session.handoffConfig!.handoffPhoneNumbers![0];
+              const { actionDescription } = await runInitiateSalesCallbackWorkflow({
+                customerPhone,
+                salesPhone,
+                tenantId: session.siteId,
+                userId: 'system',
+                context: { name: args.name, sessionId: session.sessionId, agentId: session.siteId },
+              });
+              actionsTaken.push(actionDescription);
+              logger.info('📞 [Website] request_sales_callback executed: sales callback initiated', {
+                sessionId: session.sessionId,
+                customerPhone: customerPhone.substring(0, 6) + '…',
+                salesPhone: salesPhone.substring(0, 6) + '…',
+              });
+              responses.push({ id: fc.id, name: fc.name, response: { success: true, message: 'Callback initiated. The customer will receive a call shortly.' } });
+            } catch (err) {
+              logger.error('📞 [Website] request_sales_callback failed', {
+                error: err instanceof Error ? err.message : String(err),
+                sessionId: session.sessionId,
+              });
+              responses.push({ id: fc.id, name: fc.name, response: { success: false, error: err instanceof Error ? err.message : 'Failed to initiate callback' } });
+            }
+          }
         } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
           // Handle e-commerce tools
           const ecommerceResponse = await handleEcommerceToolCall(fc, {

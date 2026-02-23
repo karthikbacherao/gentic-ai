@@ -195,6 +195,13 @@ export async function POST(request: NextRequest) {
             enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout === true,
           }
         : undefined,
+      enableHandoff: agentConfig.enableHandoff === true,
+      handoffConfig: agentConfig.enableHandoff && agentConfig.handoffConfig
+        ? {
+            handoffPhoneNumbers: agentConfig.handoffConfig.handoffPhoneNumbers,
+            qualificationConfig: agentConfig.handoffConfig.qualificationConfig,
+          }
+        : undefined,
     });
 
     // Return connection information

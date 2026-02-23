@@ -19,7 +19,8 @@
     "start:next": "NODE_ENV=production next start -p 8080",
     "start:ws": "NODE_ENV=production node ws-server.js",
     "start:combined": "NODE_ENV=production node server.js",
-    "lint": "next lint",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:unit": "vitest run src/__tests__/unit",
     "test:unit:watch": "vitest --watch src/__tests__/unit",
@@ -34,7 +35,8 @@
     "test:e2e": "playwright test e2e/regression",
     "test:e2e:ui": "playwright test --ui e2e/regression",
     "test:e2e:stagehand": "node e2e/regression/critical/widget-voice-interaction-stagehand.mjs",
-    "test:e2e:customer-regression": "playwright test e2e/regression/critical/customer-deployment-regression.spec.ts",
+    "test:e2e:customer-regression": "playwright test e2e/regression/critical/customer-deployment-regression.spec.ts --project=chromium",
+    "preflight": "node -e \"const p=require('./package.json'); process.env.VERSION_ID=process.env.VERSION_ID||p.version; require('child_process').execSync('npx playwright test e2e/regression/critical/customer-deployment-regression.spec.ts --project=chromium', {stdio:'inherit', env:process.env})\"",
     "test:regression:all": "vitest run --config vitest.regression.config.mts && playwright test e2e/regression"
   },
   "dependencies": {
@@ -80,6 +82,7 @@
     "@types/ws": "^8.5.10",
     "@vitejs/plugin-react": "^5.0.0",
     "@vitest/coverage-v8": "^4.0.18",
+    "@eslint/eslintrc": "^3",
     "eslint": "latest",
     "eslint-config-next": "^15.4.2",
     "happy-dom": "^20.5.0",

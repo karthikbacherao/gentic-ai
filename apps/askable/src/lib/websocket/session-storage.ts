@@ -7,7 +7,7 @@
 
 import redis from '@/lib/redis';
 import { createLogger } from '@/lib/utils/logger';
-import { SessionInfo } from './protocols/types';
+import { SessionInfo, HandoffData } from './protocols/types';
 
 const logger = createLogger('session-storage');
 
@@ -22,6 +22,31 @@ export async function storeSession(sessionId: string, info: SessionInfo): Promis
     await redis.set(key, JSON.stringify(info), { ex: 3600 });
   } catch (error) {
     logger.error('Error storing session in Redis:', error);
+    throw error;
+  }
+}
+
+/**
+ * Update session with partial data (merge). Used e.g. to set handoffData (AS-W-2-6) without overwriting the whole session.
+ */
+export async function updateSession(
+  sessionId: string,
+  updates: Partial<SessionInfo> & { handoffData?: HandoffData }
+): Promise<SessionInfo | null> {
+  try {
+    const existing = await getSession(sessionId);
+    if (!existing) return null;
+    const merged: SessionInfo = {
+      ...existing,
+      ...updates,
+      handoffData: updates.handoffData !== undefined
+        ? { ...(existing.handoffData ?? {}), ...updates.handoffData }
+        : existing.handoffData,
+    };
+    await storeSession(sessionId, merged);
+    return merged;
+  } catch (error) {
+    logger.error('Error updating session in Redis:', error);
     throw error;
   }
 }

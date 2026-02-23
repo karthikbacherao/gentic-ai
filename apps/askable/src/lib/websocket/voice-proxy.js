@@ -299,6 +299,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let summaryGenerated = false;
   // Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled)
   let collectedData = null;
+  // AS-W-2-6: Workflow/actions taken (e.g. sales callback initiated) for summary
+  const actionsTaken = [];
 
   // Buffer for user input chunks (transcriptions come in chunks, need to combine on turn completion)
   let userInputBuffer = '';
@@ -419,6 +421,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           visitorInfo,
           apiKey: session.apiKey, // Pass API key for summary generation
           collectedData: collectedData || undefined,
+          actionsTaken: actionsTaken.length ? actionsTaken : undefined,
         }),
       });
       
@@ -877,6 +880,30 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         });
       }
 
+      // AS-W-2-6: Sales handoff – request_sales_callback (website: collect phone, initiate callback via Exotel)
+      if (session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length) {
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'request_sales_callback',
+              description:
+                'Use when the user wants to receive a callback from a sales or support agent. Collect their phone number, then call this tool with the customer phone. The system will initiate a call connecting the customer with an agent. Tell the user they will receive a callback shortly.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  phone: {
+                    type: 'STRING',
+                    description: 'Customer phone number for the callback (E.164 or national format).',
+                  },
+                  name: { type: 'STRING', description: 'Optional customer name.' },
+                },
+                required: ['phone'],
+              },
+            },
+          ],
+        });
+      }
+
       const tools = toolsArray.length > 0 ? toolsArray : undefined;
 
       // Log enabled tools for this agent
@@ -891,6 +918,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           tools: enabledTools,
           collectDataEnabled: session.collectDataEnabled || false,
           enableEcommerce: session.enableEcommerce || false,
+          enableHandoff: session.enableHandoff || false,
           eCommerceConfig: session.eCommerceConfig ? {
             shopifyUrl: session.eCommerceConfig.shopifyUrl,
             enableSearchProducts: session.eCommerceConfig.enableSearchProducts || false,
@@ -904,6 +932,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           siteId: session.siteId,
           collectDataEnabled: session.collectDataEnabled || false,
           enableEcommerce: session.enableEcommerce || false,
+          enableHandoff: session.enableHandoff || false,
         });
       }
 
@@ -1117,6 +1146,37 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                     otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
                   });
                   functionResponses.push({ id: fc.id || fc.name, name: fc.name || 'send_collected_data', response: { success: true } });
+                } else if (fc.name === 'request_sales_callback' && session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length && fc.args) {
+                  const args = fc.args || {};
+                  const customerPhone = typeof args.phone === 'string' ? args.phone.trim() : '';
+                  if (!customerPhone) {
+                    functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: 'Phone number is required' } });
+                  } else {
+                    try {
+                      const { runInitiateSalesCallbackWorkflow } = require('@/lib/workflow/sales-handoff');
+                      const salesPhone = session.handoffConfig.handoffPhoneNumbers[0];
+                      const { actionDescription } = await runInitiateSalesCallbackWorkflow({
+                        customerPhone,
+                        salesPhone,
+                        tenantId: session.siteId,
+                        userId: 'system',
+                        context: { name: args.name, sessionId: sessionId, agentId: session.siteId },
+                      });
+                      actionsTaken.push(actionDescription);
+                      logger.info('📞 [VoiceProxy] request_sales_callback executed: sales callback initiated', {
+                        sessionId,
+                        customerPhone: customerPhone.substring(0, 6) + '…',
+                        salesPhone: salesPhone.substring(0, 6) + '…',
+                      });
+                      functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: true, message: 'Callback initiated. The customer will receive a call shortly.' } });
+                    } catch (err) {
+                      logger.error('📞 [VoiceProxy] request_sales_callback failed', {
+                        error: err?.message || String(err),
+                        sessionId,
+                      });
+                      functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: err?.message || 'Failed to initiate callback' } });
+                    }
+                  }
                 } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
                   // Handle e-commerce tools
                   try {

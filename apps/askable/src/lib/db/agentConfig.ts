@@ -26,6 +26,24 @@ export interface ECommerceConfig {
   // Future: enableCustomerInfo, etc.
 }
 
+/** Qualification config for sales handoff (AS-W-2-6): guidelines and questions before transferring to human. */
+export interface HandoffQualificationConfig {
+  /** Instructions for the AI on when to offer handoff (e.g. high-intent lead). */
+  guidelines?: string;
+  /** Qualifying questions to ask before handoff (e.g. budget, timeline, product interest). */
+  questions?: string[];
+  /** Minimum number of answers required before allowing handoff (default: all questions). */
+  minAnswers?: number;
+}
+
+/** Handoff config for sales handoff (AS-W-2-6): qualification + phone numbers. */
+export interface HandoffConfig {
+  /** Guidelines and questions for phone agents before transfer. */
+  qualificationConfig?: HandoffQualificationConfig;
+  /** Phone numbers for sales/support (Exotel format). First available or round-robin can be used. */
+  handoffPhoneNumbers?: string[];
+}
+
 export interface AgentConfig {
   systemPrompt: string;
   languageCode?: string;
@@ -42,6 +60,10 @@ export interface AgentConfig {
   eCommerce?: ECommerceConfig;
   /** Comma-separated admin emails to receive conversation summary emails for this agent (AS-WS-2-12). When set, summaries are sent to these addresses and BCC to Askable admins from env. */
   summaryEmailRecipients?: string;
+  /** When true, enables sales handoff: website agents collect phone and initiate callback; phone agents ask qualifying questions and transfer (AS-W-2-6). */
+  enableHandoff?: boolean;
+  /** Handoff configuration: qualification guidelines/questions and handoff phone numbers. */
+  handoffConfig?: HandoffConfig;
 }
 
 /**
@@ -145,6 +167,33 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         ? config.summaryEmailRecipients.trim()
         : undefined;
 
+    // AS-W-2-6: sales handoff (enableHandoff + handoffConfig)
+    const enableHandoff = config?.enableHandoff === true;
+    const rawHandoff = config?.handoffConfig && typeof config.handoffConfig === 'object' ? config.handoffConfig : undefined;
+    const handoffConfig: HandoffConfig | undefined = rawHandoff
+      ? {
+          qualificationConfig:
+            rawHandoff.qualificationConfig && typeof rawHandoff.qualificationConfig === 'object'
+              ? {
+                  guidelines:
+                    typeof rawHandoff.qualificationConfig.guidelines === 'string'
+                      ? rawHandoff.qualificationConfig.guidelines
+                      : undefined,
+                  questions: Array.isArray(rawHandoff.qualificationConfig.questions)
+                    ? rawHandoff.qualificationConfig.questions.filter((q: unknown) => typeof q === 'string')
+                    : undefined,
+                  minAnswers:
+                    typeof rawHandoff.qualificationConfig.minAnswers === 'number'
+                      ? rawHandoff.qualificationConfig.minAnswers
+                      : undefined,
+                }
+              : undefined,
+          handoffPhoneNumbers: Array.isArray(rawHandoff.handoffPhoneNumbers)
+            ? rawHandoff.handoffPhoneNumbers.filter((p: unknown) => typeof p === 'string')
+            : undefined,
+        }
+      : undefined;
+
     return {
       systemPrompt,
       languageCode,
@@ -156,6 +205,8 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       enableEcommerce: !!enableEcommerce,
       eCommerce,
       summaryEmailRecipients,
+      enableHandoff: !!enableHandoff,
+      handoffConfig: enableHandoff ? handoffConfig : undefined,
     };
   } catch (error) {
     console.error('[getAgentConfigBySiteId] Error fetching agent config:', error);

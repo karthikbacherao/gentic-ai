@@ -152,6 +152,55 @@ export function createGeminiConnection(
         toolsArray.push(...ecommerceTools);
       }
 
+      // AS-W-2-6: Sales handoff – request_sales_callback, transfer_to_agent, decline_handoff
+      if (session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length) {
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'request_sales_callback',
+              description:
+                'Use when the user wants to receive a callback from a sales or support agent. Collect their phone number, then call this tool with the customer phone. The system will initiate a call connecting the customer with an agent. Tell the user they will receive a callback shortly.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  phone: {
+                    type: 'STRING',
+                    description: 'Customer phone number for the callback (E.164 or national format).',
+                  },
+                  name: { type: 'STRING', description: 'Optional customer name.' },
+                },
+                required: ['phone'] as string[],
+              },
+            },
+            {
+              name: 'transfer_to_agent',
+              description:
+                'Call when the caller wants to speak to a human agent and you are transferring the call. Use this before the call is transferred so the system records handoff outcome and can pass a whisper to the agent.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  summary: {
+                    type: 'STRING',
+                    description: 'Short summary for the human agent (e.g. caller intent, key details, product interest).',
+                  },
+                },
+                required: [] as string[],
+              },
+            },
+            {
+              name: 'decline_handoff',
+              description:
+                'Call when you have resolved the caller\'s query without transferring to a human. Use before ending the call so the system records that no handoff is needed and the call flow will not transfer.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {},
+                required: [] as string[],
+              },
+            },
+          ],
+        });
+      }
+
       const tools = toolsArray.length > 0 ? toolsArray : undefined;
 
       // Send setup message

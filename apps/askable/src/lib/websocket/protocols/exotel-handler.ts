@@ -31,7 +31,8 @@ import {
   ExotelStopMessage,
 } from './types';
 import { getAgentConfigBySiteId } from '@/lib/db/agentConfig';
-import { storeSession } from '../session-storage';
+import { storeSession, updateSession } from '../session-storage';
+import { runInitiateSalesCallbackWorkflow } from '@/lib/workflow/sales-handoff';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { resample } from 'wave-resampler';
 import { normalizePhoneNumber, storeCallSidToPhoneMapping, getPhoneNumberFromCallSid } from '@/lib/phone';
@@ -1117,6 +1118,7 @@ export async function handleExotelConnection(
     duration?: number;
     agentId?: string;
     collectedData?: Record<string, unknown>;
+    actionsTaken?: string[];
   }): Promise<void> => {
     const url = `${apiBaseUrl}/api/exotel/trigger-call-summary`;
     const res = await fetch(url, {
@@ -1131,6 +1133,7 @@ export async function handleExotelConnection(
         duration: payload.duration,
         agentId: payload.agentId,
         collectedData: payload.collectedData ?? undefined,
+        actionsTaken: payload.actionsTaken ?? undefined,
       }),
     });
     if (!res.ok) {
@@ -1858,6 +1861,82 @@ export async function handleExotelConnection(
             otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
           });
           responses.push({ id: fc.id, name: fc.name, response: { success: true } });
+        } else if (fc.name === 'request_sales_callback' && currentSession?.enableHandoff && currentSession.handoffConfig?.handoffPhoneNumbers?.length && fc.args) {
+          const args = fc.args as { phone?: string; name?: string };
+          const customerPhone = typeof args.phone === 'string' ? args.phone.trim() : '';
+          if (!customerPhone) {
+            responses.push({ id: fc.id, name: fc.name, response: { success: false, error: 'Phone number is required' } });
+          } else {
+            try {
+              const salesPhone = currentSession.handoffConfig!.handoffPhoneNumbers![0];
+              const { actionDescription } = await runInitiateSalesCallbackWorkflow({
+                customerPhone,
+                salesPhone,
+                tenantId: currentSession.siteId,
+                userId: 'system',
+                context: { name: args.name, sessionId: currentSession.sessionId, agentId: currentSession.siteId },
+              });
+              const updated = await updateSession(currentSession.sessionId, {
+                handoffData: {
+                  workflowExecuted: [...(currentSession.handoffData?.workflowExecuted ?? []), actionDescription],
+                  outcome: 'handoff',
+                },
+              });
+              if (updated) currentSession = updated;
+              logger.info('📞 [Exotel] request_sales_callback executed: sales callback initiated', {
+                sessionId: currentSession?.sessionId,
+                customerPhone: customerPhone.substring(0, 6) + '…',
+                salesPhone: salesPhone.substring(0, 6) + '…',
+              });
+              responses.push({ id: fc.id, name: fc.name, response: { success: true, message: 'Callback initiated. The customer will receive a call shortly.' } });
+            } catch (err) {
+              logger.error('📞 [Exotel] request_sales_callback failed', {
+                error: err instanceof Error ? err.message : String(err),
+                sessionId: currentSession?.sessionId,
+              });
+              responses.push({ id: fc.id, name: fc.name, response: { success: false, error: err instanceof Error ? err.message : 'Failed to initiate callback' } });
+            }
+          }
+        } else if (fc.name === 'transfer_to_agent' && currentSession?.enableHandoff) {
+          const args = (fc.args || {}) as { summary?: string };
+          const summary = typeof args.summary === 'string' ? args.summary.trim() : undefined;
+          try {
+            const updated = await updateSession(currentSession.sessionId, {
+              handoffData: {
+                outcome: 'handoff',
+                ...(summary && { handoffSummary: summary }),
+              },
+            });
+            if (updated) currentSession = updated;
+            logger.info('📞 [Exotel] transfer_to_agent executed: handoff outcome set', {
+              sessionId: currentSession?.sessionId,
+              hasSummary: !!summary,
+            });
+            responses.push({ id: fc.id, name: fc.name, response: { success: true, message: 'Transfer to agent recorded. Connecting you now.' } });
+          } catch (err) {
+            logger.error('📞 [Exotel] transfer_to_agent failed', {
+              error: err instanceof Error ? err.message : String(err),
+              sessionId: currentSession?.sessionId,
+            });
+            responses.push({ id: fc.id, name: fc.name, response: { success: false, error: err instanceof Error ? err.message : 'Failed to set transfer' } });
+          }
+        } else if (fc.name === 'decline_handoff' && currentSession?.enableHandoff) {
+          try {
+            const updated = await updateSession(currentSession.sessionId, {
+              handoffData: { outcome: 'no_handoff' },
+            });
+            if (updated) currentSession = updated;
+            logger.info('📞 [Exotel] decline_handoff executed: no handoff outcome set', {
+              sessionId: currentSession?.sessionId,
+            });
+            responses.push({ id: fc.id, name: fc.name, response: { success: true, message: 'No handoff recorded. Call will end without transfer.' } });
+          } catch (err) {
+            logger.error('📞 [Exotel] decline_handoff failed', {
+              error: err instanceof Error ? err.message : String(err),
+              sessionId: currentSession?.sessionId,
+            });
+            responses.push({ id: fc.id, name: fc.name, response: { success: false, error: err instanceof Error ? err.message : 'Failed to set no handoff' } });
+          }
         } else if (currentSession?.enableEcommerce && currentSession.eCommerceConfig?.shopifyUrl) {
           // Handle e-commerce tools
           const ecommerceResponse = await handleEcommerceToolCall(fc, {
@@ -2610,6 +2689,24 @@ export async function handleExotelConnection(
               silenceTimer = null;
             }
             
+            // AS-W-2-6: Default handoff outcome to no_handoff when call ends so handoff-config returns empty Response if agent did not set outcome
+            if (currentSession?.enableHandoff && currentSession.handoffData?.outcome === undefined) {
+              try {
+                const updated = await updateSession(currentSession.sessionId, {
+                  handoffData: { outcome: 'no_handoff' },
+                });
+                if (updated) currentSession = updated;
+                logger.info('📞 [Exotel] Handoff outcome defaulted to no_handoff (stop event)', {
+                  sessionId: currentSession?.sessionId,
+                });
+              } catch (err) {
+                logger.warn('⚠️ [Exotel] Failed to set default handoff outcome on stop', {
+                  error: err instanceof Error ? err.message : String(err),
+                  sessionId: currentSession?.sessionId,
+                });
+              }
+            }
+            
             // Generate and store call summary via API (so it runs in HTTP context and completes before we close the socket)
             if (currentSession && !summaryGenerated && conversationTranscript.length > 0) {
               summaryGenerated = true;
@@ -2639,6 +2736,7 @@ export async function handleExotelConnection(
                     duration: callDuration,
                     agentId: currentSession.siteId,
                     collectedData: collectedData ?? undefined,
+                    actionsTaken: currentSession.handoffData?.workflowExecuted ?? undefined,
                   });
                   logger.info('📝 [Exotel] Call summary completed via API before close', {
                     sessionId: currentSession.sessionId,
@@ -2663,6 +2761,7 @@ export async function handleExotelConnection(
                       duration: callDuration,
                       agentId: currentSession.siteId,
                       collectedData: collectedData ?? undefined,
+                      actionsTaken: currentSession.handoffData?.workflowExecuted ?? undefined,
                     });
                     logger.info('📝 [Exotel] Call summary completed via API after phone lookup', {
                       sessionId: currentSession.sessionId,
@@ -2811,6 +2910,16 @@ export async function handleExotelConnection(
       });
     }
     
+    // AS-W-2-6: Default handoff outcome to no_handoff on close so handoff-config returns empty Response if agent did not set outcome
+    if (currentSession?.enableHandoff && currentSession.handoffData?.outcome === undefined) {
+      updateSession(currentSession.sessionId, { handoffData: { outcome: 'no_handoff' } }).catch((err) => {
+        logger.warn('⚠️ [Exotel] Failed to set default handoff outcome on close', {
+          error: err instanceof Error ? err.message : String(err),
+          sessionId: currentSession?.sessionId,
+        });
+      });
+    }
+    
     // If summary was not generated in stop event (e.g. abrupt close), trigger via API fire-and-forget so it runs in HTTP context
     if (currentSession && !summaryGenerated && conversationTranscript.length > 0) {
       summaryGenerated = true;
@@ -2840,6 +2949,7 @@ export async function handleExotelConnection(
         agentId: currentSession.siteId,
         toPhoneNumber: toPhoneNumber ?? undefined,
         collectedData: collectedData ?? undefined,
+        actionsTaken: currentSession.handoffData?.workflowExecuted ?? undefined,
       };
       if (callPhoneNumber) {
         triggerCallSummaryViaApi({ ...payload, phoneNumber: callPhoneNumber }).catch((err) => {
@@ -2962,6 +3072,7 @@ export async function handleExotelConnection(
           duration: callDuration,
           agentId: currentSession.siteId,
           collectedData: collectedData ?? undefined,
+          actionsTaken: currentSession.handoffData?.workflowExecuted ?? undefined,
         }).catch((summaryError) => {
           logger.error('Failed to generate call summary via API on error', {
             error: summaryError instanceof Error ? summaryError.message : String(summaryError),

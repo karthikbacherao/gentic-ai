@@ -151,7 +151,8 @@ describe('POST /api/exotel/trigger-call-summary', () => {
         payloadWithData.duration,
         payloadWithData.agentId,
         payloadWithData.toPhoneNumber,
-        payloadWithData.collectedData
+        payloadWithData.collectedData,
+        undefined // actionsTaken (optional)
       );
     });
   });

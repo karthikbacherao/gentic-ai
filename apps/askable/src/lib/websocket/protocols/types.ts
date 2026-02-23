@@ -14,6 +14,21 @@ export interface CollectedData {
   [key: string]: unknown;
 }
 
+/** Session outcome for handoff: agent decided to transfer to sales vs not. */
+export type HandoffOutcome = 'handoff' | 'no_handoff';
+
+/** Qualifying results and handoff summary stored in session (AS-W-2-6). */
+export interface HandoffData {
+  /** Answers collected from qualifying questions (e.g. { "budget": "10-20k", "timeline": "this month" }). */
+  qualifyingResults?: Record<string, string>;
+  /** Short summary for the human agent before transfer (e.g. intent, key details). */
+  handoffSummary?: string;
+  /** Workflow/action taken during the session for call summary (e.g. "Sales callback initiated via Exotel"). */
+  workflowExecuted?: string[];
+  /** Session outcome: when 'no_handoff', handoff-config returns empty Response (no transfer). */
+  outcome?: HandoffOutcome;
+}
+
 export interface SessionInfo {
   sessionId: string;
   siteId: string;
@@ -33,6 +48,15 @@ export interface SessionInfo {
     enableSearchProducts?: boolean;
     enableAddToCart?: boolean;
     enableBeginCheckout?: boolean;
+  };
+  /** AS-W-2-6: qualifying results and handoff summary for sales handoff. */
+  handoffData?: HandoffData;
+  /** AS-W-2-6: when true, handoff flows (callback / transfer) are enabled for this session. */
+  enableHandoff?: boolean;
+  /** AS-W-2-6: handoff config (phone numbers, qualification) for this session. */
+  handoffConfig?: {
+    handoffPhoneNumbers?: string[];
+    qualificationConfig?: { guidelines?: string; questions?: string[]; minAnswers?: number };
   };
 }
 

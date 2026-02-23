@@ -30,11 +30,14 @@
   ],
   "exclude": [
     "node_modules",
+    ".next",
     "**/__tests__/**/*",
     "**/test-utils/**/*",
     "**/*.test.ts",
     "**/*.test.tsx",
     "**/*.spec.ts",
-    "**/*.spec.tsx"
+    "**/*.spec.tsx",
+    "e2e/**",
+    "scripts/**"
   ]
 }

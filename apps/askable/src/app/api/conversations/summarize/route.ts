@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
       conversationType = 'website',
       apiKey: providedApiKey,
       collectedData,
+      actionsTaken,
     } = body;
 
     logger.info('📝 [Conversations] Summary generation request received', {
@@ -248,6 +249,7 @@ export async function POST(request: NextRequest) {
         emailRecipient: emailRecipient ?? undefined,
         emailBcc: emailBcc ?? undefined,
         collectedData: collectedData ?? undefined,
+        actionsTaken: Array.isArray(actionsTaken) ? actionsTaken : undefined,
       }
     );
 

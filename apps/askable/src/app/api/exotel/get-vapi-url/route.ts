@@ -267,6 +267,13 @@ export async function GET(request: NextRequest) {
             enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout === true,
           }
         : undefined,
+      enableHandoff: agentConfig.enableHandoff === true,
+      handoffConfig: agentConfig.enableHandoff && agentConfig.handoffConfig
+        ? {
+            handoffPhoneNumbers: agentConfig.handoffConfig.handoffPhoneNumbers,
+            qualificationConfig: agentConfig.handoffConfig.qualificationConfig,
+          }
+        : undefined,
     });
     
     // Store call SID to phone number mapping for call summary lookup

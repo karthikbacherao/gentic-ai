@@ -62,6 +62,7 @@ export async function generateCallSummary(
  * @param agentId - Agent ID used for the call (optional)
  * @param toPhoneNumber - To phone number (called number - optional)
  * @param collectedData - Lead/customer data from send_collected_data tool (optional)
+ * @param actionsTaken - AS-W-2-6: Workflow/actions executed (e.g. "Sales callback initiated via Exotel") (optional)
  * @returns Stored call summary (CallSummary format for backward compatibility)
  */
 export async function generateAndStoreCallSummary(
@@ -72,7 +73,8 @@ export async function generateAndStoreCallSummary(
   callDuration?: number,
   agentId?: string,
   toPhoneNumber?: string,
-  collectedData?: Record<string, unknown>
+  collectedData?: Record<string, unknown>,
+  actionsTaken?: string[]
 ): Promise<CallSummary | null> {
   try {
     logger.info('Starting call summary generation and storage', {
@@ -81,6 +83,7 @@ export async function generateAndStoreCallSummary(
       transcriptLength: conversationTranscript.length,
       callDuration,
       agentId,
+      hasActionsTaken: !!actionsTaken?.length,
     });
 
     // Normalize phone numbers
@@ -100,6 +103,7 @@ export async function generateAndStoreCallSummary(
         toPhoneNumber: normalizedToPhoneNumber,
         sendEmail: false, // We'll handle email separately for backward compatibility
         collectedData,
+        actionsTaken,
       }
     );
 
