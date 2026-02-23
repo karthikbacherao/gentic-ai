@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "concurrently \"next dev -p 3000\" \"node ws-server.js\" --names \"next,ws\" --prefix-colors \"blue,green\"",
+    "dev": "concurrently \"next dev -p 3000\" \"PORT=3001 node ws-server.js\" --names \"next,ws\" --prefix-colors \"blue,green\"",
     "dev:next": "next dev -p 3000",
-    "dev:ws": "node ws-server.js",
+    "dev:ws": "PORT=3001 node ws-server.js",
+    "dev:tunnel": "PORT=3000 npx tsx server.js",
     "pre-build": "cd ../../packages/database;PRISMA_CLIENT_ENGINE_TYPE='library' npx prisma generate; cd ../../apps/askable;",
     "build": "next build",
     "widget-build:widget": "tsup --config widget.config.ts && node scripts/generate-sri.js widget.js",
@@ -66,7 +67,8 @@
     "tsup": "^8.5.1",
     "wave-resampler": "^1.0.0",
     "wavefile": "^11.0.0",
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "p-retry": "^4.6.2"
   },
   "devDependencies": {
     "@browserbasehq/sdk": "^2.6.0",

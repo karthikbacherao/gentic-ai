@@ -1141,6 +1141,63 @@ export async function handleExotelConnection(
       throw new Error(errText || `HTTP ${res.status}`);
     }
   };
+
+  // AS-W-2-6: After handoff decision, trigger call summary and close session cleanly so Exotel can invoke handoff-config post call completion.
+  const triggerSummaryAndCloseHandoff = async (reason: string) => {
+    summaryGenerated = true;
+    let callPhoneNumber = phoneNumber;
+    if (!callPhoneNumber && callSid) {
+      try {
+        const lookedUp = await getPhoneNumberFromCallSid(callSid);
+        if (lookedUp) callPhoneNumber = normalizePhoneNumber(lookedUp);
+      } catch (err) {
+        logger.warn('⚠️ [Exotel] Handoff close: phone lookup failed', {
+          error: err instanceof Error ? err.message : String(err),
+          callSid,
+        });
+      }
+    }
+    if (!callPhoneNumber && (clientWs as any).url) {
+      const urlPath = (clientWs as any).url.split('?')[0];
+      const parts = urlPath.split('/');
+      const fromIdx = parts.indexOf('from');
+      if (fromIdx >= 0 && parts[fromIdx + 1]) {
+        callPhoneNumber = normalizePhoneNumber(parts[fromIdx + 1]);
+      }
+    }
+    if (currentSession?.apiKey && conversationTranscript.length > 0 && callPhoneNumber) {
+      const callDuration = startTimestamp ? Date.now() - startTimestamp : undefined;
+      try {
+        await triggerCallSummaryViaApi({
+          sessionId: currentSession.sessionId,
+          phoneNumber: callPhoneNumber,
+          toPhoneNumber: toPhoneNumber ?? undefined,
+          transcript: conversationTranscript,
+          apiKey: currentSession.apiKey,
+          duration: callDuration,
+          agentId: currentSession.siteId,
+          collectedData: collectedData ?? undefined,
+          actionsTaken: currentSession.handoffData?.workflowExecuted ?? undefined,
+        });
+        logger.info('📝 [Exotel] Call summary triggered after handoff decision', {
+          sessionId: currentSession.sessionId,
+          reason,
+        });
+      } catch (err) {
+        logger.error('❌ [Exotel] Call summary failed after handoff decision', {
+          error: err instanceof Error ? err.message : String(err),
+          sessionId: currentSession?.sessionId,
+        });
+      }
+    } else {
+      logger.warn('⚠️ [Exotel] Skipping call summary on handoff close (missing phone or transcript)', {
+        hasPhone: !!callPhoneNumber,
+        transcriptLength: conversationTranscript.length,
+        sessionId: currentSession?.sessionId,
+      });
+    }
+    terminateCall(reason);
+  };
   
   // Helper function to reset silence timer
   const resetSilenceTimer = () => {
@@ -1904,15 +1961,17 @@ export async function handleExotelConnection(
             const updated = await updateSession(currentSession.sessionId, {
               handoffData: {
                 outcome: 'handoff',
+                workflowExecuted: [...(currentSession.handoffData?.workflowExecuted ?? []), 'Transferred to agent'],
                 ...(summary && { handoffSummary: summary }),
               },
             });
             if (updated) currentSession = updated;
-            logger.info('📞 [Exotel] transfer_to_agent executed: handoff outcome set', {
+            logger.info('📞 [Exotel] transfer_to_agent executed: handoff outcome set, will trigger summary and close', {
               sessionId: currentSession?.sessionId,
               hasSummary: !!summary,
             });
             responses.push({ id: fc.id, name: fc.name, response: { success: true, message: 'Transfer to agent recorded. Connecting you now.' } });
+            setImmediate(() => triggerSummaryAndCloseHandoff('Handoff: transfer to agent'));
           } catch (err) {
             logger.error('📞 [Exotel] transfer_to_agent failed', {
               error: err instanceof Error ? err.message : String(err),
@@ -1923,13 +1982,17 @@ export async function handleExotelConnection(
         } else if (fc.name === 'decline_handoff' && currentSession?.enableHandoff) {
           try {
             const updated = await updateSession(currentSession.sessionId, {
-              handoffData: { outcome: 'no_handoff' },
+              handoffData: {
+                outcome: 'no_handoff',
+                workflowExecuted: [...(currentSession.handoffData?.workflowExecuted ?? []), 'Handoff declined'],
+              },
             });
             if (updated) currentSession = updated;
-            logger.info('📞 [Exotel] decline_handoff executed: no handoff outcome set', {
+            logger.info('📞 [Exotel] decline_handoff executed: no handoff outcome set, will trigger summary and close', {
               sessionId: currentSession?.sessionId,
             });
             responses.push({ id: fc.id, name: fc.name, response: { success: true, message: 'No handoff recorded. Call will end without transfer.' } });
+            setImmediate(() => triggerSummaryAndCloseHandoff('Handoff: declined'));
           } catch (err) {
             logger.error('📞 [Exotel] decline_handoff failed', {
               error: err instanceof Error ? err.message : String(err),
@@ -1993,12 +2056,43 @@ export async function handleExotelConnection(
     });
   };
 
+  // Log enabled tools and configs from session (for debugging)
+  const logEnabledToolsAndConfig = (s: SessionInfo) => {
+    const enabledTools: string[] = [];
+    if (s.collectDataEnabled) enabledTools.push('send_collected_data');
+    if (s.enableHandoff && s.handoffConfig?.handoffPhoneNumbers?.length) {
+      enabledTools.push('request_sales_callback', 'transfer_to_agent', 'decline_handoff');
+    }
+    if (s.enableEcommerce && s.eCommerceConfig?.shopifyUrl) {
+      enabledTools.push('ecommerce (search_products, add_to_cart, begin_checkout, etc.)');
+    }
+    logger.info('🔧 [Exotel] Enabled tools and config', {
+      sessionId: s.sessionId,
+      siteId: s.siteId,
+      enabledTools: enabledTools.length ? enabledTools : ['none'],
+      handoff: {
+        enabled: !!s.enableHandoff,
+        handoffNumbersCount: s.handoffConfig?.handoffPhoneNumbers?.length ?? 0,
+        hasQualificationConfig: !!(s.handoffConfig?.qualificationConfig?.questions?.length || s.handoffConfig?.qualificationConfig?.guidelines),
+      },
+      ecommerce: {
+        enabled: !!s.enableEcommerce,
+        hasShopifyUrl: !!s.eCommerceConfig?.shopifyUrl,
+        searchProducts: !!s.eCommerceConfig?.enableSearchProducts,
+        addToCart: !!s.eCommerceConfig?.enableAddToCart,
+        beginCheckout: !!s.eCommerceConfig?.enableBeginCheckout,
+      },
+      collectDataEnabled: !!s.collectDataEnabled,
+    });
+  };
+
   // Initialize connection if session is available
   if (currentSession) {
     logger.info('✅ [Exotel] Session available at connection start, initializing Gemini', {
       sessionId: currentSession.sessionId,
       siteId: currentSession.siteId,
     });
+    logEnabledToolsAndConfig(currentSession);
     try {
       initializeGeminiConnection(currentSession);
     } catch (error) {
@@ -2306,6 +2400,7 @@ export async function handleExotelConnection(
                 if (onSessionCreated) {
                   onSessionCreated(newSession);
                 }
+                logEnabledToolsAndConfig(newSession);
                 initializeGeminiConnection(newSession);
                 logger.debug('✅ [Exotel] Session created and Gemini connection initialized', {
                   status: 'SESSION_CREATED',

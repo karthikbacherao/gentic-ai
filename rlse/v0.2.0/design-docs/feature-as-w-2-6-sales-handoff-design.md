@@ -8,112 +8,121 @@
 
 ## Summary
 
-This design implements sales handoff for (1) **website agents**: collect visitor phone number, notify that they will receive a callback, and run a workflow that initiates an Exotel call connecting the visitor and a sales agent; (2) **phone call agents**: run qualifying questions from config, then transfer the call to a human agent with a whisper (pre-announcement). A single feature flag `enableHandoff` and a structured `handoffConfig` (qualification guidelines/questions and handoff phone numbers) are stored in agent configuration. Qualifying results and handoff summary are stored in session. An API returns Exotel-compatible handoff config (e.g. for pre_agent_transfer webhook) with whisper text for sales handoff. Workflow/action-taken details are included in the call summary.
+This design implements sales handoff for two channels: (1) **website agents** — collect visitor phone number, notify that they will receive a callback, and run a workflow that initiates an Exotel call connecting the visitor and a sales agent; (2) **phone call agents** — run qualifying questions from config, then transfer the call to a human agent with a whisper (pre-announcement). A single feature flag `enableHandoff` and a structured `handoffConfig` (qualification guidelines/questions and handoff phone numbers) are stored in agent configuration. Qualifying results and handoff summary are stored in session. An API returns Exotel-compatible handoff config (exoML or JSON) with whisper text. Workflow and action-taken details are included in call and conversation summaries.
 
 ---
 
-## Considerations
+## Website agent: callback flow
 
-### Design options
+### Flow diagram
 
-1. **Feature flag and handoff config shape**
-   - **Option A:** Single `enableHandoff` boolean; all handoff settings in one nested `handoffConfig` (qualification + phone numbers).
-   - **Option B:** `enableHandoff` plus separate top-level flags (e.g. `enableQualification`, `handoffPhoneNumbers`).
-   - **Chosen:** A — one flag and one nested object keeps agent config consistent and extensible (e.g. future sticky routing, groups).
+```
+    +-------------+     chat/voice      +------------------+    request_sales_callback    +-------------------+
+    |   Visitor   | <-----------------> |  Website agent   | --------------------------> |  Website handler  |
+    |  (browser)  |   "I'll have        |  (Gemini + WS)   |   (phone number, context)   |  (askable)        |
+    +-------------+    someone call"   +------------------+                              +--------+----------+
+                                                                                                  |
+                                                                                                  v
+    +-------------+     Exotel connects  +------------------+    POST /api/exotel/        +-------------------+
+    | Sales agent | <-----------------> |  Exotel Connect   | <--- trigger-call --------- |  Sales-handoff    |
+    |  (phone)    |   customer + sales  |  (outbound call)  |     (customer, sales num)   |  workflow         |
+    +-------------+                    +------------------+                             +-------------------+
+                                                                                                  |
+                                                                                                  v
+                                                                                         +-------------------+
+                                                                                         |  actionsTaken     |
+                                                                                         |  -> conversation  |
+                                                                                         |  summary + email  |
+                                                                                         +-------------------+
+```
 
-2. **Where to store qualification config**
-   - **Option A:** In agent `configuration` JSON only (no new DB columns).
-   - **Option B:** New table (e.g. `HandoffQualificationConfig`) linked to agent.
-   - **Chosen:** A — qualification is small and agent-specific; same pattern as `widgetUi`, `eCommerce`, `summaryEmailRecipients`.
+### Details
 
-3. **Where to store qualifying results and handoff summary per session**
-   - **Option A:** Extend `SessionInfo` in Redis with optional `handoffData` (qualifying results, handoff summary); single read in handlers.
-   - **Option B:** Separate Redis key e.g. `session:{id}:handoff`; merge at read time.
-   - **Chosen:** A — one session fetch for protocol handlers; optional `handoffData` on `SessionInfo`; session storage supports merge/update when qualifying completes.
+- **Entry:** Visitor uses the website widget (chat or voice). The agent has `enableHandoff` true and `handoffConfig.handoffPhoneNumbers` set.
+- **Conversation:** The AI offers a callback (e.g. “Would you like a sales rep to call you?”). When the visitor agrees and shares their phone number, the agent invokes the **request_sales_callback** tool with the number and optional context (e.g. name, topic).
+- **Handler:** The website handler receives the tool call, validates the payload, and runs the **sales-handoff workflow** (`initiate-sales-callback`). The workflow calls **POST /api/exotel/trigger-call** with the customer phone number and the configured handoff (sales) number so Exotel Connect can bridge the two.
+- **Outcome:** The visitor is told they will receive a call. The workflow result is recorded as an action taken. **actionsTaken** is passed into the conversation summary (and stored summary / email) so that “Sales callback initiated” (or similar) appears in the record.
 
-4. **exoML / transfer API response format**
-   - Exotel VoiceBot supports **pre_agent_transfer** webhook; response can include `agent_transfer_message` (text played as whisper before connecting to human). Legacy flows may use exoML XML.
-   - **Option A:** API returns JSON for Exotel webhook (e.g. pre_agent_transfer or session_start override) with `agent_transfer_message` (whisper) and optional metadata.
-   - **Option B:** API returns exoML XML if the Exotel flow expects XML for the transfer step.
-   - **Chosen:** A — implement JSON response first (Exotel VoiceBot webhook format); add exoML XML variant later if a flow requires it.
+No Exotel call is active yet on the website side; the handoff is “callback later.” The trigger-call API is the bridge from the web session to the phone network.
 
-5. **Website handoff: “phone call initiated” workflow**
-   - **Option A:** New workflow in `askable/lib/workflow` (e.g. `sales-handoff/initiate-sales-callback.ts`) that calls Exotel (or internal API) to connect customer number and sales number; workflow is the single place for “action taken” (callback initiated).
-   - **Option B:** Direct Exotel API call from website handler without a workflow.
-   - **Chosen:** A — workflow gives audit trail, retries, and a clear “workflow executed” entry for the call summary.
+---
 
-6. **Call summary: workflow / action taken**
-   - **Option A:** Add optional `actionsTaken` (or `workflowExecuted`) to the trigger-call-summary payload and to conversation summary generation/storage; include in prompt and stored summary.
-   - **Option B:** Only store in Redis separately; do not include in email/summary text.
-   - **Chosen:** A — summary and email should mention “workflow executed” or “action taken” (e.g. “Sales callback initiated via Exotel”) for clarity.
+## Phone call agent: transfer with whisper
 
-### Constraints
+### Flow diagram
+
+```
+    +-------------+    inbound call     +------------------+   get-vapi-url (session     +-------------------+
+    |  Caller     | ------------------> |  Exotel / VAPI    |   with handoffConfig)      |  Exotel handler   |
+    |  (phone)    |                     |  (voice gateway)  | -------------------------> |  (voice-proxy /   |
+    +-------------+                     +------------------+                             |   WS protocol)   |
+                                                                                        +--------+----------+
+                                                                                                 |
+           qualifying questions from handoffConfig                                            v
+                                                                                        +-------------------+
+    +-------------+    voice (STT/TTS)   +------------------+   qualifyingResults       |  Session          |
+    |  Caller     | <-----------------> |  Phone agent     |   handoffSummary          |  handoffData      |
+    |  (phone)    |   Q&A, then         |  (Gemini)        |   outcome                 |  (Redis)          |
+    +-------------+   "transfer"       +------------------+ ------------------------> +--------+----------+
+                                                                                                 |
+                    transfer_to_agent / decline_handoff                                          |
+                    (sets outcome: handoff | no_handoff)                                         v
+                                                                                        +-------------------+
+                                                                                        |  1. Trigger call   |
+                                                                                        |     summary       |
+                                                                                        |  2. Close session  |
+                                                                                        |     cleanly       |
+                                                                                        +--------+----------+
+                                                                                                 |
+                    VoiceBot leg ends; Exotel sees call completion                              |
+                                                                                                 v
+                                                                                        +-------------------+
+    +-------------+    Exotel flow      +------------------+   GET /api/exotel/         |  handoff-config   |
+    | Human agent  |   (independent     |  handoff-config  |   (invoked by Exotel     |  API              |
+    |  (phone)     |   step post-call)  |  API             |   post call completion)  |  (exoML or JSON)  |
+    +-------------+ <-----------------> +------------------+ <------------------------+-------------------+
+       whisper + connect                     returns exoML        ?sessionId=&siteId=
+       (if outcome=handoff)                  no_handoff -> <Response></Response>
+                                             handoff    -> <Dial><Number plain_whisper="...">
+```
+
+### Details
+
+- **Entry:** Incoming call hits Exotel (or VAPI). **get-vapi-url** (or equivalent) creates or loads the session and stores `enableHandoff` and `handoffConfig` on the session so the Exotel handler can use qualification config and know handoff numbers.
+- **During the call:** The phone agent (Gemini via voice-proxy / Exotel handler) uses **qualificationConfig** from agent config: it asks the qualifying questions (e.g. budget, timeline), collects answers, and stores them in session as **handoffData.qualifyingResults**. Optionally it builds a short **handoffSummary** for the human. The handler exposes tools: **transfer_to_agent**, **decline_handoff**, and (for consistency) **request_sales_callback** where appropriate.
+- **Post decision (our side):** As soon as the agent calls **transfer_to_agent** or **decline_handoff**, we (1) update the session with **handoffData.outcome** (`handoff` or `no_handoff`) and optional **handoffSummary** / **workflowExecuted**, (2) **trigger the call summary** via the trigger-call-summary API (with current transcript and **actionsTaken**), and (3) **close the session cleanly** (end the VoiceBot leg). The caller may hear a short closing phrase from the agent before the leg ends. We do not wait for Exotel to perform the transfer; we only record the decision and end our side of the call.
+- **Post call completion (Exotel’s side):** Exotel runs its flow **after** the VoiceBot leg has ended. As an **independent step** post call completion, the Exotel flow invokes **GET /api/exotel/handoff-config** with `siteId` and `sessionId` (or `callSid`). Our API reads the session (outcome and optional handoffSummary/qualifyingResults) and returns exoML: if **outcome === 'no_handoff'** then `<Response></Response>` (no transfer); otherwise `<Response><Dial><Number plain_whisper="...">+handoffNumber</Number></Dial></Response>`. Exotel then connects the caller to the human agent (with whisper) in that separate step. Handoff-config is thus called in an independent thread/step after the call has completed from our perspective.
+- **Summary:** Call summary is generated and stored **before** we close the session, so it is not tied to WebSocket or call-leg lifecycle. **actionsTaken** (e.g. “Transferred to agent”, “Handoff declined”) are included in the summary and email.
+
+---
+
+## Design choices
+
+**Agent configuration.** We use a single **enableHandoff** flag and one nested **handoffConfig** object (qualification guidelines and questions, plus handoff phone numbers). This keeps the agent config consistent and leaves room to add routing rules or groups later without new top-level flags.
+
+**Storing qualification and handoff data.** Qualification config lives in the agent’s existing `configuration` JSON (no new DB columns). Per-session state (qualifying answers, handoff summary, outcome) lives in **SessionInfo** in Redis under an optional **handoffData** field. Handlers read session once and write back when qualification completes or handoff is decided, using a merge-style update so other session fields are preserved.
+
+**Handoff-config API response format.** Exotel flows can consume either exoML XML or JSON. We implement **exoML by default**: empty `<Response></Response>` for no transfer, and `<Response><Dial><Number plain_whisper="...">...</Number></Dial></Response>` for transfer with whisper. An optional **?format=json** query returns the same information in JSON for flows that prefer it. Session outcome drives which response is returned so the flow does not need extra logic.
+
+**Website “callback” path.** We use a dedicated workflow (**sales-handoff/initiate-sales-callback**) that calls **POST /api/exotel/trigger-call** to connect the visitor and the sales number via Exotel. Centralizing this in a workflow gives a clear audit trail, a single place for retries, and a consistent “workflow executed” entry for summaries.
+
+**Call and conversation summary.** We add an optional **actionsTaken** (array) to the trigger-call-summary payload and to conversation summary generation. The Exotel and website handlers pass actions such as “Sales callback initiated” or “Transferred to agent.” These are included in the summary prompt and in the stored summary and email so support and sales see what the agent did.
+
+---
+
+## Constraints
 
 - Agent config lives in `AskbAgent.configuration` (JSON); no schema migration for handoff.
-- Session data in Redis; `SessionInfo` type and session-storage used by both website and Exotel handlers.
-- Exotel integration: get-vapi-url, trigger-call-summary, passthru; VoiceBot webhooks (session_start, pre_agent_transfer).
+- Session data in Redis; `SessionInfo` and session-storage are shared by website and Exotel handlers.
+- Exotel integration: get-vapi-url, trigger-call, trigger-call-summary, passthru. Exotel flow invokes handoff-config **after** call completion (independent step).
 - Multi-tenancy: all config and session data scoped by tenantId / userId / sessionId.
-
-### Risks and dependencies
-
-- Exotel API for initiating outbound call (connect customer + sales number) must be available and configured (e.g. Make Call API or similar).
-- pre_agent_transfer webhook must be configured in Exotel flow to call our handoff-config API when transfer is requested.
 
 ---
 
-## Design choice and rationale
+## Risks and dependencies
 
-### 1. Agent configuration
-
-- **enableHandoff** (boolean): When true, handoff flows and handoff config are active for this agent.
-- **handoffConfig** (object, optional when enableHandoff is true):
-  - **qualificationConfig** (optional): Guidelines and questions for phone agents before transfer.
-    - **guidelines** (string): Instructions for the AI (e.g. when to offer handoff).
-    - **questions** (array of strings): Qualifying questions to ask before handoff.
-    - **minAnswers** (number, optional): Minimum answers required before allowing handoff.
-  - **handoffPhoneNumbers** (array of strings): Phone numbers for sales/support (Exotel format). Can be one or more; selection logic can be round-robin or first-available in a later iteration.
-
-Rationale: Single object keeps config tidy and allows adding groups, sticky routing, or CRM fields later without breaking existing config.
-
-### 2. Session: qualifying results and handoff summary
-
-- **SessionInfo** extended with optional **handoffData**:
-  - **qualifyingResults**: Record of question id/key → answer (e.g. `{ "budget": "10-20k", "timeline": "this month" }`).
-  - **handoffSummary**: Short text summary for the human agent (e.g. generated before transfer).
-- When the Exotel handler (or website handler) completes qualification or prepares handoff, it updates session with `handoffData` (via existing storeSession or an updateSession that merges).
-
-Rationale: One session read gives full context; handlers can write back once when qualifying completes or when handoff is initiated.
-
-### 3. Workflow: website “callback” (Exotel connect)
-
-- New workflow under **askable/lib/workflow/sales-handoff/** (e.g. `initiate-sales-callback.ts`):
-  - Input: customer phone, optional context (name, source), tenantId, userId, selected handoff number (from agent handoffConfig).
-  - Action: Call Exotel (or internal wrapper) to create a call connecting customer and sales number; record outcome (e.g. “call initiated”, “failed”).
-  - Output: Workflow result and status so that “workflow executed” can be passed to call/session summary.
-
-Rationale: Centralizes “action taken” and aligns with existing workflow pattern (e.g. trigger-customer-call).
-
-### 4. API route: Exotel handoff config (whisper / pre_agent_transfer)
-
-- **Route:** e.g. `GET` or `POST` **/api/exotel/handoff-config** (or **/api/exotel/exoml-handoff**).
-- **Input:** Query or body: sessionId (or callSid), siteId/agentId; optionally from/to phone.
-- **Behavior:** Load agent config (handoffConfig); load session handoffData (qualifying results, handoffSummary). Build whisper text (e.g. “You’re receiving a transfer from the AI agent. Summary: …” using handoffSummary and qualifying results).
-- **Response:** JSON suitable for Exotel **pre_agent_transfer** webhook:
-  - `agent_transfer_message`: { text: "…" } (whisper played to human before connect).
-  - Optional: `conversation_assistant_id`, `webhook_config` overrides if needed.
-- Document that this URL is invoked by the Exotel flow after call completion (or when transfer is requested) to get the whisper/config for the transfer.
-
-Rationale: Exotel VoiceBot docs describe pre_agent_transfer response with `agent_transfer_message`; JSON first keeps integration simple; exoML can be added as an alternative response format if required.
-
-**Post-implementation:** handoff-config returns **exoML XML** by default: `<Response><Dial><Number plain_whisper="...">+number</Number></Dial></Response>` for transfer, or empty `<Response></Response>` when session outcome is `no_handoff`. Optional `?format=json` returns JSON. Session outcome is set by Exotel handler via tools `transfer_to_agent` (outcome handoff), `decline_handoff` (outcome no_handoff), or defaulted to no_handoff on call stop/close when unset.
-
-### 5. Call summary: workflow executed / actions taken
-
-- **trigger-call-summary** request body: add optional **actionsTaken** (array of strings or array of { action, detail }).
-- **generateAndStoreCallSummary** / **generateAndStoreConversationSummary**: Accept **actionsTaken** in options; include in the summary prompt (e.g. “Actions taken during the call: …”) and persist in stored summary (e.g. new field or appended section).
-- **Exotel handler:** When building the triggerCallSummaryViaApi payload, pass **actionsTaken** from session (e.g. `handoffData.workflowExecuted`) or from a handler-level list populated when a handoff workflow is executed.
-
-Rationale: Ensures “workflow executed” or “action taken” is visible in both stored summary and email.
+- Exotel API for initiating outbound call (connecting customer and sales number) must be available and configured (e.g. Make Call / Connect-style API).
+- The Exotel flow must be configured to call the handoff-config API (with sessionId/callSid and siteId) **as an independent step post call completion** so the correct exoML (or JSON) is returned and the transfer (or no-transfer) is executed after our session is closed and summary is triggered.
 
 ---
 
@@ -123,10 +132,10 @@ Rationale: Ensures “workflow executed” or “action taken” is visible in b
 2. Agent config: add `enableHandoff` and `handoffConfig` to types and `getAgentConfigBySiteId`.
 3. Session: extend `SessionInfo` with `handoffData`; ensure session can be updated (merge) when qualifying/handoff completes.
 4. Workflow: add sales-handoff workflow (initiate-sales-callback) in askable/lib/workflow.
-5. API: add /api/exotel/handoff-config (or equivalent) returning JSON with whisper for transfer.
-6. Call summary: add actionsTaken to trigger-call-summary, call-summary, and conversation-summary; Exotel handler passes actionsTaken in payload.
-7. Website handler: when handoff enabled, collect phone, show “you’ll get a callback” message, run initiate-sales-callback workflow.
-8. Exotel handler: when handoff enabled, use qualification config in system prompt / tools, collect answers into session handoffData, and on “transfer” use handoff-config API (or transfer logic) and include workflow/action in summary.
+5. API: add GET /api/exotel/handoff-config returning exoML (and optional JSON) with whisper for transfer; session-outcome based.
+6. Call summary: add actionsTaken to trigger-call-summary, call-summary, and conversation-summary; Exotel and website handlers pass actionsTaken in payload.
+7. Website handler: when handoff enabled, tool request_sales_callback; run initiate-sales-callback workflow; record actionsTaken for conversation summary.
+8. Exotel handler: when handoff enabled, qualification from config, tools transfer_to_agent and decline_handoff; on either tool call, set handoffData.outcome (and handoffSummary/workflowExecuted), trigger call summary via API, then close session cleanly so Exotel can invoke handoff-config post call completion.
 
 ---
 

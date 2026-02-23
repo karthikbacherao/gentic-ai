@@ -8,7 +8,6 @@
 import WebSocket from 'ws';
 import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
-import { StartSensitivity, EndSensitivity } from '@google/genai';
 import { buildEcommerceTools } from '@/lib/ecommerce/gemini-tools';
 
 const logger = createLogger('gemini-connection');
@@ -225,8 +224,9 @@ export function createGeminiConnection(
           realtimeInputConfig: {
             automaticActivityDetection: {
               disabled: false, // default
-              startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH as any,
-              endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH as any,
+              // Use high sensitivity for start/end of speech without importing enums from @google/genai
+              startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH' as any,
+              endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH' as any,
               prefixPaddingMs: 20,
               silenceDurationMs: 200,
             }

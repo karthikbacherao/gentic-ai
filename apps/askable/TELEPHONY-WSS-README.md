@@ -125,6 +125,31 @@ wss://domain.com/api/voice/ws/{sessionId}/{callSid}/{from}
 - Total parameter length (as query string equivalent) ≤ 256 characters
 - Parameters are URL-encoded automatically
 
+## Tunnels (ngrok / cloudflared) and "bad handshake"
+
+When Exotel connects to the WSS URL returned by get-vapi-url, you may see:
+
+- **Exotel passthru:** `Stream[Error]: 3009 failed to establish ws conn  websocket: bad handshake`
+- **ngrok dashboard:** 502 or no successful upgrade
+
+**Cause (ngrok free tier):** ngrok shows a browser interstitial ("Visit Site") for first-time visits. For WebSocket, the **client** (Exotel) must receive a `101 Switching Protocols` response. If ngrok returns the interstitial HTML instead of proxying the upgrade, the handshake fails. On the free plan you cannot add the `ngrok-skip-browser-warning` header at the edge, and Exotel’s client does not send that header.
+
+**Recommended fix – use Cloudflare Tunnel for the WebSocket URL:**
+
+1. Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation/).
+2. Expose the ws-server port (e.g. 3001). Use `127.0.0.1` so cloudflared uses IPv4 (avoid "connection refused" when it tries `[::1]:3001`):
+   ```bash
+   cloudflared tunnel --url http://127.0.0.1:3001
+   ```
+3. Use the printed `*.trycloudflare.com` (or your custom tunnel) URL as the WebSocket host. Set:
+   - `WS_HOSTNAME=<your-cloudflared-host>` or `NGROK_WS_HOST=<your-cloudflared-host>`
+   so get-vapi-url returns `wss://<your-cloudflared-host>/api/voice/ws/...`. There is no interstitial, so the WebSocket handshake succeeds.
+
+**Alternatives:**
+
+- **Paid ngrok:** Use a traffic policy to add `ngrok-skip-browser-warning` at the edge so the interstitial is skipped for the WebSocket tunnel.
+- **Single-port dev:** Run `npm run dev:tunnel` and point one tunnel (ngrok or cloudflared) at port 3000; both Next and the WebSocket server run on that port.
+
 ## WebSocket Server Configuration
 
 The WebSocket server accepts connections to `/api/voice/ws` and sub-paths using a `verifyClient` function:

@@ -93,7 +93,8 @@ const logger = createLogger('ws-server');
 // In development, default to 3001
 const defaultPort = process.env.NODE_ENV === 'production' ? 8080 : 3001;
 const port = parseInt(process.env.WS_PORT || defaultPort.toString(), 10);
-const hostname = process.env.HOSTNAME || '0.0.0.0';
+// Bind to 0.0.0.0 so cloudflared/tunnels connecting to 127.0.0.1:port can reach us (system HOSTNAME is often 'localhost' and can bind IPv6-only)
+const hostname = process.env.WS_BIND_ADDRESS || '0.0.0.0';
 
 logger.info('🚀 Starting WebSocket server...', {
   port,
@@ -155,8 +156,22 @@ const wss = new WebSocket.Server({
 
 wss.on('connection', async (ws, req) => {
   const connectionStartTime = Date.now();
-  const url = new URL(req.url || '/', `http://${req.headers.host}`);
-  
+  // Log immediately so we know the WebSocket upgrade reached this server (helps debug 502 when using ngrok)
+  logger.info('🔌 [ws-server] WebSocket connection received', {
+    url: req.url,
+    host: req.headers.host,
+    connection: 'upgrade OK',
+  });
+
+  let url;
+  try {
+    url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  } catch (urlErr) {
+    logger.error('❌ [ws-server] Invalid request URL', { url: req.url, host: req.headers.host, error: urlErr.message });
+    ws.close(1011, 'Invalid URL');
+    return;
+  }
+
   // Try to parse from path first: /api/voice/ws/{sessionId}/{callSid}/{from}
   let sessionId = null;
   let callSid = null;
@@ -200,20 +215,23 @@ wss.on('connection', async (ws, req) => {
     hasSampleRate: !!sampleRateParam,
   });
   
-  const sampleRate = sampleRateParam ? parseInt(sampleRateParam, 10) : 8000;
   const validSampleRates = [8000, 16000, 24000];
-  const finalSampleRate = validSampleRates.includes(sampleRate) ? sampleRate : 8000;
+  // Will be set after we have session (session.sampleRate from get-vapi-url when Exotel strips query params)
+  let finalSampleRate = 8000;
+  if (sampleRateParam) {
+    const sampleRate = parseInt(sampleRateParam, 10);
+    finalSampleRate = validSampleRates.includes(sampleRate) ? sampleRate : 8000;
+  }
 
   if (!sampleRateParam) {
-    logger.warn('⚠️ [Sample Rate Debug] No sample-rate parameter found in WebSocket URL', {
+    logger.info('🔍 [Sample Rate Debug] No sample-rate in WebSocket URL; will use session.sampleRate if available after lookup', {
       url: req.url,
       allQueryParams,
-      usingDefault: finalSampleRate,
     });
-  } else if (sampleRate !== finalSampleRate) {
+  } else if (parseInt(sampleRateParam, 10) !== finalSampleRate) {
     logger.warn('⚠️ [Sample Rate Debug] Invalid sample rate parameter', {
       provided: sampleRateParam,
-      parsed: sampleRate,
+      parsed: parseInt(sampleRateParam, 10),
       using: finalSampleRate,
     });
   } else {
@@ -314,6 +332,20 @@ wss.on('connection', async (ws, req) => {
   });
   
   const session = await getSession(sessionId);
+
+  // When Exotel/ngrok strips query params, use sample rate stored in session (set by get-vapi-url)
+  if (!sampleRateParam && session?.sampleRate && validSampleRates.includes(session.sampleRate)) {
+    finalSampleRate = session.sampleRate;
+    logger.info('🔍 [Sample Rate Debug] Using session.sampleRate (query params not present)', {
+      sampleRate: finalSampleRate,
+      sessionId,
+    });
+  } else if (!sampleRateParam) {
+    logger.warn('⚠️ [Sample Rate Debug] No sample-rate in URL and none in session, using default', {
+      usingDefault: finalSampleRate,
+      sessionId,
+    });
+  }
   
   if (!session && protocol !== 'exotel') {
     logger.error('❌ Session not found:', {

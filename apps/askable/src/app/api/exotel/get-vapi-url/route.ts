@@ -325,9 +325,11 @@ export async function GET(request: NextRequest) {
     let wssPort: string | null = null;
     
     if (!isProduction) {
-      // Development - always use ngrok URL (no port needed, ngrok handles it)
-      wssHost = 'allowed-fully-husky.ngrok-free.app';
-      logger.debug('Using ngrok URL for development', { wssHost });
+      // Development - use tunnel URL for WS (must be the tunnel that forwards to ws-server port, e.g. 3001).
+      // Set WS_HOSTNAME, WEBSOCKET_HOSTNAME, or NGROK_WS_HOST to your WS tunnel host.
+      // Note: ngrok free tier can cause "websocket: bad handshake" (interstitial). Use cloudflared or paid ngrok for the WS tunnel; see TELEPHONY-WSS-README.md.
+      wssHost = wsHostname || process.env.NGROK_WS_HOST || 'allowed-fully-husky.ngrok-free.app';
+      logger.debug('Using ngrok/tunnel URL for development', { wssHost, source: wsHostname ? 'WS_HOSTNAME' : process.env.NGROK_WS_HOST ? 'NGROK_WS_HOST' : 'default' });
     } else {
       // Production - use separate WebSocket hostname
       // Default to askable-ws.gentic.in if not set via environment variable
