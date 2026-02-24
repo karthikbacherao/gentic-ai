@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
+import { formatPhoneToE164 } from '@/lib/phone';
 
 export const runtime = 'nodejs';
 
@@ -17,14 +18,17 @@ const logger = createLogger('exotel-trigger-call');
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { customerPhone, salesPhone, tenantId, userId, context } = body;
+    const { customerPhone: rawCustomerPhone, salesPhone: rawSalesPhone, tenantId, userId, context } = body;
 
-    if (!customerPhone || !salesPhone) {
+    if (!rawCustomerPhone || !rawSalesPhone) {
       return NextResponse.json(
         { error: 'customerPhone and salesPhone are required' },
         { status: 400 }
       );
     }
+
+    const customerPhone = formatPhoneToE164(rawCustomerPhone) || rawCustomerPhone;
+    const salesPhone = formatPhoneToE164(rawSalesPhone) || rawSalesPhone;
 
     const subdomain = process.env.EXOTEL_SUBDOMAIN;
     const accountSid = process.env.EXOTEL_ACCOUNT_SID;

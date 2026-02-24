@@ -1920,12 +1920,15 @@ export async function handleExotelConnection(
           responses.push({ id: fc.id, name: fc.name, response: { success: true } });
         } else if (fc.name === 'request_sales_callback' && currentSession?.enableHandoff && currentSession.handoffConfig?.handoffPhoneNumbers?.length && fc.args) {
           const args = fc.args as { phone?: string; name?: string };
-          const customerPhone = typeof args.phone === 'string' ? args.phone.trim() : '';
-          if (!customerPhone) {
+          const rawPhone = typeof args.phone === 'string' ? args.phone.trim() : '';
+          if (!rawPhone) {
             responses.push({ id: fc.id, name: fc.name, response: { success: false, error: 'Phone number is required' } });
           } else {
             try {
-              const salesPhone = currentSession.handoffConfig!.handoffPhoneNumbers![0];
+              const { formatPhoneToE164 } = await import('@/lib/phone');
+              const customerPhone = formatPhoneToE164(rawPhone) || rawPhone;
+              const salesPhoneRaw = currentSession.handoffConfig!.handoffPhoneNumbers![0];
+              const salesPhone = formatPhoneToE164(salesPhoneRaw) || salesPhoneRaw;
               const { actionDescription } = await runInitiateSalesCallbackWorkflow({
                 customerPhone,
                 salesPhone,

@@ -1,8 +1,8 @@
 import { Redis } from '@upstash/redis'
 
 const redis = new Redis({
-    url: 'https://frank-bonefish-33271.upstash.io',
-    token: 'AYH3AAIncDE1NTI2MTUzNGEyMjg0ODYwYWM5YzlmYWU4MDU2OGNjYnAxMzMyNzE',
+  url: process.env.UPSTASH_REDIS_URL ?? '',
+  token: process.env.UPSTASH_REDIS_TOKEN ?? '',
 })
 
 export default redis;

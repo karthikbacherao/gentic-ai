@@ -99,6 +99,8 @@ export async function POST(request: NextRequest) {
       allowedDomains: agentConfig.allowedDomains || [],
       collectDataEnabled: agentConfig.collectDataEnabled || false,
       enableEcommerce: agentConfig.enableEcommerce || false,
+      enableHandoff: agentConfig.enableHandoff || false,
+      handoffPhoneNumbers: agentConfig.handoffConfig?.handoffPhoneNumbers?.length ?? 0,
       eCommerce: agentConfig.eCommerce ? {
         shopifyUrl: agentConfig.eCommerce.shopifyUrl,
         enableSearchProducts: agentConfig.eCommerce.enableSearchProducts || false,

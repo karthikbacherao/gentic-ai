@@ -39,6 +39,41 @@ export function normalizePhoneNumber(phoneNumber: string): string {
 }
 
 /**
+ * Format phone number for outbound calls/APIs (Exotel, etc.) in E.164: +918197991999 or +19197609669.
+ * Strips non-digits, then adds country code if missing.
+ *
+ * @param phoneNumber - Phone number in any format (e.g. "8197991999", "98197991999", "+91 81979 99199", "919761234567")
+ * @returns E.164 string (e.g. "+918197991999", "+19197609669") or empty string if invalid
+ */
+export function formatPhoneToE164(phoneNumber: string): string {
+  if (!phoneNumber || typeof phoneNumber !== 'string') return '';
+  const digits = phoneNumber.replace(/\D/g, '');
+  if (digits.length < 10) return '';
+
+  // Already has country code: 12 digits starting with 91 (India)
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+${digits}`;
+  }
+  // 11 digits starting with 1 (US/NA)
+  if (digits.length === 11 && digits.startsWith('1')) {
+    return `+${digits}`;
+  }
+  // 10 digits: assume India (+91) if first digit is 6–9, else US (+1)
+  if (digits.length === 10) {
+    const first = digits[0];
+    if (first >= '6' && first <= '9') return `+91${digits}`;
+    if (first >= '2' && first <= '9') return `+1${digits}`;
+    return `+91${digits}`;
+  }
+  // 11 digits starting with 0 (Indian national: 0 + 10 digits) -> +91 + 10 digits
+  if (digits.length === 11 && digits.startsWith('0')) {
+    return `+91${digits.slice(1)}`;
+  }
+  // Fallback: prefix + and use as-is (e.g. other country codes)
+  return `+${digits}`;
+}
+
+/**
  * Get all possible phone number variations for lookup
  * Exotel may send phone numbers in different formats, so we check multiple variations
  * 

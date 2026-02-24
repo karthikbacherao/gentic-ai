@@ -158,13 +158,13 @@ export function createGeminiConnection(
             {
               name: 'request_sales_callback',
               description:
-                'Use when the user wants to receive a callback from a sales or support agent. Collect their phone number, then call this tool with the customer phone. The system will initiate a call connecting the customer with an agent. Tell the user they will receive a callback shortly.',
+                'Use when the user wants to receive a callback from a sales or support agent. You must collect the full phone number including country or area code (or confirm it with the user), then call this tool with the phone in the correct format. The system will initiate a call connecting the customer with an agent. Tell the user they will receive a callback shortly.',
               parameters: {
                 type: 'OBJECT',
                 properties: {
                   phone: {
                     type: 'STRING',
-                    description: 'Customer phone number for the callback (E.164 or national format).',
+                    description: 'Customer phone number for the callback. Must include country code in E.164 format (e.g. +918197991999 for India, +19197609669 for US). If the user gives only local digits, ask for or confirm the country/area code before calling this tool.',
                   },
                   name: { type: 'STRING', description: 'Optional customer name.' },
                 },

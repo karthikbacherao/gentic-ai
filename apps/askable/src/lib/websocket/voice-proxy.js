@@ -64,32 +64,43 @@ if (!process.env.TS_NODE_REGISTERED) {
 const WebSocket = require('ws');
 const { Redis } = require('@upstash/redis');
 
+// Log levels: off < error < warn < info < debug < trace (trace = per-chunk verbose)
+const LOG_LEVEL_ORDER = { off: 0, error: 1, warn: 2, info: 3, debug: 4, trace: 5 };
+function getEffectiveLogLevel() {
+  const env = (process.env.ASKABLE_LOG_LEVEL || '').trim().toLowerCase();
+  if (LOG_LEVEL_ORDER[env] !== undefined) return env;
+  if (process.env.NODE_ENV === 'development') return 'debug';
+  return 'warn';
+}
+
 // Simple logger wrapper for CommonJS
-// In production, this could import the actual logger, but for now we'll use a simple wrapper
 const createLogger = (prefix) => {
   const prefixStr = prefix ? `[${prefix}]` : '';
+  const effective = getEffectiveLogLevel();
+  const levelNum = LOG_LEVEL_ORDER[effective] ?? LOG_LEVEL_ORDER.warn;
   return {
+    trace: (message, ...args) => {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.trace) {
+        console.debug(`${prefixStr} ${message}`, ...args);
+      }
+    },
     debug: (message, ...args) => {
-      if (process.env.ASKABLE_LOG_LEVEL !== 'off' && 
-          (process.env.NODE_ENV === 'development' || process.env.ASKABLE_LOG_LEVEL === 'debug')) {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.debug) {
         console.debug(`${prefixStr} ${message}`, ...args);
       }
     },
     info: (message, ...args) => {
-      if (process.env.ASKABLE_LOG_LEVEL !== 'off' && 
-          process.env.ASKABLE_LOG_LEVEL !== 'error' && 
-          process.env.ASKABLE_LOG_LEVEL !== 'warn') {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.info) {
         console.info(`${prefixStr} ${message}`, ...args);
       }
     },
     warn: (message, ...args) => {
-      if (process.env.ASKABLE_LOG_LEVEL !== 'off' && 
-          process.env.ASKABLE_LOG_LEVEL !== 'error') {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.warn) {
         console.warn(`${prefixStr} ${message}`, ...args);
       }
     },
     error: (message, ...args) => {
-      if (process.env.ASKABLE_LOG_LEVEL !== 'off') {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.error) {
         console.error(`${prefixStr} ${message}`, ...args);
       }
     },
@@ -115,10 +126,10 @@ function formatToolCallArgsForLog(args) {
   return out;
 }
 
-// Initialize Redis client
+// Initialize Redis client (same env as @/lib/redis so API and ws-server share the same instance)
 const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_URL || 'https://frank-bonefish-33271.upstash.io',
-  token: process.env.UPSTASH_REDIS_TOKEN || 'AYH3AAIncDE1NTI2MTUzNGEyMjg0ODYwYWM5YzlmYWU4MDU2OGNjYnAxMzMyNzE',
+  url: process.env.UPSTASH_REDIS_URL ?? '',
+  token: process.env.UPSTASH_REDIS_TOKEN ?? '',
 });
 
 /**
@@ -671,16 +682,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       if (queuedMessage && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
         geminiWs.send(queuedMessage);
         processedCount++;
-        if (process.env.NODE_ENV === 'development') {
-          // Try to detect if this is an audio message (contains media_chunks)
-          const isAudioMessage = queuedMessage.includes('media_chunks');
-          logger.debug('📤 [VoiceProxy] Sent queued message to Gemini', {
-            sessionId,
-            messageType: isAudioMessage ? 'audio chunk' : 'other',
-            remainingInQueue: messageQueue.length,
-            processedCount,
-          });
-        }
+        const isAudioMessage = queuedMessage.includes('media_chunks');
+        logger.trace('📤 [VoiceProxy] Sent queued message to Gemini', {
+          sessionId,
+          messageType: isAudioMessage ? 'audio chunk' : 'other',
+          remainingInQueue: messageQueue.length,
+          processedCount,
+        });
       }
     }
     return processedCount;
@@ -887,13 +895,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             {
               name: 'request_sales_callback',
               description:
-                'Use when the user wants to receive a callback from a sales or support agent. Collect their phone number, then call this tool with the customer phone. The system will initiate a call connecting the customer with an agent. Tell the user they will receive a callback shortly.',
+                'Use when the user wants to receive a callback from a sales or support agent. You must collect the full phone number including country or area code (or confirm it with the user), then call this tool with the phone in the correct format. The system will initiate a call connecting the customer with an agent. Tell the user they will receive a callback shortly.',
               parameters: {
                 type: 'OBJECT',
                 properties: {
                   phone: {
                     type: 'STRING',
-                    description: 'Customer phone number for the callback (E.164 or national format).',
+                    description: 'Customer phone number for the callback. Must include country code in E.164 format (e.g. +918197991999 for India, +19197609669 for US). If the user gives only local digits, ask for or confirm the country/area code before calling this tool.',
                   },
                   name: { type: 'STRING', description: 'Optional customer name.' },
                 },
@@ -1148,13 +1156,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                   functionResponses.push({ id: fc.id || fc.name, name: fc.name || 'send_collected_data', response: { success: true } });
                 } else if (fc.name === 'request_sales_callback' && session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length && fc.args) {
                   const args = fc.args || {};
-                  const customerPhone = typeof args.phone === 'string' ? args.phone.trim() : '';
-                  if (!customerPhone) {
+                  const rawPhone = typeof args.phone === 'string' ? args.phone.trim() : '';
+                  if (!rawPhone) {
                     functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: 'Phone number is required' } });
                   } else {
                     try {
+                      const { formatPhoneToE164 } = require('@/lib/phone');
+                      const customerPhone = formatPhoneToE164(rawPhone) || rawPhone;
+                      const salesPhoneRaw = session.handoffConfig.handoffPhoneNumbers[0];
+                      const salesPhone = formatPhoneToE164(salesPhoneRaw) || salesPhoneRaw;
                       const { runInitiateSalesCallbackWorkflow } = require('@/lib/workflow/sales-handoff');
-                      const salesPhone = session.handoffConfig.handoffPhoneNumbers[0];
                       const { actionDescription } = await runInitiateSalesCallbackWorkflow({
                         customerPhone,
                         salesPhone,
@@ -1394,7 +1405,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         } else {
           // Log when we receive server content but no transcription (helps debug why audio isn't being recognized)
           if (serverContent && Object.keys(serverContent).length > 0) {
-            logger.debug('🔍 [VoiceProxy] Received server content but no input transcription', {
+            logger.trace('🔍 [VoiceProxy] Received server content but no input transcription', {
               sessionId,
               hasOutputTranscription: !!(serverContent?.outputTranscription || serverContent?.output_transcription),
               hasAudio: !!(serverContent?.inlineData?.data),
@@ -1631,8 +1642,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         // });
         
         const message = JSON.parse(rawData);
-        // Lightweight debug log for incoming client messages (dev-focused)
-        logger.debug('📥 [VoiceProxy] Received client message', {
+        logger.trace('📥 [VoiceProxy] Received client message', {
             sessionId,
             type: message.type,
             hasAudio: !!message.audio,
@@ -1644,7 +1654,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         
         // Handle audio chunks from client
         if (message.type === 'audio' && message.audio) {
-          logger.debug('🎙️ [VoiceProxy] Received audio chunk from client', {
+          logger.trace('🎙️ [VoiceProxy] Received audio chunk from client', {
             sessionId,
             audioLength: message.audio.length,
           });
@@ -1674,7 +1684,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           };
           
           messageToSend = JSON.stringify(realtimeInput);
-          logger.debug('📦 [VoiceProxy] Prepared audio message for Gemini', {
+          logger.trace('📦 [VoiceProxy] Prepared audio message for Gemini', {
             sessionId,
             messageLength: messageToSend.length,
             audioDataLength: message.audio.length,
@@ -1694,7 +1704,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           };
           
           messageToSend = JSON.stringify(endMessage);
-          logger.debug('Prepared audio stream end message for Gemini');
+          logger.trace('Prepared audio stream end message for Gemini');
         }
         
         // Send immediately if Gemini is ready, otherwise queue it
@@ -1702,7 +1712,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
             // Gemini is ready and setup is sent - send immediately
             const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
-            logger.debug('📤 [VoiceProxy] Sending message to Gemini', {
+            logger.trace('📤 [VoiceProxy] Sending message to Gemini', {
               sessionId,
               messageType,
               audioLength: message.audio?.length || 0,
@@ -1710,7 +1720,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               queueSize: messageQueue.length,
             });
             geminiWs.send(messageToSend);
-            logger.debug('✅ [VoiceProxy] Message sent to Gemini successfully', {
+            logger.trace('✅ [VoiceProxy] Message sent to Gemini successfully', {
               sessionId,
               messageType,
             });
@@ -1718,7 +1728,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             // Queue message for later
             messageQueue.push(messageToSend);
             const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
-            logger.debug('Queued message for Gemini (not ready yet)', {
+            logger.trace('Queued message for Gemini (not ready yet)', {
               sessionId,
               messageType,
               queueSize: messageQueue.length,
