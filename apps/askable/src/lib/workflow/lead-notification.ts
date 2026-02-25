@@ -448,11 +448,8 @@ export async function draftSalesEmail(
     // Sender identity for signature – fully specified so AI doesn't leave placeholders
     const senderName = process.env.ASKABLE_SENDER_NAME || 'Askable Sales Team';
     const senderTitle = process.env.ASKABLE_SENDER_TITLE || 'Sales';
-    // Schedule demo URL (used explicitly in CTA)
-    const scheduleDemoUrl =
-      process.env.ASKABLE_SCHEDULE_DEMO_URL || `${emailDemoBaseUrl}/demo`;
 
-    const emailPrompt = `You are a sales email writer for Askable, an AI-powered voice assistant platform that helps businesses provide 24/7 customer support and sales assistance.
+    const emailPrompt = `You are a sales email writer for Askable, an AI-powered voice-led assistant that helps businesses run Sales and Customer Support conversations over voice.
 
 Lead Information:
 - Name: ${leadData.name || leadData.email}
@@ -464,34 +461,37 @@ ${fullDemoUrl ? `- Demo URL: ${fullDemoUrl}` : ''}
 Write a crisp, professional sales email that:
 1. Positions Askable favorably as a solution for their business
 2. Is personalized based on the lead's information (name, business type if available)
-3. Highlights key benefits: 24/7 availability, multilingual support, lead generation, customer support automation
-4. Includes a clear call-to-action that uses the **demo URL** if available (shown above as \"Demo URL: ${fullDemoUrl}\") so the user can open their personalized Askable demo.
-5. Includes a second clear call-to-action to schedule a live walkthrough using this exact link: ${scheduleDemoUrl}
+3. Highlights key benefits and primary use cases, such as:
+   - Handling inbound customer queries 24/7
+   - Qualifying and routing sales leads
+   - Recovering abandoned carts or missed opportunities
+   - Reducing call-center workload while improving response times
+4. Includes a single, clear call-to-action that uses the **demo URL** if available (shown above as \"Demo URL: ${fullDemoUrl}\") so the recipient can open their personalized Askable demo.
+5. The email body must contain exactly ONE link, which must be the Askable demo URL (${fullDemoUrl}). Do NOT add any other hyperlinks or URLs (no Calendly or other links).
 6. Is concise (2-3 short paragraphs maximum)
 7. Has a professional but friendly tone
 
 Important formatting and completeness rules:
 - The email must be fully ready to send as-is. DO NOT leave any template fields or placeholders like [Your Name], [Company], [Signature], etc.
 - Use the following sender identity in the signature:
-  - Sender: Askable Sales Team
+  - Sender: ${senderName}
+  - Title: ${senderTitle}
 - At the end of the email body, include a complete signature block, for example:
 
 Best regards,
-Askable Sales Team
-https://askable.gentic.in
+${senderName}
+Askable Voice-led Sales & Support
 
 Do NOT output generic placeholders. Always fill in the actual sender name and title as given above.
 
 Call-to-action and link rules:
-- If a Demo URL is provided (see line \"Demo URL: ${fullDemoUrl}\" in the context above), you MUST include that exact URL **in the email body** as a clickable link or plain URL. For example: \"You can explore your personalized Askable demo here: ${fullDemoUrl}\". Do NOT change, shorten, or omit this URL.
-- The email MUST also contain a visible call-to-action that links to ${scheduleDemoUrl}.
-- Use clear, natural sentences for the CTAs, for example:
-  - \"You can explore your personalized Askable demo here: ${fullDemoUrl}\"
-  - \"You can schedule a live walkthrough here: ${scheduleDemoUrl}\"
+- If a Demo URL is provided (see line \"Demo URL: ${fullDemoUrl}\" in the context above), you MUST include that exact URL **once** in the email body as a clickable link or plain URL. For example: \"You can explore your personalized Askable demo here: ${fullDemoUrl}\". Do NOT change, shorten, or omit this URL.
+- The email MUST NOT contain any other URLs or hyperlinks (only the demo URL is allowed).
+- Use a clear, natural sentence for the CTA that points to ${fullDemoUrl}.
 
 Subject line should be compelling and personalized.
 
-Format your response as JSON with "subject" and "body" fields. The body should be HTML-formatted email content and must already include the complete signature block AND the working schedule-demo link.`;
+Format your response as JSON with "subject" and "body" fields. The body should be HTML-formatted email content and must already include the complete signature block. Ensure the body contains exactly ONE hyperlink/URL (the Askable demo URL).`;
 
     const genAI = new GoogleGenAI({ apiKey });
     const result = await genAI.models.generateContent({

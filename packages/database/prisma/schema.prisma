@@ -863,6 +863,132 @@ model Waitlist {
   @@index([status])
 }
 
+/// Askable Company Dashboard: Business leads generated from internal workflows
+/// Multi-tenant and user-aware. Stores high-level business/organization lead info.
+model AskCdBusinessLead {
+  id        String   @id @default(cuid())
+  tenantId  String   // Tenant identifier (e.g. 'askable-internal-dashboard')
+  userId    String   // User who generated/imported the lead
+
+  /// Original natural language criteria used to generate this lead list
+  criteria  String
+
+  /// Business information parsed from model output
+  name          String
+  website       String?
+  industry      String?
+  subIndustry   String?
+  country       String?
+  region        String?
+  city          String?
+  revenueMin    Int?
+  revenueMax    Int?
+  employeeCount Int?
+
+  /// Free-form JSON blob with any additional fields returned by the model
+  rawData   Json?
+
+  /// Lifecycle status within the internal dashboard
+  /// e.g. 'new', 'enriched', 'people-found', 'emailed', 'converted', 'disqualified'
+  status    String   @default("new")
+  source    String?  // e.g. 'leads-generation', 'manual-import'
+
+  /// Relations
+  people    AskCdPersonLead[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([status])
+  @@map("ask-cd-business-leads")
+}
+
+/// Askable Company Dashboard: Contact/people leads attached to a business lead
+/// Each record represents a single person we may contact via email.
+model AskCdPersonLead {
+  id              String   @id @default(cuid())
+  tenantId        String   // Tenant identifier (e.g. 'askable-internal-dashboard')
+  userId          String   // User who generated/imported the person lead
+  businessLeadId  String   // FK to AskCdBusinessLead
+
+  /// Basic contact profile
+  fullName        String
+  firstName       String?
+  lastName        String?
+  roleTitle       String?
+  seniority       String?
+  department      String?
+
+  /// Contact channels
+  email           String?
+  phoneNumber     String?
+  linkedinUrl     String?
+  twitterHandle   String?
+
+  /// Context for why this person is relevant (e.g. 'Head of Growth', 'VP Sales')
+  relevanceReason String?
+
+  /// Free-form JSON blob with any additional fields returned by the model
+  rawData         Json?
+
+  /// Lead/contact status within email workflows
+  /// e.g. 'new', 'queued-for-email', 'email-sent', 'opened', 'clicked', 'unsubscribed', 'bounced'
+  status          String   @default("new")
+
+  /// Last outbound provider metadata
+  lastProvider     String? // e.g. 'mailerlite'
+  lastProviderId   String? // e.g. MailerLite subscriber or message id
+
+  businessLead    AskCdBusinessLead @relation(fields: [businessLeadId], references: [id])
+  emailEvents     AskCdEmailEvent[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([businessLeadId])
+  @@index([status])
+  @@map("ask-cd-person-leads")
+}
+
+/// Askable Company Dashboard: Email engagement events per person lead
+/// Populated from MailerLite (or other provider) webhooks.
+model AskCdEmailEvent {
+  id             String   @id @default(cuid())
+  tenantId       String   // Tenant identifier (e.g. 'askable-internal-dashboard')
+  userId         String   // User who owns the workflow / campaign
+  personLeadId   String   // FK to AskCdPersonLead
+
+  /// Provider context (e.g. 'mailerlite') and raw identifiers
+  provider       String
+  providerEventId String? // Provider-specific event id if available
+  messageId      String?  // Outbound message id
+  campaignId     String?  // Campaign / automation id
+
+  /// Normalized event type, e.g. 'sent', 'delivered', 'opened', 'clicked', 'unsubscribed', 'bounced'
+  eventType      String
+
+  /// Timestamp from provider if supplied, otherwise createdAt
+  eventAt        DateTime?
+
+  /// Raw payload from provider for debugging / additional fields
+  payload        Json?
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  personLead     AskCdPersonLead @relation(fields: [personLeadId], references: [id])
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([personLeadId])
+  @@index([provider, eventType])
+  @@map("ask-cd-email-events")
+}
+
 /// Onboarding Agent: Core agent configuration for onboarding flows
 /// Multi-tenant system for creating AI-powered onboarding agents
 model OBAgent {
