@@ -48,6 +48,45 @@ const companyDashboardConfig = {
       ],
     },
     {
+      id: 'lead-enrichment',
+      slug: 'lead-enrichment',
+      title: 'Lead Enrichment',
+      description:
+        'Paste any details you have about a prospect or business and let Askable enrich it into structured lead and contact data, stored in the internal database and synced to HubSpot.',
+      category: 'Enrichment',
+      stepsSummary: [
+        'Paste free-form details (email, website, notes, etc.)',
+        'Use AI to enrich into business + contact records',
+        'Save enrichment into internal DB and HubSpot CRM',
+      ],
+    },
+    {
+      id: 'lead-scoring',
+      slug: 'lead-scoring',
+      title: 'Lead Scoring',
+      description:
+        'Score and prioritize enriched leads based on fit, intent, and context so sales knows who to engage first.',
+      category: 'Scoring',
+      stepsSummary: [
+        'Select leads from the internal database',
+        'Use AI to assign scores and fit labels',
+        'Review and pick the highest-priority leads for outreach',
+      ],
+    },
+    {
+      id: 'business-enrichment',
+      slug: 'business-enrichment',
+      title: 'Business Enrichment',
+      description:
+        'Deeply enrich target accounts with additional context like segments, markets, and signals that matter for outreach.',
+      category: 'Enrichment',
+      stepsSummary: [
+        'Select businesses from the internal database',
+        'Use AI to enrich account-level details',
+        'Sync enriched data back into HubSpot and internal DB',
+      ],
+    },
+    {
       id: 'email-lead',
       slug: 'email-lead',
       title: 'Email Leads',

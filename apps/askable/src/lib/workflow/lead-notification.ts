@@ -166,11 +166,11 @@ export async function createDemoForLead(
 
     const demoData = await response.json();
 
-    // Convert demo URL to full URL if it's just a path
+    // Convert demo URL to full URL if it's just a path.
+    // IMPORTANT: Always use a non-localhost base for links that go into emails,
+    // so that even when this workflow runs on dev, recipients get a production URL.
     const demoBaseUrl =
-      process.env.LEAD_WORKFLOW_BASE_URL ||
-      process.env.NEXT_PUBLIC_APP_URL ||
-      'https://askable.gentic.in';
+      process.env.LEAD_WORKFLOW_BASE_URL || 'https://askable.gentic.in';
     
     let fullDemoUrl = demoData.demoUrl;
     if (fullDemoUrl && fullDemoUrl.startsWith('/')) {
@@ -343,10 +343,17 @@ Format your response as JSON with "subject" and "body" fields. The body should b
 
     // Ensure we have both subject and body
     if (!emailDraft.subject) {
-      emailDraft.subject = `Welcome to Askable - ${leadData.name || 'Transform Your Customer Experience'}`;
+      emailDraft.subject = `Welcome to Askable - ${
+        leadData.name || 'Transform Your Customer Experience'
+      }`;
     }
     if (!emailDraft.body) {
       emailDraft.body = responseText;
+    }
+
+    // Force plain-text body: if the model still emits any HTML tags, strip them.
+    if (typeof emailDraft.body === 'string') {
+      emailDraft.body = emailDraft.body.replace(/<\/?[^>]+(>|$)/g, '');
     }
 
     await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
@@ -485,13 +492,13 @@ Askable Voice-led Sales & Support
 Do NOT output generic placeholders. Always fill in the actual sender name and title as given above.
 
 Call-to-action and link rules:
-- If a Demo URL is provided (see line \"Demo URL: ${fullDemoUrl}\" in the context above), you MUST include that exact URL **once** in the email body as a clickable link or plain URL. For example: \"You can explore your personalized Askable demo here: ${fullDemoUrl}\". Do NOT change, shorten, or omit this URL.
-- The email MUST NOT contain any other URLs or hyperlinks (only the demo URL is allowed).
-- Use a clear, natural sentence for the CTA that points to ${fullDemoUrl}.
+- If a Demo URL is provided (see line \"Demo URL: ${fullDemoUrl}\" in the context above), you MUST include that exact URL **once** in the email body as plain text (no HTML link tags). For example: \"You can explore your personalized Askable demo here: ${fullDemoUrl}\". Do NOT change, shorten, or omit this URL.
+- The email MUST NOT contain any other URLs or hyperlinks (only the demo URL in plain text is allowed).
+- Use a clear, natural sentence for the CTA that mentions ${fullDemoUrl}.
 
 Subject line should be compelling and personalized.
 
-Format your response as JSON with "subject" and "body" fields. The body should be HTML-formatted email content and must already include the complete signature block. Ensure the body contains exactly ONE hyperlink/URL (the Askable demo URL).`;
+Format your response as JSON with "subject" and "body" fields. The body must be plain-text email content (no HTML tags) and must already include the complete signature block. Ensure the body contains the Askable demo URL exactly once, as plain text.`;
 
     const genAI = new GoogleGenAI({ apiKey });
     const result = await genAI.models.generateContent({
@@ -499,9 +506,18 @@ Format your response as JSON with "subject" and "body" fields. The body should b
       contents: emailPrompt,
     });
 
-    const responseText = (result as any)?.outputText
-      || (result as any)?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text).filter(Boolean).join('\n')
-      || '';
+    const responseText =
+      (result as any)?.outputText ||
+      ((result as any)?.candidates || [])
+        .map((c: any) =>
+          (c?.content?.parts || [])
+            .map((p: any) => p?.text)
+            .filter(Boolean)
+            .join('\n')
+        )
+        .filter(Boolean)
+        .join('\n') ||
+      '';
 
     // Try to parse JSON from response
     let emailDraft;
@@ -524,12 +540,19 @@ Format your response as JSON with "subject" and "body" fields. The body should b
       };
     }
 
-    // Ensure we have both subject and body
+    // Ensure we have both subject and body (plain text)
     if (!emailDraft.subject) {
-      emailDraft.subject = `Welcome to Askable - ${leadData.name || 'Transform Your Customer Experience'}`;
+      emailDraft.subject = `Welcome to Askable - ${
+        leadData.name || 'Transform Your Customer Experience'
+      }`;
     }
     if (!emailDraft.body) {
       emailDraft.body = responseText;
+    }
+
+    // Force plain-text body: if the model still emits any HTML tags, strip them.
+    if (typeof emailDraft.body === 'string') {
+      emailDraft.body = emailDraft.body.replace(/<\/?[^>]+(>|$)/g, '');
     }
 
     await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {

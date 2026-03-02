@@ -419,7 +419,6 @@ Rules:
     where: { id: { in: createdIds } },
     include: { businessLead: true },
   });
-
   return peopleWithBusiness;
 }
 

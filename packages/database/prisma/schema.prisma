@@ -937,6 +937,10 @@ model AskCdPersonLead {
   /// e.g. 'new', 'queued-for-email', 'email-sent', 'opened', 'clicked', 'unsubscribed', 'bounced'
   status          String   @default("new")
 
+  /// Aggregate engagement score derived from provider webhooks (email, LinkedIn, WhatsApp, API, etc.)
+  /// Higher scores indicate more engaged leads. Starts at 0 and is adjusted based on events.
+  leadScore       Int      @default(0)
+
   /// Last outbound provider metadata
   lastProvider     String? // e.g. 'mailerlite'
   lastProviderId   String? // e.g. MailerLite subscriber or message id

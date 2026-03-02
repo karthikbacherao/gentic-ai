@@ -60,5 +60,17 @@ export const WORKFLOW_AI_CONFIG = {
       ],
     },
   },
+  leadEnrichment: {
+    modelId:
+      process.env.ASKABLE_WORKFLOW_LEADS_MODEL_ID ||
+      DEFAULT_LEADS_MODEL_ID,
+    generationConfig: {
+      temperature: toNumberOrDefault(
+        process.env.ASKABLE_WORKFLOW_LEAD_ENRICHMENT_TEMPERATURE,
+        0.4
+      ),
+      responseMimeType: 'application/json',
+    },
+  },
 } as const;
 

@@ -14,8 +14,10 @@ import {
   draftSalesEmail,
   type LeadData,
 } from '@/lib/workflow/lead-notification';
-import { sendEmail } from '@/lib/email';
-import { ensureDemoSubscriber, sendEmailViaMailerLite } from '@/lib/integrations/mailerlite';
+import {
+  createLemlistLeadInCampaign,
+  addLemlistLeadVariables,
+} from '@/lib/integrations/lemlist';
 import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('internal-company-email-lead');
@@ -36,8 +38,8 @@ export interface EmailLeadWorkflowResult {
  * 1. Fetches the person and associated business lead
  * 2. Creates an Askable demo for the business (if possible)
  * 3. Drafts a personalized sales email that includes the demo link
- * 4. Sends the email via internal nodemailer
- * 5. Adds/updates the lead as a MailerLite subscriber for follow-up automations
+ * 4. Drafts email content and stores it for use by downstream email tools (HubSpot, Lemlist)
+ * 5. Updates HubSpot contact with enrichment + email draft fields so CRM automations can trigger sends
  */
 export async function runEmailLeadWorkflow(
   input: EmailLeadWorkflowInput
@@ -86,15 +88,6 @@ export async function runEmailLeadWorkflow(
       include: { businessLead: true },
     });
 
-    // Resolve sales CC emails once for this workflow run
-    const salesEmailsEnv =
-      process.env.SALES_EMAILS || process.env.ASKABLE_SALES_EMAILS || '';
-    const salesCc =
-      salesEmailsEnv
-        .split(',')
-        .map((e) => e.trim())
-        .filter(Boolean) || [];
-
     for (const person of leads) {
       if (!person.email) {
         logger.warn('Skipping person lead without email', { id: person.id });
@@ -118,7 +111,7 @@ export async function runEmailLeadWorkflow(
           1
         );
 
-        const emailDraft = await draftSalesEmail(
+        const initialEmailDraft = await draftSalesEmail(
           workflow.id,
           input.userId,
           leadData,
@@ -126,28 +119,120 @@ export async function runEmailLeadWorkflow(
           2
         );
 
-        const demoUrl: string | undefined =
-          (demoData && demoData.fullDemoUrl) ||
-          (demoData && demoData.demoUrl) ||
-          undefined;
+        const followupEmailDraft = await draftSalesEmail(
+          workflow.id,
+          input.userId,
+          leadData,
+          demoData,
+          3
+        );
 
-        // Send the email using internal nodemailer, CC-ing sales if configured
-        await sendEmail({
-          to: person.email,
-          cc: salesCc.length > 0 ? salesCc : undefined,
-          subject: emailDraft.subject,
-          html: emailDraft.body,
-          text: emailDraft.body.replace(/<[^>]*>/g, ''),
-        });
+        const finalEmailDraft = await draftSalesEmail(
+          workflow.id,
+          input.userId,
+          leadData,
+          demoData,
+          4
+        );
 
-        // Ensure subscriber exists in MailerLite for follow-up automations
-        const { subscriberId } = await ensureDemoSubscriber({
-          email: person.email,
-          fullName: person.fullName || undefined,
-          tenantId: input.tenantId,
-          userId: input.userId,
-          personLeadId: person.id,
-        });
+        // Ensure we have a Lemlist lead for this contact; create it now if needed.
+        let lemlistLeadId = person.lastProvider === 'lemlist'
+          ? person.lastProviderId || undefined
+          : undefined;
+
+        if (!lemlistLeadId) {
+          const campaignId = process.env.LEMLIST_ASKABLE_DEMO_CAMPAIGN_ID;
+          if (!campaignId) {
+            logger.error(
+              'LEMLIST_ASKABLE_DEMO_CAMPAIGN_ID not configured; skipping Lemlist lead creation',
+              { personLeadId: person.id }
+            );
+          } else {
+            try {
+              const biz = business;
+              let firstName: string | undefined;
+              let lastName: string | undefined;
+
+              if (person.fullName) {
+                const parts = person.fullName.trim().split(/\s+/);
+                firstName = parts[0];
+                if (parts.length > 1) {
+                  lastName = parts.slice(1).join(' ');
+                }
+              }
+
+              let companyDomain: string | undefined;
+              if (biz?.website) {
+                try {
+                  const url = new URL(biz.website);
+                  companyDomain = url.hostname.replace(/^www\./, '');
+                } catch {
+                  companyDomain = undefined;
+                }
+              }
+
+              const icebreaker = person.relevanceReason || undefined;
+
+              const lemlistLead = await createLemlistLeadInCampaign({
+                campaignId,
+                email: person.email,
+                firstName,
+                lastName,
+                companyName: biz?.name || undefined,
+                jobTitle: person.roleTitle || undefined,
+                linkedinUrl: person.linkedinUrl || undefined,
+                phone: person.phoneNumber || undefined,
+                companyDomain,
+                icebreaker,
+              });
+
+              if (lemlistLead?._id) {
+                lemlistLeadId = lemlistLead._id;
+                await prisma.askCdPersonLead.update({
+                  where: { id: person.id },
+                  data: {
+                    lastProvider: 'lemlist',
+                    lastProviderId: lemlistLead._id,
+                  },
+                });
+              }
+            } catch (lemlistCreateError) {
+              const msg =
+                lemlistCreateError instanceof Error
+                  ? lemlistCreateError.message
+                  : String(lemlistCreateError);
+              logger.error('Failed to create Lemlist lead for person', {
+                personLeadId: person.id,
+                error: msg,
+              });
+            }
+          }
+        }
+
+        // Push these drafts into Lemlist custom variables on the lead, if we
+        // now have a Lemlist lead ID.
+        if (lemlistLeadId) {
+          try {
+            await addLemlistLeadVariables(lemlistLeadId, {
+              initialEmailSubject: initialEmailDraft.subject,
+              initialEmailBody: initialEmailDraft.body,
+              followupEmailSubject: followupEmailDraft.subject,
+              followupEmailBody: followupEmailDraft.body,
+              finalEmailSubject: finalEmailDraft.subject,
+              finalEmailBody: finalEmailDraft.body,
+            });
+          } catch (lemlistError) {
+            const msg =
+              lemlistError instanceof Error
+                ? lemlistError.message
+                : String(lemlistError);
+            logger.error('Failed to add Lemlist variables for person lead', {
+              personLeadId: person.id,
+              lemlistLeadId,
+              error: msg,
+            });
+          }
+        }
 
         await prisma.askCdPersonLead.update({
           where: { id: person.id },
