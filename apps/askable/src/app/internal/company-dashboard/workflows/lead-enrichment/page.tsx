@@ -1,13 +1,25 @@
 "use client";
 
 import * as React from 'react';
-import { Box, Typography, TextField, Button } from '@mui/material';
+import {
+  Box,
+  Typography,
+  TextField,
+  Button,
+  Stack,
+  Paper,
+  Chip,
+  Collapse,
+} from '@mui/material';
 
 export default function LeadEnrichmentPage() {
   const [freeForm, setFreeForm] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<any | null>(null);
+  const [expandedContactId, setExpandedContactId] = React.useState<string | null>(
+    null
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -49,8 +61,7 @@ export default function LeadEnrichmentPage() {
       <Typography variant="body1" color="text.secondary">
         Paste any details you have about a business or contact (email, website,
         notes, etc.). This will enrich the lead into structured business +
-        contact data, store it in the internal database, and sync contacts to
-        HubSpot.
+        contact data and store it in the internal database.
       </Typography>
 
       <Box
@@ -83,47 +94,156 @@ export default function LeadEnrichmentPage() {
       )}
 
       {result && (
-        <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <Box>
-            <Typography variant="subtitle1" gutterBottom>
-              Enriched business
-            </Typography>
-            <Box
-              component="pre"
-              sx={{
-                p: 2,
-                borderRadius: 1,
-                border: '1px solid',
-                borderColor: 'divider',
-                fontSize: 12,
-                maxHeight: 260,
-                overflow: 'auto',
-                bgcolor: 'background.paper',
-              }}
-            >
-              {JSON.stringify(result.business, null, 2)}
+        <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {/* Enriched business summary */}
+          {result.business && (
+            <Box>
+              <Typography variant="subtitle1" gutterBottom>
+                Enriched business
+              </Typography>
+              <Typography variant="body1">
+                {result.business.name || 'Unknown business'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {result.business.website || 'No website'} ·{' '}
+                {result.business.industry || '—'} ·{' '}
+                {result.business.country || '—'}
+              </Typography>
+              {result.business.notes && (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mt: 1 }}
+                >
+                  {result.business.notes}
+                </Typography>
+              )}
             </Box>
-          </Box>
+          )}
 
+          {/* Enriched contacts – collapsible, similar to business enrichment UI */}
           <Box>
             <Typography variant="subtitle1" gutterBottom>
               Enriched contacts
             </Typography>
-            <Box
-              component="pre"
-              sx={{
-                p: 2,
-                borderRadius: 1,
-                border: '1px solid',
-                borderColor: 'divider',
-                fontSize: 12,
-                maxHeight: 260,
-                overflow: 'auto',
-                bgcolor: 'background.paper',
-              }}
-            >
-              {JSON.stringify(result.contacts, null, 2)}
-            </Box>
+            {!Array.isArray(result.contacts) || result.contacts.length === 0 ? (
+              <Typography variant="body2" color="text.secondary">
+                No contacts were inferred from this input.
+              </Typography>
+            ) : (
+              <Stack spacing={2}>
+                {result.contacts.map((c: any, index: number) => {
+                  const raw = c.rawData || {};
+                  const summary =
+                    raw.summary || raw.notes || c.relevanceReason || '';
+                  const askableQuestions = Array.isArray(raw.askableQuestions)
+                    ? raw.askableQuestions
+                    : [];
+                  const signals = Array.isArray(raw.signals)
+                    ? raw.signals
+                    : [];
+                  const contactId = c.id || String(index);
+                  const isExpanded = expandedContactId === contactId;
+
+                  return (
+                    <Paper
+                      key={contactId}
+                      variant="outlined"
+                      sx={{ overflow: 'hidden' }}
+                    >
+                      <Box
+                        component="button"
+                        onClick={() =>
+                          setExpandedContactId(
+                            isExpanded ? null : (contactId as string)
+                          )
+                        }
+                        sx={{
+                          width: '100%',
+                          p: 1.5,
+                          textAlign: 'left',
+                          border: 'none',
+                          background: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Box sx={{ mr: 2 }}>
+                          <Typography variant="subtitle1">
+                            {c.fullName || 'Unknown contact'}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {c.roleTitle || 'Unknown title'} ·{' '}
+                            {c.department || 'Unknown dept'}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {c.email || 'No email'}
+                            {c.linkedinUrl ? ` · ${c.linkedinUrl}` : ''}
+                          </Typography>
+                        </Box>
+                        <Chip
+                          size="small"
+                          label={isExpanded ? 'Collapse' : 'Expand'}
+                        />
+                      </Box>
+                      <Collapse in={isExpanded}>
+                        <Box sx={{ px: 1.5, pb: 1.5 }}>
+                          {summary && (
+                            <Box sx={{ mb: 1.5 }}>
+                              <Typography variant="caption" color="text.secondary">
+                                Summary & rationale
+                              </Typography>
+                              <Typography variant="body2">{summary}</Typography>
+                            </Box>
+                          )}
+                          {askableQuestions.length > 0 && (
+                            <Box sx={{ mb: 1.5 }}>
+                              <Typography variant="caption" color="text.secondary">
+                                Askable-specific questions
+                              </Typography>
+                              <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+                                {askableQuestions.map((q: any, i: number) => (
+                                  <Box key={i}>
+                                    <Typography
+                                      variant="body2"
+                                      fontWeight={500}
+                                    >
+                                      {q.question}
+                                    </Typography>
+                                    <Typography
+                                      variant="body2"
+                                      color="text.secondary"
+                                    >
+                                      {q.answer}
+                                    </Typography>
+                                  </Box>
+                                ))}
+                              </Stack>
+                            </Box>
+                          )}
+                          {signals.length > 0 && (
+                            <Box>
+                              <Typography variant="caption" color="text.secondary">
+                                Signals about this contact
+                              </Typography>
+                              <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+                                {signals.map((s: any, i: number) => (
+                                  <Typography key={i} variant="body2">
+                                    <strong>{s.signal}</strong> — {s.finding}
+                                  </Typography>
+                                ))}
+                              </Stack>
+                            </Box>
+                          )}
+                        </Box>
+                      </Collapse>
+                    </Paper>
+                  );
+                })}
+              </Stack>
+            )}
           </Box>
         </Box>
       )}

@@ -452,11 +452,18 @@ export async function draftSalesEmail(
       fullDemoUrl = `${emailDemoBaseUrl}/demo/${demoData.slug}`;
     }
 
-    // Sender identity for signature – fully specified so AI doesn't leave placeholders
-    const senderName = process.env.ASKABLE_SENDER_NAME || 'Askable Sales Team';
-    const senderTitle = process.env.ASKABLE_SENDER_TITLE || 'Sales';
+    // Sender identity for signature – default to founder tone for outbound emails
+    const senderName =
+      process.env.ASKABLE_SENDER_NAME || 'Karthik Bacherao';
+    const senderTitle =
+      process.env.ASKABLE_SENDER_TITLE || 'Founder, Gentic AI';
 
-    const emailPrompt = `You are a sales email writer for Askable, an AI-powered voice-led assistant that helps businesses run Sales and Customer Support conversations over voice.
+    // Map step order to a sequence stage so the model can follow different
+    // guidelines for initial, follow-up, and final reminder emails.
+    const sequenceStage =
+      stepOrder === 2 ? 'INITIAL' : stepOrder === 3 ? 'FOLLOW_UP' : 'FINAL';
+
+    const emailPrompt = `You are helping Karthik Bacherao, founder of Gentic AI, write founder-style plain-text emails about Askable, an AI-powered voice-led assistant that helps businesses run Sales and Customer Support conversations over voice.
 
 Lead Information:
 - Name: ${leadData.name || leadData.email}
@@ -464,19 +471,30 @@ Lead Information:
 - Phone: ${leadData.phoneNumber || 'Not provided'}
 ${businessContext ? `- ${businessContext}` : ''}
 ${fullDemoUrl ? `- Demo URL: ${fullDemoUrl}` : ''}
+Sequence stage for this email: ${sequenceStage}
 
-Write a crisp, professional sales email that:
-1. Positions Askable favorably as a solution for their business
-2. Is personalized based on the lead's information (name, business type if available)
-3. Highlights key benefits and primary use cases, such as:
-   - Handling inbound customer queries 24/7
-   - Qualifying and routing sales leads
-   - Recovering abandoned carts or missed opportunities
-   - Reducing call-center workload while improving response times
-4. Includes a single, clear call-to-action that uses the **demo URL** if available (shown above as \"Demo URL: ${fullDemoUrl}\") so the recipient can open their personalized Askable demo.
-5. The email body must contain exactly ONE link, which must be the Askable demo URL (${fullDemoUrl}). Do NOT add any other hyperlinks or URLs (no Calendly or other links).
-6. Is concise (2-3 short paragraphs maximum)
-7. Has a professional but friendly tone
+Write a crisp, founder-style **plain-text** email that follows the rules for the given sequence stage:
+
+IF sequenceStage == "INITIAL":
+- Subject: concise, personalized if possible, but no clickbait.
+- Body:
+  1) First line: Karthik introduces himself as founder of Gentic AI and introduces Askable in a single short sentence (e.g. \"I'm Karthik Bacherao, founder of Gentic AI – we built Askable, a voice-led AI agent for sales and customer support.\").
+  2) Second short paragraph (1–2 sentences): call out one likely pain point this business/contact might have (support volume, missed leads, call-center overhead, etc.), optionally referencing any relevant detail from the lead information above, and make sure to mention how Askable addresses it.
+  3) Final line: a clear call-to-action asking them to open the personalized Askable demo built for their company, using the demo URL once (e.g. \"You can see our voice-led sales/customer support agent in action for your company here: ${fullDemoUrl}\").
+
+IF sequenceStage == "FOLLOW_UP":
+- Subject: very short, polite follow-up (e.g. \"Quick follow-up on Askable demo\").
+- Body:
+  - A short reminder that Karthik emailed a couple of days ago with a personalized Askable demo.
+  - One concise sentence restating what Askable does for them.
+  - One line re-sharing the same demo URL as a clear CTA, once (e.g. \"Here’s the same demo link again: ${fullDemoUrl}\").
+
+IF sequenceStage == "FINAL":
+- Subject: clearly marked as a final reminder (e.g. starting with \"Final reminder:\" or \"Final reminder -\").
+- Body:
+  - Briefly reference that this is a final reminder about their personalized Askable demo.
+  - Mention that the demo is created specifically for their company and will be automatically deleted in 5 days if unused.
+  - Include one clear CTA line with the demo URL once (e.g. \"You can still explore the demo here before it expires: ${fullDemoUrl}\").
 
 Important formatting and completeness rules:
 - The email must be fully ready to send as-is. DO NOT leave any template fields or placeholders like [Your Name], [Company], [Signature], etc.

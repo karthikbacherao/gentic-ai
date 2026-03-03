@@ -15,6 +15,31 @@ import { WORKFLOW_AI_CONFIG } from '@/lib/config/ai-workflows';
 
 const logger = createLogger('internal-company-lead-enrichment');
 
+// ---------------------------------------------------------------------------
+// Config: Askable-specific enrichment questions & signals for people leads.
+// Sales/marketing can edit this to change what the model answers.
+// ---------------------------------------------------------------------------
+
+export const LEAD_ENRICHMENT_CONFIG = {
+  /** Short summary & rationale prompts for the contact */
+  summaryPrompts: [
+    'Short 2–3 sentence summary of who this contact is and what they do for the business.',
+    'Why this contact is relevant in the context of Askable (voice-led sales/support).',
+  ],
+
+  /** Questions we want answered about the lead in relation to Askable */
+  questions: [
+    'Why would this be a key decision maker to pitch Askable to?',
+    'What would a few likely pain points be for this contact and how would Askable help?',
+  ],
+
+  /** Signals to research for the person */
+  signals: [
+    'Recent news or noteworthy updates specifically about this contact in the past 6–12 months.',
+    'Recent blog posts, talks, podcasts, or interviews by this contact (if any).',
+  ],
+} as const;
+
 export interface LeadEnrichmentInput {
   tenantId: string;
   userId: string;
@@ -36,6 +61,14 @@ function getGenAI(): GoogleGenAI {
 }
 
 function buildEnrichmentPrompt(freeForm: string): string {
+  const cfg = LEAD_ENRICHMENT_CONFIG;
+  const questionsBlock = cfg.questions
+    .map((q, i) => `${i + 1}. ${q}`)
+    .join('\n');
+  const signalsBlock = cfg.signals
+    .map((s, i) => `- ${s}`)
+    .join('\n');
+
   return `
 You are a B2B lead enrichment assistant for Askable (https://askable.gentic.in), a voice-led agentic automation platform for Sales and Customer Support.
 
@@ -45,6 +78,17 @@ ${freeForm}
 Your task:
 1. Infer as much as you can about the business and the key decision makers from the free-form text above.
 2. If only an email is provided, try to infer the business and person behind it.
+3. For each contact you identify, capture a short summary and rationale, and answer the Askable-specific questions and signals below.
+
+Askable-specific questions to answer about each contact:
+${questionsBlock}
+
+Signals to research about each contact:
+${signalsBlock}
+
+Important accuracy rules:
+- All answers must be factual and grounded in available information. Do NOT guess or hallucinate details.
+- If you cannot confidently answer a question or signal, respond with "Unknown" or "None found" rather than making something up.
 
 Return ONLY valid JSON in this exact shape (no markdown, no extra text):
 {
@@ -70,7 +114,14 @@ Return ONLY valid JSON in this exact shape (no markdown, no extra text):
       "email": "person@example.com",
       "phoneNumber": "+91...",
       "linkedinUrl": "https://www.linkedin.com/in/...",
-      "relevanceReason": "Why this person is a good fit to contact about Askable",
+      "summary": "Short 2–3 sentence summary of who this person is and their role in the business",
+      "relevanceReason": "Short rationale for why this person is a good fit to contact about Askable",
+      "askableQuestions": [
+        { "question": "exact question text from list above", "answer": "concise answer for this contact" }
+      ],
+      "signals": [
+        { "signal": "exact signal text from list above", "finding": "what you found or Unknown" }
+      ],
       "notes": "Any extra context used to infer this contact"
     }
   ]
@@ -155,43 +206,65 @@ export async function runLeadEnrichmentWorkflow(
     let businessRecord: any | null = null;
 
     if (business && business.name) {
-      businessRecord = await prisma.askCdBusinessLead.upsert({
-        where: {
-          // best-effort unique key on name + website for this tenant/user
-          id: business.id || undefined,
-        },
-        create: {
-          tenantId: input.tenantId,
-          userId: input.userId,
-          criteria: 'lead-enrichment',
-          name: business.name,
-          website: business.website || null,
-          industry: business.industry || null,
-          subIndustry: business.subIndustry || null,
-          country: business.country || null,
-          region: business.region || null,
-          city: business.city || null,
-          revenueMin: business.revenueMin ?? null,
-          revenueMax: business.revenueMax ?? null,
-          employeeCount: business.employeeCount ?? null,
-          rawData: business,
-          status: 'enriched',
-          source: 'lead-enrichment',
-        },
-        update: {
-          website: business.website || null,
-          industry: business.industry || null,
-          subIndustry: business.subIndustry || null,
-          country: business.country || null,
-          region: business.region || null,
-          city: business.city || null,
-          revenueMin: business.revenueMin ?? null,
-          revenueMax: business.revenueMax ?? null,
-          employeeCount: business.employeeCount ?? null,
-          rawData: business,
-          status: 'enriched',
-        },
-      });
+      // If the model returns an explicit id (e.g. from a previous run), update
+      // that record; otherwise create a new business lead entry.
+      if (business.id) {
+        businessRecord = await prisma.askCdBusinessLead.upsert({
+          where: { id: business.id },
+          create: {
+            tenantId: input.tenantId,
+            userId: input.userId,
+            criteria: 'lead-enrichment',
+            name: business.name,
+            website: business.website || null,
+            industry: business.industry || null,
+            subIndustry: business.subIndustry || null,
+            country: business.country || null,
+            region: business.region || null,
+            city: business.city || null,
+            revenueMin: business.revenueMin ?? null,
+            revenueMax: business.revenueMax ?? null,
+            employeeCount: business.employeeCount ?? null,
+            rawData: business,
+            status: 'enriched',
+            source: 'lead-enrichment',
+          },
+          update: {
+            website: business.website || null,
+            industry: business.industry || null,
+            subIndustry: business.subIndustry || null,
+            country: business.country || null,
+            region: business.region || null,
+            city: business.city || null,
+            revenueMin: business.revenueMin ?? null,
+            revenueMax: business.revenueMax ?? null,
+            employeeCount: business.employeeCount ?? null,
+            rawData: business,
+            status: 'enriched',
+          },
+        });
+      } else {
+        businessRecord = await prisma.askCdBusinessLead.create({
+          data: {
+            tenantId: input.tenantId,
+            userId: input.userId,
+            criteria: 'lead-enrichment',
+            name: business.name,
+            website: business.website || null,
+            industry: business.industry || null,
+            subIndustry: business.subIndustry || null,
+            country: business.country || null,
+            region: business.region || null,
+            city: business.city || null,
+            revenueMin: business.revenueMin ?? null,
+            revenueMax: business.revenueMax ?? null,
+            employeeCount: business.employeeCount ?? null,
+            rawData: business,
+            status: 'enriched',
+            source: 'lead-enrichment',
+          },
+        });
+      }
     }
 
     const contactRecords: any[] = [];

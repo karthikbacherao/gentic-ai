@@ -12,6 +12,7 @@ import {
   AlertTitle,
   Checkbox,
   FormControlLabel,
+  Collapse,
   Divider,
   Paper,
 } from '@mui/material';
@@ -39,6 +40,19 @@ type PersonRow = {
   linkedinUrl?: string;
   relevanceReason?: string;
 };
+
+type BusinessLeadRow = {
+  id: string;
+  name: string;
+  website?: string | null;
+  industry?: string | null;
+  subIndustry?: string | null;
+  country?: string | null;
+  status?: string | null;
+  createdAt?: string;
+};
+
+const ENRICHMENT_PAGE_SIZE = 8;
 
 function useWorkflowConfig(slug: WorkflowSlug) {
   return companyDashboardConfig.workflows.find((wf: any) => wf.slug === slug);
@@ -83,6 +97,43 @@ export default function CompanyWorkflowRunnerPage({
   const [selectedPeopleIds, setSelectedPeopleIds] = React.useState<string[]>([]);
 
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
+
+  // Business enrichment: list of businesses from DB, selection, and run state
+  const [enrichmentBusinesses, setEnrichmentBusinesses] = React.useState<
+    BusinessLeadRow[]
+  >([]);
+  const [selectedEnrichmentIds, setSelectedEnrichmentIds] = React.useState<
+    string[]
+  >([]);
+  const [enrichmentLoading, setEnrichmentLoading] = React.useState(false);
+  const [lastEnrichmentResult, setLastEnrichmentResult] = React.useState<
+    { businessId: string; businessName: string; enrichmentData: any }[]
+  >([]);
+  const [expandedEnrichmentId, setExpandedEnrichmentId] = React.useState<
+    string | null
+  >(null);
+  const [enrichmentPage, setEnrichmentPage] = React.useState(0);
+
+  React.useEffect(() => {
+    if (slug !== 'business-enrichment') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          '/api/internal/company-dashboard/business-leads?limit=200'
+        );
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (cancelled) return;
+        setEnrichmentBusinesses(data.businesses || []);
+      } catch {
+        if (!cancelled) setEnrichmentBusinesses([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
 
   if (!config) {
     return (
@@ -207,6 +258,364 @@ export default function CompanyWorkflowRunnerPage({
     }
   };
 
+  const isBusinessEnrichment = slug === 'business-enrichment';
+
+  const handleRunBusinessEnrichment = async () => {
+    if (selectedEnrichmentIds.length === 0) return;
+    setError(null);
+    setStatusMessage(null);
+    setEnrichmentLoading(true);
+    setLastEnrichmentResult([]);
+    try {
+      const result = await postJson(
+        '/api/internal/company-dashboard/business-enrichment',
+        { businessLeadIds: selectedEnrichmentIds }
+      );
+      const enriched = result.enriched || [];
+      setLastEnrichmentResult(enriched);
+      setStatusMessage(
+        `Enrichment completed for ${enriched.length} business(es). See details below.`
+      );
+      if (enriched.length > 0) {
+        setExpandedEnrichmentId(enriched[0].businessId);
+      }
+    } catch (e: any) {
+      setError(e.message || 'Failed to run business enrichment');
+    } finally {
+      setEnrichmentLoading(false);
+    }
+  };
+
+  if (isBusinessEnrichment) {
+    const totalEnrichmentPages = Math.max(
+      1,
+      Math.ceil(enrichmentBusinesses.length / ENRICHMENT_PAGE_SIZE)
+    );
+    const currentPage = Math.min(enrichmentPage, totalEnrichmentPages - 1);
+    const pageStart = currentPage * ENRICHMENT_PAGE_SIZE;
+    const pageEnd = pageStart + ENRICHMENT_PAGE_SIZE;
+    const visibleBusinesses = enrichmentBusinesses.slice(pageStart, pageEnd);
+
+    return (
+      <Box sx={{ py: 2, display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Stack direction="row" alignItems="center" spacing={2}>
+          <Typography variant="h4">{config.title}</Typography>
+          <Chip label={config.category} size="small" />
+        </Stack>
+        <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 720 }}>
+          {config.description}
+        </Typography>
+        {error && (
+          <Alert severity="error" onClose={() => setError(null)}>
+            <AlertTitle>Error</AlertTitle>
+            {error}
+          </Alert>
+        )}
+        {statusMessage && (
+          <Alert severity="success" onClose={() => setStatusMessage(null)}>
+            {statusMessage}
+          </Alert>
+        )}
+        <Box>
+          <Typography variant="h6" gutterBottom>
+            Select businesses to enrich
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            Choose one or more businesses from the internal database. The AI will answer
+            configured questions and signals for each (relevance, use cases, pain points, recent news, etc.).
+          </Typography>
+          {enrichmentBusinesses.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              No business leads found. Run Leads Generation first to add businesses.
+            </Typography>
+          ) : (
+            <>
+              <Stack spacing={1} sx={{ mt: 1 }}>
+                {visibleBusinesses.map((row) => {
+                  const checked = selectedEnrichmentIds.includes(row.id);
+                  return (
+                    <Paper
+                      key={row.id}
+                      variant="outlined"
+                      sx={{
+                        p: 1.5,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 1.5,
+                      }}
+                    >
+                      <Checkbox
+                        size="small"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...selectedEnrichmentIds, row.id]
+                            : selectedEnrichmentIds.filter((x) => x !== row.id);
+                          setSelectedEnrichmentIds(next);
+                        }}
+                      />
+                      <Box sx={{ flex: 1 }}>
+                        <Typography variant="subtitle2">{row.name}</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {row.website || 'No website'} · {row.industry || '—'} ·{' '}
+                          {row.country || '—'}
+                          {row.status ? ` · ${row.status}` : ''}
+                        </Typography>
+                      </Box>
+                    </Paper>
+                  );
+                })}
+              </Stack>
+              <Box
+                sx={{
+                  mt: 1.5,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  rowGap: 1,
+                }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  Showing {enrichmentBusinesses.length === 0 ? 0 : pageStart + 1}–
+                  {Math.min(pageEnd, enrichmentBusinesses.length)} of{' '}
+                  {enrichmentBusinesses.length}
+                </Typography>
+                <Stack direction="row" spacing={1}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={currentPage === 0}
+                    onClick={() =>
+                      setEnrichmentPage((prev) => Math.max(0, prev - 1))
+                    }
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={currentPage >= totalEnrichmentPages - 1}
+                    onClick={() =>
+                      setEnrichmentPage((prev) =>
+                        Math.min(totalEnrichmentPages - 1, prev + 1)
+                      )
+                    }
+                  >
+                    Next
+                  </Button>
+                </Stack>
+              </Box>
+              <FormControlLabel
+                sx={{ mt: 1 }}
+                control={
+                  <Checkbox
+                    checked={
+                      selectedEnrichmentIds.length > 0 &&
+                      selectedEnrichmentIds.length === enrichmentBusinesses.length
+                    }
+                    indeterminate={
+                      selectedEnrichmentIds.length > 0 &&
+                      selectedEnrichmentIds.length < enrichmentBusinesses.length
+                    }
+                    onChange={(e) =>
+                      setSelectedEnrichmentIds(
+                        e.target.checked
+                          ? enrichmentBusinesses.map((r) => r.id)
+                          : []
+                      )
+                    }
+                  />
+                }
+                label="Select all businesses"
+              />
+              <Box sx={{ mt: 2 }}>
+                <Button
+                  variant="contained"
+                  onClick={handleRunBusinessEnrichment}
+                  disabled={enrichmentLoading || selectedEnrichmentIds.length === 0}
+                >
+                  {enrichmentLoading
+                    ? 'Running enrichment…'
+                    : 'Run business enrichment'}
+                </Button>
+              </Box>
+            </>
+          )}
+
+          {lastEnrichmentResult.length > 0 && (
+            <Box sx={{ mt: 3 }}>
+              <Typography variant="h6" gutterBottom>
+                Enrichment results
+              </Typography>
+              <Stack spacing={2}>
+                {lastEnrichmentResult.map((item) => {
+                  const data = item.enrichmentData || {};
+                  const basic = data.basicDetails || {};
+                  const contact = data.contactInfo || {};
+                  const questions = Array.isArray(data.questions)
+                    ? data.questions
+                    : [];
+                  const signals = Array.isArray(data.signals)
+                    ? data.signals
+                    : [];
+                  const isExpanded = expandedEnrichmentId === item.businessId;
+                  return (
+                    <Paper
+                      key={item.businessId}
+                      variant="outlined"
+                      sx={{ overflow: 'hidden' }}
+                    >
+                      <Box
+                        component="button"
+                        onClick={() =>
+                          setExpandedEnrichmentId(isExpanded ? null : item.businessId)
+                        }
+                        sx={{
+                          width: '100%',
+                          p: 1.5,
+                          textAlign: 'left',
+                          border: 'none',
+                          background: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Typography variant="subtitle1">
+                          {item.businessName}
+                        </Typography>
+                        <Chip
+                          size="small"
+                          label={isExpanded ? 'Collapse' : 'Expand'}
+                        />
+                      </Box>
+                      <Collapse in={isExpanded}>
+                        <Box sx={{ px: 1.5, pb: 1.5 }}>
+                          {basic.summary && (
+                            <Box sx={{ mb: 1.5 }}>
+                              <Typography variant="caption" color="text.secondary">
+                                Summary
+                              </Typography>
+                              <Typography variant="body2">
+                                {basic.summary}
+                              </Typography>
+                            </Box>
+                          )}
+                          {(contact.companyEmail || contact.companyPhone) && (
+                            <Box sx={{ mb: 1.5 }}>
+                              <Typography variant="caption" color="text.secondary">
+                                Contact
+                              </Typography>
+                              <Typography variant="body2">
+                                {contact.companyEmail && (
+                                  <>Email: {contact.companyEmail}</>
+                                )}
+                                {contact.companyEmail && contact.companyPhone && ' · '}
+                                {contact.companyPhone && (
+                                  <>Phone: {contact.companyPhone}</>
+                                )}
+                              </Typography>
+                            </Box>
+                          )}
+                          {(basic.size || basic.category) && (
+                            <Box sx={{ mb: 1.5 }}>
+                              <Typography variant="body2" color="text.secondary">
+                                {[basic.size, basic.category, basic.industry]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </Typography>
+                            </Box>
+                          )}
+                          {data.primaryUseCase && (
+                            <Box sx={{ mb: 1.5 }}>
+                              <Typography variant="caption" color="text.secondary">
+                                Primary use case
+                              </Typography>
+                              <Typography variant="body2">
+                                {data.primaryUseCase}
+                              </Typography>
+                            </Box>
+                          )}
+                          {data.secondaryUseCase && (
+                            <Box sx={{ mb: 1.5 }}>
+                              <Typography variant="caption" color="text.secondary">
+                                Secondary use case
+                              </Typography>
+                              <Typography variant="body2">
+                                {data.secondaryUseCase}
+                              </Typography>
+                            </Box>
+                          )}
+                          {questions.length > 0 && (
+                            <Box sx={{ mb: 1.5 }}>
+                              <Typography variant="caption" color="text.secondary">
+                                Q&A
+                              </Typography>
+                              <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+                                {questions.map((q: any, i: number) => (
+                                  <Box key={i}>
+                                    <Typography variant="body2" fontWeight={500}>
+                                      {q.question}
+                                    </Typography>
+                                    <Typography variant="body2" color="text.secondary">
+                                      {q.answer}
+                                    </Typography>
+                                  </Box>
+                                ))}
+                              </Stack>
+                            </Box>
+                          )}
+                          {signals.length > 0 && (
+                            <Box>
+                              <Typography variant="caption" color="text.secondary">
+                                Signals
+                              </Typography>
+                              <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+                                {signals.map((s: any, i: number) => (
+                                  <Typography key={i} variant="body2">
+                                    <strong>{s.signal}</strong> — {s.finding}
+                                  </Typography>
+                                ))}
+                              </Stack>
+                            </Box>
+                          )}
+                        </Box>
+                      </Collapse>
+                    </Paper>
+                  );
+                })}
+              </Stack>
+            </Box>
+          )}
+        </Box>
+      </Box>
+    );
+  }
+
+  if (slug === 'email-lead') {
+    return (
+      <Box sx={{ py: 2 }}>
+        <Typography variant="h5" gutterBottom>
+          {config.title}
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          This workflow is triggered from the Leads Generation UI. Use the Leads
+          Generation workflow to select people leads and start the email workflow.
+        </Typography>
+        <Box sx={{ mt: 2 }}>
+          <Button
+            href="/internal/company-dashboard/workflows/leads-generation"
+            variant="contained"
+          >
+            Go to Leads Generation
+          </Button>
+        </Box>
+      </Box>
+    );
+  }
+
   if (!isLeadsGeneration) {
     return (
       <Box sx={{ py: 2 }}>
@@ -215,7 +624,6 @@ export default function CompanyWorkflowRunnerPage({
         </Typography>
         <Typography variant="body1" color="text.secondary">
           This workflow is currently orchestrated via the Leads Generation UI.
-          Use the Leads Generation workflow to select people leads and trigger the email workflow.
         </Typography>
         <Box sx={{ mt: 2 }}>
           <Button

@@ -72,5 +72,34 @@ export const WORKFLOW_AI_CONFIG = {
       responseMimeType: 'application/json',
     },
   },
+  businessEnrichment: {
+    modelId:
+      process.env.ASKABLE_WORKFLOW_PEOPLE_MODEL_ID ||
+      DEFAULT_PEOPLE_MODEL_ID,
+    generationConfig: {
+      // Match desired Gemini 3 Flash config for people generation
+      temperature: toNumberOrDefault(
+        process.env.ASKABLE_WORKFLOW_BUSINESS_ENRICHMENT_TEMPERATURE,
+        1
+      ),
+      topP: 0.95,
+      topK: 40,
+      thinkingConfig: {
+        thinkingLevel: 'HIGH',
+      },
+      safetySettings: [
+        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
+        {
+          category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+          threshold: 'BLOCK_ONLY_HIGH',
+        },
+        {
+          category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+          threshold: 'BLOCK_ONLY_HIGH',
+        },
+      ],
+    },
+  },
 } as const;
 

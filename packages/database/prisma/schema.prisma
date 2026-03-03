@@ -885,8 +885,15 @@ model AskCdBusinessLead {
   revenueMax    Int?
   employeeCount Int?
 
+  /// Company-level contact (from enrichment or manual)
+  companyEmail  String?
+  companyPhone  String?
+
   /// Free-form JSON blob with any additional fields returned by the model
   rawData   Json?
+
+  /// Output of business enrichment step: answers to configured questions + signals (editable in business-enrichment workflow config)
+  enrichmentData Json?
 
   /// Lifecycle status within the internal dashboard
   /// e.g. 'new', 'enriched', 'people-found', 'emailed', 'converted', 'disqualified'
