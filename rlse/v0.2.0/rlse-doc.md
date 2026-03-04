@@ -40,16 +40,16 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 
 ### Askable WS Server — [askable-ws-server.md](../../apps/askable/askable-ws-server.md)
 
-| Feature ID | Feature | Priority | Description |
-|------------|---------|----------|-------------|
-| **AS-WS-2-1** | Connection Pooling | High | Reuse Gemini WebSocket connections to improve connection establishment speed (addresses RLSE-001). Pool manager, reuse logic, health checks, pool size config. |
-| **AS-WS-2-6** | Dynamic Handoff to Human Agents | High | Intelligent handoff from AI agent to human sales/support agents; groups, dynamic phone selection, sticky routing, pre-call summaries, live CRM updates. |
-| **AS-WS-2-7** | Leads & Customer Data Collection | High | Collect lead/customer details (phone, email, name, basic qualifiers) from both website and phone-call agents as first-class WS features. |
-| **AS-WS-2-8** | LeadsQual Agent Flows | High | Specialized “LeadsQual” agent flows for qualifying inbound leads before human handoff, integrated with data collection. |
-| **AS-WS-2-9** | PreSales Agent Flows | High | Pre-sales agents that guide users through discovery/objections and then hand off warm leads to sales. |
-| **AS-WS-2-10** | Customer Service Agents with Data Collection & Knowledgeable Answering | High | Customer service agents that collect case data and answer questions via Knowledge Service before optionally escalating. |
-| **AS-WS-2-11** | Basic E-commerce Integration | Medium | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations. **Source: External request (FEAT-0.2-EXT-001).** |
-| **AS-WS-2-12** | Conversation Summary Emails to Configured Admins | Medium | Send conversation summary emails only to configured admins; agent-level config for recipient list (fallback to env vars). See FEAT-0.2-RLSE-001 and [askable-ws-server.md](../../apps/askable/askable-ws-server.md). |
+| Feature ID | Feature | Priority | Status | Description |
+|------------|---------|----------|--------|-------------|
+| **AS-WS-2-1** | Connection Pooling | High | ❌ Not Started | Reuse Gemini WebSocket connections to improve connection establishment speed (addresses RLSE-001). Pool manager, reuse logic, health checks, pool size config. |
+| **AS-WS-2-6** | Dynamic Handoff to Human Agents | High | ✅ **Completed** | Intelligent handoff from AI agent to human sales/support agents; groups, dynamic phone selection, sticky routing, pre-call summaries, live CRM updates. |
+| **AS-WS-2-7** | Leads & Customer Data Collection | High | ✅ **Completed** | Collect lead/customer details (phone, email, name, basic qualifiers) from both website and phone-call agents as first-class WS features. |
+| **AS-WS-2-8** | LeadsQual Agent Flows | High | ❌ Not Started | Specialized “LeadsQual” agent flows for qualifying inbound leads before human handoff, integrated with data collection. |
+| **AS-WS-2-9** | PreSales Agent Flows | High | ❌ Not Started | Pre-sales agents that guide users through discovery/objections and then hand off warm leads to sales. |
+| **AS-WS-2-10** | Customer Service Agents with Data Collection & Knowledgeable Answering | High | ❌ Not Started | Customer service agents that collect case data and answer questions via Knowledge Service before optionally escalating. |
+| **AS-WS-2-11** | Basic E-commerce Integration | Medium | ✅ **Completed** | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations. **Source: External request (FEAT-0.2-EXT-001).** |
+| **AS-WS-2-12** | Conversation Summary Emails to Configured Admins | Medium | ✅ **Completed** | Send conversation summary emails only to configured admins; agent-level config for recipient list (fallback to env vars). See FEAT-0.2-RLSE-001 and [askable-ws-server.md](../../apps/askable/askable-ws-server.md). |
 
 ### Askable Widget — [askable-widget.md](../../apps/askable/askable-widget.md)
 

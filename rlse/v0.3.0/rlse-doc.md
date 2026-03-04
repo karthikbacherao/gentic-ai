@@ -69,6 +69,8 @@ The following are **candidate** v0.3.0 features from `apps/askable/askable-*.md`
 | AS-WS-3-3 | Advanced Monitoring | Medium | APM, distributed tracing, performance profiling. |
 | AS-WS-3-4 | Rate Limiting | Medium | Per-connection and per-IP rate limiting. |
 | AS-WS-3-5 | Connection Timeout Configuration | Low | Configurable timeouts per protocol or agent. |
+| AS-WS-3-6 | Hierarchical System Prompt & Compliance Builder | Medium | Implement the hierarchical System/User section prompt builder (system principles, voice guidelines, tool behaviors, values, optional compliance, guardrails) for WS and voice flows, with configurable, file-based role/industry compliance overlays. Design: `rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md`. |
+| AS-WS-3-7 | Conversation & Query Context Builder | Medium | Implement a context builder pipeline that constructs structured conversation context and query context blocks using context transformers and resizers, driven by `AgentPromptContext`, `UserContextBlocks`, `ConversationContextBlocks`, and `PromptSizingConfig`, as defined in the system prompts design. Design: `rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md`. |
 
 ### Askable Widget — v0.3.0
 

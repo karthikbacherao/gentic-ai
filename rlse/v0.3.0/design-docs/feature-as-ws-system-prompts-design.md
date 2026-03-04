@@ -1281,9 +1281,9 @@ This keeps security and guardrails centralized, makes agent behavior easier to r
 
 - **Documentation**
   - `apps/askable/askable-ws-server.md` is updated with:
-    - A new feature row under v0.2.0 for “Hierarchical System Prompt Builder”.
+    - A new feature row under v0.3.0 for “Hierarchical System Prompt Builder”.
     - A brief summary of the System/User Section separation and agent hierarchy support.
-    - A reference link to this design doc in `rlse/v0.2.0/design-docs/feature-as-ws-system-prompts-design.md`.
+    - A reference link to this design doc in `rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md`.
 
 - **Tests**
   - Extend existing tests (e.g. Exotel and WS session integration tests) to:
