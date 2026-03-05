@@ -55,7 +55,7 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 
 | Feature ID | Feature | Priority | Description |
 |------------|---------|----------|-------------|
-| **AS-WIDGET-2-6** | Embeddable Voice Widget with Dynamic Actions | High | In-page embeddable voice widget (`askable-embed.js`) with configurable dynamic action buttons (e.g. “Request callback”, “Book demo”). |
+| **AS-WIDGET-2-6** | Embeddable Voice Widget with Dynamic Actions | High | ✅ **Completed** – Embed mode for askable-ws (`data-embed`, `data-embed-container`, size/label config) for in-page placement (e.g. demo landing CTA) with a single mic button; reuses existing WS/audio pipeline. |
 | **AS-WIDGET-2-8** | Embeddable Voice Forms for Data Collection | High | Voice-powered embeddable forms for collecting lead/customer data (name, email, phone, qualifiers) and submitting to backend/CRM. |
 | **AS-WIDGET-2-2** | Basic Widget Analytics | High | Basic analytics to track widget loads, mic clicks, sessions started/ended, and key error events. |
 | **AS-WIDGET-2-4** | Enhanced Customization | Medium | Theme, sizing, positioning, and branding options to align widgets with tenant branding. |

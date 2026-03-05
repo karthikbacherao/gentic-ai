@@ -1,6 +1,48 @@
-# Plan: Embeddable Voice Widget
+# Design: AS-WIDGET-2-6 – Embeddable Voice Widget
 
-## 1. Purpose
+**Version:** v0.2.0  
+**Last updated:** 2026-03-05
+
+---
+
+## Summary
+
+AS-WIDGET-2-6 introduces an **embed mode** for the Askable WebSocket widget so marketing and product pages can host a one-click voice CTA **inline** in the layout (e.g. demo landing sections) instead of relying only on a floating corner widget. The design reuses the existing `askable-ws` bundle, voice pipeline, and mic/panel UI, adding configuration options (`data-embed`, `data-embed-container`, size/label, etc.) to control inline mounting and behavior. This avoids duplicating the voice stack while giving us a clear path to an optional smaller embed-only bundle in the future.
+
+---
+
+## Considerations
+
+- **Single bundle vs separate embed bundle**
+  - Single bundle (`askable-ws.js`) with an `embed` mode flag is simpler to ship and avoids loading two different widget bundles on the same site.
+  - A separate `askable-embed.js` bundle can be smaller by omitting floating/scroll logic, but adds build complexity and increases the risk of double-loading if both variants appear on a page.
+- **Scroll behavior**
+  - Floating mode relies on scroll-based show/hide and a 10s timer when the user has already scrolled, to keep the corner CTA subtle.
+  - In embed mode, scroll-based hide/show is undesirable; the CTA should remain visible inside its host layout.
+- **Accessibility and configuration**
+  - The embed CTA must expose clear ARIA labeling and support size presets so it fits visually with different host sections (cards, sidebars, hero CTAs).
+  - Configuration should be script-tag–driven (data attributes) to keep integration simple for non-React sites.
+- **Performance**
+  - Reusing `askable-ws` means embed mode carries some floating-specific code (scroll detection, position handling) even when unused.
+  - An optional second entry point can be introduced later if bundle size pressure grows, but is not strictly required for v0.2.0.
+
+---
+
+## Design choice and rationale
+
+**Chosen approach:** Extend the existing `askable-ws` widget with an **embed mode** driven by script-tag data attributes, keeping the same voice pipeline and UI while varying only mount target and scroll behavior.
+
+- This keeps **one primary code path** and leverages the existing tested WebSocket/audio stack.
+- Integration for marketing pages remains **simple**: add `data-embed="true"` and `data-embed-container="#selector"` on the script tag, plus standard siteId/api/language attributes.
+- The design leaves room for a future `askable-embed.js` build that tree-shakes floating/scroll-specific code if we need a smaller bundle, without changing the public config surface.
+
+---
+
+## Detailed plan (from original embed widget plan)
+
+This section is adapted from the original `apps/askable/src/widget/EMBED-WIDGET-PLAN.md` and kept here as the canonical design for AS-WIDGET-2-6.
+
+### 1. Purpose
 
 Implement **embed mode** for in-page placement (e.g. demo landing CTA, product pages, help sections). In embed mode, the widget:
 
@@ -9,9 +51,7 @@ Implement **embed mode** for in-page placement (e.g. demo landing CTA, product p
 - Can **optionally auto-open or auto-start** a session (e.g. when user clicks an in-page “Try voice” button).
 - Stays **small and focused** for embedding (single mic button + minimal UI by default).
 
----
-
-## 2. Implementation Approach: Reuse askable-ws with Embed Config
+### 2. Implementation Approach: Reuse askable-ws with Embed Config
 
 **Recommended:** Reuse the existing **askable-ws** widget and add an **embed mode** via config instead of building a separate widget. The same voice pipeline and mic/panel UI are used; only hosting and behavior differ.
 
@@ -37,9 +77,7 @@ Implement **embed mode** for in-page placement (e.g. demo landing CTA, product p
 
 **Alternative:** A fully separate `askable-embed.js` widget (new entry point, no floating code) is possible for minimal bundle size; then shared voice logic should live in a common module used by both askable-ws and askable-embed. The plan below supports either “extend askable-ws” or “separate bundle with shared module.”
 
----
-
-## 3. Configuration (Config / Data Attributes)
+### 3. Configuration (Config / Data Attributes)
 
 When using **askable-ws.js in embed mode** (or a future `askable-embed.js`), script-tag configuration:
 
@@ -58,9 +96,7 @@ When using **askable-ws.js in embed mode** (or a future `askable-embed.js`), scr
 
 For embed mode, `data-position` and scroll behavior are ignored; container position is controlled by the host layout.
 
----
-
-## 4. Features the Embed Widget Can Support
+### 4. Features the Embed Widget Can Support
 
 When **reusing askable-ws in embed mode**, the same mic button and panel component are used; only mount target and scroll behavior change. The following capabilities apply to embed mode (and to a separate embed bundle if built later).
 
@@ -98,50 +134,45 @@ When **reusing askable-ws in embed mode**, the same mic button and panel compone
     - ARIA labels, focus management, and keyboard support (e.g. Enter/Space to start/stop) so the embed works with screen readers and keyboard-only users.
 
 11. **Recommended product URLs and secure redirection (v0.3)**
-    - When the main widget supports recommended product URLs and redirects ([askable-widget.md](../../askable-widget.md) AS-WIDGET-3-7), embed mode will use the same secure model: allowlist-based validation, server-side redirect proxy, and safe link attributes. No separate embed-specific behavior; security controls apply to both floating and embed modes.
+    - When the main widget supports recommended product URLs and redirects (AS-WIDGET-3-7), embed mode will use the same secure model: allowlist-based validation, server-side redirect proxy, and safe link attributes. No separate embed-specific behavior; security controls apply to both floating and embed modes.
 
----
-
-## 5. Implementation Phases
+### 5. Implementation Phases
 
 **Primary path: extend askable-ws** (no new widget; add embed mode to existing askable-ws).
 
-### Phase 1: Embed config and mount in askable-ws
-- Read embed config from script tag: `data-embed`, `data-embed-container`, plus existing `data-site-id`, `data-api-base-url`, `data-language`.
-- If `data-embed="true"`: resolve container (selector or `"auto"` = create sibling after script tag); create host element *inside* that container; do **not** apply `position: fixed` (use static/relative so widget is inline).
-- If `data-embed="false"` or absent: keep current behavior (fixed div on `document.body`, existing position logic).
+1. **Phase 1: Embed config and mount in askable-ws**
+   - Read embed config from script tag: `data-embed`, `data-embed-container`, plus existing `data-site-id`, `data-api-base-url`, `data-language`.
+   - If `data-embed="true"`: resolve container (selector or `"auto"` = create sibling after script tag); create host element *inside* that container; do **not** apply `position: fixed` (use static/relative so widget is inline).
+   - If `data-embed="false"` or absent: keep current behavior (fixed div on `document.body`, existing position logic).
 
-### Phase 2: Skip scroll behavior in embed mode
-- If embed=true, skip `initScrollDetection()` (or make scroll logic a no-op). Widget is always visible in place; no hide-on-scroll, no 10s timer.
+2. **Phase 2: Skip scroll behavior in embed mode**
+   - If embed=true, skip `initScrollDetection()` (or make scroll logic a no-op). Widget is always visible in place; no hide-on-scroll, no 10s timer.
 
-### Phase 3: Auto-open and optional auto-start
-- If `data-auto-open="true"`, show widget and optionally pre-connect WebSocket (no recording until user gesture if required by browser).
-- If `data-auto-start="true"` (and optionally combined with a programmatic trigger from host button), call existing “mic click” path on first user interaction (e.g. click on host “Try voice” button).
+3. **Phase 3: Auto-open and optional auto-start**
+   - If `data-auto-open="true"`, show widget and optionally pre-connect WebSocket (no recording until user gesture if required by browser).
+   - If `data-auto-start="true"` (and optionally combined with a programmatic trigger from host button), call existing “mic click” path on first user interaction (e.g. click on host “Try voice” button).
 
-### Phase 4: Programmatic API and events (optional)
-- Expose `open()`, `startSession()`, `close()` (or equivalent) on the widget instance or via a global (e.g. keyed by container/siteId) so the host page can trigger start from its own button.
-- Dispatch custom events for ready, open, session-start, session-end, error.
-- Document how to get the widget instance (e.g. via `askable-embed-ready` or `askable-ws-ready` event).
+4. **Phase 4: Programmatic API and events (optional)**
+   - Expose `open()`, `startSession()`, `close()` (or equivalent) on the widget instance or via a global (e.g. keyed by container/siteId) so the host page can trigger start from its own button.
+   - Dispatch custom events for ready, open, session-start, session-end, error.
+   - Document how to get the widget instance (e.g. via `askable-embed-ready` or `askable-ws-ready` event).
 
-### Phase 5: Documentation and demo
-- Document embed mode in ASKABLE-WS-README (or main widget README): script tag with `data-embed="true"`, `data-embed-container`, and other embed data attributes.
-- Demo-landing CTA already uses a container; switch script to `askable-ws.js` with `data-embed="true"` and `data-embed-container="#askable-embed-container"` (or keep loading askable-embed.js once a separate embed bundle exists).
+5. **Phase 5: Documentation and demo**
+   - Document embed mode in ASKABLE-WS-README (or main widget README): script tag with `data-embed="true"`, `data-embed-container`, and other embed data attributes.
+   - Demo-landing CTA uses a container; load `askable-ws.js` with `data-embed="true"` and `data-embed-container="#askable-embed-container"` so the widget mounts inline.
 
 **Optional: smaller embed bundle**
+
 - Add a second build (e.g. `askable-embed.js`) that tree-shakes or excludes floating/scroll code so embed-only pages get a smaller payload. Same askable-ws source, embed-only entry; or shared module + thin embed entry.
 
----
-
-## 6. Technical Notes
+### 6. Technical Notes
 
 - **Reuse askable-ws:** Preferred approach is to extend askable-ws with embed mode (config + conditional mount/scroll). No new widget; same voice pipeline and UI. One codebase, one bundle (or optional second build for smaller embed payload).
 - **Shared code:** If a separate embed bundle is added later, extract shared logic (WebSocket URL fetch, fingerprint, audio resampling, playback) into a module used by both askable-ws and the embed entry to avoid duplication.
 - **Bundle size:** With a single askable-ws bundle, embed users load floating + scroll code (slightly larger). For a smaller embed-only payload, add a second build that excludes floating/scroll logic (build-time variant or tree-shaking).
 - **SRI / CSP:** If a separate `askable-embed.js` is shipped, add it to SRI generation. Document CSP requirements for the script and `/api/voice/proxy` in README.
 
----
-
-## 7. Summary
+### 7. Summary (from original plan)
 
 | Deliverable | Description |
 |-------------|-------------|
@@ -151,4 +182,3 @@ When **reusing askable-ws in embed mode**, the same mic button and panel compone
 | **Features** | Inline container, auto-open, auto-start (with gesture), optional programmatic API/events, theme/size, a11y. |
 | **Integration** | Demo-landing uses a container; load askable-ws.js with `data-embed="true"` and `data-embed-container="#askable-embed-container"` so the widget mounts inline. Host “Try the voice agent” button can call widget API to start session in one click (when Phase 4 is done). |
 
-This plan uses the existing askable-ws widget and adds embed mode via config; a separate embed bundle remains optional for smaller payload.

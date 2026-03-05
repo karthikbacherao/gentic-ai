@@ -37,7 +37,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details | askable-ws Focus |
 |-----------|---------|----------|--------|-------------|----------------------|------------------|
-| **AS-WIDGET-2-6** | **Embeddable Voice Widget with Dynamic Actions** | High | ❌ Not Started | Dedicated embed widget for in-page placement (e.g. demo landing CTA) with configurable, dynamic action buttons (e.g. “Request callback”, “Book demo”). | New bundle `askable-embed.js`; config via data attributes; inline container; single mic + optional panel with action buttons; reuse WebSocket/audio pipeline from askable-ws. See [Embed Widget Plan](src/widget/EMBED-WIDGET-PLAN.md). | **High Value**: Demo/sales pages, “Try voice” CTAs, one-click voice + action flows. |
+| **AS-WIDGET-2-6** | **Embeddable Voice Widget with Dynamic Actions** | High | ✅ **Completed (v0.2.0)** | Embed mode for askable-ws for in-page placement (e.g. demo landing CTA) with a single mic button and configuration via data attributes. | Implemented as embed mode on `askable-ws.js` (`data-embed`, `data-embed-container`, size/label config) reusing the existing WebSocket/audio pipeline. See [AS-WIDGET-2-6 design doc](../../rlse/v0.2.0/design-docs/as-widget-2-6-design.md) and `DemoLandingCTASection`. | **High Value**: Demo/sales pages, “Try voice” CTAs, one-click voice + action flows. |
 | **AS-WIDGET-2-8** | **Embeddable Voice Forms for Data Collection** | High | ❌ Not Started | Inline voice-powered forms to collect lead/customer data (name, email, phone, qualifiers) and submit to backend/CRM. | Configurable field schema, validation, and integration with WS flows and lead/CRM APIs; can be embedded in landing pages and product pages. | **Critical**: Seamless lead data capture from conversations. |
 | **AS-WIDGET-2-2** | **Basic Widget Analytics** | High | ❌ Not Started | Track core widget usage, interactions, and errors (load, mic clicks, sessions started/ended, connection errors). | Lightweight analytics SDK wrapper, a small set of events, and minimal performance overhead. | **Focus**: Usage + error visibility for askable-ws and embed widgets. |
 | **AS-WIDGET-2-4** | **Enhanced Customization** | Medium | ❌ Not Started | Add theme customization, sizing options, positioning flexibility, and branding options | Theme system, CSS variables, size presets, custom color schemes, logo/branding support | **Medium**: Enterprise branding needs, white-label capabilities |
@@ -135,7 +135,7 @@ Content-Security-Policy:
 
 **Objective**: Provide a dedicated embed widget for in-page placement (e.g. demo landing CTA, product pages) with config-driven behavior, a single mic button, optional auto-open/auto-start, and a programmatic API so host pages can trigger a voice session in one click.
 
-**Plan**: Full implementation plan, configuration options, feature list, and phased rollout are documented in **[Embed Widget Plan](src/widget/EMBED-WIDGET-PLAN.md)**.
+**Plan**: Full implementation plan, configuration options, feature list, and phased rollout are documented in **[AS-WIDGET-2-6 design doc](../../rlse/v0.2.0/design-docs/as-widget-2-6-design.md)**.
 
 **Key deliverables** (see plan for details):
 - New bundle `askable-embed.js`; config via script-tag data attributes

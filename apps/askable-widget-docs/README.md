@@ -134,6 +134,10 @@ Configure the widget using data attributes on the script tag:
 | `data-language` | No | `en` | Language code (e.g., `en`, `hi`, `ta`, `es`, `fr`) |
 | `data-auto-open` | No | `false` | Auto-open widget after page load |
 | `data-auto-open-delay` | No | `0` | Delay in milliseconds before auto-opening |
+| `data-embed` | No | `false` | When `"true"`, render the widget inline inside a container instead of as a floating corner widget |
+| `data-embed-container` | No | `auto` | CSS selector for the container to render into when `data-embed="true"`; `"auto"` uses a reasonable default near the script tag |
+| `data-size` | No | `medium` | Mic button size: `small`, `medium`, or `large` |
+| `data-label` | No | `Start voice` | Accessible label (and optional visible label) for the mic button |
 
 ### Example with All Options
 
@@ -147,6 +151,9 @@ Configure the widget using data attributes on the script tag:
   data-language="en"
   data-auto-open="true"
   data-auto-open-delay="3000"
+  data-embed="false"
+  data-size="medium"
+  data-label="Talk to our AI agent"
 ></script>
 ```
 
@@ -257,6 +264,27 @@ window.askableWSWidget.destroy();
 ### Basic HTML Page
 
 See [`examples/html/basic.html`](./examples/html/basic.html) for a complete example.
+
+### Inline Embed (In-Page CTA)
+
+To embed the widget directly inside a section of your page (for example, next to a lead form or in a hero card), use `data-embed="true"` and point `data-embed-container` to a DOM element:
+
+```html
+<div id="askable-embed-container"></div>
+
+<script
+  src="https://askable.gentic.in/versions/latest/askable-ws.js"
+  data-site-id="YOUR_SITE_ID"
+  data-widget-type="ws"
+  data-embed="true"
+  data-embed-container="#askable-embed-container"
+  data-language="en"
+  data-size="medium"
+  data-label="Talk to our AI agent"
+></script>
+```
+
+In embed mode, the widget renders inline inside the chosen container and does not use floating/scroll-based behavior.
 
 ### HTML with SRI (Subresource Integrity)
 
@@ -438,11 +466,17 @@ If you see errors like "Failed to find a valid digest in the 'integrity' attribu
 ```typescript
 interface AskableWidgetConfig {
   siteId: string;                    // Required: Your site/agent ID
-  apiBaseUrl?: string;                // Optional: API endpoint URL
+  apiBaseUrl?: string;               // Optional: API endpoint URL
   position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
   language?: string;                  // Optional: Language code
   autoOpen?: boolean;                 // Optional: Auto-open widget
-  autoOpenDelayMs?: number;           // Optional: Delay before auto-opening
+  autoOpenDelayMs?: number;          // Optional: Delay before auto-opening
+  // Embed mode configuration (inline CTA)
+  embed?: boolean;                   // Optional: When true, render inline instead of as a floating widget
+  embedContainer?: string;           // Optional: CSS selector for the container when embed=true
+  // Visual/UX hints
+  size?: 'small' | 'medium' | 'large'; // Optional: Mic button size preset
+  label?: string;                    // Optional: Accessible label for the mic button
 }
 ```
 

@@ -79,9 +79,24 @@ The following are **candidate** v0.3.0 features from `apps/askable/askable-*.md`
 | AS-WIDGET-3-8 | Intent-Based Auto-Open Triggers | Medium | Auto-open/expand based on scroll, time-on-page, exit intent, etc. |
 | AS-WIDGET-3-7 | Recommended Product URLs | Medium | Product URL display/redirect with allowlist and open-redirect prevention. |
 
-### Performance / Observability / Storage / Testing
+### Askable Performance — v0.3.0
 
-- Redis caching (AS-PERF-2-1), CDN (AS-PERF-2-2), real-time alerting (AS-OBS-2-2), and other v0.3 items from askable-performance.md, askable-observability.md, askable-storage-scalability.md, askable-testing-testability.md — to be prioritized when v0.3.0 scope is fixed.
+Performance / observability features for Askable are tracked in detail in `apps/askable/askable-performance.md`. For the **voice / Exotel call path**, see the latency analysis in `apps/askable/docs/exotel-call-timeline.md`.
+
+| Feature ID | Feature | Priority | Description / Notes |
+|-----------|---------|----------|---------------------|
+| AS-PERF-2-1 | Redis Caching Layer | High | Implement Redis caching for agent configs, session data, and frequently accessed data. |
+| AS-PERF-2-2 | CDN Integration | High | Integrate CDN for widget script delivery to reduce global latency. |
+| AS-PERF-2-3 | Connection Pooling | High | Connection pooling for WS server to improve connection establishment speed. |
+| AS-PERF-2-4 | Performance Monitoring | High | Comprehensive performance monitoring and metrics collection (APM, dashboards, alerting). |
+| AS-PERF-2-5 | Database Query Optimization | Medium | Optimize queries, add indexes, and implement query monitoring. |
+| AS-PERF-3-1 | Advanced Caching Strategies | High | Multi-level caching, cache warming, intelligent invalidation. |
+| AS-PERF-3-2 | Load Balancing | High | Load balancing for WS servers and API endpoints. |
+| AS-PERF-3-3 | Database Read Replicas | Medium | Read replicas and read/write splitting for improved read throughput. |
+| AS-PERF-3-4 | Edge Computing | Medium | Edge functions for reduced global latency. |
+| AS-PERF-3-5 | Performance Budgets | Low | Define and enforce performance budgets for bundles and load times. |
+| AS-PERF-3-6 | DB Latency Optimisation for Call Setup Path | High | Bring DB reads on the Exotel call setup path (e.g. `getAgentConfigBySiteId`) down to ≤300ms, target 5–10ms in‑zone. See `apps/askable/docs/exotel-call-timeline.md` (Phase 1). |
+| AS-PERF-3-7 | Redis Latency Optimisation for WS/Session Path | High | Bring Redis reads/writes on hot WS/session paths (e.g. `getSession`, phone mapping) down to ≈5ms per op. See `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2). |
 
 ---
 

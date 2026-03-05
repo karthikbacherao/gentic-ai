@@ -52,6 +52,21 @@ interface AskableWidgetConfig {
   position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
   language?: string;
   /**
+   * Embed mode configuration (AS-WIDGET-2-6).
+   *
+   * When embed=true, the widget:
+   * - mounts inside a host-provided container (inline, no fixed positioning)
+   * - skips scroll-based show/hide behavior
+   * - can still use auto-open/auto-start semantics via config
+   */
+  embed?: boolean;
+  /**
+   * CSS selector for the embed container or "auto".
+   * - When a selector is provided, we mount inside the matched element.
+   * - When "auto" (or undefined), we try to mount next to the script tag.
+   */
+  embedContainer?: string;
+  /**
    * Auto-open behavior:
    * - autoOpen: when true, the widget will automatically trigger the
    *   same behavior as a mic button click after an optional delay.
@@ -63,6 +78,19 @@ interface AskableWidgetConfig {
    */
   autoOpen?: boolean;
   autoOpenDelayMs?: number;
+  /**
+   * Optional auto-start flag for embed mode.
+   * Reserved for future use with programmatic API / host button triggers.
+   */
+  autoStart?: boolean;
+  /** Visual theme hint for future theming support. */
+  theme?: 'light' | 'dark' | 'auto';
+  /** Mic/button size preset. */
+  size?: 'small' | 'medium' | 'large';
+  /** Accessible label (and optional visible label) for the mic button. */
+  label?: string;
+  /** Script element that bootstrapped the widget (used internally for embed auto container resolution). */
+  scriptElement?: HTMLScriptElement | null;
 }
 
 type DisplayState =
@@ -936,6 +964,8 @@ class AskableWSWidget {
   private config: AskableWidgetConfig;
   private hostElement: HTMLElement | null = null;
   private shadowRoot: ShadowRoot | null = null;
+  /** Script element that bootstrapped the widget (for embed auto container resolution). */
+  private scriptElement: HTMLScriptElement | null = null;
   private fingerprint: string = '';
   private reactRoot: Root | null = null;
   private reactContainer: HTMLElement | null = null;
@@ -961,7 +991,15 @@ class AskableWSWidget {
       language: config.language || 'en',
       autoOpen: config.autoOpen,
       autoOpenDelayMs: config.autoOpenDelayMs,
+      embed: config.embed ?? false,
+      embedContainer: config.embedContainer,
+      autoStart: config.autoStart,
+      theme: config.theme,
+      size: config.size,
+      label: config.label,
     };
+    // Script element is only set when constructed from auto-init; optional for manual usage.
+    this.scriptElement = (config as any).scriptElement || null;
     this.init();
   }
 
@@ -1009,29 +1047,50 @@ class AskableWSWidget {
       return;
     }
 
-    // Create Shadow DOM
+    // Create Shadow DOM host
     this.hostElement = document.createElement('div');
     this.hostElement.id = 'askable-ws-widget-host';
-    this.hostElement.style.cssText = `
-      position: fixed;
-      ${this.config.position?.includes('right') ? 'right: 20px;' : 'left: 20px;'}
-      ${this.config.position?.includes('bottom') ? 'bottom: 20px;' : 'top: 20px;'}
-      z-index: 999999;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-      transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
-      transform: translateY(0);
-      opacity: 1;
-    `;
+
+    const isEmbed = !!this.config.embed;
+    if (isEmbed) {
+      // Embed mode: inline in host container, no fixed positioning.
+      this.hostElement.style.cssText = `
+        position: relative;
+        width: 100%;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+        transform: translateY(0);
+        opacity: 1;
+      `;
+    } else {
+      // Floating mode (existing behavior): fixed in a corner.
+      this.hostElement.style.cssText = `
+        position: fixed;
+        ${this.config.position?.includes('right') ? 'right: 20px;' : 'left: 20px;'}
+        ${this.config.position?.includes('bottom') ? 'bottom: 20px;' : 'top: 20px;'}
+        z-index: 999999;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+        transform: translateY(0);
+        opacity: 1;
+      `;
+    }
 
     this.shadowRoot = this.hostElement.attachShadow({ mode: 'open' });
     this.injectStyles();
     this.createUI();
     this.mountReactComponent();
 
-    document.body.appendChild(this.hostElement);
-
-    // Initialize scroll detection
-    this.initScrollDetection();
+    // Append host either to embed container or document.body
+    if (isEmbed) {
+      const container = this.resolveEmbedContainer();
+      (container || document.body).appendChild(this.hostElement);
+      widgetLog.debug('[AskableWS] Embed mode enabled – mounted inline, skipping scroll detection');
+    } else {
+      document.body.appendChild(this.hostElement);
+      // Initialize scroll detection only for floating mode
+      this.initScrollDetection();
+    }
 
     // Initialize auto-open behavior (time-based)
     this.initAutoOpen();
@@ -1083,6 +1142,14 @@ class AskableWSWidget {
     const primaryGradientEnd = this.widgetConfig?.color ? this.lightenHex(primaryColor, 0.2) : '#00f2fe';
     const primaryRgb = this.hexToRgb(primaryColor);
 
+    // Map size preset to concrete pixel size for mic button.
+    let micSize = 64;
+    if (this.config.size === 'small') {
+      micSize = 48;
+    } else if (this.config.size === 'large') {
+      micSize = 80;
+    }
+
     const style = document.createElement('style');
     style.textContent = `
       :host {
@@ -1101,8 +1168,8 @@ class AskableWSWidget {
         gap: 12px;
       }
       .askable-mic-button {
-        width: 64px;
-        height: 64px;
+        width: ${micSize}px;
+        height: ${micSize}px;
         border-radius: 50%;
         border: none;
         background: linear-gradient(135deg, ${primaryColor} 0%, ${primaryGradientEnd} 100%);
@@ -1241,6 +1308,34 @@ class AskableWSWidget {
       if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return `${r}, ${g}, ${b}`;
     }
     return '79, 172, 254';
+  }
+
+  /**
+   * Resolve the DOM container for embed mode.
+   * - If embedContainer is a selector, use the first match.
+   * - If embedContainer is \"auto\" or undefined, try to use the script tag's parent.
+   * - Fallback: null (caller will append to document.body).
+   */
+  private resolveEmbedContainer(): HTMLElement | null {
+    if (!this.config.embed) return null;
+
+    const containerSelector = this.config.embedContainer;
+    if (containerSelector && containerSelector !== 'auto') {
+      const el = document.querySelector<HTMLElement>(containerSelector);
+      if (el) {
+        return el;
+      }
+      widgetLog.warn('[AskableWS] Embed container selector not found, falling back to auto', {
+        selector: containerSelector,
+      });
+    }
+
+    // Auto mode: use script tag's parent if available.
+    if (this.scriptElement && this.scriptElement.parentElement) {
+      return this.scriptElement.parentElement as HTMLElement;
+    }
+
+    return null;
   }
 
   private initScrollDetection() {
@@ -1400,7 +1495,7 @@ class AskableWSWidget {
     if (!this.hostElement || !this.isVisible) return;
     
     this.isVisible = false;
-    // Calculate translateY based on position
+    // Calculate translateY based on position (only meaningful for floating mode).
     const translateY = this.config.position?.includes('bottom') ? '100%' : '-100%';
     this.hostElement.style.transform = `translateY(${translateY})`;
     this.hostElement.style.opacity = '0';
@@ -1416,7 +1511,8 @@ class AskableWSWidget {
     const micButton = document.createElement('button');
     micButton.className = 'askable-mic-button';
     micButton.innerHTML = '🎤';
-    micButton.setAttribute('aria-label', 'Start voice conversation');
+    const micLabel = this.config.label || 'Start voice conversation';
+    micButton.setAttribute('aria-label', micLabel);
     micButton.setAttribute('type', 'button'); // Ensure it's a button, not submit
     micButton.tabIndex = 0; // Make it focusable
     
@@ -1693,7 +1789,7 @@ if (typeof window !== 'undefined') {
     return new AskableWSWidget(config);
   };
 
-  const script = document.querySelector('script[data-site-id][data-widget-type="ws"]');
+  const script = document.querySelector('script[data-site-id][data-widget-type="ws"]') as HTMLScriptElement | null;
   if (script) {
     const siteId = script.getAttribute('data-site-id');
     const apiBaseUrl = script.getAttribute('data-api-base-url');
@@ -1701,6 +1797,12 @@ if (typeof window !== 'undefined') {
     const language = script.getAttribute('data-language');
     const autoOpenAttr = script.getAttribute('data-auto-open');
     const autoOpenDelayAttr = script.getAttribute('data-auto-open-delay');
+    const embedAttr = script.getAttribute('data-embed');
+    const embedContainerAttr = script.getAttribute('data-embed-container') || undefined;
+    const autoStartAttr = script.getAttribute('data-auto-start');
+    const themeAttr = script.getAttribute('data-theme') as any;
+    const sizeAttr = script.getAttribute('data-size') as any;
+    const labelAttr = script.getAttribute('data-label') || undefined;
 
     const autoOpen =
       autoOpenAttr === 'true' ||
@@ -1708,6 +1810,16 @@ if (typeof window !== 'undefined') {
       autoOpenAttr === '' /* presence without value means enabled */;
 
     const autoOpenDelayMs = autoOpenDelayAttr ? parseInt(autoOpenDelayAttr, 10) : undefined;
+
+    const embed =
+      embedAttr === 'true' ||
+      embedAttr === '1' ||
+      embedAttr === '' /* presence without value means enabled */;
+
+    const autoStart =
+      autoStartAttr === 'true' ||
+      autoStartAttr === '1' ||
+      autoStartAttr === '' /* presence without value means enabled */;
 
     if (siteId) {
       (window as any).askableWSWidget = new AskableWSWidget({
@@ -1717,6 +1829,14 @@ if (typeof window !== 'undefined') {
         language: language || undefined,
         autoOpen: autoOpen || undefined,
         autoOpenDelayMs: Number.isFinite(autoOpenDelayMs as number) ? autoOpenDelayMs : undefined,
+        embed: embed || undefined,
+        embedContainer: embedContainerAttr,
+        autoStart: autoStart || undefined,
+        theme: themeAttr || undefined,
+        size: sizeAttr || undefined,
+        label: labelAttr,
+        // pass script element so embed auto container resolution can work
+        scriptElement: script,
       });
     }
   }

@@ -35,14 +35,15 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
-| **AS-PERF-2-1** | **Redis Caching Layer** | High | ❌ Not Started | Implement Redis caching for agent configs, session data, and frequently accessed data | Cache strategy, TTL management, cache invalidation, cache warming |
-| **AS-PERF-2-2** | **CDN Integration** | High | ❌ Not Started | Integrate CDN for widget script delivery to reduce global latency | CDN configuration, asset optimization, cache headers, geographic distribution |
-| **AS-PERF-2-3** | **Connection Pooling** | High | ❌ Not Started | Implement connection pooling for WebSocket server to improve connection establishment speed | Pool management, connection reuse, health checks, failover |
+| *(none – all previously planned v0.2.0 performance features have been moved to v0.3.0 scope)* |  |  |  |  |  |
 
 ### Version 0.3.0 (Future Release)
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
+| **AS-PERF-2-1** | **Redis Caching Layer** | High | ❌ Not Started | Implement Redis caching for agent configs, session data, and frequently accessed data | Cache strategy, TTL management, cache invalidation, cache warming |
+| **AS-PERF-2-2** | **CDN Integration** | High | ❌ Not Started | Integrate CDN for widget script delivery to reduce global latency | CDN configuration, asset optimization, cache headers, geographic distribution |
+| **AS-PERF-2-3** | **Connection Pooling** | High | ❌ Not Started | Implement connection pooling for WebSocket server to improve connection establishment speed | Pool management, connection reuse, health checks, failover |
 | **AS-PERF-2-4** | **Performance Monitoring** | High | ❌ Not Started | Implement comprehensive performance monitoring and metrics collection | Metrics collection, APM integration, dashboards, alerting |
 | **AS-PERF-2-5** | **Database Query Optimization** | Medium | ❌ Not Started | Optimize database queries, add indexes, implement query monitoring | Query analysis, index optimization, slow query logging, query caching |
 | **AS-PERF-3-1** | **Advanced Caching Strategies** | High | ❌ Not Started | Multi-level caching, cache warming, intelligent cache invalidation | L1/L2 cache, predictive caching, cache analytics |
@@ -50,6 +51,8 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 | **AS-PERF-3-3** | **Database Read Replicas** | Medium | ❌ Not Started | Implement read replicas for improved read performance | Replica configuration, read/write splitting, replication lag monitoring |
 | **AS-PERF-3-4** | **Edge Computing** | Medium | ❌ Not Started | Deploy edge functions for reduced latency in global deployments | Edge function deployment, geographic distribution, edge caching |
 | **AS-PERF-3-5** | **Performance Budgets** | Low | ❌ Not Started | Define and enforce performance budgets for bundle sizes and load times | Budget definitions, CI/CD integration, automated alerts |
+| **AS-PERF-3-6** | **DB Latency Optimisation for Call Setup Path** | High | ❌ Not Started | Bring all DB reads on the Exotel call setup path down to ≤300ms (target 5–10ms in‑zone) | Region/zone alignment, query/index optimisation, short‑TTL agentConfig cache; see `apps/askable/docs/exotel-call-timeline.md` (Phase 1) |
+| **AS-PERF-3-7** | **Redis Latency Optimisation for WS/Session Path** | High | ❌ Not Started | Bring Redis reads/writes on hot WS/session paths down to ≈5ms per operation | Same‑region Redis, reduce per‑op overhead, optional in‑memory session/phone mapping cache; see `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2) |
 
 ---
 

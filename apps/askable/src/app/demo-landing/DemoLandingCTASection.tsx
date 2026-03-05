@@ -9,6 +9,7 @@ import {
   useTheme,
   useMediaQuery,
   Grid,
+  Button,
 } from '@mui/material';
 import Script from 'next/script';
 import DemoSignupForm from './DemoSignupForm';
@@ -64,12 +65,14 @@ export default function DemoLandingCTASection({ content }: { content?: Partial<C
         },
       }}
     >
-      {/* Embeddable Voice Widget (askable-embed.js) – planned for v0.2; see src/widget/EMBED-WIDGET-PLAN.md. Until implemented, script may 404; container shows placeholder. */}
+      {/* Embeddable Voice Widget (askable-ws embed mode, AS-WIDGET-2-6) – see rlse/v0.2.0/design-docs/as-widget-2-6-design.md */}
       <Script
-        src={`/askable-embed.js?v=${Date.now()}`}
+        src={`/versions/dev/askable-ws.js?v=${Date.now()}`}
         data-site-id="askable-phone-agent"
+        data-widget-type="ws"
         data-api-base-url={apiBaseUrl}
         data-embed-container="#askable-embed-container"
+        data-embed="true"
         data-language="en"
         data-auto-open="false"
         data-auto-start="false"
@@ -107,11 +110,12 @@ export default function DemoLandingCTASection({ content }: { content?: Partial<C
 
           <Grid container spacing={4} justifyContent="center" alignItems="stretch">
             <Grid size={{ xs: 12, md: 5 }}>
-              {/* Embed widget renders its own mic button and UI here (askable-embed.js, v0.2). Until then, container is empty. */}
               <Box
                 id="askable-embed-container"
                 sx={{
                   height: '100%',
+                  width: '100%',
+                  minWidth: { xs: '100%', sm: 280, md: 320 },
                   p: 4,
                   borderRadius: 3,
                   backgroundColor: 'rgba(255,255,255,0.06)',
@@ -123,13 +127,33 @@ export default function DemoLandingCTASection({ content }: { content?: Partial<C
                   justifyContent: 'center',
                   minHeight: 220,
                 }}
-              />
+              >
+                <Stack spacing={2} alignItems="center" sx={{ width: '100%', my: 2 }}>
+                  <Typography
+                    variant="h6"
+                    sx={{ fontWeight: 600, color: 'white', textAlign: 'center' }}
+                  >
+                    Talk to the voice demo
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: 'rgba(255,255,255,0.75)',
+                      textAlign: 'center',
+                      maxWidth: 260,
+                    }}
+                  >
+                    Ask questions about the product, book a demo, or explore use cases in real time.
+                  </Typography>
+                </Stack>
+              </Box>
             </Grid>
             <Grid size={{ xs: 12, md: 5 }}>
               <Box
                 sx={{
                   width: '100%',
                   maxWidth: 440,
+                  minWidth: { xs: '100%', sm: 300, md: 360 },
                   mx: 'auto',
                   p: 4,
                   borderRadius: 3,
