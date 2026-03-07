@@ -230,7 +230,9 @@ export async function GET(request: NextRequest) {
     const enhancedSystemPrompt = buildFullSystemPrompt(
       agentConfig.systemPrompt,
       language,
-      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined
+      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
+      agentConfig.leadsQualConfig ?? undefined,
+      agentConfig.preSalesConfig ?? undefined
     );
 
     // Get API key
@@ -269,13 +271,26 @@ export async function GET(request: NextRequest) {
             enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout === true,
           }
         : undefined,
-      enableHandoff: agentConfig.enableHandoff === true,
-      handoffConfig: agentConfig.enableHandoff && agentConfig.handoffConfig
-        ? {
+      // AS-WS-2-9: PreSales with transfer_to_agent uses preSalesConfig.transferConfig for handoff
+      enableHandoff:
+        agentConfig.enableHandoff === true ||
+        (agentConfig.preSalesConfig?.outcomes?.includes('transfer_to_agent') &&
+          !!agentConfig.preSalesConfig.transferConfig?.handoffPhoneNumbers?.length),
+      handoffConfig: (() => {
+        if (agentConfig.enableHandoff && agentConfig.handoffConfig) {
+          return {
             handoffPhoneNumbers: agentConfig.handoffConfig.handoffPhoneNumbers,
             qualificationConfig: agentConfig.handoffConfig.qualificationConfig,
-          }
-        : undefined,
+          };
+        }
+        if (agentConfig.preSalesConfig?.outcomes?.includes('transfer_to_agent') && agentConfig.preSalesConfig.transferConfig?.handoffPhoneNumbers?.length) {
+          return {
+            handoffPhoneNumbers: agentConfig.preSalesConfig.transferConfig.handoffPhoneNumbers,
+            qualificationConfig: agentConfig.preSalesConfig.transferConfig.qualificationConfig,
+          };
+        }
+        return undefined;
+      })(),
     });
     
     // Store call SID to phone number mapping for call summary lookup

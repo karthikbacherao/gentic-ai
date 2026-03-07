@@ -1,5 +1,5 @@
 import { ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
-import { ECommerceConfig, LeadsQualConfig } from '@/lib/db/agentConfig';
+import { ECommerceConfig, LeadsQualConfig, PreSalesConfig } from '@/lib/db/agentConfig';
 
 /**
  * Generate language instructions based on language code.
@@ -90,12 +90,16 @@ function getRealTimeDetails(now: Date = new Date()): string {
 /**
  * Build the full system prompt for this session.
  * When leadsQualConfig is present (LeadsQual agent), appends [LEADS_QUAL] with qualifying questions and guidelines.
+ * When preSalesConfig is present (PreSales agent), appends [PRESALES] with workflows and outcomes.
+ * When presalesContext is present (SQL/lead context for PreSales), appends [PRESALES_CONTEXT] in USER_SECTION.
  */
 export function buildFullSystemPrompt(
   agentSystemPromptFromDb: string | null | undefined,
   language?: string,
   eCommerceConfig?: ECommerceConfig | null,
-  leadsQualConfig?: LeadsQualConfig | null
+  leadsQualConfig?: LeadsQualConfig | null,
+  preSalesConfig?: PreSalesConfig | null,
+  presalesContext?: string | null
 ): string {
   const sections: string[] = [];
 
@@ -234,6 +238,51 @@ export function buildFullSystemPrompt(
       );
     }
     userSectionParts.push(leadsQualParts.join('\n'));
+  }
+
+  // 3f) PreSales: workflows and outcomes (AS-WS-2-9)
+  if (preSalesConfig && Array.isArray(preSalesConfig.outcomes) && preSalesConfig.outcomes.length > 0) {
+    const presalesParts: string[] = [
+      '[PRESALES]',
+      'You are a pre-sales agent. The person you are talking to is a Sales Qualified Lead (SQL) already in the pipeline. Your job is to run the pre-sales workflow and then achieve one of the allowed outcomes.',
+      '',
+    ];
+    if (preSalesConfig.workflows?.length) {
+      presalesParts.push('Pre-sales workflow steps you MUST follow (in a natural order):');
+      preSalesConfig.workflows.forEach((step, i) => {
+        const name = step.name?.trim() || `Step ${i + 1}`;
+        presalesParts.push(`${i + 1}. ${name}${step.type ? ` (${step.type})` : ''}`);
+        if (step.questions?.length) {
+          step.questions.filter((q) => q?.trim()).forEach((q) => presalesParts.push(`   - ${q.trim()}`));
+        }
+        if (step.guidelines?.trim()) presalesParts.push(`   Guidelines: ${step.guidelines.trim()}`);
+      });
+      presalesParts.push('');
+    }
+    presalesParts.push('Allowed outcomes (you MUST complete one when appropriate):');
+    if (preSalesConfig.outcomes.includes('schedule_call')) {
+      presalesParts.push('- schedule_call: When the lead is ready, offer to schedule a time for a real sales agent to call. Use the schedule_call tool when they agree.');
+    }
+    if (preSalesConfig.outcomes.includes('transfer_to_agent')) {
+      presalesParts.push('- transfer_to_agent / request_sales_callback: When the lead wants to speak to a human or says they are available for a call, you MUST collect their phone number (if not already known), then call the tool. Do NOT end the conversation without calling the tool.');
+    }
+    presalesParts.push('');
+    presalesParts.push(
+      'CRITICAL - When the lead agrees to transfer or says they are available for a call: (1) If you do not have their phone number, ask for it now (full number with country/area code). (2) You MUST call request_sales_callback (with the phone number) or transfer_to_agent (with a short summary for the human) IN THAT SAME RESPONSE. Do not say goodbye or end the conversation until you have invoked the tool. Do not say "I will transfer you" without actually calling the tool.'
+    );
+    presalesParts.push('Complete the workflow steps first, then trigger the appropriate outcome tool. Do not invent outcomes; only use schedule_call or transfer_to_agent/request_sales_callback as configured.');
+    userSectionParts.push(presalesParts.join('\n'));
+  }
+
+  // 3g) PreSales SQL/lead context (when provided for this session)
+  if (presalesContext && presalesContext.trim().length > 0) {
+    userSectionParts.push(
+      [
+        '[PRESALES_CONTEXT]',
+        'The following is the context for the Sales Qualified Lead (SQL) you are contacting. Use it to personalize the conversation.',
+        presalesContext.trim(),
+      ].join('\n\n'),
+    );
   }
 
   sections.push(

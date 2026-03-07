@@ -259,7 +259,9 @@ async function createSessionFromExotelParams(customParams) {
   const enhancedSystemPrompt = buildFullSystemPrompt(
     agentConfig.systemPrompt,
     language,
-    agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined
+    agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
+    agentConfig.leadsQualConfig ?? undefined,
+    agentConfig.preSalesConfig ?? undefined
   );
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   

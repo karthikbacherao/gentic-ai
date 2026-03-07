@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const VALID_AGENT_TYPES = ['qna', 'support', 'leads-qual', 'leads'] as const;
+const VALID_AGENT_TYPES = ['qna', 'support', 'leads-qual', 'leads', 'presales'] as const;
 
 /**
  * POST /api/create-agent
@@ -170,7 +170,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const dataCollection = typeNormalized === 'leads-qual' || typeNormalized === 'leads';
+    const dataCollection = typeNormalized === 'leads-qual' || typeNormalized === 'leads' || typeNormalized === 'presales';
 
     const configPayload: Record<string, unknown> = {
       systemPrompt,
@@ -219,6 +219,52 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           mqlStatusValue: typeof crm.mqlStatusValue === 'string' ? crm.mqlStatusValue.trim() || undefined : undefined,
         };
       }
+    }
+
+    if (typeNormalized === 'presales') {
+      configPayload.collectDataEnabled = true;
+      const presales = configuration.preSalesConfig && typeof configuration.preSalesConfig === 'object' ? configuration.preSalesConfig as Record<string, unknown> : undefined;
+      if (!presales || !Array.isArray(presales.outcomes) || presales.outcomes.length === 0) {
+        return NextResponse.json(
+          { error: 'PreSales agents require preSalesConfig.outcomes with at least one of: schedule_call, transfer_to_agent' },
+          { status: 400 }
+        );
+      }
+      const validOutcomes = (presales.outcomes as unknown[]).filter((o) => o === 'schedule_call' || o === 'transfer_to_agent');
+      if (validOutcomes.length === 0) {
+        return NextResponse.json(
+          { error: 'preSalesConfig.outcomes must include at least one of: schedule_call, transfer_to_agent' },
+          { status: 400 }
+        );
+      }
+      configPayload.preSalesConfig = {
+        outcomes: validOutcomes,
+        workflows: Array.isArray(presales.workflows)
+          ? (presales.workflows as Record<string, unknown>[]).map((w) => ({
+              name: typeof w.name === 'string' ? w.name : undefined,
+              type: w.type === 'questions' || w.type === 'nurture' || w.type === 'objection_handling' ? w.type : undefined,
+              questions: Array.isArray(w.questions) ? (w.questions as unknown[]).filter((q: unknown) => typeof q === 'string') : undefined,
+              guidelines: typeof w.guidelines === 'string' ? w.guidelines : undefined,
+            }))
+          : undefined,
+        scheduleCallConfig:
+          presales.scheduleCallConfig && typeof presales.scheduleCallConfig === 'object'
+            ? {
+                bookingUrl: typeof (presales.scheduleCallConfig as Record<string, unknown>).bookingUrl === 'string' ? (presales.scheduleCallConfig as Record<string, unknown>).bookingUrl : undefined,
+                webhookUrl: typeof (presales.scheduleCallConfig as Record<string, unknown>).webhookUrl === 'string' ? (presales.scheduleCallConfig as Record<string, unknown>).webhookUrl : undefined,
+                guidelines: typeof (presales.scheduleCallConfig as Record<string, unknown>).guidelines === 'string' ? (presales.scheduleCallConfig as Record<string, unknown>).guidelines : undefined,
+              }
+            : undefined,
+        transferConfig:
+          presales.transferConfig && typeof presales.transferConfig === 'object'
+            ? {
+                qualificationConfig: (presales.transferConfig as Record<string, unknown>).qualificationConfig,
+                handoffPhoneNumbers: Array.isArray((presales.transferConfig as Record<string, unknown>).handoffPhoneNumbers)
+                  ? ((presales.transferConfig as Record<string, unknown>).handoffPhoneNumbers as unknown[]).filter((p: unknown) => typeof p === 'string')
+                  : undefined,
+              }
+            : undefined,
+      };
     }
 
     // Create the agent (Prisma Json type accepts object)

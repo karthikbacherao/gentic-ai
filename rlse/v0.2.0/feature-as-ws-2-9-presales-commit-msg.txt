@@ -1,0 +1,14 @@
+feat(AS-WS-2-9): PreSales agent flows — outbound SQL workflows and handoff
+
+- Add agent type `presales` with preSalesConfig (workflows, outcomes: schedule_call, transfer_to_agent)
+- Config types: PreSalesConfig, PresalesWorkflowStep, PresalesScheduleCallConfig in agentConfig
+- Create-agent API: accept presales type, require outcomes; voice proxy and get-vapi-url set enableHandoff/handoffConfig from preSalesConfig.transferConfig
+- System prompt: [PRESALES] and [PRESALES_CONTEXT] blocks; CRITICAL instructions to collect phone and call handoff tool before ending
+- Widget-session: accept presalesContext/sqlContext; use shared buildFullSystemPrompt with preSalesConfig
+- Create-agent UI: PreSales type with outcomes (Schedule call, Transfer to agent) and workflow steps
+- Unit tests: create-agent-presales, system-prompt-presales
+- Integration test: presales.integration.test.ts (create agent, GET agent, GET leads)
+- Design: rlse/v0.2.0/design-docs/as-ws-2-9-presales-design.md
+- Notification: rlse/v0.2.0/notifications/feature-as-ws-2-9-presales-dev-notification.md
+
+Refs: v0.2.0, AS-WS-2-9

@@ -65,6 +65,43 @@ export interface LeadsQualCrmConfig {
   mqlStatusValue?: string;
 }
 
+/** AS-WS-2-9: PreSales outcome types. */
+export type PresalesOutcomeType = 'schedule_call' | 'transfer_to_agent';
+
+/** AS-WS-2-9: Single pre-sales workflow step (e.g. discovery questions, nurture, objection handling). */
+export interface PresalesWorkflowStep {
+  /** Step name (e.g. "Discovery questions"). */
+  name?: string;
+  /** Step type for prompt instructions. */
+  type?: 'questions' | 'nurture' | 'objection_handling';
+  /** Optional questions or prompts for this step. */
+  questions?: string[];
+  /** Optional guidelines for the AI. */
+  guidelines?: string;
+}
+
+/** AS-WS-2-9: Optional config for "schedule call" outcome (e.g. calendar link, webhook). */
+export interface PresalesScheduleCallConfig {
+  /** Booking URL or calendar link (can be shown to user). */
+  bookingUrl?: string;
+  /** Webhook URL to notify when call is scheduled (stubbed if no connector). */
+  webhookUrl?: string;
+  /** Instructions for the AI (e.g. "Offer these time slots"). */
+  guidelines?: string;
+}
+
+/** AS-WS-2-9: PreSales agent config — workflows and outcomes defined by sales agent at creation. */
+export interface PreSalesConfig {
+  /** Pre-sales workflow steps (tasks, questions, nurture). */
+  workflows?: PresalesWorkflowStep[];
+  /** Allowed outcomes: at least one of schedule_call, transfer_to_agent. */
+  outcomes?: PresalesOutcomeType[];
+  /** Optional config when outcome includes schedule_call. */
+  scheduleCallConfig?: PresalesScheduleCallConfig;
+  /** When outcome includes transfer_to_agent, reuse handoff config (handoffPhoneNumbers, etc.). */
+  transferConfig?: HandoffConfig;
+}
+
 /**
  * Voice parameters for Gemini native audio (website and phone).
  * When specified, the resolved voice is deterministic from these settings.
@@ -113,6 +150,8 @@ export interface AgentConfig {
   leadsQualConfig?: LeadsQualConfig;
   /** AS-WS-2-8: Optional CRM config for pushing lead and updating status to MQL. */
   leadsQualCrmConfig?: LeadsQualCrmConfig;
+  /** AS-WS-2-9: PreSales config (workflows, outcomes). Present when type is presales. */
+  preSalesConfig?: PreSalesConfig;
 }
 
 /** Gemini prebuilt voice names used for resolution from voiceParameters. */
@@ -165,6 +204,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       select: {
         tenantId: true,
         userId: true,
+        type: true,
         configuration: true,
         status: true,
       },
@@ -184,6 +224,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         select: {
           tenantId: true,
           userId: true,
+          type: true,
           configuration: true,
           status: true,
         },
@@ -230,13 +271,17 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         }
       : undefined;
 
-    // Leads/data-collection agents: enable send_collected_data tool on phone/Exotel (incl. leads-qual)
-    const agentTypeLower = typeof config?.type === 'string' ? config.type.trim().toLowerCase() : '';
+    // Leads/data-collection agents: enable send_collected_data tool on phone/Exotel (incl. leads-qual, presales)
+    const agentTypeFromDb = (agent as { type?: string })?.type;
+    const agentTypeLower = typeof agentTypeFromDb === 'string'
+      ? agentTypeFromDb.trim().toLowerCase()
+      : (typeof config?.type === 'string' ? config.type.trim().toLowerCase() : '');
     const collectDataEnabled =
       config?.collectDataEnabled === true ||
       config?.dataCollection === true ||
       agentTypeLower === 'leads' ||
-      agentTypeLower === 'leads-qual';
+      agentTypeLower === 'leads-qual' ||
+      agentTypeLower === 'presales';
 
     // E-commerce integration: enable e-commerce features if flag is set
     const enableEcommerce = config?.enableEcommerce === true;
@@ -322,6 +367,54 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         }
       : undefined;
 
+    // AS-WS-2-9: PreSales config (when agent type is presales)
+    const rawPresales = config?.preSalesConfig && typeof config.preSalesConfig === 'object' ? config.preSalesConfig : undefined;
+    const preSalesConfig: PreSalesConfig | undefined = rawPresales && agentTypeLower === 'presales'
+      ? (() => {
+          const outcomes = Array.isArray(rawPresales.outcomes)
+            ? (rawPresales.outcomes as unknown[]).filter(
+                (o): o is PresalesOutcomeType => o === 'schedule_call' || o === 'transfer_to_agent'
+              )
+            : undefined;
+          const workflows: PresalesWorkflowStep[] | undefined = Array.isArray(rawPresales.workflows)
+            ? (rawPresales.workflows as Record<string, unknown>[]).map((w): PresalesWorkflowStep => {
+                const stepType: PresalesWorkflowStep['type'] | undefined = w.type === 'questions' || w.type === 'nurture' || w.type === 'objection_handling' ? w.type : undefined;
+                return {
+                  name: typeof w.name === 'string' ? w.name : undefined,
+                  type: stepType,
+                  questions: Array.isArray(w.questions) ? (w.questions as unknown[]).filter((q): q is string => typeof q === 'string') : undefined,
+                  guidelines: typeof w.guidelines === 'string' ? w.guidelines : undefined,
+                };
+              })
+            : undefined;
+          const sched = rawPresales.scheduleCallConfig && typeof rawPresales.scheduleCallConfig === 'object' ? rawPresales.scheduleCallConfig as Record<string, unknown> : undefined;
+          const scheduleCallConfig: PresalesScheduleCallConfig | undefined = sched
+            ? {
+                bookingUrl: typeof sched.bookingUrl === 'string' ? sched.bookingUrl : undefined,
+                webhookUrl: typeof sched.webhookUrl === 'string' ? sched.webhookUrl : undefined,
+                guidelines: typeof sched.guidelines === 'string' ? sched.guidelines : undefined,
+              }
+            : undefined;
+          const rawTransfer = rawPresales.transferConfig && typeof rawPresales.transferConfig === 'object' ? rawPresales.transferConfig : undefined;
+          const transferConfig: HandoffConfig | undefined = rawTransfer
+            ? {
+                qualificationConfig:
+                  rawTransfer.qualificationConfig && typeof rawTransfer.qualificationConfig === 'object'
+                    ? {
+                        guidelines: typeof (rawTransfer.qualificationConfig as Record<string, unknown>).guidelines === 'string' ? (rawTransfer.qualificationConfig as Record<string, unknown>).guidelines as string : undefined,
+                        questions: Array.isArray((rawTransfer.qualificationConfig as Record<string, unknown>).questions)
+                          ? ((rawTransfer.qualificationConfig as Record<string, unknown>).questions as unknown[]).filter((q: unknown): q is string => typeof q === 'string')
+                          : undefined,
+                        minAnswers: typeof (rawTransfer.qualificationConfig as Record<string, unknown>).minAnswers === 'number' ? (rawTransfer.qualificationConfig as Record<string, unknown>).minAnswers as number : undefined,
+                      }
+                    : undefined,
+                handoffPhoneNumbers: Array.isArray(rawTransfer.handoffPhoneNumbers) ? (rawTransfer.handoffPhoneNumbers as unknown[]).filter((p: unknown): p is string => typeof p === 'string') : undefined,
+              }
+            : undefined;
+          return { outcomes, workflows, scheduleCallConfig, transferConfig };
+        })()
+      : undefined;
+
     return {
       systemPrompt,
       languageCode,
@@ -339,6 +432,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       voiceParameters,
       leadsQualConfig: leadsQualConfig ?? undefined,
       leadsQualCrmConfig: leadsQualCrmConfig ?? undefined,
+      preSalesConfig: preSalesConfig ?? undefined,
     };
   } catch (error) {
     console.error('[getAgentConfigBySiteId] Error fetching agent config:', error);

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
 import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
-import { ASKABLE_NATIVE_AUDIO_MODEL_ID, ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
+import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
+import { ASKABLE_AGENT_SYSTEM_PROMPT, ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -162,13 +163,14 @@ Language Instructions: ${languageInstruction}.
 }
 
 /**
+ * @deprecated Use buildFullSystemPrompt from @/lib/utils/system-prompt instead (supports PreSales, presalesContext).
  * Build the full system prompt for this session by layering:
  * 1) Core Askable system prompt (global)
  * 2) Agent-specific system prompt from DB (optional)
  * 3) Language instructions derived from the requested language
  * 4) Future: additional context sections (website content, FAQs, etc.)
  */
-function buildFullSystemPrompt(
+function _buildFullSystemPromptLegacy(
   agentSystemPromptFromDb: string | null | undefined,
   language?: string,
   eCommerceConfig?: { shopifyUrl?: string; enableSearchProducts?: boolean; enableAddToCart?: boolean; enableBeginCheckout?: boolean } | null,
@@ -373,7 +375,8 @@ function getLiveLanguageCode(language?: string): string | undefined {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { siteId, fingerprint, bypassQuota, language, mode } = body;
+    const { siteId, fingerprint, bypassQuota, language, mode, presalesContext, sqlContext } = body;
+    const presalesContextValue = typeof presalesContext === 'string' ? presalesContext : (typeof sqlContext === 'string' ? sqlContext : undefined);
     
     console.log('[widget-session] 📥 Request received:', {
       siteId,
@@ -473,7 +476,9 @@ export async function POST(request: NextRequest) {
       agentConfig.systemPrompt,
       language,
       agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
-      agentConfig.leadsQualConfig ?? undefined
+      agentConfig.leadsQualConfig ?? undefined,
+      agentConfig.preSalesConfig ?? undefined,
+      presalesContextValue ?? undefined
     );
     console.log('[widget-session] ✅ Enhanced prompt created:', {
       enhancedPromptLength: enhancedSystemPrompt.length,

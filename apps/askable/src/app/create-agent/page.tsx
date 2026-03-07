@@ -40,6 +40,7 @@ const AGENT_TYPES = [
   { value: 'qna', label: 'Q&A Agent' },
   { value: 'support', label: 'Support Agent' },
   { value: 'leads-qual', label: 'LeadsQual Agent' },
+  { value: 'presales', label: 'PreSales Agent' },
 ];
 
 const ROLE_OPTIONS = [
@@ -108,12 +109,15 @@ export default function CreateAgentPage() {
   const [pushLeadUrl, setPushLeadUrl] = React.useState('');
   const [updateStatusUrl, setUpdateStatusUrl] = React.useState('');
   const [mqlStatusValue, setMqlStatusValue] = React.useState('MQL');
+  const [presalesOutcomes, setPresalesOutcomes] = React.useState<('schedule_call' | 'transfer_to_agent')[]>(['transfer_to_agent']);
+  const [presalesWorkflowSteps, setPresalesWorkflowSteps] = React.useState<{ name: string; type: string; questions: string[]; guidelines: string }[]>([{ name: '', type: 'questions', questions: [''], guidelines: '' }]);
   const [loading, setLoading] = React.useState(false);
   const [response, setResponse] = React.useState<any>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState(false);
 
   const isLeadsQual = type === 'leads-qual';
+  const isPresales = type === 'presales';
   const hasPromptBuilder = role || industry || category || valueSettings.length > 0 || complianceEnabled;
   const categoryOptions = industry ? (CATEGORY_OPTIONS[industry] ?? []) : [];
 
@@ -171,6 +175,26 @@ export default function CreateAgentPage() {
               mqlStatusValue: mqlStatusValue.trim() || undefined,
             }
           : undefined;
+      }
+
+      if (isPresales) {
+        if (presalesOutcomes.length === 0) {
+          setError('PreSales agents require at least one outcome: Schedule call and/or Transfer to agent');
+          setLoading(false);
+          return;
+        }
+        configuration.summaryEmailRecipients = summaryEmailRecipients.trim() || undefined;
+        configuration.preSalesConfig = {
+          outcomes: presalesOutcomes,
+          workflows: presalesWorkflowSteps
+            .filter((s) => s.name.trim() || s.questions.some((q) => q.trim()) || s.guidelines.trim())
+            .map((s) => ({
+              name: s.name.trim() || undefined,
+              type: s.type === 'questions' || s.type === 'nurture' || s.type === 'objection_handling' ? s.type : undefined,
+              questions: s.questions.filter((q) => q.trim()),
+              guidelines: s.guidelines.trim() || undefined,
+            })),
+        };
       }
 
       const res = await fetch('/api/create-agent', {
@@ -351,6 +375,70 @@ export default function CreateAgentPage() {
                   <TextField label="MQL status value" fullWidth value={mqlStatusValue} onChange={(e) => setMqlStatusValue(e.target.value)} disabled={loading} />
                 </Stack>
               )}
+            </>
+          )}
+
+          {isPresales && (
+            <>
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="h6">PreSales</Typography>
+              <Typography variant="body2" color="text.secondary" gutterBottom>Outbound pre-sales for SQLs: workflows and outcomes (schedule call and/or transfer to agent).</Typography>
+
+              <Box>
+                <Typography variant="subtitle2" gutterBottom>Outcomes (at least one)</Typography>
+                <Stack direction="row" flexWrap="wrap" gap={1}>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={presalesOutcomes.includes('schedule_call')}
+                        onChange={(e) =>
+                          setPresalesOutcomes((o) =>
+                            e.target.checked ? [...o, 'schedule_call'] : o.filter((x) => x !== 'schedule_call')
+                          )
+                        }
+                        disabled={loading}
+                      />
+                    }
+                    label="Schedule call for real agent"
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={presalesOutcomes.includes('transfer_to_agent')}
+                        onChange={(e) =>
+                          setPresalesOutcomes((o) =>
+                            e.target.checked ? [...o, 'transfer_to_agent'] : o.filter((x) => x !== 'transfer_to_agent')
+                          )
+                        }
+                        disabled={loading}
+                      />
+                    }
+                    label="Transfer to real agent (warm handoff)"
+                  />
+                </Stack>
+              </Box>
+
+              <Typography variant="subtitle2" sx={{ mt: 2 }}>Pre-sales workflow steps (optional)</Typography>
+              {presalesWorkflowSteps.map((step, idx) => (
+                <Paper key={idx} variant="outlined" sx={{ p: 2, mb: 2 }}>
+                  <Stack spacing={2}>
+                    <TextField size="small" label="Step name" value={step.name} onChange={(e) => setPresalesWorkflowSteps((s) => { const n = [...s]; n[idx] = { ...n[idx], name: e.target.value }; return n; })} placeholder="e.g. Discovery questions" disabled={loading} />
+                    <FormControl size="small" fullWidth>
+                      <InputLabel>Type</InputLabel>
+                      <Select value={step.type} label="Type" onChange={(e) => setPresalesWorkflowSteps((s) => { const n = [...s]; n[idx] = { ...n[idx], type: e.target.value }; return n; })} disabled={loading}>
+                        <MenuItem value="questions">Questions</MenuItem>
+                        <MenuItem value="nurture">Nurture</MenuItem>
+                        <MenuItem value="objection_handling">Objection handling</MenuItem>
+                      </Select>
+                    </FormControl>
+                    <TextField size="small" label="Guidelines (optional)" fullWidth multiline value={step.guidelines} onChange={(e) => setPresalesWorkflowSteps((s) => { const n = [...s]; n[idx] = { ...n[idx], guidelines: e.target.value }; return n; })} disabled={loading} />
+                    <Button size="small" onClick={() => setPresalesWorkflowSteps((s) => s.filter((_, i) => i !== idx))} disabled={loading || presalesWorkflowSteps.length <= 1}>Remove step</Button>
+                  </Stack>
+                </Paper>
+              ))}
+              <Button size="small" onClick={() => setPresalesWorkflowSteps((s) => [...s, { name: '', type: 'questions', questions: [''], guidelines: '' }])} disabled={loading}>Add workflow step</Button>
+
+              <TextField label="Summary email recipients (optional)" fullWidth value={summaryEmailRecipients} onChange={(e) => setSummaryEmailRecipients(e.target.value)} placeholder="admin@example.com" sx={{ mt: 2 }} disabled={loading} />
             </>
           )}
 
