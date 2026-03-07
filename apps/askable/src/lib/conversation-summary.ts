@@ -252,7 +252,7 @@ export async function storeConversationSummary(
 
 /**
  * Get conversation summary by session ID
- * 
+ *
  * @param sessionId - Session ID of the conversation
  * @returns Conversation summary if found, null otherwise
  */
@@ -263,14 +263,14 @@ export async function getConversationSummaryBySessionId(
     if (!sessionId) {
       return null;
     }
-    
+
     const sessionKey = `conversation:summary:${sessionId}`;
     const summary = await redis.get<string>(sessionKey);
-    
+
     if (summary) {
       return JSON.parse(summary) as ConversationSummary;
     }
-    
+
     return null;
   } catch (error) {
     logger.error('Error getting conversation summary by session ID', {
@@ -278,6 +278,135 @@ export async function getConversationSummaryBySessionId(
       sessionId,
     });
     return null;
+  }
+}
+
+/**
+ * List recent conversation summaries for an agent (AS-WS-2-8 leads panel).
+ * Uses Redis SCAN on keys conversation:summary:agent:{agentId}:*
+ *
+ * @param agentId - Agent ID
+ * @param limit - Max number to return (default 50)
+ * @returns Summaries sorted by timestamp descending
+ */
+export async function getConversationSummariesByAgentId(
+  agentId: string,
+  limit: number = 50
+): Promise<ConversationSummary[]> {
+  try {
+    if (!agentId || !agentId.trim()) {
+      return [];
+    }
+    const pattern = `conversation:summary:agent:${agentId.trim()}:*`;
+    const keys: string[] = [];
+    let cursor = '0';
+    do {
+      const [nextCursor, batch] = await redis.scan(cursor, { match: pattern, count: 100 });
+      cursor = typeof nextCursor === 'string' ? nextCursor : String(nextCursor);
+      if (Array.isArray(batch)) keys.push(...batch);
+    } while (cursor !== '0');
+
+    if (keys.length === 0) return [];
+
+    const values = (await redis.mget(keys)) as (string | null)[];
+    const summaries: ConversationSummary[] = [];
+    for (let i = 0; i < (values?.length ?? 0); i++) {
+      const raw = values?.[i];
+      if (raw) {
+        try {
+          summaries.push(JSON.parse(raw) as ConversationSummary);
+        } catch {
+          // skip invalid json
+        }
+      }
+    }
+    summaries.sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
+    return summaries.slice(0, limit);
+  } catch (error) {
+    logger.error('Error listing conversation summaries by agent', {
+      error: error instanceof Error ? error.message : String(error),
+      agentId,
+    });
+    return [];
+  }
+}
+
+/** Live lead entry (in-progress conversation with collected data from send_collected_data). */
+export interface LiveLeadEntry {
+  sessionId: string;
+  collectedData: Record<string, unknown>;
+  timestamp: number;
+  _live?: true;
+}
+
+/**
+ * List in-progress (live) leads for an agent (AS-WS-2-8).
+ * Keys: conversation:live:agent:{agentId}:{sessionId}, written when send_collected_data is called.
+ */
+export async function getLiveLeadsByAgentId(agentId: string, limit: number = 30): Promise<LiveLeadEntry[]> {
+  try {
+    if (!agentId?.trim()) return [];
+    const pattern = `conversation:live:agent:${agentId.trim()}:*`;
+    const keys: string[] = [];
+    let cursor = '0';
+    do {
+      const [nextCursor, batch] = await redis.scan(cursor, { match: pattern, count: 50 });
+      cursor = typeof nextCursor === 'string' ? nextCursor : String(nextCursor);
+      if (Array.isArray(batch)) keys.push(...batch);
+    } while (cursor !== '0');
+
+    if (keys.length === 0) return [];
+
+    const values = (await redis.mget(keys)) as (string | null)[];
+    const results: LiveLeadEntry[] = [];
+    for (let i = 0; i < (values?.length ?? 0); i++) {
+      const raw = values?.[i];
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as { sessionId?: string; collectedData?: Record<string, unknown>; timestamp?: number };
+          if (parsed.sessionId) {
+            results.push({
+              sessionId: parsed.sessionId,
+              collectedData: parsed.collectedData ?? {},
+              timestamp: parsed.timestamp ?? 0,
+              _live: true,
+            });
+          }
+        } catch {
+          // skip invalid
+        }
+      }
+    }
+    results.sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
+    return results.slice(0, limit);
+  } catch (error) {
+    logger.error('Error listing live leads by agent', {
+      error: error instanceof Error ? error.message : String(error),
+      agentId,
+    });
+    return [];
+  }
+}
+
+/**
+ * Store live lead data when send_collected_data is called (so leads panel can show real-time data).
+ * Call from voice-proxy or website-handler when tool is executed.
+ */
+export async function storeLiveLeadData(
+  agentId: string,
+  sessionId: string,
+  collectedData: Record<string, unknown>
+): Promise<void> {
+  try {
+    if (!agentId?.trim() || !sessionId?.trim()) return;
+    const key = `conversation:live:agent:${agentId.trim()}:${sessionId.trim()}`;
+    await redis.set(key, JSON.stringify({ sessionId, collectedData, timestamp: Date.now() }), { ex: 3600 });
+  } catch (error) {
+    logger.warn('Failed to store live lead data', {
+      error: error instanceof Error ? error.message : String(error),
+      agentId,
+      sessionId,
+    });
   }
 }
 

@@ -154,11 +154,12 @@ export async function POST(request: NextRequest) {
     // Use languageCode from agent config, fallback to request body, then default to 'en'
     const finalLanguage = agentConfig.languageCode || language || 'en';
     
-    // Build enhanced system prompt with language instructions and e-commerce capabilities
+    // Build enhanced system prompt with language instructions, e-commerce, and LeadsQual when present
     const enhancedSystemPrompt = buildFullSystemPrompt(
       agentConfig.systemPrompt,
       finalLanguage,
-      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined
+      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
+      agentConfig.leadsQualConfig ?? undefined
     );
 
     // Get API key

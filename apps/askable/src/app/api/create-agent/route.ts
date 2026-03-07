@@ -1,25 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
+import { buildSystemPromptFromConfig } from '@/lib/prompts/build-from-config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+const VALID_AGENT_TYPES = ['qna', 'support', 'leads-qual', 'leads'] as const;
+
 /**
  * POST /api/create-agent
- * 
+ *
  * Create a new agent. This endpoint only supports creation, not updates.
- * 
+ *
  * Request body:
- * - id: string (optional) - Human-readable agent ID. If not provided, a unique ID will be auto-generated.
+ * - id: string (optional)
  * - name: string (required)
  * - tenantId: string (required)
  * - userId: string (required)
- * - type: string (required) - 'qna' | 'support'
+ * - type: string (required) - 'qna' | 'support' | 'leads-qual' | 'leads'
  * - status: string (optional) - 'draft' | 'active' | 'inactive' (default: 'draft')
  * - configuration: object (required)
- *   - systemPrompt: string (required)
- *   - languageCode: string (optional) - Language code for multilingual support
+ *   - systemPrompt: string (optional if prompt builder fields provided)
+ *   - languageCode: string (optional)
+ *   - role, industry, category, valueSettings, complianceEnabled, systemPromptOverride (optional, for prompt builder)
+ *   - leadsQualConfig, leadsQualCrmConfig, summaryEmailRecipients (optional, for leads-qual)
  * - knowledgeSourceIds: string[] (optional)
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -77,9 +82,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    if (!type || typeof type !== 'string' || !['qna', 'support'].includes(type)) {
+    const typeNormalized = typeof type === 'string' ? type.trim().toLowerCase() : '';
+    if (!typeNormalized || !VALID_AGENT_TYPES.includes(typeNormalized as (typeof VALID_AGENT_TYPES)[number])) {
       return NextResponse.json(
-        { error: 'type is required and must be either "qna" or "support"' },
+        { error: `type is required and must be one of: ${VALID_AGENT_TYPES.join(', ')}` },
         { status: 400 }
       );
     }
@@ -91,15 +97,40 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    if (
-      !configuration.systemPrompt ||
-      typeof configuration.systemPrompt !== 'string' ||
-      configuration.systemPrompt.trim().length === 0
-    ) {
-      return NextResponse.json(
-        { error: 'configuration.systemPrompt is required and must be a non-empty string' },
-        { status: 400 }
+    const hasPromptBuilderFields =
+      configuration.role != null ||
+      configuration.industry != null ||
+      configuration.category != null ||
+      (Array.isArray(configuration.valueSettings) && configuration.valueSettings.length > 0) ||
+      configuration.complianceEnabled === true;
+
+    let systemPrompt: string;
+    if (hasPromptBuilderFields) {
+      systemPrompt = buildSystemPromptFromConfig(
+        {
+          role: configuration.role,
+          industry: configuration.industry,
+          category: configuration.category,
+          agentType: configuration.agentType,
+          valueSettings: configuration.valueSettings,
+          persona: configuration.persona,
+          complianceEnabled: configuration.complianceEnabled,
+          enabledComplianceStandards: configuration.enabledComplianceStandards,
+        },
+        configuration.systemPromptOverride
       );
+    } else {
+      if (
+        !configuration.systemPrompt ||
+        typeof configuration.systemPrompt !== 'string' ||
+        configuration.systemPrompt.trim().length === 0
+      ) {
+        return NextResponse.json(
+          { error: 'configuration.systemPrompt is required when not using prompt builder (role/industry/category/valueSettings)' },
+          { status: 400 }
+        );
+      }
+      systemPrompt = configuration.systemPrompt.trim();
     }
 
     // Validate languageCode if provided
@@ -139,22 +170,67 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Create the agent
+    const dataCollection = typeNormalized === 'leads-qual' || typeNormalized === 'leads';
+
+    const configPayload: Record<string, unknown> = {
+      systemPrompt,
+      ...(configuration.languageCode && typeof configuration.languageCode === 'string' && {
+        languageCode: configuration.languageCode.trim(),
+      }),
+      dataCollection,
+      ...(configuration.allowedDomains && Array.isArray(configuration.allowedDomains) && {
+        allowedDomains: configuration.allowedDomains,
+      }),
+      ...(typeof configuration.summaryEmailRecipients === 'string' && configuration.summaryEmailRecipients.trim() && {
+        summaryEmailRecipients: configuration.summaryEmailRecipients.trim(),
+      }),
+    };
+
+    if (hasPromptBuilderFields) {
+      configPayload.role = configuration.role;
+      configPayload.industry = configuration.industry;
+      configPayload.category = configuration.category;
+      configPayload.agentType = configuration.agentType;
+      configPayload.valueSettings = configuration.valueSettings;
+      configPayload.persona = configuration.persona;
+      configPayload.complianceEnabled = configuration.complianceEnabled;
+      configPayload.enabledComplianceStandards = configuration.enabledComplianceStandards;
+      if (configuration.systemPromptOverride && typeof configuration.systemPromptOverride === 'string' && configuration.systemPromptOverride.trim()) {
+        configPayload.systemPromptOverride = configuration.systemPromptOverride.trim();
+      }
+    }
+
+    if (typeNormalized === 'leads-qual' || typeNormalized === 'leads') {
+      configPayload.collectDataEnabled = true;
+      if (configuration.leadsQualConfig && typeof configuration.leadsQualConfig === 'object') {
+        const lq = configuration.leadsQualConfig as Record<string, unknown>;
+        configPayload.leadsQualConfig = {
+          guidelines: typeof lq.guidelines === 'string' ? lq.guidelines : undefined,
+          qualifyingQuestions: Array.isArray(lq.qualifyingQuestions) ? lq.qualifyingQuestions.filter((q: unknown) => typeof q === 'string') : undefined,
+          minAnswers: typeof lq.minAnswers === 'number' ? lq.minAnswers : undefined,
+        };
+      }
+      if (configuration.leadsQualCrmConfig && typeof configuration.leadsQualCrmConfig === 'object') {
+        const crm = configuration.leadsQualCrmConfig as Record<string, unknown>;
+        configPayload.leadsQualCrmConfig = {
+          enabled: crm.enabled === true,
+          pushLeadUrl: typeof crm.pushLeadUrl === 'string' ? crm.pushLeadUrl.trim() || undefined : undefined,
+          updateStatusUrl: typeof crm.updateStatusUrl === 'string' ? crm.updateStatusUrl.trim() || undefined : undefined,
+          mqlStatusValue: typeof crm.mqlStatusValue === 'string' ? crm.mqlStatusValue.trim() || undefined : undefined,
+        };
+      }
+    }
+
+    // Create the agent (Prisma Json type accepts object)
     const agent = await prisma.askbAgent.create({
       data: {
         ...(id && { id: id.trim() }),
         name: name.trim(),
         tenantId: tenantId.trim(),
         userId: userId.trim(),
-        type: type,
+        type: typeNormalized,
         status: finalStatus,
-        configuration: {
-          systemPrompt: configuration.systemPrompt.trim(),
-          ...(configuration.languageCode && {
-            languageCode: configuration.languageCode.trim(),
-          }),
-          dataCollection: true,
-        },
+        configuration: configPayload as object,
         knowledgeSourceIds: knowledgeSourceIds || [],
       },
       select: {

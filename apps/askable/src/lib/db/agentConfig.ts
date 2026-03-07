@@ -44,6 +44,27 @@ export interface HandoffConfig {
   handoffPhoneNumbers?: string[];
 }
 
+/** AS-WS-2-8: LeadsQual agent config — qualifying questions and guidelines before marking lead as MQL. */
+export interface LeadsQualConfig {
+  /** Questions to ask to understand lead before marking as MQL. */
+  qualifyingQuestions?: string[];
+  /** Minimum number of answers required before marking MQL (default: all). */
+  minAnswers?: number;
+  /** Instructions for the AI on when to mark lead as qualified (e.g. high-intent). */
+  guidelines?: string;
+}
+
+/** AS-WS-2-8: Optional CRM config for pushing lead and updating status (e.g. to MQL). */
+export interface LeadsQualCrmConfig {
+  enabled?: boolean;
+  /** Webhook or API URL to push lead + qualification results. */
+  pushLeadUrl?: string;
+  /** URL or identifier for updating lead status. */
+  updateStatusUrl?: string;
+  /** Status value to set when lead is qualified (e.g. "MQL"). */
+  mqlStatusValue?: string;
+}
+
 /**
  * Voice parameters for Gemini native audio (website and phone).
  * When specified, the resolved voice is deterministic from these settings.
@@ -88,6 +109,10 @@ export interface AgentConfig {
   voiceName?: string;
   /** Voice parameters (gender, multilingual). When set, used to resolve voice if voiceName is not set. */
   voiceParameters?: VoiceParameters;
+  /** AS-WS-2-8: LeadsQual config (qualifying questions, guidelines). Present when type is leads-qual. */
+  leadsQualConfig?: LeadsQualConfig;
+  /** AS-WS-2-8: Optional CRM config for pushing lead and updating status to MQL. */
+  leadsQualCrmConfig?: LeadsQualCrmConfig;
 }
 
 /** Gemini prebuilt voice names used for resolution from voiceParameters. */
@@ -205,11 +230,13 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         }
       : undefined;
 
-    // Leads/data-collection agents: enable send_collected_data tool on phone/Exotel
+    // Leads/data-collection agents: enable send_collected_data tool on phone/Exotel (incl. leads-qual)
+    const agentTypeLower = typeof config?.type === 'string' ? config.type.trim().toLowerCase() : '';
     const collectDataEnabled =
       config?.collectDataEnabled === true ||
       config?.dataCollection === true ||
-      (typeof config?.type === 'string' && config.type.toLowerCase() === 'leads');
+      agentTypeLower === 'leads' ||
+      agentTypeLower === 'leads-qual';
 
     // E-commerce integration: enable e-commerce features if flag is set
     const enableEcommerce = config?.enableEcommerce === true;
@@ -273,6 +300,28 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         }
       : undefined;
 
+    // AS-WS-2-8: LeadsQual config
+    const rawLeadsQual = config?.leadsQualConfig && typeof config.leadsQualConfig === 'object' ? config.leadsQualConfig : undefined;
+    const leadsQualConfig: LeadsQualConfig | undefined = rawLeadsQual
+      ? {
+          guidelines: typeof rawLeadsQual.guidelines === 'string' ? rawLeadsQual.guidelines : undefined,
+          qualifyingQuestions: Array.isArray(rawLeadsQual.qualifyingQuestions)
+            ? rawLeadsQual.qualifyingQuestions.filter((q: unknown) => typeof q === 'string')
+            : undefined,
+          minAnswers: typeof rawLeadsQual.minAnswers === 'number' ? rawLeadsQual.minAnswers : undefined,
+        }
+      : undefined;
+
+    const rawCrm = config?.leadsQualCrmConfig && typeof config.leadsQualCrmConfig === 'object' ? config.leadsQualCrmConfig : undefined;
+    const leadsQualCrmConfig: LeadsQualCrmConfig | undefined = rawCrm
+      ? {
+          enabled: rawCrm.enabled === true,
+          pushLeadUrl: typeof rawCrm.pushLeadUrl === 'string' ? rawCrm.pushLeadUrl.trim() || undefined : undefined,
+          updateStatusUrl: typeof rawCrm.updateStatusUrl === 'string' ? rawCrm.updateStatusUrl.trim() || undefined : undefined,
+          mqlStatusValue: typeof rawCrm.mqlStatusValue === 'string' ? rawCrm.mqlStatusValue.trim() || undefined : undefined,
+        }
+      : undefined;
+
     return {
       systemPrompt,
       languageCode,
@@ -288,6 +337,8 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       handoffConfig: enableHandoff ? handoffConfig : undefined,
       voiceName: voiceName || undefined,
       voiceParameters,
+      leadsQualConfig: leadsQualConfig ?? undefined,
+      leadsQualCrmConfig: leadsQualCrmConfig ?? undefined,
     };
   } catch (error) {
     console.error('[getAgentConfigBySiteId] Error fetching agent config:', error);

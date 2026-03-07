@@ -264,6 +264,11 @@ export async function handleWebsiteConnection(
             argsValues: storedValues,
             otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
           });
+          // Store live lead for real-time leads panel (AS-WS-2-8)
+          const { storeLiveLeadData } = await import('@/lib/conversation-summary');
+          await storeLiveLeadData(session.siteId, session.sessionId, collectedData).catch((err) =>
+            logger.warn('Failed to store live lead', { error: err?.message })
+          );
           responses.push({ id: fc.id, name: fc.name, response: { success: true } });
         } else if (fc.name === 'request_sales_callback' && session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length && fc.args) {
           const args = fc.args as { phone?: string; name?: string };

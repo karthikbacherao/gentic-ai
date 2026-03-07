@@ -1,0 +1,537 @@
+
+> askable@0.1.0 test:regression
+> vitest run --config vitest.regression.config.mts
+
+
+[1m[46m RUN [49m[22m [36mv4.0.18 [39m[90m/Users/karthikabacherao/work/gentic-app-base-2/apps/askable[39m
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts
+[22m[39m[dotenv@17.3.1] injecting env (6) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: 🤖 agentic secret storage: https://dotenvx.com/as2
+[dotenv@17.3.1] injecting env (38) from .env.test -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚡️ secrets for agents: https://dotenvx.com/as2
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts
+[22m[39menvLevel debug
+effectiveLevel debug
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts
+[22m[39m✅ Test database connected
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-002: Widget Session API Contract Stability[2m > [22m[2mshould maintain stable response format with token and systemPrompt
+[22m[39m[widget-session] 📥 Request received: {
+  siteId: [32m'test-regression-1772886065298'[39m,
+  hasFingerprint: [33mtrue[39m,
+  bypassQuota: [90mundefined[39m,
+  language: [32m'en'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-002: Widget Session API Contract Stability[2m > [22m[2mshould maintain stable response format with token and systemPrompt
+[22m[39m[widget-session] Quota bypass enabled for local/test session {
+  origin: [32m'http://localhost:3000'[39m,
+  siteId: [32m'test-regression-1772886065298'[39m,
+  bypassQuota: [90mundefined[39m,
+  isLocalOrigin: [33mtrue[39m,
+  allowBypassEnv: [33mtrue[39m,
+  language: [32m'en'[39m
+}
+[widget-session] 📝 Enhancing system prompt with language instructions: { language: [32m'en'[39m, originalPromptLength: [33m33[39m, enableEcommerce: [33mfalse[39m }
+[widget-session] ✅ Enhanced prompt created: { enhancedPromptLength: [33m10697[39m, languageInstructionsAdded: [33mtrue[39m }
+[widget-session] Using auth token for authTokens:create {
+  hasGoogleCredentials: [33mtrue[39m,
+  hasApiKeyFallback: [33mtrue[39m,
+  googleCredentialsLength: [33m40[39m,
+  apiKeyLength: [33m12[39m
+}
+[widget-session] 🔑 Creating ephemeral token via authTokens:create {
+  projectId: [32m'gentic-451209'[39m,
+  mode: [90mundefined[39m,
+  model: [32m'models/gemini-2.0-flash-exp'[39m,
+  language: [32m'en'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-002: Widget Session API Contract Stability[2m > [22m[2mshould maintain stable response format with token and systemPrompt
+[22m[39m[widget-session] Ephemeral token creation failed {
+  status: [33m404[39m,
+  statusText: [32m'Not Found'[39m,
+  rawError: [32m''[39m,
+  parsedError: [1mnull[22m,
+  model: [32m'models/gemini-2.0-flash-exp'[39m,
+  mode: [90mundefined[39m,
+  language: [32m'en'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-002: Widget Session API Contract Stability[2m > [22m[2mshould maintain stable response format with token and systemPrompt
+[22m[39m[widget-session] Using API key fallback (ephemeral token not available or failed)
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-002: Widget Session API Contract Stability[2m > [22m[2mshould maintain consistent error response format
+[22m[39m[widget-session] 📥 Request received: {
+  siteId: [32m'non-existent'[39m,
+  hasFingerprint: [33mtrue[39m,
+  bypassQuota: [90mundefined[39m,
+  language: [32m'not provided (defaults to en)'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-003: Voice Proxy API Contract Stability[2m > [22m[2mshould maintain stable response format with wsUrl, sessionId, token
+[22m[39m[voice-proxy] 📥 Request received: {
+  siteId: [32m'test-regression-1772886065298'[39m,
+  hasFingerprint: [33mtrue[39m,
+  language: [32m'en'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-003: Voice Proxy API Contract Stability[2m > [22m[2mshould maintain stable response format with wsUrl, sessionId, token
+[22m[39m[voice-proxy] ✅ Agent config retrieved: {
+  siteId: [32m'test-regression-1772886065298'[39m,
+  tenantId: [32m'test-ws-tenant'[39m,
+  userId: [32m'test-user-id'[39m,
+  hasSystemPrompt: [33mtrue[39m,
+  systemPromptLength: [33m33[39m,
+  languageCode: [32m'en'[39m,
+  allowedDomains: [ [32m'localhost:3000'[39m, [32m'127.0.0.1'[39m ],
+  collectDataEnabled: [33mfalse[39m,
+  enableEcommerce: [33mfalse[39m,
+  enableHandoff: [33mfalse[39m,
+  handoffPhoneNumbers: [33m0[39m,
+  eCommerce: [90mundefined[39m,
+  widgetUi: [90mundefined[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-004: Knowledge Search API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[knowledgeServiceV2] Starting knowledge search: {
+  query: [32m'test query'[39m,
+  modelType: [32m'gemini-live'[39m,
+  tenantId: [32m'demo-tenant'[39m,
+  baseUrl: [32m'https://ks.gentic.in'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-004: Knowledge Search API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[knowledgeServiceV2] Error searching v2 knowledge base: Error: Search failed
+    at KnowledgeServiceV2.searchKnowledge (/Users/karthikabacherao/work/gentic-app-base-2/packages/lib/src/services/knowledgeServiceV2.ts:159:15)
+    at POST [90m(/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/[39msrc/app/api/knowledge/v2/route.ts:57:26[90m)[39m
+    at [90m/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/[39msrc/__tests__/regression/api/api-compatibility.regression.test.ts:208:24
+    at file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/[4m@vitest[24m/runner/dist/index.js:915:20
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-005: Knowledge Indexing API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m🔍 getAuthTenantId - authHeader: none
+❌ getAuthTenantId - No valid Bearer token found
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-005: Knowledge Indexing API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m🔍 Index API - Auth tenantId: [1mnull[22m
+🔍 Index API - Final tenantId: demo-tenant
+🔍 Index API - Environment fallback: [90mundefined[39m
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-006: Exotel VAPI URL API Contract Stability[2m > [22m[2mshould maintain stable response format with WebSocket URL
+[22m[39m[exotel-vapi-url] 📥 [Exotel] VAPI URL request received {
+  from: [32m'1234567890'[39m,
+  to: [32m'0987654321'[39m,
+  callSid: [32m'test-call-sid'[39m,
+  accountSid: [32m''[39m,
+  allParams: {
+    From: [32m'1234567890'[39m,
+    To: [32m'0987654321'[39m,
+    CallSid: [32m'test-call-sid'[39m,
+    siteId: [32m'test-regression-1772886065298'[39m
+  }
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-006: Exotel VAPI URL API Contract Stability[2m > [22m[2mshould maintain stable response format with WebSocket URL
+[22m[39m[exotel-vapi-url] ⚠️ [Sample Rate Debug] No sample-rate parameter in get-vapi-url request, using default {
+  allRequestParams: {
+    From: [32m'1234567890'[39m,
+    To: [32m'0987654321'[39m,
+    CallSid: [32m'test-call-sid'[39m,
+    siteId: [32m'test-regression-1772886065298'[39m
+  },
+  usingDefault: [33m8000[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-006: Exotel VAPI URL API Contract Stability[2m > [22m[2mshould maintain stable response format with WebSocket URL
+[22m[39m[exotel-vapi-url] 📋 [Exotel] Agent configuration retrieved: {
+  siteId: [32m'test-regression-1772886065298'[39m,
+  tenantId: [32m'test-ws-tenant'[39m,
+  userId: [32m'test-user-id'[39m,
+  languageCode: [32m'en'[39m,
+  systemPromptLength: [33m33[39m,
+  hasLanguageCode: [33mtrue[39m,
+  allowedDomains: [ [32m'localhost:3000'[39m, [32m'127.0.0.1'[39m ],
+  collectDataEnabled: [33mfalse[39m,
+  enableEcommerce: [33mfalse[39m,
+  eCommerce: [90mundefined[39m
+}
+[exotel-vapi-url] 🔍 [Sample Rate Debug] get-vapi-url request received {
+  allRequestParams: {
+    From: [32m'1234567890'[39m,
+    To: [32m'0987654321'[39m,
+    CallSid: [32m'test-call-sid'[39m,
+    siteId: [32m'test-regression-1772886065298'[39m
+  },
+  sampleRateParam: [32m'NOT PROVIDED'[39m,
+  hasSampleRate: [33mfalse[39m
+}
+[exotel-vapi-url] 🔧 [Exotel] Creating session directly {
+  siteId: [32m'test-regression-1772886065298'[39m,
+  fingerprint: [32m'616efba2...'[39m,
+  language: [32m'en'[39m,
+  sampleRate: [33m8000[39m,
+  sampleRateSource: [32m'default'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-006: Exotel VAPI URL API Contract Stability[2m > [22m[2mshould maintain stable response format with WebSocket URL
+[22m[39m[session-storage] Error storing session in Redis: TypeError: Cannot read properties of undefined (reading 'get')
+    at HttpClient.request (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/[4m@upstash[24m/redis/chunk-Q3SWX4BB.mjs:208:39)
+    at Pipeline.exec (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/[4m@upstash[24m/redis/chunk-Q3SWX4BB.mjs:2619:17)
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-006: Exotel VAPI URL API Contract Stability[2m > [22m[2mshould maintain stable response format with WebSocket URL
+[22m[39m[exotel-vapi-url] ❌ [Exotel] Unexpected error in get-vapi-url {
+  error: [32m"Cannot read properties of undefined (reading 'get')"[39m,
+  stack: [32m"TypeError: Cannot read properties of undefined (reading 'get')\n"[39m +
+    [32m'    at HttpClient.request (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@upstash/redis/chunk-Q3SWX4BB.mjs:208:39)\n'[39m +
+    [32m'    at Pipeline.exec (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@upstash/redis/chunk-Q3SWX4BB.mjs:2619:17)'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-007: Exotel Passthru API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[exotel-passthru] 📥 [Exotel] Passthru POST request received {
+  from: [32m'1234567890'[39m,
+  callSid: [32m'test-call-1772886081746'[39m,
+  streamStatus: [32m'completed'[39m,
+  to: [32m'0987654321'[39m,
+  accountSid: [32m''[39m,
+  bodyData: {
+    From: [32m'1234567890'[39m,
+    To: [32m'0987654321'[39m,
+    CallSid: [32m'test-call-1772886081746'[39m,
+    StreamStatus: [32m'completed'[39m
+  },
+  queryParams: {}
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-007: Exotel Passthru API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[exotel-passthru] ❌ [Exotel] Error storing session completion {
+  error: [32m"Cannot read properties of undefined (reading 'get')"[39m,
+  callSid: [32m'test-call-1772886081746'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-007: Exotel Passthru API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[exotel-passthru] ❌ [Exotel] Error processing passthru POST request {
+  error: [32m"Cannot read properties of undefined (reading 'get')"[39m,
+  stack: [32m"TypeError: Cannot read properties of undefined (reading 'get')\n"[39m +
+    [32m'    at HttpClient.request (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@upstash/redis/chunk-Q3SWX4BB.mjs:208:39)\n'[39m +
+    [32m'    at Pipeline.exec (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@upstash/redis/chunk-Q3SWX4BB.mjs:2619:17)'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-009: Conversation Summarization API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[conversations-summarize] 📝 [Conversations] Summary generation request received {
+  sessionId: [32m'test-session-1772886084881'[39m,
+  agentId: [90mundefined[39m,
+  tenantId: [90mundefined[39m,
+  hasVisitorId: [33mfalse[39m,
+  messageCount: [33m2[39m,
+  duration: [90mundefined[39m,
+  conversationType: [32m'website'[39m,
+  hasProvidedApiKey: [33mfalse[39m
+}
+[conversations-summarize] Transcript received [
+  { role: [32m'user'[39m, content: [32m'Hello'[39m },
+  { role: [32m'assistant'[39m, content: [32m'Hi there'[39m }
+]
+[conversations-summarize] Generated default agentId from entry point {
+  entryPoint: [32m'homepage'[39m,
+  agentId: [32m'askable-homepage-agent'[39m,
+  referrer: [32m''[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-009: Conversation Summarization API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39mBoth GOOGLE_API_KEY and GEMINI_API_KEY are set. Using GOOGLE_API_KEY.
+
+[90mstdout[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-009: Conversation Summarization API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[conversations-summarize] Email configuration for website conversation {
+  shouldSendEmail: [33mtrue[39m,
+  hasEmailRecipient: [33mtrue[39m,
+  hasEmailBcc: [33mtrue[39m,
+  sendWebsiteEmailsEnv: [32m'true'[39m
+}
+[conversation-summary] Starting conversation summary generation and storage {
+  sessionId: [32m'test-session-1772886084881'[39m,
+  transcriptLength: [33m2[39m,
+  duration: [90mundefined[39m,
+  agentId: [32m'askable-homepage-agent'[39m,
+  conversationType: [32m'website'[39m,
+  hasPhoneNumber: [33mfalse[39m,
+  hasVisitorId: [33mfalse[39m
+}
+[conversation-summary] Generating conversation summary {
+  transcriptLength: [33m2[39m,
+  transcriptChars: [33m31[39m,
+  agentId: [32m'askable-homepage-agent'[39m,
+  conversationType: [32m'website'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-009: Conversation Summarization API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[conversation-summary] Error generating conversation summary {
+  error: [32m"Cannot read properties of undefined (reading 'entries')"[39m,
+  stack: [32m"TypeError: Cannot read properties of undefined (reading 'entries')\n"[39m +
+    [32m'    at new HttpResponse (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@google/genai/dist/node/index.mjs:1997:45)\n'[39m +
+    [32m'    at file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@google/genai/dist/node/index.mjs:11906:20'[39m,
+  agentId: [32m'askable-homepage-agent'[39m,
+  conversationType: [32m'website'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-009: Conversation Summarization API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[conversation-summary] Error storing conversation summary {
+  error: [32m"Cannot read properties of undefined (reading 'get')"[39m,
+  sessionId: [32m'test-session-1772886084881'[39m,
+  conversationType: [32m'website'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-009: Conversation Summarization API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[conversation-summary] Error generating and storing conversation summary {
+  error: [32m"Cannot read properties of undefined (reading 'get')"[39m,
+  sessionId: [32m'test-session-1772886084881'[39m,
+  agentId: [32m'askable-homepage-agent'[39m,
+  conversationType: [32m'website'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/api/api-compatibility.regression.test.ts[2m > [22m[2mAPI Compatibility Regression Tests (v0.1)[2m > [22m[2mREG-API-009: Conversation Summarization API Contract Stability[2m > [22m[2mshould maintain stable response format
+[22m[39m[conversations-summarize] Failed to generate conversation summary {
+  sessionId: [32m'test-session-1772886084881'[39m,
+  agentId: [90mundefined[39m,
+  tenantId: [90mundefined[39m
+}
+
+ [32m✓[39m [30m[42m regression [49m[39m src/__tests__/regression/api/api-compatibility.regression.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 23945[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable request/response format [33m 2797[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain consistent error response format [33m 1558[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable response format with token and systemPrompt [33m 2067[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain consistent error response format [33m 2033[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable response format with wsUrl, sessionId, token [33m 2039[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable response format [33m 1549[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable response format [33m 1544[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable response format with WebSocket URL [33m 1831[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable response format [33m 1590[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable login response format [33m 1544[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable response format [33m 2102[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain stable response format [33m 1766[2mms[22m[39m
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts
+[22m[39m[dotenv@17.3.1] injecting env (6) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.3.1] injecting env (38) from .env.test -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts
+[22m[39menvLevel debug
+effectiveLevel debug
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts
+[22m[39m✅ Test database connected
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-002: Widget Load → WebSocket Connection → Session Creation[2m > [22m[2mshould create widget session and establish connection
+[22m[39m[widget-session] 📥 Request received: {
+  siteId: [32m'test-crit-1772886089556'[39m,
+  hasFingerprint: [33mtrue[39m,
+  bypassQuota: [90mundefined[39m,
+  language: [32m'en'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-002: Widget Load → WebSocket Connection → Session Creation[2m > [22m[2mshould create widget session and establish connection
+[22m[39m[widget-session] Quota bypass enabled for local/test session {
+  origin: [32m'http://localhost:3000'[39m,
+  siteId: [32m'test-crit-1772886089556'[39m,
+  bypassQuota: [90mundefined[39m,
+  isLocalOrigin: [33mtrue[39m,
+  allowBypassEnv: [33mtrue[39m,
+  language: [32m'en'[39m
+}
+[widget-session] 📝 Enhancing system prompt with language instructions: { language: [32m'en'[39m, originalPromptLength: [33m33[39m, enableEcommerce: [33mfalse[39m }
+[widget-session] ✅ Enhanced prompt created: { enhancedPromptLength: [33m10697[39m, languageInstructionsAdded: [33mtrue[39m }
+[widget-session] Using auth token for authTokens:create {
+  hasGoogleCredentials: [33mtrue[39m,
+  hasApiKeyFallback: [33mtrue[39m,
+  googleCredentialsLength: [33m40[39m,
+  apiKeyLength: [33m12[39m
+}
+[widget-session] 🔑 Creating ephemeral token via authTokens:create {
+  projectId: [32m'gentic-451209'[39m,
+  mode: [90mundefined[39m,
+  model: [32m'models/gemini-2.0-flash-exp'[39m,
+  language: [32m'en'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-002: Widget Load → WebSocket Connection → Session Creation[2m > [22m[2mshould create widget session and establish connection
+[22m[39m[widget-session] Ephemeral token creation failed {
+  status: [33m404[39m,
+  statusText: [32m'Not Found'[39m,
+  rawError: [32m''[39m,
+  parsedError: [1mnull[22m,
+  model: [32m'models/gemini-2.0-flash-exp'[39m,
+  mode: [90mundefined[39m,
+  language: [32m'en'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-002: Widget Load → WebSocket Connection → Session Creation[2m > [22m[2mshould create widget session and establish connection
+[22m[39m[widget-session] Using API key fallback (ephemeral token not available or failed)
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-002: Widget Load → WebSocket Connection → Session Creation[2m > [22m[2mshould create voice proxy session and store in Redis
+[22m[39m[voice-proxy] 📥 Request received: {
+  siteId: [32m'test-crit-1772886089556'[39m,
+  hasFingerprint: [33mtrue[39m,
+  language: [32m'en'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-002: Widget Load → WebSocket Connection → Session Creation[2m > [22m[2mshould create voice proxy session and store in Redis
+[22m[39m[voice-proxy] ✅ Agent config retrieved: {
+  siteId: [32m'test-crit-1772886089556'[39m,
+  tenantId: [32m'test-ws-tenant'[39m,
+  userId: [32m'test-user-id'[39m,
+  hasSystemPrompt: [33mtrue[39m,
+  systemPromptLength: [33m33[39m,
+  languageCode: [32m'en'[39m,
+  allowedDomains: [ [32m'localhost:3000'[39m, [32m'127.0.0.1'[39m ],
+  collectDataEnabled: [33mfalse[39m,
+  enableEcommerce: [33mfalse[39m,
+  enableHandoff: [33mfalse[39m,
+  handoffPhoneNumbers: [33m0[39m,
+  eCommerce: [90mundefined[39m,
+  widgetUi: [90mundefined[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-004: Knowledge Search → Results Display → Tenant Isolation[2m > [22m[2mshould return search results with tenant isolation
+[22m[39m[knowledgeServiceV2] Starting knowledge search: {
+  query: [32m'test query'[39m,
+  modelType: [32m'gemini-live'[39m,
+  tenantId: [32m'demo-tenant'[39m,
+  baseUrl: [32m'https://ks.gentic.in'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-004: Knowledge Search → Results Display → Tenant Isolation[2m > [22m[2mshould return search results with tenant isolation
+[22m[39m[knowledgeServiceV2] Error searching v2 knowledge base: Error: Search failed
+    at KnowledgeServiceV2.searchKnowledge (/Users/karthikabacherao/work/gentic-app-base-2/packages/lib/src/services/knowledgeServiceV2.ts:159:15)
+    at POST [90m(/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/[39msrc/app/api/knowledge/v2/route.ts:57:26[90m)[39m
+    at [90m/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/[39msrc/__tests__/regression/critical/critical-paths.regression.test.ts:225:24
+    at file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/[4m@vitest[24m/runner/dist/index.js:915:20
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-005: Exotel Call → VAPI URL → Session Creation → Passthru Completion[2m > [22m[2mshould complete Exotel call flow
+[22m[39m[exotel-vapi-url] 📥 [Exotel] VAPI URL request received {
+  from: [32m'1234567890'[39m,
+  to: [32m'0987654321'[39m,
+  callSid: [32m'test-call-1772886100536'[39m,
+  accountSid: [32m''[39m,
+  allParams: {
+    From: [32m'1234567890'[39m,
+    To: [32m'0987654321'[39m,
+    CallSid: [32m'test-call-1772886100536'[39m,
+    siteId: [32m'test-crit-1772886089556'[39m
+  }
+}
+
+[90mstderr[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-005: Exotel Call → VAPI URL → Session Creation → Passthru Completion[2m > [22m[2mshould complete Exotel call flow
+[22m[39m[exotel-vapi-url] ⚠️ [Sample Rate Debug] No sample-rate parameter in get-vapi-url request, using default {
+  allRequestParams: {
+    From: [32m'1234567890'[39m,
+    To: [32m'0987654321'[39m,
+    CallSid: [32m'test-call-1772886100536'[39m,
+    siteId: [32m'test-crit-1772886089556'[39m
+  },
+  usingDefault: [33m8000[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-005: Exotel Call → VAPI URL → Session Creation → Passthru Completion[2m > [22m[2mshould complete Exotel call flow
+[22m[39m[exotel-vapi-url] 📋 [Exotel] Agent configuration retrieved: {
+  siteId: [32m'test-crit-1772886089556'[39m,
+  tenantId: [32m'test-ws-tenant'[39m,
+  userId: [32m'test-user-id'[39m,
+  languageCode: [32m'en'[39m,
+  systemPromptLength: [33m33[39m,
+  hasLanguageCode: [33mtrue[39m,
+  allowedDomains: [ [32m'localhost:3000'[39m, [32m'127.0.0.1'[39m ],
+  collectDataEnabled: [33mfalse[39m,
+  enableEcommerce: [33mfalse[39m,
+  eCommerce: [90mundefined[39m
+}
+[exotel-vapi-url] 🔍 [Sample Rate Debug] get-vapi-url request received {
+  allRequestParams: {
+    From: [32m'1234567890'[39m,
+    To: [32m'0987654321'[39m,
+    CallSid: [32m'test-call-1772886100536'[39m,
+    siteId: [32m'test-crit-1772886089556'[39m
+  },
+  sampleRateParam: [32m'NOT PROVIDED'[39m,
+  hasSampleRate: [33mfalse[39m
+}
+[exotel-vapi-url] 🔧 [Exotel] Creating session directly {
+  siteId: [32m'test-crit-1772886089556'[39m,
+  fingerprint: [32m'1afb52d3...'[39m,
+  language: [32m'en'[39m,
+  sampleRate: [33m8000[39m,
+  sampleRateSource: [32m'default'[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-005: Exotel Call → VAPI URL → Session Creation → Passthru Completion[2m > [22m[2mshould complete Exotel call flow
+[22m[39m[session-storage] Error storing session in Redis: TypeError: Cannot read properties of undefined (reading 'get')
+    at HttpClient.request (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/[4m@upstash[24m/redis/chunk-Q3SWX4BB.mjs:208:39)
+    at Pipeline.exec (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/[4m@upstash[24m/redis/chunk-Q3SWX4BB.mjs:2619:17)
+
+[90mstderr[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-005: Exotel Call → VAPI URL → Session Creation → Passthru Completion[2m > [22m[2mshould complete Exotel call flow
+[22m[39m[exotel-vapi-url] ❌ [Exotel] Unexpected error in get-vapi-url {
+  error: [32m"Cannot read properties of undefined (reading 'get')"[39m,
+  stack: [32m"TypeError: Cannot read properties of undefined (reading 'get')\n"[39m +
+    [32m'    at HttpClient.request (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@upstash/redis/chunk-Q3SWX4BB.mjs:208:39)\n'[39m +
+    [32m'    at Pipeline.exec (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@upstash/redis/chunk-Q3SWX4BB.mjs:2619:17)'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-007: WebSocket Authentication → JWT Validation → Connection Rejection[2m > [22m[2mshould validate JWT tokens correctly
+[22m[39m[voice-proxy] 📥 Request received: {
+  siteId: [32m'test-crit-1772886089556'[39m,
+  hasFingerprint: [33mtrue[39m,
+  language: [32m'en'[39m
+}
+
+[90mstdout[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-007: WebSocket Authentication → JWT Validation → Connection Rejection[2m > [22m[2mshould validate JWT tokens correctly
+[22m[39m[voice-proxy] ✅ Agent config retrieved: {
+  siteId: [32m'test-crit-1772886089556'[39m,
+  tenantId: [32m'test-ws-tenant'[39m,
+  userId: [32m'test-user-id'[39m,
+  hasSystemPrompt: [33mtrue[39m,
+  systemPromptLength: [33m33[39m,
+  languageCode: [32m'en'[39m,
+  allowedDomains: [ [32m'localhost:3000'[39m, [32m'127.0.0.1'[39m ],
+  collectDataEnabled: [33mfalse[39m,
+  enableEcommerce: [33mfalse[39m,
+  enableHandoff: [33mfalse[39m,
+  handoffPhoneNumbers: [33m0[39m,
+  eCommerce: [90mundefined[39m,
+  widgetUi: [90mundefined[39m
+}
+
+[90mstderr[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-007: WebSocket Authentication → JWT Validation → Connection Rejection[2m > [22m[2mshould validate JWT tokens correctly
+[22m[39m[session-storage] Error storing session in Redis: TypeError: Cannot read properties of undefined (reading 'get')
+    at HttpClient.request (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/[4m@upstash[24m/redis/chunk-Q3SWX4BB.mjs:208:39)
+    at Pipeline.exec (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/[4m@upstash[24m/redis/chunk-Q3SWX4BB.mjs:2619:17)
+
+[90mstderr[2m | src/__tests__/regression/critical/critical-paths.regression.test.ts[2m > [22m[2mCritical Path Regression Tests (v0.1)[2m > [22m[2mREG-CRIT-007: WebSocket Authentication → JWT Validation → Connection Rejection[2m > [22m[2mshould validate JWT tokens correctly
+[22m[39m[voice-proxy] Unexpected error: {
+  message: [32m"Cannot read properties of undefined (reading 'get')"[39m,
+  stack: [32m"TypeError: Cannot read properties of undefined (reading 'get')\n"[39m +
+    [32m'    at HttpClient.request (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@upstash/redis/chunk-Q3SWX4BB.mjs:208:39)\n'[39m +
+    [32m'    at Pipeline.exec (file:///Users/karthikabacherao/work/gentic-app-base-2/node_modules/@upstash/redis/chunk-Q3SWX4BB.mjs:2619:17)'[39m
+}
+
+ [32m✓[39m [30m[42m regression [49m[39m src/__tests__/regression/critical/critical-paths.regression.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 19091[2mms[22m[39m
+       [33m[2m✓[22m[39m should complete waitlist signup flow successfully [33m 2585[2mms[22m[39m
+       [33m[2m✓[22m[39m should create widget session and establish connection [33m 2094[2mms[22m[39m
+       [33m[2m✓[22m[39m should create voice proxy session and store in Redis [33m 2128[2mms[22m[39m
+       [33m[2m✓[22m[39m should retrieve agent list for tenant [33m 1828[2mms[22m[39m
+       [33m[2m✓[22m[39m should return search results with tenant isolation [33m 1406[2mms[22m[39m
+       [33m[2m✓[22m[39m should complete Exotel call flow [33m 1656[2mms[22m[39m
+       [33m[2m✓[22m[39m should persist waitlist entry and handle duplicates [33m 2389[2mms[22m[39m
+       [33m[2m✓[22m[39m should validate JWT tokens correctly [33m 1756[2mms[22m[39m
+       [33m[2m✓[22m[39m should maintain tenant isolation in database queries [33m 1864[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m21 passed[39m[22m[90m (21)[39m
+[2m   Start at [22m 17:51:04
+[2m   Duration [22m 44.05s[2m (transform 289ms, setup 126ms, import 645ms, tests 43.04s, environment 0ms)[22m
+

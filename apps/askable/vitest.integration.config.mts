@@ -1,5 +1,15 @@
-import { defineConfig } from 'vitest/config';
 import path from 'node:path';
+import { config as loadEnv } from 'dotenv';
+import { defineConfig } from 'vitest/config';
+
+// Load .env before any test or setup runs so UPSTASH_REDIS_URL, DATABASE_URL, etc. are set
+// when lib/redis and other modules are first loaded (they read process.env at import time).
+// Try config dir (apps/askable) then cwd so it works from monorepo root or apps/askable.
+[path.resolve(__dirname), process.cwd()].forEach((root) => {
+  loadEnv({ path: path.join(root, '.env') });
+  loadEnv({ path: path.join(root, '.env.local'), override: true });
+  loadEnv({ path: path.join(root, '.env.test'), override: true });
+});
 
 export default defineConfig({
   test: {

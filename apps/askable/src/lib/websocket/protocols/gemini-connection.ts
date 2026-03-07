@@ -124,7 +124,7 @@ export function createGeminiConnection(
             {
               name: 'send_collected_data',
               description:
-                'Submit the lead or customer data you have collected during this call (name, email, phone, qualifiers, and otherData). Call this when you have collected the requested information and before ending the call, so the data is saved and included in the call summary email.',
+                'CRITICAL: Submit the lead or customer data you have collected (name, email, phone, qualifiers, otherData). You MUST call this IN THE SAME RESPONSE where you determine the lead is qualified — do not only say you will call it; invoke the tool immediately. If the conversation ends before you call this, all data is lost. Call as soon as you have the required information.',
               parameters: {
                 type: 'OBJECT',
                 properties: {

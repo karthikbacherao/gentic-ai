@@ -5,7 +5,6 @@ import {
   Box,
   Container,
   TextField,
-  Button,
   Typography,
   Paper,
   Stack,
@@ -15,6 +14,13 @@ import {
   FormControl,
   InputLabel,
   Select,
+  Button,
+  Divider,
+  FormGroup,
+  FormControlLabel,
+  Checkbox,
+  InputAdornment,
+  Chip,
 } from '@mui/material';
 
 const LANGUAGE_OPTIONS = [
@@ -33,41 +39,99 @@ const LANGUAGE_OPTIONS = [
 const AGENT_TYPES = [
   { value: 'qna', label: 'Q&A Agent' },
   { value: 'support', label: 'Support Agent' },
+  { value: 'leads-qual', label: 'LeadsQual Agent' },
+];
+
+const ROLE_OPTIONS = [
+  { value: 'sales', label: 'Sales' },
+  { value: 'customer_support', label: 'Customer Support' },
+];
+
+const INDUSTRY_OPTIONS = [
+  { value: 'bfsi', label: 'BFSI' },
+  { value: 'indian_real_estate', label: 'Indian Real Estate' },
+  { value: 'e_commerce', label: 'E-commerce' },
+  { value: 'travel_and_tourism', label: 'Travel & Tourism' },
+];
+
+const CATEGORY_OPTIONS: Record<string, { value: string; label: string }[]> = {
+  bfsi: [
+    { value: 'banking', label: 'Banking' },
+    { value: 'financial_services', label: 'Financial Services' },
+    { value: 'wealth_management', label: 'Wealth Management' },
+    { value: 'insurance', label: 'Insurance' },
+  ],
+  indian_real_estate: [
+    { value: 'residential', label: 'Residential' },
+    { value: 'commercial_leasing', label: 'Commercial Leasing' },
+    { value: 'property_management', label: 'Property Management' },
+  ],
+  e_commerce: [
+    { value: 'fashion_and_apparel', label: 'Fashion & Apparel' },
+    { value: 'high_value_electronics', label: 'High Value Electronics' },
+    { value: 'd2c_and_speciality_goods', label: 'D2C & Speciality Goods' },
+  ],
+  travel_and_tourism: [
+    { value: 'otas', label: 'OTAs' },
+    { value: 'hospitality', label: 'Hospitality' },
+    { value: 'airlines', label: 'Airlines' },
+  ],
+};
+
+const VALUE_OPTIONS = [
+  'south_indian', 'north_indian', 'chennaite', 'mumbaikar', 'keralite',
+  'soft_spoken', 'compelling_narratives', 'aggressive', 'pushy',
+  'high_professional_communication', 'casual_yet_result_oriented',
+  'progress_oriented', 'proactivity', 'goal_oriented', 'bias_for_action', 'flexibility',
 ];
 
 export default function CreateAgentPage() {
-  const [id, setId] = React.useState<string>('');
-  const [name, setName] = React.useState<string>('');
-  const [tenantId, setTenantId] = React.useState<string>('');
-  const [userId, setUserId] = React.useState<string>('');
-  const [type, setType] = React.useState<string>('qna');
-  const [systemPrompt, setSystemPrompt] = React.useState<string>('');
-  const [languageCode, setLanguageCode] = React.useState<string>('en');
-  const [status, setStatus] = React.useState<string>('draft');
-  const [knowledgeSourceIds, setKnowledgeSourceIds] = React.useState<string>('');
-  const [loading, setLoading] = React.useState<boolean>(false);
+  const [id, setId] = React.useState('');
+  const [name, setName] = React.useState('');
+  const [tenantId, setTenantId] = React.useState('');
+  const [userId, setUserId] = React.useState('');
+  const [type, setType] = React.useState('qna');
+  const [status, setStatus] = React.useState('draft');
+  const [languageCode, setLanguageCode] = React.useState('en');
+  const [knowledgeSourceIds, setKnowledgeSourceIds] = React.useState('');
+  const [role, setRole] = React.useState('');
+  const [industry, setIndustry] = React.useState('');
+  const [category, setCategory] = React.useState('');
+  const [valueSettings, setValueSettings] = React.useState<string[]>([]);
+  const [complianceEnabled, setComplianceEnabled] = React.useState(false);
+  const [systemPromptOverride, setSystemPromptOverride] = React.useState('');
+  const [qualifyingQuestions, setQualifyingQuestions] = React.useState<string[]>(['']);
+  const [minAnswers, setMinAnswers] = React.useState<number | ''>('');
+  const [leadsQualGuidelines, setLeadsQualGuidelines] = React.useState('');
+  const [summaryEmailRecipients, setSummaryEmailRecipients] = React.useState('');
+  const [crmEnabled, setCrmEnabled] = React.useState(false);
+  const [pushLeadUrl, setPushLeadUrl] = React.useState('');
+  const [updateStatusUrl, setUpdateStatusUrl] = React.useState('');
+  const [mqlStatusValue, setMqlStatusValue] = React.useState('MQL');
+  const [loading, setLoading] = React.useState(false);
   const [response, setResponse] = React.useState<any>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [success, setSuccess] = React.useState<boolean>(false);
+  const [success, setSuccess] = React.useState(false);
+
+  const isLeadsQual = type === 'leads-qual';
+  const hasPromptBuilder = role || industry || category || valueSettings.length > 0 || complianceEnabled;
+  const categoryOptions = industry ? (CATEGORY_OPTIONS[industry] ?? []) : [];
 
   const handleSubmit = async () => {
     if (!name.trim()) {
       setError('Agent name is required');
       return;
     }
-
     if (!tenantId.trim()) {
       setError('Tenant ID is required');
       return;
     }
-
     if (!userId.trim()) {
       setError('User ID is required');
       return;
     }
-
-    if (!systemPrompt.trim()) {
-      setError('System prompt is required');
+    if (hasPromptBuilder === false) {
+      setError('Select at least one prompt builder option (role, industry, category, or values) or use the legacy form at /create-agent/v1');
       return;
     }
 
@@ -77,286 +141,229 @@ export default function CreateAgentPage() {
     setSuccess(false);
 
     try {
-      // Parse knowledgeSourceIds as comma-separated array
       const knowledgeSourceIdsArray = knowledgeSourceIds
         .split(',')
-        .map((id) => id.trim())
-        .filter((id) => id.length > 0);
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const configuration: Record<string, unknown> = {
+        languageCode: languageCode || undefined,
+        role: role || undefined,
+        industry: industry || undefined,
+        category: category || undefined,
+        valueSettings: valueSettings.length ? valueSettings : undefined,
+        complianceEnabled: complianceEnabled || undefined,
+        systemPromptOverride: systemPromptOverride.trim() || undefined,
+      };
+
+      if (isLeadsQual) {
+        configuration.summaryEmailRecipients = summaryEmailRecipients.trim() || undefined;
+        configuration.leadsQualConfig = {
+          qualifyingQuestions: qualifyingQuestions.filter((q) => q.trim()),
+          minAnswers: minAnswers === '' ? undefined : Number(minAnswers),
+          guidelines: leadsQualGuidelines.trim() || undefined,
+        };
+        configuration.leadsQualCrmConfig = crmEnabled
+          ? {
+              enabled: true,
+              pushLeadUrl: pushLeadUrl.trim() || undefined,
+              updateStatusUrl: updateStatusUrl.trim() || undefined,
+              mqlStatusValue: mqlStatusValue.trim() || undefined,
+            }
+          : undefined;
+      }
 
       const res = await fetch('/api/create-agent', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...(id.trim() && { id: id.trim() }),
           name: name.trim(),
           tenantId: tenantId.trim(),
           userId: userId.trim(),
-          type: type,
-          status: status,
-          configuration: {
-            systemPrompt: systemPrompt.trim(),
-            languageCode: languageCode || undefined,
-          },
+          type,
+          status,
+          configuration,
           knowledgeSourceIds: knowledgeSourceIdsArray,
         }),
       });
 
       const data = await res.json();
-
       if (!res.ok) {
-        setError(data.error || `Error: ${res.status} ${res.statusText}`);
+        setError(data.error || `Error: ${res.status}`);
         setResponse(data);
-        setSuccess(false);
       } else {
         setResponse(data);
-        setError(null);
         setSuccess(true);
-        // Clear form on success
-        setId('');
-        setName('');
-        setTenantId('');
-        setUserId('');
-        setSystemPrompt('');
-        setLanguageCode('en');
-        setKnowledgeSourceIds('');
+        if (data?.data?.id) {
+          window.location.href = `/agents/${data.data.id}`;
+          return;
+        }
       }
     } catch (err: any) {
       setError(err?.message || 'Failed to create agent');
-      setResponse(null);
-      setSuccess(false);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      handleSubmit();
-    }
+  const addQuestion = () => setQualifyingQuestions((q) => [...q, '']);
+  const updateQuestion = (index: number, value: string) => {
+    setQualifyingQuestions((q) => {
+      const next = [...q];
+      next[index] = value;
+      return next;
+    });
+  };
+  const removeQuestion = (index: number) => {
+    setQualifyingQuestions((q) => q.filter((_, i) => i !== index));
+  };
+
+  const toggleValue = (v: string) => {
+    setValueSettings((prev) =>
+      prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]
+    );
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 6 }}>
+    <Container maxWidth="md" sx={{ py: 4 }}>
       <Paper elevation={3} sx={{ p: 4, borderRadius: 3 }}>
         <Stack spacing={3}>
           <Box>
             <Typography variant="h4" gutterBottom>
-              Create Agent (Test Page)
+              Create Agent
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Create a new agent for phone call agents. This is a test page for creating agents with multilingual support.
-              <br />
-              <br />
-              <strong>Note:</strong> This endpoint only allows creating new agents. Updates and modifications to existing agents are not supported.
+              Use the prompt builder (role, industry, category, values) to define your agent. Legacy form:{' '}
+              <Typography component="a" href="/create-agent/v1" sx={{ color: 'primary.main' }}>/create-agent/v1</Typography>
             </Typography>
           </Box>
 
-          <TextField
-            label="Agent ID (Optional)"
-            fullWidth
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-            placeholder="e.g. customer-support-hindi"
-            helperText="Human-readable ID for the agent (optional). If not provided, a unique ID will be auto-generated. Use lowercase letters, numbers, hyphens, and underscores only."
-            disabled={loading}
-            onKeyPress={handleKeyPress}
-          />
-
-          <TextField
-            label="Agent Name"
-            fullWidth
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Customer Support Agent"
-            helperText="A descriptive name for the agent"
-            disabled={loading}
-            onKeyPress={handleKeyPress}
-          />
-
-          <TextField
-            label="Tenant ID"
-            fullWidth
-            required
-            value={tenantId}
-            onChange={(e) => setTenantId(e.target.value)}
-            placeholder="e.g. test-tenant-001"
-            helperText="The tenant ID for multi-tenancy support"
-            disabled={loading}
-            onKeyPress={handleKeyPress}
-          />
-
-          <TextField
-            label="User ID"
-            fullWidth
-            required
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-            placeholder="e.g. user-001"
-            helperText="The user ID who owns this agent"
-            disabled={loading}
-            onKeyPress={handleKeyPress}
-          />
+          <TextField label="Agent ID (optional)" fullWidth value={id} onChange={(e) => setId(e.target.value)} placeholder="e.g. my-leads-qual-agent" helperText="Lowercase, numbers, hyphens, underscores" disabled={loading} />
+          <TextField label="Agent Name" fullWidth required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Website Leads Qualifier" disabled={loading} />
+          <TextField label="Tenant ID" fullWidth required value={tenantId} onChange={(e) => setTenantId(e.target.value)} placeholder="e.g. test-tenant-001" disabled={loading} />
+          <TextField label="User ID" fullWidth required value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="e.g. user-001" disabled={loading} />
 
           <FormControl fullWidth>
             <InputLabel>Agent Type</InputLabel>
-            <Select
-              value={type}
-              label="Agent Type"
-              onChange={(e) => setType(e.target.value)}
-              disabled={loading}
-            >
-              {AGENT_TYPES.map((option) => (
-                <MenuItem key={option.value} value={option.value}>
-                  {option.label}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-
-          <TextField
-            label="System Prompt"
-            fullWidth
-            required
-            multiline
-            rows={6}
-            value={systemPrompt}
-            onChange={(e) => setSystemPrompt(e.target.value)}
-            placeholder="Enter the system prompt for the agent..."
-            helperText="The system prompt that defines the agent's behavior and personality"
-            disabled={loading}
-            onKeyPress={handleKeyPress}
-          />
-
-          <FormControl fullWidth>
-            <InputLabel>Language Code</InputLabel>
-            <Select
-              value={languageCode}
-              label="Language Code"
-              onChange={(e) => setLanguageCode(e.target.value)}
-              disabled={loading}
-            >
-              {LANGUAGE_OPTIONS.map((option) => (
-                <MenuItem key={option.value} value={option.value}>
-                  {option.label}
-                </MenuItem>
+            <Select value={type} label="Agent Type" onChange={(e) => setType(e.target.value)} disabled={loading}>
+              {AGENT_TYPES.map((opt) => (
+                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
               ))}
             </Select>
           </FormControl>
 
           <FormControl fullWidth>
             <InputLabel>Status</InputLabel>
-            <Select
-              value={status}
-              label="Status"
-              onChange={(e) => setStatus(e.target.value)}
-              disabled={loading}
-            >
+            <Select value={status} label="Status" onChange={(e) => setStatus(e.target.value)} disabled={loading}>
               <MenuItem value="draft">Draft</MenuItem>
               <MenuItem value="active">Active</MenuItem>
               <MenuItem value="inactive">Inactive</MenuItem>
             </Select>
           </FormControl>
 
-          <TextField
-            label="Knowledge Source IDs (Optional)"
-            fullWidth
-            value={knowledgeSourceIds}
-            onChange={(e) => setKnowledgeSourceIds(e.target.value)}
-            placeholder="e.g. source-1, source-2, source-3"
-            helperText="Comma-separated list of knowledge source IDs"
-            disabled={loading}
-            onKeyPress={handleKeyPress}
-          />
+          <FormControl fullWidth>
+            <InputLabel>Language</InputLabel>
+            <Select value={languageCode} label="Language" onChange={(e) => setLanguageCode(e.target.value)} disabled={loading}>
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
 
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={handleSubmit}
-            disabled={
-              loading ||
-              !name.trim() ||
-              !tenantId.trim() ||
-              !userId.trim() ||
-              !systemPrompt.trim()
-            }
-            fullWidth
-            sx={{ py: 1.5 }}
-          >
-            {loading ? (
-              <>
-                <CircularProgress size={20} sx={{ mr: 1 }} />
-                Creating Agent...
-              </>
-            ) : (
-              'Create Agent'
-            )}
+          <TextField label="Knowledge Source IDs (optional)" fullWidth value={knowledgeSourceIds} onChange={(e) => setKnowledgeSourceIds(e.target.value)} placeholder="id1, id2" disabled={loading} />
+
+          <Divider sx={{ my: 2 }} />
+          <Typography variant="h6">Prompt builder</Typography>
+
+          <FormControl fullWidth>
+            <InputLabel>Role</InputLabel>
+            <Select value={role} label="Role" onChange={(e) => setRole(e.target.value)} disabled={loading}>
+              <MenuItem value="">—</MenuItem>
+              {ROLE_OPTIONS.map((opt) => (
+                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          <FormControl fullWidth>
+            <InputLabel>Industry</InputLabel>
+            <Select value={industry} label="Industry" onChange={(e) => { setIndustry(e.target.value); setCategory(''); }} disabled={loading}>
+              <MenuItem value="">—</MenuItem>
+              {INDUSTRY_OPTIONS.map((opt) => (
+                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {categoryOptions.length > 0 && (
+            <FormControl fullWidth>
+              <InputLabel>Category</InputLabel>
+              <Select value={category} label="Category" onChange={(e) => setCategory(e.target.value)} disabled={loading}>
+                <MenuItem value="">—</MenuItem>
+                {categoryOptions.map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
+
+          <Box>
+            <Typography variant="subtitle2" gutterBottom>Values (optional)</Typography>
+            <Stack direction="row" flexWrap="wrap" gap={0.5}>
+              {VALUE_OPTIONS.map((v) => (
+                <Chip key={v} label={v} onClick={() => toggleValue(v)} color={valueSettings.includes(v) ? 'primary' : 'default'} variant={valueSettings.includes(v) ? 'filled' : 'outlined'} size="small" />
+              ))}
+            </Stack>
+          </Box>
+
+          <FormGroup>
+            <FormControlLabel control={<Checkbox checked={complianceEnabled} onChange={(e) => setComplianceEnabled(e.target.checked)} disabled={loading} />} label="Include compliance section" />
+          </FormGroup>
+
+          <TextField label="System prompt override (optional)" fullWidth multiline rows={3} value={systemPromptOverride} onChange={(e) => setSystemPromptOverride(e.target.value)} placeholder="Appended after built prompt" disabled={loading} />
+
+          {isLeadsQual && (
+            <>
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="h6">LeadsQual</Typography>
+              <Typography variant="body2" color="text.secondary" gutterBottom>Qualifying questions and workflow (lead → MQL).</Typography>
+
+              {qualifyingQuestions.map((q, i) => (
+                <Stack key={i} direction="row" spacing={1} alignItems="center">
+                  <TextField fullWidth size="small" value={q} onChange={(e) => updateQuestion(i, e.target.value)} placeholder="e.g. What is your budget range?" disabled={loading} />
+                  <Button size="small" onClick={() => removeQuestion(i)} disabled={loading || qualifyingQuestions.length <= 1}>Remove</Button>
+                </Stack>
+              ))}
+              <Button size="small" onClick={addQuestion} disabled={loading}>Add question</Button>
+
+              <TextField type="number" label="Min answers before MQL (optional)" fullWidth value={minAnswers} onChange={(e) => setMinAnswers(e.target.value === '' ? '' : parseInt(e.target.value, 10))} inputProps={{ min: 0 }} disabled={loading} />
+              <TextField label="Guidelines for when to mark MQL (optional)" fullWidth multiline rows={2} value={leadsQualGuidelines} onChange={(e) => setLeadsQualGuidelines(e.target.value)} disabled={loading} />
+              <TextField label="Summary email recipients (comma-separated)" fullWidth value={summaryEmailRecipients} onChange={(e) => setSummaryEmailRecipients(e.target.value)} placeholder="admin@example.com" disabled={loading} />
+
+              <FormGroup>
+                <FormControlLabel control={<Checkbox checked={crmEnabled} onChange={(e) => setCrmEnabled(e.target.checked)} disabled={loading} />} label="Enable CRM push (optional)" />
+              </FormGroup>
+              {crmEnabled && (
+                <Stack spacing={2}>
+                  <TextField label="Push lead URL (webhook)" fullWidth value={pushLeadUrl} onChange={(e) => setPushLeadUrl(e.target.value)} disabled={loading} />
+                  <TextField label="Update status URL" fullWidth value={updateStatusUrl} onChange={(e) => setUpdateStatusUrl(e.target.value)} disabled={loading} />
+                  <TextField label="MQL status value" fullWidth value={mqlStatusValue} onChange={(e) => setMqlStatusValue(e.target.value)} disabled={loading} />
+                </Stack>
+              )}
+            </>
+          )}
+
+          <Button variant="contained" color="primary" onClick={handleSubmit} disabled={loading || !name.trim() || !tenantId.trim() || !userId.trim() || !hasPromptBuilder} fullWidth sx={{ py: 1.5 }}>
+            {loading ? <><CircularProgress size={20} sx={{ mr: 1 }} /> Creating…</> : 'Create Agent'}
           </Button>
 
-          {error && (
-            <Alert severity="error">
-              <Typography variant="body2" fontWeight="bold">
-                Error
-              </Typography>
-              <Typography variant="body2">{error}</Typography>
-              {response && (
-                <Box sx={{ mt: 2 }}>
-                  <Typography variant="caption" component="pre" sx={{ whiteSpace: 'pre-wrap' }}>
-                    {JSON.stringify(response, null, 2)}
-                  </Typography>
-                </Box>
-              )}
-            </Alert>
-          )}
-
-          {success && response && (
+          {error && <Alert severity="error">{error}</Alert>}
+          {success && response?.data && (
             <Alert severity="success">
-              <Typography variant="body2" fontWeight="bold">
-                Agent Created Successfully
-              </Typography>
-              <Box sx={{ mt: 2 }}>
-                <Typography variant="body2" gutterBottom>
-                  <strong>Agent ID:</strong> {response.data?.id || 'N/A'}
-                </Typography>
-                <Typography variant="body2" gutterBottom>
-                  <strong>Name:</strong> {response.data?.name || 'N/A'}
-                </Typography>
-                <Typography variant="body2" gutterBottom>
-                  <strong>Type:</strong> {response.data?.type || 'N/A'}
-                </Typography>
-                <Typography variant="body2" gutterBottom>
-                  <strong>Status:</strong> {response.data?.status || 'N/A'}
-                </Typography>
-                <Typography variant="body2" gutterBottom>
-                  <strong>Language Code:</strong>{' '}
-                  {response.data?.configuration?.languageCode || 'en'}
-                </Typography>
-                <Typography variant="body2" sx={{ mt: 1 }}>
-                  The agent has been created and can now be used for phone call agents.
-                </Typography>
-              </Box>
+              Created. Agent ID: {response.data.id}. <Typography component="a" href={`/agents/${response.data.id}`} sx={{ color: 'primary.main' }}>Open agent page</Typography>
             </Alert>
           )}
-
-          <Box sx={{ mt: 2 }}>
-            <Typography variant="caption" color="text.secondary">
-              <strong>How it works:</strong>
-              <br />
-              • The agent configuration includes a systemPrompt and optional languageCode field.
-              <br />
-              • When a phone call is made, the system will use the languageCode from the agent
-              configuration to build the multilingual system prompt.
-              <br />
-              • The languageCode can be overridden by custom parameters in Exotel calls, but the agent
-              configuration provides the default language.
-              <br />
-              • Supported languages: English, Hindi, Marathi, Tamil, Telugu, Bengali, Kannada,
-              Malayalam, German, Thai.
-            </Typography>
-          </Box>
         </Stack>
       </Paper>
     </Container>

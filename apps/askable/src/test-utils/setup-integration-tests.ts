@@ -1,14 +1,24 @@
+import path from 'node:path';
+import { config as loadEnv } from 'dotenv';
 import { beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 
+// Load .env again in case config ran in another process or cwd differs (backup for workers).
+const appRoot = path.resolve(__dirname, '../..');
+[appRoot, process.cwd()].forEach((base) => {
+  loadEnv({ path: path.join(base, '.env') });
+  loadEnv({ path: path.join(base, '.env.local') });
+  loadEnv({ path: path.join(base, '.env.test') });
+});
+
 /**
  * Integration test setup for Askable v0.1
- * 
+ *
  * This file provides:
  * - Test database connection (Prisma)
  * - Test data cleanup utilities
  * - Test environment configuration
- * 
+ *
  * Note: For v0.1, we use the same database as development but with test-specific tenantIds.
  * In production CI, use a dedicated test database instance.
  */

@@ -171,7 +171,8 @@ Language Instructions: ${languageInstruction}.
 function buildFullSystemPrompt(
   agentSystemPromptFromDb: string | null | undefined,
   language?: string,
-  eCommerceConfig?: { shopifyUrl?: string; enableSearchProducts?: boolean; enableAddToCart?: boolean; enableBeginCheckout?: boolean } | null
+  eCommerceConfig?: { shopifyUrl?: string; enableSearchProducts?: boolean; enableAddToCart?: boolean; enableBeginCheckout?: boolean } | null,
+  leadsQualConfig?: { qualifyingQuestions?: string[]; minAnswers?: number; guidelines?: string } | null
 ): string {
   const sections: string[] = [];
 
@@ -280,13 +281,40 @@ function buildFullSystemPrompt(
     userSectionParts.push(ecommerceInstructions.join('\n'));
   }
 
-  // 3e) Future: additional context sections (website content, FAQs, etc.) can
+  // 3e) LeadsQual: qualifying questions and guidelines (AS-WS-2-8)
+  if (leadsQualConfig && (leadsQualConfig.qualifyingQuestions?.length || leadsQualConfig.guidelines)) {
+    const leadsQualParts: string[] = [
+      '[LEADS_QUAL]',
+      'You are a lead qualification agent. You MUST ask the following qualifying questions during the conversation, in a natural order. Collect the user\'s answers before marking them as qualified (MQL).',
+      '',
+      'CRITICAL - When the lead is qualified: As soon as you have collected the required answers and determined the lead is qualified, you MUST call the send_collected_data tool IN THAT SAME RESPONSE. Do not say "I will call the tool" or "the next step is to call send_collected_data" — you must actually invoke the tool. Call send_collected_data first (with name, email, phone, and qualifiers/otherData containing the qualifying answers), then you may continue speaking. If you do not call the tool, the data is lost when the conversation ends.',
+      '',
+    ];
+    if (leadsQualConfig.qualifyingQuestions?.length) {
+      leadsQualParts.push('Qualifying questions you MUST ask (one by one, naturally):');
+      leadsQualConfig.qualifyingQuestions.forEach((q, i) => {
+        if (q?.trim()) leadsQualParts.push(`${i + 1}. ${q.trim()}`);
+      });
+      const minAnswers = typeof leadsQualConfig.minAnswers === 'number' && leadsQualConfig.minAnswers > 0
+        ? leadsQualConfig.minAnswers
+        : leadsQualConfig.qualifyingQuestions.length;
+      leadsQualParts.push(
+        '',
+        `You must collect at least ${minAnswers} answer(s) before considering the lead qualified. As soon as the lead is qualified, call send_collected_data immediately in your next turn with all collected data (name, email, phone, and answers in otherData or qualifiers). Do not defer the tool call.`,
+      );
+    }
+    if (leadsQualConfig.guidelines?.trim()) {
+      leadsQualParts.push(
+        '',
+        'When to consider the lead qualified (MQL):',
+        leadsQualConfig.guidelines.trim(),
+      );
+    }
+    userSectionParts.push(leadsQualParts.join('\n'));
+  }
+
+  // 3f) Future: additional context sections (website content, FAQs, etc.) can
   // be appended here into userSectionParts with their own headers.
-  //
-  // Example:
-  // if (websiteContext) {
-  //   userSectionParts.push(`[WEBSITE_CONTENT]\n\n${websiteContext}`);
-  // }
 
   sections.push(
     [
@@ -444,7 +472,8 @@ export async function POST(request: NextRequest) {
     const enhancedSystemPrompt = buildFullSystemPrompt(
       agentConfig.systemPrompt,
       language,
-      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined
+      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
+      agentConfig.leadsQualConfig ?? undefined
     );
     console.log('[widget-session] ✅ Enhanced prompt created:', {
       enhancedPromptLength: enhancedSystemPrompt.length,

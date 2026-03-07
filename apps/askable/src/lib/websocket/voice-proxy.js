@@ -716,11 +716,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             {
               name: 'send_collected_data',
               description:
-                `CRITICAL: This is the ONLY way to save data. You are strictly forbidden 
-                 from ending the session without calling this if a phone OR email were 
-                 provided. Trigger this after the user provides their phone or email,
-                 contact details. Call this to submit the lead or customer data before 
-                 ending the conversation.
+                `CRITICAL: This is the ONLY way to save lead/customer data. You MUST call this 
+                 as soon as you have collected the required information (e.g. name, email or phone, 
+                 and any qualifying answers). Call it IN THE SAME RESPONSE where you determine 
+                 the lead is qualified — do not only say you will call it; invoke the tool immediately. 
+                 If the conversation ends before you call this, all data is lost. Parameters: name, 
+                 email, phone (optional), qualifiers or otherData for qualifying answers.
                 `,
               parameters: {
                 type: 'OBJECT',
@@ -737,13 +738,6 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                     description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
                   },
                 },
-                anyOf: [
-                  { required: ['email'] },
-                  { required: ['phone'] },
-                  { required: ['otherData'] },
-                  { required: ['name'] },
-                  { required: ['qualifiers'] },
-                ]
               },
             },
           ],
@@ -1180,6 +1174,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                     argsValues: storedValues,
                     otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
                   });
+                  // Store live lead for real-time leads panel (AS-WS-2-8)
+                  if (session.siteId) {
+                    const liveKey = `conversation:live:agent:${session.siteId}:${sessionId}`;
+                    redis.set(liveKey, JSON.stringify({ sessionId, collectedData, timestamp: Date.now() }), { ex: 3600 }).catch((err) => logger.warn('Failed to store live lead', { error: err?.message }));
+                  }
                   functionResponses.push({ id: fc.id || fc.name, name: fc.name || 'send_collected_data', response: { success: true } });
                 } else if (fc.name === 'request_sales_callback' && session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length && fc.args) {
                   const args = fc.args || {};
