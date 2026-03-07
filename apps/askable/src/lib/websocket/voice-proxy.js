@@ -700,9 +700,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     geminiWs.on('open', () => {
       logger.debug('Connected to Gemini WebSocket');
 
-      // Choose voice based on language: Orus for English, Aoede for non-English
+      // Use session voice (resolved from agent voiceParameters/voiceName) or language-based default
       const langShort = (session.language || '').trim().toLowerCase();
-      const voiceName = langShort && !langShort.startsWith('en') ? 'Aoede' : 'Orus';
+      const voiceName = (session.voiceName && String(session.voiceName).trim())
+        ? String(session.voiceName).trim()
+        : (langShort && !langShort.startsWith('en') ? 'Aoede' : 'Orus');
 
       // Build tools array: data collection + e-commerce tools
       const toolsArray = [];
@@ -714,7 +716,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             {
               name: 'send_collected_data',
               description:
-                'Submit the lead or customer data you have collected during this conversation (name, email, phone, qualifiers, and otherData). Call this when you have collected the requested information and before ending the conversation, so the data is saved and included in the summary email.',
+                `CRITICAL: This is the ONLY way to save data. You are strictly forbidden 
+                 from ending the session without calling this if a phone OR email were 
+                 provided. Trigger this after the user provides their phone or email,
+                 contact details. Call this to submit the lead or customer data before 
+                 ending the conversation.
+                `,
               parameters: {
                 type: 'OBJECT',
                 properties: {
@@ -730,7 +737,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                     description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
                   },
                 },
-                required: [],
+                anyOf: [
+                  { required: ['email'] },
+                  { required: ['phone'] },
+                  { required: ['otherData'] },
+                  { required: ['name'] },
+                  { required: ['qualifiers'] },
+                ]
               },
             },
           ],
@@ -890,26 +903,40 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
       // AS-W-2-6: Sales handoff – request_sales_callback (website: collect phone, initiate callback via Exotel)
       if (session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length) {
-        toolsArray.push({
-          functionDeclarations: [
-            {
-              name: 'request_sales_callback',
-              description:
-                'Use when the user wants to receive a callback from a sales or support agent. You must collect the full phone number including country or area code (or confirm it with the user), then call this tool with the phone in the correct format. The system will initiate a call connecting the customer with an agent. Tell the user they will receive a callback shortly.',
-              parameters: {
-                type: 'OBJECT',
-                properties: {
-                  phone: {
-                    type: 'STRING',
-                    description: 'Customer phone number for the callback. Must include country code in E.164 format (e.g. +918197991999 for India, +19197609669 for US). If the user gives only local digits, ask for or confirm the country/area code before calling this tool.',
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'request_sales_callback',
+                description: `
+                  TRIGGER: Use ONLY when a user explicitly requests a callback.
+                  VALIDATION: You MUST collect the full phone number. 
+                  If a user gives a local number (e.g., "81979..."), you MUST ask: 
+                  "Could you please provide the country code as well?" 
+                  Do not invoke this tool until the '+' and country code are confirmed.
+                  CRITICAL: This tool is LOCKED until 'send_collected_data' has been successfully called. 
+                  You MUST first collect the user's name and contact info and call 'send_collected_data' 
+                  to save their profile. ONLY after that tool returns success can you call this 
+                  request_sales_callback tool.
+                `,
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    phone: {
+                      type: 'STRING',
+                      // Enforces E.164: Starts with +, followed by 10-15 digits.
+                      pattern: '^\\+[1-9]\\d{1,14}$', 
+                      description: 'Customer phone in E.164 format (e.g., +918197991999). MUST include + and country code.',
+                    },
+                    name: { 
+                      type: 'STRING', 
+                      description: 'Optional customer name if provided.' 
+                    },
                   },
-                  name: { type: 'STRING', description: 'Optional customer name.' },
+                  required: ['phone'],
                 },
-                required: ['phone'],
               },
-            },
-          ],
-        });
+            ],
+          });
       }
 
       const tools = toolsArray.length > 0 ? toolsArray : undefined;
@@ -1365,6 +1392,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           
           // Send one text message per turn to client (full buffered assistant response)
           const fullTurnText = assistantOutputBuffer.trim();
+          /* remove this block of code to disable sending text messages to client
           if (fullTurnText && clientWs.readyState === WebSocket.OPEN) {
             try {
               clientWs.send(JSON.stringify({ type: 'text', text: fullTurnText }));
@@ -1372,6 +1400,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               logger.debug('Could not send turn text to client (ignored):', e?.message);
             }
           }
+          */
 
           // Reset for next turn
           assistantOutputBuffer = '';

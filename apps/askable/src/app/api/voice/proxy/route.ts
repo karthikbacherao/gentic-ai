@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
-import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
+import { getAgentConfigBySiteId, getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
@@ -179,6 +179,7 @@ export async function POST(request: NextRequest) {
     const token = generateWebSocketToken(sessionId, siteId, fingerprint);
 
     // Store session info for WebSocket handler (collectDataEnabled enables send_collected_data tool for leads agents)
+    const voiceName = getResolvedVoiceName(agentConfig, finalLanguage);
     await storeSession(sessionId, {
       sessionId,
       siteId,
@@ -187,6 +188,7 @@ export async function POST(request: NextRequest) {
       apiKey: apiKey,
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: finalLanguage,
+      voiceName,
       collectDataEnabled: agentConfig.collectDataEnabled === true,
       enableEcommerce: agentConfig.enableEcommerce === true,
       eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce

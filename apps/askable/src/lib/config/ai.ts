@@ -4,7 +4,7 @@
 export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.0-flash-live-001';
 
 // Native audio model for the experimental native audio hook
-export const ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-09-2025';
+export const ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-12-2025';
 
 export const CONFIG_SUPPORTED_LANGUAGES = ['en', 'hi', 'ta', 'mr', 'kn', 'te', 'ml', 'bn', 'de', 'th'];
 

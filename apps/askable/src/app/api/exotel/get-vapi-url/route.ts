@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
-import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
+import { getAgentConfigBySiteId, getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
@@ -248,6 +248,7 @@ export async function GET(request: NextRequest) {
 
     // Store session info for WebSocket handler
     // CRITICAL: Store sample rate in session since Exotel strips query parameters from WebSocket URL
+    const voiceName = getResolvedVoiceName(agentConfig, language);
     await storeSession(sessionId, {
       sessionId,
       siteId,
@@ -256,6 +257,7 @@ export async function GET(request: NextRequest) {
       apiKey: apiKey,
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: language || 'en',
+      voiceName,
       sampleRate: finalSampleRate, // Store sample rate so it's available even if Exotel strips query params
       collectDataEnabled: agentConfig.collectDataEnabled === true,
       enableEcommerce: agentConfig.enableEcommerce === true,

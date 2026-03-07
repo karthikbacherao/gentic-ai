@@ -108,9 +108,11 @@ export function createGeminiConnection(
         timestamp: new Date().toISOString(),
       });
       
-      // Choose voice based on language: Orus for English, Aoede for non-English
+      // Use session voice (resolved from agent voiceParameters/voiceName) or language-based default
       const langShort = (session.language || '').trim().toLowerCase();
-      const voiceName = langShort && !langShort.startsWith('en') ? 'Aoede' : 'Orus';
+      const voiceName = (session.voiceName && String(session.voiceName).trim())
+        ? String(session.voiceName).trim()
+        : (langShort && !langShort.startsWith('en') ? 'Aoede' : 'Orus');
 
       // Build tools array: data collection + e-commerce tools
       const toolsArray: any[] = [];

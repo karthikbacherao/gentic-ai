@@ -44,6 +44,26 @@ export interface HandoffConfig {
   handoffPhoneNumbers?: string[];
 }
 
+/**
+ * Voice parameters for Gemini native audio (website and phone).
+ * When specified, the resolved voice is deterministic from these settings.
+ * Future: add a usecase parameter (e.g. sales, support, lead-gen) to choose the appropriate voice per use case.
+ * Future: additional characteristics (e.g. tone, speaking rate, style) may be added here.
+ */
+export interface VoiceParameters {
+  /**
+   * If set, an appropriate voice for this gender is chosen (male -> Orus, female -> Aoede, neutral -> Puck).
+   * If not set, a gender-neutral voice (Puck) is used so introductions and persona are not gender-specific.
+   */
+  genderSuggestion?: 'male' | 'female' | 'neutral';
+  /**
+   * When true, a voice that works well for multiple languages is preferred (e.g. Leda for multilingual).
+   * When false or unset, language-based default may apply when no explicit voice is chosen.
+   */
+  multilingual?: boolean;
+  /* Future: usecase (e.g. sales, support, lead-gen) to pick voice; tone, speakingRate, style, etc. */
+}
+
 export interface AgentConfig {
   systemPrompt: string;
   languageCode?: string;
@@ -64,6 +84,47 @@ export interface AgentConfig {
   enableHandoff?: boolean;
   /** Handoff configuration: qualification guidelines/questions and handoff phone numbers. */
   handoffConfig?: HandoffConfig;
+  /** Optional Gemini prebuilt voice name (e.g. Orus, Aoede, Puck). When set, overrides voiceParameters. */
+  voiceName?: string;
+  /** Voice parameters (gender, multilingual). When set, used to resolve voice if voiceName is not set. */
+  voiceParameters?: VoiceParameters;
+}
+
+/** Gemini prebuilt voice names used for resolution from voiceParameters. */
+export const VOICES = {
+  MALE_FIRM: 'Orus',
+  MALE_CASUAL: 'Fenrir',
+  FEMALE_BREEZY: 'Aoede',
+  FEMALE_FIRM: 'Kore',
+  NEUTRAL_EVEN: 'Puck',
+  MULTILINGUAL_BEST: 'Leda', // Best for en-IN / Multilingual
+} as const;
+
+/**
+ * Resolve the Gemini prebuilt voice name from agent config and optional language.
+ * Priority: explicit voiceName > voiceParameters (genderSuggestion, multilingual) > language-based default.
+ */
+export function getResolvedVoiceName(
+  config: Pick<AgentConfig, 'voiceName' | 'voiceParameters'> | null | undefined,
+  language?: string
+): string {
+  const explicit = config?.voiceName && String(config.voiceName).trim();
+  if (explicit) return explicit;
+
+  const vp = config?.voiceParameters;
+  if (vp) {
+    const gender = vp.genderSuggestion;
+    const multilang = vp.multilingual === true;
+    if (multilang && !gender) return VOICES.MULTILINGUAL_BEST;
+    if (gender === 'male') return VOICES.MALE_FIRM;
+    if (gender === 'female') return VOICES.FEMALE_BREEZY;
+    if (gender === 'neutral') return VOICES.NEUTRAL_EVEN;
+    if (multilang) return VOICES.MULTILINGUAL_BEST;
+    return VOICES.NEUTRAL_EVEN;
+  }
+
+  const langShort = (language || '').trim().toLowerCase();
+  return langShort && !langShort.startsWith('en') ? VOICES.FEMALE_BREEZY : VOICES.MALE_FIRM;
 }
 
 /**
@@ -194,6 +255,24 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         }
       : undefined;
 
+    // Voice: explicit name or voiceParameters (gender, multilingual); future: more characteristics
+    const voiceName =
+      typeof config?.voiceName === 'string' && config.voiceName.trim()
+        ? config.voiceName.trim()
+        : (config?.voice?.name && typeof config.voice.name === 'string' && config.voice.name.trim()
+            ? config.voice.name.trim()
+            : undefined);
+    const rawVp = config?.voiceParameters && typeof config.voiceParameters === 'object' ? config.voiceParameters : undefined;
+    const voiceParameters: VoiceParameters | undefined = rawVp
+      ? {
+          genderSuggestion:
+            rawVp.genderSuggestion === 'male' || rawVp.genderSuggestion === 'female' || rawVp.genderSuggestion === 'neutral'
+              ? rawVp.genderSuggestion
+              : undefined,
+          multilingual: rawVp.multilingual === true ? true : undefined,
+        }
+      : undefined;
+
     return {
       systemPrompt,
       languageCode,
@@ -207,6 +286,8 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       summaryEmailRecipients,
       enableHandoff: !!enableHandoff,
       handoffConfig: enableHandoff ? handoffConfig : undefined,
+      voiceName: voiceName || undefined,
+      voiceParameters,
     };
   } catch (error) {
     console.error('[getAgentConfigBySiteId] Error fetching agent config:', error);

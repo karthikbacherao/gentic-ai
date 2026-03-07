@@ -115,6 +115,16 @@ The widget loads **color** and **status texts** from the agent’s configuration
 - **`widgetUi.color`** – Primary color for the mic button (hex, e.g. `#4facfe`).
 - **`widgetUi.statusTexts`** – Labels for each state. Keys: `clickToSpeak`, `connecting`, `listening`, `speaking`, `connectionTimeout`, `submittingEmail`, `done`. Default for the idle state is **"Click to speak"**; others use the existing labels (e.g. "Connecting...", "Listening", "Speaking") if not overridden.
 
+**Voice (Gemini prebuilt):** You can control which voice is used via agent `configuration`:
+
+- **`voiceName`** (or **`voice.name`**) – Optional. When set, this exact Gemini prebuilt voice name (e.g. `Orus`, `Aoede`, `Puck`) is used and overrides any voice parameters.
+- **`voiceParameters`** – Optional. When `voiceName` is not set, voice is chosen from these:
+  - **`genderSuggestion`** – `"male"` → Orus, `"female"` → Aoede, `"neutral"` → Puck. If omitted, a gender-neutral voice (Puck) is used.
+  - **`multilingual`** – When `true`, a voice suited for multiple languages (e.g. Aoede) is preferred when no gender is specified.
+  - Other voice characteristics (e.g. tone, speaking rate) may be added to `voiceParameters` in the future.
+
+If neither `voiceName` nor `voiceParameters` is set, the voice defaults by language: Orus for English, Aoede for non-English.
+
 The status area uses a **liquid glass** style: translucent background, backdrop blur, and a light border so it stays readable on both light and dark pages.
 
 ## Technical Details

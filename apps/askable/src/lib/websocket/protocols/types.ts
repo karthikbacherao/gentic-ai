@@ -58,6 +58,8 @@ export interface SessionInfo {
     handoffPhoneNumbers?: string[];
     qualificationConfig?: { guidelines?: string; questions?: string[]; minAnswers?: number };
   };
+  /** Resolved Gemini prebuilt voice name (e.g. Orus, Aoede, Puck) from agent voiceParameters/voiceName. */
+  voiceName?: string;
 }
 
 // Exotel Protocol Types
