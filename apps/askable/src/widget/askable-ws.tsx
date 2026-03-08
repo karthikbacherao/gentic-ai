@@ -1066,6 +1066,33 @@ class AskableWSWidget {
     return fields;
   }
 
+  /**
+   * AS-WIDGET-2-8: Set value on an input/textarea and notify React (and handlers that rely on input/change events).
+   * Uses the native value setter when available so controlled components and handleChange see the update.
+   */
+  private setInputValueAndNotify(
+    el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+    value: string
+  ): void {
+    const proto =
+      el instanceof HTMLSelectElement
+        ? HTMLSelectElement.prototype
+        : el instanceof HTMLTextAreaElement
+          ? HTMLTextAreaElement.prototype
+          : HTMLInputElement.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+    const nativeSet = descriptor?.set;
+    if (nativeSet) {
+      nativeSet.call(el, value);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    } else {
+      (el as HTMLInputElement).value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
   /** AS-WIDGET-2-8: Update a single field in the host form (called when form_field_update intent is received). */
   private updateHostFormField(formId: string, fieldName: string, value: string): void {
     if (typeof document === 'undefined') return;
@@ -1086,7 +1113,10 @@ class AskableWSWidget {
           ? (raw as RadioNodeList)[0]
           : form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${fieldName}"]`);
     if (singleEl && 'value' in singleEl) {
-      (singleEl as HTMLInputElement).value = value;
+      this.setInputValueAndNotify(
+        singleEl as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
+        value
+      );
       widgetLog.debug('[AskableWS] Form field updated', { formId, fieldName });
     } else {
       widgetLog.warn('[AskableWS] Form field not found', { formId, fieldName });
