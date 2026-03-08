@@ -65,7 +65,7 @@ export default function DemoLandingCTASection({ content }: { content?: Partial<C
         },
       }}
     >
-      {/* Embeddable Voice Widget (askable-ws embed mode, AS-WIDGET-2-6) – see rlse/v0.2.0/design-docs/as-widget-2-6-design.md */}
+      {/* Embeddable Voice Widget (AS-WIDGET-2-6) + Voice Form (AS-WIDGET-2-8): embed in left column, attaches to CTA form so agent can fill it by voice */}
       <Script
         src={`/versions/dev/askable-ws.js?v=${Date.now()}`}
         data-site-id="askable-phone-agent"
@@ -73,6 +73,7 @@ export default function DemoLandingCTASection({ content }: { content?: Partial<C
         data-api-base-url={apiBaseUrl}
         data-embed-container="#askable-embed-container"
         data-embed="true"
+        data-form-id="demo-cta-form"
         data-language="en"
         data-auto-open="false"
         data-auto-start="false"

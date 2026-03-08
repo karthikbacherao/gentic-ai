@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildDisplayUrlIntent,
+  buildFormFieldUpdateIntent,
   getDisplayUrlIntentFromToolResponse,
   isUrlAllowedForIntent,
   getSafeUrlDomainForLog,
@@ -112,6 +113,28 @@ describe('intent-messages', () => {
 
     it('returns null for unknown tool name', () => {
       expect(getDisplayUrlIntentFromToolResponse('unknown_tool', { success: true, url: 'https://x.com' })).toBeNull();
+    });
+  });
+
+  describe('buildFormFieldUpdateIntent (AS-WIDGET-2-8)', () => {
+    it('builds form_field_update intent with fieldName and value', () => {
+      const msg = buildFormFieldUpdateIntent('email', 'user@example.com');
+      expect(msg.type).toBe('intent');
+      expect(msg.intent).toBe('form_field_update');
+      expect(msg.payload.fieldName).toBe('email');
+      expect(msg.payload.value).toBe('user@example.com');
+    });
+
+    it('trims fieldName and stringifies value', () => {
+      const msg = buildFormFieldUpdateIntent('  name  ', 'Alice');
+      expect(msg.payload.fieldName).toBe('name');
+      expect(msg.payload.value).toBe('Alice');
+    });
+
+    it('handles null/undefined value as empty string', () => {
+      const msg = buildFormFieldUpdateIntent('phone', null as any);
+      expect(msg.payload.fieldName).toBe('phone');
+      expect(msg.payload.value).toBe('');
     });
   });
 });

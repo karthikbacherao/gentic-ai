@@ -136,6 +136,7 @@ Configure the widget using data attributes on the script tag:
 | `data-auto-open-delay` | No | `0` | Delay in milliseconds before auto-opening |
 | `data-embed` | No | `false` | When `"true"`, render the widget inline inside a container instead of as a floating corner widget |
 | `data-embed-container` | No | `auto` | CSS selector for the container to render into when `data-embed="true"`; `"auto"` uses a reasonable default near the script tag |
+| `data-form-id` | No | - | **Embed Voice Forms:** Form ID or CSS selector (e.g. `contact-form` or `#contact-form`) to attach the widget to. When set, the agent collects the form’s fields by voice and fills them live; when done, it submits the form. See [Embed Voice Forms](#embed-voice-forms). |
 | `data-size` | No | `medium` | Mic button size: `small`, `medium`, or `large` |
 | `data-label` | No | `Start voice` | Accessible label (and optional visible label) for the mic button |
 
@@ -285,6 +286,84 @@ To embed the widget directly inside a section of your page (for example, next to
 ```
 
 In embed mode, the widget renders inline inside the chosen container and does not use floating/scroll-based behavior.
+
+## Embed Voice Forms
+
+**Embed Voice Forms** let users fill a form by voice: the widget attaches to a host form, discovers its fields, and the agent collects each value from the conversation, updates the form live, and submits it when all required fields are collected.
+
+### How it works
+
+1. You add **`data-form-id`** to the widget script and give your form an **`id`** (or a container with `data-form-id`) that matches.
+2. On load, the widget finds the form, reads its **inputs** (by `name`), and sends the field list to the backend.
+3. The agent is instructed to collect each field and call **`update_form_field`** as soon as it has a value — the form fills in real time as the user speaks.
+4. When the agent has all required fields, it calls **`submit_form`**; the widget then submits the form (e.g. `form.requestSubmit()`), so your normal submit handler and validation run.
+
+### Form requirements
+
+- The form (or a wrapper) must be identifiable by **`id`** or **`data-form-id`** (e.g. `<form id="contact-form">` or `<div data-form-id="contact-form">` with a `<form>` inside).
+- Each field the agent should collect must have a **`name`** attribute (e.g. `name="email"`, `name="firstName"`). The widget discovers fields from `input`, `select`, and `textarea` elements.
+- Optional: use **`label[for="..."]`**, **`aria-label`**, or **`data-label`** so the agent gets clearer labels for each field.
+
+### Script tag setup
+
+Use **embed mode** plus **`data-form-id`** so the widget mounts inline and attaches to your form:
+
+```html
+<form id="contact-form">
+  <label for="name">Name</label>
+  <input type="text" name="firstName" id="name" />
+  <label for="email">Work email</label>
+  <input type="email" name="email" id="email" required />
+  <input type="text" name="company" placeholder="Company (optional)" />
+  <button type="submit">Submit</button>
+</form>
+
+<div id="askable-embed-container"></div>
+
+<script
+  src="https://askable.gentic.in/versions/latest/askable-ws.js"
+  data-site-id="YOUR_SITE_ID"
+  data-widget-type="ws"
+  data-embed="true"
+  data-embed-container="#askable-embed-container"
+  data-form-id="contact-form"
+  data-language="en"
+  data-label="Fill form by voice"
+></script>
+```
+
+- **`data-form-id="contact-form"`** — matches the form’s `id`; the widget will discover `firstName`, `email`, and `company` and send them to the agent.
+- The widget can sit in a column or section next to the form; it does not need to be inside the form.
+
+### Programmatic setup
+
+When initializing the widget with JavaScript, pass **`formId`**:
+
+```javascript
+window.initAskableWSWidget({
+  siteId: 'YOUR_SITE_ID',
+  embed: true,
+  embedContainer: '#askable-embed-container',
+  formId: 'contact-form',  // ID or selector of the form to fill by voice
+  language: 'en',
+  label: 'Fill form by voice'
+});
+```
+
+### Behavior summary
+
+| Feature | Description |
+|--------|-------------|
+| **Field discovery** | Widget reads the form DOM and sends field names (and optional type/label) to the backend at session start. |
+| **Live fill** | As the user speaks, the agent calls `update_form_field(fieldName, value)`; the widget updates the corresponding input so the form fills in real time. |
+| **Submit** | When the agent has collected all required fields, it calls `submit_form`; the widget submits the form (e.g. `form.requestSubmit()`), triggering your submit handler and validation. |
+| **Uncontrolled inputs** | For voice-filled values to persist, form inputs should be **uncontrolled** (e.g. `defaultValue` and read on submit) or your submit handler should read current values from the form. |
+
+### Best practices
+
+- Use **uncontrolled** form fields (no React `value` + `onChange` tying every keystroke to state) so that when the widget sets `input.value` from the agent, it isn’t overwritten on the next render.
+- On submit, read values from the form (e.g. `form.elements.namedItem('email').value`) or use `FormData` so both voice-filled and manually edited values are included.
+- Keep **field names** simple and consistent (e.g. `firstName`, `email`, `phone`) so the agent can map user answers to the right fields.
 
 ### HTML with SRI (Subresource Integrity)
 
@@ -474,6 +553,8 @@ interface AskableWidgetConfig {
   // Embed mode configuration (inline CTA)
   embed?: boolean;                   // Optional: When true, render inline instead of as a floating widget
   embedContainer?: string;           // Optional: CSS selector for the container when embed=true
+  // Embed Voice Forms: attach to a form and fill it by voice (live field updates + auto-submit when done)
+  formId?: string;                   // Optional: Form id or CSS selector (e.g. "contact-form" or "#contact-form")
   // Visual/UX hints
   size?: 'small' | 'medium' | 'large'; // Optional: Mic button size preset
   label?: string;                    // Optional: Accessible label for the mic button

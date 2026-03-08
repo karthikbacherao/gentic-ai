@@ -1,0 +1,21 @@
+feat(widget): AS-WIDGET-2-8 Embed Voice Forms + docs
+
+Feature: voice-powered form filling in the embeddable widget
+- Widget attaches to host form via data-form-id/formId; discovers fields and
+  sends formFields to proxy. Agent has update_form_field(fieldName, value) and
+  submit_form(); backend sends form_field_update and form_submit intents.
+- Types: FormFieldSchema, session.formFields (protocols/types.ts).
+- Intents: form_field_update, form_submit (intent-messages.ts).
+- Proxy: read formFields from POST, normalize and store in session (proxy route).
+- Gemini: add tools + system prompt when session.formFields set (gemini-connection).
+- Website handler + voice-proxy: handle update_form_field and submit_form, emit intents.
+- Widget: discoverFormFields, formFields in proxy POST, updateHostFormField,
+  submitHostForm (requestSubmit), handle form_field_update and form_submit intents.
+- Demo: demo-landing CTA with data-form-id and uncontrolled signup form.
+
+Docs: Embed Voice Forms in widget-docs
+- Add Embed Voice Forms section to apps/askable-widget-docs/README.md (how it
+  works, form requirements, script/programmatic setup, behavior, best practices).
+- Add data-form-id to config table and formId to API reference.
+
+AS-WIDGET-2-8

@@ -2,7 +2,7 @@
 
 **Feature ID:** AS-WS-2-9  
 **Version:** v0.2.0  
-**Status:** In Development  
+**Status:** Complete  
 **Last updated:** 2026-03-07
 
 ---

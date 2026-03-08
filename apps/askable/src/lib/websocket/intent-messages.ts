@@ -92,6 +92,42 @@ export interface GetDisplayUrlIntentOptions {
  * From e-commerce tool response, derive zero or one display-url intent.
  * Returns null if no URL should be shown or if URL fails allowlist validation.
  */
+/** AS-WIDGET-2-8: Form field update intent – server tells widget to set a form field value. */
+export interface FormFieldUpdatePayload {
+  fieldName: string;
+  value: string;
+}
+
+export interface FormFieldUpdateIntentMessage {
+  type: 'intent';
+  intent: 'form_field_update';
+  payload: FormFieldUpdatePayload;
+}
+
+/** Build the client message for form_field_update. Caller must JSON.stringify before sending. */
+export function buildFormFieldUpdateIntent(fieldName: string, value: string): FormFieldUpdateIntentMessage {
+  return {
+    type: 'intent',
+    intent: 'form_field_update',
+    payload: {
+      fieldName: String(fieldName).trim(),
+      value: value != null ? String(value) : '',
+    },
+  };
+}
+
+/** AS-WIDGET-2-8: Form submit intent – server tells widget to submit the form (e.g. after all fields filled). */
+export interface FormSubmitIntentMessage {
+  type: 'intent';
+  intent: 'form_submit';
+  payload: Record<string, never>;
+}
+
+/** Build the client message for form_submit. Caller must JSON.stringify before sending. */
+export function buildFormSubmitIntent(): FormSubmitIntentMessage {
+  return { type: 'intent', intent: 'form_submit', payload: {} };
+}
+
 export function getDisplayUrlIntentFromToolResponse(
   toolName: string,
   response: { success?: boolean; [key: string]: unknown },

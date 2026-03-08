@@ -91,6 +91,8 @@ interface AskableWidgetConfig {
   label?: string;
   /** Script element that bootstrapped the widget (used internally for embed auto container resolution). */
   scriptElement?: HTMLScriptElement | null;
+  /** AS-WIDGET-2-8: Form ID or CSS selector to attach voice form (e.g. "contact-form" or "#contact-form"). When set, widget discovers form fields and sends them to the agent; form is filled live via update_form_field tool. */
+  formId?: string;
 }
 
 type DisplayState =
@@ -373,6 +375,12 @@ export interface DisplayUrlPayload {
   actionLabel: string;
 }
 
+/** AS-WIDGET-2-8: Callback when server sends form_field_update intent (fill host form live). */
+export type OnFormFieldUpdate = (fieldName: string, value: string) => void;
+
+/** AS-WIDGET-2-8: Callback when server sends form_submit intent (submit the form after all fields filled). */
+export type OnFormSubmit = () => void;
+
 export function AskableWSWidgetComponent(props: {
   language: string;
   wsUrl: string;
@@ -380,9 +388,15 @@ export function AskableWSWidgetComponent(props: {
   onStateChange?: (state: WidgetState) => void;
   onMicApiReady?: (api: { handleMicClick: () => void }) => void;
   onDisplayUrl?: (payload: DisplayUrlPayload | null) => void;
+  onFormFieldUpdate?: OnFormFieldUpdate;
+  onFormSubmit?: OnFormSubmit;
   initialConnected?: boolean;
 }) {
-  const { language, wsUrl, sessionId, onStateChange, onMicApiReady, onDisplayUrl, initialConnected = false } = props;
+  const { language, wsUrl, sessionId, onStateChange, onMicApiReady, onDisplayUrl, onFormFieldUpdate, onFormSubmit, initialConnected = false } = props;
+  const onFormFieldUpdateRef = useRef(onFormFieldUpdate);
+  onFormFieldUpdateRef.current = onFormFieldUpdate;
+  const onFormSubmitRef = useRef(onFormSubmit);
+  onFormSubmitRef.current = onFormSubmit;
 
   const [displayState, setDisplayState] = useState<DisplayState>('Click to start');
   const [isRecording, setIsRecording] = useState(false);
@@ -612,6 +626,22 @@ export function AskableWSWidgetComponent(props: {
               }
             } else {
               widgetLog.warn('[AskableWS] display-url intent missing valid url', { payload });
+            }
+          } else if (message.type === 'intent' && message.intent === 'form_field_update' && message.payload) {
+            const payload = message.payload as { fieldName?: string; value?: string };
+            if (typeof payload.fieldName === 'string' && payload.fieldName.trim()) {
+              const value = payload.value != null ? String(payload.value) : '';
+              widgetLog.info('[AskableWS] Form field update', { fieldName: payload.fieldName, valueLength: value.length });
+              const callback = onFormFieldUpdateRef.current;
+              if (callback) {
+                callback(payload.fieldName.trim(), value);
+              }
+            }
+          } else if (message.type === 'intent' && message.intent === 'form_submit') {
+            widgetLog.info('[AskableWS] Form submit intent received');
+            const callback = onFormSubmitRef.current;
+            if (callback) {
+              callback();
             }
           } else if (message.type && message.type !== 'audio' && message.type !== 'text' && message.type !== 'silence_detected' && message.type !== 'agent_speaking' && message.type !== 'interrupted' && message.type !== 'error' && message.type !== 'session_ended') {
             widgetLog.debug('[AskableWS] Unhandled message type', { type: message.type, message });
@@ -997,25 +1027,120 @@ class AskableWSWidget {
       theme: config.theme,
       size: config.size,
       label: config.label,
+      formId: config.formId,
     };
     // Script element is only set when constructed from auto-init; optional for manual usage.
     this.scriptElement = (config as any).scriptElement || null;
     this.init();
   }
 
+  /** AS-WIDGET-2-8: Discover form fields from host document (name, type, label, required). */
+  private discoverFormFields(formId: string): Array<{ name: string; type?: string; label?: string; required?: boolean }> {
+    if (typeof document === 'undefined') return [];
+    let el: Element | null =
+      document.getElementById(formId) ||
+      document.querySelector(formId.startsWith('#') ? formId : `#${formId}`) ||
+      document.querySelector(`[data-form-id="${formId}"]`);
+    if (!el) return [];
+    const form = el instanceof HTMLFormElement ? el : (el.querySelector('form') || el) as HTMLFormElement;
+    if (!form || typeof form.elements === 'undefined') return [];
+    const fields: Array<{ name: string; type?: string; label?: string; required?: boolean }> = [];
+    const seen = new Set<string>();
+    const inputs = form.querySelectorAll('input, select, textarea');
+    inputs.forEach((el) => {
+      const name = (el as HTMLInputElement).name;
+      if (!name || seen.has(name)) return;
+      seen.add(name);
+      const type = (el as HTMLInputElement).type || (el.tagName === 'SELECT' ? 'select-one' : el.tagName === 'TEXTAREA' ? 'textarea' : 'text');
+      let label: string | undefined;
+      const id = (el as HTMLElement).id;
+      if (id) {
+        const labelEl = form.querySelector(`label[for="${id}"]`);
+        if (labelEl && labelEl.textContent) label = labelEl.textContent.trim();
+      }
+      if (!label && el.getAttribute('aria-label')) label = el.getAttribute('aria-label') || undefined;
+      if (!label && el.getAttribute('data-label')) label = el.getAttribute('data-label') || undefined;
+      const required = (el as HTMLInputElement).required === true;
+      fields.push({ name, type, label, required });
+    });
+    return fields;
+  }
+
+  /** AS-WIDGET-2-8: Update a single field in the host form (called when form_field_update intent is received). */
+  private updateHostFormField(formId: string, fieldName: string, value: string): void {
+    if (typeof document === 'undefined') return;
+    let el: Element | null =
+      document.getElementById(formId) ||
+      document.querySelector(formId.startsWith('#') ? formId : `#${formId}`) ||
+      document.querySelector(`[data-form-id="${formId}"]`);
+    if (!el) {
+      widgetLog.warn('[AskableWS] Form not found for form_field_update', { formId, fieldName });
+      return;
+    }
+    const form = el instanceof HTMLFormElement ? el : (el.querySelector('form') || el) as HTMLFormElement;
+    const raw = form.elements?.namedItem(fieldName);
+    const singleEl =
+      raw && !('length' in raw)
+        ? (raw as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)
+        : raw && (raw as RadioNodeList).length
+          ? (raw as RadioNodeList)[0]
+          : form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${fieldName}"]`);
+    if (singleEl && 'value' in singleEl) {
+      (singleEl as HTMLInputElement).value = value;
+      widgetLog.debug('[AskableWS] Form field updated', { formId, fieldName });
+    } else {
+      widgetLog.warn('[AskableWS] Form field not found', { formId, fieldName });
+    }
+  }
+
+  /** AS-WIDGET-2-8: Submit the host form (called when form_submit intent is received). */
+  private submitHostForm(formId: string): void {
+    if (typeof document === 'undefined') return;
+    let el: Element | null =
+      document.getElementById(formId) ||
+      document.querySelector(formId.startsWith('#') ? formId : `#${formId}`) ||
+      document.querySelector(`[data-form-id="${formId}"]`);
+    if (!el) {
+      widgetLog.warn('[AskableWS] Form not found for form_submit', { formId });
+      return;
+    }
+    const form = el instanceof HTMLFormElement ? el : (el.querySelector('form') || el) as HTMLFormElement;
+    if (form && typeof form.requestSubmit === 'function') {
+      form.requestSubmit();
+      widgetLog.debug('[AskableWS] Form submitted', { formId });
+    } else {
+      widgetLog.warn('[AskableWS] Form has no requestSubmit', { formId });
+    }
+  }
+
   private async init() {
     this.fingerprint = await this.generateFingerprint();
 
+    // AS-WIDGET-2-8: Discover form fields when formId is set (voice form mode)
+    const formFields =
+      this.config.formId && typeof document !== 'undefined'
+        ? this.discoverFormFields(this.config.formId)
+        : undefined;
+
     // Fetch WebSocket connection info
     try {
+      const body: Record<string, unknown> = {
+        siteId: this.config.siteId,
+        fingerprint: this.fingerprint,
+        language: this.config.language || 'en',
+      };
+      if (formFields && formFields.length > 0) {
+        body.formFields = formFields;
+        widgetLog.info('[AskableWS] Voice form mode: sending form fields to proxy', {
+          formId: this.config.formId,
+          count: formFields.length,
+          names: formFields.map((f) => f.name),
+        });
+      }
       const response = await fetch(`${this.config.apiBaseUrl}/api/voice/proxy`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          siteId: this.config.siteId,
-          fingerprint: this.fingerprint,
-          language: this.config.language || 'en',
-        }),
+        body: JSON.stringify(body),
       });
 
       if (!response.ok) {
@@ -1622,6 +1747,10 @@ class AskableWSWidget {
           this.triggerAutoOpenIfReady();
         },
         onDisplayUrl: (payload: DisplayUrlPayload | null) => this.setDisplayUrl(payload),
+        onFormFieldUpdate: this.config.formId
+          ? (fieldName: string, value: string) => this.updateHostFormField(this.config.formId!, fieldName, value)
+          : undefined,
+        onFormSubmit: this.config.formId ? () => this.submitHostForm(this.config.formId!) : undefined,
       }),
     );
 
@@ -1803,6 +1932,7 @@ if (typeof window !== 'undefined') {
     const themeAttr = script.getAttribute('data-theme') as any;
     const sizeAttr = script.getAttribute('data-size') as any;
     const labelAttr = script.getAttribute('data-label') || undefined;
+    const formIdAttr = script.getAttribute('data-form-id') || undefined;
 
     const autoOpen =
       autoOpenAttr === 'true' ||
@@ -1835,6 +1965,7 @@ if (typeof window !== 'undefined') {
         theme: themeAttr || undefined,
         size: sizeAttr || undefined,
         label: labelAttr,
+        formId: formIdAttr || undefined,
         // pass script element so embed auto container resolution can work
         scriptElement: script,
       });

@@ -153,6 +153,42 @@ export function createGeminiConnection(
         toolsArray.push(...ecommerceTools);
       }
 
+      // AS-WIDGET-2-8: Voice form mode – update_form_field (live fill) + submit_form (when all fields collected)
+      if (session.formFields && session.formFields.length > 0) {
+        const fieldNames = session.formFields.map((f) => f.name).join(', ');
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'update_form_field',
+              description: `Update a single form field with the value the user provided. Call this tool AS SOON AS you have collected the value for a field — do not wait until the end. The form fields to collect are: ${fieldNames}. Use the exact field name (e.g. name, email, phone) as fieldName.`,
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  fieldName: {
+                    type: 'STRING',
+                    description: 'The exact name of the form field (must be one of: ' + fieldNames + ')',
+                  },
+                  value: {
+                    type: 'STRING',
+                    description: 'The value the user provided for this field',
+                  },
+                },
+                required: ['fieldName', 'value'] as string[],
+              },
+            },
+            {
+              name: 'submit_form',
+              description: `Submit the form after you have collected all required fields (${fieldNames}). Call this tool once when the user has provided all needed information and you have already called update_form_field for each field. This will submit the form on the page.`,
+              parameters: {
+                type: 'OBJECT',
+                properties: {},
+                required: [] as string[],
+              },
+            },
+          ],
+        });
+      }
+
       // AS-W-2-6: Sales handoff – request_sales_callback, transfer_to_agent, decline_handoff
       if (session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length) {
         toolsArray.push({
@@ -243,9 +279,16 @@ export function createGeminiConnection(
               silence_duration_ms: 200,
             }
           },*/
-          system_instruction: {
-            parts: [{ text: session.systemPrompt }]
-          },
+          system_instruction: (() => {
+            let text = session.systemPrompt;
+            if (session.formFields && session.formFields.length > 0) {
+              const fieldList = session.formFields
+                .map((f) => `- ${f.name}${f.label ? ` (${f.label})` : ''}${f.required ? ' [required]' : ''}`)
+                .join('\n');
+              text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form.`;
+            }
+            return { parts: [{ text }] };
+          })(),
           ...(tools && tools.length > 0 ? { tools } : {}),
         }
       };

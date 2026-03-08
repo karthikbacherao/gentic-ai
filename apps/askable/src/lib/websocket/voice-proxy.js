@@ -744,6 +744,42 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         });
       }
 
+      // AS-WIDGET-2-8: Voice form mode – update_form_field (live fill) + submit_form (when all fields collected)
+      if (session.formFields && session.formFields.length > 0) {
+        const fieldNames = session.formFields.map((f) => f.name).join(', ');
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'update_form_field',
+              description: `Update a single form field with the value the user provided. Call this tool AS SOON AS you have collected the value for a field — do not wait until the end. The form fields to collect are: ${fieldNames}. Use the exact field name (e.g. name, email, phone) as fieldName.`,
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  fieldName: {
+                    type: 'STRING',
+                    description: 'The exact name of the form field (must be one of: ' + fieldNames + ')',
+                  },
+                  value: {
+                    type: 'STRING',
+                    description: 'The value the user provided for this field',
+                  },
+                },
+                required: ['fieldName', 'value'],
+              },
+            },
+            {
+              name: 'submit_form',
+              description: `Submit the form after you have collected all required fields (${fieldNames}). Call this tool once when the user has provided all needed information and you have already called update_form_field for each field. This will submit the form on the page.`,
+              parameters: {
+                type: 'OBJECT',
+                properties: {},
+                required: [],
+              },
+            },
+          ],
+        });
+      }
+
       // E-commerce tools (if enabled)
       if (session.enableEcommerce && session.eCommerceConfig) {
         const ecommerceConfig = session.eCommerceConfig;
@@ -946,6 +982,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           toolCount: enabledTools.length,
           tools: enabledTools,
           collectDataEnabled: session.collectDataEnabled || false,
+          formFieldsCount: session.formFields?.length ?? 0,
           enableEcommerce: session.enableEcommerce || false,
           enableHandoff: session.enableHandoff || false,
           eCommerceConfig: session.eCommerceConfig ? {
@@ -960,6 +997,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           sessionId,
           siteId: session.siteId,
           collectDataEnabled: session.collectDataEnabled || false,
+          formFieldsCount: session.formFields?.length ?? 0,
           enableEcommerce: session.enableEcommerce || false,
           enableHandoff: session.enableHandoff || false,
         });
@@ -1017,9 +1055,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             }
           },
           */
-          system_instruction: {
-            parts: [{ text: session.systemPrompt }]
-          }
+          system_instruction: (() => {
+            let text = session.systemPrompt || '';
+            if (session.formFields && session.formFields.length > 0) {
+              const fieldList = session.formFields
+                .map((f) => `- ${f.name}${f.label ? ` (${f.label})` : ''}${f.required ? ' [required]' : ''}`)
+                .join('\n');
+              text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. Once you've introduced yourself, say you can help the user sign up for a demo and start by asking questions to fill the form. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form.`;
+            }
+            return { parts: [{ text }] };
+          })(),
         }
       };
 /*
@@ -1213,6 +1258,49 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                       });
                       functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: err?.message || 'Failed to initiate callback' } });
                     }
+                  }
+                } else if (fc.name === 'submit_form' && session.formFields && session.formFields.length) {
+                  try {
+                    const { buildFormSubmitIntent } = require('@/lib/websocket/intent-messages');
+                    const intentMessage = buildFormSubmitIntent();
+                    if (clientWs.readyState === WebSocket.OPEN) {
+                      clientWs.send(JSON.stringify(intentMessage));
+                      logger.info('📋 [VoiceProxy] Sent form_submit intent to client', { sessionId });
+                    }
+                    functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: true } });
+                  } catch (intentErr) {
+                    logger.warn('Could not send form_submit intent', { error: intentErr?.message });
+                    functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: intentErr?.message || 'Failed to send intent' } });
+                  }
+                } else if (fc.name === 'update_form_field' && session.formFields && session.formFields.length && fc.args) {
+                  // AS-WIDGET-2-8: Voice form – send form_field_update intent so widget can fill the form live
+                  const args = fc.args || {};
+                  const fieldName = typeof args.fieldName === 'string' ? args.fieldName.trim() : '';
+                  const value = args.value != null ? String(args.value) : '';
+                  const allowedNames = new Set(session.formFields.map((f) => f.name));
+                  if (fieldName && allowedNames.has(fieldName)) {
+                    try {
+                      const { buildFormFieldUpdateIntent } = require('@/lib/websocket/intent-messages');
+                      const intentMessage = buildFormFieldUpdateIntent(fieldName, value);
+                      if (clientWs.readyState === WebSocket.OPEN) {
+                        clientWs.send(JSON.stringify(intentMessage));
+                        logger.info('📋 [VoiceProxy] Sent form_field_update intent to client', {
+                          sessionId,
+                          fieldName,
+                          valueLength: value.length,
+                        });
+                      }
+                      functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: true } });
+                    } catch (intentErr) {
+                      logger.warn('Could not send form_field_update intent', { error: intentErr?.message });
+                      functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: intentErr?.message || 'Failed to send intent' } });
+                    }
+                  } else {
+                    functionResponses.push({
+                      id: fc.id || fc.name,
+                      name: fc.name,
+                      response: { success: false, error: 'Invalid or unknown field name for this form' },
+                    });
                   }
                 } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
                   // Handle e-commerce tools

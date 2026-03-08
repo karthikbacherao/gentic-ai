@@ -38,12 +38,25 @@ function addCorsHeaders(response: NextResponse, origin: string | null): NextResp
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { siteId, fingerprint, language } = body;
-    
+    const { siteId, fingerprint, language, formFields: rawFormFields } = body;
+
+    // AS-WIDGET-2-8: Normalize form fields (name required; type, label, required optional)
+    const formFields = Array.isArray(rawFormFields)
+      ? (rawFormFields as any[])
+          .filter((f) => f && typeof f.name === 'string' && f.name.trim())
+          .map((f) => ({
+            name: String(f.name).trim(),
+            type: typeof f.type === 'string' ? f.type : undefined,
+            label: typeof f.label === 'string' ? f.label : undefined,
+            required: typeof f.required === 'boolean' ? f.required : undefined,
+          }))
+      : undefined;
+
     console.log('[voice-proxy] 📥 Request received:', {
       siteId,
       hasFingerprint: !!fingerprint,
       language: language || 'not provided (defaults to en)',
+      formFieldsCount: formFields?.length ?? 0,
     });
 
     // Get origin early for CORS headers
@@ -221,6 +234,7 @@ export async function POST(request: NextRequest) {
         }
         return undefined;
       })(),
+      formFields: formFields?.length ? formFields : undefined,
     });
 
     // Return connection information
@@ -229,37 +243,24 @@ export async function POST(request: NextRequest) {
     // In development, use WS_PORT if set (for separate WebSocket server)
     const protocol = origin.startsWith('https') ? 'wss' : 'ws';
     const host = request.headers.get('host') || 'localhost:3000';
-    const hostname = host.split(':')[0]; // Extract hostname without port
-    
-    // WebSocket hostname - use environment variable or default
-    // In production, defaults to askable-ws.gentic.in (separate subdomain)
+    const hostname = host.split(':')[0];
     const wsHostname = process.env.WS_HOSTNAME || process.env.WEBSOCKET_HOSTNAME;
-    
-    // In production, use separate WebSocket hostname
-    // In development with WS_PORT, use separate WebSocket server on different port
     const isProduction = process.env.NODE_ENV === 'production';
     const useSeparateWsServer = process.env.WS_PORT && !isProduction;
-    
+
     let wsUrl: string;
     if (useSeparateWsServer) {
-      // Development: Use separate WebSocket server on WS_PORT
       const wsPort = process.env.WS_PORT;
       wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
     } else if (isProduction) {
-      // Production: Use separate WebSocket hostname (askable-ws.gentic.in)
-      // Default to askable-ws.gentic.in if not set via environment variable
       const wsHost = wsHostname || 'askable-ws.gentic.in';
-      wsUrl = `${protocol}://${wsHost}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
+      wsUrl = `wss://${wsHost}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
     } else {
-      // Development: Use same hostname (omit port for standard ports)
       const hostPort = host.includes(':') ? host.split(':')[1] : null;
       const isStandardPort = hostPort === '80' || hostPort === '443' || !hostPort;
-      
       if (isStandardPort) {
-        // Omit port for standard ports - browser/reverse proxy will handle it
         wsUrl = `${protocol}://${hostname}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
       } else {
-        // Use explicit port for non-standard ports
         wsUrl = `${protocol}://${hostname}:${hostPort}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
       }
     }

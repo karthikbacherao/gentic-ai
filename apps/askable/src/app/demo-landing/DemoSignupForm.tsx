@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Box,
   TextField,
@@ -13,15 +13,18 @@ import {
 const DEMO_SOURCE = 'demo-landing';
 
 export default function DemoSignupForm() {
-  const [email, setEmail] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [companyWebsite, setCompanyWebsite] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const form = formRef.current;
+    if (!form) return;
+    const email = (form.elements.namedItem('email') as HTMLInputElement | null)?.value?.trim() ?? '';
+    const firstName = (form.elements.namedItem('firstName') as HTMLInputElement | null)?.value?.trim() ?? '';
+    const companyWebsite = (form.elements.namedItem('companyWebsite') as HTMLInputElement | null)?.value?.trim() ?? '';
     if (!email || !email.includes('@')) {
       setMessage('Please enter a valid email address.');
       setIsError(true);
@@ -35,9 +38,9 @@ export default function DemoSignupForm() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          firstName: firstName.trim() || undefined,
-          companyWebsite: companyWebsite.trim() || undefined,
+          email: email.toLowerCase(),
+          firstName: firstName || undefined,
+          companyWebsite: companyWebsite || undefined,
           source: DEMO_SOURCE,
           metadata: { page: 'demo-landing', requestedDemo: true },
         }),
@@ -46,9 +49,7 @@ export default function DemoSignupForm() {
       if (response.ok) {
         setMessage(data.message || 'Thanks! We’ll reach out to schedule your demo.');
         setIsError(false);
-        setEmail('');
-        setFirstName('');
-        setCompanyWebsite('');
+        form.reset();
       } else {
         setMessage(data.error || 'Something went wrong. Please try again.');
         setIsError(true);
@@ -62,13 +63,19 @@ export default function DemoSignupForm() {
   }
 
   return (
-    <Box component="form" onSubmit={handleSubmit} sx={{ width: '100%' }}>
+    <Box
+      component="form"
+      ref={formRef}
+      id="demo-cta-form"
+      onSubmit={handleSubmit}
+      sx={{ width: '100%' }}
+    >
       <Stack spacing={2.5}>
         <TextField
+          name="firstName"
           label="Name"
           variant="outlined"
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
+          defaultValue=""
           disabled={isLoading}
           fullWidth
           sx={{
@@ -79,12 +86,12 @@ export default function DemoSignupForm() {
           }}
         />
         <TextField
+          name="email"
           label="Work email"
           type="email"
           required
           variant="outlined"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          defaultValue=""
           disabled={isLoading}
           fullWidth
           sx={{
@@ -95,10 +102,10 @@ export default function DemoSignupForm() {
           }}
         />
         <TextField
+          name="companyWebsite"
           label="Company or website (optional)"
           variant="outlined"
-          value={companyWebsite}
-          onChange={(e) => setCompanyWebsite(e.target.value)}
+          defaultValue=""
           disabled={isLoading}
           fullWidth
           placeholder="e.g. acme.com"
@@ -113,7 +120,7 @@ export default function DemoSignupForm() {
           type="submit"
           variant="contained"
           size="large"
-          disabled={isLoading || !email}
+          disabled={isLoading}
           sx={{
             borderRadius: 2,
             py: 1.5,

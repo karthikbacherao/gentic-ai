@@ -14,6 +14,14 @@ export interface CollectedData {
   [key: string]: unknown;
 }
 
+/** AS-WIDGET-2-8: Schema for a form field (from host form DOM). */
+export interface FormFieldSchema {
+  name: string;
+  type?: string;
+  label?: string;
+  required?: boolean;
+}
+
 /** Session outcome for handoff: agent decided to transfer to sales vs not. */
 export type HandoffOutcome = 'handoff' | 'no_handoff';
 
@@ -60,6 +68,8 @@ export interface SessionInfo {
   };
   /** Resolved Gemini prebuilt voice name (e.g. Orus, Aoede, Puck) from agent voiceParameters/voiceName. */
   voiceName?: string;
+  /** AS-WIDGET-2-8: Form fields for voice form mode; when set, update_form_field tool is enabled and form is filled live. */
+  formFields?: FormFieldSchema[];
 }
 
 // Exotel Protocol Types

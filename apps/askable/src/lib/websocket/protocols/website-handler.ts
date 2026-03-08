@@ -24,6 +24,8 @@ import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
 import {
   getDisplayUrlIntentFromToolResponse,
   getSafeUrlDomainForLog,
+  buildFormFieldUpdateIntent,
+  buildFormSubmitIntent,
 } from '../intent-messages';
 import { runInitiateSalesCallbackWorkflow } from '@/lib/workflow/sales-handoff';
 
@@ -303,6 +305,37 @@ export async function handleWebsiteConnection(
               responses.push({ id: fc.id, name: fc.name, response: { success: false, error: err instanceof Error ? err.message : 'Failed to initiate callback' } });
             }
           }
+        } else if (fc.name === 'update_form_field' && session.formFields?.length && fc.args) {
+          // AS-WIDGET-2-8: Voice form – send form_field_update intent so widget can fill the form live
+          const args = fc.args as { fieldName?: string; value?: string };
+          const fieldName = typeof args.fieldName === 'string' ? args.fieldName.trim() : '';
+          const value = args.value != null ? String(args.value) : '';
+          const allowedNames = new Set(session.formFields.map((f) => f.name));
+          if (fieldName && allowedNames.has(fieldName)) {
+            const intentMessage = buildFormFieldUpdateIntent(fieldName, value);
+            if (clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(JSON.stringify(intentMessage));
+              logger.info('📋 [Website] Sent form_field_update intent to client', {
+                sessionId: session.sessionId,
+                fieldName,
+                valueLength: value.length,
+              });
+            }
+            responses.push({ id: fc.id, name: fc.name, response: { success: true } });
+          } else {
+            responses.push({
+              id: fc.id,
+              name: fc.name,
+              response: { success: false, error: 'Invalid or unknown field name for this form' },
+            });
+          }
+        } else if (fc.name === 'submit_form' && session.formFields?.length) {
+          const intentMessage = buildFormSubmitIntent();
+          if (clientWs.readyState === WebSocket.OPEN) {
+            clientWs.send(JSON.stringify(intentMessage));
+            logger.info('📋 [Website] Sent form_submit intent to client', { sessionId: session.sessionId });
+          }
+          responses.push({ id: fc.id, name: fc.name, response: { success: true } });
         } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
           // Handle e-commerce tools
           const ecommerceResponse = await handleEcommerceToolCall(fc, {
