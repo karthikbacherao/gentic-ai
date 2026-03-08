@@ -1105,11 +1105,24 @@ class AskableWSWidget {
       return;
     }
     const form = el instanceof HTMLFormElement ? el : (el.querySelector('form') || el) as HTMLFormElement;
-    if (form && typeof form.requestSubmit === 'function') {
+    if (!form) {
+      widgetLog.warn('[AskableWS] Form element not found for form_submit', { formId });
+      return;
+    }
+    // Prefer clicking the submit button so React's onSubmit is reliably triggered (requestSubmit can miss in some React/event setups)
+    const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+    if (submitBtn && !submitBtn.disabled) {
+      submitBtn.click();
+      widgetLog.debug('[AskableWS] Form submitted via submit button click', { formId });
+      return;
+    }
+    if (typeof form.requestSubmit === 'function') {
       form.requestSubmit();
-      widgetLog.debug('[AskableWS] Form submitted', { formId });
+      widgetLog.debug('[AskableWS] Form submitted via requestSubmit', { formId });
     } else {
-      widgetLog.warn('[AskableWS] Form has no requestSubmit', { formId });
+      // Fallback: dispatch submit event so React's onSubmit runs (e.g. React 17+ delegation)
+      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      widgetLog.debug('[AskableWS] Form submitted via dispatchEvent', { formId });
     }
   }
 

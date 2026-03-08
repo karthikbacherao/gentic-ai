@@ -8,6 +8,7 @@ import {
   Alert,
   CircularProgress,
   Stack,
+  Snackbar,
 } from '@mui/material';
 
 const DEMO_SOURCE = 'demo-landing';
@@ -73,11 +74,12 @@ export default function DemoSignupForm() {
       <Stack spacing={2.5}>
         <TextField
           name="firstName"
-          label="Name"
+          placeholder="Name"
           variant="outlined"
           defaultValue=""
           disabled={isLoading}
           fullWidth
+          helperText="Your name"
           sx={{
             '& .MuiOutlinedInput-root': {
               borderRadius: 2,
@@ -87,13 +89,14 @@ export default function DemoSignupForm() {
         />
         <TextField
           name="email"
-          label="Work email"
+          placeholder="Work email"
           type="email"
           required
           variant="outlined"
           defaultValue=""
           disabled={isLoading}
           fullWidth
+          helperText="We'll use this to reach you"
           sx={{
             '& .MuiOutlinedInput-root': {
               borderRadius: 2,
@@ -103,12 +106,12 @@ export default function DemoSignupForm() {
         />
         <TextField
           name="companyWebsite"
-          label="Company or website (optional)"
+          placeholder="e.g. acme.com"
           variant="outlined"
           defaultValue=""
           disabled={isLoading}
           fullWidth
-          placeholder="e.g. acme.com"
+          helperText="Company or website (optional)"
           sx={{
             '& .MuiOutlinedInput-root': {
               borderRadius: 2,
@@ -140,6 +143,18 @@ export default function DemoSignupForm() {
           </Alert>
         )}
       </Stack>
+      <Snackbar
+        open={isLoading}
+        message="Submitting your request…"
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        sx={{
+          '& .MuiSnackbar-content': {
+            borderRadius: 2,
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            color: 'white',
+          },
+        }}
+      />
     </Box>
   );
 }

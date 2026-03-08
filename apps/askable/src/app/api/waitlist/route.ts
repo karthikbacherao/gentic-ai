@@ -6,7 +6,28 @@ export const revalidate = 0;
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const { email, firstName, companyWebsite, challenge, source, metadata } = await request.json();
+    let body: Record<string, unknown>;
+    try {
+      const raw = await request.text();
+      if (!raw || !raw.trim()) {
+        return NextResponse.json(
+          { error: 'Request body is required' },
+          { status: 400 }
+        );
+      }
+      body = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { error: 'Invalid JSON in request body' },
+        { status: 400 }
+      );
+    }
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const firstName = typeof body.firstName === 'string' ? body.firstName.trim() : undefined;
+    const companyWebsite = typeof body.companyWebsite === 'string' ? body.companyWebsite.trim() : undefined;
+    const challenge = typeof body.challenge === 'string' ? body.challenge : undefined;
+    const source = typeof body.source === 'string' ? body.source : undefined;
+    const metadata = body.metadata && typeof body.metadata === 'object' ? body.metadata : undefined;
 
     if (!email || !email.includes('@')) {
       return NextResponse.json(

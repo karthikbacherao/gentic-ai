@@ -1,6 +1,7 @@
 # Design: AS-WIDGET-2-8 – Embeddable Voice Forms for Data Collection
 
 **Version:** v0.2.0  
+**Status:** ✅ Feature complete (v0.2.0)  
 **Last updated:** 2026-03-08
 
 ---

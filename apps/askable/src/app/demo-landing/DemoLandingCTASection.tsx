@@ -35,7 +35,11 @@ export default function DemoLandingCTASection({ content }: { content?: Partial<C
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const cta = { ...defaultContent, ...content };
-  const [apiBaseUrl, setApiBaseUrl] = useState('https://askable.gentic.in');
+  const [apiBaseUrl, setApiBaseUrl] = useState(
+    process.env.NODE_ENV === 'development'
+      ? 'http://localhost:3000'
+      : 'https://askable.gentic.in'
+  );
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -144,7 +148,7 @@ export default function DemoLandingCTASection({ content }: { content?: Partial<C
                       maxWidth: 260,
                     }}
                   >
-                    Ask questions about the product, book a demo, or explore use cases in real time.
+                    Use voice to fill out the form.
                   </Typography>
                 </Stack>
               </Box>

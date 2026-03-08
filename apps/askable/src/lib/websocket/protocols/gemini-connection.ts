@@ -178,7 +178,7 @@ export function createGeminiConnection(
             },
             {
               name: 'submit_form',
-              description: `Submit the form after you have collected all required fields (${fieldNames}). Call this tool once when the user has provided all needed information and you have already called update_form_field for each field. This will submit the form on the page.`,
+              description: `Submit the form once you have collected all required form fields and updated them via update_form_field. Call this tool once when all data has been collected — do not ask the user to confirm; just submit.`,
               parameters: {
                 type: 'OBJECT',
                 properties: {},
@@ -285,7 +285,7 @@ export function createGeminiConnection(
               const fieldList = session.formFields
                 .map((f) => `- ${f.name}${f.label ? ` (${f.label})` : ''}${f.required ? ' [required]' : ''}`)
                 .join('\n');
-              text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form.`;
+              text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form. Do not ask the user to confirm — submit once all data is collected.`;
             }
             return { parts: [{ text }] };
           })(),

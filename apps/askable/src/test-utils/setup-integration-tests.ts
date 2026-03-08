@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
-import { PrismaClient } from '@prisma/client';
+import { getTestPrisma as getTestPrismaFromDb, disconnectTestPrisma } from './test-database';
 
 // Load .env again in case config ran in another process or cwd differs (backup for workers).
 const appRoot = path.resolve(__dirname, '../..');
@@ -32,22 +32,7 @@ export const TEST_TENANT_IDS = {
   DASHBOARD: 'test-dashboard-tenant',
 } as const;
 
-// Prisma client for test database operations
-let prisma: PrismaClient | null = null;
-
-export function getTestPrisma(): PrismaClient {
-  if (!prisma) {
-    prisma = new PrismaClient({
-      // Use test database URL if available, otherwise fall back to dev
-      datasources: {
-        db: {
-          url: process.env.TEST_DATABASE_URL || process.env.DATABASE_URL,
-        },
-      },
-    });
-  }
-  return prisma;
-}
+export const getTestPrisma = getTestPrismaFromDb;
 
 /**
  * Clean up test data after each test
@@ -89,6 +74,11 @@ export async function cleanupTestData() {
           {
             email: {
               contains: 'CaseTest-',
+            },
+          },
+          {
+            email: {
+              contains: 'voiceforme2e',
             },
           },
           {
@@ -165,13 +155,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // Clean up and disconnect
   await cleanupTestData();
-  
-  if (prisma) {
-    await prisma.$disconnect();
-    prisma = null;
-  }
+  await disconnectTestPrisma();
 });
 
 beforeEach(async () => {

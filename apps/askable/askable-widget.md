@@ -38,7 +38,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 | Feature ID | Feature | Priority | Status | Description | Implementation Details | askable-ws Focus |
 |-----------|---------|----------|--------|-------------|----------------------|------------------|
 | **AS-WIDGET-2-6** | **Embeddable Voice Widget with Dynamic Actions** | High | ✅ **Completed (v0.2.0)** | Embed mode for askable-ws for in-page placement (e.g. demo landing CTA) with a single mic button and configuration via data attributes. | Implemented as embed mode on `askable-ws.js` (`data-embed`, `data-embed-container`, size/label config) reusing the existing WebSocket/audio pipeline. See [AS-WIDGET-2-6 design doc](../../rlse/v0.2.0/design-docs/as-widget-2-6-design.md) and `DemoLandingCTASection`. | **High Value**: Demo/sales pages, “Try voice” CTAs, one-click voice + action flows. |
-| **AS-WIDGET-2-8** | **Embeddable Voice Forms for Data Collection** | High | ✅ **Completed (v0.2.0)** | Inline voice-powered forms: widget attaches to a host form via `data-form-id`, discovers fields, passes schema to agent; agent calls single tool `update_form_field` as soon as each value is collected; form fills live via form_field_update intent. | Design: [as-widget-2-8-design.md](../../rlse/v0.2.0/design-docs/as-widget-2-8-design.md). Config: `data-form-id` on script tag; form fields sent in proxy POST; one tool call per field. | **Critical**: Seamless lead data capture from conversations. |
+| **AS-WIDGET-2-8** | **Embeddable Voice Forms for Data Collection** | High | ✅ **Completed (v0.2.0)** | Inline voice-powered forms: widget attaches via `data-form-id`, discovers fields, sends schema to agent; agent uses `update_form_field` (live fill) and `submit_form` (form submits when done). Form fills live via form_field_update intent; form_submit intent triggers host form submit. | Design: [as-widget-2-8-design.md](../../rlse/v0.2.0/design-docs/as-widget-2-8-design.md). Config: `data-form-id` on script tag; form fields in proxy POST; docs: [askable-widget-docs README](../../apps/askable-widget-docs/README.md) § Embed Voice Forms. **Feature complete.** | **Critical**: Seamless lead data capture from conversations. |
 | **AS-WIDGET-2-2** | **Basic Widget Analytics** | High | ❌ Not Started | Track core widget usage, interactions, and errors (load, mic clicks, sessions started/ended, connection errors). | Lightweight analytics SDK wrapper, a small set of events, and minimal performance overhead. | **Focus**: Usage + error visibility for askable-ws and embed widgets. |
 | **AS-WIDGET-2-4** | **Enhanced Customization** | Medium | ❌ Not Started | Add theme customization, sizing options, positioning flexibility, and branding options | Theme system, CSS variables, size presets, custom color schemes, logo/branding support | **Medium**: Enterprise branding needs, white-label capabilities |
 | **AS-WIDGET-2-9** | **CSP Evaluation & Implementation** | High | ✅ **Completed** | Evaluate CSP options for audio processing and implement the most secure option that balances performance and compatibility for websites with strict CSPs | Implemented hybrid approach: AudioWorklet with separate file (primary) for better performance, with automatic fallback to ScriptProcessorNode for maximum CSP compatibility. See [CSP-OPTIONS.md](src/widget/CSP-OPTIONS.md) and [design doc](../../rlse/v0.2.0/design-docs/as-widget-2-9-design.md). | **Critical**: Security hardening, CSP compliance for enterprise deployments with strict policies |
@@ -130,6 +130,19 @@ Content-Security-Policy:
 **Related Documentation**:
 - [CSP-OPTIONS.md](src/widget/CSP-OPTIONS.md) - Comprehensive CSP options analysis
 - [Design Doc](../../rlse/v0.2.0/design-docs/as-widget-2-9-design.md) - Design decisions and rationale
+
+#### AS-WIDGET-2-8: Embeddable Voice Forms for Data Collection ✅ Completed
+
+**Objective**: Voice-powered form filling: widget attaches to a host form via `data-form-id`, discovers fields, sends schema to the backend; agent collects each value and fills the form live via `update_form_field`, then submits via `submit_form`.
+
+**Status**: ✅ **Feature complete** (v0.2.0)
+
+**Implementation**:
+- Widget: `data-form-id` (or `formId` programmatically); discovers form fields and sends `formFields` in proxy POST; handles `form_field_update` and `form_submit` intents (updates inputs, submits form e.g. via submit-button click).
+- Backend: Proxy stores `formFields` in session; Gemini gets tools `update_form_field(fieldName, value)` and `submit_form()` and system prompt to collect fields and submit when done; website handler and voice-proxy emit intents.
+- Docs: [Embed Voice Forms](../../apps/askable-widget-docs/README.md#embed-voice-forms) in apps/askable-widget-docs/README.md; design: [as-widget-2-8-design.md](../../rlse/v0.2.0/design-docs/as-widget-2-8-design.md). Feature notification: `rlse/v0.2.0/notifications/feature-as-widget-2-8-voice-forms-dev-notification.md`.
+
+---
 
 #### AS-WIDGET-2-6: Embeddable Voice Widget
 
