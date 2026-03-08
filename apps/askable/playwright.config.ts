@@ -1,18 +1,21 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const versionId = process.env.VERSION_ID;
-const isReleaseRun = !!versionId;
-const testResultsDir = isReleaseRun ? `test-results/v${versionId}` : 'test-results';
+const runTimestamp = Date.now();
+/** Timestamped output dir so Playwright never wipes test-results/ or version folders */
+const testResultsDir = versionId
+  ? `test-results/v${versionId}/playwright/run-${runTimestamp}`
+  : `test-results/playwright/run-${runTimestamp}`;
+process.env.PLAYWRIGHT_RUN_TIMESTAMP = String(runTimestamp);
+if (versionId) process.env.PLAYWRIGHT_VERSION_ID = versionId;
 
 /**
  * Playwright configuration for E2E regression tests
- * See https://playwright.dev/docs/test-configuration.
- * When VERSION_ID is set (e.g. release preflight), results go to test-results/v[version-id]/.
+ * Output: test-results/playwright/run-<ts> or test-results/v[version-id]/playwright/run-<ts>.
  */
 export default defineConfig({
   testDir: './e2e',
 
-  /* For release runs (VERSION_ID set), store all results under test-results/v[version-id]/ */
   outputDir: testResultsDir,
 
   /* Run tests in files in parallel */
@@ -27,10 +30,7 @@ export default defineConfig({
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
 
-  /* Reporter: HTML report written outside test-results to avoid clash; teardown moves to test-results/playwright or test-results/v[version-id]/ */
   reporter: [['html', { outputFolder: 'playwright-report-current' }]],
-
-  /* Archive report: to test-results/v[version-id]/ when VERSION_ID set, else test-results/playwright (last 10 kept) */
   globalTeardown: './e2e/playwright-teardown.ts',
 
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
