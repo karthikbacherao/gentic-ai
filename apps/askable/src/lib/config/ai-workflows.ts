@@ -16,7 +16,7 @@ function toNumberOrDefault(value: string | undefined, fallback: number): number 
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-const DEFAULT_LEADS_MODEL_ID = 'gemini-2.5-flash';
+const DEFAULT_LEADS_MODEL_ID = 'gemini-3-flash-preview';
 const DEFAULT_PEOPLE_MODEL_ID = 'gemini-3-flash-preview';
 
 export const WORKFLOW_AI_CONFIG = {
@@ -27,8 +27,25 @@ export const WORKFLOW_AI_CONFIG = {
     generationConfig: {
       temperature: toNumberOrDefault(
         process.env.ASKABLE_WORKFLOW_LEADS_TEMPERATURE,
-        0.3
+        1
       ),
+      topP: 0.95,
+      topK: 40,
+      thinkingConfig: {
+        thinkingLevel: 'HIGH',
+      },
+      safetySettings: [
+        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
+        {
+          category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+          threshold: 'BLOCK_ONLY_HIGH',
+        },
+        {
+          category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+          threshold: 'BLOCK_ONLY_HIGH',
+        },
+      ],
     },
   },
   peopleGeneration: {

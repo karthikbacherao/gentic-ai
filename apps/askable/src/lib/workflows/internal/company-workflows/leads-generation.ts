@@ -246,8 +246,10 @@ export async function saveBusinessLeads(input: SaveBusinessLeadsInput): Promise<
           country: b.country,
           region: b.region,
           city: b.city,
-          revenueMin: b.revenueMin ?? null,
-          revenueMax: b.revenueMax ?? null,
+          revenueMin:
+            typeof b.revenueMin === 'number' ? BigInt(b.revenueMin) : null,
+          revenueMax:
+            typeof b.revenueMax === 'number' ? BigInt(b.revenueMax) : null,
           employeeCount: b.employeeCount ?? null,
           rawData: b as any,
           status: 'new',

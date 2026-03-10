@@ -881,8 +881,9 @@ model AskCdBusinessLead {
   country       String?
   region        String?
   city          String?
-  revenueMin    Int?
-  revenueMax    Int?
+  /// Approximate annual revenue range. Uses BigInt to support large values.
+  revenueMin    BigInt?
+  revenueMax    BigInt?
   employeeCount Int?
 
   /// Company-level contact (from enrichment or manual)

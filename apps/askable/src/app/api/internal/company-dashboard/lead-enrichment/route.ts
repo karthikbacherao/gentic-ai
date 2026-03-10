@@ -5,6 +5,14 @@ const DEFAULT_TENANT_ID =
   process.env.ASKABLE_INTERNAL_COMPANY_TENANT_ID ||
   'askableInternalCompanyDashboard';
 
+function jsonSafeBigInt<T>(value: T): T {
+  return JSON.parse(
+    JSON.stringify(value, (_key, v) =>
+      typeof v === 'bigint' ? Number(v) : v
+    )
+  );
+}
+
 function resolveUserId(req: NextRequest, bodyUserId?: string | null): string {
   return (
     bodyUserId ||
@@ -37,7 +45,7 @@ export async function POST(req: NextRequest) {
       freeForm,
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(jsonSafeBigInt(result));
   } catch (error) {
     console.error('[company-dashboard/lead-enrichment] error', error);
     return NextResponse.json(

@@ -167,6 +167,16 @@ function serializeDate(date?: Date): string | undefined {
 }
 
 /**
+ * JSON.stringify helper that safely handles BigInt values by converting them
+ * to strings so they can be stored in Redis or logged without throwing.
+ */
+function safeJsonStringify(value: any): string {
+  return JSON.stringify(value, (_key, v) =>
+    typeof v === 'bigint' ? v.toString() : v
+  );
+}
+
+/**
  * Deserialize ISO string to Date
  */
 function deserializeDate(dateStr?: string): Date | undefined {
@@ -258,7 +268,9 @@ export async function createWorkflow(config: WorkflowConfig): Promise<Workflow> 
 
     // Store workflow (TTL: 30 days)
     const workflowKey = getWorkflowKey(workflowId);
-    await redis.set(workflowKey, JSON.stringify(workflow), { ex: 30 * 24 * 60 * 60 });
+    await redis.set(workflowKey, safeJsonStringify(workflow), {
+      ex: 30 * 24 * 60 * 60,
+    });
 
     // Add to index for tenant/user
     const indexKey = getWorkflowIndexKey(config.tenantId, config.userId);
@@ -315,7 +327,9 @@ export async function updateWorkflowStatus(
     }
 
     // Update in Redis
-    await redis.set(workflowKey, JSON.stringify(workflow), { ex: 30 * 24 * 60 * 60 });
+    await redis.set(workflowKey, safeJsonStringify(workflow), {
+      ex: 30 * 24 * 60 * 60,
+    });
 
     logger.info('Workflow status updated', {
       workflowId,
@@ -362,7 +376,9 @@ export async function createWorkflowStep(
 
     // Store step
     const stepKey = getWorkflowStepKey(stepId);
-    await redis.set(stepKey, JSON.stringify(step), { ex: 30 * 24 * 60 * 60 });
+    await redis.set(stepKey, safeJsonStringify(step), {
+      ex: 30 * 24 * 60 * 60,
+    });
 
     // Add to workflow steps list
     const stepsKey = getWorkflowStepsKey(workflowId);
@@ -430,7 +446,9 @@ export async function updateWorkflowStepStatus(
     }
 
     // Update in Redis
-    await redis.set(stepKey, JSON.stringify(step), { ex: 30 * 24 * 60 * 60 });
+    await redis.set(stepKey, safeJsonStringify(step), {
+      ex: 30 * 24 * 60 * 60,
+    });
 
     logger.info('Workflow step status updated', {
       stepId,
@@ -476,7 +494,9 @@ export async function addWorkflowUpdate(
 
     // Store update
     const updateKey = getWorkflowUpdateKey(updateId);
-    await redis.set(updateKey, JSON.stringify(update), { ex: 30 * 24 * 60 * 60 });
+    await redis.set(updateKey, safeJsonStringify(update), {
+      ex: 30 * 24 * 60 * 60,
+    });
 
     // Add to workflow updates list (keep last 50)
     const updatesKey = getWorkflowUpdatesKey(workflowId);

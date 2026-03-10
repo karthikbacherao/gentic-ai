@@ -222,8 +222,14 @@ export async function runLeadEnrichmentWorkflow(
             country: business.country || null,
             region: business.region || null,
             city: business.city || null,
-            revenueMin: business.revenueMin ?? null,
-            revenueMax: business.revenueMax ?? null,
+            revenueMin:
+              typeof business.revenueMin === 'number'
+                ? BigInt(business.revenueMin)
+                : null,
+            revenueMax:
+              typeof business.revenueMax === 'number'
+                ? BigInt(business.revenueMax)
+                : null,
             employeeCount: business.employeeCount ?? null,
             rawData: business,
             status: 'enriched',
@@ -236,8 +242,14 @@ export async function runLeadEnrichmentWorkflow(
             country: business.country || null,
             region: business.region || null,
             city: business.city || null,
-            revenueMin: business.revenueMin ?? null,
-            revenueMax: business.revenueMax ?? null,
+            revenueMin:
+              typeof business.revenueMin === 'number'
+                ? BigInt(business.revenueMin)
+                : null,
+            revenueMax:
+              typeof business.revenueMax === 'number'
+                ? BigInt(business.revenueMax)
+                : null,
             employeeCount: business.employeeCount ?? null,
             rawData: business,
             status: 'enriched',
@@ -256,8 +268,14 @@ export async function runLeadEnrichmentWorkflow(
             country: business.country || null,
             region: business.region || null,
             city: business.city || null,
-            revenueMin: business.revenueMin ?? null,
-            revenueMax: business.revenueMax ?? null,
+          revenueMin:
+            typeof business.revenueMin === 'number'
+              ? BigInt(business.revenueMin)
+              : null,
+          revenueMax:
+            typeof business.revenueMax === 'number'
+              ? BigInt(business.revenueMax)
+              : null,
             employeeCount: business.employeeCount ?? null,
             rawData: business,
             status: 'enriched',
