@@ -2,7 +2,7 @@
 
 | Version | Status | Last Updated |
 |---------|--------|--------------|
-| 0.1.0 | ✅ Production | January 2026 |
+| 0.2.0 | ✅ Production | March 2026 |
 
 ---
 
@@ -25,7 +25,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 | **Connection Handling** | ✅ Production | 0.1.0 | 30-second timeout, automatic retry, connection state management |
 | **Audio Processing** | ✅ Production | 0.1.0 | 16kHz input resampling, 24kHz playback, echo cancellation, noise suppression |
 | **Build System** | ✅ Production | 0.1.0 | Automated SRI generation, TypeScript compilation, minification, tsup bundling |
-| **Widget Analytics** | ❌ Not Started | - | No usage tracking or analytics implemented |
+| **Widget Analytics** | ✅ Completed | 0.2.0 | Basic, high-signal analytics for widget loads, first mic click, session start/completion, and key error events across web widget and Exotel call flows. |
 | **Customization Options** | ⚠️ Partial | 0.1.0 / 0.2.0 | Positioning, language; askable-ws: agent-driven color and status texts (v0.2.0), liquid glass status area; theme/sizing UI not yet in dashboard |
 | **Configuration UI** | ❌ Not Started | - | No dashboard UI for widget configuration |
 
@@ -39,7 +39,7 @@ The Askable Widget system is currently at version 0.1.0 and is fully operational
 |-----------|---------|----------|--------|-------------|----------------------|------------------|
 | **AS-WIDGET-2-6** | **Embeddable Voice Widget with Dynamic Actions** | High | ✅ **Completed (v0.2.0)** | Embed mode for askable-ws for in-page placement (e.g. demo landing CTA) with a single mic button and configuration via data attributes. | Implemented as embed mode on `askable-ws.js` (`data-embed`, `data-embed-container`, size/label config) reusing the existing WebSocket/audio pipeline. See [AS-WIDGET-2-6 design doc](../../rlse/v0.2.0/design-docs/as-widget-2-6-design.md) and `DemoLandingCTASection`. | **High Value**: Demo/sales pages, “Try voice” CTAs, one-click voice + action flows. |
 | **AS-WIDGET-2-8** | **Embeddable Voice Forms for Data Collection** | High | ✅ **Completed (v0.2.0)** | Inline voice-powered forms: widget attaches via `data-form-id`, discovers fields, sends schema to agent; agent uses `update_form_field` (live fill) and `submit_form` (form submits when done). Form fills live via form_field_update intent; form_submit intent triggers host form submit. | Design: [as-widget-2-8-design.md](../../rlse/v0.2.0/design-docs/as-widget-2-8-design.md). Config: `data-form-id` on script tag; form fields in proxy POST; docs: [askable-widget-docs README](../../apps/askable-widget-docs/README.md) § Embed Voice Forms. **Feature complete.** | **Critical**: Seamless lead data capture from conversations. |
-| **AS-WIDGET-2-2** | **Basic Widget Analytics** | High | ❌ Not Started | Track core widget usage, interactions, and errors (load, mic clicks, sessions started/ended, connection errors). | Lightweight analytics SDK wrapper, a small set of events, and minimal performance overhead. | **Focus**: Usage + error visibility for askable-ws and embed widgets. |
+| **AS-WIDGET-2-2** | **Basic Widget Analytics** | High | ✅ **Completed (v0.2.0)** | Track core widget usage, interactions, and key error events via sparse, tenant-scoped lifecycle events (widget loads, first mic click, session start/completion, connection errors) for askable-ws, embed widgets, and Exotel call flows. | Implemented as a lightweight analytics event pipeline (AskbWidgetAnalyticsEvent + `/api/widget/analytics`) with minimal performance overhead; dashboards and advanced performance metrics remain future scope under AS-WIDGET-2-1 / observability features. | **Focus**: Usage + outcome/error visibility for askable-ws, embed widgets, and voice call journeys. |
 | **AS-WIDGET-2-4** | **Enhanced Customization** | Medium | ❌ Not Started | Add theme customization, sizing options, positioning flexibility, and branding options | Theme system, CSS variables, size presets, custom color schemes, logo/branding support | **Medium**: Enterprise branding needs, white-label capabilities |
 | **AS-WIDGET-2-9** | **CSP Evaluation & Implementation** | High | ✅ **Completed** | Evaluate CSP options for audio processing and implement the most secure option that balances performance and compatibility for websites with strict CSPs | Implemented hybrid approach: AudioWorklet with separate file (primary) for better performance, with automatic fallback to ScriptProcessorNode for maximum CSP compatibility. See [CSP-OPTIONS.md](src/widget/CSP-OPTIONS.md) and [design doc](../../rlse/v0.2.0/design-docs/as-widget-2-9-design.md). | **Critical**: Security hardening, CSP compliance for enterprise deployments with strict policies |
 
@@ -174,81 +174,48 @@ Content-Security-Policy:
 
 ---
 
-#### AS-WIDGET-2-2: Widget Analytics Integration (askable-ws Priority)
+#### AS-WIDGET-2-2: Widget Analytics Integration ✅ Completed
 
-**Objective**: Track widget usage, user interactions, errors, and performance with special focus on WebSocket-specific metrics for askable-ws.js.
+**Objective**: Track core widget usage, key interactions, and important error/timeout outcomes in a way that is light on performance but rich enough for sales, marketing, and CX teams to understand engagement.
 
-**Current State**: 
-- No analytics tracking implemented
-- No error reporting
-- No performance monitoring
-- No WebSocket connection analytics
+**Status**: ✅ **Completed** (v0.2.0) – implemented as a sparse, tenant-scoped analytics event stream reused across web widget and Exotel call flows.
 
-**Implementation Requirements**:
-- **WebSocket-Specific Analytics (askable-ws Critical)**:
-  - WebSocket connection attempts (success/failure)
-  - Connection timeout events
-  - Connection establishment time tracking
-  - Retry attempt tracking
-  - Connection duration
-  - Message throughput
-  - WebSocket error categorization
-  - Server-side vs client-side error tracking
-  - JWT token validation analytics
-- **Analytics SDK Integration**:
-  - Choose analytics provider (Google Analytics, Mixpanel, Amplitude, or custom)
-  - Create analytics wrapper utility
-  - Implement event tracking system
-  - Privacy-compliant tracking (GDPR, CCPA)
-  
-- **Event Tracking**:
-  - Widget load events
-  - Mic button clicks
-  - Conversation starts/ends
-  - Language changes
-  - Connection success/failure
-  - Error events
-  - State transitions
-  
-- **Error Logging**:
-  - Capture JavaScript errors
-  - Log WebSocket connection errors
-  - Track audio capture failures
-  - Record timeout events
-  - Error context and stack traces
-  
-- **Performance Monitoring**:
-  - Widget load time
-  - Connection establishment time
-  - Audio latency
-  - Message processing time
-  - Bundle size tracking
-  
-- **User Analytics**:
-  - Session duration
-  - Conversation length
-  - Interactions per session
-  - Device/browser information
-  - Geographic data (if permitted)
+**Implementation (v0.2.0 scope)**:
 
-**Success Criteria**:
-- All key events tracked (especially WebSocket events for askable-ws)
-- WebSocket connection analytics comprehensive
-- Error reporting functional with WebSocket error categorization
-- Performance metrics collected (connection times, connection establishment metrics)
-- Analytics dashboard accessible with WebSocket focus
-- Privacy compliance maintained
-- No performance impact on widget
-- Enterprise-ready analytics for askable-ws deployments
+- **Event model**:
+  - Introduced a shared analytics event table (`AskbWidgetAnalyticsEvent`) scoped by tenant and user, with flexible JSON properties for context (page URL, device/browser info, reasons, resolution status, etc.).
+  - Designed for **sparse, lifecycle-based events** rather than raw clickstream (one `widget_load`, first `mic_click`, one `session_start`, one `session_end`, plus key error events).
 
-**Files to Create/Modify**:
-- `apps/askable/src/lib/analytics/widget-analytics.ts` - Analytics utility
-- `apps/askable/src/widget/askable-ws.tsx` - Add WebSocket-specific event tracking
-- `apps/askable/src/lib/websocket/analytics.ts` - WebSocket analytics helper
-- Analytics dashboard integration with WebSocket metrics
-- Privacy policy updates for tracking
+- **Event ingestion**:
+  - Added a lightweight ingestion endpoint (`/api/widget/analytics`) that validates the site/agent, origin, and tenant, then records a single high-signal event per call.
 
----
+- **Web widget coverage (askable-ws + embed)**:
+  - Widget emits:
+    - `widget_load` once per lifecycle (widget visible and ready).
+    - First `mic_click` per logical session.
+    - `session_start` when a conversation actually begins.
+    - Init-phase `connection_error` when the proxy cannot be reached.
+  - The WebSocket voice proxy emits:
+    - `session_end` events with a coarse **`resolutionStatus`** such as `completed`, `no_response`, `agent_no_response`, or `max_duration`, plus duration and basic engagement metadata.
+
+- **Phone/Exotel coverage**:
+  - The Exotel handler emits matching `session_end` events for call journeys, with resolution statuses such as `completed`, `voicemail_no_response`, `no_response`, and `max_duration`, so web + phone experiences roll up into the same analytics view.
+
+**What this enables now**:
+
+- Per-tenant counts of widget loads, first mic clicks, sessions started, and sessions completed.
+- Basic funnel views (load → mic → session start → completion) for both web widget and phone calls.
+- Identification of tenants or agents with elevated timeout/error rates (e.g. connection errors, no-response endings).
+
+**Out of scope for v0.2.0 (future work)**:
+
+- Full performance monitoring (latency distributions, connection quality scoring) – tracked under **AS-WIDGET-2-1** and observability features.
+- Dashboards and reports in the Askable UI – can be built on top of `AskbWidgetAnalyticsEvent` in a later release.
+
+**Files Touched (high level)**:
+
+- Askable widget + voice proxy + Exotel protocol handlers (to emit sparse lifecycle events).
+- Shared analytics utility and ingestion endpoint for recording events per tenant/site.
 
 #### AS-WIDGET-2-4: Enhanced Customization
 

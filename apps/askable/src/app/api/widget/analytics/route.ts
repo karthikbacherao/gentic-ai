@@ -35,6 +35,18 @@ export async function POST(request: NextRequest) {
       properties?: Record<string, unknown>;
     };
 
+    // Lightweight server-side logging to confirm incoming analytics events.
+    // Intentionally generic to avoid leaking sensitive payload details.
+    // eslint-disable-next-line no-console
+    console.log('[widget-analytics] Incoming event', {
+      siteId,
+      sessionId,
+      eventType,
+      widgetType,
+      hasProperties: !!properties,
+      origin,
+    });
+
     if (!siteId || typeof siteId !== 'string') {
       const response = NextResponse.json(
         { error: 'siteId is required' },
@@ -66,6 +78,11 @@ export async function POST(request: NextRequest) {
 
     const agentConfig = await getAgentConfigBySiteId(siteId);
     if (!agentConfig) {
+      // eslint-disable-next-line no-console
+      console.warn('[widget-analytics] Agent config not found or inactive', {
+        siteId,
+        origin,
+      });
       const response = NextResponse.json(
         { error: 'Agent not found or inactive' },
         { status: 404 },
@@ -75,6 +92,12 @@ export async function POST(request: NextRequest) {
 
     const allowedDomains = agentConfig.allowedDomains || [];
     if (!validateOrigin(origin, allowedDomains)) {
+      // eslint-disable-next-line no-console
+      console.warn('[widget-analytics] Origin not allowed for analytics event', {
+        siteId,
+        origin,
+        allowedDomains,
+      });
       const response = NextResponse.json(
         { error: 'Origin not allowed' },
         { status: 403 },
@@ -96,6 +119,15 @@ export async function POST(request: NextRequest) {
       widgetType: normalizedWidgetType,
       eventType,
       properties: baseProperties,
+    });
+
+    // eslint-disable-next-line no-console
+    console.log('[widget-analytics] Event stored successfully', {
+      tenantId: agentConfig.tenantId,
+      userId: agentConfig.userId,
+      siteId,
+      eventType,
+      widgetType: normalizedWidgetType,
     });
 
     const response = NextResponse.json({ ok: true });

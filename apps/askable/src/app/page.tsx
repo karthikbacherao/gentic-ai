@@ -31,6 +31,7 @@ export default function HomePage() {
       <SimpleFooter />
       <Script
         src="/versions/dev/askable-ws.js"
+        data-api-base-url="http://localhost:3000"
         data-site-id="askable-homepage"
         data-widget-type="ws"
         crossOrigin="anonymous"

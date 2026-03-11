@@ -370,6 +370,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let agentFinishedSpeaking = false;
   let agentSpeakingNotificationSent = false; // Track if we've notified client that agent is speaking
   const connectionStartTime = Date.now();
+  let sessionEndedEventSent = false; // Ensure session_end analytics is emitted at most once
 
   // Helper function to trigger summary generation via API route
   const triggerSummaryGeneration = async () => {
@@ -548,17 +549,14 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     }
   };
 
-  // Terminate website session: clear timers, optionally trigger summary, analytics, close connections
-  const terminateWebsiteSession = (reason) => {
-    const sessionDurationMs = Date.now() - connectionStartTime;
-    const hasUserInput = conversationTranscript.some((m) => m.role === 'user');
+  // Helper to emit a single session_end analytics event per session, regardless of path.
+  const sendSessionEndAnalytics = (reason) => {
+    if (sessionEndedEventSent) {
+      return;
+    }
+    sessionEndedEventSent = true;
 
-    logger.info('🛑 [VoiceProxy] Terminating website session', {
-      reason,
-      sessionId,
-      sessionDurationMs,
-      hasUserInput,
-    });
+    const sessionDurationMs = Date.now() - connectionStartTime;
 
     // Map reason → high-level resolution status for analytics.
     let resolutionStatus = 'completed';
@@ -571,7 +569,6 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       resolutionStatus = 'max_duration';
     }
 
-    // AS-WIDGET-2-2: session_end event emitted once per session from the proxy.
     sendWidgetAnalyticsEventFromProxy('session_end', {
       reason: reason || 'Session ended',
       resolutionStatus,
@@ -579,6 +576,22 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     }).catch(() => {
       // best-effort only
     });
+  };
+
+  // Terminate website session: clear timers, optionally trigger summary, analytics, close connections
+  const terminateWebsiteSession = (reason) => {
+    const sessionDurationMs = Date.now() - connectionStartTime;
+    const hasUserInput = conversationTranscript.some((m) => m.role === 'user');
+
+    logger.info('🛑 [VoiceProxy] Terminating website session', {
+      reason,
+      sessionId,
+      sessionDurationMs,
+      hasUserInput,
+    });
+
+    // AS-WIDGET-2-2: session_end event emitted once per session from the proxy.
+    sendSessionEndAnalytics(reason);
 
     clearAllWebsiteTimers();
     if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
@@ -1950,6 +1963,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         summaryGenerated,
         hasApiKey: !!session.apiKey,
       });
+
+      // Ensure we record a session_end event even if termination was driven by client close.
+      sendSessionEndAnalytics('Client disconnected');
       
       // Generate conversation summary when client disconnects (if not already generated)
       if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
@@ -1967,6 +1983,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
     clientWs.on('error', (error) => {
       logger.error('Client WebSocket error:', error);
+
+      // Ensure we record a session_end event on error paths as well.
+      sendSessionEndAnalytics('Client WebSocket error');
       
       // Generate conversation summary on error if we have conversation data
       if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {

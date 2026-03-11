@@ -1096,6 +1096,7 @@ export async function handleExotelConnection(
   let phoneNumber: string | null = extractedPhoneNumber || null; // Track phone number for summary storage (initialize from URL)
   let toPhoneNumber: string | null = null; // Track "To" phone number (called number)
   let summaryGenerated = false; // Prevent duplicate summary generation
+  let sessionEndedEventSent = false; // Ensure we emit at most one session_end analytics event
   /** Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled). */
   let collectedData: Record<string, unknown> | null = null;
 
@@ -1182,6 +1183,27 @@ export async function handleExotelConnection(
         error: error instanceof Error ? error.message : String(error),
       });
     }
+  };
+
+  // Emit a single session_end analytics event per call, regardless of how it ends.
+  const sendSessionEndAnalytics = (reason: string) => {
+    if (sessionEndedEventSent) return;
+    sessionEndedEventSent = true;
+
+    let resolutionStatus: string = 'completed';
+    const reasonLower = reason.toLowerCase();
+    if (reasonLower.includes('voicemail')) {
+      resolutionStatus = 'voicemail_no_response';
+    } else if (reasonLower.includes('no user response')) {
+      resolutionStatus = 'no_response';
+    } else if (reasonLower.includes('maximum call duration')) {
+      resolutionStatus = 'max_duration';
+    }
+
+    void sendExotelAnalyticsEvent('session_end', {
+      reason,
+      resolutionStatus,
+    });
   };
 
   // AS-W-2-6: After handoff decision, trigger call summary and close session cleanly so Exotel can invoke handoff-config post call completion.
@@ -1288,22 +1310,8 @@ export async function handleExotelConnection(
       hasUserInput,
     });
 
-    // Map reason → high-level resolution status for analytics.
-    let resolutionStatus: string = 'completed';
-    const reasonLower = reason.toLowerCase();
-    if (reasonLower.includes('voicemail')) {
-      resolutionStatus = 'voicemail_no_response';
-    } else if (reasonLower.includes('no user response')) {
-      resolutionStatus = 'no_response';
-    } else if (reasonLower.includes('maximum call duration')) {
-      resolutionStatus = 'max_duration';
-    }
-
     // AS-WIDGET-2-2: session_end event for phone calls.
-    void sendExotelAnalyticsEvent('session_end', {
-      reason,
-      resolutionStatus,
-    });
+    sendSessionEndAnalytics(reason);
 
     // Clean up all timers
     if (silenceTimer) {
@@ -3068,6 +3076,9 @@ export async function handleExotelConnection(
         remainingQueueLength: audioQueue.length,
       });
     }
+
+    // Ensure we record a session_end event even if the call ends via WebSocket close without explicit terminateCall.
+    sendSessionEndAnalytics(`WebSocket closed with code ${code}`);
     
     // AS-W-2-6: Default handoff outcome to no_handoff on close so handoff-config returns empty Response if agent did not set outcome
     if (currentSession?.enableHandoff && currentSession.handoffData?.outcome === undefined) {
@@ -3206,6 +3217,9 @@ export async function handleExotelConnection(
 
   clientWs.on('error', (error) => {
     logger.error('❌ [Exotel] Client WebSocket error', { error: error.message });
+    
+    // Ensure we record a session_end event on error paths as well.
+    sendSessionEndAnalytics('Client WebSocket error');
     
     // Generate call summary on error if we have conversation data (fire-and-forget via API)
     if (currentSession && !summaryGenerated && conversationTranscript.length > 0) {

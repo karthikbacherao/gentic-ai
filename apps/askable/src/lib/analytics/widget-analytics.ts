@@ -46,7 +46,8 @@ export async function createWidgetAnalyticsEvent(
         sessionId: sessionId ?? null,
         widgetType,
         eventType,
-        properties: properties ?? undefined,
+        // Cast to Prisma JSON type; we only ever pass plain JSON-serializable data.
+        properties: (properties as any) ?? undefined,
       },
     });
   } catch (error) {
