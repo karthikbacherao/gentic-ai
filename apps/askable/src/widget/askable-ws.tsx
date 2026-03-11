@@ -1012,6 +1012,9 @@ class AskableWSWidget {
   private shouldAutoOpen: boolean = false;
   /** Widget UI from agent (color, status texts); set from /api/voice/proxy response. */
   private widgetConfig: WidgetConfigFromApi = { statusTexts: { ...DEFAULT_STATUS_TEXTS } };
+  /** Analytics: track first mic click / session start events. */
+  private hasSentMicClickEvent: boolean = false;
+  private hasSentSessionStartEvent: boolean = false;
 
   constructor(config: AskableWidgetConfig) {
     this.config = {
@@ -1032,6 +1035,49 @@ class AskableWSWidget {
     // Script element is only set when constructed from auto-init; optional for manual usage.
     this.scriptElement = (config as any).scriptElement || null;
     this.init();
+  }
+
+  /**
+   * Send a single widget analytics event to the backend.
+   * Best-effort: failures are logged in dev but never throw.
+   */
+  private async sendAnalyticsEvent(
+    eventType: string,
+    extraProperties?: Record<string, unknown>,
+  ): Promise<void> {
+    try {
+      const baseUrl =
+        this.config.apiBaseUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+      const url = `${baseUrl}/api/widget/analytics`;
+      const properties: Record<string, unknown> = {
+        ...extraProperties,
+      };
+      if (typeof window !== 'undefined') {
+        properties.pageUrl = window.location.href;
+        properties.referrer = document.referrer || undefined;
+      }
+
+      await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          siteId: this.config.siteId,
+          sessionId: this.sessionId,
+          widgetType: this.config.embed ? 'askable-ws-embed' : 'askable-ws',
+          eventType,
+          properties,
+        }),
+        keepalive: true,
+      });
+    } catch (error) {
+      if (isDev) {
+        // eslint-disable-next-line no-console
+        console.error('[AskableWS] Failed to send widget analytics event', {
+          eventType,
+          error,
+        });
+      }
+    }
   }
 
   /** AS-WIDGET-2-8: Discover form fields from host document (name, type, label, required). */
@@ -1209,8 +1255,22 @@ class AskableWSWidget {
         hasSessionId: !!this.sessionId,
         hasWidgetConfig: !!data.widgetConfig,
       });
+      // AS-WIDGET-2-2: widget_load – once per widget lifecycle.
+      this.sendAnalyticsEvent('widget_load', {
+        hasWsUrl: !!this.wsUrl,
+        hasSessionId: !!this.sessionId,
+      }).catch(() => {
+        // Best-effort only.
+      });
     } catch (error: any) {
       logger.error('Failed to fetch connection info', error);
+      // AS-WIDGET-2-2: connection_error during initialization.
+      this.sendAnalyticsEvent('connection_error', {
+        phase: 'init',
+        errorMessage: error?.message,
+      }).catch(() => {
+        // ignore
+      });
       this.showError('Failed to initialize');
       return;
     }
@@ -1812,6 +1872,22 @@ class AskableWSWidget {
   private handleMicClick() {
     if (this.micApi && typeof this.micApi.handleMicClick === 'function') {
       try {
+        // AS-WIDGET-2-2: mic_click and session_start (first logical session).
+        if (!this.hasSentMicClickEvent) {
+          this.hasSentMicClickEvent = true;
+          this.sendAnalyticsEvent('mic_click').catch(() => {
+            // best-effort
+          });
+        }
+        if (!this.isRecording && !this.hasSentSessionStartEvent) {
+          this.hasSentSessionStartEvent = true;
+          this.sendAnalyticsEvent('session_start', {
+            sessionId: this.sessionId,
+            source: 'widget_mic_click',
+          }).catch(() => {
+            // best-effort
+          });
+        }
         this.micApi.handleMicClick();
       } catch (error) {
         logger.error('Error calling handleMicClick:', error);
@@ -1952,6 +2028,8 @@ class AskableWSWidget {
     }
     this.hostElement = null;
     this.shadowRoot = null;
+    this.hasSentMicClickEvent = false;
+    this.hasSentSessionStartEvent = false;
   }
 }
 

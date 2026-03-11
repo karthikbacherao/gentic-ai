@@ -1,0 +1,453 @@
+
+> askable@0.1.0 test:integration
+> vitest run --config vitest.integration.config.mts websocket
+
+[dotenv@17.3.1] injecting env (6) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.3.1] injecting env (42) from .env.test -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🛡️ auth for agents: https://vestauth.com
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: 🤖 agentic secret storage: https://dotenvx.com/as2
+[dotenv@17.3.1] injecting env (42) from .env.test -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+
+ RUN  v4.0.18 /Users/karthikabacherao/work/gentic-app-base-2/apps/askable
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🤖 agentic secret storage: https://dotenvx.com/as2
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.3.1] injecting env (1) from .env.development -- tip: 🔐 prevent building .env in docker: https://dotenvx.com/prebuild
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.3.1] injecting env (0) from .env.development -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts
+[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts
+envLevel debug
+effectiveLevel debug
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts
+✅ Test database connected
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should return 200 with token and systemPrompt for valid siteId
+[widget-session] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  bypassQuota: undefined,
+  language: 'en'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should return 200 with token and systemPrompt for valid siteId
+[widget-session] Quota bypass enabled for local/test session {
+  origin: 'http://localhost:3000',
+  siteId: 'test-agent-1773233410885',
+  bypassQuota: undefined,
+  isLocalOrigin: true,
+  allowBypassEnv: true,
+  language: 'en'
+}
+[widget-session] 📝 Enhancing system prompt with language instructions: { language: 'en', originalPromptLength: 33, enableEcommerce: false }
+[widget-session] ✅ Enhanced prompt created: { enhancedPromptLength: 10738, languageInstructionsAdded: true }
+[widget-session] Using auth token for authTokens:create {
+  hasGoogleCredentials: true,
+  hasApiKeyFallback: true,
+  googleCredentialsLength: 40,
+  apiKeyLength: 12
+}
+[widget-session] 🔑 Creating ephemeral token via authTokens:create {
+  projectId: 'gentic-451209',
+  mode: undefined,
+  model: 'models/gemini-2.0-flash-exp',
+  language: 'en'
+}
+
+stderr | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should return 200 with token and systemPrompt for valid siteId
+[widget-session] Ephemeral token creation failed {
+  status: 404,
+  statusText: 'Not Found',
+  rawError: '',
+  parsedError: null,
+  model: 'models/gemini-2.0-flash-exp',
+  mode: undefined,
+  language: 'en'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should return 200 with token and systemPrompt for valid siteId
+[widget-session] Using API key fallback (ephemeral token not available or failed)
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should return token and systemPrompt in response
+[widget-session] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  bypassQuota: undefined,
+  language: 'en'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should return token and systemPrompt in response
+[widget-session] Quota bypass enabled for local/test session {
+  origin: 'http://localhost:3000',
+  siteId: 'test-agent-1773233410885',
+  bypassQuota: undefined,
+  isLocalOrigin: true,
+  allowBypassEnv: true,
+  language: 'en'
+}
+[widget-session] 📝 Enhancing system prompt with language instructions: { language: 'en', originalPromptLength: 33, enableEcommerce: false }
+[widget-session] ✅ Enhanced prompt created: { enhancedPromptLength: 10738, languageInstructionsAdded: true }
+[widget-session] Using auth token for authTokens:create {
+  hasGoogleCredentials: true,
+  hasApiKeyFallback: true,
+  googleCredentialsLength: 40,
+  apiKeyLength: 12
+}
+[widget-session] 🔑 Creating ephemeral token via authTokens:create {
+  projectId: 'gentic-451209',
+  mode: undefined,
+  model: 'models/gemini-2.0-flash-exp',
+  language: 'en'
+}
+
+stderr | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should return token and systemPrompt in response
+[widget-session] Ephemeral token creation failed {
+  status: 404,
+  statusText: 'Not Found',
+  rawError: '',
+  parsedError: null,
+  model: 'models/gemini-2.0-flash-exp',
+  mode: undefined,
+  language: 'en'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should return token and systemPrompt in response
+[widget-session] Using API key fallback (ephemeral token not available or failed)
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should include language in systemPrompt when language is provided
+[widget-session] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  bypassQuota: undefined,
+  language: 'hi'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should include language in systemPrompt when language is provided
+[widget-session] Quota bypass enabled for local/test session {
+  origin: 'http://localhost:3000',
+  siteId: 'test-agent-1773233410885',
+  bypassQuota: undefined,
+  isLocalOrigin: true,
+  allowBypassEnv: true,
+  language: 'hi'
+}
+[widget-session] 📝 Enhancing system prompt with language instructions: { language: 'hi', originalPromptLength: 33, enableEcommerce: false }
+[widget-session] ✅ Enhanced prompt created: { enhancedPromptLength: 10723, languageInstructionsAdded: true }
+[widget-session] Using auth token for authTokens:create {
+  hasGoogleCredentials: true,
+  hasApiKeyFallback: true,
+  googleCredentialsLength: 40,
+  apiKeyLength: 12
+}
+[widget-session] 🔑 Creating ephemeral token via authTokens:create {
+  projectId: 'gentic-451209',
+  mode: undefined,
+  model: 'models/gemini-2.0-flash-exp',
+  language: 'hi'
+}
+
+stderr | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should include language in systemPrompt when language is provided
+[widget-session] Ephemeral token creation failed {
+  status: 404,
+  statusText: 'Not Found',
+  rawError: '',
+  parsedError: null,
+  model: 'models/gemini-2.0-flash-exp',
+  mode: undefined,
+  language: 'hi'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-001: Widget session creation (valid siteId) > should include language in systemPrompt when language is provided
+[widget-session] Using API key fallback (ephemeral token not available or failed)
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-002: Widget session creation (invalid siteId) > should return 404 for non-existent siteId
+[widget-session] 📥 Request received: {
+  siteId: 'non-existent-agent',
+  hasFingerprint: true,
+  bypassQuota: undefined,
+  language: 'not provided (defaults to en)'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-002: Widget session creation (invalid siteId) > should return 400 for missing siteId
+[widget-session] 📥 Request received: {
+  siteId: undefined,
+  hasFingerprint: true,
+  bypassQuota: undefined,
+  language: 'not provided (defaults to en)'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-002: Widget session creation (invalid siteId) > should return 400 for missing fingerprint
+[widget-session] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: false,
+  bypassQuota: undefined,
+  language: 'not provided (defaults to en)'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-002: Widget session creation (invalid siteId) > should return 403 for disallowed origin
+[widget-session] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  bypassQuota: undefined,
+  language: 'not provided (defaults to en)'
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-003: Voice proxy session creation > should create Redis session and return WebSocket URL
+[voice-proxy] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  language: 'en',
+  formFieldsCount: 0
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-003: Voice proxy session creation > should create Redis session and return WebSocket URL
+[voice-proxy] ✅ Agent config retrieved: {
+  siteId: 'test-agent-1773233410885',
+  tenantId: 'test-ws-tenant',
+  userId: 'test-user-id',
+  hasSystemPrompt: true,
+  systemPromptLength: 33,
+  languageCode: 'en',
+  allowedDomains: [ 'localhost:3000', '127.0.0.1' ],
+  collectDataEnabled: false,
+  enableEcommerce: false,
+  enableHandoff: false,
+  handoffPhoneNumbers: 0,
+  eCommerce: undefined,
+  widgetUi: undefined
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-003: Voice proxy session creation > should store session in Redis with correct key format
+[voice-proxy] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  language: 'en',
+  formFieldsCount: 0
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-003: Voice proxy session creation > should store session in Redis with correct key format
+[voice-proxy] ✅ Agent config retrieved: {
+  siteId: 'test-agent-1773233410885',
+  tenantId: 'test-ws-tenant',
+  userId: 'test-user-id',
+  hasSystemPrompt: true,
+  systemPromptLength: 33,
+  languageCode: 'en',
+  allowedDomains: [ 'localhost:3000', '127.0.0.1' ],
+  collectDataEnabled: false,
+  enableEcommerce: false,
+  enableHandoff: false,
+  handoffPhoneNumbers: 0,
+  eCommerce: undefined,
+  widgetUi: undefined
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-003: Voice proxy session creation > should return 400 for missing required fields
+[voice-proxy] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: false,
+  language: 'not provided (defaults to en)',
+  formFieldsCount: 0
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-004: Redis session storage and retrieval > should store session with correct key pattern
+[voice-proxy] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  language: 'en',
+  formFieldsCount: 0
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-004: Redis session storage and retrieval > should store session with correct key pattern
+[voice-proxy] ✅ Agent config retrieved: {
+  siteId: 'test-agent-1773233410885',
+  tenantId: 'test-ws-tenant',
+  userId: 'test-user-id',
+  hasSystemPrompt: true,
+  systemPromptLength: 33,
+  languageCode: 'en',
+  allowedDomains: [ 'localhost:3000', '127.0.0.1' ],
+  collectDataEnabled: false,
+  enableEcommerce: false,
+  enableHandoff: false,
+  handoffPhoneNumbers: 0,
+  eCommerce: undefined,
+  widgetUi: undefined
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-004: Redis session storage and retrieval > should store session with correct TTL (1 hour)
+[voice-proxy] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  language: 'en',
+  formFieldsCount: 0
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-004: Redis session storage and retrieval > should store session with correct TTL (1 hour)
+[voice-proxy] ✅ Agent config retrieved: {
+  siteId: 'test-agent-1773233410885',
+  tenantId: 'test-ws-tenant',
+  userId: 'test-user-id',
+  hasSystemPrompt: true,
+  systemPromptLength: 33,
+  languageCode: 'en',
+  allowedDomains: [ 'localhost:3000', '127.0.0.1' ],
+  collectDataEnabled: false,
+  enableEcommerce: false,
+  enableHandoff: false,
+  handoffPhoneNumbers: 0,
+  eCommerce: undefined,
+  widgetUi: undefined
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-004: Redis session storage and retrieval > should store all required session fields
+[voice-proxy] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  language: 'ta',
+  formFieldsCount: 0
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-004: Redis session storage and retrieval > should store all required session fields
+[voice-proxy] ✅ Agent config retrieved: {
+  siteId: 'test-agent-1773233410885',
+  tenantId: 'test-ws-tenant',
+  userId: 'test-user-id',
+  hasSystemPrompt: true,
+  systemPromptLength: 33,
+  languageCode: 'en',
+  allowedDomains: [ 'localhost:3000', '127.0.0.1' ],
+  collectDataEnabled: false,
+  enableEcommerce: false,
+  enableHandoff: false,
+  handoffPhoneNumbers: 0,
+  eCommerce: undefined,
+  widgetUi: undefined
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-005: Session expiration handling > should verify session storage mechanism supports TTL
+[voice-proxy] 📥 Request received: {
+  siteId: 'test-agent-1773233410885',
+  hasFingerprint: true,
+  language: 'en',
+  formFieldsCount: 0
+}
+
+stdout | src/__tests__/integration/websocket/session-creation.integration.test.ts > WebSocket Session Creation Integration Tests (IT-2) > IT-WS-005: Session expiration handling > should verify session storage mechanism supports TTL
+[voice-proxy] ✅ Agent config retrieved: {
+  siteId: 'test-agent-1773233410885',
+  tenantId: 'test-ws-tenant',
+  userId: 'test-user-id',
+  hasSystemPrompt: true,
+  systemPromptLength: 33,
+  languageCode: 'en',
+  allowedDomains: [ 'localhost:3000', '127.0.0.1' ],
+  collectDataEnabled: false,
+  enableEcommerce: false,
+  enableHandoff: false,
+  handoffPhoneNumbers: 0,
+  eCommerce: undefined,
+  widgetUi: undefined
+}
+
+ ✓ |integration| src/__tests__/integration/websocket/session-creation.integration.test.ts (15 tests) 30663ms
+       ✓ should return 200 with token and systemPrompt for valid siteId  2150ms
+       ✓ should return token and systemPrompt in response  2045ms
+       ✓ should include language in systemPrompt when language is provided  1800ms
+       ✓ should return 404 for non-existent siteId  1949ms
+       ✓ should return 400 for missing siteId  1447ms
+       ✓ should return 400 for missing fingerprint  1473ms
+       ✓ should return 403 for disallowed origin  1965ms
+       ✓ should create Redis session and return WebSocket URL  1996ms
+       ✓ should store session in Redis with correct key format  2101ms
+       ✓ should return 400 for missing required fields  1456ms
+       ✓ should store session with correct key pattern  2084ms
+       ✓ should store session with correct TTL (1 hour)  2212ms
+       ✓ should store all required session fields  2140ms
+       ✓ should return null for non-existent session  1589ms
+       ✓ should verify session storage mechanism supports TTL  2057ms
+stdout | src/__tests__/integration/websocket/authentication.integration.test.ts
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🤖 agentic secret storage: https://dotenvx.com/as2
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.3.1] injecting env (1) from .env.development -- tip: ⚙️  suppress all logs with { quiet: true }
+[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: ⚡️ secrets for agents: https://dotenvx.com/as2
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.3.1] injecting env (0) from .env.development -- tip: ⚡️ secrets for agents: https://dotenvx.com/as2
+
+stdout | src/__tests__/integration/websocket/authentication.integration.test.ts
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+[dotenv@17.3.1] injecting env (0) from .env.local -- tip: 🤖 agentic secret storage: https://dotenvx.com/as2
+[dotenv@17.3.1] injecting env (0) from .env.test -- tip: ⚙️  enable debug logging with { debug: true }
+
+stdout | src/__tests__/integration/websocket/authentication.integration.test.ts
+envLevel debug
+effectiveLevel debug
+
+stdout | src/__tests__/integration/websocket/authentication.integration.test.ts
+✅ Test database connected
+
+stderr | src/__tests__/integration/websocket/authentication.integration.test.ts > WebSocket Authentication Integration Tests (IT-3) > IT-WS-AUTH-002: Invalid JWT token rejection > should reject tampered token (modified signature)
+[JWT] Token verification failed: invalid signature
+
+stderr | src/__tests__/integration/websocket/authentication.integration.test.ts > WebSocket Authentication Integration Tests (IT-3) > IT-WS-AUTH-002: Invalid JWT token rejection > should reject token with invalid format
+[JWT] Token verification failed: jwt malformed
+[JWT] Token verification failed: invalid token
+[JWT] Token verification failed: jwt malformed
+[JWT] Token verification failed: jwt malformed
+
+stderr | src/__tests__/integration/websocket/authentication.integration.test.ts > WebSocket Authentication Integration Tests (IT-3) > IT-WS-AUTH-002: Invalid JWT token rejection > should reject token signed with wrong secret
+[JWT] Token verification failed: invalid signature
+
+stderr | src/__tests__/integration/websocket/authentication.integration.test.ts > WebSocket Authentication Integration Tests (IT-3) > IT-WS-AUTH-002: Invalid JWT token rejection > should reject empty token
+[JWT] Token verification failed: jwt must be provided
+
+stderr | src/__tests__/integration/websocket/authentication.integration.test.ts > WebSocket Authentication Integration Tests (IT-3) > IT-WS-AUTH-003: Expired JWT token rejection > should reject token with past expiration
+[JWT] Token verification failed: invalid signature
+
+stderr | src/__tests__/integration/websocket/authentication.integration.test.ts > WebSocket Authentication Integration Tests (IT-3) > IT-WS-AUTH-004: Missing JWT token rejection > should return null when token is null
+[JWT] Token verification failed: jwt must be provided
+
+stderr | src/__tests__/integration/websocket/authentication.integration.test.ts > WebSocket Authentication Integration Tests (IT-3) > IT-WS-AUTH-004: Missing JWT token rejection > should return null when token is undefined
+[JWT] Token verification failed: jwt must be provided
+
+ ✓ |integration| src/__tests__/integration/websocket/authentication.integration.test.ts (15 tests) 17097ms
+       ✓ should generate and verify valid JWT token  971ms
+       ✓ should match token claims with Redis session  1081ms
+       ✓ should have token expiration set to 1 hour  955ms
+       ✓ should reject tampered token (modified signature)  943ms
+       ✓ should reject token with invalid format  952ms
+       ✓ should reject token signed with wrong secret  956ms
+       ✓ should reject empty token  951ms
+       ✓ should reject token with past expiration  964ms
+       ✓ should return null when token is null  960ms
+       ✓ should return null when token is undefined  953ms
+       ✓ should handle missing token in session lookup  1164ms
+       ✓ should verify token contains correct siteId  961ms
+       ✓ should reject token for non-existent session  1045ms
+       ✓ should isolate sessions by fingerprint  950ms
+       ✓ should verify session matches token claims  1229ms
+
+ Test Files  2 passed (2)
+      Tests  30 passed (30)
+   Start at  18:20:10
+   Duration  48.60s (transform 237ms, setup 122ms, import 445ms, tests 47.76s, environment 0ms)
+

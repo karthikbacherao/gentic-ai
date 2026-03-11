@@ -472,6 +472,58 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     }
   };
 
+  // Helper to send sparse widget analytics events from the proxy (AS-WIDGET-2-2).
+  // Best-effort only: failures are logged but do not affect the session.
+  const sendWidgetAnalyticsEventFromProxy = async (eventType, properties) => {
+    try {
+      // Determine API base URL (reuse same logic as summary generation)
+      let apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL;
+
+      if (!apiBaseUrl && clientWs?.upgradeReq) {
+        const host = clientWs.upgradeReq.headers.host || 'localhost:3000';
+        const protocol =
+          clientWs.upgradeReq.headers['x-forwarded-proto'] ||
+          (clientWs.upgradeReq.secure ? 'https' : 'http') ||
+          'http';
+        apiBaseUrl = `${protocol}://${host}`;
+      }
+
+      if (!apiBaseUrl) {
+        apiBaseUrl =
+          process.env.NODE_ENV === 'production'
+            ? 'https://askable.gentic.in'
+            : 'http://localhost:3000';
+      }
+
+      const apiUrl = `${apiBaseUrl}/api/widget/analytics`;
+
+      const body = {
+        siteId: session.siteId,
+        sessionId,
+        widgetType: 'askable-ws',
+        eventType,
+        properties: {
+          ...(properties || {}),
+          transcriptLength: conversationTranscript.length,
+          hasUserInput: conversationTranscript.some((m) => m.role === 'user'),
+          hasAssistantMessages: conversationTranscript.some((m) => m.role === 'assistant'),
+        },
+      };
+
+      await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        // Do not keep the socket alive for analytics; summary generation handles long-running work.
+      });
+    } catch (error) {
+      logger.debug('[VoiceProxy] Failed to send widget analytics event (ignored)', {
+        eventType,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
   // Clear all website session timers
   const clearAllWebsiteTimers = () => {
     if (silenceTimer) {
@@ -496,14 +548,38 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     }
   };
 
-  // Terminate website session: clear timers, optionally trigger summary, close connections
+  // Terminate website session: clear timers, optionally trigger summary, analytics, close connections
   const terminateWebsiteSession = (reason) => {
+    const sessionDurationMs = Date.now() - connectionStartTime;
+    const hasUserInput = conversationTranscript.some((m) => m.role === 'user');
+
     logger.info('🛑 [VoiceProxy] Terminating website session', {
       reason,
       sessionId,
-      sessionDurationMs: Date.now() - connectionStartTime,
-      hasUserInput: conversationTranscript.some(m => m.role === 'user'),
+      sessionDurationMs,
+      hasUserInput,
     });
+
+    // Map reason → high-level resolution status for analytics.
+    let resolutionStatus = 'completed';
+    const reasonLower = (reason || '').toLowerCase();
+    if (reasonLower.includes('no user response')) {
+      resolutionStatus = 'no_response';
+    } else if (reasonLower.includes('no agent response')) {
+      resolutionStatus = 'agent_no_response';
+    } else if (reasonLower.includes('max session duration')) {
+      resolutionStatus = 'max_duration';
+    }
+
+    // AS-WIDGET-2-2: session_end event emitted once per session from the proxy.
+    sendWidgetAnalyticsEventFromProxy('session_end', {
+      reason: reason || 'Session ended',
+      resolutionStatus,
+      sessionDurationMs,
+    }).catch(() => {
+      // best-effort only
+    });
+
     clearAllWebsiteTimers();
     if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
       triggerSummaryGeneration();
@@ -517,10 +593,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     }
     if (clientWs.readyState === WebSocket.OPEN) {
       try {
-        clientWs.send(JSON.stringify({
-          type: 'session_ended',
-          reason: reason || 'Session ended',
-        }));
+        clientWs.send(
+          JSON.stringify({
+            type: 'session_ended',
+            reason: reason || 'Session ended',
+          }),
+        );
       } catch (e) {
         logger.debug('Could not send session_ended (ignored):', e?.message);
       }

@@ -839,6 +839,44 @@ model AskbDocument {
   @@index([provider])
 }
 
+/// AskbWidgetAnalyticsEvent: Raw widget usage and error events
+/// Tracks per-event analytics for Askable widgets (askable-ws, embed, forms)
+/// with multi-tenant support and flexible JSON payload for context.
+model AskbWidgetAnalyticsEvent {
+  id       String   @id @default(cuid())
+
+  /// Multi-tenancy: tenant and owner
+  tenantId String   // Tenant identifier (website/app, Askable tenant)
+  userId   String   // Owning user (e.g. main User.id)
+
+  /// Widget + session context
+  askbAgentId String? // Optional reference to an Askable agent/config (e.g. AskbAgent.id)
+  sessionId   String? // Widget-side session/client identifier
+  widgetType  String  // e.g. 'askable-ws', 'askable-ws-embed', 'askable-ws-form'
+
+  /// Event info
+  eventType String   // 'widget_load', 'mic_click', 'session_start', 'session_end', 'connection_error', 'connection_timeout', 'audio_error', etc.
+  timestamp DateTime @default(now())
+
+  /// Flexible payload with event-specific properties:
+  /// - pageUrl, referrer, userAgent, device info
+  /// - language, agent/site identifiers
+  /// - connection timings (e.g. connectionStartMs, connectionEstablishedMs)
+  /// - errorCode, errorMessage, errorStack (sanitized)
+  /// - completion metadata (e.g. resolutionStatus, dataCollected)
+  /// - custom dimensions for future dashboards
+  properties Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([askbAgentId])
+  @@index([eventType, timestamp])
+  @@index([widgetType, timestamp])
+}
+
 /// IndexingStatus: Enum for URL indexing status in knowledge-service
 enum IndexingStatus {
   DISCOVERED  // URL discovered but not yet processed

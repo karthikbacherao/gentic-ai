@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '../../generated/client';
 import prisma from '../../prisma/prisma';
 
 export interface DatabaseOperation {

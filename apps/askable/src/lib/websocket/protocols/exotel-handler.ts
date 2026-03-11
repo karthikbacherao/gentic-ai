@@ -1144,6 +1144,46 @@ export async function handleExotelConnection(
     }
   };
 
+  /**
+   * AS-WIDGET-2-2: Send sparse lifecycle analytics for Exotel calls using the shared
+   * AskbWidgetAnalyticsEvent table. Best-effort only; failures are logged and ignored.
+   */
+  const sendExotelAnalyticsEvent = async (
+    eventType: string,
+    properties?: Record<string, unknown>,
+  ): Promise<void> => {
+    try {
+      if (!currentSession?.siteId) {
+        return;
+      }
+      const url = `${apiBaseUrl}/api/widget/analytics`;
+      const body = {
+        siteId: currentSession.siteId,
+        sessionId: currentSession.sessionId,
+        widgetType: 'exotel-call',
+        eventType,
+        properties: {
+          ...(properties || {}),
+          callDurationMs: startTimestamp ? Date.now() - startTimestamp : undefined,
+          transcriptLength: conversationTranscript.length,
+          hasUserInput: conversationTranscript.some((m) => m.role === 'user'),
+          hasAssistantMessages: conversationTranscript.some((m) => m.role === 'assistant'),
+        },
+      };
+      await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        keepalive: true,
+      });
+    } catch (error) {
+      logger.debug('⚠️ [Exotel] Failed to send widget analytics event (ignored)', {
+        eventType,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
   // AS-W-2-6: After handoff decision, trigger call summary and close session cleanly so Exotel can invoke handoff-config post call completion.
   const triggerSummaryAndCloseHandoff = async (reason: string) => {
     summaryGenerated = true;
@@ -1239,13 +1279,32 @@ export async function handleExotelConnection(
   
   // Helper function to terminate call gracefully
   const terminateCall = (reason: string) => {
+    const callDuration = Date.now() - connectionStartTime;
+    const hasUserInput = conversationTranscript.some((msg) => msg.role === 'user');
     logger.info('🛑 [Exotel] Terminating call', {
       reason,
-      callDuration: Date.now() - connectionStartTime,
+      callDuration,
       agentFinishedSpeaking,
-      hasUserInput: conversationTranscript.some(msg => msg.role === 'user'),
+      hasUserInput,
     });
-    
+
+    // Map reason → high-level resolution status for analytics.
+    let resolutionStatus: string = 'completed';
+    const reasonLower = reason.toLowerCase();
+    if (reasonLower.includes('voicemail')) {
+      resolutionStatus = 'voicemail_no_response';
+    } else if (reasonLower.includes('no user response')) {
+      resolutionStatus = 'no_response';
+    } else if (reasonLower.includes('maximum call duration')) {
+      resolutionStatus = 'max_duration';
+    }
+
+    // AS-WIDGET-2-2: session_end event for phone calls.
+    void sendExotelAnalyticsEvent('session_end', {
+      reason,
+      resolutionStatus,
+    });
+
     // Clean up all timers
     if (silenceTimer) {
       clearTimeout(silenceTimer);
