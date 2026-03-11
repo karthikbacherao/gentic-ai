@@ -42,7 +42,7 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 
 | Feature ID | Feature | Priority | Status | Description |
 |------------|---------|----------|--------|-------------|
-| **AS-WS-2-1** | Connection Pooling | High | ❌ Not Started | Reuse Gemini WebSocket connections to improve connection establishment speed (addresses RLSE-001). Pool manager, reuse logic, health checks, pool size config. |
+| **AS-WS-2-1** | Connection Pooling | High | ❌ Not Started | Reuse Gemini WebSocket connections to improve connection establishment speed (addresses RLSE-001). Pool manager, reuse logic, health checks, pool size config. **Moved to future release (not shipping in v0.2.0).** |
 | **AS-WS-2-6** | Dynamic Handoff to Human Agents | High | ✅ **Completed** | Intelligent handoff from AI agent to human sales/support agents; groups, dynamic phone selection, sticky routing, pre-call summaries, live CRM updates. |
 | **AS-WS-2-7** | Leads & Customer Data Collection | High | ✅ **Completed** | Collect lead/customer details (phone, email, name, basic qualifiers) from both website and phone-call agents as first-class WS features. |
 | **AS-WS-2-8** | LeadsQual Agent Flows | High | ✅ **Completed** | Specialized “LeadsQual” agent flows for qualifying inbound leads before human handoff, integrated with data collection. |
@@ -79,9 +79,9 @@ No additional v0.2.0 features planned; dashboard enhancements remain future (pos
 
 | Feature ID | Feature | Priority | Description |
 |------------|---------|----------|-------------|
-| **AS-PERF-2-1** | Redis Caching Layer | High | Cache agent configs, session data, frequently accessed data; TTL, invalidation, warming. |
-| **AS-PERF-2-2** | CDN Integration | High | CDN for widget script delivery to reduce global latency. |
-| **AS-PERF-2-3** | Connection Pooling | High | Same as AS-WS-2-1 (WebSocket server). |
+| **AS-PERF-2-1** | Redis Caching Layer | High | Cache agent configs, session data, frequently accessed data; TTL, invalidation, warming. **Moved to v0.3.0.** |
+| **AS-PERF-2-2** | CDN Integration | High | CDN for widget script delivery to reduce global latency. **Moved to future release (post v0.3.0).** |
+| **AS-PERF-2-3** | Connection Pooling | High | Same as AS-WS-2-1 (WebSocket server). **Moved to future release; will not ship in v0.2.0.** |
 
 ### Observability — [askable-observability.md](../../apps/askable/askable-observability.md)
 
@@ -98,8 +98,8 @@ No features planned for v0.2.0; storage and scalability enhancements are deferre
 | Feature ID | Feature | Priority | Description |
 |------------|---------|----------|-------------|
 | **AS-TEST-2-1** | Unit Testing Framework | High | ✅ **Completed** — Vitest-based unit testing framework and utilities. |
-| **AS-TEST-2-2** | Integration Testing (Framework + Test Cases) | High | Integration testing framework and core API/service test cases with defined coverage requirements. |
-| **AS-TEST-2-3** | E2E Testing Framework & Common Scenarios | High | E2E framework (Playwright/Cypress) and test cases for common user scenarios (widget, WS, key flows). |
+| **AS-TEST-2-2** | Integration Testing (Framework + Test Cases) | High | ✅ **Completed** — Integration testing framework and core API/service test cases with defined coverage requirements. |
+| **AS-TEST-2-3** | E2E Testing Framework & Common Scenarios | High | ✅ **Completed** — E2E framework (Playwright/Cypress) and test cases for common user scenarios (widget, WS, key flows). |
 | **AS-TEST-2-4** | Test Coverage Requirements & Reporting (60% v0.2.0)** | High | Coverage requirements and reporting targeting **60% combined** for v0.2.0, wired into CI and go/no-go criteria. |
 
 ### Release-level features (added via rlse docs)

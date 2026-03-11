@@ -87,12 +87,14 @@ function buildEnrichmentPrompt(business: {
   industry?: string | null;
   subIndustry?: string | null;
   country?: string | null;
-  revenueMin?: number | null;
-  revenueMax?: number | null;
+  revenueMin?: number | bigint | null;
+  revenueMax?: number | bigint | null;
   employeeCount?: number | null;
   [key: string]: any;
 }): string {
   const cfg = BUSINESS_ENRICHMENT_CONFIG;
+  const revMin = business.revenueMin != null ? String(business.revenueMin) : '?';
+  const revMax = business.revenueMax != null ? String(business.revenueMax) : '?';
   const businessContext = [
     `Name: ${business.name}`,
     business.website ? `Website: ${business.website}` : null,
@@ -100,7 +102,7 @@ function buildEnrichmentPrompt(business: {
     business.subIndustry ? `Sub-industry: ${business.subIndustry}` : null,
     business.country ? `Country: ${business.country}` : null,
     business.revenueMin != null || business.revenueMax != null
-      ? `Revenue range: ${business.revenueMin ?? '?'} - ${business.revenueMax ?? '?'}`
+      ? `Revenue range: ${revMin} - ${revMax}`
       : null,
     business.employeeCount != null
       ? `Employee count: ${business.employeeCount}`

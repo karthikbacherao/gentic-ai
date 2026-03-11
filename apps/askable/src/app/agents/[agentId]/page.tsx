@@ -178,7 +178,7 @@ export default function AgentPage({ params }: { params: Promise<{ agentId: strin
             >
               {agent && (
                 <Script
-                  src={`/versions/v0.1.2/askable-ws.js?v=${Date.now()}`}
+                  src={`/versions/v0.1.2/askable-ws.js`}
                   data-site-id={agentId}
                   data-widget-type="ws"
                   data-api-base-url={typeof window !== 'undefined' ? window.location.origin : ''}

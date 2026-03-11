@@ -35,15 +35,17 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
-| *(none – all previously planned v0.2.0 performance features have been moved to v0.3.0 scope)* |  |  |  |  |  |
+| **AS-PERF-2-1** | **Redis Caching Layer** | High | ⏭ Moved to v0.3.0 | Implement Redis caching for agent configs, session data, and frequently accessed data (rescheduled from v0.2.0). | See detailed spec under Version 0.3.0; implementation now tracked for v0.3.0. |
+| **AS-PERF-2-2** | **CDN Integration** | High | ⏭ Deferred | Integrate CDN for widget script delivery to reduce global latency (moved out of v0.2.0; target future release post v0.3.0). | See detailed spec in this doc; implementation date TBD. |
+| **AS-PERF-2-3** | **Connection Pooling** | High | ⏭ Deferred | Implement connection pooling for WebSocket server (aligned with AS-WS-2-1; not shipping in v0.2.0). | See AS-WS-2-1 and detailed spec below; rescope to future release. |
 
 ### Version 0.3.0 (Future Release)
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
 | **AS-PERF-2-1** | **Redis Caching Layer** | High | ❌ Not Started | Implement Redis caching for agent configs, session data, and frequently accessed data | Cache strategy, TTL management, cache invalidation, cache warming |
-| **AS-PERF-2-2** | **CDN Integration** | High | ❌ Not Started | Integrate CDN for widget script delivery to reduce global latency | CDN configuration, asset optimization, cache headers, geographic distribution |
-| **AS-PERF-2-3** | **Connection Pooling** | High | ❌ Not Started | Implement connection pooling for WebSocket server to improve connection establishment speed | Pool management, connection reuse, health checks, failover |
+| **AS-PERF-2-2** | **CDN Integration** | High | ❌ Not Started | Integrate CDN for widget script delivery to reduce global latency (moved from v0.2.0 scope). | CDN configuration, asset optimization, cache headers, geographic distribution |
+| **AS-PERF-2-3** | **Connection Pooling** | High | ❌ Not Started | Implement connection pooling for WebSocket server to improve connection establishment speed (rescheduled from v0.2.0). | Pool management, connection reuse, health checks, failover |
 | **AS-PERF-2-4** | **Performance Monitoring** | High | ❌ Not Started | Implement comprehensive performance monitoring and metrics collection | Metrics collection, APM integration, dashboards, alerting |
 | **AS-PERF-2-5** | **Database Query Optimization** | Medium | ❌ Not Started | Optimize database queries, add indexes, implement query monitoring | Query analysis, index optimization, slow query logging, query caching |
 | **AS-PERF-3-1** | **Advanced Caching Strategies** | High | ❌ Not Started | Multi-level caching, cache warming, intelligent cache invalidation | L1/L2 cache, predictive caching, cache analytics |

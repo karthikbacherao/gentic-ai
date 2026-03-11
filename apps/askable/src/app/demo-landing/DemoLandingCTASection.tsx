@@ -69,9 +69,9 @@ export default function DemoLandingCTASection({ content }: { content?: Partial<C
         },
       }}
     >
-      {/* Embeddable Voice Widget (AS-WIDGET-2-6) + Voice Form (AS-WIDGET-2-8): embed in left column, attaches to CTA form so agent can fill it by voice */}
+      {/* Embeddable Voice Widget (AS-WIDGET-2-6) + Voice Form (AS-WIDGET-2-8): embed in left column, attaches to CTA form so agent can fill it by voice. Use stable URL so script loads once (avoid Date.now() which caused re-renders to load script twice and double responses). */}
       <Script
-        src={`/versions/dev/askable-ws.js?v=${Date.now()}`}
+        src="/versions/dev/askable-ws.js"
         data-site-id="askable-phone-agent"
         data-widget-type="ws"
         data-api-base-url={apiBaseUrl}

@@ -13,9 +13,15 @@
     "clean": "rm -rf dist .next node_modules",
     "/*later-lint": "turbo lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+
+		"db:migrate:dev": "turbo run db:migrate:dev --filter=packages/database",
+  	"db:seed:dev": "turbo run db:seed:dev --filter=packages/database",
+  	"db:setup:staging": "turbo run db:migrate:deploy db:seed:staging --filter=packages/database",
+
     "db:migrate:deploy": "turbo run db:migrate:deploy",
     "db:push": "turbo run db:push",
     "db:seed": "turbo run db:seed",
+
     "generate": "turbo run generate",
     "test:unit": "turbo run test --filter=askable",
     "test": "vitest run",

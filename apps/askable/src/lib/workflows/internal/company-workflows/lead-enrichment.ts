@@ -78,7 +78,9 @@ ${freeForm}
 Your task:
 1. Infer as much as you can about the business and the key decision makers from the free-form text above.
 2. If only an email is provided, try to infer the business and person behind it.
-3. For each contact you identify, capture a short summary and rationale, and answer the Askable-specific questions and signals below.
+3. If only a name and other details are provided, enrich with email, phone number, linkedin url, and more details about the person and business.
+4. For each contact you identify, capture a short summary and rationale, and answer the Askable-specific questions and signals below.
+5. You must enrich with email address and phone number if you can infer them.
 
 Askable-specific questions to answer about each contact:
 ${questionsBlock}

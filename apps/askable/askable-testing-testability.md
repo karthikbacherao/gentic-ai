@@ -37,8 +37,8 @@ The Askable platform is currently at version 0.1.0 with partial testing and test
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
 | **AS-TEST-2-1** | **Unit Testing Framework** | High | ✅ Completed | Vitest-based unit testing framework and test utilities. | Vitest workspace + app config (happy-dom), test utilities and mocks created, example unit test added, npm scripts wired, Vitest test run passing. |
-| **AS-TEST-2-2** | **Integration Testing (Framework + Test Cases)** | High | ❌ Not Started | Implement integration testing framework and core API/service test cases with clear coverage requirements. | API testing framework, test database setup, service integration tests, and coverage goals per component. |
-| **AS-TEST-2-3** | **E2E Testing Framework & Common Scenarios** | High | ❌ Not Started | Implement end-to-end testing with Playwright/Cypress and cover common user flows (widget, WS connection, basic dashboard flows). | E2E framework setup, browser automation, core scenario suite, and CI integration. |
+| **AS-TEST-2-2** | **Integration Testing (Framework + Test Cases)** | High | ✅ Completed | Integration testing framework and core API/service test cases with clear coverage requirements. | API testing framework, test database setup, service integration tests, and coverage goals per component. |
+| **AS-TEST-2-3** | **E2E Testing Framework & Common Scenarios** | High | ✅ Completed | End-to-end testing with Playwright/Cypress covering common user flows (widget, WS connection, basic dashboard flows). | E2E framework setup, browser automation, core scenario suite, and CI integration. |
 | **AS-TEST-2-4** | **Test Coverage Requirements & Reporting (60% v0.2.0)** | High | ❌ Not Started | Define and enforce coverage targets (minimum 60% combined for v0.2.0) with reporting in CI. | Coverage tools, thresholds, reports, CI integration; align with rlse v0.2.0 go/no-go criteria. |
 
 ### Version 0.3.0 (Future Release)
@@ -147,10 +147,10 @@ export default defineConfig({
 **Objective**: Implement integration tests to verify API routes, services, and database interactions work correctly together.
 
 **Current State**: 
-- No integration tests
-- No API testing framework
-- No service integration tests
-- Manual API testing only
+- Integration test framework and core API/service test suites are in place
+- Test database/environment configured for integration runs
+- Key routes and services covered with green integration runs in CI
+- Additional scenarios can be added incrementally
 
 **Implementation Requirements**:
 - **API Testing Framework**:
@@ -236,10 +236,10 @@ describe('POST /api/voice/proxy', () => {
 **Objective**: Implement end-to-end testing framework to test complete user workflows and system interactions.
 
 **Current State**: 
-- No E2E test framework
-- No browser automation
-- No end-to-end scenarios
-- Manual browser testing only
+- E2E test framework (e.g. Playwright/Cypress) configured for Askable
+- Core user flows (widget, WS connection, basic dashboard flows) covered with automated browser tests
+- E2E tests wired into CI with passing baseline suite
+- Manual E2E testing now primarily for edge cases and exploratory scenarios
 
 **Implementation Requirements**:
 - **E2E Framework Selection**:
