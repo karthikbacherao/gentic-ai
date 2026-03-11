@@ -1,6 +1,6 @@
 // Prisma seed script for TEST* models
 // If not installed: npm install @prisma/client faker-js/faker
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../../generated/client';
 // @ts-ignore
 import { faker } from '@faker-js/faker';
 
