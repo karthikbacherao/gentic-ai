@@ -134,6 +134,103 @@ module.exports = {
       ],
     },
   },
+  onboardingAgent: {
+    hero: {
+      headline: 'Voice-Led Onboarding That Feels Human',
+      subheadline:
+        'Let Askable guide every new customer through a personalised, conversational onboarding flow—capturing the right details with voice, not forms.',
+      ctaPrimary: 'Try the onboarding demo',
+      ctaSecondary: 'See industries & use cases',
+      benefits: [
+        'Turn static onboarding forms into guided conversations',
+        'Capture richer context about goals, preferences, and constraints',
+        'Reduce drop-offs with short, natural voice questions',
+        'Pipe structured onboarding data into your CRM or workflows',
+      ],
+    },
+    industries: {
+      title: 'Onboarding agents across industries',
+      subtitle:
+        'Askable’s voice-led onboarding can qualify, educate, and activate customers in the first conversation—no matter your vertical.',
+      items: [
+        {
+          id: 'bfsi',
+          title: 'BFSI',
+          subtitle: 'Wealth, lending, and insurance onboarding',
+          description:
+            'Guide new customers through KYC, risk profiling, and product selection with voice-led flows that stay policy-aware.',
+          features: [
+            'Risk profile discovery',
+            'Goal-based investment onboarding',
+            'Pre-qualification for loans and cards',
+            'Policy explanation and consent capture',
+          ],
+          href: '/industries/bfsi',
+        },
+        {
+          id: 'ecommerce',
+          title: 'E-commerce',
+          subtitle: 'High-intent shopper onboarding',
+          description:
+            'Understand purchase intent, use cases, and constraints in minutes to personalise recommendations from day one.',
+          features: [
+            'Purchase intent discovery',
+            'Use-case and budget capture',
+            'Preference-based product onboarding',
+            'Frictionless account setup',
+          ],
+          href: '/industries/ecommerce',
+        },
+        {
+          id: 'travel',
+          title: 'Travel & Tourism',
+          subtitle: 'Trip and membership onboarding',
+          description:
+            'Collect trip preferences, constraints, and traveller profiles via voice to propose the right packages instantly.',
+          features: [
+            'Trip preference intake',
+            'Visa and document readiness',
+            'Membership tier onboarding',
+            'Pre-trip guidance and upsells',
+          ],
+          href: '/industries/travel',
+        },
+        {
+          id: 'realestate',
+          title: 'Real Estate',
+          subtitle: 'Buyer and tenant onboarding',
+          description:
+            'Qualify buyers and tenants with voice-led questions about budget, timelines, and preferences before handoff.',
+          features: [
+            'Buyer and tenant qualification',
+            'Budget and timeline capture',
+            'Property preference discovery',
+            'Warm handoff to sales teams',
+          ],
+          href: '/industries/realestate',
+        },
+      ],
+    },
+    demo: {
+      title: 'Real-time onboarding demo',
+      subtitle:
+        'Talk to the onboarding agent on the left and see the exact questions it uses to turn a cold visitor into an activated customer.',
+      helperText:
+        'As you speak, Askable fills a structured onboarding form behind the scenes—so your team and systems receive clean, actionable data.',
+      questions: [
+        'What brings you to us today, and what are you hoping to achieve in the next 3–6 months?',
+        'Which product or solution are you most interested in exploring first?',
+        'How are you handling this problem today, and what’s limiting your current approach?',
+        'Who will be the primary users or teams using our product day to day?',
+        'Roughly how many customers, leads, or transactions do you handle in a typical month?',
+        'What tools or systems do you already use that we should integrate with?',
+        'Are there any security, compliance, or approval requirements we should be aware of?',
+        'What does a successful onboarding look like for you in the first 30 days?',
+        'Who else on your team should be involved in the onboarding process?',
+        'When are you hoping to go live if everything looks like a good fit?',
+      ],
+    },
+  },
   menu: [
     { label: 'Overview', href: '/askable' },
     { label: 'Knowledge Sources', href: '/askable/knowledge' },

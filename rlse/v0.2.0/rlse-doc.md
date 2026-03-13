@@ -2,7 +2,7 @@
 
 **Release version:** v0.2.0  
 **Rlse mgmt owner:** Karthik Bacherao  
-**Last updated:** 2026-02-21
+**Last updated:** 2026-03-13
 
 ---
 
@@ -10,9 +10,9 @@
 
 | Status | Value | Target date |
 |--------|--------|-------------|
-| Dev status | <span style="color:#e67700">**In progress**</span> | 2026-03-05 |
-| QA status | <span style="color:#c00">**Not started**</span> | 2026-03-10 |
-| Integration status | <span style="color:#c00">**Not started**</span> | 2026-03-12 |
+| Dev status | <span style="color:green">**Complete (2026-03-13)**</span> | 2026-03-05 |
+| QA status | <span style="color:green">**In progress**</span> | 2026-03-10 |
+| Integration status | <span style="color:green">**In progress**</span> | 2026-03-12 |
 | Overall release status | <span style="color:#e67700">**Planned**</span> | 2026-03-15 |
 
 *Legend: <span style="color:green">**Green**</span> = Complete / Released · <span style="color:#e67700">**Orange**</span> = In progress / On track · <span style="color:#c00">**Red**</span> = Not started / Blocked*
@@ -30,7 +30,67 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 - **In scope (estimated):** Connection pooling (RLSE-001), language detection fix (RLSE-002), **website agents non-responsive fix** (voice-proxy timers; see **Release-level fixes**), **CSP evaluation & hardening for askable-widget audio processing** (see `apps/askable/src/widget/CSP-OPTIONS.md`), test coverage 60% (combined integration + regression), security/dependency follow-up, **basic e-commerce integration for product discovery and cart functionality** (FEAT-0.2-EXT-001, external request), **conversation summary emails only to configured admins (agent-level config)** (FEAT-0.2-RLSE-001), and the v0.2.0 features listed in **Planned scope (from askable docs)** below. Prioritization and phasing of that list is to be confirmed by the team (not all items may ship in a single release).
 - **Out of scope / deferred for v0.2.0 unless explicitly added:** Full dashboard UI completion, encryption at rest, comprehensive audit logging, horizontal scaling, full E2E automation. Items explicitly marked for v0.3.0 in the askable docs (e.g. load balancing, recommended product URLs, intent-based auto-open) remain out of scope for v0.2.0.
 
+**Brief summary of planned features (v0.2.0):**
+
+- **WebSocket server / agents:** Dynamic handoff to human agents, Leads & Customer Data Collection, LeadsQual and PreSales agent flows, and a customer‑service agent pattern (customer demo) with data‑aware answering and dashboard navigation intents.
+- **Widget & UX:** Embeddable voice widgets and voice forms for askable‑ws, basic widget analytics, CSP‑hardened audio processing, and enhanced customization for the WS widget (brand‑aligned colors, copy, and size/label presets).
+- **E‑commerce & notifications:** Basic e‑commerce integration for product discovery and cart actions, and conversation summary emails targeted only to configured admins.
+- **Testing & quality:** Unit/integration/E2E frameworks and coverage/reporting plumbing aligned to the v0.2.0 60% combined integration + regression coverage target.
+
 **Project / apps:** Askable (apps/askable), Knowledge Service (apps/knowledge-service), Dashboard (apps/dashboard); shared packages (packages/ui, packages/lib, packages/database).
+
+---
+
+## Timeline
+
+| Milestone | Target date | Status / notes |
+|-----------|-------------|----------------|
+| Code freeze | 2026-03-04 | <span style="color:green">**Complete**</span> — Code changes after this date are fixes only. |
+| DEV complete | 2026-03-05 | <span style="color:green">**Complete (2026-03-13)**</span> — All planned dev items implemented for v0.2.0. |
+| UT complete | 2026-03-07 | <span style="color:green">**Complete**</span> — Unit tests green; coverage targets for v0.2.0 met or documented. |
+| QA – Smoke | 2026-03-10 | <span style="color:#e67700">**In progress**</span> — Regression/smoke suite running. |
+| QA – Regression | 2026-03-11 | <span style="color:#e67700">**In progress**</span> — Full regression suite in progress. |
+| QA – Integration | 2026-03-12 | <span style="color:#e67700">**In progress**</span> — API/DB integration tests in progress. |
+| QA – Sign-off | 2026-03-13 | Pending — All test suites must be passing, ready for release. |
+| Go/no-go | 2026-03-14 | Owner: Karthik Bacherao |
+| Release date | 2026-03-15 | Target ship date |
+
+---
+
+## Go/no-go decision criteria
+
+### Expected targets at go/no-go
+
+- **Code coverage:** Minimum **60%** combined integration + regression line coverage (per v0.1.0 roadmap). Measured via `npm run test:unit:coverage` and combined integration/regression coverage. Exceptions documented in this doc.
+- **Integration test pass rate:** 100% (or documented exceptions and process).
+- **Regression run status:** All critical tests passing; process for known flakes or skipped tests documented.
+- **Perf run status:** No critical regressions; performance tests run if defined; baseline or "no regression" policy.
+- **Security test run status:** `npm audit` and secret scan run; no critical/high unmitigated; exceptions require rlse-mgmt owner approval and mitigation plan.
+- **Open bugs:** See "Deciding on open bugs at release date" below.
+
+### Deciding on open bugs at release date
+
+- **P0 / P1:** No open P0 or P1 bugs at go/no-go. If one is found, fix before release or slip release.
+- **P2:** May ship with open P2 only if: (1) documented in "Open bugs and gating issues" below, (2) impact and mitigation/workaround described, (3) rlse-mgmt owner and tech lead approve.
+- **P3+:** May be deferred with a tracking issue; list in open bugs with "defer" decision.
+- **Approvers for shipping with known bugs:** Rlse mgmt owner + tech lead (or as per project).
+- **Per-bug requirement:** Severity, impact, mitigation or workaround, and decision (ship / defer / fix before release) must be recorded in the open bugs section.
+
+---
+
+## Open bugs or other gating issues tracked by rlse-mgmt
+
+| ID | Summary | Severity | Status | Decision |
+|----|---------|----------|--------|----------|
+| RLSE-001 | Phone call agent connection times ~10s; connection pooling required. | P2 (Performance) | Open | Target fix in v0.2.0 (connection pooling on WS server). |
+| RLSE-002 | Language detection flaky; agent may speak in wrong language. | P3 (Low) | Open | Target fix in v0.2.0. |
+
+*Update this table as bugs are found or resolved. Keep it as the single place for gating items for v0.2.0.*
+
+**Fixed bugs:** See [bug-fixes.md](./bug-fixes.md) for a list of bugs fixed in this release.
+
+---
+Add code coverage criteria and status at the time of rlse here.
 
 ---
 
@@ -118,57 +178,6 @@ No features planned for v0.2.0; storage and scalability enhancements are deferre
 
 **Note:** The askable docs also define v0.3.0 roadmaps (e.g. load balancing, advanced theming, recommended product URLs, intent-based auto-open). Those are out of scope for v0.2.0.
 
----
-
-## Timeline
-
-| Milestone | Target date | Status / notes |
-|-----------|-------------|----------------|
-| Code freeze | 2026-03-04 | Only fixes after this date |
-| DEV complete | 2026-03-05 | All planned features implemented |
-| UT complete | 2026-03-07 | Unit tests green; coverage threshold met |
-| QA – Smoke | 2026-03-10 | Regression/smoke suite pass |
-| QA – Regression | 2026-03-11 | Full regression suite pass |
-| QA – Integration | 2026-03-12 | API/DB integration tests pass |
-| QA – Sign-off | 2026-03-13 | All test suites passing, ready for release |
-| Go/no-go | 2026-03-14 | Owner: Karthik Bacherao |
-| Release date | 2026-03-15 | Target ship date |
-
----
-
-## Go/no-go decision criteria
-
-### Expected targets at go/no-go
-
-- **Code coverage:** Minimum **60%** combined integration + regression line coverage (per v0.1.0 roadmap). Measured via `npm run test:unit:coverage` and combined integration/regression coverage. Exceptions documented in this doc.
-- **Integration test pass rate:** 100% (or documented exceptions and process).
-- **Regression run status:** All critical tests passing; process for known flakes or skipped tests documented.
-- **Perf run status:** No critical regressions; performance tests run if defined; baseline or "no regression" policy.
-- **Security test run status:** `npm audit` and secret scan run; no critical/high unmitigated; exceptions require rlse-mgmt owner approval and mitigation plan.
-- **Open bugs:** See "Deciding on open bugs at release date" below.
-
-### Deciding on open bugs at release date
-
-- **P0 / P1:** No open P0 or P1 bugs at go/no-go. If one is found, fix before release or slip release.
-- **P2:** May ship with open P2 only if: (1) documented in "Open bugs and gating issues" below, (2) impact and mitigation/workaround described, (3) rlse-mgmt owner and tech lead approve.
-- **P3+:** May be deferred with a tracking issue; list in open bugs with "defer" decision.
-- **Approvers for shipping with known bugs:** Rlse mgmt owner + tech lead (or as per project).
-- **Per-bug requirement:** Severity, impact, mitigation or workaround, and decision (ship / defer / fix before release) must be recorded in the open bugs section.
-
----
-
-## Open bugs or other gating issues tracked by rlse-mgmt
-
-| ID | Summary | Severity | Status | Decision |
-|----|---------|----------|--------|----------|
-| RLSE-001 | Phone call agent connection times ~10s; connection pooling required. | P2 (Performance) | Open | Target fix in v0.2.0 (connection pooling on WS server). |
-| RLSE-002 | Language detection flaky; agent may speak in wrong language. | P3 (Low) | Open | Target fix in v0.2.0. |
-
-*Update this table as bugs are found or resolved. Keep it as the single place for gating items for v0.2.0.*
-
-**Fixed bugs:** See [bug-fixes.md](./bug-fixes.md) for a list of bugs fixed in this release.
-
----
 
 ## Related docs
 
