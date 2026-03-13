@@ -161,6 +161,100 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
       expect(response.status).toBe(200);
       expect(data.systemPrompt.toLowerCase()).toContain('hindi');
     });
+
+    it('should return ephemeral token when GCP project is configured', async () => {
+      const originalProjectId = process.env.GCP_PROJECT_ID;
+      const fetchMock = vi
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce({
+          ok: true,
+          text: async () =>
+            JSON.stringify({ token: 'ephemeral-it-token', expiresIn: 600 }),
+        } as any);
+
+      process.env.GCP_PROJECT_ID = 'integration-test-project';
+
+      const requestBody = {
+        siteId: testSiteId,
+        fingerprint: `${testFingerprint}-ephemeral`,
+        language: 'en',
+        mode: 'live',
+      };
+
+      const request = new NextRequest(
+        'http://localhost:3000/api/askable/widget-session',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: testOrigin,
+          },
+          body: JSON.stringify(requestBody),
+        },
+      );
+
+      const response = await widgetSessionPOST(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalled();
+      expect(data.token).toBe('ephemeral-it-token');
+      expect(data.expiresIn).toBe(600);
+      // In the ephemeral token path, systemPrompt is encoded server-side, so it is not returned
+      expect(data.systemPrompt).toBeUndefined();
+
+      fetchMock.mockRestore();
+      process.env.GCP_PROJECT_ID = originalProjectId;
+    });
+
+    it('falls back to API key when ephemeral token creation fails', async () => {
+      const originalProjectId = process.env.GCP_PROJECT_ID;
+      const originalApiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+
+      process.env.GCP_PROJECT_ID = 'integration-test-project';
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY = 'integration-test-api-key';
+
+      const fetchMock = vi
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 500,
+          statusText: 'Internal Error',
+          text: async () => 'upstream error',
+        } as any);
+
+      const requestBody = {
+        siteId: testSiteId,
+        fingerprint: `${testFingerprint}-fallback`,
+        language: 'en',
+        mode: 'live',
+      };
+
+      const request = new NextRequest(
+        'http://localhost:3000/api/askable/widget-session',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: testOrigin,
+          },
+          body: JSON.stringify(requestBody),
+        },
+      );
+
+      const response = await widgetSessionPOST(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalled();
+      expect(data.token).toBe('integration-test-api-key');
+      expect(typeof data.systemPrompt).toBe('string');
+      expect(data.note).toContain('Using API key directly');
+
+      fetchMock.mockRestore();
+      process.env.GCP_PROJECT_ID = originalProjectId;
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY = originalApiKey;
+    });
   });
 
   describe('IT-WS-002: Widget session creation (invalid siteId)', () => {

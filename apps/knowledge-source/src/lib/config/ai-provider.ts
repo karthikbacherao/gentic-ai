@@ -41,9 +41,12 @@ export function getAIProviderConfig(): AIProviderConfig {
       return {
         provider: 'google',
         apiKey: process.env.GOOGLE_AI_API_KEY!,
-        model: 'embedding-001',
+        // Use a Google embeddings model that is supported by the
+        // Gemini / Generative Language API.
+        // `gemini-embedding-001` is the current text embedding model.
+        model: 'gemini-embedding-001',
         dimensions: 768,
-        maxTokens: 2048,
+        maxTokens: 8192,
         supportsBatch: false
       }
     

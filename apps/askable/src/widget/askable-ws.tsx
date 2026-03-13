@@ -627,6 +627,49 @@ export function AskableWSWidgetComponent(props: {
             } else {
               widgetLog.warn('[AskableWS] display-url intent missing valid url', { payload });
             }
+          } else if (message.type === 'intent' && message.intent === 'navigate-tab' && message.payload) {
+            // For now, we treat navigate-tab as a request to surface a URL button that
+            // the user can click to open the relevant dashboard/tab. This keeps the
+            // widget logic simple and lets the host app handle actual navigation.
+            const payload = message.payload as { tabId?: string; reason?: string; focusSectionId?: string };
+            const rawTabId = typeof payload.tabId === 'string' ? payload.tabId.trim() : '';
+            if (!rawTabId) {
+              widgetLog.warn('[AskableWS] navigate-tab intent missing tabId', { payload });
+            } else {
+              try {
+                let url: string;
+                if (typeof window !== 'undefined') {
+                  const base = new URL(window.location.href);
+                  base.searchParams.set('tab', rawTabId);
+                  url = base.toString();
+                } else {
+                  url = `/customer-service-demo?tab=${encodeURIComponent(rawTabId)}`;
+                }
+                const actionLabel =
+                  typeof payload.reason === 'string' && payload.reason.trim()
+                    ? payload.reason.trim()
+                    : `Open ${rawTabId} tab`;
+
+                const displayPayload = { url, actionLabel };
+                widgetLog.info('[AskableWS] Converting navigate-tab → display-url', {
+                  tabId: rawTabId,
+                  url,
+                  actionLabel,
+                });
+                const callback = onDisplayUrlRef.current;
+                if (callback) {
+                  callback(displayPayload);
+                  widgetLog.debug('[AskableWS] onDisplayUrl callback executed for navigate-tab');
+                } else {
+                  widgetLog.warn(
+                    '[AskableWS] onDisplayUrl ref is not set – URL bar may not show for navigate-tab',
+                    { tabId: rawTabId },
+                  );
+                }
+              } catch (e) {
+                widgetLog.error('[AskableWS] Failed to build URL for navigate-tab intent', e);
+              }
+            }
           } else if (message.type === 'intent' && message.intent === 'form_field_update' && message.payload) {
             const payload = message.payload as { fieldName?: string; value?: string };
             if (typeof payload.fieldName === 'string' && payload.fieldName.trim()) {

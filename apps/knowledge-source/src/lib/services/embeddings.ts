@@ -81,7 +81,9 @@ async function createOpenAIEmbedding(text: string): Promise<EmbeddingResult> {
 async function createGoogleEmbedding(text: string): Promise<EmbeddingResult> {
   try {
     const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!)
-    const model = genAI.getGenerativeModel({ model: 'embedding-001' })
+    // Use a Gemini text embeddings model that is supported by the API.
+    // `gemini-embedding-001` is the current text-only embedding model.
+    const model = genAI.getGenerativeModel({ model: 'gemini-embedding-001' })
 
     const result = await model.embedContent(text)
     const embedding = result.embedding.values
@@ -179,7 +181,7 @@ async function createOpenAIEmbeddingsBatch(texts: string[]): Promise<EmbeddingRe
 async function createGoogleEmbeddingsBatch(texts: string[]): Promise<EmbeddingResult[]> {
   try {
     const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!)
-    const model = genAI.getGenerativeModel({ model: 'embedding-001' })
+    const model = genAI.getGenerativeModel({ model: 'gemini-embedding-001' })
 
     // Google AI processes one text at a time, so we'll process them sequentially
     // to avoid rate limits
@@ -258,9 +260,9 @@ export function isValidForEmbedding(text: string): boolean {
       }
       break
     case 'google':
-      // Google AI has a limit of 2048 tokens for embedding-001
-      // Roughly 1 token = 4 characters, so we'll use 8000 characters as a safe limit
-      if (text.length > 8000) {
+      // Google Gemini embeddings have a limit of around 8192 tokens
+      // Roughly 1 token = 4 characters, so we'll use 30000 characters as a safe limit
+      if (text.length > 30000) {
         return false
       }
       break

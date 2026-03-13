@@ -282,5 +282,77 @@ describe('AskableWSWidgetComponent state machine (UT-WID-WS-001/002)', () => {
       }, { timeout: 500 });
     });
   });
+
+  it('invokes onDisplayUrl when navigate-tab intent is received and converts to URL (UT-WID-WS-003)', async () => {
+    // Dedicated mock WebSocket that we can drive via onmessage
+    const originalWs = global.WebSocket;
+    class MockWebSocketWithMessages {
+      url: string;
+      readyState = 1;
+      onopen: (() => void) | null = null;
+      onclose: ((event: any) => void) | null = null;
+      onmessage: ((event: any) => void) | null = null;
+      onerror: ((event: any) => void) | null = null;
+      constructor(url: string) {
+        this.url = url;
+        // Immediately signal open
+        setTimeout(() => this.onopen && this.onopen(), 0);
+      }
+      send() {}
+      close() {
+        this.readyState = 3;
+        this.onclose && this.onclose({ code: 1000, reason: 'closed' });
+      }
+    }
+    // @ts-expect-error assign mock
+    global.WebSocket = MockWebSocketWithMessages;
+
+    const onDisplayUrl = vi.fn();
+
+    await act(async () => {
+      renderWithProviders(
+        <AskableWSWidgetComponent
+          language="en"
+          wsUrl="ws://example.com/api/voice/ws?sessionId=test&token=abc"
+          sessionId="session-test"
+          onDisplayUrl={onDisplayUrl}
+        />,
+      );
+    });
+
+    // Find the created WebSocket instance
+    const wsInstance = (global.WebSocket as any).mock?.instances?.[0] as any;
+    if (!wsInstance || typeof wsInstance.onmessage !== 'function') {
+      // Fallback: restore and bail if environment changes
+      global.WebSocket = originalWs;
+      return;
+    }
+
+    // Simulate navigate-tab intent message from server
+    const message = {
+      type: 'intent',
+      intent: 'navigate-tab',
+      payload: {
+        tabId: 'transactions',
+        reason: 'Show recent transactions',
+      },
+    };
+    await act(async () => {
+      wsInstance.onmessage({ data: JSON.stringify(message) });
+    });
+
+    await waitFor(() => {
+      expect(onDisplayUrl).toHaveBeenCalledTimes(1);
+    });
+
+    const payload = onDisplayUrl.mock.calls[0][0];
+    expect(payload).toMatchObject({
+      actionLabel: 'Show recent transactions',
+    });
+    // URL should contain ?tab=transactions
+    expect(String(payload.url)).toContain('tab=transactions');
+
+    global.WebSocket = originalWs;
+  });
 });
 

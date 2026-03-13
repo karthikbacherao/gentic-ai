@@ -35,7 +35,7 @@
     "format": "prisma format",
     "generate": "prisma generate",
     "lint": "eslint . --max-warnings 0",
-    "prebuild": "npm run generate",
+    "pre-build": "npm run generate",
     "predev": "npm run generate",
     "studio": "prisma studio",
     "clean": "rm -rf dist .next node_modules"

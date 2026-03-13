@@ -128,6 +128,35 @@ export function buildFormSubmitIntent(): FormSubmitIntentMessage {
   return { type: 'intent', intent: 'form_submit', payload: {} };
 }
 
+/** Navigate-tab intent – server tells dashboard UI to focus a specific tab. */
+export interface NavigateTabPayload {
+  tabId: string;
+  reason?: string;
+  focusSectionId?: string;
+}
+
+export interface NavigateTabIntentMessage {
+  type: 'intent';
+  intent: 'navigate-tab';
+  payload: NavigateTabPayload;
+}
+
+/** Build the client message for navigate-tab. Caller must JSON.stringify before sending. */
+export function buildNavigateTabIntent(
+  tabId: string,
+  options?: { reason?: string; focusSectionId?: string }
+): NavigateTabIntentMessage {
+  return {
+    type: 'intent',
+    intent: 'navigate-tab',
+    payload: {
+      tabId: String(tabId).trim(),
+      ...(options?.reason && { reason: String(options.reason).trim() }),
+      ...(options?.focusSectionId && { focusSectionId: String(options.focusSectionId).trim() }),
+    },
+  };
+}
+
 export function getDisplayUrlIntentFromToolResponse(
   toolName: string,
   response: { success?: boolean; [key: string]: unknown },

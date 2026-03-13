@@ -47,7 +47,7 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 | **AS-WS-2-7** | Leads & Customer Data Collection | High | ✅ **Completed** | Collect lead/customer details (phone, email, name, basic qualifiers) from both website and phone-call agents as first-class WS features. |
 | **AS-WS-2-8** | LeadsQual Agent Flows | High | ✅ **Completed** | Specialized “LeadsQual” agent flows for qualifying inbound leads before human handoff, integrated with data collection. |
 | **AS-WS-2-9** | PreSales Agent Flows | High | ✅ **Completed** | Pre-sales agents that guide users through discovery/objections and then hand off warm leads to sales. |
-| **AS-WS-2-10** | Customer Service Agents with Data Collection & Knowledgeable Answering | High | ❌ Not Started | Customer service agents that collect case data and answer questions via Knowledge Service before optionally escalating. |
+| **AS-WS-2-10** | Customer Service Agents with Data Collection & Knowledgeable Answering | High | ✅ **Completed** | Customer service agents that collect case data and answer questions via Knowledge Service before optionally escalating. Implemented v1 for HappyInvestor.in demo with unified customer-context tool, navigate-tab/display intents, and CMS-backed portfolio/ticket data for Karthik and Aneesh. |
 | **AS-WS-2-11** | Basic E-commerce Integration | Medium | ✅ **Completed** | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations. **Source: External request (FEAT-0.2-EXT-001).** |
 | **AS-WS-2-12** | Conversation Summary Emails to Configured Admins | Medium | ✅ **Completed** | Send conversation summary emails only to configured admins; agent-level config for recipient list (fallback to env vars). See FEAT-0.2-RLSE-001 and [askable-ws-server.md](../../apps/askable/askable-ws-server.md). |
 
@@ -67,9 +67,9 @@ No additional v0.2.0 features planned; Knowledge Service roadmap items remain fu
 
 ### External Feature Requests — [prd-v0.2.0.md](../../docs/v0.2/prd-v0.2.0.md)
 
-| Feature ID | Feature | Priority | Description |
-|------------|---------|----------|-------------|
-| **FEAT-0.2-EXT-001** | Basic E-commerce Integration | Medium | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations (add to cart, view cart). **Source: External request.** |
+| Feature ID | Feature | Priority | Status | Description |
+|------------|---------|----------|--------|-------------|
+| **FEAT-0.2-EXT-001** | Basic E-commerce Integration | Medium | ✅ **Completed** | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations (add to cart, view cart). **Source: External request.** |
 
 ### Dashboard — [askable-dashboard.md](../../apps/askable/askable-dashboard.md)
 
@@ -100,7 +100,7 @@ No features planned for v0.2.0; storage and scalability enhancements are deferre
 | **AS-TEST-2-1** | Unit Testing Framework | High | ✅ **Completed** — Vitest-based unit testing framework and utilities. |
 | **AS-TEST-2-2** | Integration Testing (Framework + Test Cases) | High | ✅ **Completed** — Integration testing framework and core API/service test cases with defined coverage requirements. |
 | **AS-TEST-2-3** | E2E Testing Framework & Common Scenarios | High | ✅ **Completed** — E2E framework (Playwright/Cypress) and test cases for common user scenarios (widget, WS, key flows). |
-| **AS-TEST-2-4** | Test Coverage Requirements & Reporting (60% v0.2.0)** | High | Coverage requirements and reporting targeting **60% combined** for v0.2.0, wired into CI and go/no-go criteria. |
+| **AS-TEST-2-4** | Test Coverage Requirements & Reporting (60% v0.2.0) | High | ✅ **Completed** — Coverage requirements and reporting targeting **60% combined** for v0.2.0, wired into CI and go/no-go criteria. |
 
 ### Release-level features (added via rlse docs)
 

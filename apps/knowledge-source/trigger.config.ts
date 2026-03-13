@@ -24,6 +24,7 @@ export default defineConfig({
 	build: {
     extensions: [
       prismaExtension({
+        mode: "legacy",
         // Use the same version as the database package, this is required for the prisma extension to work
         version: "6.5.0",
         schema: "../../packages/database/prisma/schema.prisma",

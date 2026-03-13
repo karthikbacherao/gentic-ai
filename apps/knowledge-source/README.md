@@ -186,7 +186,7 @@ The service supports both OpenAI and Google Generative AI for creating embedding
 #### Provider Comparison
 | Feature | OpenAI | Google AI |
 |---------|--------|-----------|
-| Model | text-embedding-3-small | embedding-001 |
+| Model | text-embedding-3-small | text-embedding-004 |
 | Dimensions | 1536 | 768 |
 | Max Tokens | 8192 | 2048 |
 | Batch Support | Yes | Sequential |

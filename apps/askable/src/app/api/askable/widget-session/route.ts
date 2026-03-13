@@ -698,3 +698,12 @@ export async function OPTIONS(request: NextRequest) {
   });
 }
 
+// Test-only exports to allow unit tests to exercise prompt helpers without
+// affecting production behavior.
+export const __testExports = {
+  getRealTimeDetails,
+  getLanguageInstructions,
+  _buildFullSystemPromptLegacy,
+  getLiveLanguageCode,
+};
+

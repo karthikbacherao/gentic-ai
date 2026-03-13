@@ -797,7 +797,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         ? String(session.voiceName).trim()
         : (langShort && !langShort.startsWith('en') ? 'Aoede' : 'Orus');
 
-      // Build tools array: data collection + e-commerce tools
+      // Build tools array: data collection + e-commerce tools + customer service helpers
       const toolsArray = [];
 
       // Optional tools for leads/data-collection agents (send_collected_data)
@@ -829,6 +829,57 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                     description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
                   },
                 },
+              },
+            },
+          ],
+        });
+      }
+
+      // Customer context tool (demo v1) – enabled for HappyInvestor.in customer-service demo.
+      // This lets the agent fetch portfolio / tickets / transactions for Karthik or Aneesh
+      // by calling get_customer_context; the handler is backed by CMS data.
+      if (session.siteId === 'happy-investor-cs') {
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'get_customer_context',
+              description:
+                'Fetch customer-specific context for this question, such as portfolio summary, recent transactions, or ticket status. Use this when you need data about this specific customer, not generic policy answers.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  customerId: {
+                    type: 'STRING',
+                    description:
+                      "Logical identifier for the customer. For the HappyInvestor.in demo, use 'karthik' or 'aneesh'.",
+                  },
+                  question: {
+                    type: 'STRING',
+                    description:
+                      'Natural language description of what you are trying to answer for this customer (e.g. "current portfolio allocation", "latest ticket status").',
+                  },
+                  source: {
+                    type: 'STRING',
+                    description:
+                      "Optional hint for which backing store to use: 'knowledge', 'user_api', or 'combined'. In this demo you can omit it or use 'user_api'.",
+                  },
+                  knowledgeSourceId: {
+                    type: 'STRING',
+                    description:
+                      'Optional override for which Knowledge Source to use for policy/FAQ style questions (not required for this demo).',
+                  },
+                  userDataEndpoint: {
+                    type: 'STRING',
+                    description:
+                      'Optional logical name or relative path for a user data API route. In this demo it is not needed; data comes from a built-in source.',
+                  },
+                  additionalFilters: {
+                    type: 'OBJECT',
+                    description:
+                      'Optional key-value filters such as timeframe or account type. You can omit this for most questions in the demo.',
+                  },
+                },
+                required: ['customerId', 'question'],
               },
             },
           ],
@@ -1059,6 +1110,39 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             ],
           });
       }
+
+      // Customer service / dashboard navigation helper – navigate_dashboard_tab.
+      // Enabled for all website agents; UI will ignore it when no dashboard is present.
+      toolsArray.push({
+        functionDeclarations: [
+          {
+            name: 'navigate_dashboard_tab',
+            description:
+              'Use this when the user is asking about a topic that is best answered by focusing a specific dashboard tab (e.g. overview, portfolio, performance, risk, transactions, tickets, support). Call this WHILE you are answering; do not pause the conversation. Explain your answer in words as usual.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                tabId: {
+                  type: 'STRING',
+                  description:
+                    "Logical id of the tab to show. For the HappyInvestor.in wealth management demo, use one of: 'overview', 'portfolio', 'performance', 'risk', 'transactions', 'tickets', 'support'.",
+                },
+                reason: {
+                  type: 'STRING',
+                  description:
+                    'Optional, short explanation of why this tab is relevant to the user question.',
+                },
+                focusSectionId: {
+                  type: 'STRING',
+                  description:
+                    'Optional, logical id of a section within the tab (e.g. a specific chart or table) that should be brought into focus.',
+                },
+              },
+              required: ['tabId'],
+            },
+          },
+        ],
+      });
 
       const tools = toolsArray.length > 0 ? toolsArray : undefined;
 
@@ -1391,6 +1475,180 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                       id: fc.id || fc.name,
                       name: fc.name,
                       response: { success: false, error: 'Invalid or unknown field name for this form' },
+                    });
+                  }
+                } else if (fc.name === 'navigate_dashboard_tab' && fc.args && typeof fc.args === 'object') {
+                  // Display/navigation intent: tell the dashboard UI which tab to focus.
+                  const args = fc.args || {};
+                  const rawTabId = typeof args.tabId === 'string' ? args.tabId.trim() : '';
+                  const reason = typeof args.reason === 'string' ? args.reason.trim() : undefined;
+                  const focusSectionId =
+                    typeof args.focusSectionId === 'string' ? args.focusSectionId.trim() : undefined;
+
+                  if (!rawTabId) {
+                    functionResponses.push({
+                      id: fc.id || fc.name,
+                      name: fc.name,
+                      response: { success: false, error: 'tabId is required' },
+                    });
+                  } else {
+                    try {
+                      const { buildNavigateTabIntent } = require('@/lib/websocket/intent-messages');
+
+                      // Simple allowlist for demo / safety: restrict to a small, known set of tab ids.
+                      const allowedTabIds = new Set([
+                        'overview',
+                        'portfolio',
+                        'performance',
+                        'risk',
+                        'transactions',
+                        'tickets',
+                        'support',
+                      ]);
+
+                      const tabId = rawTabId;
+                      if (!allowedTabIds.has(tabId)) {
+                        logger.warn('navigate_dashboard_tab: rejected unknown tabId', {
+                          sessionId,
+                          tabId,
+                        });
+                        functionResponses.push({
+                          id: fc.id || fc.name,
+                          name: fc.name,
+                          response: { success: false, error: 'Unknown or unsupported tabId' },
+                        });
+                      } else {
+                        const intentMessage = buildNavigateTabIntent(tabId, {
+                          reason,
+                          focusSectionId,
+                        });
+                        if (clientWs.readyState === WebSocket.OPEN) {
+                          clientWs.send(JSON.stringify(intentMessage));
+                          logger.info('🧭 [VoiceProxy] Sent navigate-tab intent to client', {
+                            sessionId,
+                            tabId,
+                            reason,
+                            focusSectionId,
+                          });
+                        }
+                        functionResponses.push({
+                          id: fc.id || fc.name,
+                          name: fc.name,
+                          response: { success: true },
+                        });
+                      }
+                    } catch (intentErr) {
+                      logger.warn('navigate_dashboard_tab: failed to send intent', {
+                        error: intentErr?.message,
+                        sessionId,
+                      });
+                      functionResponses.push({
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        response: {
+                          success: false,
+                          error: intentErr?.message || 'Failed to send navigate-tab intent',
+                        },
+                      });
+                    }
+                  }
+                } else if (fc.name === 'get_customer_context' && fc.args && typeof fc.args === 'object') {
+                  // Simulated customer-context tool for HappyInvestor.in demo.
+                  // Uses CMS data for the two demo users (Karthik and Aneesh).
+                  try {
+                    const args = fc.args || {};
+                    const rawCustomerId = typeof args.customerId === 'string' ? args.customerId.trim() : '';
+                    const question = typeof args.question === 'string' ? args.question.trim() : '';
+                    const source = typeof args.source === 'string' ? args.source.trim().toLowerCase() : 'user_api';
+
+                    const demoConfig = require('@/cms/customer-service-demo');
+                    const users = Array.isArray(demoConfig.users) ? demoConfig.users : [];
+                    const normalizedId = rawCustomerId ? rawCustomerId.toLowerCase() : null;
+                    const user =
+                      users.find((u) => String(u.id).toLowerCase() === normalizedId) ||
+                      users.find((u) => String(u.name).toLowerCase() === normalizedId) ||
+                      users[0];
+
+                    if (!user) {
+                      functionResponses.push({
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        response: { success: false, error: 'Demo user not found' },
+                      });
+                    } else {
+                      const portfolio = user.portfolioSummary || {};
+                      const risk = user.riskMetrics || {};
+                      const transactions = user.transactions || [];
+                      const tickets = user.tickets || [];
+
+                      const summaries = [];
+
+                      summaries.push({
+                        source: 'user_api',
+                        title: `${user.name} portfolio snapshot`,
+                        summary: `${user.name}'s portfolio is approximately ${portfolio.totalValue} ${portfolio.currency} with a ${user.riskProfile.toLowerCase()} risk profile and about ${portfolio.allocationByAssetClass?.[0]?.value || 0}% in ${
+                          portfolio.allocationByAssetClass?.[0]?.label || 'Equity'
+                        }. One-month change is around ${portfolio.oneMonthChangePct}% and one-year change is around ${
+                          portfolio.oneYearChangePct
+                        }%.`,
+                        confidence: 0.9,
+                      });
+
+                      if (transactions.length > 0) {
+                        const latestTx = transactions[0];
+                        summaries.push({
+                          source: 'user_api',
+                          title: `${user.name} recent transaction`,
+                          summary: `Most recent transaction is a ${latestTx.type.toLowerCase()} in ${
+                            latestTx.instrument
+                          } on ${latestTx.date} for about ${latestTx.amount} ${portfolio.currency}, status ${latestTx.status}.`,
+                          confidence: 0.85,
+                        });
+                      }
+
+                      if (tickets.length > 0) {
+                        const latestTicket =
+                          tickets.find((t) => t.status === 'Open' || t.status === 'In Progress') || tickets[0];
+                        summaries.push({
+                          source: 'user_api',
+                          title: `${user.name} latest ticket`,
+                          summary: `Latest active ticket is ${latestTicket.id} about "${latestTicket.subject}", status ${latestTicket.status}, last updated on ${latestTicket.lastUpdated}.`,
+                          confidence: 0.8,
+                        });
+                      }
+
+                      const contextResponse = {
+                        success: true,
+                        summaries,
+                        rawData: {
+                          userId: user.id,
+                          name: user.name,
+                          segment: user.segment,
+                          riskProfile: user.riskProfile,
+                          portfolioSummary: portfolio,
+                          riskMetrics: risk,
+                          transactions,
+                          tickets,
+                          sourceHint: source,
+                          question,
+                        },
+                      };
+
+                      functionResponses.push({
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        response: contextResponse,
+                      });
+                    }
+                  } catch (err) {
+                    logger.warn('get_customer_context: failed to build demo response', {
+                      error: err?.message,
+                      sessionId,
+                    });
+                    functionResponses.push({
+                      id: fc.id || fc.name,
+                      name: fc.name,
+                      response: { success: false, error: err?.message || 'Failed to simulate customer context' },
                     });
                   }
                 } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
@@ -2012,5 +2270,11 @@ module.exports = {
   getSession,
   handleClientConnection,
   detectProtocol,
+  // Test-only helpers for unit coverage; not used in production code paths.
+  __testExports: {
+    getEffectiveLogLevel,
+    createLogger,
+    formatToolCallArgsForLog,
+  },
 };
 

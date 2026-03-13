@@ -2,19 +2,13 @@
 FROM node:20-alpine AS base
 WORKDIR /app
 
-
-# Define build-time args
-ARG SUPABASE_URL
-ARG SUPABASE_ANON_KEY
-ARG APP_URL
-
-# Set them as environment variables for build and runtime
-ENV SUPABASE_URL=$SUPABASE_URL
-ENV SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-ENV NEXT_PUBLIC_SUPABASE_URL=$SUPABASE_URL
-ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-ENV APP_URL=$APP_URL
-ENV NEXT_PUBLIC_APP_URL=$APP_URL
+## Build-time args
+#ARG _NEXT_PUBLIC_SUPABASE_URL
+#ARG _NEXT_PUBLIC_SUPABASE_ANON_KEY
+#
+## Set as env for build
+#ENV NEXT_PUBLIC_SUPABASE_URL=$_NEXT_PUBLIC_SUPABASE_URL
+#ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$_NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 # Install turbo globally
 RUN npm install -g turbo
@@ -40,21 +34,41 @@ WORKDIR /app
 COPY --from=pruner /app/out/json/ ./
 COPY --from=pruner /app/out/package-lock.json ./package-lock.json
 
-# Install dependencies (prod only)
-RUN npm ci --omit=dev
+# Install all deps (include dev) so Next.js build has typescript + @types/* for type-check
+RUN npm ci --legacy-peer-deps 
 
 # Copy full source to build
 COPY --from=pruner /app/out/full/ ./
+# Ensure askable src is present (turbo prune can omit files when .git is not in context)
+COPY --from=pruner /app/apps/askable/src ./apps/askable/src
 COPY packages/database/prisma ./packages/database/prisma
 RUN ls -la /app/packages/database/prisma
 
-WORKDIR /app/packages/database
-# Generate prisma client
-RUN npx prisma generate 
+RUN ls -la /app/apps/askable/
+COPY apps/askable/.env.production ./apps/askable/.env.production
+RUN ls -la apps/askable/
+#COPY /app/apps/askable/.env.production ./apps/askable/.env.production
 
+# Generate Prisma client (from packages/database so schema path is default)
+WORKDIR /app/packages/database
+ENV PRISMA_CLIENT_ENGINE_TYPE=library
+RUN npx prisma generate --schema=./prisma/schema.prisma
+
+# Verify Prisma client was generated successfully in the new location
+RUN test -d /app/packages/database/generated/client && echo "Prisma client generated successfully" || (echo "ERROR: Prisma client not found in generated/client" && exit 1)
+RUN ls -la /app/packages/database/generated/client/ | head -20 || echo "Cannot list Prisma client directory"
+
+# Test that Prisma client can be imported from the generated location
+WORKDIR /app/packages/database
+RUN node -e "try { const { PrismaClient } = require('./generated/client'); console.log('PrismaClient imported from generated/client successfully'); } catch(e) { console.error('PrismaClient import error:', e.message); process.exit(1); }"
 WORKDIR /app
-# Build Next.js app
-RUN npm run build --workspace=askable
+
+# Build Next.js app from app dir so path aliases (@/*) resolve correctly
+# Set NODE_PATH to ensure module resolution includes root node_modules
+WORKDIR /app/apps/askable
+ENV NODE_PATH=/app/node_modules
+RUN npm run build
+WORKDIR /app
 
 # Step 4: Runner
 FROM node:20-alpine AS runner
@@ -65,8 +79,7 @@ ENV PORT=8080
 # Copy production deps + built app
 COPY --from=installer /app ./
 
-# Start Next.js with WebSocket support (both on same port for Cloudflare compatibility)
-# Cloudflare can only proxy to one origin, so both HTTP and WebSocket must be on same port
-WORKDIR /app
-CMD ["npm", "run", "start", "--workspace=askable"]
+# Start Next.js
+ENV NODE_PATH=/app/node_modules
+CMD ["npm", "run", "start:next", "--workspace=askable"]
 
