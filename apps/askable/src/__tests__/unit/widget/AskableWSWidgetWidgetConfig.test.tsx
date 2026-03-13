@@ -141,4 +141,79 @@ describe('AskableWSWidget widget config from agent (UT-WID-WS-WIDGETCONFIG)', ()
     expect(css).toMatch(/rgba\(255,\s*255,\s*255,\s*0\.\d+\)/);
     expect(css).toContain('.askable-status');
   });
+
+  it('applies size presets to mic button when data-size is provided (AS-WIDGET-2-4, sizing)', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        wsUrl: 'ws://example.com/api/voice/ws?sessionId=test-session',
+        sessionId: 'test-session',
+      }),
+    } as any);
+
+    // Small button
+    window.initAskableWSWidget?.({
+      siteId: 'test-agent',
+      apiBaseUrl: 'http://localhost:3000',
+      size: 'small',
+    });
+
+    await vi.runAllTimersAsync();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const hostSmall = document.getElementById('askable-ws-widget-host');
+    const micSmall = hostSmall?.shadowRoot?.querySelector('.askable-mic-button') as HTMLElement | null;
+    expect(micSmall).not.toBeNull();
+
+    // Destroy and re-init with large to compare
+    window.askableWSWidget?.destroy?.();
+    document.body.innerHTML = '';
+
+    window.initAskableWSWidget?.({
+      siteId: 'test-agent',
+      apiBaseUrl: 'http://localhost:3000',
+      size: 'large',
+    });
+
+    await vi.runAllTimersAsync();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const hostLarge = document.getElementById('askable-ws-widget-host');
+    const micLarge = hostLarge?.shadowRoot?.querySelector('.askable-mic-button') as HTMLElement | null;
+    expect(micLarge).not.toBeNull();
+
+    // We can rely on offsetWidth/offsetHeight differences because the CSS sets explicit pixel sizes.
+    const smallWidth = micSmall?.offsetWidth ?? 0;
+    const largeWidth = micLarge?.offsetWidth ?? 0;
+    expect(largeWidth).toBeGreaterThan(smallWidth);
+  });
+
+  it('uses data-label / label config for accessible mic label (AS-WIDGET-2-4, branding/label)', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        wsUrl: 'ws://example.com/api/voice/ws?sessionId=test-session',
+        sessionId: 'test-session',
+      }),
+    } as any);
+
+    const customLabel = 'Talk to Askable Support';
+
+    window.initAskableWSWidget?.({
+      siteId: 'test-agent',
+      apiBaseUrl: 'http://localhost:3000',
+      label: customLabel,
+    });
+
+    await vi.runAllTimersAsync();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const host = document.getElementById('askable-ws-widget-host');
+    const micButton = host?.shadowRoot?.querySelector('.askable-mic-button') as HTMLElement | null;
+    expect(micButton).not.toBeNull();
+    expect(micButton?.getAttribute('aria-label')).toBe(customLabel);
+  });
 });

@@ -42,7 +42,7 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 
 | Feature ID | Feature | Priority | Status | Description |
 |------------|---------|----------|--------|-------------|
-| **AS-WS-2-1** | Connection Pooling | High | ❌ Not Started | Reuse Gemini WebSocket connections to improve connection establishment speed (addresses RLSE-001). Pool manager, reuse logic, health checks, pool size config. **Moved to future release (not shipping in v0.2.0).** |
+| **AS-WS-2-1** | Connection Pooling | High | ⏩ Moved | Reuse Gemini WebSocket connections to improve connection establishment speed (addresses RLSE-001). Pool manager, reuse logic, health checks, pool size config. **Moved to future release (not shipping in v0.2.0).** |
 | **AS-WS-2-6** | Dynamic Handoff to Human Agents | High | ✅ **Completed** | Intelligent handoff from AI agent to human sales/support agents; groups, dynamic phone selection, sticky routing, pre-call summaries, live CRM updates. |
 | **AS-WS-2-7** | Leads & Customer Data Collection | High | ✅ **Completed** | Collect lead/customer details (phone, email, name, basic qualifiers) from both website and phone-call agents as first-class WS features. |
 | **AS-WS-2-8** | LeadsQual Agent Flows | High | ✅ **Completed** | Specialized “LeadsQual” agent flows for qualifying inbound leads before human handoff, integrated with data collection. |
@@ -56,9 +56,9 @@ The following v0.2.0 features are documented in `apps/askable/askable-*.md`. Use
 | Feature ID | Feature | Priority | Description |
 |------------|---------|----------|-------------|
 | **AS-WIDGET-2-6** | Embeddable Voice Widget with Dynamic Actions | High | ✅ **Completed** – Embed mode for askable-ws (`data-embed`, `data-embed-container`, size/label config) for in-page placement (e.g. demo landing CTA) with a single mic button; reuses existing WS/audio pipeline. |
-| **AS-WIDGET-2-8** | Embeddable Voice Forms for Data Collection | High | ✅ **Completed** | Voice-powered embeddable forms: widget attaches via `data-form-id`, discovers form fields, sends schema to agent; tools `update_form_field` (live fill) and `submit_form` (form_submit intent); docs in askable-widget-docs. **Feature complete.** |
+| **AS-WIDGET-2-8** | Embeddable Voice Forms for Data Collection | High | ✅ **Completed** | Voice-powered embeddable forms: widget attaches via `data-form-id`, discovers fields, sends schema to agent; tools `update_form_field` (live fill) and `submit_form` (form_submit intent); docs in askable-widget-docs. **Feature complete.** |
 | **AS-WIDGET-2-2** | Basic Widget Analytics | High | ✅ **Completed** – Sparse, tenant-scoped analytics for widget loads, first mic click, session start/completion, and key error events across web widget and Exotel call flows. |
-| **AS-WIDGET-2-4** | Enhanced Customization | Medium | Theme, sizing, positioning, and branding options to align widgets with tenant branding. |
+| **AS-WIDGET-2-4** | Enhanced Customization | Medium | ✅ **Completed** – Minimal but extensible customization for the Askable WS widget: agent-driven colors and status texts, script-level size presets and label/branding hints so the floating/embed widget better matches tenant branding. Implemented only for `askable-ws.js` in v0.2.0; see `rlse/v0.2.0/design-docs/as-widget-2-4-design.md`. |
 | **AS-WIDGET-2-9** | CSP Evaluation & Implementation | High | ✅ **Completed** | Evaluate CSP options for audio processing (see `apps/askable/src/widget/CSP-OPTIONS.md`) and implement the most secure option that balances performance and compatibility for websites with strict CSPs. Implemented hybrid approach: AudioWorklet with separate file (primary) for better performance, with automatic fallback to ScriptProcessorNode for maximum CSP compatibility. See design doc: `rlse/v0.2.0/design-docs/as-widget-2-9-design.md`.
 
 ### Knowledge Service — [askable-knowledge-service.md](../../apps/askable/askable-knowledge-service.md)
