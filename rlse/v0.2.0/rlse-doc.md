@@ -2,7 +2,7 @@
 
 **Release version:** v0.2.0  
 **Rlse mgmt owner:** Karthik Bacherao  
-**Last updated:** 2026-03-14
+**Last updated:** 2026-03-15
 
 ---
 
@@ -13,7 +13,7 @@
 | Dev status | <span style="color:green">**Complete (2026-03-13)**</span> | 2026-03-05 |
 | QA status | <span style="color:green">**Complete (2026-03-13)**</span> | 2026-03-10 |
 | Integration status | <span style="color:green">**Complete (2026-03-13)**</span> | 2026-03-12 |
-| Overall release status | <span style="color:#e67700">**Planned**</span> | 2026-03-15 |
+| Overall release status | <span style="color:green">**Released (2026-03-15)**</span> | 2026-03-15 |
 
 *Legend: <span style="color:green">**Green**</span> = Complete / Released · <span style="color:#e67700">**Orange**</span> = In progress / On track · <span style="color:#c00">**Red**</span> = Not started / Blocked*
 
@@ -51,8 +51,8 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 | QA – Smoke | 2026-03-10 | <span style="color:green">**Complete (2026-03-13)**</span> — Regression/smoke suite completed. |
 | QA – Regression | 2026-03-11 | <span style="color:green">**Complete (2026-03-13)**</span> — Full regression suite completed (`npm run test:regression`, `npm run e2e:customer-deployment-regression`, `npm run e2e:feature-regression` all passing). |
 | QA – Integration | 2026-03-12 | <span style="color:green">**Complete (2026-03-13)**</span> — API/DB integration tests completed. |
-| QA – Sign-off | 2026-03-13 | Pending — All test suites must be passing, ready for release. |
-| Go/no-go | 2026-03-14 | Owner: Karthik Bacherao |
+| QA – Sign-off | 2026-03-13 | <span style="color:green">**Complete (2026-03-15)**</span> — QA handoff complete; all test suites passing, ready for release. |
+| Go/no-go | 2026-03-14 | <span style="color:green">**Approved for release (2026-03-15)**</span> — Karthik Bacherao. |
 | Release date | 2026-03-15 | Target ship date |
 
 ---
@@ -76,21 +76,52 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 - **Approvers for shipping with known bugs:** Rlse mgmt owner + tech lead (or as per project).
 - **Per-bug requirement:** Severity, impact, mitigation or workaround, and decision (ship / defer / fix before release) must be recorded in the open bugs section.
 
+### Go/no-go decision
+
+**Decision:** <span style="color:green">**Approved for release**</span>  
+**Approved by:** Karthik Bacherao  
+**Date:** 2026-03-15  
+
+Release criteria (coverage, tests, open bugs) were met; no blocking issues. v0.2.0 released to production as planned.
+
 ---
 
 ## Open bugs or other gating issues tracked by rlse-mgmt
 
+**At time of release (2026-03-15):** No open P0 or P1 bugs. No gating issues blocking release.
+
 | ID | Summary | Severity | Status | Decision |
 |----|---------|----------|--------|----------|
-| RLSE-001 | Phone call agent connection times ~10s; connection pooling required. | P2 (Performance) | Open | Target fix in v0.2.0 (connection pooling on WS server). |
-| RLSE-002 | Language detection flaky; agent may speak in wrong language. | P3 (Low) | Open | Target fix in v0.2.0. |
+| RLSE-001 | Phone call agent connection times ~10s; connection pooling required. | P2 (Performance) | Deferred | Moved to future release (not in v0.2.0 scope). |
+| RLSE-002 | Language detection flaky; agent may speak in wrong language. | P3 (Low) | **Fixed** | Fixed in v0.2.0. |
 
 *Update this table as bugs are found or resolved. Keep it as the single place for gating items for v0.2.0.*
 
 **Fixed bugs:** See [bug-fixes.md](./bug-fixes.md) for a list of bugs fixed in this release.
 
 ---
-Add code coverage criteria and status at the time of rlse here.
+
+## Code coverage (at time of release)
+
+**v0.2.0 target:** Minimum **60%** combined integration + regression **line** coverage (per go/no-go criteria).
+
+### Coverage results (v0.2.0)
+
+Coverage was run and artifacts stored under `apps/askable/test-results/v0.2.0/coverage/`. Summary:
+
+| Metric     | Result  | Target | Status   |
+|------------|---------|--------|----------|
+| **Lines**  | **61.34%** | 60%  | ✅ Meets |
+| Statements | 60.95% | 60%  | ✅ Meets |
+| Functions  | 56.4%  | —     | Below 60% |
+| Branches   | 47.05% | —     | Lowest; focus for future |
+
+- **Line coverage 61.34%** (1712/2791 lines) meets the v0.2.0 60% target.
+- **Statements 60.95%** also meets target. Branches (47.05%) and functions (56.4%) are documented gaps for future improvement.
+
+**Full report:** [docs/v0.2/coverage-report.md](../../docs/v0.2/coverage-report.md) — per-route and per-module breakdown, threshold status, and how to regenerate.
+
+**Artifacts:** `apps/askable/test-results/v0.2.0/coverage/` (HTML report: `index.html`; raw: `coverage-final.json`).
 
 ---
 
@@ -185,6 +216,7 @@ No features planned for v0.2.0; storage and scalability enhancements are deferre
 - [Askable platform overview](../../apps/askable/Askable.md)
 - **v0.2.0 scope source:** `apps/askable/askable-*.md` (askable-ws-server.md, askable-widget.md, askable-knowledge-service.md, askable-dashboard.md, askable-performance.md, askable-observability.md, askable-storage-scalability.md, askable-testing-testability.md)
 - **v0.2.0 PRD:** [prd-v0.2.0.md](../../docs/v0.2/prd-v0.2.0.md) — product requirements including external feature requests
+- **v0.2.0 coverage report:** [docs/v0.2/coverage-report.md](../../docs/v0.2/coverage-report.md) — code coverage results and status at release
 - Test spec / regression plan (v0.2 when created): `docs/v0.2/` — reference `.cursor/commands/testing/run-tests.md` for running suites
 - Security: `.cursor/commands/security/run-security-checks.md`, optionally `run-audit-reports.md` before release
 

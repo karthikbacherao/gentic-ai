@@ -4,6 +4,33 @@ Public-facing release notes for the Askable platform. Newest releases first.
 
 ---
 
+## v0.2.0 (2026-03-15)
+
+**Second production release** — Smarter handoffs, voice forms, e-commerce, and a more reliable website voice experience.
+
+### Highlights
+
+- **Handoff to human agents** — AI agents can hand off to your sales or support team with dynamic phone selection, pre-call summaries, and live CRM updates.
+- **Leads and data collection** — Capture lead and customer details (phone, email, name) from both website and phone conversations.
+- **LeadsQual and PreSales flows** — Qualify inbound leads and guide users through discovery before handing off warm leads to sales.
+- **Voice forms** — Embed voice-powered forms on your site; visitors can fill and submit forms by speaking.
+- **E-commerce by voice** — Users can discover products and add items to cart via voice or text.
+- **Conversation summaries for your team** — Send conversation summary emails only to the admins you configure per agent.
+- **More reliable website voice** — Improved session handling and timeouts so website voice sessions no longer hang or appear unresponsive.
+- **Widget improvements** — Embeddable voice widget, basic analytics, better customization and CSP-friendly audio.
+
+### Improvements and fixes
+
+- Voice proxy now uses website-specific timers (silence detection, no-response timeouts, max session length) for a more responsive experience.
+- Phone call summaries are sent reliably even when the call ends quickly.
+- Versioned widget assets for v0.2.0 and `latest` for safe rollbacks.
+
+### Upgrade / migration
+
+- Use the versioned widget from `public/versions/v0.2.0/` for a pinned release, or `public/versions/latest/` for the current release. No breaking changes from v0.1.0.
+
+---
+
 ## v0.1.0 (2026-02-10)
 
 **First production release of Askable** — Voice AI for your website and phone.
