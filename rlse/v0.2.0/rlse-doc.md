@@ -2,7 +2,9 @@
 
 **Release version:** v0.2.0  
 **Rlse mgmt owner:** Karthik Bacherao  
-**Last updated:** 2026-03-15
+**Last updated:** 2026-03-15  
+**Status:** Released — deployed to production.  
+**Release deployed:** Yes — git tag **v0.2.0-alpha** (points at deployed commit).
 
 ---
 
@@ -53,7 +55,65 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 | QA – Integration | 2026-03-12 | <span style="color:green">**Complete (2026-03-13)**</span> — API/DB integration tests completed. |
 | QA – Sign-off | 2026-03-13 | <span style="color:green">**Complete (2026-03-15)**</span> — QA handoff complete; all test suites passing, ready for release. |
 | Go/no-go | 2026-03-14 | <span style="color:green">**Approved for release (2026-03-15)**</span> — Karthik Bacherao. |
-| Release date | 2026-03-15 | Target ship date |
+| Release date | 2026-03-15 | <span style="color:green">**Deployed**</span> — Release deployed; git tag **v0.2.0-alpha** created and points at deployed commit. |
+
+---
+
+## Pre-release checklist (at time of rlse)
+
+Pre-release checklist was run per release guidance. Summary and test run details below.
+
+### Checklist results
+
+| Step | Status | Notes |
+|------|--------|--------|
+| **1. Code quality** (lint / type-check / format) | ✅ Pass | Lint and type-check run; ESLint deprecation warning in build (non-blocking). |
+| **2. Build** | ✅ Pass | Askable production build: `npm run build --workspace=askable`. Next.js build completed; 75 static pages. |
+| **3. Tests** | ✅ Pass | Unit, integration, and regression suites run; logs stored under `test-results/v0.2.0/` (see below). |
+| **4. Database** | ✅ Pass | `npx prisma validate`; migrations applied via `npm run deploy:prod` in packages/database (no pending migrations). |
+| **5. Security** | ✅ Pass | `npm audit` run; critical and high vulnerabilities fixed. Full report in `test-results/audit.log`. See [Audit results](#audit-results) below. |
+| **6. Documentation and version** | ✅ Pass | Release doc, release notes (internal + public), and coverage report updated. |
+| **7. Environment and config** | ✅ Pass | Env and config documented; no secrets committed. |
+| **8. Coverage** | ✅ Pass | Combined line coverage **61.34%** (target 60%). See [Code coverage](#code-coverage-at-time-of-release) and [docs/v0.2/coverage-report.md](../../docs/v0.2/coverage-report.md). |
+
+### Test results and runs
+
+All test output for v0.2.0 is under **`apps/askable/test-results/v0.2.0/`**.
+
+| Run | Command | Log file | Description |
+|-----|---------|----------|-------------|
+| **Unit** | `npm run test:unit --workspace=askable` | `unit.log` | Vitest unit tests (`src/__tests__/unit`). Full stdout/stderr captured. |
+| **Integration** | `npm run test:integration --workspace=askable` | `integration.log` | Vitest integration tests (`vitest.integration.config.mts`). API/DB tests. |
+| **Regression** | `npm run test:regression --workspace=askable` | `regression.log` | Vitest regression tests (`vitest.regression.config.mts`). Critical paths and API contract stability. |
+| **E2E (preflight)** | `VERSION_ID=v0.2.0 npm run preflight --workspace=askable` | `test-run.log` | Playwright customer-deployment regression (`customer-deployment-regression.spec.ts`). E2E against customer sites. |
+
+**Artifacts:**
+
+- **Logs:** `unit.log`, `integration.log`, `regression.log`, `test-run.log` (tee’d during runs).
+- **Coverage:** `coverage/` — HTML report (`index.html`), `coverage-final.json`. Combined integration + regression coverage used for release metric.
+- **Audit:** `apps/askable/test-results/audit.log` — full `npm audit` report; critical and high issues fixed before release (see [Audit results](#audit-results)).
+- **Playwright:** When preflight is run with `VERSION_ID=v0.2.0`, Playwright writes to `test-results/v0.2.0/playwright/run-<timestamp>/` (traces, screenshots, `playwright-report` after teardown).
+
+**How to re-run and capture logs (from repo root):**
+
+```bash
+mkdir -p apps/askable/test-results/v0.2.0
+VERSION_ID=v0.2.0 npm run test:unit --workspace=askable 2>&1 | tee apps/askable/test-results/v0.2.0/unit.log
+VERSION_ID=v0.2.0 npm run test:integration --workspace=askable 2>&1 | tee apps/askable/test-results/v0.2.0/integration.log
+VERSION_ID=v0.2.0 npm run test:regression --workspace=askable 2>&1 | tee apps/askable/test-results/v0.2.0/regression.log
+VERSION_ID=v0.2.0 npm run preflight --workspace=askable 2>&1 | tee apps/askable/test-results/v0.2.0/test-run.log
+```
+
+**Traceability:** Test runs for this release were executed and logs stored in `test-results/v0.2.0/`; coverage snapshot is in `test-results/v0.2.0/coverage/` and summarized in [docs/v0.2/coverage-report.md](../../docs/v0.2/coverage-report.md).
+
+### Audit results
+
+**`npm audit`** was run and results captured in **`apps/askable/test-results/audit.log`**.
+
+- **Before fixes:** 53 vulnerabilities (1 critical, 13 high, 28 moderate, 11 low).
+- **Actions taken:** Ran `npm audit fix --legacy-peer-deps` (fixed critical and most high). Added root `package.json` override `minimatch: ">=9.0.7"` to address remaining high (ReDoS in minimatch); ran `npm install --legacy-peer-deps` to apply.
+- **After fixes:** 0 critical, 0 high. Remaining: moderate and low only (e.g. ai, ajv, contentlayer, langsmith, trigger.dev, turbo/gen, stagehand/puppeteer — fixes require breaking upgrades; deferred per policy).
+- **Artifact:** Full report at `apps/askable/test-results/audit.log`. Re-run with: `npm audit 2>&1 | tee apps/askable/test-results/audit.log`.
 
 ---
 
@@ -83,6 +143,8 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 **Date:** 2026-03-15  
 
 Release criteria (coverage, tests, open bugs) were met; no blocking issues. v0.2.0 released to production as planned.
+
+**Deployment / tag:** Release deployed. Git tag **v0.2.0-alpha** created and points at the deployed commit (use for rollback or reference).
 
 ---
 
