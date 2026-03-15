@@ -81,5 +81,5 @@ COPY --from=installer /app ./
 
 # Start Next.js
 ENV NODE_PATH=/app/node_modules
-CMD ["npm", "run", "start:next", "--workspace=askable"]
+CMD ["npm", "run", "start:ws", "--workspace=askable"]
 

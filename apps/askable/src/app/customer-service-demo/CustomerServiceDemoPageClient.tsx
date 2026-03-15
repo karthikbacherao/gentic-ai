@@ -5,7 +5,7 @@ import { Box } from '@mui/material';
 import Script from 'next/script';
 import { useSearchParams } from 'next/navigation';
 import customerServiceDemoConfig from '@/cms/customer-service-demo';
-import { CustomerServiceDemoDashboard } from '@repo/ui/src/components/dashboard/customer-service/CustomerServiceDemoDashboard';
+import { CustomerServiceDemoDashboard } from '@repo/ui/dashboard/customer-service';
 
 export default function CustomerServiceDemoPageClient() {
   const searchParams = useSearchParams();
@@ -24,7 +24,7 @@ export default function CustomerServiceDemoPageClient() {
       <CustomerServiceDemoDashboard config={customerServiceDemoConfig} initialTabId={normalizedTab} />
       <Script
         src="/versions/dev/askable-ws.js"
-        data-api-base-url="http://localhost:3000"
+        data-api-base-url="https://askable.gentic.in"
         data-site-id="happy-investor-cs"
         data-widget-type="ws"
         crossOrigin="anonymous"

@@ -1,7 +1,8 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen, rerender } from '@testing-library/react';
-import { CustomerServiceDemoDashboard } from '@repo/ui/src/components/dashboard/customer-service/CustomerServiceDemoDashboard';
+// Direct path so we don't pull in the full dashboard index (which pulls in theme/next/font)
+import { CustomerServiceDemoDashboard } from '@repo/ui/components/dashboard/customer-service/CustomerServiceDemoDashboard';
 import customerServiceDemoConfig from '@/cms/customer-service-demo';
 
 describe('CustomerServiceDemoDashboard initial tab behavior', () => {
@@ -38,5 +39,4 @@ describe('CustomerServiceDemoDashboard initial tab behavior', () => {
     );
     expect(screen.getByText('Support tickets')).toBeInTheDocument();
   });
-}
-
+});

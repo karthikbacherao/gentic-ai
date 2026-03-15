@@ -95,7 +95,7 @@ export function OnboardingAgentDemoSection({
     content?.title ?? 'Real-time onboarding demo';
   const mergedSubtitle =
     content?.subtitle ??
-    'Talk to the onboarding agent on the left and see how it turns open-ended voice answers into structured onboarding data.';
+    'Talk to the onboarding agent on the left and see how it simplifies collecting onboarding data.';
   const mergedHelperText =
     content?.helperText ??
     'As you speak, Askable fills this onboarding form behind the scenes—so sales, success, and ops teams get clean, actionable context.';
@@ -113,6 +113,7 @@ export function OnboardingAgentDemoSection({
 
   return (
     <Box
+      id="request-demo"
       sx={{
         py: { xs: 8, md: 12 },
         background: 'linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%)',
@@ -295,6 +296,12 @@ export function OnboardingAgentDemoSection({
               >
                 {questions.map((q, index) => (
                   <Stack key={q.id} spacing={1}>
+                    <Typography
+                      variant="subtitle2"
+                      sx={{ color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}
+                    >
+                      {q.label}
+                    </Typography>
                     <TextField
                       name={q.id}
                       label={q.label}

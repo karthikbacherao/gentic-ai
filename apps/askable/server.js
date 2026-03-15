@@ -16,6 +16,15 @@ const { parse } = require('url');
 const next = require('next');
 const WebSocket = require('ws');
 
+// Timestamp prefix when not production or ASKABLE_LOG_TIMESTAMPS is set
+const getTimestampPrefix = () => {
+  const wantTs =
+    process.env.ASKABLE_LOG_TIMESTAMPS === 'true' ||
+    process.env.ASKABLE_LOG_TIMESTAMPS === '1' ||
+    process.env.NODE_ENV !== 'production';
+  return wantTs ? `${new Date().toISOString()} ` : '';
+};
+
 // Simple logger wrapper for CommonJS (matches the TypeScript logger behavior)
 const createLogger = (prefix) => {
   const prefixStr = prefix ? `[${prefix}]` : '';
@@ -45,22 +54,22 @@ const createLogger = (prefix) => {
   return {
     debug: (message, ...args) => {
       if (shouldLog('debug')) {
-        console.debug(`${prefixStr} ${message}`, ...args);
+        console.debug(`${getTimestampPrefix()}${prefixStr} ${message}`, ...args);
       }
     },
     info: (message, ...args) => {
       if (shouldLog('info')) {
-        console.info(`${prefixStr} ${message}`, ...args);
+        console.info(`${getTimestampPrefix()}${prefixStr} ${message}`, ...args);
       }
     },
     warn: (message, ...args) => {
       if (shouldLog('warn')) {
-        console.warn(`${prefixStr} ${message}`, ...args);
+        console.warn(`${getTimestampPrefix()}${prefixStr} ${message}`, ...args);
       }
     },
     error: (message, ...args) => {
       if (shouldLog('error')) {
-        console.error(`${prefixStr} ${message}`, ...args);
+        console.error(`${getTimestampPrefix()}${prefixStr} ${message}`, ...args);
       }
     },
   };

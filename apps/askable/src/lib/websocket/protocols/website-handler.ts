@@ -46,6 +46,9 @@ export async function handleWebsiteConnection(
   const conversationTranscript: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   const startTimestamp = Date.now();
   let summaryGenerated = false;
+  /** Hard cap for website agent sessions: 10 minutes. */
+  const MAX_WEBSITE_SESSION_DURATION_MS = 10 * 60 * 1000;
+  let maxSessionTimeout: NodeJS.Timeout | null = null;
   /** Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled). */
   let collectedData: Record<string, unknown> | null = null;
   /** AS-W-2-6: Workflow/actions taken (e.g. sales callback initiated) for summary. */
@@ -398,6 +401,11 @@ export async function handleWebsiteConnection(
     onClose: () => {
       logger.debug('Gemini connection closed');
 
+      if (maxSessionTimeout) {
+        clearTimeout(maxSessionTimeout);
+        maxSessionTimeout = null;
+      }
+
       if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
         void triggerSummaryGeneration();
       }
@@ -407,6 +415,50 @@ export async function handleWebsiteConnection(
       }
     },
   });
+
+  // Enforce maximum website session duration (hard cap at 10 minutes)
+  maxSessionTimeout = setTimeout(() => {
+    const duration = Date.now() - startTimestamp;
+    logger.warn('⏰ [Website] Maximum session duration exceeded - terminating session', {
+      sessionId: session.sessionId,
+      siteId: session.siteId,
+      durationMs: duration,
+      maxDurationMs: MAX_WEBSITE_SESSION_DURATION_MS,
+    });
+
+    const endMessage = {
+      type: 'session_ended',
+      reason: 'Maximum session duration reached (10 minutes).',
+    };
+
+    if (clientWs.readyState === WebSocket.OPEN) {
+      try {
+        clientWs.send(JSON.stringify(endMessage));
+      } catch (error) {
+        logger.error('❌ [Website] Failed to send session_ended message to client', {
+          error: error instanceof Error ? error.message : String(error),
+          sessionId: session.sessionId,
+        });
+      }
+      clientWs.close();
+    }
+
+    // Close Gemini connection and trigger summary if needed
+    if (geminiConnection) {
+      try {
+        geminiConnection.close();
+      } catch (error) {
+        logger.error('❌ [Website] Error while closing Gemini connection after max duration', {
+          error: error instanceof Error ? error.message : String(error),
+          sessionId: session.sessionId,
+        });
+      }
+    }
+
+    if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+      void triggerSummaryGeneration();
+    }
+  }, MAX_WEBSITE_SESSION_DURATION_MS);
 
   // Handle messages from website client
   clientWs.on('message', (data: WebSocket.Data) => {
@@ -439,6 +491,10 @@ export async function handleWebsiteConnection(
       summaryGenerated,
       hasApiKey: !!session.apiKey,
     });
+    if (maxSessionTimeout) {
+      clearTimeout(maxSessionTimeout);
+      maxSessionTimeout = null;
+    }
     
     if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
       void triggerSummaryGeneration();
@@ -458,6 +514,10 @@ export async function handleWebsiteConnection(
 
   clientWs.on('error', (error) => {
     logger.error('Website client WebSocket error:', error);
+    if (maxSessionTimeout) {
+      clearTimeout(maxSessionTimeout);
+      maxSessionTimeout = null;
+    }
     
     if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
       void triggerSummaryGeneration();

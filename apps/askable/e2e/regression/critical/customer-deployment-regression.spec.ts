@@ -773,9 +773,11 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         if (type === 'error') browserErrors.push(text);
       });
 
-      // Navigate to customer website
+      // Navigate to customer website.
+      // Use 'load' instead of 'networkidle' so sites with ongoing traffic (analytics, chat, ads)
+      // don't cause timeouts; we then wait for the widget explicitly below.
       console.log('📱 Navigating to customer website...');
-      await page.goto(deployment.url, { waitUntil: 'networkidle', timeout: 30000 });
+      await page.goto(deployment.url, { waitUntil: 'load', timeout: 60000 });
       
       // Wait for widget to load
       console.log('⏳ Waiting for widget to load...');

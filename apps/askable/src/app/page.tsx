@@ -13,6 +13,13 @@ import WaitlistSignup from '../components/WaitlistSignup';
 import SimpleFooter from '../components/SimpleFooter';
 
 export default function HomePage() {
+  const apiBaseUrl =
+    process.env.NODE_ENV === 'production'
+      ? 'https://askable.gentic.in'
+      : typeof window !== 'undefined'
+        ? window.location.origin
+        : 'http://localhost:3000';
+
   return (
     <Box
       sx={{
@@ -31,7 +38,7 @@ export default function HomePage() {
       <SimpleFooter />
       <Script
         src="/versions/dev/askable-ws.js"
-        data-api-base-url="http://localhost:3000"
+        data-api-base-url={apiBaseUrl}
         data-site-id="askable-homepage"
         data-widget-type="ws"
         crossOrigin="anonymous"

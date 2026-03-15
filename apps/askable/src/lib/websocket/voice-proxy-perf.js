@@ -1,0 +1,2431 @@
+/**
+ * WebSocket Proxy Server for Gemini Native Audio (JavaScript version)
+ * 
+ * This module handles WebSocket connections from clients and proxies them
+ * to Google Gemini's WebSocket API, keeping the system prompt and API key
+ * hidden on the server side.
+ */
+
+// Register ts-node for TypeScript support (needed for dynamic imports of .ts files)
+if (!process.env.TS_NODE_REGISTERED) {
+  try {
+    // Register tsconfig-paths FIRST to handle @/ path aliases
+    // This must be done before ts-node registration
+    try {
+      // Use the register function directly
+      require('tsconfig-paths/register');
+    } catch (e) {
+      // If that doesn't work, try manual registration
+      try {
+        const tsConfigPaths = require('tsconfig-paths');
+        const tsConfig = require('../../tsconfig.json');
+        const baseUrl = tsConfig.compilerOptions?.baseUrl || '.';
+        const paths = tsConfig.compilerOptions?.paths || {};
+        
+        tsConfigPaths.register({
+          baseUrl: baseUrl,
+          paths: paths,
+        });
+      } catch (e2) {
+        console.warn('[voice-proxy] tsconfig-paths not available, path aliases may not work:', e2.message);
+      }
+    }
+    
+    require('ts-node').register({
+      transpileOnly: true,
+      compilerOptions: {
+        module: 'commonjs',
+        moduleResolution: 'node', // Override bundler resolution from tsconfig
+        target: 'es2020',
+        esModuleInterop: true,
+        allowSyntheticDefaultImports: true,
+        skipLibCheck: true,
+        resolveJsonModule: true,
+        jsx: 'preserve',
+        allowJs: true,
+        baseUrl: '.',
+        paths: {
+          '@/*': ['./src/*'],
+          '@repo/ui/*': ['../../packages/ui/*'],
+          '@repo/lib/*': ['../../packages/lib/*'],
+          '@repo/themes/*': ['../../packages/themes/*'],
+        },
+      },
+      // Don't use project tsconfig to avoid conflicts with bundler moduleResolution
+      skipProject: true,
+    });
+    process.env.TS_NODE_REGISTERED = 'true';
+  } catch (e) {
+    // ts-node not available, will need to use compiled JS or handle differently
+    console.warn('[voice-proxy] ts-node not available, TypeScript imports may fail:', e.message);
+  }
+}
+
+const WebSocket = require('ws');
+const { Redis } = require('@upstash/redis');
+
+// Log levels: off < error < warn < info < debug < trace (trace = per-chunk verbose)
+const LOG_LEVEL_ORDER = { off: 0, error: 1, warn: 2, info: 3, debug: 4, trace: 5 };
+function getEffectiveLogLevel() {
+  const env = (process.env.ASKABLE_LOG_LEVEL || '').trim().toLowerCase();
+  if (LOG_LEVEL_ORDER[env] !== undefined) return env;
+  if (process.env.NODE_ENV === 'development') return 'debug';
+  return 'warn';
+}
+
+// Timestamps in dev (or when NODE_ENV is unset, e.g. `node ws-server.js`) or when ASKABLE_LOG_TIMESTAMPS is set
+const getTimestampPrefix = () => {
+  const wantTs =
+    process.env.ASKABLE_LOG_TIMESTAMPS === 'true' ||
+    process.env.ASKABLE_LOG_TIMESTAMPS === '1' ||
+    process.env.NODE_ENV !== 'production';
+  return wantTs ? `${new Date().toISOString()} ` : '';
+};
+
+// Simple logger wrapper for CommonJS
+const createLogger = (prefix) => {
+  const prefixStr = prefix ? `[${prefix}]` : '';
+  const effective = getEffectiveLogLevel();
+  const levelNum = LOG_LEVEL_ORDER[effective] ?? LOG_LEVEL_ORDER.warn;
+  return {
+    trace: (message, ...args) => {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.trace) {
+        console.debug(`${getTimestampPrefix()}${prefixStr} ${message}`, ...args);
+      }
+    },
+    debug: (message, ...args) => {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.debug) {
+        console.debug(`${getTimestampPrefix()}${prefixStr} ${message}`, ...args);
+      }
+    },
+    info: (message, ...args) => {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.info) {
+        console.info(`${getTimestampPrefix()}${prefixStr} ${message}`, ...args);
+      }
+    },
+    warn: (message, ...args) => {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.warn) {
+        console.warn(`${getTimestampPrefix()}${prefixStr} ${message}`, ...args);
+      }
+    },
+    error: (message, ...args) => {
+      if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.error) {
+        console.error(`${getTimestampPrefix()}${prefixStr} ${message}`, ...args);
+      }
+    },
+  };
+};
+
+const logger = createLogger('voice-proxy');
+
+const MAX_LOG_STRING_LENGTH = 300;
+function formatToolCallArgsForLog(args) {
+  if (!args || typeof args !== 'object') return args;
+  const out = {};
+  for (const [k, v] of Object.entries(args)) {
+    if (typeof v === 'string') {
+      out[k] = v.length <= MAX_LOG_STRING_LENGTH ? v : v.slice(0, MAX_LOG_STRING_LENGTH) + `... (${v.length} chars)`;
+    } else if (v !== null && typeof v === 'object') {
+      const str = JSON.stringify(v);
+      out[k] = str.length <= MAX_LOG_STRING_LENGTH ? v : str.slice(0, MAX_LOG_STRING_LENGTH) + `... (${str.length} chars)`;
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+// Initialize Redis client (same env as @/lib/redis so API and ws-server share the same instance)
+const redis = new Redis({
+  url: process.env.UPSTASH_REDIS_URL ?? '',
+  token: process.env.UPSTASH_REDIS_TOKEN ?? '',
+});
+
+/**
+ * Store session information (called from the proxy route)
+ * Uses Redis for shared storage across processes
+ */
+async function storeSession(sessionId, info) {
+  try {
+    const key = `askable:ws:session:${sessionId}`;
+    // Store for 1 hour
+    await redis.set(key, JSON.stringify(info), { ex: 3600 });
+  } catch (error) {
+    logger.error('Error storing session in Redis:', error);
+    throw error;
+  }
+}
+
+/**
+ * Get session information
+ * Uses Redis for shared storage across processes
+ */
+async function getSession(sessionId) {
+  try {
+    const key = `askable:ws:session:${sessionId}`;
+    const data = await redis.get(key);
+    if (!data) {
+      return null;
+    }
+    // Upstash Redis may auto-deserialize JSON, so handle both cases
+    if (typeof data === 'string') {
+      return JSON.parse(data);
+    }
+    // Already an object
+    return data;
+  } catch (error) {
+    logger.error('Error getting session from Redis:', error);
+    return null;
+  }
+}
+
+/**
+ * Detect protocol type from WebSocket request
+ */
+function detectProtocol(req) {
+  const url = req?.url || '';
+  const userAgent = req?.headers?.['user-agent'] || '';
+  
+  // Check URL path for Exotel endpoint
+  if (url.includes('/exotel') || url.includes('exotel=true')) {
+    return 'exotel';
+  }
+  
+  // Check User-Agent for Exotel
+  if (userAgent.toLowerCase().includes('exotel')) {
+    return 'exotel';
+  }
+  
+  // Default to website protocol
+  return 'website';
+}
+
+/**
+ * Handle WebSocket connection from client
+ * Routes to appropriate protocol handler based on connection type
+ */
+async function handleClientConnection(clientWs, sessionId, protocol, req) {
+  // Detect protocol if not explicitly provided
+  const detectedProtocol = protocol || (req ? detectProtocol(req) : 'website');
+  
+  logger.debug('Client connected:', {
+    sessionId,
+    protocol: detectedProtocol,
+  });
+
+  // Route Exotel to JavaScript handler
+  if (detectedProtocol === 'exotel') {
+    try {
+      // Use regular require for JavaScript version
+      const { handleExotelConnection } = require('./protocols/exotel-handler.js');
+      
+      if (!handleExotelConnection || typeof handleExotelConnection !== 'function') {
+        throw new Error('handleExotelConnection not found or not a function');
+      }
+      
+      const session = await getSession(sessionId);
+      
+      // Extract sample rate from req (defaults to 8000)
+      const sampleRate = req?.sampleRate || 8000;
+      
+      // Extract phone number from req (from URL path)
+      const phoneNumber = req?.phoneNumber || null;
+      
+      logger.debug('Routing to Exotel handler', {
+        sessionId,
+        hasSession: !!session,
+        sampleRate,
+        phoneNumber,
+      });
+      
+      await handleExotelConnection(clientWs, session || null, undefined, sampleRate, phoneNumber);
+      return;
+    } catch (error) {
+      logger.error('Failed to load Exotel handler:', {
+        error: error.message,
+        stack: error.stack,
+      });
+      // WebSocket close message must be <= 123 bytes
+      const shortError = error.message.length > 110 
+        ? error.message.substring(0, 107) + '...' 
+        : error.message;
+      clientWs.close(1011, shortError);
+      return;
+    }
+  }
+
+  // Route website to TypeScript handler (has conversation tracking and summary generation)
+  /*
+  if (detectedProtocol === 'website') {
+    try {
+      // Try to load TypeScript handler using ts-node/tsx
+      // First try direct require (if compiled JS exists)
+      let handleWebsiteConnection;
+      try {
+        const handler = require('./protocols/website-handler.js');
+        handleWebsiteConnection = handler.handleWebsiteConnection;
+      } catch (e) {
+        // If JS doesn't exist, try TypeScript with ts-node
+        const handler = require('./protocols/website-handler.ts');
+        handleWebsiteConnection = handler.handleWebsiteConnection;
+      }
+      
+      if (!handleWebsiteConnection || typeof handleWebsiteConnection !== 'function') {
+        throw new Error('handleWebsiteConnection not found or not a function');
+      }
+      
+      const session = await getSession(sessionId);
+      
+      if (!session) {
+        logger.error('Session not found for website handler:', sessionId);
+        clientWs.close(1008, 'Session not found');
+        return;
+      }
+      
+      logger.debug('Routing to website handler', {
+        sessionId,
+        hasSession: !!session,
+        siteId: session.siteId,
+      });
+      
+      await handleWebsiteConnection(clientWs, session);
+      return;
+    } catch (error) {
+      logger.error('Failed to load website handler, falling back to direct connection:', {
+        error: error.message,
+        stack: error.stack,
+      });
+      // Fall through to direct connection below (legacy behavior)
+    }
+  }
+*/
+
+  const session = await getSession(sessionId);
+  
+  if (!session) {
+    logger.error('Session not found:', sessionId);
+    clientWs.close(1008, 'Session not found');
+    return;
+  }
+
+  logger.debug('Client connected:', {
+    sessionId,
+    siteId: session.siteId,
+  });
+
+  // Conversation tracking for summary generation
+  const conversationTranscript = [];
+  const startTimestamp = Date.now();
+  let summaryGenerated = false;
+  // Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled)
+  let collectedData = null;
+  // AS-W-2-6: Workflow/actions taken (e.g. sales callback initiated) for summary
+  const actionsTaken = [];
+
+  // Buffer for user input chunks (transcriptions come in chunks, need to combine on turn completion)
+  let userInputBuffer = '';
+  let lastTrackedUserInput = '';
+  
+  // Buffer for assistant output chunks (for consolidated logging per turn)
+  let assistantOutputBuffer = '';
+  let turnStartTime = Date.now();
+  
+  // Extract visitor info from WebSocket request if available
+  const visitorInfo = {
+    ipAddress: clientWs?.socket?.remoteAddress || undefined,
+    userAgent: clientWs?.upgradeReq?.headers?.['user-agent'] || undefined,
+    referrer: clientWs?.upgradeReq?.headers?.referer || undefined,
+  };
+  
+  // Generate visitor ID from available info
+  const visitorId = visitorInfo.ipAddress 
+    ? `visitor_${visitorInfo.ipAddress.replace(/:/g, '_')}_${Date.now()}`
+    : `visitor_${sessionId}`;
+
+  // --- Website (askable-ws) session timers ---
+  // Use more relaxed timeouts (both locally and in prod) to account for
+  // higher latency / slower Gemini responses and long introductions.
+  const IS_DEV_ENV =
+    (typeof process !== 'undefined' &&
+      typeof process.env !== 'undefined' &&
+      process.env.NODE_ENV === 'development') ||
+    process.env.ASKABLE_ENV === 'development';
+
+  // Silence: how long after last audio chunk we send audio_stream_end to Gemini.
+  // Prod: keep responsive at 750ms. Dev: slightly more forgiving.
+  const SILENCE_TIMEOUT_MS = IS_DEV_ENV ? 1500 : 750;
+
+  // No-response: how long we wait before treating the session as idle / timed out.
+  // Historically this was 30s, which is too aggressive for long intros / slow models.
+  // Now we always allow up to 120s, regardless of env, to avoid spurious disconnects.
+  const NO_RESPONSE_TIMEOUT_MS = 120000; // 2 minutes for both dev and prod
+
+  logger.debug('⏱️ [VoiceProxy] Configured no-response timeout', {
+    sessionId,
+    isDevEnv: IS_DEV_ENV,
+    silenceTimeoutMs: SILENCE_TIMEOUT_MS,
+    noResponseTimeoutMs: NO_RESPONSE_TIMEOUT_MS,
+  });
+
+  const MAX_SESSION_DURATION_MS = 10 * 60 * 1000; // 10 minutes max per website session
+
+  let silenceTimer = null;
+  let lastAudioReceivedTime = null;
+  let noResponseFromUserTimer = null;   // Fires if user never sends any audio within 30s of session ready
+  let noResponseAfterAgentTimer = null; // Fires if no user audio for 30s after agent finished speaking
+  let noAgentResponseAfterSilenceTimer = null; // Fires if agent doesn't respond within 30s after silence timeout
+  let maxSessionDurationTimer = null;
+  let hasReceivedAnyAudioFromClient = false;
+  let agentFinishedSpeaking = false;
+  let agentSpeakingNotificationSent = false; // Track if we've notified client that agent is speaking
+  let userAudioChunksSentToGemini = 0; // Count of user audio chunks sent to Gemini (for first/last logging)
+  let userAudioChunksReceivedFromClient = 0; // Count of user audio chunks received from client
+  let firstUserAudioReceivedAtMs = null; // Timestamp of when the first user audio chunk is received from client
+  let firstUserAudioSentAtMs = null; // Timestamp of when the first user audio chunk is sent to Gemini
+  let firstGeminiResponseAtMs = null; // Timestamp of when the first response from Gemini is received
+  let firstGeminiResponseLatencyMs = null; // Latency between first user audio sent and first Gemini response
+  // Per-turn timing (resets on each turnComplete / generationComplete)
+  let turnFirstUserAudioReceivedAtMs = null;
+  let turnFirstUserAudioSentAtMs = null;
+  let turnFirstGeminiResponseAtMs = null;
+  let turnFirstGeminiResponseLatencyMs = null;
+  const connectionStartTime = Date.now();
+  let sessionEndedEventSent = false; // Ensure session_end analytics is emitted at most once
+
+  // Helper function to trigger summary generation via API route
+  const triggerSummaryGeneration = async () => {
+    if (summaryGenerated) {
+      return; // Already generated
+    }
+    
+    summaryGenerated = true;
+    const duration = Date.now() - startTimestamp;
+    
+    logger.info('📝 [VoiceProxy] Starting conversation summary generation via API', {
+      sessionId,
+      transcriptLength: conversationTranscript.length,
+      duration,
+      agentId: session.siteId,
+      transcriptPreview: conversationTranscript.slice(0, 2).map(m => ({ role: m.role, contentLength: m.content.length })),
+    });
+    
+    try {
+      // Determine API base URL
+      // Try environment variable first, then construct from request if available
+      let apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL;
+      
+      if (!apiBaseUrl && clientWs?.upgradeReq) {
+        // Construct from request headers
+        const host = clientWs.upgradeReq.headers.host || 'localhost:3000';
+        const protocol = clientWs.upgradeReq.headers['x-forwarded-proto'] || 
+                        (clientWs.upgradeReq.secure ? 'https' : 'http') ||
+                        'http';
+        apiBaseUrl = `${protocol}://${host}`;
+      }
+      
+      // Fallback to localhost for development
+      if (!apiBaseUrl) {
+        apiBaseUrl = process.env.NODE_ENV === 'production' 
+          ? 'https://askable.gentic.in' 
+          : 'http://localhost:3000';
+      }
+      
+      const apiUrl = `${apiBaseUrl}/api/conversations/summarize`;
+      
+      logger.debug('📡 [VoiceProxy] Calling conversation summary API', {
+        sessionId,
+        apiUrl: apiUrl.replace(/\/\/.*@/, '//***'), // Hide credentials if any
+        transcriptLength: conversationTranscript.length,
+      });
+      
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId,
+          agentId: session.siteId,
+          transcript: conversationTranscript,
+          duration,
+          conversationType: 'website',
+          visitorId,
+          visitorInfo,
+          apiKey: session.apiKey, // Pass API key for summary generation
+          collectedData: collectedData || undefined,
+          actionsTaken: actionsTaken.length ? actionsTaken : undefined,
+        }),
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorData;
+        try {
+          errorData = JSON.parse(errorText);
+        } catch {
+          errorData = { error: errorText || `HTTP ${response.status}` };
+        }
+        throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+      }
+      
+      const result = await response.json();
+      
+      if (result.success && result.summary) {
+        logger.info('✅ [VoiceProxy] Conversation summary generated and stored via API', {
+          sessionId,
+          summaryId: result.summaryId,
+          summaryLength: result.summary.summary?.length,
+          duration: result.summary.duration,
+          messageCount: result.summary.messageCount,
+        });
+      } else {
+        logger.warn('⚠️ [VoiceProxy] Conversation summary API returned unexpected response', {
+          sessionId,
+          result: result,
+        });
+      }
+    } catch (error) {
+      logger.error('❌ [VoiceProxy] Failed to generate conversation summary via API', {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        sessionId,
+      });
+    }
+  };
+
+  // Helper to send sparse widget analytics events from the proxy (AS-WIDGET-2-2).
+  // Best-effort only: failures are logged but do not affect the session.
+  const sendWidgetAnalyticsEventFromProxy = async (eventType, properties) => {
+    try {
+      // Determine API base URL (reuse same logic as summary generation)
+      let apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL;
+
+      if (!apiBaseUrl && clientWs?.upgradeReq) {
+        const host = clientWs.upgradeReq.headers.host || 'localhost:3000';
+        const protocol =
+          clientWs.upgradeReq.headers['x-forwarded-proto'] ||
+          (clientWs.upgradeReq.secure ? 'https' : 'http') ||
+          'http';
+        apiBaseUrl = `${protocol}://${host}`;
+      }
+
+      if (!apiBaseUrl) {
+        apiBaseUrl =
+          process.env.NODE_ENV === 'production'
+            ? 'https://askable.gentic.in'
+            : 'http://localhost:3000';
+      }
+
+      const apiUrl = `${apiBaseUrl}/api/widget/analytics`;
+
+      const body = {
+        siteId: session.siteId,
+        sessionId,
+        widgetType: 'askable-ws',
+        eventType,
+        properties: {
+          ...(properties || {}),
+          transcriptLength: conversationTranscript.length,
+          hasUserInput: conversationTranscript.some((m) => m.role === 'user'),
+          hasAssistantMessages: conversationTranscript.some((m) => m.role === 'assistant'),
+        },
+      };
+
+      await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        // Do not keep the socket alive for analytics; summary generation handles long-running work.
+      });
+    } catch (error) {
+      logger.debug('[VoiceProxy] Failed to send widget analytics event (ignored)', {
+        eventType,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  // Clear all website session timers
+  const clearAllWebsiteTimers = () => {
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+    if (noResponseFromUserTimer) {
+      clearTimeout(noResponseFromUserTimer);
+      noResponseFromUserTimer = null;
+    }
+    if (noResponseAfterAgentTimer) {
+      clearTimeout(noResponseAfterAgentTimer);
+      noResponseAfterAgentTimer = null;
+    }
+    if (noAgentResponseAfterSilenceTimer) {
+      clearTimeout(noAgentResponseAfterSilenceTimer);
+      noAgentResponseAfterSilenceTimer = null;
+    }
+    if (maxSessionDurationTimer) {
+      clearTimeout(maxSessionDurationTimer);
+      maxSessionDurationTimer = null;
+    }
+  };
+
+  // Helper to emit a single session_end analytics event per session, regardless of path.
+  const sendSessionEndAnalytics = (reason) => {
+    if (sessionEndedEventSent) {
+      return;
+    }
+    sessionEndedEventSent = true;
+
+    const sessionDurationMs = Date.now() - connectionStartTime;
+
+    // Map reason → high-level resolution status for analytics.
+    let resolutionStatus = 'completed';
+    const reasonLower = (reason || '').toLowerCase();
+    if (reasonLower.includes('no user response')) {
+      resolutionStatus = 'no_response';
+    } else if (reasonLower.includes('no agent response')) {
+      resolutionStatus = 'agent_no_response';
+    } else if (reasonLower.includes('max session duration')) {
+      resolutionStatus = 'max_duration';
+    }
+
+    sendWidgetAnalyticsEventFromProxy('session_end', {
+      reason: reason || 'Session ended',
+      resolutionStatus,
+      sessionDurationMs,
+    }).catch(() => {
+      // best-effort only
+    });
+  };
+
+  // Terminate website session: clear timers, optionally trigger summary, analytics, close connections
+  const terminateWebsiteSession = (reason) => {
+    const sessionDurationMs = Date.now() - connectionStartTime;
+    const hasUserInput = conversationTranscript.some((m) => m.role === 'user');
+
+    logger.info('🛑 [VoiceProxy] Terminating website session', {
+      reason,
+      sessionId,
+      sessionDurationMs,
+      hasUserInput,
+    });
+
+    // AS-WIDGET-2-2: session_end event emitted once per session from the proxy.
+    sendSessionEndAnalytics(reason);
+
+    clearAllWebsiteTimers();
+    if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+      triggerSummaryGeneration();
+    }
+    if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+      try {
+        geminiWs.close();
+      } catch (e) {
+        logger.debug('Gemini close error (ignored):', e?.message);
+      }
+    }
+    if (clientWs.readyState === WebSocket.OPEN) {
+      try {
+        clientWs.send(
+          JSON.stringify({
+            type: 'session_ended',
+            reason: reason || 'Session ended',
+          }),
+        );
+      } catch (e) {
+        logger.debug('Could not send session_ended (ignored):', e?.message);
+      }
+      clientWs.close(1000, reason && reason.length <= 120 ? reason : 'Session ended');
+    }
+  };
+
+  // Reset silence timer: after SILENCE_TIMEOUT_MS with no audio from client, send audio_stream_end to Gemini
+  const resetSilenceTimer = () => {
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+    lastAudioReceivedTime = Date.now();
+    silenceTimer = setTimeout(() => {
+      silenceTimer = null;
+      if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+        const endMessage = JSON.stringify({
+          realtime_input: { audio_stream_end: true },
+        });
+        geminiWs.send(endMessage);
+        logger.info('User audio stream end sent to Gemini (last chunk boundary, silence detected)', {
+          sessionId,
+          timestampMs: Date.now(),
+          totalChunksInSession: userAudioChunksSentToGemini,
+          msSinceLastAudio: Date.now() - (lastAudioReceivedTime || 0),
+        });
+        logger.debug('🔇 [VoiceProxy] Silence detected, sent audio_stream_end to Gemini', {
+          sessionId,
+          msSinceLastAudio: Date.now() - (lastAudioReceivedTime || 0),
+        });
+        // Notify client that silence was detected so widget stops recording
+        if (clientWs.readyState === WebSocket.OPEN) {
+          try {
+            clientWs.send(JSON.stringify({
+              type: 'silence_detected',
+            }));
+            logger.debug('🔇 [VoiceProxy] Sent silence_detected to client', { sessionId });
+          } catch (e) {
+            logger.debug('Could not send silence_detected (ignored):', e?.message);
+          }
+        }
+        
+        // Start timer for agent response after silence timeout
+        // If agent doesn't respond within 30s, disconnect with message
+        if (noAgentResponseAfterSilenceTimer) {
+          clearTimeout(noAgentResponseAfterSilenceTimer);
+          noAgentResponseAfterSilenceTimer = null;
+        }
+        logger.debug('⏱️ [VoiceProxy] Starting agent response timeout after silence', {
+          sessionId,
+          timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+        });
+        noAgentResponseAfterSilenceTimer = setTimeout(() => {
+          noAgentResponseAfterSilenceTimer = null;
+          logger.warn('⏰ [VoiceProxy] No agent response after silence - disconnecting', {
+            sessionId,
+            timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+          });
+          // Send message to client before disconnecting
+          if (clientWs.readyState === WebSocket.OPEN) {
+            try {
+              clientWs.send(JSON.stringify({
+                type: 'text',
+                text: "I'm here if you need me. Just click the mic button to speak to me",
+              }));
+            } catch (e) {
+              logger.debug('Could not send disconnect message (ignored):', e?.message);
+            }
+          }
+          terminateWebsiteSession('No agent response after silence - session ended');
+        }, NO_RESPONSE_TIMEOUT_MS);
+      }
+    }, SILENCE_TIMEOUT_MS);
+  };
+
+  const clearSilenceTimer = () => {
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+  };
+
+  // Start 30s no-response timer after agent finishes speaking; if no user audio, disconnect
+  const startNoResponseAfterAgentTimeout = () => {
+    if (noResponseAfterAgentTimer) {
+      clearTimeout(noResponseAfterAgentTimer);
+      noResponseAfterAgentTimer = null;
+    }
+    if (agentFinishedSpeaking) {
+      logger.debug('⏱️ [VoiceProxy] Starting no-response timeout after agent spoke', {
+        sessionId,
+        timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+      });
+      noResponseAfterAgentTimer = setTimeout(() => {
+        noResponseAfterAgentTimer = null;
+        logger.warn('⏰ [VoiceProxy] No user response after agent - disconnecting', {
+          sessionId,
+          timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+        });
+        terminateWebsiteSession('No user response - session ended');
+      }, NO_RESPONSE_TIMEOUT_MS);
+    }
+  };
+
+  const resetNoResponseAfterAgentTimeout = () => {
+    if (noResponseAfterAgentTimer) {
+      clearTimeout(noResponseAfterAgentTimer);
+      noResponseAfterAgentTimer = null;
+    }
+    agentFinishedSpeaking = false;
+  };
+
+  // For website protocol, route to website-handler which has conversation tracking
+  /*
+  if (detectedProtocol === 'website1') {
+    try {
+      const { handleWebsiteConnection } = require('./protocols/website-handler.js');
+      
+      if (!handleWebsiteConnection || typeof handleWebsiteConnection !== 'function') {
+        throw new Error('handleWebsiteConnection not found or not a function');
+      }
+      
+      logger.debug('Routing to website handler', {
+        sessionId,
+        hasSession: !!session,
+      });
+      
+      await handleWebsiteConnection(clientWs, session);
+      return;
+    } catch (error) {
+      logger.error('Failed to load website handler, falling back to direct connection:', {
+        error: error.message,
+        stack: error.stack,
+      });
+      // Fall through to direct connection below
+    }
+  }
+*/
+
+  // Connect to Google Gemini WebSocket (fallback for website or if handler fails)
+  const geminiWsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(session.apiKey)}`;
+  
+  logger.debug('Connecting to Gemini WebSocket:', {
+    url: geminiWsUrl.replace(session.apiKey, '***REDACTED***'),
+    model: session.model,
+    hasApiKey: !!session.apiKey,
+    apiKeyLength: session.apiKey?.length || 0,
+  });
+  
+  let geminiWs = null;
+  let setupSent = false;
+  let initialMessageSent = false;
+  const messageQueue = []; // Queue for messages received before Gemini is ready
+
+  // Helper function to process queued messages
+  const processMessageQueue = () => {
+    if (!geminiWs || geminiWs.readyState !== WebSocket.OPEN) {
+      return 0;
+    }
+    
+    let processedCount = 0;
+    while (messageQueue.length > 0) {
+      const queuedMessage = messageQueue.shift();
+      if (queuedMessage && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+        const nowMs = Date.now();
+        geminiWs.send(queuedMessage);
+        processedCount++;
+        const isAudioMessage = queuedMessage.includes('media_chunks');
+        const isAudioStreamEnd = queuedMessage.includes('audio_stream_end');
+        if (isAudioMessage) {
+          userAudioChunksSentToGemini++;
+          if (!firstUserAudioSentAtMs) {
+            firstUserAudioSentAtMs = nowMs;
+          }
+          if (!turnFirstUserAudioSentAtMs) {
+            turnFirstUserAudioSentAtMs = nowMs;
+          }
+          logger.info('User audio chunk sent to Gemini (from queue)', {
+            sessionId,
+            chunkIndex: userAudioChunksSentToGemini,
+            timestampMs: nowMs,
+            connectionStartToSendMs: nowMs - connectionStartTime,
+            firstUserAudioReceivedAtMs,
+            firstUserAudioSentAtMs,
+            turnFirstUserAudioReceivedAtMs,
+            turnFirstUserAudioSentAtMs,
+          });
+        }
+        if (isAudioStreamEnd) {
+          logger.info('User audio stream end sent to Gemini (last chunk boundary)', {
+            sessionId,
+            timestampMs: Date.now(),
+            totalChunksInSession: userAudioChunksSentToGemini,
+          });
+        }
+        logger.trace('📤 [VoiceProxy] Sent queued message to Gemini', {
+          sessionId,
+          messageType: isAudioMessage ? 'audio chunk' : isAudioStreamEnd ? 'audio stream end' : 'other',
+          remainingInQueue: messageQueue.length,
+          processedCount,
+        });
+      }
+    }
+    return processedCount;
+  };
+
+  try {
+    geminiWs = new WebSocket(geminiWsUrl);
+
+    geminiWs.on('open', () => {
+      logger.debug('Connected to Gemini WebSocket');
+
+      // Use session voice (resolved from agent voiceParameters/voiceName) or language-based default
+      const langShort = (session.language || '').trim().toLowerCase();
+      const voiceName = (session.voiceName && String(session.voiceName).trim())
+        ? String(session.voiceName).trim()
+        : (langShort && !langShort.startsWith('en') ? 'Aoede' : 'Orus');
+
+      // Build tools array: data collection + e-commerce tools + customer service helpers
+      const toolsArray = [];
+
+      // Optional tools for leads/data-collection agents (send_collected_data)
+      if (session.collectDataEnabled) {
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'send_collected_data',
+              description:
+                `CRITICAL: This is the ONLY way to save lead/customer data. You MUST call this 
+                 as soon as you have collected the required information (e.g. name, email or phone, 
+                 and any qualifying answers). Call it IN THE SAME RESPONSE where you determine 
+                 the lead is qualified — do not only say you will call it; invoke the tool immediately. 
+                 If the conversation ends before you call this, all data is lost. Parameters: name, 
+                 email, phone (optional), qualifiers or otherData for qualifying answers.
+                `,
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING', description: 'Customer or lead name' },
+                  email: { type: 'STRING', description: 'Email address' },
+                  phone: { type: 'STRING', description: 'Phone number' },
+                  qualifiers: {
+                    type: 'OBJECT',
+                    description: 'Any additional qualifier fields (e.g. interest, budget, product)',
+                  },
+                  otherData: {
+                    type: 'STRING',
+                    description: 'Additional data in text format (e.g. notes, comments, preferences, or any other free-form information the user provided)',
+                  },
+                },
+              },
+            },
+          ],
+        });
+      }
+
+      // Customer context tool (demo v1) – enabled for HappyInvestor.in customer-service demo.
+      // This lets the agent fetch portfolio / tickets / transactions for Karthik or Aneesh
+      // by calling get_customer_context; the handler is backed by CMS data.
+      if (session.siteId === 'happy-investor-cs') {
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'get_customer_context',
+              description:
+                'Fetch customer-specific context for this question, such as portfolio summary, recent transactions, or ticket status. Use this when you need data about this specific customer, not generic policy answers.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  customerId: {
+                    type: 'STRING',
+                    description:
+                      "Logical identifier for the customer. For the HappyInvestor.in demo, use 'karthik' or 'aneesh'.",
+                  },
+                  question: {
+                    type: 'STRING',
+                    description:
+                      'Natural language description of what you are trying to answer for this customer (e.g. "current portfolio allocation", "latest ticket status").',
+                  },
+                  source: {
+                    type: 'STRING',
+                    description:
+                      "Optional hint for which backing store to use: 'knowledge', 'user_api', or 'combined'. In this demo you can omit it or use 'user_api'.",
+                  },
+                  knowledgeSourceId: {
+                    type: 'STRING',
+                    description:
+                      'Optional override for which Knowledge Source to use for policy/FAQ style questions (not required for this demo).',
+                  },
+                  userDataEndpoint: {
+                    type: 'STRING',
+                    description:
+                      'Optional logical name or relative path for a user data API route. In this demo it is not needed; data comes from a built-in source.',
+                  },
+                  additionalFilters: {
+                    type: 'OBJECT',
+                    description:
+                      'Optional key-value filters such as timeframe or account type. You can omit this for most questions in the demo.',
+                  },
+                },
+                required: ['customerId', 'question'],
+              },
+            },
+          ],
+        });
+      }
+
+      // AS-WIDGET-2-8: Voice form mode – update_form_field (live fill) + submit_form (when all fields collected)
+      if (session.formFields && session.formFields.length > 0) {
+        const fieldNames = session.formFields.map((f) => f.name).join(', ');
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'update_form_field',
+              description: `Update a single form field with the value the user provided. Call this tool AS SOON AS you have collected the value for a field — do not wait until the end. The form fields to collect are: ${fieldNames}. Use the exact field name (e.g. name, email, phone) as fieldName.`,
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  fieldName: {
+                    type: 'STRING',
+                    description: 'The exact name of the form field (must be one of: ' + fieldNames + ')',
+                  },
+                  value: {
+                    type: 'STRING',
+                    description: 'The value the user provided for this field',
+                  },
+                },
+                required: ['fieldName', 'value'],
+              },
+            },
+            {
+              name: 'submit_form',
+              description: `Submit the form once you have collected all required form fields and updated them via update_form_field. Call this tool once when all data has been collected — do not ask the user to confirm; just submit.`,
+              parameters: {
+                type: 'OBJECT',
+                properties: {},
+                required: [],
+              },
+            },
+          ],
+        });
+      }
+
+      // E-commerce tools (if enabled)
+      if (session.enableEcommerce && session.eCommerceConfig) {
+        const ecommerceConfig = session.eCommerceConfig;
+
+        // Product search tool (if enabled)
+        if (ecommerceConfig.enableSearchProducts) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'search_products',
+                description:
+                  'Search for products in the e-commerce store. Use this when the user asks about products, wants to find items, or is looking for something specific.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    query: {
+                      type: 'STRING',
+                      description: 'Search query describing what products the user is looking for (e.g., "red jacket", "laptop under $1000", "running shoes")',
+                    },
+                    limit: {
+                      type: 'NUMBER',
+                      description: 'Maximum number of products to return (default: 10, max: 20)',
+                    },
+                  },
+                  required: ['query'],
+                },
+              },
+            ],
+          });
+        }
+
+        // Add to cart tool (if enabled)
+        if (ecommerceConfig.enableAddToCart) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'add_to_cart',
+                description:
+                  'Generate add-to-cart information for a product variant. Returns URLs and payload that the client can use to add items to cart via Shopify AJAX API or form redirect. Use this when the user wants to add an item to their cart. You should have the product variant ID from a previous search_products call. The variant ID can be the GID (gid://shopify/ProductVariant/123) or numeric ID.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    variantId: {
+                      type: 'STRING',
+                      description: 'Product variant ID (GID or numeric ID from search_products results)',
+                    },
+                    quantity: {
+                      type: 'NUMBER',
+                      description: 'Quantity to add (default: 1)',
+                    },
+                  },
+                  required: ['variantId'],
+                },
+              },
+            ],
+          });
+        }
+
+        // Begin checkout tool (if enabled)
+        if (ecommerceConfig.enableBeginCheckout) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'begin_checkout',
+                description:
+                  'Generate a checkout URL. Use this when the user wants to proceed to checkout or complete their purchase. Returns the checkout URL that the client should redirect to. Note: Items should already be in the cart (via add_to_cart) before calling this.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {},
+                  required: [],
+                },
+              },
+            ],
+          });
+        }
+
+        // Product recommendation workflow tool
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'send_product_recommendation',
+              description:
+                'Send a product recommendation to the customer via email, SMS, or WhatsApp. Use this when the user wants to share a product with someone, save it for later, or receive product details via a different channel.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  productId: {
+                    type: 'STRING',
+                    description: 'Product ID from search_products results',
+                  },
+                  productTitle: {
+                    type: 'STRING',
+                    description: 'Product title',
+                  },
+                  productUrl: {
+                    type: 'STRING',
+                    description: 'Product URL',
+                  },
+                  customerEmail: {
+                    type: 'STRING',
+                    description: 'Customer email address (optional, if available)',
+                  },
+                  customerPhone: {
+                    type: 'STRING',
+                    description: 'Customer phone number (optional, if available)',
+                  },
+                  message: {
+                    type: 'STRING',
+                    description: 'Optional custom message to include with the recommendation',
+                  },
+                },
+                required: ['productId', 'productTitle', 'productUrl'],
+              },
+            },
+          ],
+        });
+
+        // Customer call workflow tool (gated by session.enableTriggerCustomerCall; default enabled)
+        if (session.enableTriggerCustomerCall !== false) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'trigger_customer_call',
+                description:
+                  'Trigger a phone call to the customer. Use this when the user requests a callback, wants to speak with someone, or when follow-up is needed.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    customerPhone: {
+                      type: 'STRING',
+                      description: 'Customer phone number',
+                    },
+                    reason: {
+                      type: 'STRING',
+                      description: 'Reason for the call (e.g., "product_recommendation", "cart_abandonment", "order_followup", "customer_support")',
+                    },
+                    productId: {
+                      type: 'STRING',
+                      description: 'Optional product ID if call is related to a specific product',
+                    },
+                    productTitle: {
+                      type: 'STRING',
+                      description: 'Optional product title if call is related to a specific product',
+                    },
+                  },
+                  required: ['customerPhone', 'reason'],
+                },
+              },
+            ],
+          });
+        }
+      }
+
+      // AS-W-2-6: Sales handoff – request_sales_callback (website: collect phone, initiate callback via Exotel)
+      if (session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'request_sales_callback',
+                description: `
+                  TRIGGER: Use ONLY when a user explicitly requests a callback.
+                  VALIDATION: You MUST collect the full phone number. 
+                  If a user gives a local number (e.g., "81979..."), you MUST ask: 
+                  "Could you please provide the country code as well?" 
+                  Do not invoke this tool until the '+' and country code are confirmed.
+                  CRITICAL: This tool is LOCKED until 'send_collected_data' has been successfully called. 
+                  You MUST first collect the user's name and contact info and call 'send_collected_data' 
+                  to save their profile. ONLY after that tool returns success can you call this 
+                  request_sales_callback tool.
+                `,
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    phone: {
+                      type: 'STRING',
+                      // Enforces E.164: Starts with +, followed by 10-15 digits.
+                      pattern: '^\\+[1-9]\\d{1,14}$', 
+                      description: 'Customer phone in E.164 format (e.g., +918197991999). MUST include + and country code.',
+                    },
+                    name: { 
+                      type: 'STRING', 
+                      description: 'Optional customer name if provided.' 
+                    },
+                  },
+                  required: ['phone'],
+                },
+              },
+            ],
+          });
+      }
+
+      // Customer service / dashboard navigation helper – navigate_dashboard_tab.
+      // Gated by session.enableNavigateDashboardTab; UI will ignore it when no dashboard is present.
+      if (session.enableNavigateDashboardTab !== false) {
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'navigate_dashboard_tab',
+              description:
+                'Use this when the user is asking about a topic that is best answered by focusing a specific dashboard tab (e.g. overview, portfolio, performance, risk, transactions, tickets, support). Call this WHILE you are answering; do not pause the conversation. Explain your answer in words as usual.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  tabId: {
+                    type: 'STRING',
+                    description:
+                      "Logical id of the tab to show. For the HappyInvestor.in wealth management demo, use one of: 'overview', 'portfolio', 'performance', 'risk', 'transactions', 'tickets', 'support'.",
+                  },
+                  reason: {
+                    type: 'STRING',
+                    description:
+                      'Optional, short explanation of why this tab is relevant to the user question.',
+                  },
+                  focusSectionId: {
+                    type: 'STRING',
+                    description:
+                      'Optional, logical id of a section within the tab (e.g. a specific chart or table) that should be brought into focus.',
+                  },
+                },
+                required: ['tabId'],
+              },
+            },
+          ],
+        });
+      }
+
+      const tools = toolsArray.length > 0 ? toolsArray : undefined;
+
+      // Log enabled tools for this agent
+      if (tools && tools.length > 0) {
+        const enabledTools = tools.flatMap(tool => 
+          tool.functionDeclarations?.map(fd => fd.name) || []
+        );
+        logger.info('🔧 [VoiceProxy] Enabled tools for agent:', {
+          sessionId,
+          siteId: session.siteId,
+          toolCount: enabledTools.length,
+          tools: enabledTools,
+          collectDataEnabled: session.collectDataEnabled || false,
+          formFieldsCount: session.formFields?.length ?? 0,
+          enableEcommerce: session.enableEcommerce || false,
+          enableHandoff: session.enableHandoff || false,
+          eCommerceConfig: session.eCommerceConfig ? {
+            shopifyUrl: session.eCommerceConfig.shopifyUrl,
+            enableSearchProducts: session.eCommerceConfig.enableSearchProducts || false,
+            enableAddToCart: session.eCommerceConfig.enableAddToCart || false,
+            enableBeginCheckout: session.eCommerceConfig.enableBeginCheckout || false,
+          } : undefined,
+        });
+      } else {
+        logger.info('🔧 [VoiceProxy] No tools enabled for agent', {
+          sessionId,
+          siteId: session.siteId,
+          collectDataEnabled: session.collectDataEnabled || false,
+          formFieldsCount: session.formFields?.length ?? 0,
+          enableEcommerce: session.enableEcommerce || false,
+          enableHandoff: session.enableHandoff || false,
+        });
+      }
+
+      const setupMessage = {
+        setup: {
+          model: session.model,
+          input_audio_transcription: {},
+          output_audio_transcription: {},
+          ...(tools && tools.length > 0 ? { tools } : {}),
+          generation_config: {
+            // Native audio models only support AUDIO modality
+            // Text transcripts come via output_audio_transcription instead
+            response_modalities: ['AUDIO'],
+            thinkingConfig: {
+              thinkingBudget: 0, // No thinking budget
+            },
+            //inputAudioTranscription: {}, 
+            //outputAudioTranscription: {},
+            speech_config: {
+              voice_config: {
+                prebuilt_voice_config: { voice_name: voiceName }
+              }
+            },
+          },
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              disabled: false, // default
+              startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
+              endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+              prefixPaddingMs: 20,
+              silenceDurationMs: 200,
+            }
+          },
+          /*realtime_input_config: {
+            automatic_activity_detection: {
+              //start_of_speech_sensitivity: "START_SENSITIVITY_MEDIUM",
+              //end_of_speech_sensitivity: "END_SENSITIVITY_HIGH",
+              startOfSpeechSensitivity: "START_SENSITIVITY_LOW", 
+              endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+              // Ensure these are numbers, not strings
+              silence_duration_ms: 500, 
+              prefix_padding_ms: 20
+            }
+          },*/
+          // Enable input audio transcription to get user speech transcripts
+          // Transcription settings go here, at the same level as generation_config
+          // Place this at the root of the 'setup' object
+          /*
+          realtime_input_config: {
+            automatic_activity_detection: {
+              disabled: false, // default
+              //start_threshold: "SENSITIVITY_HIGH",
+              //end_threshold: "SENSITIVITY_HIGH",
+              prefix_padding_ms: 20,
+              silence_duration_ms: 500,
+            }
+          },
+          */
+          system_instruction: (() => {
+            let text = session.systemPrompt || '';
+            if (session.formFields && session.formFields.length > 0) {
+              const fieldList = session.formFields
+                .map((f) => `- ${f.name}${f.label ? ` (${f.label})` : ''}${f.required ? ' [required]' : ''}`)
+                .join('\n');
+              text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. Once you've introduced yourself, say you can help the user sign up for a demo and start by asking questions to fill the form. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form. Do not ask the user to confirm — submit once all data is collected.`;
+            }
+            return { parts: [{ text }] };
+          })(),
+        }
+      };
+/*
+      // Send setup message immediately to activate Native Audio model features
+      const setupMessage = {
+        setup: {
+          model: session.model,
+          generation_config: {
+            response_modalities: ['AUDIO'],
+            input_audio_transcription: {},
+            output_audio_transcription: {},
+            realtime_input_config: {
+              automatic_activity_detection: {
+                start_threshold: 0.3, // More sensitive start detection
+                end_threshold: 0.5, // Controls how quickly it stops listening, lower is more sensitive
+                prefix_padding_ms: 20, // Add padding to the start of the speech
+                silence_duration_ms: 500, // Stop listening after silence for this duration
+              },
+            },
+            speech_config: {
+              voice_config: {
+                prebuilt_voice_config: { voice_name: 'Puck' }
+              }
+            }
+          },
+          system_instruction: {
+            parts: [{ text: session.systemPrompt }]
+          }
+        }
+      };
+*/
+      const setupJson = JSON.stringify(setupMessage);
+      
+      // Log setup message structure for debugging (without sensitive data)
+      logger.debug('Setup message structure:', {
+        setupKeys: Object.keys(setupMessage.setup),
+        generationConfigKeys: Object.keys(setupMessage.setup.generation_config || {}),
+        hasRealtimeInputConfig: !!setupMessage.setup.realtime_input_config,
+        realtimeInputConfigKeys: setupMessage.setup.realtime_input_config ? Object.keys(setupMessage.setup.realtime_input_config) : [],
+        hasAutomaticActivityDetection: !!setupMessage.setup.realtime_input_config?.automatic_activity_detection,
+        automaticActivityDetectionKeys: setupMessage.setup.realtime_input_config?.automatic_activity_detection ? Object.keys(setupMessage.setup.realtime_input_config.automatic_activity_detection) : [],
+      });
+      
+      geminiWs.send(setupJson);
+      setupSent = true;
+      logger.debug('Setup message sent to Gemini', {
+        messageLength: setupJson.length,
+        model: setupMessage.setup.model,
+        hasSystemPrompt: !!setupMessage.setup.system_instruction?.parts?.[0]?.text,
+        systemPromptLength: setupMessage.setup.system_instruction?.parts?.[0]?.text?.length || 0,
+      });
+
+      // Process any queued messages immediately after setup is sent
+      // This ensures audio messages aren't delayed waiting for Gemini's first response
+      // In dev mode, Gemini might take longer to respond, so we process the queue proactively
+      // Try processing immediately first, then retry after a short delay
+      if (messageQueue.length > 0) {
+        logger.debug('📤 [VoiceProxy] Processing queued messages after setup sent', {
+          sessionId,
+          queuedCount: messageQueue.length,
+        });
+        // Try immediate processing first (setup might already be processed)
+        processMessageQueue();
+        // Also schedule a retry after a short delay to catch any messages that arrived during setup
+        setTimeout(() => {
+          const processed = processMessageQueue();
+          if (process.env.NODE_ENV === 'development' && processed > 0) {
+            logger.debug('📤 [VoiceProxy] Processed additional queued messages after setup delay', {
+              sessionId,
+              processedCount: processed,
+              remainingInQueue: messageQueue.length,
+            });
+          }
+        }, 100);
+      }
+
+      // Start website session timers: no-response (user never speaks) and max session duration
+      logger.debug('⏱️ [VoiceProxy] Starting website session timers', {
+        noResponseMs: NO_RESPONSE_TIMEOUT_MS,
+        maxSessionMs: MAX_SESSION_DURATION_MS,
+      });
+      noResponseFromUserTimer = setTimeout(() => {
+        noResponseFromUserTimer = null;
+        if (!hasReceivedAnyAudioFromClient) {
+          logger.warn('⏰ [VoiceProxy] No user speech within timeout - disconnecting', {
+            sessionId,
+            timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+          });
+          terminateWebsiteSession('No user response - session ended');
+        }
+      }, NO_RESPONSE_TIMEOUT_MS);
+
+      maxSessionDurationTimer = setTimeout(() => {
+        maxSessionDurationTimer = null;
+        logger.warn('⏰ [VoiceProxy] Max session duration exceeded - disconnecting', {
+          sessionId,
+          maxDurationMs: MAX_SESSION_DURATION_MS,
+        });
+        terminateWebsiteSession('Max session duration exceeded');
+      }, MAX_SESSION_DURATION_MS);
+    });
+
+    geminiWs.on('message', (data) => {
+      try {
+        const rawData = data.toString();
+        const message = JSON.parse(rawData);
+
+        // First log when any response is received from Gemini (use for latency: last audio + stream end → this)
+      const hasServerContent = !!(message.serverContent || message.server_content);
+      const hasToolCall = !!(message.toolCall || message.tool_call);
+      const nowMs = Date.now();
+      if (!firstGeminiResponseAtMs) {
+        firstGeminiResponseAtMs = nowMs;
+        if (firstUserAudioSentAtMs) {
+          firstGeminiResponseLatencyMs = firstGeminiResponseAtMs - firstUserAudioSentAtMs;
+        }
+      }
+
+      if (!turnFirstGeminiResponseAtMs) {
+        turnFirstGeminiResponseAtMs = nowMs;
+        if (turnFirstUserAudioSentAtMs) {
+          turnFirstGeminiResponseLatencyMs = turnFirstGeminiResponseAtMs - turnFirstUserAudioSentAtMs;
+        }
+        logger.info('Gemini first response received (turn)', {
+          sessionId,
+          hasServerContent,
+          hasToolCall,
+          timestampMs: turnFirstGeminiResponseAtMs,
+          turnFirstUserAudioReceivedAtMs,
+          turnFirstUserAudioSentAtMs,
+          turnFirstGeminiResponseLatencyMs,
+          // Session-level metrics for reference
+          firstUserAudioReceivedAtMs,
+          firstUserAudioSentAtMs,
+          firstGeminiResponseAtMs,
+          firstGeminiResponseLatencyMs,
+        });
+      } else {
+        logger.info('Gemini response received', {
+          sessionId,
+          hasServerContent,
+          hasToolCall,
+          turnFirstUserAudioReceivedAtMs,
+          turnFirstUserAudioSentAtMs,
+          turnFirstGeminiResponseAtMs,
+          turnFirstGeminiResponseLatencyMs,
+          firstUserAudioReceivedAtMs,
+          firstUserAudioSentAtMs,
+          firstGeminiResponseAtMs,
+          firstGeminiResponseLatencyMs,
+        });
+      }
+
+        // Process queued messages whenever we receive a message from Gemini
+        // This ensures queued audio is sent as soon as Gemini is ready, not just after initial message
+        // This is especially important in dev mode where there may be delays
+        if (messageQueue.length > 0 && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+          const processed = processMessageQueue();
+          if (process.env.NODE_ENV === 'development' && processed > 0) {
+            logger.debug('📤 [VoiceProxy] Processed queued messages on Gemini message', {
+              sessionId,
+              processedCount: processed,
+              remainingInQueue: messageQueue.length,
+            });
+          }
+        }
+
+        // Handle tool/function calls (e.g. send_collected_data for leads agents)
+        const toolCall = message.toolCall || message.tool_call;
+        if (toolCall && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+          const functionCalls = toolCall.functionCalls || toolCall.function_calls || [];
+          if (functionCalls.length > 0) {
+            logger.info('🔧 [VoiceProxy] Tool call execution started', {
+              sessionId,
+              count: functionCalls.length,
+              toolNames: functionCalls.map((fc) => fc.name),
+            });
+            // Use async IIFE to handle async tool calls
+            (async () => {
+              const functionResponses = [];
+              for (const fc of functionCalls) {
+                const argsKeys = fc.args && typeof fc.args === 'object' ? Object.keys(fc.args) : [];
+                const argsValues = formatToolCallArgsForLog(fc.args);
+                logger.info('🔧 [VoiceProxy] Tool call received', {
+                  sessionId,
+                  toolCallId: fc.id || fc.name,
+                  toolName: fc.name,
+                  argsKeys,
+                  argsValues,
+                  otherDataLength: typeof fc.args?.otherData === 'string' ? fc.args.otherData.length : undefined,
+                });
+                if (fc.name === 'send_collected_data' && fc.args) {
+                  collectedData = { ...(collectedData || {}), ...fc.args };
+                  const storedValues = formatToolCallArgsForLog(collectedData);
+                  logger.info('📋 [VoiceProxy] send_collected_data executed: collected data stored', {
+                    sessionId,
+                    keys: Object.keys(collectedData),
+                    argsValues: storedValues,
+                    otherDataLength: typeof collectedData.otherData === 'string' ? collectedData.otherData.length : undefined,
+                  });
+                  // Store live lead for real-time leads panel (AS-WS-2-8)
+                  if (session.siteId) {
+                    const liveKey = `conversation:live:agent:${session.siteId}:${sessionId}`;
+                    redis.set(liveKey, JSON.stringify({ sessionId, collectedData, timestamp: Date.now() }), { ex: 3600 }).catch((err) => logger.warn('Failed to store live lead', { error: err?.message }));
+                  }
+                  functionResponses.push({ id: fc.id || fc.name, name: fc.name || 'send_collected_data', response: { success: true } });
+                } else if (fc.name === 'request_sales_callback' && session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length && fc.args) {
+                  const args = fc.args || {};
+                  const rawPhone = typeof args.phone === 'string' ? args.phone.trim() : '';
+                  if (!rawPhone) {
+                    functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: 'Phone number is required' } });
+                  } else {
+                    try {
+                      const { formatPhoneToE164 } = require('@/lib/phone');
+                      const customerPhone = formatPhoneToE164(rawPhone) || rawPhone;
+                      const salesPhoneRaw = session.handoffConfig.handoffPhoneNumbers[0];
+                      const salesPhone = formatPhoneToE164(salesPhoneRaw) || salesPhoneRaw;
+                      const { runInitiateSalesCallbackWorkflow } = require('@/lib/workflow/sales-handoff');
+                      const { actionDescription } = await runInitiateSalesCallbackWorkflow({
+                        customerPhone,
+                        salesPhone,
+                        tenantId: session.siteId,
+                        userId: 'system',
+                        context: { name: args.name, sessionId: sessionId, agentId: session.siteId },
+                      });
+                      actionsTaken.push(actionDescription);
+                      logger.info('📞 [VoiceProxy] request_sales_callback executed: sales callback initiated', {
+                        sessionId,
+                        customerPhone: customerPhone.substring(0, 6) + '…',
+                        salesPhone: salesPhone.substring(0, 6) + '…',
+                      });
+                      functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: true, message: 'Callback initiated. The customer will receive a call shortly.' } });
+                    } catch (err) {
+                      logger.error('📞 [VoiceProxy] request_sales_callback failed', {
+                        error: err?.message || String(err),
+                        sessionId,
+                      });
+                      functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: err?.message || 'Failed to initiate callback' } });
+                    }
+                  }
+                } else if (fc.name === 'submit_form' && session.formFields && session.formFields.length) {
+                  try {
+                    const { buildFormSubmitIntent } = require('@/lib/websocket/intent-messages');
+                    const intentMessage = buildFormSubmitIntent();
+                    if (clientWs.readyState === WebSocket.OPEN) {
+                      clientWs.send(JSON.stringify(intentMessage));
+                      logger.info('📋 [VoiceProxy] Sent form_submit intent to client', { sessionId });
+                    }
+                    functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: true } });
+                  } catch (intentErr) {
+                    logger.warn('Could not send form_submit intent', { error: intentErr?.message });
+                    functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: intentErr?.message || 'Failed to send intent' } });
+                  }
+                } else if (fc.name === 'update_form_field' && session.formFields && session.formFields.length && fc.args) {
+                  // AS-WIDGET-2-8: Voice form – send form_field_update intent so widget can fill the form live
+                  const args = fc.args || {};
+                  const fieldName = typeof args.fieldName === 'string' ? args.fieldName.trim() : '';
+                  const value = args.value != null ? String(args.value) : '';
+                  const allowedNames = new Set(session.formFields.map((f) => f.name));
+                  if (fieldName && allowedNames.has(fieldName)) {
+                    try {
+                      const { buildFormFieldUpdateIntent } = require('@/lib/websocket/intent-messages');
+                      const intentMessage = buildFormFieldUpdateIntent(fieldName, value);
+                      if (clientWs.readyState === WebSocket.OPEN) {
+                        clientWs.send(JSON.stringify(intentMessage));
+                        logger.info('📋 [VoiceProxy] Sent form_field_update intent to client', {
+                          sessionId,
+                          fieldName,
+                          valueLength: value.length,
+                        });
+                      }
+                      functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: true } });
+                    } catch (intentErr) {
+                      logger.warn('Could not send form_field_update intent', { error: intentErr?.message });
+                      functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: intentErr?.message || 'Failed to send intent' } });
+                    }
+                  } else {
+                    functionResponses.push({
+                      id: fc.id || fc.name,
+                      name: fc.name,
+                      response: { success: false, error: 'Invalid or unknown field name for this form' },
+                    });
+                  }
+                } else if (fc.name === 'navigate_dashboard_tab' && fc.args && typeof fc.args === 'object') {
+                  // Display/navigation intent: tell the dashboard UI which tab to focus.
+                  const args = fc.args || {};
+                  const rawTabId = typeof args.tabId === 'string' ? args.tabId.trim() : '';
+                  const reason = typeof args.reason === 'string' ? args.reason.trim() : undefined;
+                  const focusSectionId =
+                    typeof args.focusSectionId === 'string' ? args.focusSectionId.trim() : undefined;
+
+                  if (!rawTabId) {
+                    functionResponses.push({
+                      id: fc.id || fc.name,
+                      name: fc.name,
+                      response: { success: false, error: 'tabId is required' },
+                    });
+                  } else {
+                    try {
+                      const { buildNavigateTabIntent } = require('@/lib/websocket/intent-messages');
+
+                      // Simple allowlist for demo / safety: restrict to a small, known set of tab ids.
+                      const allowedTabIds = new Set([
+                        'overview',
+                        'portfolio',
+                        'performance',
+                        'risk',
+                        'transactions',
+                        'tickets',
+                        'support',
+                      ]);
+
+                      const tabId = rawTabId;
+                      if (!allowedTabIds.has(tabId)) {
+                        logger.warn('navigate_dashboard_tab: rejected unknown tabId', {
+                          sessionId,
+                          tabId,
+                        });
+                        functionResponses.push({
+                          id: fc.id || fc.name,
+                          name: fc.name,
+                          response: { success: false, error: 'Unknown or unsupported tabId' },
+                        });
+                      } else {
+                        const intentMessage = buildNavigateTabIntent(tabId, {
+                          reason,
+                          focusSectionId,
+                        });
+                        if (clientWs.readyState === WebSocket.OPEN) {
+                          clientWs.send(JSON.stringify(intentMessage));
+                          logger.info('🧭 [VoiceProxy] Sent navigate-tab intent to client', {
+                            sessionId,
+                            tabId,
+                            reason,
+                            focusSectionId,
+                          });
+                        }
+                        functionResponses.push({
+                          id: fc.id || fc.name,
+                          name: fc.name,
+                          response: { success: true },
+                        });
+                      }
+                    } catch (intentErr) {
+                      logger.warn('navigate_dashboard_tab: failed to send intent', {
+                        error: intentErr?.message,
+                        sessionId,
+                      });
+                      functionResponses.push({
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        response: {
+                          success: false,
+                          error: intentErr?.message || 'Failed to send navigate-tab intent',
+                        },
+                      });
+                    }
+                  }
+                } else if (fc.name === 'get_customer_context' && fc.args && typeof fc.args === 'object') {
+                  // Simulated customer-context tool for HappyInvestor.in demo.
+                  // Uses CMS data for the two demo users (Karthik and Aneesh).
+                  try {
+                    const args = fc.args || {};
+                    const rawCustomerId = typeof args.customerId === 'string' ? args.customerId.trim() : '';
+                    const question = typeof args.question === 'string' ? args.question.trim() : '';
+                    const source = typeof args.source === 'string' ? args.source.trim().toLowerCase() : 'user_api';
+
+                    const demoConfig = require('@/cms/customer-service-demo');
+                    const users = Array.isArray(demoConfig.users) ? demoConfig.users : [];
+                    const normalizedId = rawCustomerId ? rawCustomerId.toLowerCase() : null;
+                    const user =
+                      users.find((u) => String(u.id).toLowerCase() === normalizedId) ||
+                      users.find((u) => String(u.name).toLowerCase() === normalizedId) ||
+                      users[0];
+
+                    if (!user) {
+                      functionResponses.push({
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        response: { success: false, error: 'Demo user not found' },
+                      });
+                    } else {
+                      const portfolio = user.portfolioSummary || {};
+                      const risk = user.riskMetrics || {};
+                      const transactions = user.transactions || [];
+                      const tickets = user.tickets || [];
+
+                      const summaries = [];
+
+                      summaries.push({
+                        source: 'user_api',
+                        title: `${user.name} portfolio snapshot`,
+                        summary: `${user.name}'s portfolio is approximately ${portfolio.totalValue} ${portfolio.currency} with a ${user.riskProfile.toLowerCase()} risk profile and about ${portfolio.allocationByAssetClass?.[0]?.value || 0}% in ${
+                          portfolio.allocationByAssetClass?.[0]?.label || 'Equity'
+                        }. One-month change is around ${portfolio.oneMonthChangePct}% and one-year change is around ${
+                          portfolio.oneYearChangePct
+                        }%.`,
+                        confidence: 0.9,
+                      });
+
+                      if (transactions.length > 0) {
+                        const latestTx = transactions[0];
+                        summaries.push({
+                          source: 'user_api',
+                          title: `${user.name} recent transaction`,
+                          summary: `Most recent transaction is a ${latestTx.type.toLowerCase()} in ${
+                            latestTx.instrument
+                          } on ${latestTx.date} for about ${latestTx.amount} ${portfolio.currency}, status ${latestTx.status}.`,
+                          confidence: 0.85,
+                        });
+                      }
+
+                      if (tickets.length > 0) {
+                        const latestTicket =
+                          tickets.find((t) => t.status === 'Open' || t.status === 'In Progress') || tickets[0];
+                        summaries.push({
+                          source: 'user_api',
+                          title: `${user.name} latest ticket`,
+                          summary: `Latest active ticket is ${latestTicket.id} about "${latestTicket.subject}", status ${latestTicket.status}, last updated on ${latestTicket.lastUpdated}.`,
+                          confidence: 0.8,
+                        });
+                      }
+
+                      const contextResponse = {
+                        success: true,
+                        summaries,
+                        rawData: {
+                          userId: user.id,
+                          name: user.name,
+                          segment: user.segment,
+                          riskProfile: user.riskProfile,
+                          portfolioSummary: portfolio,
+                          riskMetrics: risk,
+                          transactions,
+                          tickets,
+                          sourceHint: source,
+                          question,
+                        },
+                      };
+
+                      functionResponses.push({
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        response: contextResponse,
+                      });
+                    }
+                  } catch (err) {
+                    logger.warn('get_customer_context: failed to build demo response', {
+                      error: err?.message,
+                      sessionId,
+                    });
+                    functionResponses.push({
+                      id: fc.id || fc.name,
+                      name: fc.name,
+                      response: { success: false, error: err?.message || 'Failed to simulate customer context' },
+                    });
+                  }
+                } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
+                  // Handle e-commerce tools
+                  try {
+                    // Dynamically import TypeScript module
+                    const { handleEcommerceToolCall } = require('@/lib/ecommerce/tool-handlers');
+                    
+                    const ecommerceResponse = await handleEcommerceToolCall(
+                      {
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        args: fc.args,
+                      },
+                      {
+                        sessionId: sessionId,
+                        tenantId: session.siteId, // Using siteId as tenantId
+                        userId: 'system', // TODO: Get actual userId from session/agent config
+                        shopifyUrl: session.eCommerceConfig.shopifyUrl,
+                        storefrontAccessToken: process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN, // Optional: only needed for product search
+                      }
+                    );
+                    
+                    if (ecommerceResponse) {
+                      functionResponses.push(ecommerceResponse);
+                      try {
+                        const { getDisplayUrlIntentFromToolResponse, getSafeUrlDomainForLog } = require('@/lib/websocket/intent-messages');
+                        const allowedOrigins = session.eCommerceConfig?.shopifyUrl ? [session.eCommerceConfig.shopifyUrl] : [];
+                        const intentMessage = getDisplayUrlIntentFromToolResponse(
+                          fc.name,
+                          ecommerceResponse.response || {},
+                          { allowedOrigins }
+                        );
+                        if (intentMessage && clientWs.readyState === WebSocket.OPEN) {
+                          clientWs.send(JSON.stringify(intentMessage));
+                          logger.info('🔗 [VoiceProxy] Sent display-url intent to client', {
+                            sessionId,
+                            intent: 'display-url',
+                            actionLabel: intentMessage.payload?.actionLabel,
+                            domain: getSafeUrlDomainForLog(intentMessage.payload?.url || ''),
+                          });
+                        }
+                      } catch (intentErr) {
+                        logger.warn('Could not send display-url intent', { error: intentErr?.message });
+                      }
+                    } else {
+                      logger.warn('🔧 [VoiceProxy] E-commerce tool call returned null', {
+                        sessionId,
+                        toolName: fc.name,
+                      });
+                      functionResponses.push({
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        response: { success: false, error: 'E-commerce tool handler returned null' },
+                      });
+                    }
+                  } catch (error) {
+                    logger.error('🔧 [VoiceProxy] E-commerce tool call failed', {
+                      error: error.message,
+                      stack: error.stack,
+                      sessionId,
+                      toolName: fc.name,
+                    });
+                    functionResponses.push({
+                      id: fc.id || fc.name,
+                      name: fc.name,
+                      response: { success: false, error: error.message || 'E-commerce tool execution failed' },
+                    });
+                  }
+                } else {
+                  logger.warn('🔧 [VoiceProxy] Tool not supported', {
+                    sessionId,
+                    toolName: fc.name,
+                    toolCallId: fc.id || fc.name,
+                  });
+                  functionResponses.push({
+                    id: fc.id || fc.name,
+                    name: fc.name || 'send_collected_data',
+                    response: { success: false, error: 'Unknown or unsupported tool' },
+                  });
+                }
+              }
+              
+              // Send responses after all tool calls are processed
+              if (functionResponses.length > 0 && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+                const toolResponseMessage = {
+                  toolResponse: {
+                    functionResponses,
+                  },
+                };
+                geminiWs.send(JSON.stringify(toolResponseMessage));
+                logger.info('🔧 [VoiceProxy] Tool response sent to model', {
+                  sessionId,
+                  responseCount: functionResponses.length,
+                  toolNames: functionResponses.map((fr) => fr.name),
+                  results: functionResponses.map((fr) => ({ name: fr.name, success: fr.response?.success === true })),
+                });
+              }
+            })();
+          }
+        }
+
+        // Send initial message after setup is confirmed (first message from Gemini)
+        // NOTE: We can actually send audio immediately after setup, but we wait for Gemini's
+        // first message to confirm setup was successful. However, we process queued messages
+        // immediately to avoid delays in dev mode.
+        if (setupSent && !initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+          initialMessageSent = true;
+          
+          // Process queued messages FIRST (especially audio) before sending initial text
+          // This ensures user audio is sent to Gemini immediately, reducing response delay
+          if (messageQueue.length > 0) {
+            logger.debug('📤 [VoiceProxy] Processing queued messages BEFORE initial message', {
+              sessionId,
+              queuedCount: messageQueue.length,
+            });
+            processMessageQueue();
+          }
+          
+          const initialMessage = {
+            realtime_input: {
+              text: "You're now connected with the user. Start by introducing yourself."
+            }
+          };
+          
+          const initialJson = JSON.stringify(initialMessage);
+          geminiWs.send(initialJson);
+          logger.debug('Initial conversation message sent to Gemini', {
+            message: initialMessage.realtime_input.text,
+          });
+          
+          // Process any remaining queued messages after initial message
+          if (messageQueue.length > 0) {
+            logger.debug('📤 [VoiceProxy] Processing remaining queued messages after initial message', {
+              sessionId,
+              queuedCount: messageQueue.length,
+            });
+            processMessageQueue();
+          }
+        }
+        
+        // Track conversation for summary generation
+        const serverContent = message.serverContent || message.server_content;
+        
+        // Handle turn completion (when user finishes speaking)
+        const turnComplete = serverContent?.turnComplete || serverContent?.turn_complete;
+        const generationComplete = serverContent?.generationComplete || serverContent?.generation_complete;
+        
+        if (turnComplete || generationComplete) {
+          const turnDuration = Date.now() - turnStartTime;
+          
+          // Log consolidated turn information
+          logger.info('🔄 [VoiceProxy] Turn completed', {
+            sessionId,
+            turnDuration: `${turnDuration}ms`,
+            userInput: userInputBuffer.trim() || '(no speech detected)',
+            assistantOutput: assistantOutputBuffer.trim() || '(no response yet)',
+            transcriptLength: conversationTranscript.length,
+          });
+          
+          // When turn completes, add the complete buffered user input to transcript
+          if (userInputBuffer.trim()) {
+            const completeUserInput = userInputBuffer.trim();
+            
+            // Only add if it's different from the last tracked input (avoid duplicates)
+            if (completeUserInput !== lastTrackedUserInput) {
+              conversationTranscript.push({
+                role: 'user',
+                content: completeUserInput,
+              });
+              lastTrackedUserInput = completeUserInput;
+            }
+            
+            // Clear buffer after processing
+            userInputBuffer = '';
+          }
+          
+          // Send one text message per turn to client (full buffered assistant response)
+          const fullTurnText = assistantOutputBuffer.trim();
+          /* remove this block of code to disable sending text messages to client */
+          if (fullTurnText && clientWs.readyState === WebSocket.OPEN) {
+            try {
+              clientWs.send(JSON.stringify({ type: 'text', text: fullTurnText }));
+            } catch (e) {
+              logger.debug('Could not send turn text to client (ignored):', e?.message);
+            }
+          }
+
+          // Reset for next turn (per-turn timers and buffers)
+          assistantOutputBuffer = '';
+          turnStartTime = Date.now();
+          agentSpeakingNotificationSent = false; // Reset for next turn
+          turnFirstUserAudioReceivedAtMs = null;
+          turnFirstUserAudioSentAtMs = null;
+          turnFirstGeminiResponseAtMs = null;
+          turnFirstGeminiResponseLatencyMs = null;
+
+          // Agent has finished speaking - start no-response timeout (user spoke once/twice then went silent)
+          agentFinishedSpeaking = true;
+          startNoResponseAfterAgentTimeout();
+        }
+        
+        // 1. Handle user input transcription (user speech) - camelCase format from Gemini
+        const inputTranscription = serverContent?.inputTranscription || serverContent?.input_transcription;
+        if (inputTranscription?.text) {
+          const userText = inputTranscription.text;
+          logger.debug('🎤 [VoiceProxy] Received user input transcription from Gemini', {
+            sessionId,
+            transcription: userText.trim(),
+            transcriptionLength: userText.length,
+          });
+          // Buffer user input chunks - accumulate until turnComplete
+          if (userText && userText.trim()) {
+            userInputBuffer += userText;
+            // User is actually speaking (transcription received) - reset no-response timeout
+            resetNoResponseAfterAgentTimeout();
+            logger.debug('🔄 [VoiceProxy] No-response timeout reset - user speech transcription received', {
+              sessionId,
+              transcription: userText.trim(),
+            });
+          }
+        } else {
+          // Log when we receive server content but no transcription (helps debug why audio isn't being recognized)
+          if (serverContent && Object.keys(serverContent).length > 0) {
+            logger.trace('🔍 [VoiceProxy] Received server content but no input transcription', {
+              sessionId,
+              hasOutputTranscription: !!(serverContent?.outputTranscription || serverContent?.output_transcription),
+              hasAudio: !!(serverContent?.inlineData?.data),
+              contentType: Object.keys(serverContent),
+            });
+          }
+        }
+        
+        // 2. Handle output transcription (AI response transcription) - camelCase format from Gemini
+        const outputTranscription = serverContent?.outputTranscription || serverContent?.output_transcription;
+        if (outputTranscription?.text) {
+          const assistantText = outputTranscription.text;
+          // Agent responded (text) - cancel agent response timeout
+          if (noAgentResponseAfterSilenceTimer) {
+            clearTimeout(noAgentResponseAfterSilenceTimer);
+            noAgentResponseAfterSilenceTimer = null;
+            logger.debug('🔊 [VoiceProxy] Agent responded with text, cancelled agent response timeout', { sessionId });
+          }
+          // Track assistant responses for conversation summary (buffer; send one per turn on turnComplete)
+          if (assistantText && assistantText.trim()) {
+            assistantOutputBuffer += assistantText.trim() + ' ';
+            conversationTranscript.push({
+              role: 'assistant',
+              content: assistantText.trim(),
+            });
+          }
+        }
+        
+        // 3. Handle text parts in model_turn.parts (alternative format for some versions)
+        const modelTurnParts = serverContent?.modelTurn?.parts || serverContent?.model_turn?.parts;
+        if (modelTurnParts && Array.isArray(modelTurnParts)) {
+          const textPart = modelTurnParts.find(p => p.text);
+          if (textPart?.text) {
+            const assistantText = textPart.text;
+            // Agent responded (text) - cancel agent response timeout
+            if (noAgentResponseAfterSilenceTimer && !outputTranscription?.text) {
+              clearTimeout(noAgentResponseAfterSilenceTimer);
+              noAgentResponseAfterSilenceTimer = null;
+              logger.debug('🔊 [VoiceProxy] Agent responded with text (modelTurn), cancelled agent response timeout', { sessionId });
+            }
+            // Track assistant text responses for conversation summary (avoid duplicates from outputTranscription)
+            if (assistantText && assistantText.trim() && !outputTranscription?.text) {
+              assistantOutputBuffer += assistantText.trim() + ' ';
+              conversationTranscript.push({
+                role: 'assistant',
+                content: assistantText.trim(),
+              });
+            }
+          }
+        }
+        
+        // Handle both camelCase (v1beta) and snake_case (v1alpha) formats
+        // serverContent already declared above for conversation tracking
+        const modelTurn = serverContent?.modelTurn || serverContent?.model_turn;
+        const parts = modelTurn?.parts;
+        const interrupted = serverContent?.interrupted;
+        
+        // Disabled verbose logging - uncomment for debugging
+        // logger.debug('Parsed Gemini message', {
+        //   hasServerContent: !!serverContent,
+        //   hasModelTurn: !!modelTurn,
+        //   hasParts: !!parts,
+        //   partsCount: parts?.length || 0,
+        //   interrupted: !!interrupted,
+        //   messageKeys: Object.keys(message),
+        //   serverContentKeys: serverContent ? Object.keys(serverContent) : [],
+        // });
+        
+        // Handle server_content with audio
+        if (parts && Array.isArray(parts)) {
+          // Extract audio data
+          for (const part of parts) {
+            // Handle both camelCase and snake_case
+            const inlineData = part.inlineData || part.inline_data;
+            const text = part.text;
+            
+            // Disabled verbose logging - uncomment for debugging
+            // logger.debug('Processing part', {
+            //   hasInlineData: !!inlineData,
+            //   hasText: !!text,
+            //   inlineDataMimeType: inlineData?.mimeType || inlineData?.mime_type,
+            //   inlineDataLength: inlineData?.data?.length || 0,
+            // });
+            
+            if (inlineData?.data) {
+              // Agent is speaking - cancel no-response-after-agent timeout
+              if (noResponseAfterAgentTimer) {
+                clearTimeout(noResponseAfterAgentTimer);
+                noResponseAfterAgentTimer = null;
+              }
+              // Agent responded - cancel no-agent-response-after-silence timeout
+              if (noAgentResponseAfterSilenceTimer) {
+                clearTimeout(noAgentResponseAfterSilenceTimer);
+                noAgentResponseAfterSilenceTimer = null;
+                logger.debug('🔊 [VoiceProxy] Agent responded, cancelled agent response timeout', { sessionId });
+              }
+              agentFinishedSpeaking = false;
+
+              // Notify client that agent is speaking (first audio chunk only) so widget stops recording
+              if (!agentSpeakingNotificationSent && clientWs.readyState === WebSocket.OPEN) {
+                try {
+                  clientWs.send(JSON.stringify({
+                    type: 'agent_speaking',
+                  }));
+                  agentSpeakingNotificationSent = true;
+                  logger.debug('🔊 [VoiceProxy] Sent agent_speaking to client', { sessionId });
+                } catch (e) {
+                  logger.debug('Could not send agent_speaking (ignored):', e?.message);
+                }
+              }
+
+              // Forward audio to client
+              const audioMessage = {
+                type: 'audio',
+                data: inlineData.data,
+                mimeType: inlineData.mimeType || inlineData.mime_type || 'audio/pcm',
+              };
+              
+              // Disabled verbose logging - uncomment for debugging
+              // logger.debug('Forwarding audio to client', {
+              //   dataLength: audioMessage.data.length,
+              //   mimeType: audioMessage.mimeType,
+              // });
+              
+              if (clientWs.readyState === WebSocket.OPEN) {
+                clientWs.send(JSON.stringify(audioMessage));
+                // Disabled verbose logging - uncomment for debugging
+                // logger.debug('Audio message sent to client');
+              } else {
+                logger.warn('Client WebSocket not open, cannot send audio', {
+                  readyState: clientWs.readyState,
+                });
+              }
+            }
+          }
+        }
+
+        // Handle interruption
+        if (interrupted) {
+          const interruptMessage = {
+            type: 'interrupted',
+            stopAudio: true,
+          };
+          
+          if (clientWs.readyState === WebSocket.OPEN) {
+            clientWs.send(JSON.stringify(interruptMessage));
+          }
+        }
+
+        // Handle text responses from model turn parts (e.g. intro); one full response per turn is sent on turnComplete
+        if (parts && Array.isArray(parts)) {
+          const textParts = parts
+            .filter((p) => p.text)
+            .map((p) => p.text)
+            .join('');
+          
+          if (textParts) {
+            const textMessage = {
+              type: 'text',
+              text: textParts,
+            };
+            
+            if (clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(JSON.stringify(textMessage));
+            }
+          }
+        }
+      } catch (error) {
+        logger.error('Error parsing Gemini message:', error);
+      }
+    });
+
+    geminiWs.on('error', (error) => {
+      logger.error('Gemini WebSocket error:', {
+        message: error.message,
+        code: error.code,
+        type: error.type,
+        stack: error.stack,
+        url: geminiWsUrl.replace(session.apiKey, '***REDACTED***'),
+      });
+      
+      // Generate conversation summary on Gemini error if we have conversation data
+      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+        logger.info('📝 [VoiceProxy] Gemini error, triggering summary generation', {
+          sessionId,
+          transcriptLength: conversationTranscript.length,
+        });
+        triggerSummaryGeneration();
+      }
+      
+      if (clientWs.readyState === WebSocket.OPEN) {
+        clientWs.send(JSON.stringify({
+          type: 'error',
+          message: 'Connection to AI service failed',
+        }));
+        clientWs.close();
+      }
+    });
+
+    geminiWs.on('close', (code, reason) => {
+      clearAllWebsiteTimers();
+      const reasonString = reason ? reason.toString() : 'No reason provided';
+      logger.error('Gemini WebSocket closed', {
+        code,
+        reason: reasonString,
+        setupSent,
+        initialMessageSent,
+        queuedMessages: messageQueue.length,
+        timestamp: new Date().toISOString(),
+      });
+      
+      // Generate conversation summary when Gemini connection closes (if not already generated)
+      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+        logger.info('📝 [VoiceProxy] Gemini closed, triggering summary generation', {
+          sessionId,
+          transcriptLength: conversationTranscript.length,
+        });
+        triggerSummaryGeneration();
+      }
+      
+      if (clientWs.readyState === WebSocket.OPEN) {
+        clientWs.close();
+      }
+    });
+
+    // Handle messages from client
+    clientWs.on('message', (data) => {
+      try {
+        const rawData = data.toString();
+        // Disabled verbose logging - uncomment for debugging
+        // logger.debug('Received message from client', {
+        //   dataLength: rawData.length,
+        //   dataPreview: rawData.substring(0, 100),
+        // });
+        
+        const message = JSON.parse(rawData);
+        logger.trace('📥 [VoiceProxy] Received client message', {
+            sessionId,
+            type: message.type,
+            hasAudio: !!message.audio,
+            audioLength: message.audio?.length || 0,
+        });
+        
+        // Prepare message to send to Gemini
+        let messageToSend = null;
+        
+        // Handle audio chunks from client
+        if (message.type === 'audio' && message.audio) {
+          const nowMs = Date.now();
+          userAudioChunksReceivedFromClient++;
+          if (!firstUserAudioReceivedAtMs) {
+            firstUserAudioReceivedAtMs = nowMs;
+          }
+          if (!turnFirstUserAudioReceivedAtMs) {
+            turnFirstUserAudioReceivedAtMs = nowMs;
+          }
+          logger.info('User audio chunk received from client', {
+            sessionId,
+            chunkIndex: userAudioChunksReceivedFromClient,
+            timestampMs: nowMs,
+            connectionStartToReceiveMs: nowMs - connectionStartTime,
+            firstUserAudioReceivedAtMs,
+            turnFirstUserAudioReceivedAtMs,
+            audioLength: message.audio.length,
+          });
+          hasReceivedAnyAudioFromClient = true;
+          if (noResponseFromUserTimer) {
+            clearTimeout(noResponseFromUserTimer);
+            noResponseFromUserTimer = null;
+          }
+          // User is speaking - cancel agent response timeout (we're waiting for user to finish)
+          if (noAgentResponseAfterSilenceTimer) {
+            clearTimeout(noAgentResponseAfterSilenceTimer);
+            noAgentResponseAfterSilenceTimer = null;
+          }
+          // Don't reset no-response timeout here - only reset when actual speech transcription is received
+          // resetNoResponseAfterAgentTimeout(); // Moved to transcription handler below
+          resetSilenceTimer();
+
+          const realtimeInput = {
+            realtime_input: {
+              media_chunks: [
+                {
+                  mime_type: 'audio/pcm;rate=16000',
+                  data: message.audio,
+                },
+              ],
+            },
+          };
+          
+          messageToSend = JSON.stringify(realtimeInput);
+          logger.trace('📦 [VoiceProxy] Prepared audio message for Gemini', {
+            sessionId,
+            messageLength: messageToSend.length,
+            audioDataLength: message.audio.length,
+            mimeType: 'audio/pcm;rate=16000',
+            geminiReady: geminiWs?.readyState === WebSocket.OPEN,
+            setupSent,
+          });
+        }
+
+        // Handle audio stream end (client explicitly ended; clear server-side silence timer)
+        if (message.type === 'audioStreamEnd') {
+          clearSilenceTimer();
+          const endMessage = {
+            realtime_input: {
+              audio_stream_end: true,
+            },
+          };
+          
+          messageToSend = JSON.stringify(endMessage);
+          logger.trace('Prepared audio stream end message for Gemini');
+        }
+        
+        // Send immediately if Gemini is ready, otherwise queue it
+        if (messageToSend) {
+          if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
+            // Gemini is ready and setup is sent - send immediately
+            const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
+            if (message.type === 'audio') {
+              userAudioChunksSentToGemini++;
+              const nowMs = Date.now();
+              if (!firstUserAudioSentAtMs) {
+                firstUserAudioSentAtMs = nowMs;
+              }
+              if (!turnFirstUserAudioSentAtMs) {
+                turnFirstUserAudioSentAtMs = nowMs;
+              }
+              logger.info('User audio chunk sent to Gemini', {
+                sessionId,
+                chunkIndex: userAudioChunksSentToGemini,
+                timestampMs: nowMs,
+                connectionStartToSendMs: nowMs - connectionStartTime,
+                firstUserAudioReceivedAtMs,
+                firstUserAudioSentAtMs,
+                turnFirstUserAudioReceivedAtMs,
+                turnFirstUserAudioSentAtMs,
+                audioLength: message.audio?.length || 0,
+              });
+            }
+            if (message.type === 'audioStreamEnd') {
+              logger.info('User audio stream end sent to Gemini (last chunk boundary)', {
+                sessionId,
+                timestampMs: Date.now(),
+                totalChunksInSession: userAudioChunksSentToGemini,
+              });
+            }
+            logger.trace('📤 [VoiceProxy] Sending message to Gemini', {
+              sessionId,
+              messageType,
+              audioLength: message.audio?.length || 0,
+              messageLength: messageToSend.length,
+              queueSize: messageQueue.length,
+            });
+            geminiWs.send(messageToSend);
+            logger.trace('✅ [VoiceProxy] Message sent to Gemini successfully', {
+              sessionId,
+              messageType,
+            });
+          } else {
+            // Queue message for later
+            messageQueue.push(messageToSend);
+            const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
+            logger.trace('Queued message for Gemini (not ready yet)', {
+              sessionId,
+              messageType,
+              queueSize: messageQueue.length,
+              geminiReadyState: geminiWs?.readyState,
+              setupSent,
+              audioLength: message.type === 'audio' ? message.audio?.length : undefined,
+            });
+            // Try to process queue in case Gemini just became ready
+            // This helps in dev mode where there may be timing delays
+            if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
+              processMessageQueue();
+            }
+          }
+        }
+      } catch (error) {
+        logger.error('Error handling client message:', error);
+      }
+    });
+
+    clientWs.on('close', () => {
+      clearAllWebsiteTimers();
+      logger.info('Client disconnected', {
+        sessionId,
+        transcriptLength: conversationTranscript.length,
+        summaryGenerated,
+        hasApiKey: !!session.apiKey,
+      });
+
+      // Ensure we record a session_end event even if termination was driven by client close.
+      sendSessionEndAnalytics('Client disconnected');
+      
+      // Generate conversation summary when client disconnects (if not already generated)
+      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+        logger.info('📝 [VoiceProxy] Client disconnected, triggering summary generation', {
+          sessionId,
+          transcriptLength: conversationTranscript.length,
+        });
+        triggerSummaryGeneration();
+      }
+      
+      if (geminiWs) {
+        geminiWs.close();
+      }
+    });
+
+    clientWs.on('error', (error) => {
+      logger.error('Client WebSocket error:', error);
+
+      // Ensure we record a session_end event on error paths as well.
+      sendSessionEndAnalytics('Client WebSocket error');
+      
+      // Generate conversation summary on error if we have conversation data
+      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+        logger.info('📝 [VoiceProxy] Client error, triggering summary generation', {
+          sessionId,
+          transcriptLength: conversationTranscript.length,
+        });
+        triggerSummaryGeneration();
+      }
+      
+      if (geminiWs) {
+        geminiWs.close();
+      }
+    });
+
+  } catch (error) {
+    logger.error('Error creating Gemini connection:', error);
+    clientWs.close(1011, 'Failed to connect to AI service');
+  }
+}
+
+module.exports = {
+  storeSession,
+  getSession,
+  handleClientConnection,
+  detectProtocol,
+  // Test-only helpers for unit coverage; not used in production code paths.
+  __testExports: {
+    getEffectiveLogLevel,
+    createLogger,
+    formatToolCallArgsForLog,
+  },
+};
+

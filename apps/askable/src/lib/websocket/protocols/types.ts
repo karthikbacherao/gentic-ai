@@ -70,6 +70,10 @@ export interface SessionInfo {
   voiceName?: string;
   /** AS-WIDGET-2-8: Form fields for voice form mode; when set, update_form_field tool is enabled and form is filled live. */
   formFields?: FormFieldSchema[];
+  /** When false, disables the trigger_customer_call tool even if e-commerce is enabled. Defaults to enabled. */
+  enableTriggerCustomerCall?: boolean;
+  /** When false, disables the navigate_dashboard_tab tool. Defaults to enabled. */
+  enableNavigateDashboardTab?: boolean;
 }
 
 // Exotel Protocol Types

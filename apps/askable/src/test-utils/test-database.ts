@@ -5,7 +5,7 @@
  */
 import path from 'node:path';
 import { config as loadEnv } from 'dotenv';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@repo/database/client';
 
 const appRoot = path.resolve(__dirname, '../..');
 [appRoot, process.cwd()].forEach((base) => {

@@ -36,6 +36,9 @@ export { default as WebsiteAgentDashboard } from './website-agent/WebsiteAgentDa
 // @ts-nocheck
 export { default as AIAgentDashboard } from './ai-agent/AIAgentDashboard';
 
+// Customer Service Demo Dashboard
+export { CustomerServiceDemoDashboard } from './customer-service/CustomerServiceDemoDashboard';
+
 // Regulatory Compliance Dashboard
 export * from './regulatory-compliance-dashboard';
 

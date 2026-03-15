@@ -130,38 +130,40 @@ export function buildEcommerceTools(session: SessionInfo): any[] | undefined {
     ],
   });
 
-  // Customer call workflow tool (always available when e-commerce is enabled)
-  tools.push({
-    functionDeclarations: [
-      {
-        name: 'trigger_customer_call',
-        description:
-          'Trigger a phone call to the customer. Use this when the user requests a callback, wants to speak with someone, or when follow-up is needed.',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            customerPhone: {
-              type: 'STRING',
-              description: 'Customer phone number',
+  // Customer call workflow tool (gated by session.enableTriggerCustomerCall; default enabled)
+  if (session.enableTriggerCustomerCall !== false) {
+    tools.push({
+      functionDeclarations: [
+        {
+          name: 'trigger_customer_call',
+          description:
+            'Trigger a phone call to the customer. Use this when the user requests a callback, wants to speak with someone, or when follow-up is needed.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              customerPhone: {
+                type: 'STRING',
+                description: 'Customer phone number',
+              },
+              reason: {
+                type: 'STRING',
+                description: 'Reason for the call (e.g., "product_recommendation", "cart_abandonment", "order_followup", "customer_support")',
+              },
+              productId: {
+                type: 'STRING',
+                description: 'Optional product ID if call is related to a specific product',
+              },
+              productTitle: {
+                type: 'STRING',
+                description: 'Optional product title if call is related to a specific product',
+              },
             },
-            reason: {
-              type: 'STRING',
-              description: 'Reason for the call (e.g., "product_recommendation", "cart_abandonment", "order_followup", "customer_support")',
-            },
-            productId: {
-              type: 'STRING',
-              description: 'Optional product ID if call is related to a specific product',
-            },
-            productTitle: {
-              type: 'STRING',
-              description: 'Optional product title if call is related to a specific product',
-            },
+            required: ['customerPhone', 'reason'],
           },
-          required: ['customerPhone', 'reason'],
         },
-      },
-    ],
-  });
+      ],
+    });
+  }
 
   return tools.length > 0 ? tools : undefined;
 }

@@ -151,7 +151,7 @@ describe('AskableWSWidget widget config from agent (UT-WID-WS-WIDGETCONFIG)', ()
       }),
     } as any);
 
-    // Small button
+    // Small button: widget injects .askable-mic-button { width: 48px; height: 48px; }
     window.initAskableWSWidget?.({
       siteId: 'test-agent',
       apiBaseUrl: 'http://localhost:3000',
@@ -165,8 +165,10 @@ describe('AskableWSWidget widget config from agent (UT-WID-WS-WIDGETCONFIG)', ()
     const hostSmall = document.getElementById('askable-ws-widget-host');
     const micSmall = hostSmall?.shadowRoot?.querySelector('.askable-mic-button') as HTMLElement | null;
     expect(micSmall).not.toBeNull();
+    const styleSmall = hostSmall?.shadowRoot?.querySelector('style');
+    expect(styleSmall?.textContent).toContain('48px');
 
-    // Destroy and re-init with large to compare
+    // Destroy and re-init with large: widget injects width/height 80px
     window.askableWSWidget?.destroy?.();
     document.body.innerHTML = '';
 
@@ -183,11 +185,8 @@ describe('AskableWSWidget widget config from agent (UT-WID-WS-WIDGETCONFIG)', ()
     const hostLarge = document.getElementById('askable-ws-widget-host');
     const micLarge = hostLarge?.shadowRoot?.querySelector('.askable-mic-button') as HTMLElement | null;
     expect(micLarge).not.toBeNull();
-
-    // We can rely on offsetWidth/offsetHeight differences because the CSS sets explicit pixel sizes.
-    const smallWidth = micSmall?.offsetWidth ?? 0;
-    const largeWidth = micLarge?.offsetWidth ?? 0;
-    expect(largeWidth).toBeGreaterThan(smallWidth);
+    const styleLarge = hostLarge?.shadowRoot?.querySelector('style');
+    expect(styleLarge?.textContent).toContain('80px');
   });
 
   it('uses data-label / label config for accessible mic label (AS-WIDGET-2-4, branding/label)', async () => {

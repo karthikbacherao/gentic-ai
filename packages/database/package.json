@@ -8,6 +8,12 @@
   ],
   "exports": {
     ".": "./prisma/prisma.ts",
+    "./client": {
+      "types": "./generated/client/index.d.ts",
+      "import": "./generated/client/index.js",
+      "require": "./generated/client/index.js",
+      "default": "./generated/client/index.js"
+    },
     "./service": "./src/services/DatabaseService.ts",
     "./types": "./src/services/DatabaseService.ts"
   },

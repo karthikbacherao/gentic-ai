@@ -49,7 +49,15 @@ function resolveLogLevel(): LogLevel {
 }
 
 const effectiveLevel: LogLevel = resolveLogLevel();
-console.log('effectiveLevel', effectiveLevel);
+
+function getTimestampPrefix(): string {
+  if (typeof process === 'undefined' || typeof process.env === 'undefined') return '';
+  const wantTs =
+    process.env.ASKABLE_LOG_TIMESTAMPS === 'true' ||
+    process.env.ASKABLE_LOG_TIMESTAMPS === '1' ||
+    process.env.NODE_ENV !== 'production';
+  return wantTs ? `${new Date().toISOString()} ` : '';
+}
 
 function shouldLog(level: Exclude<LogLevel, 'off'>): boolean {
   if (effectiveLevel === 'off') return false;
@@ -67,25 +75,25 @@ class AskableLogger implements Logger {
 
   debug(message: string, ...args: any[]): void {
     if (shouldLog('debug')) {
-      console.debug(`${this.prefix} ${message}`, ...args);
+      console.debug(`${getTimestampPrefix()}${this.prefix} ${message}`, ...args);
     }
   }
 
   info(message: string, ...args: any[]): void {
     if (shouldLog('info')) {
-      console.info(`${this.prefix} ${message}`, ...args);
+      console.info(`${getTimestampPrefix()}${this.prefix} ${message}`, ...args);
     }
   }
 
   warn(message: string, ...args: any[]): void {
     if (shouldLog('warn')) {
-      console.warn(`${this.prefix} ${message}`, ...args);
+      console.warn(`${getTimestampPrefix()}${this.prefix} ${message}`, ...args);
     }
   }
 
   error(message: string, ...args: any[]): void {
     if (shouldLog('error')) {
-      console.error(`${this.prefix} ${message}`, ...args);
+      console.error(`${getTimestampPrefix()}${this.prefix} ${message}`, ...args);
     }
   }
 }

@@ -2,7 +2,7 @@
 
 **Release version:** v0.2.0  
 **Rlse mgmt owner:** Karthik Bacherao  
-**Last updated:** 2026-03-13
+**Last updated:** 2026-03-14
 
 ---
 
@@ -11,8 +11,8 @@
 | Status | Value | Target date |
 |--------|--------|-------------|
 | Dev status | <span style="color:green">**Complete (2026-03-13)**</span> | 2026-03-05 |
-| QA status | <span style="color:green">**In progress**</span> | 2026-03-10 |
-| Integration status | <span style="color:green">**In progress**</span> | 2026-03-12 |
+| QA status | <span style="color:green">**Complete (2026-03-13)**</span> | 2026-03-10 |
+| Integration status | <span style="color:green">**Complete (2026-03-13)**</span> | 2026-03-12 |
 | Overall release status | <span style="color:#e67700">**Planned**</span> | 2026-03-15 |
 
 *Legend: <span style="color:green">**Green**</span> = Complete / Released · <span style="color:#e67700">**Orange**</span> = In progress / On track · <span style="color:#c00">**Red**</span> = Not started / Blocked*
@@ -48,9 +48,9 @@ v0.2.0 is the second production release of the **Askable** platform, building on
 | Code freeze | 2026-03-04 | <span style="color:green">**Complete**</span> — Code changes after this date are fixes only. |
 | DEV complete | 2026-03-05 | <span style="color:green">**Complete (2026-03-13)**</span> — All planned dev items implemented for v0.2.0. |
 | UT complete | 2026-03-07 | <span style="color:green">**Complete**</span> — Unit tests green; coverage targets for v0.2.0 met or documented. |
-| QA – Smoke | 2026-03-10 | <span style="color:#e67700">**In progress**</span> — Regression/smoke suite running. |
-| QA – Regression | 2026-03-11 | <span style="color:#e67700">**In progress**</span> — Full regression suite in progress. |
-| QA – Integration | 2026-03-12 | <span style="color:#e67700">**In progress**</span> — API/DB integration tests in progress. |
+| QA – Smoke | 2026-03-10 | <span style="color:green">**Complete (2026-03-13)**</span> — Regression/smoke suite completed. |
+| QA – Regression | 2026-03-11 | <span style="color:green">**Complete (2026-03-13)**</span> — Full regression suite completed (`npm run test:regression`, `npm run e2e:customer-deployment-regression`, `npm run e2e:feature-regression` all passing). |
+| QA – Integration | 2026-03-12 | <span style="color:green">**Complete (2026-03-13)**</span> — API/DB integration tests completed. |
 | QA – Sign-off | 2026-03-13 | Pending — All test suites must be passing, ready for release. |
 | Go/no-go | 2026-03-14 | Owner: Karthik Bacherao |
 | Release date | 2026-03-15 | Target ship date |

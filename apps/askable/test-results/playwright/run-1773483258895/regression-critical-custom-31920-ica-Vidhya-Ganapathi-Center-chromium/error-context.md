@@ -1,0 +1,393 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - banner [ref=e3]:
+    - navigation [ref=e4]:
+      - navigation "Main" [ref=e6]:
+        - list [ref=e8]:
+          - listitem [ref=e9]:
+            - link "Home" [ref=e10] [cursor=pointer]:
+              - /url: /
+          - listitem [ref=e11]:
+            - button "Events" [ref=e12] [cursor=pointer]:
+              - text: Events
+              - img [ref=e13]
+          - listitem [ref=e15]:
+            - link "Pooja Services" [ref=e16] [cursor=pointer]:
+              - /url: /pooja-services
+          - listitem [ref=e17]:
+            - link "Prasadam Services" [ref=e18] [cursor=pointer]:
+              - /url: /prasadam-services
+          - listitem [ref=e19]:
+            - link "Priests" [ref=e20] [cursor=pointer]:
+              - /url: /priests
+          - listitem [ref=e21]:
+            - link "About Us" [ref=e22] [cursor=pointer]:
+              - /url: /about-us
+          - listitem [ref=e23]:
+            - link "Lakshmi Ganapathi Temple" [ref=e24] [cursor=pointer]:
+              - /url: /san-jose-temple
+          - listitem [ref=e25]:
+            - link "Goshala" [ref=e26] [cursor=pointer]:
+              - /url: /goshala
+      - generic [ref=e27]:
+        - button "Subscribe" [ref=e28] [cursor=pointer]
+        - button "Feedback" [ref=e30] [cursor=pointer]
+        - link "Donate" [ref=e31] [cursor=pointer]:
+          - /url: /donations
+          - generic [ref=e32]: Donate
+    - generic [ref=e33]:
+      - paragraph [ref=e34]: Vaidica Vidhya Ganapathi Center
+      - paragraph [ref=e35]: Sri Vallabha Maha Ganapathi Temple
+      - paragraph [ref=e36]: "(A Registered Non-Profit Organization - CA Tax ID: 61-1449457)"
+  - generic [ref=e38]:
+    - paragraph [ref=e39]: A Home
+    - paragraph [ref=e40]: For Spiritual
+    - paragraph [ref=e41]: Devotees
+  - main [ref=e42]:
+    - generic [ref=e45]:
+      - heading "Today at the Temple, Saturday" [level=2] [ref=e46]
+      - generic [ref=e48]:
+        - paragraph [ref=e49]: Karadayar Karadayan Nombu
+        - paragraph
+        - paragraph [ref=e50]: Sri Kamakshi Pooja Aarati And Mantra Pushpa
+        - link "click here for more details" [ref=e51] [cursor=pointer]:
+          - /url: /events/event_626
+          - text: click here for more details
+          - img [ref=e52]
+      - generic [ref=e54]:
+        - heading "Upcoming Events:" [level=2] [ref=e56]
+        - article [ref=e57]:
+          - generic [ref=e58]:
+            - generic [ref=e59]:
+              - generic [ref=e60]:
+                - link "Holi Images":
+                  - /url: https://res.cloudinary.com/dixkqgqsi/image/upload/v1772695320/vvgc/images/2026/march/holi_0307.jpg
+                  - img "Holi Images" [ref=e61] [cursor=pointer]
+              - generic [ref=e62]:
+                - link "Holi Images":
+                  - /url: https://res.cloudinary.com/dixkqgqsi/image/upload/v1772695319/vvgc/images/2026/march/holi_2_0307.jpg
+                  - img "Holi Images" [ref=e63] [cursor=pointer]
+            - generic [ref=e64]:
+              - generic [ref=e65]:
+                - heading "Get Ready to Celebrate the Festival of Colors!" [level=1] [ref=e66]
+                - paragraph [ref=e67]: HOLI 2026 — Festival of Color is coming to the Bay Area, and YOU'RE invited!
+              - generic [ref=e68]:
+                - generic [ref=e69]:
+                  - img [ref=e70]
+                  - paragraph [ref=e73]:
+                    - strong [ref=e74]: "Date:"
+                    - text: Saturday, March 7th, 2026
+                - generic [ref=e75]:
+                  - img [ref=e76]
+                  - paragraph [ref=e80]:
+                    - strong [ref=e81]: "Time:"
+                    - text: 11:00 AM – 2:00 PM
+                - generic [ref=e82]:
+                  - img [ref=e83]
+                  - paragraph [ref=e86]:
+                    - strong [ref=e87]: "Venue:"
+                    - text: Vaidica Vidhya Ganapathi Center - VVGC Temple 11355 Monterey Rd, San Martin
+              - generic [ref=e88]:
+                - generic [ref=e89]:
+                  - img [ref=e90]
+                  - paragraph [ref=e92]: LIVE DJ
+                - generic [ref=e93]:
+                  - img [ref=e94]
+                  - paragraph [ref=e96]: Colors
+                - generic [ref=e97]:
+                  - img [ref=e98]
+                  - paragraph [ref=e100]: Lots of Fun
+              - paragraph [ref=e101]: Senior Citizens, Ladies, Gentlemen & Kids — Everybody is Welcome! Every Community & Every Religion is Welcome!
+              - generic [ref=e102]: "Suggested Donation: $5 or more per family"
+              - generic [ref=e103]:
+                - paragraph [ref=e104]:
+                  - strong [ref=e105]: "Register here:"
+                  - link "paybee.io/@vvgc75" [ref=e106] [cursor=pointer]:
+                    - /url: https://paybee.io/@vvgc75
+                - paragraph [ref=e107]:
+                  - strong [ref=e108]: "Donate here:"
+                  - link "paybee.io/@vvgc76" [ref=e109] [cursor=pointer]:
+                    - /url: https://paybee.io/@vvgc76
+              - generic [ref=e110]:
+                - paragraph [ref=e111]: "For More Info:"
+                - generic [ref=e112]:
+                  - img [ref=e113]
+                  - paragraph [ref=e116]: "Satnam Singh: (408) 726-1053"
+                - generic [ref=e117]:
+                  - img [ref=e118]
+                  - paragraph [ref=e121]: "Kulbeer Handa: (408) 769-0766"
+                - generic [ref=e122]:
+                  - img [ref=e123]
+                  - paragraph [ref=e126]: "Jasvir Singh: (408) 843-0711"
+              - paragraph [ref=e127]: Come splash some color, dance to great music, and celebrate the joy of Holi with your community! Don't miss it!
+              - paragraph [ref=e128]: "#Holi2026 #festivalofcolorss #bayareaholi #sanmartin #holicelebration vvgctemple bayareaevents HappyHoli ColorFestival vvgcsanmartin holi vvgc dance HinduFestival2026"
+          - generic [ref=e129]:
+            - article [ref=e130]:
+              - generic [ref=e131]:
+                - heading "Bhagwati Jagran" [level=1] [ref=e132]
+                - heading "Followed by Priti Bhoj" [level=2] [ref=e134]
+              - generic [ref=e135]:
+                - generic [ref=e137]:
+                  - img [ref=e138]
+                  - generic [ref=e160]: 20th March 2026
+                - generic [ref=e161]:
+                  - img [ref=e162]
+                  - generic [ref=e169]: Evening 7:00PM
+              - link "An Image of Bhagwati Jagran follow by priti bhoj" [ref=e171] [cursor=pointer]:
+                - /url: https://res.cloudinary.com/dixkqgqsi/image/upload/v1772695319/vvgc/images/2026/march/bhagwati_jagran_0320.jpg
+                - img "An Image of Bhagwati Jagran follow by priti bhoj" [ref=e172]
+              - paragraph [ref=e174]: All Are Welcome To Participate With Family Friends And Get Blessings Followed By Maha Prasadam
+            - article [ref=e176]:
+              - generic [ref=e177]:
+                - heading "Maha Rudra Yagnam 2026" [level=1] [ref=e178]
+                - heading "At this event 121 Ritwiks reciting the Sri Rudra 11 times for a total of 1331 times along with Rudra Abhishekam with 11 kinds of Dravyams. This will be followed by Rudra Homam" [level=2] [ref=e180]
+              - generic [ref=e181]:
+                - generic [ref=e183]:
+                  - img [ref=e184]
+                  - generic [ref=e206]: 18th April 2026
+                - generic [ref=e207]:
+                  - img [ref=e208]
+                  - generic [ref=e215]: From Morning 7:00AM - 1:30PM
+              - generic [ref=e216]:
+                - link "Click here for complete details" [ref=e217] [cursor=pointer]:
+                  - /url: https://vvgc.org/events/event_661
+                  - text: Click here for complete details
+                  - img [ref=e218]
+                - link "Register Here" [ref=e220] [cursor=pointer]:
+                  - /url: https://bit.ly/vvgc-maharudram
+                  - text: Register Here
+                  - img [ref=e221]
+                - link "Make a donation" [ref=e223] [cursor=pointer]:
+                  - /url: https://paybee.io/@vvgc@73
+                  - text: Make a donation
+                  - img [ref=e224]
+              - link "shivratriimage1" [ref=e227] [cursor=pointer]:
+                - /url: https://res.cloudinary.com/dixkqgqsi/image/upload/v1770527473/vvgc/images/2026/april/maha_rudra_yagnam.jpg
+                - img "shivratriimage1" [ref=e228]
+              - paragraph [ref=e230]: All Are Welcome To Participate With Family Friends And Get Blessings Followed By Maha Prasadam
+        - heading "Weekly Poojas:" [level=2] [ref=e233]
+        - article [ref=e234]:
+          - generic [ref=e235]:
+            - link "Tile 0" [ref=e236] [cursor=pointer]:
+              - /url: https://res.cloudinary.com/dixkqgqsi/image/upload/v1758251531/vvgc/images/2025/september/lalitha_abhishekam.jpg
+              - img "Tile 0" [ref=e238]
+            - link "Tile 1" [ref=e239] [cursor=pointer]:
+              - /url: https://res.cloudinary.com/dixkqgqsi/image/upload/v1751856122/vvgc/images/2025/July/07/hanuman_chalisa_chanting.jpg
+              - img "Tile 1" [ref=e241]
+            - link "Tile 2" [ref=e242] [cursor=pointer]:
+              - /url: https://res.cloudinary.com/dixkqgqsi/image/upload/v1770527207/vvgc/images/2026/recurring/ekadasa_2026.jpg
+              - img "Tile 2" [ref=e244]
+            - link "Tile 3" [ref=e245] [cursor=pointer]:
+              - /url: https://res.cloudinary.com/dixkqgqsi/image/upload/v1770533776/vvgc/images/2026/recurring/hanuman_pooja.jpg
+              - img "Tile 3" [ref=e247]
+    - generic [ref=e249]:
+      - heading "Upcoming Special Events" [level=1] [ref=e250]
+      - separator [ref=e251]
+    - link "View Regular Events List" [ref=e253] [cursor=pointer]:
+      - /url: /events?evtype=regular
+      - generic [ref=e254]: View Regular Events List
+    - generic [ref=e255]:
+      - generic [ref=e257]:
+        - generic [ref=e258]:
+          - heading "🪔 Temple Update and Urgent Appeal 🪔" [level=2] [ref=e259]
+          - iframe [ref=e262]:
+            - generic "YouTube Video Player" [ref=f1e3]:
+              - generic [ref=f1e5]:
+                - link "Photo image of Anagha Creations" [ref=f1e8] [cursor=pointer]:
+                  - /url: https://www.youtube.com/channel/UCqDZmndKBkVP3wEaZdLiP5g?embeds_referring_euri=https%3A%2F%2Fvvgc.org%2F
+                - link "VVGC - An urgent Appeal" [ref=f1e11] [cursor=pointer]:
+                  - /url: https://www.youtube.com/watch?v=HrpqEK-Iuy8
+                - button "Share" [ref=f1e13] [cursor=pointer]:
+                  - generic [ref=f1e14]:
+                    - img
+                  - generic [ref=f1e15]: Share
+              - button "Play" [ref=f1e18] [cursor=pointer]:
+                - img
+              - link "Watch on YouTube" [ref=f1e19] [cursor=pointer]:
+                - /url: https://www.youtube.com/watch?v=HrpqEK-Iuy8&embeds_referring_euri=https%3A%2F%2Fvvgc.org%2F
+                - generic [ref=f1e20]: Watch on
+                - generic [ref=f1e21]:
+                  - img
+          - generic [ref=e263]:
+            - paragraph [ref=e264]: We're very grateful to our supporters, donors, and community for making our temple a reality. Since its inception in 2012, we've invested over $10 million in developing our 13-acre prime property, featuring religious and commercial zoning.
+            - paragraph [ref=e265]: However, we now face an urgent obligation to a lender who has supported us since day one. We've received a notice to pay off a debt of approximately $1 million. Given their long-standing partnership, we feel a strong commitment to fulfill this obligation.
+            - paragraph [ref=e266]: We're humbly reaching out to our community for emergency fundraising support. Every contribution counts, and we welcome donations or loans with interest options. Your support will help us clear this debt and ensure the temple's continued growth and service.
+            - paragraph [ref=e267]: Thank you for considering this appeal. 🙏
+        - generic [ref=e269]:
+          - heading "VVGC Kitchen Completion" [level=3] [ref=e270]
+          - link "Preview of brochure PDF Click to view full details" [ref=e271] [cursor=pointer]:
+            - /url: https://drive.google.com/file/d/1gtbiJ4EbBgqTh9PZluZV4Cu8VP3QoM81/view?usp=sharing
+            - img "Preview of brochure PDF" [ref=e272]
+            - paragraph [ref=e273]: Click to view full details
+      - generic [ref=e276]:
+        - heading "Daily Maha Prasadam" [level=2] [ref=e277]
+        - heading "|| Om Sree Mathre Namaha Om Gum Ganapathaye Namaha ||" [level=4] [ref=e279]
+        - generic [ref=e280]:
+          - paragraph [ref=e281]: Maha Prasadam / Anna Dhanam / Priti Bhoj
+          - paragraph [ref=e282]: VVGC San Martin hindu Temple
+          - paragraph [ref=e283]: Vaidica Vidhya Ganapathi Center Inc, San Martin
+          - paragraph [ref=e284]: 11355 Monterey Hwy San Martin Ca 95046
+        - generic [ref=e285]:
+          - paragraph [ref=e286]:
+            - text: All Weekends And Long Weekends
+            - time [ref=e287]: 12.00pm Noon To 8.00pm
+            - text: Both Saturdays And Sundays
+          - paragraph [ref=e288]: "Jai Jagadeesha Hare Aarati And Maha Prasadam served at:"
+          - paragraph [ref=e289]:
+            - text: Weekends
+            - time [ref=e290]: 12:00pm
+          - paragraph [ref=e291]:
+            - text: Weekdays
+            - time [ref=e292]: 4:00pm
+          - paragraph [ref=e293]: All Are Welcome To Participate With Family Friends And Get Blessings
+        - generic [ref=e294]:
+          - paragraph [ref=e295]: Please Support and spread the word about this Maha Kainkaryam
+          - paragraph [ref=e296]: Sponsors welcome
+          - paragraph [ref=e297]: Weekdays USD 501.00
+          - paragraph [ref=e298]: Weekends USD 1001.00
+          - link "Donate" [ref=e300] [cursor=pointer]:
+            - /url: https://paybee.io/quickpay.html?handle=vvgc#donationConfirm
+            - text: Donate
+            - img [ref=e301]
+        - generic [ref=e303]:
+          - paragraph [ref=e304]: For further details please contact
+          - link "Pandit Siva Sankar Hemmanur 4087243577" [ref=e305] [cursor=pointer]:
+            - /url: tel:4087243577
+          - link "Pandit Ganesh Shasthry 9252097637" [ref=e306] [cursor=pointer]:
+            - /url: tel:9252097637
+          - link "San Martin Temple Number 4087596183" [ref=e307] [cursor=pointer]:
+            - /url: tel:4087596183
+          - paragraph [ref=e308]: "|| Subham Bhuyath Mangalani Bhavanthu Loka Samastha Sukino Bhavanthu ||"
+      - generic [ref=e311]:
+        - paragraph [ref=e312]: Kitchen at VVGC San Martin
+        - separator [ref=e313]
+        - generic [ref=e314]:
+          - paragraph [ref=e315]: We are seeking loan to complete our Kitchen at VVGC temple.
+          - paragraph [ref=e316]: Estimated completion cost is around 250,000$.
+          - paragraph [ref=e317]: Please note that we have obtained the necessary permits from relavent authorities to build a kitchen at out temple.
+          - paragraph [ref=e318]: We would like to start this project at the earliest. Kindly help us to raise this loan amount.
+          - paragraph [ref=e319]: We are ready to pay interest of up to 10%.
+        - link "Donate" [ref=e321] [cursor=pointer]:
+          - /url: https://paybee.io/@vvgc@7
+          - text: Donate
+          - img [ref=e322]
+        - link "Event" [ref=e324] [cursor=pointer]:
+          - /url: /images/campaigns/kitchen.jpeg
+          - img "Event" [ref=e326]
+        - generic [ref=e328]:
+          - heading "VVGC Kitchen Completion" [level=3] [ref=e329]
+          - link "Preview of brochure PDF Click to view full details" [ref=e330] [cursor=pointer]:
+            - /url: https://drive.google.com/file/d/1gtbiJ4EbBgqTh9PZluZV4Cu8VP3QoM81/view?usp=sharing
+            - img "Preview of brochure PDF" [ref=e331]
+            - paragraph [ref=e332]: Click to view full details
+      - generic [ref=e334]:
+        - paragraph [ref=e335]: Plant a tree for our future
+        - separator [ref=e336]
+        - link "Event" [ref=e337] [cursor=pointer]:
+          - /url: /images/home/services/2.jpeg
+          - img "Event" [ref=e339]
+    - generic [ref=e340]:
+      - generic [ref=e341]:
+        - img / [ref=e343]
+        - generic [ref=e344]:
+          - generic [ref=e345]: Gallery
+          - button "See more Photos" [ref=e346] [cursor=pointer]:
+            - link "See more Photos" [ref=e347]:
+              - /url: https://photos.google.com/share/AF1QipPnhJjX11JcdedpRJ97_AGnHygXzxq4Gd0YsdiwYThBuxLKsobJZ3ZtnIfpVUrFkA/photo/AF1QipNR2fkwsk0gbcML9Ie4Tum9r_yHNgmbF-gVAkSj?key=elhBbTRXUkdGWklPdkRGYk5Jcy1mV0JyeXU1eFpR
+              - generic [ref=e348]: See more Photos
+              - img [ref=e349]
+      - generic [ref=e351]:
+        - img / [ref=e353]
+        - generic [ref=e354]:
+          - generic [ref=e355]: Our History
+          - button "Know more" [ref=e356] [cursor=pointer]:
+            - link "Know more" [ref=e357]:
+              - /url: /about-us
+              - generic [ref=e358]: Know more
+              - img [ref=e359]
+      - generic [ref=e361]:
+        - img / [ref=e363]
+        - generic [ref=e364]:
+          - generic [ref=e365]: Sponsor other Events
+          - button "Know more" [ref=e366] [cursor=pointer]:
+            - link "Know more" [ref=e367]:
+              - /url: https://paybee.io/quickpay.html?handle=vvgc#campaignList
+              - generic [ref=e368]: Know more
+              - img [ref=e369]
+    - iframe [ref=e372]:
+      
+  - contentinfo [ref=e373]:
+    - generic [ref=e374]: "Our Locations:"
+    - generic [ref=e375]:
+      - paragraph [ref=e376]: VVGC San Martin
+      - generic [ref=e377]:
+        - img [ref=e378]
+        - link "4087596183" [ref=e380] [cursor=pointer]:
+          - /url: tel:4087596183
+      - generic [ref=e382]:
+        - img [ref=e383]
+        - link "info@vvgc.org" [ref=e385] [cursor=pointer]:
+          - /url: mailto:info@vvgc.org
+      - generic [ref=e386]:
+        - paragraph [ref=e387]: 11355, Monterey Hwy
+        - paragraph [ref=e388]: San Martin, CA 95046
+      - generic [ref=e389]:
+        - paragraph [ref=e390]: "Temple Timings:"
+        - generic [ref=e391]:
+          - paragraph [ref=e392]: "Weekdays:"
+          - paragraph [ref=e393]: 10:00AM to 12:00PM
+          - paragraph [ref=e394]: 6:00PM to 8:00PM
+        - generic [ref=e395]:
+          - paragraph [ref=e396]: Weekends & Holidays
+          - paragraph [ref=e397]: 10:00AM to 8:00PM
+    - generic [ref=e398]:
+      - paragraph [ref=e399]: VVGC San Jose
+      - generic [ref=e400]:
+        - img [ref=e401]
+        - link "4082263600" [ref=e403] [cursor=pointer]:
+          - /url: tel:4082263600
+      - generic [ref=e405]:
+        - img [ref=e406]
+        - link "info@vvgc.org" [ref=e408] [cursor=pointer]:
+          - /url: mailto:info@vvgc.org
+      - generic [ref=e409]:
+        - paragraph [ref=e410]: 32, Rancho Drive
+        - paragraph [ref=e411]: San Jose CA 95111
+      - generic [ref=e412]:
+        - paragraph [ref=e413]: "Temple Timings:"
+        - generic [ref=e414]:
+          - paragraph [ref=e415]: "Monday - Thursday:"
+          - paragraph [ref=e416]: 10:00 AM - 12:00 noon
+          - paragraph [ref=e417]: 6:00 PM - 8:00 PM
+        - generic [ref=e418]:
+          - paragraph [ref=e419]: Friday
+          - paragraph [ref=e420]: 10:00 AM - 12:00 noon
+          - paragraph [ref=e421]: 5:30 PM - 8:00 PM
+        - generic [ref=e422]:
+          - paragraph [ref=e423]: Saturday & Sunday
+          - paragraph [ref=e424]: 10:00 AM - 1:00 PM
+          - paragraph [ref=e425]: 4:00 PM - 8:00 PM
+    - paragraph [ref=e426]: Temple might be open for longer duration during special events.
+    - generic [ref=e427]:
+      - generic [ref=e428]:
+        - img [ref=e429]
+        - generic [ref=e431]: Copyright VVGC
+      - generic [ref=e434]:
+        - paragraph [ref=e435]: Social Media
+        - generic [ref=e436]:
+          - link [ref=e437] [cursor=pointer]:
+            - /url: https://www.youtube.com/@vaidicavidhyaganapathicent2187
+            - img [ref=e438]
+          - link [ref=e440] [cursor=pointer]:
+            - /url: https://www.instagram.com/vvgctemple/
+            - img [ref=e441]
+          - link [ref=e443] [cursor=pointer]:
+            - /url: https://www.facebook.com/vvgctemple
+            - img [ref=e444]
+  - alert [ref=e446]
+  - generic [ref=e448]:
+    - button "Start voice conversation" [ref=e449] [cursor=pointer]: 🎤
+    - generic [ref=e450]: Click to speak
+```
