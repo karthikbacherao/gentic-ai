@@ -128,6 +128,12 @@ export interface AgentConfig {
   allowedDomains?: string[];
   tenantId: string;
   userId: string;
+  /**
+   * When true, enables server-side VAD in the WS proxy (`voice-proxy.js`).
+   * This will disable Gemini automatic activity detection and instead emit manual
+   * activityStart/activityEnd/audioStreamEnd markers based on audio RMS.
+   */
+  serverVadEnabled?: boolean;
   /** Optional widget UI (color, status texts) for askable-ws widget. */
   widgetUi?: WidgetUiConfig;
   /** When true, agent is configured to collect lead/customer data (e.g. Leads agents); enables send_collected_data tool on phone/Exotel. */
@@ -270,6 +276,12 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
             : undefined,
         }
       : undefined;
+
+    // Server-side VAD (opt-in)
+    const serverVadEnabled =
+      config?.serverVadEnabled === true ||
+      config?.serverVADEnabled === true ||
+      config?.serverVad === true;
 
     // Leads/data-collection agents: enable send_collected_data tool on phone/Exotel (incl. leads-qual, presales)
     const agentTypeFromDb = (agent as { type?: string })?.type;
@@ -421,6 +433,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       allowedDomains: Array.isArray(allowedDomains) ? allowedDomains : [],
       tenantId: agent.tenantId,
       userId: agent.userId,
+      serverVadEnabled: serverVadEnabled === true,
       widgetUi,
       collectDataEnabled: !!collectDataEnabled,
       enableEcommerce: !!enableEcommerce,

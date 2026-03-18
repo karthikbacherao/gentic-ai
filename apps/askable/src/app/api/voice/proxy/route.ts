@@ -5,6 +5,7 @@ import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
+import type { SessionInfo } from '@/lib/websocket/protocols/types';
 
 export const runtime = 'nodejs';
 
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
       systemPromptLength: agentConfig.systemPrompt?.length || 0,
       languageCode: agentConfig.languageCode,
       allowedDomains: agentConfig.allowedDomains || [],
+      serverVadEnabled: agentConfig.serverVadEnabled === true,
       collectDataEnabled: agentConfig.collectDataEnabled || false,
       enableEcommerce: agentConfig.enableEcommerce || false,
       enableHandoff: agentConfig.enableHandoff || false,
@@ -195,7 +197,7 @@ export async function POST(request: NextRequest) {
 
     // Store session info for WebSocket handler (collectDataEnabled enables send_collected_data tool for leads agents)
     const voiceName = getResolvedVoiceName(agentConfig, finalLanguage);
-    await storeSession(sessionId, {
+    const sessionInfo = {
       sessionId,
       siteId,
       fingerprint,
@@ -204,6 +206,7 @@ export async function POST(request: NextRequest) {
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
       language: finalLanguage,
       voiceName,
+      serverVadEnabled: agentConfig.serverVadEnabled === true,
       collectDataEnabled: agentConfig.collectDataEnabled === true,
       enableEcommerce: agentConfig.enableEcommerce === true,
       eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce
@@ -235,7 +238,8 @@ export async function POST(request: NextRequest) {
         return undefined;
       })(),
       formFields: formFields?.length ? formFields : undefined,
-    });
+    } satisfies SessionInfo;
+    await storeSession(sessionId, sessionInfo);
 
     // Return connection information
     // The WebSocket connection will be established via /api/voice/ws

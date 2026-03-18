@@ -46,6 +46,12 @@ export interface SessionInfo {
   model: string;
   language: string;
   sampleRate?: number; // Optional: Sample rate for Exotel connections (8000, 16000, or 24000)
+  /**
+   * When true, enables server-side VAD in `voice-proxy.js`.
+   * This disables Gemini automatic activity detection and emits manual
+   * activityStart/activityEnd/audioStreamEnd markers based on audio RMS.
+   */
+  serverVadEnabled?: boolean;
   /** When true, Gemini setup includes send_collected_data tool for leads/data collection agents. */
   collectDataEnabled?: boolean;
   /** When true, enables e-commerce integration features (product search, cart, checkout). */

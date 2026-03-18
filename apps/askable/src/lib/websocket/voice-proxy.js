@@ -323,6 +323,34 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   // Buffer for assistant output chunks (for consolidated logging per turn)
   let assistantOutputBuffer = '';
   let turnStartTime = Date.now();
+
+  // --- Simple server-side VAD (RMS-based) ---
+  // Run only when explicitly enabled on the session.
+  // Prefer session.serverVadEnabled if available; fallback to env var for backward compatibility
+  const SERVER_VAD_ENABLED = session.serverVadEnabled === true;
+  const { createServerVad } = require('./server-vad');
+  const serverVad = SERVER_VAD_ENABLED
+    ? createServerVad({
+        sampleRate: 16000,
+        frameDurationMs: 100,
+        // Tuning is encapsulated in server-vad.js (override here if needed)
+        logger,
+        sessionId,
+      })
+    : null;
+
+  const sendGeminiMessageOrQueue = (obj) => {
+    try {
+      const json = JSON.stringify(obj);
+      if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
+        geminiWs.send(json);
+      } else {
+        messageQueue.push(json);
+      }
+    } catch (e) {
+      // ignore
+    }
+  };
   
   // Extract visitor info from WebSocket request if available
   const visitorInfo = {
@@ -622,7 +650,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     }
   };
 
-  // Reset silence timer: after SILENCE_TIMEOUT_MS with no audio from client, send audio_stream_end to Gemini
+  // Reset silence timer: after SILENCE_TIMEOUT_MS with no audio from client, send audioStreamEnd to Gemini
   const resetSilenceTimer = () => {
     if (silenceTimer) {
       clearTimeout(silenceTimer);
@@ -633,10 +661,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       silenceTimer = null;
       if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
         const endMessage = JSON.stringify({
-          realtime_input: { audio_stream_end: true },
+          realtimeInput: { audioStreamEnd: true },
         });
         geminiWs.send(endMessage);
-        logger.debug('🔇 [VoiceProxy] Silence detected, sent audio_stream_end to Gemini', {
+        logger.debug('🔇 [VoiceProxy] Silence detected, sent audioStreamEnd to Gemini', {
           sessionId,
           msSinceLastAudio: Date.now() - (lastAudioReceivedTime || 0),
         });
@@ -776,7 +804,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       if (queuedMessage && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
         geminiWs.send(queuedMessage);
         processedCount++;
-        const isAudioMessage = queuedMessage.includes('media_chunks');
+        const isAudioMessage = queuedMessage.includes('"audio"');
         logger.trace('📤 [VoiceProxy] Sent queued message to Gemini', {
           sessionId,
           messageType: isAudioMessage ? 'audio chunk' : 'other',
@@ -1002,7 +1030,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         }
 
         // Product recommendation workflow tool
-        if (session.enableSendProductRecommendation !== false) {
+        if (session.enableSendProductRecommendation === true) {
           toolsArray.push({
             functionDeclarations: [
               {
@@ -1045,7 +1073,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         }
 
         // Customer call workflow tool
-        if (session.enableTriggerCustomerCall !== false) {
+        if (session.enableTriggerCustomerCall === true) {
           toolsArray.push({
             functionDeclarations: [
               {
@@ -1120,7 +1148,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
       // Customer service / dashboard navigation helper – navigate_dashboard_tab.
       // Enabled for all website agents; UI will ignore it when no dashboard is present.
-      if (session.enableNavigateDashboardTab !== false) {
+      // Opt-in only: enable explicitly per session.
+      if (session.enableNavigateDashboardTab === true) {
         toolsArray.push({
           functionDeclarations: [
             {
@@ -1190,32 +1219,40 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       const setupMessage = {
         setup: {
           model: session.model,
-          //input_audio_transcription: {},
-          //output_audio_transcription: {},
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
           ...(tools && tools.length > 0 ? { tools } : {}),
-          generation_config: {
+          generationConfig: {
             // Native audio models only support AUDIO modality
-            // Text transcripts come via output_audio_transcription instead
-            response_modalities: ['AUDIO'],
+            // Text transcripts come via outputAudioTranscription instead
+            responseModalities: ['AUDIO'],
             //inputAudioTranscription: {}, 
             //outputAudioTranscription: {},
-            speech_config: {
-              voice_config: {
-                prebuilt_voice_config: { voice_name: "Kore" }
-              }
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: voiceName || 'Orus' },
+              },
             },
           },
-          /*
-          realtimeInputConfig: {
+          // If server-side VAD is enabled we emit manual activity markers, so automatic detection must be disabled.
+          ...(SERVER_VAD_ENABLED
+            ? {
+                realtimeInputConfig: {
+                  automaticActivityDetection: {
+                    disabled: true,
+                  },
+                },
+              }
+            : {}),
+          /*realtimeInputConfig: {
             automaticActivityDetection: {
               disabled: false, // default
-              startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
+              startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
               endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
               prefixPaddingMs: 20,
               silenceDurationMs: 200,
             }
-          },
-          */
+          },*/
           /*realtime_input_config: {
             automatic_activity_detection: {
               //start_of_speech_sensitivity: "START_SENSITIVITY_MEDIUM",
@@ -1241,7 +1278,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             }
           },
           */
-          system_instruction: (() => {
+          systemInstruction: (() => {
             let text = session.systemPrompt || '';
             if (session.formFields && session.formFields.length > 0) {
               const fieldList = session.formFields
@@ -1287,11 +1324,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       // Log setup message structure for debugging (without sensitive data)
       logger.debug('Setup message structure:', {
         setupKeys: Object.keys(setupMessage.setup),
-        generationConfigKeys: Object.keys(setupMessage.setup.generation_config || {}),
-        hasRealtimeInputConfig: !!setupMessage.setup.realtime_input_config,
-        realtimeInputConfigKeys: setupMessage.setup.realtime_input_config ? Object.keys(setupMessage.setup.realtime_input_config) : [],
-        hasAutomaticActivityDetection: !!setupMessage.setup.realtime_input_config?.automatic_activity_detection,
-        automaticActivityDetectionKeys: setupMessage.setup.realtime_input_config?.automatic_activity_detection ? Object.keys(setupMessage.setup.realtime_input_config.automatic_activity_detection) : [],
+        generationConfigKeys: Object.keys(setupMessage.setup.generationConfig || {}),
+        hasRealtimeInputConfig: !!setupMessage.setup.realtimeInputConfig,
+        realtimeInputConfigKeys: setupMessage.setup.realtimeInputConfig ? Object.keys(setupMessage.setup.realtimeInputConfig) : [],
+        hasAutomaticActivityDetection: !!setupMessage.setup.realtimeInputConfig?.automaticActivityDetection,
+        automaticActivityDetectionKeys: setupMessage.setup.realtimeInputConfig?.automaticActivityDetection ? Object.keys(setupMessage.setup.realtimeInputConfig.automaticActivityDetection) : [],
       });
       
       geminiWs.send(setupJson);
@@ -1299,9 +1336,32 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       logger.debug('Setup message sent to Gemini', {
         messageLength: setupJson.length,
         model: setupMessage.setup.model,
-        hasSystemPrompt: !!setupMessage.setup.system_instruction?.parts?.[0]?.text,
-        systemPromptLength: setupMessage.setup.system_instruction?.parts?.[0]?.text?.length || 0,
+        hasSystemPrompt: !!setupMessage.setup.systemInstruction?.parts?.[0]?.text,
+        systemPromptLength: setupMessage.setup.systemInstruction?.parts?.[0]?.text?.length || 0,
       });
+
+      // Send the initial "introduce yourself" prompt immediately after setup.
+      // Some sessions/models may not emit a first message until user audio arrives.
+      if (!initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+        initialMessageSent = true;
+        const initialTextMsg = JSON.stringify({
+          realtimeInput: {
+            text: "You're now connected with the user. Start by introducing yourself.",
+          },
+        });
+        if (SERVER_VAD_ENABLED) {
+          // Manual activity markers are enabled (automatic detection disabled), so wrap text input.
+          geminiWs.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+          geminiWs.send(initialTextMsg);
+          geminiWs.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+        } else {
+          geminiWs.send(initialTextMsg);
+        }
+        logger.debug('Initial conversation message sent to Gemini (post-setup)', {
+          sessionId,
+          messageLength: initialTextMsg.length,
+        });
+      }
 
       // Process any queued messages immediately after setup is sent
       // This ensures audio messages aren't delayed waiting for Gemini's first response
@@ -1762,44 +1822,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
         }
 
-        // Send initial message after setup is confirmed (first message from Gemini)
-        // NOTE: We can actually send audio immediately after setup, but we wait for Gemini's
-        // first message to confirm setup was successful. However, we process queued messages
-        // immediately to avoid delays in dev mode.
-        if (setupSent && !initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
-          initialMessageSent = true;
-          
-          // Process queued messages FIRST (especially audio) before sending initial text
-          // This ensures user audio is sent to Gemini immediately, reducing response delay
-          if (messageQueue.length > 0) {
-            logger.debug('📤 [VoiceProxy] Processing queued messages BEFORE initial message', {
-              sessionId,
-              queuedCount: messageQueue.length,
-            });
-            processMessageQueue();
-          }
-          
-          const initialMessage = {
-            realtime_input: {
-              text: "You're now connected with the user. Start by introducing yourself."
-            }
-          };
-          
-          const initialJson = JSON.stringify(initialMessage);
-          geminiWs.send(initialJson);
-          logger.debug('Initial conversation message sent to Gemini', {
-            message: initialMessage.realtime_input.text,
-          });
-          
-          // Process any remaining queued messages after initial message
-          if (messageQueue.length > 0) {
-            logger.debug('📤 [VoiceProxy] Processing remaining queued messages after initial message', {
-              sessionId,
-              queuedCount: messageQueue.length,
-            });
-            processMessageQueue();
-          }
-        }
+        // Initial introduction prompt is sent immediately post-setup in geminiWs.on('open').
         
         // Track conversation for summary generation
         const serverContent = message.serverContent || message.server_content;
@@ -2146,16 +2169,45 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
           // Don't reset no-response timeout here - only reset when actual speech transcription is received
           // resetNoResponseAfterAgentTimeout(); // Moved to transcription handler below
+          // Optional server-side VAD: emits activityStart/activityEnd/audioStreamEnd and gates forwarding until start.
+          if (serverVad) {
+            const vadRes = serverVad.updateFromBase64Chunk(message.audio);
+            if (vadRes.emit && vadRes.emit.length > 0) {
+              for (const m of vadRes.emit) sendGeminiMessageOrQueue(m);
+            }
+
+            // Only forward audio when VAD considers the segment active.
+            if (!vadRes.shouldForward) {
+              logger.trace('🔇 [VoiceProxy][VAD] Dropping audio chunk (inactive)', {
+                sessionId,
+                rms: vadRes.rms,
+                noiseFloor: vadRes.noiseFloorRms,
+              });
+              return;
+            }
+
+            // Flush pre-roll once when speech starts.
+            if (vadRes.flushPreRoll && vadRes.flushPreRoll.length > 0) {
+              for (const base64Audio of vadRes.flushPreRoll) {
+                const preRollMsg = {
+                  realtimeInput: {
+                    audio: { data: base64Audio, mimeType: 'audio/pcm;rate=16000' },
+                  },
+                };
+                sendGeminiMessageOrQueue(preRollMsg);
+              }
+            }
+          }
+
+          // Keep existing time-based silence timer as a fallback.
           resetSilenceTimer();
 
           const realtimeInput = {
-            realtime_input: {
-              media_chunks: [
-                {
-                  mime_type: 'audio/pcm;rate=16000',
-                  data: message.audio,
-                },
-              ],
+            realtimeInput: {
+              audio: {
+                data: message.audio,
+                mimeType: 'audio/pcm;rate=16000',
+              },
             },
           };
           
@@ -2173,9 +2225,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         // Handle audio stream end (client explicitly ended; clear server-side silence timer)
         if (message.type === 'audioStreamEnd') {
           clearSilenceTimer();
+          if (serverVad) {
+            const endMarkers = serverVad.onClientAudioStreamEnd();
+            for (const m of endMarkers) sendGeminiMessageOrQueue(m);
+          }
           const endMessage = {
-            realtime_input: {
-              audio_stream_end: true,
+            realtimeInput: {
+              audioStreamEnd: true,
             },
           };
           
