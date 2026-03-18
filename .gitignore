@@ -69,7 +69,7 @@ dist
 # Allow committing the RNNoise native addon binary (if you choose “ship rnnoise.node” approach).
 !apps/askable/src/lib/native/rnnoise/build/
 !apps/askable/src/lib/native/rnnoise/build/Release/
-!apps/askable/src/lib/native/rnnoise/build/Release/*.node
+!apps/askable/src/lib/native/rnnoise/build/Release/**/*.node
 
 # Prisma generated client
 packages/database/generated/

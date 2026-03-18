@@ -36,7 +36,7 @@ Askable v0.2.0 is now live. This release brings handoff to your human agents wit
 **To send via API (when app is running):**
 
 ```bash
-curl -X POST "https://localhost:3000/api/release-notification/production" \
+curl -X POST "http://localhost:3000/api/release-notification/production" \
   -H "Content-Type: application/json" \
   -H "x-api-key: $RELEASE_NOTIFICATION_API_KEY" \
   -d '{
@@ -56,7 +56,6 @@ curl -X POST "https://localhost:3000/api/release-notification/production" \
     "links": [
       {"label": "Internal release notes", "url": "rlse/v0.2.0/release-notes-internal.md"},
       {"label": "Public release notes", "url": "rlse/release-notes.md"},
-      {"label": "Health", "url": "https://your-app-url/api/health"}
     ],
     "rollbackReminder": "Revert to previous deployment; point widget to public/versions/v0.2.0/ or earlier if needed. No new DB migrations."
   }'

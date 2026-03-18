@@ -9,6 +9,14 @@ build
 .next
 .git
 
+# Large generated outputs
+ask-out/
+
+# Vendored RNNoise sources are build-time only (fetch/build inside Docker)
+apps/askable/vendor/rnnoise/
+apps/askable/vendor/rnnoise_data*.tar.gz
+apps/askable/src/lib/native/rnnoise/vendor/rnnoise/
+
 # Log files
 *.log
 npm-debug.log*

@@ -69,10 +69,8 @@
     "wave-resampler": "^1.0.0",
     "wavefile": "^11.0.0",
     "ws": "^8.18.0",
-    "p-retry": "^4.6.2"
-    ,
-    "onnxruntime-node": "^1.22.0"
-    ,
+    "p-retry": "^4.6.2",
+    "onnxruntime-node": "^1.22.0",
     "node-addon-api": "^8.5.0"
   },
   "devDependencies": {
