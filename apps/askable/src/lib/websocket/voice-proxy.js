@@ -78,30 +78,33 @@ const createLogger = (prefix) => {
   const prefixStr = prefix ? `[${prefix}]` : '';
   const effective = getEffectiveLogLevel();
   const levelNum = LOG_LEVEL_ORDER[effective] ?? LOG_LEVEL_ORDER.warn;
+  const timestampEnabled = process.env.NODE_ENV === 'development' && levelNum >= LOG_LEVEL_ORDER.trace;
+  const ts = () => (timestampEnabled ? `[${new Date().toISOString()}] ` : '');
+  const fmt = (message) => `${ts()}${prefixStr} ${message}`;
   return {
     trace: (message, ...args) => {
       if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.trace) {
-        console.debug(`${prefixStr} ${message}`, ...args);
+        console.debug(fmt(message), ...args);
       }
     },
     debug: (message, ...args) => {
       if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.debug) {
-        console.debug(`${prefixStr} ${message}`, ...args);
+        console.debug(fmt(message), ...args);
       }
     },
     info: (message, ...args) => {
       if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.info) {
-        console.info(`${prefixStr} ${message}`, ...args);
+        console.info(fmt(message), ...args);
       }
     },
     warn: (message, ...args) => {
       if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.warn) {
-        console.warn(`${prefixStr} ${message}`, ...args);
+        console.warn(fmt(message), ...args);
       }
     },
     error: (message, ...args) => {
       if (effective !== 'off' && levelNum >= LOG_LEVEL_ORDER.error) {
-        console.error(`${prefixStr} ${message}`, ...args);
+        console.error(fmt(message), ...args);
       }
     },
   };
@@ -358,7 +361,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     noResponseTimeoutMs: NO_RESPONSE_TIMEOUT_MS,
   });
 
-  const MAX_SESSION_DURATION_MS = 5 * 60 * 1000; // 5 minutes max per session
+  const MAX_SESSION_DURATION_MS = 10 * 60 * 1000; // 10 minutes max per session
 
   let silenceTimer = null;
   let lastAudioReceivedTime = null;
@@ -999,78 +1002,82 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         }
 
         // Product recommendation workflow tool
-        toolsArray.push({
-          functionDeclarations: [
-            {
-              name: 'send_product_recommendation',
-              description:
-                'Send a product recommendation to the customer via email, SMS, or WhatsApp. Use this when the user wants to share a product with someone, save it for later, or receive product details via a different channel.',
-              parameters: {
-                type: 'OBJECT',
-                properties: {
-                  productId: {
-                    type: 'STRING',
-                    description: 'Product ID from search_products results',
+        if (session.enableSendProductRecommendation !== false) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'send_product_recommendation',
+                description:
+                  'Send a product recommendation to the customer via email, SMS, or WhatsApp. Use this when the user wants to share a product with someone, save it for later, or receive product details via a different channel.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    productId: {
+                      type: 'STRING',
+                      description: 'Product ID from search_products results',
+                    },
+                    productTitle: {
+                      type: 'STRING',
+                      description: 'Product title',
+                    },
+                    productUrl: {
+                      type: 'STRING',
+                      description: 'Product URL',
+                    },
+                    customerEmail: {
+                      type: 'STRING',
+                      description: 'Customer email address (optional, if available)',
+                    },
+                    customerPhone: {
+                      type: 'STRING',
+                      description: 'Customer phone number (optional, if available)',
+                    },
+                    message: {
+                      type: 'STRING',
+                      description: 'Optional custom message to include with the recommendation',
+                    },
                   },
-                  productTitle: {
-                    type: 'STRING',
-                    description: 'Product title',
-                  },
-                  productUrl: {
-                    type: 'STRING',
-                    description: 'Product URL',
-                  },
-                  customerEmail: {
-                    type: 'STRING',
-                    description: 'Customer email address (optional, if available)',
-                  },
-                  customerPhone: {
-                    type: 'STRING',
-                    description: 'Customer phone number (optional, if available)',
-                  },
-                  message: {
-                    type: 'STRING',
-                    description: 'Optional custom message to include with the recommendation',
-                  },
+                  required: ['productId', 'productTitle', 'productUrl'],
                 },
-                required: ['productId', 'productTitle', 'productUrl'],
               },
-            },
-          ],
-        });
+            ],
+          });
+        }
 
         // Customer call workflow tool
-        toolsArray.push({
-          functionDeclarations: [
-            {
-              name: 'trigger_customer_call',
-              description:
-                'Trigger a phone call to the customer. Use this when the user requests a callback, wants to speak with someone, or when follow-up is needed.',
-              parameters: {
-                type: 'OBJECT',
-                properties: {
-                  customerPhone: {
-                    type: 'STRING',
-                    description: 'Customer phone number',
+        if (session.enableTriggerCustomerCall !== false) {
+          toolsArray.push({
+            functionDeclarations: [
+              {
+                name: 'trigger_customer_call',
+                description:
+                  'Trigger a phone call to the customer. Use this when the user requests a callback, wants to speak with someone, or when follow-up is needed.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    customerPhone: {
+                      type: 'STRING',
+                      description: 'Customer phone number',
+                    },
+                    reason: {
+                      type: 'STRING',
+                      description: 'Reason for the call (e.g., "product_recommendation", "cart_abandonment", "order_followup", "customer_support")',
+                    },
+                    productId: {
+                      type: 'STRING',
+                      description: 'Optional product ID if call is related to a specific product',
+                    },
+                    productTitle: {
+                      type: 'STRING',
+                      description: 'Optional product title if call is related to a specific product',
+                    },
                   },
-                  reason: {
-                    type: 'STRING',
-                    description: 'Reason for the call (e.g., "product_recommendation", "cart_abandonment", "order_followup", "customer_support")',
-                  },
-                  productId: {
-                    type: 'STRING',
-                    description: 'Optional product ID if call is related to a specific product',
-                  },
-                  productTitle: {
-                    type: 'STRING',
-                    description: 'Optional product title if call is related to a specific product',
-                  },
+                  required: ['customerPhone', 'reason'],
                 },
-                required: ['customerPhone', 'reason'],
               },
-            },
-          ],
-        });
+            ],
+          });
+        }
       }
 
       // AS-W-2-6: Sales handoff – request_sales_callback (website: collect phone, initiate callback via Exotel)
@@ -1113,36 +1120,38 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
       // Customer service / dashboard navigation helper – navigate_dashboard_tab.
       // Enabled for all website agents; UI will ignore it when no dashboard is present.
-      toolsArray.push({
-        functionDeclarations: [
-          {
-            name: 'navigate_dashboard_tab',
-            description:
-              'Use this when the user is asking about a topic that is best answered by focusing a specific dashboard tab (e.g. overview, portfolio, performance, risk, transactions, tickets, support). Call this WHILE you are answering; do not pause the conversation. Explain your answer in words as usual.',
-            parameters: {
-              type: 'OBJECT',
-              properties: {
-                tabId: {
-                  type: 'STRING',
-                  description:
-                    "Logical id of the tab to show. For the HappyInvestor.in wealth management demo, use one of: 'overview', 'portfolio', 'performance', 'risk', 'transactions', 'tickets', 'support'.",
+      if (session.enableNavigateDashboardTab !== false) {
+        toolsArray.push({
+          functionDeclarations: [
+            {
+              name: 'navigate_dashboard_tab',
+              description:
+                'Use this when the user is asking about a topic that is best answered by focusing a specific dashboard tab (e.g. overview, portfolio, performance, risk, transactions, tickets, support). Call this WHILE you are answering; do not pause the conversation. Explain your answer in words as usual.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {
+                  tabId: {
+                    type: 'STRING',
+                    description:
+                      "Logical id of the tab to show. For the HappyInvestor.in wealth management demo, use one of: 'overview', 'portfolio', 'performance', 'risk', 'transactions', 'tickets', 'support'.",
+                  },
+                  reason: {
+                    type: 'STRING',
+                    description:
+                      'Optional, short explanation of why this tab is relevant to the user question.',
+                  },
+                  focusSectionId: {
+                    type: 'STRING',
+                    description:
+                      'Optional, logical id of a section within the tab (e.g. a specific chart or table) that should be brought into focus.',
+                  },
                 },
-                reason: {
-                  type: 'STRING',
-                  description:
-                    'Optional, short explanation of why this tab is relevant to the user question.',
-                },
-                focusSectionId: {
-                  type: 'STRING',
-                  description:
-                    'Optional, logical id of a section within the tab (e.g. a specific chart or table) that should be brought into focus.',
-                },
+                required: ['tabId'],
               },
-              required: ['tabId'],
             },
-          },
-        ],
-      });
+          ],
+        });
+      }
 
       const tools = toolsArray.length > 0 ? toolsArray : undefined;
 
@@ -1181,8 +1190,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       const setupMessage = {
         setup: {
           model: session.model,
-          input_audio_transcription: {},
-          output_audio_transcription: {},
+          //input_audio_transcription: {},
+          //output_audio_transcription: {},
           ...(tools && tools.length > 0 ? { tools } : {}),
           generation_config: {
             // Native audio models only support AUDIO modality
@@ -1192,10 +1201,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             //outputAudioTranscription: {},
             speech_config: {
               voice_config: {
-                prebuilt_voice_config: { voice_name: voiceName }
+                prebuilt_voice_config: { voice_name: "Kore" }
               }
             },
           },
+          /*
           realtimeInputConfig: {
             automaticActivityDetection: {
               disabled: false, // default
@@ -1205,6 +1215,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               silenceDurationMs: 200,
             }
           },
+          */
           /*realtime_input_config: {
             automatic_activity_detection: {
               //start_of_speech_sensitivity: "START_SENSITIVITY_MEDIUM",
@@ -1929,15 +1940,15 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         const interrupted = serverContent?.interrupted;
         
         // Disabled verbose logging - uncomment for debugging
-        // logger.debug('Parsed Gemini message', {
-        //   hasServerContent: !!serverContent,
-        //   hasModelTurn: !!modelTurn,
-        //   hasParts: !!parts,
-        //   partsCount: parts?.length || 0,
-        //   interrupted: !!interrupted,
-        //   messageKeys: Object.keys(message),
-        //   serverContentKeys: serverContent ? Object.keys(serverContent) : [],
-        // });
+        logger.trace('Parsed Gemini message', {
+           hasServerContent: !!serverContent,
+           hasModelTurn: !!modelTurn,
+           hasParts: !!parts,
+           partsCount: parts?.length || 0,
+           interrupted: !!interrupted,
+           messageKeys: Object.keys(message),
+           serverContentKeys: serverContent ? Object.keys(serverContent) : [],
+         });
         
         // Handle server_content with audio
         if (parts && Array.isArray(parts)) {
@@ -1947,13 +1958,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             const inlineData = part.inlineData || part.inline_data;
             const text = part.text;
             
-            // Disabled verbose logging - uncomment for debugging
-            // logger.debug('Processing part', {
-            //   hasInlineData: !!inlineData,
-            //   hasText: !!text,
-            //   inlineDataMimeType: inlineData?.mimeType || inlineData?.mime_type,
-            //   inlineDataLength: inlineData?.data?.length || 0,
-            // });
+            //Disabled verbose logging - uncomment for debugging
+            logger.trace('Processing part', {
+              hasInlineData: !!inlineData,
+              hasText: !!text,
+              inlineDataMimeType: inlineData?.mimeType || inlineData?.mime_type,
+              inlineDataLength: inlineData?.data?.length || 0,
+            });
             
             if (inlineData?.data) {
               // Agent is speaking - cancel no-response-after-agent timeout
@@ -1990,15 +2001,15 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               };
               
               // Disabled verbose logging - uncomment for debugging
-              // logger.debug('Forwarding audio to client', {
-              //   dataLength: audioMessage.data.length,
-              //   mimeType: audioMessage.mimeType,
-              // });
+              logger.trace('Forwarding audio to client', {
+                dataLength: audioMessage.data.length,
+                mimeType: audioMessage.mimeType,
+              });
               
               if (clientWs.readyState === WebSocket.OPEN) {
                 clientWs.send(JSON.stringify(audioMessage));
                 // Disabled verbose logging - uncomment for debugging
-                // logger.debug('Audio message sent to client');
+                logger.trace('Audio message sent to client');
               } else {
                 logger.warn('Client WebSocket not open, cannot send audio', {
                   readyState: clientWs.readyState,
@@ -2101,10 +2112,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       try {
         const rawData = data.toString();
         // Disabled verbose logging - uncomment for debugging
-        // logger.debug('Received message from client', {
-        //   dataLength: rawData.length,
-        //   dataPreview: rawData.substring(0, 100),
-        // });
+         logger.trace('Received message from client', {
+            dataLength: rawData.length,
+            dataPreview: rawData.substring(0, 100),
+        });
         
         const message = JSON.parse(rawData);
         logger.trace('📥 [VoiceProxy] Received client message', {

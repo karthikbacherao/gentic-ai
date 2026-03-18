@@ -1,8 +1,9 @@
 # Release v0.3.0 — Master release document
 
 **Release version:** v0.3.0  
-**Rlse mgmt owner:** Karthik Bacherao  
-**Last updated:** 2026-02-21
+**Rlse mgmt owner:** Karthik Bacherao (rlse-mgmt)  
+**Last updated:** 2026-03-18  
+**Status:** Planning — scope and timelines in definition.  
 
 ---
 
@@ -10,10 +11,10 @@
 
 | Status | Value | Target date |
 |--------|--------|-------------|
-| Dev status | <span style="color:#c00">**Not started**</span> | TBD |
-| QA status | <span style="color:#c00">**Not started**</span> | TBD |
-| Integration status | <span style="color:#c00">**Not started**</span> | TBD |
-| Overall release status | <span style="color:#e67700">**Planning**</span> | TBD |
+| Dev status | <span style="color:green">**Planned / In progress**</span> | 2026-03-25 |
+| QA status | <span style="color:#e67700">**Planned (not started)**</span> | 2026-04-05 |
+| Integration status | <span style="color:#e67700">**Planned (not started)**</span> | 2026-04-08 |
+| Overall release status | <span style="color:green">**Planned (Committed)**</span> | 2026-04-15 |
 
 *Legend: <span style="color:green">**Green**</span> = Complete / Released · <span style="color:#e67700">**Orange**</span> = In progress / On track · <span style="color:#c00">**Red**</span> = Not started / Blocked*
 
@@ -21,36 +22,79 @@
 
 ## Executive summary
 
-v0.3.0 is the next planned production release of the **Askable** platform after v0.2.0. Scope will draw from the v0.3.0 roadmaps in `apps/askable/askable-*.md` (e.g. load balancing, horizontal scaling, health monitoring, intent-based auto-open, recommended product URLs with open-redirect prevention, advanced monitoring, Redis caching, CDN). Final scope and dates to be set when v0.2.0 is complete.
+v0.3.0 is the third planned production release of the **Askable** platform, following v0.2.0. It is focused on **performance, scalability, and operational robustness**, picking up roadmap items explicitly deferred from v0.2.0 (for example: Redis-based caching, connection pooling, observability/alerting, and storage/scalability improvements) plus a perf test framework and perf regression test to detect latency issues early as defined in the v0.3.0 project/version plan.
 
-**Timelines:** To be defined (e.g. code freeze, DEV complete, QA window, go/no-go, release date). Suggest targeting release **after** v0.2.0 (e.g. Q2 2026) once v0.2.0 is shipped.
+**Timelines (proposed):** Code freeze **2026-04-03**; DEV complete **2026-04-05**; UT complete **2026-04-07**; QA window **2026-04-08–2026-04-12**; go/no-go **2026-04-13**; **release target 2026-04-15**. Dates may be refined during detailed planning but should be kept up to date in this doc.
 
-**Scope:**
+**Scope (initial, to be refined):**
 
-- **In scope (to be confirmed):** Features explicitly listed as v0.3.0 in askable-ws-server.md, askable-widget.md, askable-dashboard.md, askable-performance.md, askable-observability.md, askable-storage-scalability.md, askable-testing-testability.md (e.g. AS-WS-3-1 Load Balancing, AS-WIDGET-3-8 Intent-Based Auto-Open, AS-WIDGET-3-7 Recommended Product URLs, Redis caching, CDN, real-time alerting). Prioritization and phasing TBD.
-- **Out of scope / deferred unless added:** Items explicitly marked for later versions; full dashboard UI; encryption at rest; comprehensive audit logging; horizontal scaling beyond what is in v0.3 roadmap.
+- **In scope (proposed):**
+  - **Askable WS server (backend):** Health and readiness endpoints plus basic metrics for the WS server (**`AS-WS-2-2`**), to make the service observable and safe to run behind load balancers and orchestration systems.
+  - **Widget audio UX (frontend):** Client-side **voice activity detection** and **noise reduction** for the Askable widget (**`AS-WIDGET-3-9`**, **`AS-WIDGET-3-10`**) to improve perceived responsiveness, barge‑in behavior, and recognition quality in noisy environments without violating existing CSP/perf constraints.
+  - **Performance & scalability:** Redis caching and CDN integration plus DB and Redis latency improvements along the hot WS/session and call paths (**`AS-PERF-2-1`**, **`AS-PERF-2-2`**, **`AS-PERF-2-5`**, **`AS-PERF-3-7`**) as defined in the Askable performance roadmap.
+  - **Perf regression & quality gates:** A reusable performance regression framework and concrete perf regression suites for web and telephony agents (**`AS-PERF-3-8`**, **`AS-PERF-3-9`**), with explicit tracking of end‑to‑end latencies (including external API latency changes) and connection times, wired into go/no‑go criteria for this release.
+- **Out of scope / deferred for v0.3.0 unless explicitly added:**
+  - Large new feature families unrelated to performance/scalability/operability (e.g. entirely new product lines, major dashboard redesigns).
+  - Items explicitly marked for a later version in the Askable docs (post‑v0.3.0 roadmap) — including connection pooling, advanced caching strategies, external load balancing, and advanced monitoring dashboards — unless re‑prioritized and pulled into the v0.3.0 plan.
 
-**Project / apps:** Askable (apps/askable), Knowledge Service (apps/knowledge-service), Dashboard (apps/dashboard); shared packages (packages/ui, packages/lib, packages/database).
+**Project / apps:** Askable (`apps/askable`), Knowledge Service (`apps/knowledge-service`), Dashboard (`apps/dashboard`); shared packages (`packages/ui`, `packages/lib`, `packages/database`). Exact feature list and IDs should be sourced from the v0.3.0 project/version docs and the `askable-*.md` roadmap files and kept in sync with this release doc.
 
 ---
 
-## Conversation summary emails — configured admins (current vs planned)
+## Timeline
 
-**Question:** Are there any features planned for this release or next to send emails **only to configured admins** as conversation summary emails?
+| Milestone | Target date | Status / notes |
+|-----------|-------------|----------------|
+| Code freeze | 2026-04-03 | <span style="color:#e67700">**Planned**</span> — Feature work target complete; only fixes after this date. |
+| DEV complete | 2026-04-05 | <span style="color:#e67700">**Planned**</span> — All v0.3.0 features implemented and merged to main. |
+| UT complete | 2026-04-07 | <span style="color:#e67700">**Planned**</span> — Unit tests green; coverage snapshot captured. |
+| QA – Smoke | 2026-04-08 | <span style="color:#e67700">**Planned**</span> — Basic sanity for key flows on staging. |
+| QA – Regression | 2026-04-09 | <span style="color:#e67700">**Planned**</span> — Full regression suite (`npm run test:regression`, E2E) on target branch. |
+| QA – Integration | 2026-04-10 | <span style="color:#e67700">**Planned**</span> — API/DB/integration tests on staging; perf and load checks as applicable. |
+| QA – Sign-off | 2026-04-12 | <span style="color:#e67700">**Planned**</span> — QA sign-off and handoff to rlse-mgmt for go/no-go. |
+| Go/no-go | 2026-04-13 | <span style="color:#e67700">**Planned**</span> — Decision meeting; owner: rlse-mgmt + tech lead. |
+| Release date | 2026-04-15 | <span style="color:#e67700">**Planned**</span> — Target production deployment date; tag `v0.3.0-*` to be created. |
 
-**Current behavior (v0.2.0):**
+---
 
-- Conversation summary emails (website and phone/call) are sent only when **environment variables** are set: `ADMIN_EMAILS`, `CALL_SUMMARY_EMAIL`, or `WEBSITE_CONVERSATION_EMAIL`. So in practice, emails go only to the addresses configured in that global list (e.g. comma-separated in `.env`). There is no per-tenant or per-agent list in the database or CMS.
-- Sending can be turned off with `SEND_WEBSITE_CONVERSATION_EMAILS=false` for website conversations.
+## Go/no-go decision criteria
 
-**Planned for v0.3.0 / v0.2.0:**
+### Expected targets at go/no-go
 
-- **No** feature is currently documented in the v0.2.0 or v0.3.0 roadmaps (askable-ws-server, askable-widget, askable-dashboard, prd, or rlse docs) for **per-tenant or per-agent “configured admins”** for conversation summary emails (e.g. tenant-specific admin email list stored in DB/CMS/dashboard).
-- If the requirement is “only to configured admins” in the sense of “only to the global env list,” that is **already** the behavior.
+- **Code coverage:** Minimum **65–70%** combined integration + regression **line** coverage for changed/critical components (stretch: uplift overall coverage beyond v0.2.0’s 61.34%). Measured via existing coverage tooling (Vitest + Playwright) with `VERSION_ID=v0.3.0` and documented in coverage reports under `apps/askable/test-results/v0.3.0/coverage/`.
+- **Integration test pass rate:** 100% pass on integration suites or explicitly documented exceptions with risk/mitigation and approval.
+- **Regression run status:** All critical regression and E2E scenarios passing; known flakes documented with rerun evidence and issue links.
+- **Perf run status:** Performance and load tests run for features introduced in v0.3.0; no critical regressions in **end‑to‑end latency across the stack** (widget ↔ WS ↔ app ↔ DB ↔ external APIs), error rate, or resource usage for key endpoints and flows. Perf reports must explicitly surface and track **external API latencies** (e.g. upstream model providers, telephony, third‑party APIs) and flag material changes vs. v0.2.0 baselines (thresholds and baselines documented in perf spec docs).
+- **Security test run status:** `npm audit` / dependency checks, secret scans, and any configured SAST/DAST tooling run; no critical/high unresolved vulnerabilities without an explicit mitigation plan and approval.
+- **Open bugs:** Handled per policy below; no unreviewed P0/P1 at go/no-go.
 
-**Recommendation:**
+### Deciding on open bugs at release date
 
-- To support **per-tenant or per-site admin emails** (e.g. tenant A’s summaries → tenant A’s admins only), add a new feature to the roadmap (e.g. in askable-ws-server or askable-dashboard) and optionally to this release’s scope once v0.3.0 scope is locked. This would likely involve: configurable admin email list per tenant/site (DB or CMS), and summary email logic resolving recipient list from that config instead of (or in addition to) env fallback.
+- **P0 / P1:** No open P0 or P1 bugs at go/no-go. Any new P0/P1 discovered must be fixed before release or the release is slipped.
+- **P2:** May ship with open P2 only if: (1) listed in **Open bugs or other gating issues** below, (2) impact and mitigation/workaround clearly described, and (3) rlse-mgmt owner **and** tech lead approve.
+- **P3+:** May be deferred with a tracking issue; list in open bugs with decision = “Defer (post‑v0.3.0)” and link to tracking ticket.
+- **Approvers for shipping with known bugs:** Rlse-mgmt owner + tech lead (and additional approvers as defined in project/version docs).
+- **Per-bug requirement:** Every open bug recorded in this doc must include: severity, impact, mitigation or workaround, and decision (ship / defer / fix before release), with links to tracking issues where available.
+
+### Go/no-go decision (to be filled at release time)
+
+**Decision:** _TBD_  
+**Approved by:** _TBD_  
+**Date:** _TBD_  
+
+This section must be updated at the time of the go/no-go meeting, once the criteria above and the open bugs table have been reviewed.
+
+---
+
+## Open bugs or other gating issues tracked by rlse-mgmt
+
+**At time of planning (2026-03-18):** No gating bugs have been formally linked to v0.3.0 yet. As bugs or risks are identified, they must be added to this table and kept in sync with project/issue trackers.
+
+| ID | Summary | Severity | Status | Decision |
+|----|---------|----------|--------|----------|
+| _TBD_ | _Use this table to track any open bugs or other gating issues for v0.3.0._ | _TBD_ | _TBD_ | _TBD_ |
+
+*Update this table as bugs are found or resolved. Keep it as the single place for gating items for v0.3.0.*
 
 ---
 
@@ -62,22 +106,14 @@ The following are **candidate** v0.3.0 features from `apps/askable/askable-*.md`
 
 | Feature ID | Feature | Priority | Description |
 |------------|---------|----------|-------------|
-| AS-WS-3-1 | Load Balancing Support | High | Multiple server instances with load balancing; sticky sessions, shared Redis state. |
-| AS-WS-3-2 | Horizontal Scaling | High | Multi-instance deployment with shared state and session management. |
 | AS-WS-2-2 | Health Monitoring Endpoints | High | HTTP health check, readiness/liveness probes, metrics endpoint. |
-| AS-WS-2-3 | Enhanced Error Handling | High | Error categorization, retry logic, circuit breaker. |
-| AS-WS-3-3 | Advanced Monitoring | Medium | APM, distributed tracing, performance profiling. |
-| AS-WS-3-4 | Rate Limiting | Medium | Per-connection and per-IP rate limiting. |
-| AS-WS-3-5 | Connection Timeout Configuration | Low | Configurable timeouts per protocol or agent. |
-| AS-WS-3-6 | Hierarchical System Prompt & Compliance Builder | Medium | Implement the hierarchical System/User section prompt builder (system principles, voice guidelines, tool behaviors, values, optional compliance, guardrails) for WS and voice flows, with configurable, file-based role/industry compliance overlays. Design: `rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md`. |
-| AS-WS-3-7 | Conversation & Query Context Builder | Medium | Implement a context builder pipeline that constructs structured conversation context and query context blocks using context transformers and resizers, driven by `AgentPromptContext`, `UserContextBlocks`, `ConversationContextBlocks`, and `PromptSizingConfig`, as defined in the system prompts design. Design: `rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md`. |
+| AS-WS-3-9 | Client-Side VAD (Voice Activity Detection) | High | Implement client-side VAD in the web widget using lightweight DSP to more accurately and quickly detect user speech start/end, reducing perceived latency and improving barge-in behavior for web agents. Integrate with existing audio pipeline and expose tunable thresholds per tenant/agent where needed. |
+| AS-WS-3-10 | Client-Side Noise Cancellation/Reduction (RNN) | High | Add optional client-side noise cancellation/reduction for the widget audio capture path using an RNN-based library (e.g. RNNoise-style), with sensible defaults and feature flags per tenant/agent. Aim to improve recognition quality in noisy environments without significantly increasing CPU usage or breaking existing CSP/perf constraints. |
 
 ### Askable Widget — v0.3.0
 
 | Feature ID | Feature | Priority | Description |
 |------------|---------|----------|-------------|
-| AS-WIDGET-3-8 | Intent-Based Auto-Open Triggers | Medium | Auto-open/expand based on scroll, time-on-page, exit intent, etc. |
-| AS-WIDGET-3-7 | Recommended Product URLs | Medium | Product URL display/redirect with allowlist and open-redirect prevention. |
 
 ### Askable Performance — v0.3.0
 
@@ -87,67 +123,13 @@ Performance / observability features for Askable are tracked in detail in `apps/
 |-----------|---------|----------|---------------------|
 | AS-PERF-2-1 | Redis Caching Layer | High | Implement Redis caching for agent configs, session data, and frequently accessed data. |
 | AS-PERF-2-2 | CDN Integration | High | Integrate CDN for widget script delivery to reduce global latency. |
-| AS-PERF-2-3 | Connection Pooling | High | Connection pooling for WS server to improve connection establishment speed. |
-| AS-PERF-2-4 | Performance Monitoring | High | Comprehensive performance monitoring and metrics collection (APM, dashboards, alerting). |
 | AS-PERF-2-5 | Database Query Optimization | Medium | Optimize queries, add indexes, and implement query monitoring. |
-| AS-PERF-3-1 | Advanced Caching Strategies | High | Multi-level caching, cache warming, intelligent invalidation. |
-| AS-PERF-3-2 | Load Balancing | High | Load balancing for WS servers and API endpoints. |
-| AS-PERF-3-3 | Database Read Replicas | Medium | Read replicas and read/write splitting for improved read throughput. |
-| AS-PERF-3-4 | Edge Computing | Medium | Edge functions for reduced global latency. |
-| AS-PERF-3-5 | Performance Budgets | Low | Define and enforce performance budgets for bundles and load times. |
-| AS-PERF-3-6 | DB Latency Optimisation for Call Setup Path | High | Bring DB reads on the Exotel call setup path (e.g. `getAgentConfigBySiteId`) down to ≤300ms, target 5–10ms in‑zone. See `apps/askable/docs/exotel-call-timeline.md` (Phase 1). |
 | AS-PERF-3-7 | Redis Latency Optimisation for WS/Session Path | High | Bring Redis reads/writes on hot WS/session paths (e.g. `getSession`, phone mapping) down to ≈5ms per op. See `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2). |
+| AS-PERF-3-8 | Performance Regression Test Framework | High | Build a reusable performance regression test framework (CLI + config) that can run targeted perf suites for web widget and telephony flows, capturing response times, latencies, and connection times, and writing structured results (JSON/CSV) under `apps/askable/test-results/v0.3.0/perf/` for comparison across releases. |
+| AS-PERF-3-9 | Perf Regression Suite – Web & Telephony Agents | High | Implement a concrete perf regression test suite using the framework above that exercises both website widget sessions and telephony (Exotel) agents, tracking: TTFB for initial agent response, end‑to‑end response latency per turn, and connection setup times for calls/sessions. Include thresholds, alerting on regressions vs. v0.2.0 baselines, and dashboard/summary reports for rlse‑mgmt review. |
 
 ---
 
-## Timeline
-
-| Milestone | Target date | Status / notes |
-|-----------|-------------|----------------|
-| Code freeze | TBD | After v0.2.0 release |
-| DEV complete | TBD | |
-| UT complete | TBD | |
-| QA – Smoke | TBD | |
-| QA – Regression | TBD | |
-| QA – Integration | TBD | |
-| QA – Sign-off | TBD | |
-| Go/no-go | TBD | Owner: Karthik Bacherao |
-| Release date | TBD | e.g. Q2 2026 |
-
-*Update target dates when v0.2.0 is complete and v0.3.0 scope is locked.*
-
----
-
-## Go/no-go decision criteria
-
-### Expected targets at go/no-go
-
-- **Code coverage:** Minimum threshold (e.g. 60%+ combined) as per project standards; measured via unit/integration/regression coverage. Exceptions documented in this doc.
-- **Integration test pass rate:** 100% (or documented exceptions and process).
-- **Regression run status:** All critical tests passing; process for known flakes or skipped tests documented.
-- **Perf run status:** No critical regressions; performance tests run if defined.
-- **Security test run status:** `npm audit` and secret scan run; no critical/high unmitigated; exceptions require rlse-mgmt owner approval and mitigation plan.
-- **Open bugs:** See “Deciding on open bugs at release date” below.
-
-### Deciding on open bugs at release date
-
-- **P0 / P1:** No open P0 or P1 at go/no-go. Fix before release or slip release.
-- **P2:** May ship with open P2 only if: (1) documented in “Open bugs and gating issues” below, (2) impact and mitigation/workaround described, (3) rlse-mgmt owner and tech lead approve.
-- **P3+:** May be deferred with a tracking issue; list in open bugs with “defer” decision.
-- **Approvers for shipping with known bugs:** Rlse mgmt owner + tech lead (or as per project).
-- **Per-bug requirement:** Severity, impact, mitigation or workaround, and decision (ship / defer / fix before release) must be recorded in the open bugs section.
-
----
-
-## Open bugs or other gating issues tracked by rlse-mgmt
-
-| ID | Summary | Severity | Status | Decision |
-|----|---------|----------|--------|----------|
-| *(none yet)* | | | | |
-
-*Update this table as bugs are found or resolved. Keep it as the single place for gating items for v0.3.0.*
-
----
 
 ## Related docs
 
@@ -155,15 +137,4 @@ Performance / observability features for Askable are tracked in detail in `apps/
 - [Release v0.1.0](../v0.1.0/rlse-doc.md)
 - **Askable platform:** `apps/askable/Askable.md`
 - **v0.3.0 scope source:** `apps/askable/askable-*.md` (askable-ws-server.md, askable-widget.md, etc.)
-- **Testing:** `.cursor/commands/testing/run-tests.md`
-- **Security:** `.cursor/commands/security/run-security-checks.md`, optionally `run-audit-reports.md` before release
-
----
-
-## Next steps
-
-1. **Lock v0.2.0** — Complete and ship v0.2.0; run `.cursor/commands/rlse-mgmt/pre-release-checklist.md` and `.cursor/commands/rlse-mgmt/deploy-release.md`.
-2. **Lock v0.3.0 scope and dates** — Confirm which v0.3.0 features ship and set code freeze, DEV complete, QA, and release target dates in this doc.
-3. **Optional:** Add a feature for **per-tenant configured admin emails** for conversation summary emails to the roadmap and, if desired, to v0.3.0 scope.
-4. **Pre-release** — When v0.3.0 dev is complete, run pre-release checklist and fix any failures.
-5. **Deploy** — When checklist passes, use deploy-release command to ship.
+- Askable roadmap docs in `apps/askable/askable-*.md` — authoritative source for v0.3.0 feature IDs and descriptions.

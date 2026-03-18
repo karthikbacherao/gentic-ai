@@ -1,6 +1,6 @@
 # Askable Widget Documentation
 
-Add voice AI to your website in minutes with the Askable WebSocket Widget.
+Add voice AI to your website in minutes with the Askable's Voice AI Agent Widget. This doc covers the latest features including **embeddable voice forms** (fill and submit forms by voice) and **theme customization** (size, label, and agent-level colors and status text) from v0.2.0.
 
 ## Quick Start
 
@@ -137,8 +137,9 @@ Configure the widget using data attributes on the script tag:
 | `data-embed` | No | `false` | When `"true"`, render the widget inline inside a container instead of as a floating corner widget |
 | `data-embed-container` | No | `auto` | CSS selector for the container to render into when `data-embed="true"`; `"auto"` uses a reasonable default near the script tag |
 | `data-form-id` | No | - | **Embed Voice Forms:** Form ID or CSS selector (e.g. `contact-form` or `#contact-form`) to attach the widget to. When set, the agent collects the form’s fields by voice and fills them live; when done, it submits the form. See [Embed Voice Forms](#embed-voice-forms). |
-| `data-size` | No | `medium` | Mic button size: `small`, `medium`, or `large` |
+| `data-size` | No | `medium` | Mic button size: `small`, `medium`, or `large` (see [Theme & customization](#theme--customization-v020)) |
 | `data-label` | No | `Start voice` | Accessible label (and optional visible label) for the mic button |
+| `data-theme` | No | - | Theme hint for widget styling (e.g. `light`, `dark`, `auto`) |
 
 ### Example with All Options
 
@@ -248,6 +249,36 @@ Configure the WebSocket connection timeout (default: 30 seconds):
 <script src="https://askable.gentic.in/versions/latest/askable-ws.js" ...></script>
 ```
 
+### Theme & Customization (v0.2.0)
+
+The WebSocket widget supports **script-level** and **agent-level** customization so you can align the widget with your brand and page layout.
+
+**Script attributes (per page):**
+
+- **`data-size`** — Mic button size: `small`, `medium`, or `large`. Use a smaller size on dense layouts and a larger one for hero or CTA sections.
+- **`data-label`** — Accessible label and optional visible text for the mic button (e.g. "Talk to our AI", "Fill form by voice").
+- **`data-theme`** — Optional theme hint (e.g. `light`, `dark`, `auto`) for status text and background styling.
+
+**Agent-level (Askable dashboard):**
+
+When you configure your agent in the Askable dashboard, you can set:
+
+- **Primary color** — Used for the mic button and accent (e.g. brand color). The widget receives this via the voice proxy and applies it automatically.
+- **Status texts** — Custom copy for each state: idle ("Click to speak"), connecting, listening, speaking, timeout, submitting, done. Configure these in the agent's `configuration.widgetUi.statusTexts` so the same agent shows consistent, branded copy across all sites that embed it.
+
+Example script tag with customization:
+
+```html
+<script
+  src="https://askable.gentic.in/versions/latest/askable-ws.js"
+  data-site-id="YOUR_SITE_ID"
+  data-widget-type="ws"
+  data-size="large"
+  data-label="Talk to our AI"
+  data-theme="light"
+></script>
+```
+
 ### Public API Methods
 
 After initialization, the widget instance is available at `window.askableWSWidget`:
@@ -265,6 +296,10 @@ window.askableWSWidget.destroy();
 ### Basic HTML Page
 
 See [`examples/html/basic.html`](./examples/html/basic.html) for a complete example.
+
+### Voice Form (HTML)
+
+See [`examples/html/voice-form.html`](./examples/html/voice-form.html) for a contact form with the widget in voice-form mode: users can fill and submit the form by speaking.
 
 ### Inline Embed (In-Page CTA)
 
@@ -289,35 +324,24 @@ In embed mode, the widget renders inline inside the chosen container and does no
 
 ## Embed Voice Forms
 
-**Embed Voice Forms** let users fill a form by voice: the widget attaches to a host form, discovers its fields, and the agent collects each value from the conversation, updates the form live, and submits it when all required fields are collected.
+Attach a voice agent to **any existing form** so users can fill and submit it by speaking. Add one script tag with `data-form-id` pointing to your form’s `id` (or CSS selector). Your form and submit handler stay unchanged.
 
-### How it works
+**Requirements:** Give your form an `id` (e.g. `id="contact-form"`). Ensure each field in the form the agent should collect has a `name` attribute (`input`, `select`, `textarea`) and/or a `label` attribute.
 
-1. You add **`data-form-id`** to the widget script and give your form an **`id`** (or a container with `data-form-id`) that matches.
-2. On load, the widget finds the form, reads its **inputs** (by `name`), and sends the field list to the backend.
-3. The agent is instructed to collect each field and call **`update_form_field`** as soon as it has a value — the form fills in real time as the user speaks.
-4. When the agent has all required fields, it calls **`submit_form`**; the widget then submits the form (e.g. `form.requestSubmit()`), so your normal submit handler and validation run.
+### Attach with a script tag
 
-### Form requirements
-
-- The form (or a wrapper) must be identifiable by **`id`** or **`data-form-id`** (e.g. `<form id="contact-form">` or `<div data-form-id="contact-form">` with a `<form>` inside).
-- Each field the agent should collect must have a **`name`** attribute (e.g. `name="email"`, `name="firstName"`). The widget discovers fields from `input`, `select`, and `textarea` elements.
-- Optional: use **`label[for="..."]`**, **`aria-label`**, or **`data-label`** so the agent gets clearer labels for each field.
-
-### Script tag setup
-
-Use **embed mode** plus **`data-form-id`** so the widget mounts inline and attaches to your form:
+Add the Askable script with **`data-form-id`** set to your form’s `id` or a CSS selector. Use **`data-embed="true"`** and **`data-embed-container`** to render the mic inline (e.g. next to the form), or omit them for the default floating widget.
 
 ```html
+<!-- Your existing form (unchanged) -->
 <form id="contact-form">
-  <label for="name">Name</label>
-  <input type="text" name="firstName" id="name" />
-  <label for="email">Work email</label>
-  <input type="email" name="email" id="email" required />
+  <input type="text" name="firstName" placeholder="Name" required />
+  <input type="email" name="email" placeholder="Email" required />
   <input type="text" name="company" placeholder="Company (optional)" />
   <button type="submit">Submit</button>
 </form>
 
+<!-- Container for the voice widget (when using inline embed) -->
 <div id="askable-embed-container"></div>
 
 <script
@@ -327,43 +351,13 @@ Use **embed mode** plus **`data-form-id`** so the widget mounts inline and attac
   data-embed="true"
   data-embed-container="#askable-embed-container"
   data-form-id="contact-form"
-  data-language="en"
   data-label="Fill form by voice"
 ></script>
 ```
 
-- **`data-form-id="contact-form"`** — matches the form’s `id`; the widget will discover `firstName`, `email`, and `company` and send them to the agent.
-- The widget can sit in a column or section next to the form; it does not need to be inside the form.
+Replace `YOUR_SITE_ID` with your Askable site ID. The agent will collect the form fields by voice, fill them live, and submit the form when done; your existing `submit` handler and validation run as usual.
 
-### Programmatic setup
-
-When initializing the widget with JavaScript, pass **`formId`**:
-
-```javascript
-window.initAskableWSWidget({
-  siteId: 'YOUR_SITE_ID',
-  embed: true,
-  embedContainer: '#askable-embed-container',
-  formId: 'contact-form',  // ID or selector of the form to fill by voice
-  language: 'en',
-  label: 'Fill form by voice'
-});
-```
-
-### Behavior summary
-
-| Feature | Description |
-|--------|-------------|
-| **Field discovery** | Widget reads the form DOM and sends field names (and optional type/label) to the backend at session start. |
-| **Live fill** | As the user speaks, the agent calls `update_form_field(fieldName, value)`; the widget updates the corresponding input so the form fills in real time. |
-| **Submit** | When the agent has collected all required fields, it calls `submit_form`; the widget submits the form (e.g. `form.requestSubmit()`), triggering your submit handler and validation. |
-| **Uncontrolled inputs** | For voice-filled values to persist, form inputs should be **uncontrolled** (e.g. `defaultValue` and read on submit) or your submit handler should read current values from the form. |
-
-### Best practices
-
-- Use **uncontrolled** form fields (no React `value` + `onChange` tying every keystroke to state) so that when the widget sets `input.value` from the agent, it isn’t overwritten on the next render.
-- On submit, read values from the form (e.g. `form.elements.namedItem('email').value`) or use `FormData` so both voice-filled and manually edited values are included.
-- Keep **field names** simple and consistent (e.g. `firstName`, `email`, `phone`) so the agent can map user answers to the right fields.
+**Full example:** [`examples/html/voice-form.html`](./examples/html/voice-form.html).
 
 ### HTML with SRI (Subresource Integrity)
 
@@ -555,7 +549,8 @@ interface AskableWidgetConfig {
   embedContainer?: string;           // Optional: CSS selector for the container when embed=true
   // Embed Voice Forms: attach to a form and fill it by voice (live field updates + auto-submit when done)
   formId?: string;                   // Optional: Form id or CSS selector (e.g. "contact-form" or "#contact-form")
-  // Visual/UX hints
+  // Theme & customization (v0.2.0)
+  theme?: string;                    // Optional: Theme hint (e.g. "light", "dark", "auto")
   size?: 'small' | 'medium' | 'large'; // Optional: Mic button size preset
   label?: string;                    // Optional: Accessible label for the mic button
 }
@@ -587,7 +582,7 @@ class AskableWSWidget {
 For issues, questions, or feature requests:
 
 - **Documentation**: [https://docs.askable.gentic.in](https://docs.askable.gentic.in)
-- **Support**: [support@askable.gentic.in](mailto:support@askable.gentic.in)
+- **Support**: [dev-forum@askable.gentic.in](mailto:dev-forum@askable.gentic.in)
 - **GitHub Issues**: [https://github.com/askable/widget-docs/issues](https://github.com/askable/widget-docs/issues)
 
 ## License
