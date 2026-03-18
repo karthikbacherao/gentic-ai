@@ -1,0 +1,1 @@
+cmd_Release/rnnoise.node := c++ -bundle -undefined dynamic_lookup -Wl,-search_paths_first -mmacosx-version-min=11.0 -arch arm64 -L./Release -stdlib=libc++  -o Release/rnnoise.node Release/obj.target/rnnoise/src/rnnoise_addon.o Release/nothing.a /Users/karthikabacherao/work/gentic-app-base-2/apps/askable/src/lib/native/rnnoise/../../../../vendor/rnnoise/.libs/librnnoise.a
