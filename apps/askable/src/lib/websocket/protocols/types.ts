@@ -52,6 +52,11 @@ export interface SessionInfo {
    * activityStart/activityEnd/audioStreamEnd markers based on audio RMS.
    */
   serverVadEnabled?: boolean;
+  /**
+   * When true, enables server-side ONNX noise reduction for activity detection analysis only.
+   * Raw audio sent to Gemini remains unmodified.
+   */
+  serverNREnabled?: boolean;
   /** When true, Gemini setup includes send_collected_data tool for leads/data collection agents. */
   collectDataEnabled?: boolean;
   /** When true, enables e-commerce integration features (product search, cart, checkout). */

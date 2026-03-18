@@ -323,12 +323,30 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   // Buffer for assistant output chunks (for consolidated logging per turn)
   let assistantOutputBuffer = '';
   let turnStartTime = Date.now();
+  let bargeInGuardUntilMs = 0;
 
   // --- Simple server-side VAD (RMS-based) ---
   // Run only when explicitly enabled on the session.
   // Prefer session.serverVadEnabled if available; fallback to env var for backward compatibility
   const SERVER_VAD_ENABLED = session.serverVadEnabled === true;
+  const SERVER_NR_ENABLED = session.serverNREnabled === true;
   const { createServerVad } = require('./server-vad');
+  const { createServerNR } = require('./server-nr');
+
+  // Optional NR module: used ONLY to improve activity detection analysis (VAD RMS),
+  // while audio sent to Gemini remains raw/unmodified.
+  const serverNR = SERVER_NR_ENABLED
+    ? createServerNR({
+        logger,
+        sessionId,
+        // Model path and I/O names are configured via env by default.
+      })
+    : null;
+  if (serverNR) {
+    // Best-effort init; if it fails we fall back to pass-through analysis.
+    serverNR.init().catch(() => {});
+  }
+
   const serverVad = SERVER_VAD_ENABLED
     ? createServerVad({
         sampleRate: 16000,
@@ -336,6 +354,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         // Tuning is encapsulated in server-vad.js (override here if needed)
         logger,
         sessionId,
+        getAnalysisChunk: serverNR
+          ? async (b64) => await serverNR.denoiseBase64Pcm16ForAnalysis(b64)
+          : undefined,
       })
     : null;
 
@@ -399,6 +420,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let maxSessionDurationTimer = null;
   let hasReceivedAnyAudioFromClient = false;
   let agentFinishedSpeaking = false;
+  let agentIntroComplete = false;
   let agentSpeakingNotificationSent = false; // Track if we've notified client that agent is speaking
   const connectionStartTime = Date.now();
   let sessionEndedEventSent = false; // Ensure session_end analytics is emitted at most once
@@ -650,8 +672,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     }
   };
 
-  // Reset silence timer: after SILENCE_TIMEOUT_MS with no audio from client, send audioStreamEnd to Gemini
+  // Reset silence timer: after SILENCE_TIMEOUT_MS with no audio from client, send audioStreamEnd to Gemini.
+  // We only apply this after we've actually received user audio at least once AND the agent has finished
+  // a turn. Otherwise it can prematurely cut the agent's speech in noisy environments.
   const resetSilenceTimer = () => {
+    if (!hasReceivedAnyAudioFromClient || !agentFinishedSpeaking) {
+      return;
+    }
     if (silenceTimer) {
       clearTimeout(silenceTimer);
       silenceTimer = null;
@@ -1834,6 +1861,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         if (turnComplete || generationComplete) {
           const turnDuration = Date.now() - turnStartTime;
           
+          if (!agentIntroComplete) {
+            setTimeout(() => {
+              agentIntroComplete = true;
+              logger.info('🔊 [VoiceProxy] Agent introduction complete - 2000ms after agent started speaking', {
+                sessionId,
+                turnDuration: `${turnDuration}ms`,
+              });
+            }, 2000);
+          }
+          
           // Log consolidated turn information
           logger.info('🔄 [VoiceProxy] Turn completed', {
             sessionId,
@@ -1862,7 +1899,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           
           // Send one text message per turn to client (full buffered assistant response)
           const fullTurnText = assistantOutputBuffer.trim();
-          /* remove this block of code to disable sending text messages to client
+          /* remove this block of code to disable sending text messages to client */
           if (fullTurnText && clientWs.readyState === WebSocket.OPEN) {
             try {
               clientWs.send(JSON.stringify({ type: 'text', text: fullTurnText }));
@@ -1870,7 +1907,6 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               logger.debug('Could not send turn text to client (ignored):', e?.message);
             }
           }
-          */
 
           // Reset for next turn
           assistantOutputBuffer = '';
@@ -1879,6 +1915,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
           // Agent has finished speaking - start no-response timeout (user spoke once/twice then went silent)
           agentFinishedSpeaking = true;
+          // After agent finishes speaking, be slightly more conservative about treating ambient noise as user speech,
+          // but only for a short window to still allow quick "yes/no" responses.
+          bargeInGuardUntilMs = Date.now() + 800;
           startNoResponseAfterAgentTimeout();
         }
         
@@ -1886,19 +1925,31 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         const inputTranscription = serverContent?.inputTranscription || serverContent?.input_transcription;
         if (inputTranscription?.text) {
           const userText = inputTranscription.text;
-          logger.debug('🎤 [VoiceProxy] Received user input transcription from Gemini', {
+          const trimmed = typeof userText === 'string' ? userText.trim() : '';
+          logger.trace('🎤 [VoiceProxy] Received user input transcription from Gemini', {
             sessionId,
-            transcription: userText.trim(),
+            transcription: trimmed,
             transcriptionLength: userText.length,
           });
           // Buffer user input chunks - accumulate until turnComplete
-          if (userText && userText.trim()) {
+          // Ignore explicit noise markers (and very short "<noise>"-dominated snippets)
+          // to avoid polluting transcripts and resetting timers in noisy environments.
+          const lower = trimmed.toLowerCase();
+          const isPureNoise = lower === '<noise>';
+
+          // don't eliminate short tail noise. Even short utterance with a little noise must be picked up.
+          if (trimmed && !isPureNoise) {
             userInputBuffer += userText;
             // User is actually speaking (transcription received) - reset no-response timeout
             resetNoResponseAfterAgentTimeout();
             logger.debug('🔄 [VoiceProxy] No-response timeout reset - user speech transcription received', {
               sessionId,
-              transcription: userText.trim(),
+              transcription: trimmed,
+            });
+          } else if (isPureNoise) {
+            logger.debug('🔇 [VoiceProxy] Ignored noise-dominated transcription (no timer reset)', {
+              sessionId,
+              transcription: trimmed,
             });
           }
         } else {
@@ -2131,7 +2182,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     });
 
     // Handle messages from client
-    clientWs.on('message', (data) => {
+    clientWs.on('message', async (data) => {
       try {
         const rawData = data.toString();
         // Disabled verbose logging - uncomment for debugging
@@ -2171,7 +2222,21 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           // resetNoResponseAfterAgentTimeout(); // Moved to transcription handler below
           // Optional server-side VAD: emits activityStart/activityEnd/audioStreamEnd and gates forwarding until start.
           if (serverVad) {
-            const vadRes = serverVad.updateFromBase64Chunk(message.audio);
+            const now = Date.now();
+            const canStartUserSpeech = agentIntroComplete;
+            const bargeInGuard = canStartUserSpeech && now < bargeInGuardUntilMs;
+
+            // While the agent is still speaking, run NR/VAD only for analysis (noise floor) and
+            // NEVER allow a new speech segment to start or audio to be forwarded to Gemini.
+            const vadRes = await serverVad.updateFromBase64Chunk(message.audio, {
+              bargeInGuard,
+              allowStart: canStartUserSpeech,
+            });
+
+            if (!canStartUserSpeech) {
+              // Skip forwarding any user audio while the agent is speaking.
+              return;
+            }
             if (vadRes.emit && vadRes.emit.length > 0) {
               for (const m of vadRes.emit) sendGeminiMessageOrQueue(m);
             }

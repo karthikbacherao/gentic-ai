@@ -134,6 +134,11 @@ export interface AgentConfig {
    * activityStart/activityEnd/audioStreamEnd markers based on audio RMS.
    */
   serverVadEnabled?: boolean;
+  /**
+   * When true, enables server-side ONNX noise reduction for activity detection analysis only.
+   * Raw audio sent to Gemini remains unmodified.
+   */
+  serverNREnabled?: boolean;
   /** Optional widget UI (color, status texts) for askable-ws widget. */
   widgetUi?: WidgetUiConfig;
   /** When true, agent is configured to collect lead/customer data (e.g. Leads agents); enables send_collected_data tool on phone/Exotel. */
@@ -282,6 +287,12 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       config?.serverVadEnabled === true ||
       config?.serverVADEnabled === true ||
       config?.serverVad === true;
+
+    // Server-side noise reduction (opt-in)
+    const serverNREnabled =
+      config?.serverNREnabled === true ||
+      config?.serverNrEnabled === true ||
+      config?.serverNR === true;
 
     // Leads/data-collection agents: enable send_collected_data tool on phone/Exotel (incl. leads-qual, presales)
     const agentTypeFromDb = (agent as { type?: string })?.type;
@@ -434,6 +445,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       tenantId: agent.tenantId,
       userId: agent.userId,
       serverVadEnabled: serverVadEnabled === true,
+      serverNREnabled: serverNREnabled === true,
       widgetUi,
       collectDataEnabled: !!collectDataEnabled,
       enableEcommerce: !!enableEcommerce,

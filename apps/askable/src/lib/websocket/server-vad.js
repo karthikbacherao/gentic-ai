@@ -64,6 +64,9 @@ function createServerVad(options = {}) {
   const frameDurationMs = options.frameDurationMs ?? 100;
   const log = options.logger;
   const sessionId = options.sessionId;
+  // Optional: transform audio chunk for analysis (e.g. apply NR) without affecting what is sent to Gemini.
+  const getAnalysisChunk =
+    typeof options.getAnalysisChunk === 'function' ? options.getAnalysisChunk : async (b64) => b64;
 
   // Tuning (see voice-proxy history):
   const START_ABS_THRESHOLD = options.startAbsThreshold ?? 0.03;
@@ -106,9 +109,10 @@ function createServerVad(options = {}) {
    * - emit: array of realtimeInput messages to send to Gemini (activityStart/end, audioStreamEnd)
    * - debug: thresholds for optional logging
    */
-  function updateFromBase64Chunk(base64Pcm16) {
-    const rms = computeRmsFromBase64Pcm16(base64Pcm16);
-    const chunkDurationMs = estimateChunkDurationMs(base64Pcm16, sampleRate, frameDurationMs);
+  async function updateFromBase64Chunk(base64Pcm16, context = {}) {
+    const analysisChunk = await getAnalysisChunk(base64Pcm16);
+    const rms = computeRmsFromBase64Pcm16(analysisChunk);
+    const chunkDurationMs = estimateChunkDurationMs(analysisChunk, sampleRate, frameDurationMs);
 
     // Update adaptive noise floor only when not in an active segment.
     if (!activityActive) {
@@ -116,9 +120,23 @@ function createServerVad(options = {}) {
       noiseFloorRms = (1 - NOISE_FLOOR_EMA_ALPHA) * noiseFloorRms + NOISE_FLOOR_EMA_ALPHA * clamped;
     }
 
-    const startThreshold = Math.max(START_ABS_THRESHOLD, noiseFloorRms * START_NOISE_MULTIPLIER);
+    const bargeInGuard = context?.bargeInGuard === true;
+    const allowStart = context?.allowStart !== false; // default: allowed
+    // When barge-in guard is on (immediately after agent spoke), be slightly more conservative,
+    // but still allow short utterances like "yes"/"no" to get through quickly.
+    const startAbs = bargeInGuard ? Math.max(START_ABS_THRESHOLD, 0.035) : START_ABS_THRESHOLD;
+    const startMult = bargeInGuard ? Math.max(START_NOISE_MULTIPLIER, 3.0) : START_NOISE_MULTIPLIER;
+    const startDebounceMs = bargeInGuard ? Math.max(START_DEBOUNCE_MS, 180) : START_DEBOUNCE_MS;
+
+    const startThreshold = Math.max(startAbs, noiseFloorRms * startMult);
     const continueThreshold = Math.max(CONTINUE_ABS_THRESHOLD, noiseFloorRms * CONTINUE_NOISE_MULTIPLIER);
-    const speechNow = activityActive ? rms >= continueThreshold : rms >= startThreshold;
+    let speechNow = activityActive ? rms >= continueThreshold : rms >= startThreshold;
+
+    // If we're not currently in a speech segment and start is not allowed (e.g. during first intro),
+    // force "no speech" so we don't open a new activity window for barge-in.
+    if (!activityActive && !allowStart) {
+      speechNow = false;
+    }
 
     const emit = [];
     let flushPreRoll = null;
@@ -130,11 +148,12 @@ function createServerVad(options = {}) {
       speechAccumMs += chunkDurationMs;
 
       if (!activityActive) {
+        // Pre-roll uses RAW audio to avoid affecting what Gemini hears.
         preRoll.push(base64Pcm16);
         if (preRoll.length > prerollMaxChunks) preRoll.shift();
       }
 
-      if (!activityActive && speechAccumMs >= START_DEBOUNCE_MS) {
+      if (!activityActive && speechAccumMs >= startDebounceMs) {
         activityActive = true;
         speechAccumMs = 0;
         flushPreRoll = preRoll.splice(0, preRoll.length);
@@ -145,6 +164,7 @@ function createServerVad(options = {}) {
             rms,
             startThreshold,
             noiseFloor: noiseFloorRms,
+            bargeInGuard,
           });
         }
       }

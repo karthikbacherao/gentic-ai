@@ -112,6 +112,7 @@ export async function POST(request: NextRequest) {
       languageCode: agentConfig.languageCode,
       allowedDomains: agentConfig.allowedDomains || [],
       serverVadEnabled: agentConfig.serverVadEnabled === true,
+      serverNREnabled: agentConfig.serverNREnabled === true,
       collectDataEnabled: agentConfig.collectDataEnabled || false,
       enableEcommerce: agentConfig.enableEcommerce || false,
       enableHandoff: agentConfig.enableHandoff || false,
@@ -197,6 +198,7 @@ export async function POST(request: NextRequest) {
 
     // Store session info for WebSocket handler (collectDataEnabled enables send_collected_data tool for leads agents)
     const voiceName = getResolvedVoiceName(agentConfig, finalLanguage);
+    console.log('voiceName', voiceName);
     const sessionInfo = {
       sessionId,
       siteId,
@@ -207,6 +209,7 @@ export async function POST(request: NextRequest) {
       language: finalLanguage,
       voiceName,
       serverVadEnabled: agentConfig.serverVadEnabled === true,
+      serverNREnabled: agentConfig.serverNREnabled === true,
       collectDataEnabled: agentConfig.collectDataEnabled === true,
       enableEcommerce: agentConfig.enableEcommerce === true,
       eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce

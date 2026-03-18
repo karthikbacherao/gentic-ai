@@ -82,3 +82,7 @@ yarn-error.log*
 *.swp
 *.swo
 node_modules
+
+# Vendored RNNoise sources (optional / build-time dependency)
+apps/askable/vendor/rnnoise/
+apps/askable/vendor/rnnoise_data*.tar.gz
