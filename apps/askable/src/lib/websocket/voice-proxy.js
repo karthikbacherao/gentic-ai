@@ -859,7 +859,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       const toolsArray = [];
 
       // Optional tools for leads/data-collection agents (send_collected_data)
-      if (session.collectDataEnabled) {
+      if (session.collectDataEnabled || session.dataCollectionEnabled) {
         toolsArray.push({
           functionDeclarations: [
             {
@@ -880,7 +880,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                   phone: { type: 'STRING', description: 'Phone number' },
                   qualifiers: {
                     type: 'OBJECT',
+                    // Some Gemini tool-schema validators are strict about OBJECT schemas.
+                    // Provide an empty `properties` map to make this schema well-formed while
+                    // still allowing arbitrary qualifier keys.
                     description: 'Any additional qualifier fields (e.g. interest, budget, product)',
+                    properties: {},
                   },
                   otherData: {
                     type: 'STRING',
