@@ -32,7 +32,7 @@ WORKDIR /app
 
 # Optional: build RNNoise native addon during image build (ship rnnoise.node in the image).
 # Cloud Run typically runs linux/amd64, so this must happen in the container build environment.
-ARG ENABLE_RNNOISE_BUILD=true
+ARG ENABLE_RNNOISE_BUILD=false
 # RNNoise model tarball must match the RNNoise source revision you clone.
 # Example values (pick the one matching your RNNoise commit/version):
 #   rnnoise_data-0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37.tar.gz
