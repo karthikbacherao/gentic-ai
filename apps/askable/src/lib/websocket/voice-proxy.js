@@ -395,8 +395,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     process.env.ASKABLE_ENV === 'development';
 
   // Silence: how long after last audio chunk we send audio_stream_end to Gemini.
-  // Prod: keep responsive at 750ms. Dev: slightly more forgiving.
-  const SILENCE_TIMEOUT_MS = IS_DEV_ENV ? 1500 : 750;
+  // Prod: was 750ms (too sensitive for some speakers with brief pauses).
+  // When server-side VAD is enabled, align/relax this to reduce premature turn ends.
+  const SILENCE_TIMEOUT_MS_BASE = IS_DEV_ENV ? 1500 : 750;
+  const SILENCE_TIMEOUT_MS = SERVER_VAD_ENABLED
+    ? Math.max(SILENCE_TIMEOUT_MS_BASE, 1100)
+    : SILENCE_TIMEOUT_MS_BASE;
 
   // No-response: how long we wait before treating the session as idle / timed out.
   // Historically this was 30s, which is too aggressive for long intros / slow models.
@@ -675,8 +679,59 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   // Reset silence timer: after SILENCE_TIMEOUT_MS with no audio from client, send audioStreamEnd to Gemini.
   // We only apply this after we've actually received user audio at least once AND the agent has finished
   // a turn. Otherwise it can prematurely cut the agent's speech in noisy environments.
+  const handleNoAgentResponseAfterSilence = (options = {}) => {
+    const { source = 'unknown', msSinceLastAudio } = options;
+
+    // If agent doesn't respond within the timeout, disconnect with message.
+    if (noAgentResponseAfterSilenceTimer) {
+      clearTimeout(noAgentResponseAfterSilenceTimer);
+      noAgentResponseAfterSilenceTimer = null;
+    }
+
+    // Notify client that silence was detected so widget transitions to "Waiting for response..."
+    if (clientWs && clientWs.readyState === WebSocket.OPEN) {
+      try {
+        clientWs.send(JSON.stringify({ type: 'silence_detected' }));
+      } catch (e) {
+        logger.debug('Could not send silence_detected (ignored):', e?.message);
+      }
+    }
+
+    logger.debug('⏱️ [VoiceProxy] Starting agent response timeout after silence', {
+      sessionId,
+      source,
+      timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+      msSinceLastAudio,
+    });
+
+    noAgentResponseAfterSilenceTimer = setTimeout(() => {
+      noAgentResponseAfterSilenceTimer = null;
+      logger.warn('⏰ [VoiceProxy] No agent response after silence - disconnecting', {
+        sessionId,
+        timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+        source,
+      });
+
+      // Send message to client before disconnecting
+      if (clientWs && clientWs.readyState === WebSocket.OPEN) {
+        try {
+          clientWs.send(
+            JSON.stringify({
+              type: 'text',
+              text: "I'm here if you need me. Just click the mic button to speak to me",
+            })
+          );
+        } catch (e) {
+          logger.debug('Could not send disconnect message (ignored):', e?.message);
+        }
+      }
+
+      terminateWebsiteSession('No agent response after silence - session ended');
+    }, NO_RESPONSE_TIMEOUT_MS);
+  };
+
   const resetSilenceTimer = () => {
-    if (!hasReceivedAnyAudioFromClient || !agentFinishedSpeaking) {
+    if (SERVER_VAD_ENABLED || !hasReceivedAnyAudioFromClient || !agentFinishedSpeaking) {
       return;
     }
     if (silenceTimer) {
@@ -695,47 +750,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           sessionId,
           msSinceLastAudio: Date.now() - (lastAudioReceivedTime || 0),
         });
-        // Notify client that silence was detected so widget stops recording
-        if (clientWs.readyState === WebSocket.OPEN) {
-          try {
-            clientWs.send(JSON.stringify({
-              type: 'silence_detected',
-            }));
-            logger.debug('🔇 [VoiceProxy] Sent silence_detected to client', { sessionId });
-          } catch (e) {
-            logger.debug('Could not send silence_detected (ignored):', e?.message);
-          }
-        }
-        
-        // Start timer for agent response after silence timeout
-        // If agent doesn't respond within 30s, disconnect with message
-        if (noAgentResponseAfterSilenceTimer) {
-          clearTimeout(noAgentResponseAfterSilenceTimer);
-          noAgentResponseAfterSilenceTimer = null;
-        }
-        logger.debug('⏱️ [VoiceProxy] Starting agent response timeout after silence', {
-          sessionId,
-          timeoutMs: NO_RESPONSE_TIMEOUT_MS,
+        handleNoAgentResponseAfterSilence({
+          source: 'silenceTimer',
+          msSinceLastAudio: Date.now() - (lastAudioReceivedTime || 0),
         });
-        noAgentResponseAfterSilenceTimer = setTimeout(() => {
-          noAgentResponseAfterSilenceTimer = null;
-          logger.warn('⏰ [VoiceProxy] No agent response after silence - disconnecting', {
-            sessionId,
-            timeoutMs: NO_RESPONSE_TIMEOUT_MS,
-          });
-          // Send message to client before disconnecting
-          if (clientWs.readyState === WebSocket.OPEN) {
-            try {
-              clientWs.send(JSON.stringify({
-                type: 'text',
-                text: "I'm here if you need me. Just click the mic button to speak to me",
-              }));
-            } catch (e) {
-              logger.debug('Could not send disconnect message (ignored):', e?.message);
-            }
-          }
-          terminateWebsiteSession('No agent response after silence - session ended');
-        }, NO_RESPONSE_TIMEOUT_MS);
       }
     }, SILENCE_TIMEOUT_MS);
   };
@@ -1274,16 +1292,17 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                   },
                 },
               }
-            : {}),
-          /*realtimeInputConfig: {
-            automaticActivityDetection: {
-              disabled: false, // default
-              startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
-              endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
-              prefixPaddingMs: 20,
-              silenceDurationMs: 200,
-            }
-          },*/
+            : {
+          	realtimeInputConfig: {
+          	  automaticActivityDetection: {
+          	    disabled: false, // default
+          	    startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
+          	    endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+          	    prefixPaddingMs: 200, // min ms of speech before activity start
+          	    silenceDurationMs: 600, // min ms of silence before activity end, allows for small pauses between utterances
+          	  }
+          	}
+					}),
           /*realtime_input_config: {
             automatic_activity_detection: {
               //start_of_speech_sensitivity: "START_SENSITIVITY_MEDIUM",
@@ -1930,7 +1949,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         if (inputTranscription?.text) {
           const userText = inputTranscription.text;
           const trimmed = typeof userText === 'string' ? userText.trim() : '';
-          logger.trace('🎤 [VoiceProxy] Received user input transcription from Gemini', {
+          logger.debug('🎤 [VoiceProxy] Received user input transcription from Gemini', {
             sessionId,
             transcription: trimmed,
             transcriptionLength: userText.length,
@@ -2242,7 +2261,27 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               return;
             }
             if (vadRes.emit && vadRes.emit.length > 0) {
-              for (const m of vadRes.emit) sendGeminiMessageOrQueue(m);
+              for (const m of vadRes.emit) {
+                sendGeminiMessageOrQueue(m);
+
+                // If VAD decides the user is done speaking, replicate the behavior
+                // of the time-based silence timer:
+                // - notify the widget to transition to "Waiting for response..."
+                // - start the "no agent response after silence" disconnect timer
+                if (m?.realtimeInput?.audioStreamEnd === true) {
+                  if (
+                    hasReceivedAnyAudioFromClient &&
+                    agentFinishedSpeaking &&
+                    geminiWs &&
+                    geminiWs.readyState === WebSocket.OPEN &&
+                    setupSent
+                  ) {
+                    handleNoAgentResponseAfterSilence({
+                      source: 'serverVad',
+                    });
+                  }
+                }
+              }
             }
 
             // Only forward audio when VAD considers the segment active.
@@ -2269,7 +2308,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
 
           // Keep existing time-based silence timer as a fallback.
-          resetSilenceTimer();
+          if (!serverVad) {
+            resetSilenceTimer();
+          }
 
           const realtimeInput = {
             realtimeInput: {

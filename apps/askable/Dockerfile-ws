@@ -2,14 +2,6 @@
 FROM node:20-alpine AS base
 WORKDIR /app
 
-## Build-time args
-#ARG _NEXT_PUBLIC_SUPABASE_URL
-#ARG _NEXT_PUBLIC_SUPABASE_ANON_KEY
-#
-## Set as env for build
-#ENV NEXT_PUBLIC_SUPABASE_URL=$_NEXT_PUBLIC_SUPABASE_URL
-#ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$_NEXT_PUBLIC_SUPABASE_ANON_KEY
-
 # Install turbo globally
 RUN npm install -g turbo
 
@@ -30,6 +22,30 @@ RUN turbo prune --scope=askable --docker
 FROM node:20-alpine AS installer
 WORKDIR /app
 
+# These args replace the previously checked-in `apps/askable/.env.production` file.
+# Cloud builds can inject the values via `docker build --build-arg ...` / CI secrets.
+ARG SUPABASE_URL
+ARG SUPABASE_ANON_KEY
+ARG APP_URL
+
+# Prisma needs DB connection strings during `prisma generate` (schema uses env()).
+ARG DATABASE_URL
+ARG DIRECT_URL
+ARG SHADOW_DATABASE_URL
+
+# Expose to Next.js build/runtime
+ENV SUPABASE_URL=$SUPABASE_URL
+ENV SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
+ENV NEXT_PUBLIC_SUPABASE_URL=$SUPABASE_URL
+ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
+ENV APP_URL=$APP_URL
+ENV NEXT_PUBLIC_APP_URL=$APP_URL
+
+# Expose to Prisma generate
+ENV DATABASE_URL=$DATABASE_URL
+ENV DIRECT_URL=$DIRECT_URL
+ENV SHADOW_DATABASE_URL=$SHADOW_DATABASE_URL
+
 # Copy pruned lockfile + manifests
 COPY --from=pruner /app/out/json/ ./
 COPY --from=pruner /app/out/package-lock.json ./package-lock.json
@@ -43,11 +59,6 @@ COPY --from=pruner /app/out/full/ ./
 COPY --from=pruner /app/apps/askable/src ./apps/askable/src
 COPY packages/database/prisma ./packages/database/prisma
 RUN ls -la /app/packages/database/prisma
-
-RUN ls -la /app/apps/askable/
-COPY apps/askable/.env.production ./apps/askable/.env.production
-RUN ls -la apps/askable/
-#COPY /app/apps/askable/.env.production ./apps/askable/.env.production
 
 # Generate Prisma client (from packages/database so schema path is default)
 WORKDIR /app/packages/database

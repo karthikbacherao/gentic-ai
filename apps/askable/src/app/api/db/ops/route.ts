@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import DatabaseService, { DatabaseOperation, SecurityContext } from '@repo/database/service';
-import { createClient } from '@supabase/supabase-js';
 import prisma from '@repo/database';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Initialize database service
 const dbService = new DatabaseService();

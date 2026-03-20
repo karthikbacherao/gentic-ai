@@ -75,7 +75,10 @@ function createServerVad(options = {}) {
   const CONTINUE_NOISE_MULTIPLIER = options.continueNoiseMultiplier ?? 2.0;
   const NOISE_FLOOR_EMA_ALPHA = options.noiseFloorEmaAlpha ?? 0.05;
   const START_DEBOUNCE_MS = options.startDebounceMs ?? 150;
-  const MIN_SILENCE_MS = options.minSilenceMs ?? 900;
+  // How long we must keep receiving (near-)silent audio frames before ending a segment.
+  // Higher values reduce premature ends during brief pauses, at the cost of a slightly
+  // slower "user finished speaking" detection.
+  const MIN_SILENCE_MS = options.minSilenceMs ?? 1100;
 
   const prerollMaxChunks = options.prerollMaxChunks ?? 3;
 
