@@ -46,24 +46,6 @@ ENV DATABASE_URL=$DATABASE_URL
 ENV DIRECT_URL=$DIRECT_URL
 ENV SHADOW_DATABASE_URL=$SHADOW_DATABASE_URL
 
-# Optional: build RNNoise native addon during image build (ship rnnoise.node in the image).
-# Cloud Run typically runs linux/amd64, so this must happen in the container build environment.
-ARG ENABLE_RNNOISE_BUILD=false
-# RNNoise model tarball must match the RNNoise source revision you clone.
-# Example values (pick the one matching your RNNoise commit/version):
-#   rnnoise_data-0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37.tar.gz
-#   rnnoise_data-0b50c45.tar.gz
-# For the RNNoise checkout currently present in this repo at `apps/askable/vendor/rnnoise`:
-#   RNNoise source commit: 70f1d256acd4b34a572f999a05c87bf00b67730d (v0.2-22-g70f1d25)
-#   model_version:        0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37
-#   tarball:              rnnoise_data-0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37.tar.gz
-# To fetch the matching tarball during Docker build:
-# - The Docker build uses `curl` against:
-#   https://media.xiph.org/rnnoise/models/<RNNOISE_DATA_TARBALL>
-# - You can derive <RNNOISE_DATA_TARBALL> locally as:
-#   RNNOISE_DATA_TARBALL=rnnoise_data-$(cat apps/askable/vendor/rnnoise/model_version).tar.gz
-ARG RNNOISE_DATA_TARBALL=rnnoise_data-0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37.tar.gz
-
 # Copy pruned lockfile + manifests
 COPY --from=pruner /app/out/json/ ./
 COPY --from=pruner /app/out/package-lock.json ./package-lock.json
@@ -92,40 +74,6 @@ WORKDIR /app/packages/database
 RUN node -e "try { const { PrismaClient } = require('./generated/client'); console.log('PrismaClient imported from generated/client successfully'); } catch(e) { console.error('PrismaClient import error:', e.message); process.exit(1); }"
 WORKDIR /app
 
-# Build RNNoise native addon (analysis-only) and keep only the compiled rnnoise.node.
-# - Generates apps/askable/src/lib/native/rnnoise/build/Release/rnnoise.node
-# - Removes apps/askable/vendor/rnnoise after build to keep the runtime image small.
-RUN if [ "${ENABLE_RNNOISE_BUILD}" = "true" ]; then \
-      set -e; \
-      if [ -z "${RNNOISE_DATA_TARBALL}" ]; then \
-        echo "RNNOISE_DATA_TARBALL build arg is required when ENABLE_RNNOISE_BUILD=true"; \
-        exit 1; \
-      fi; \
-      apk add --no-cache git curl build-base python3 autoconf automake libtool; \
-      mkdir -p /app/apps/askable/vendor; \
-      # `turbo prune`/COPY may have already brought `vendor/rnnoise` into the image.
-      # Ensure the target directory is empty before cloning again.
-      rm -rf /app/apps/askable/vendor/rnnoise; \
-      git clone https://github.com/xiph/rnnoise.git /app/apps/askable/vendor/rnnoise; \
-      cd /app/apps/askable/vendor/rnnoise; \
-      # Fetch the RNNoise model tarball version.
-      # The tarball name must match the RNNoise checkout’s model_version.
-      # From a local checkout you can find it at: `cat model_version`
-      # Example:
-      #   model_version=0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37
-      #   RNNOISE_DATA_TARBALL=rnnoise_data-${model_version}.tar.gz
-      curl -L -o /tmp/${RNNOISE_DATA_TARBALL} "https://media.xiph.org/rnnoise/models/${RNNOISE_DATA_TARBALL}"; \
-      tar xzf /tmp/${RNNOISE_DATA_TARBALL}; \
-      ./autogen.sh; \
-      ./configure; \
-      make -j$(getconf _NPROCESSORS_ONLN || echo 2); \
-      cd /app/apps/askable; \
-      npx node-gyp rebuild --directory src/lib/native/rnnoise; \
-      rm -rf /app/apps/askable/vendor/rnnoise; \
-    else \
-      echo "Skipping RNNoise native build (ENABLE_RNNOISE_BUILD=${ENABLE_RNNOISE_BUILD})"; \
-    fi
-
 # Build Next.js app from app dir so path aliases (@/*) resolve correctly
 # Set NODE_PATH to ensure module resolution includes root node_modules
 WORKDIR /app/apps/askable
@@ -144,5 +92,5 @@ COPY --from=installer /app ./
 
 # Start Next.js
 ENV NODE_PATH=/app/node_modules
-CMD ["npm", "run", "start:next", "--workspace=askable"]
+CMD ["npm", "run", "start:ws", "--workspace=askable"]
 

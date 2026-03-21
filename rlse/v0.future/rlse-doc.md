@@ -104,6 +104,7 @@ You can organize future items by domain (WS server, widget, dashboard, performan
 | AS-PERF-3-4 | Performance | `apps/askable/askable-performance.md` | Deferred from v0.3.0 | Edge Computing — edge functions for reduced global latency. |
 | AS-PERF-3-5 | Performance | `apps/askable/askable-performance.md` | Deferred from v0.3.0 | Performance Budgets — define and enforce budgets for bundles/load times. |
 | AS-PERF-3-6 | Performance | `apps/askable/askable-performance.md` | Deferred from v0.3.0 | DB Latency Optimisation for call setup path (Exotel) — bring DB reads to ≤300ms, target 5–10ms in-zone. |
+| AS-WS-3-8 | WS Server | `rlse/v1.future/design-docs/askable-ws-server-vad-turn-end.md` | Backlog candidate | Improved barge-in behavior and speaker voice isolation - VAD-driven user turn end for serverVad mode; disable proxy time-based silence timer; route VAD `audioStreamEnd` to `silence_detected` + no-agent-response timeout. |
 
 ---
 

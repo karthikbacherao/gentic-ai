@@ -64,6 +64,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 | **AS-WS-3-5** | **Connection Timeout Configuration** | Low | ❌ Not Started | Configurable connection timeouts per protocol or agent | Timeout configuration, protocol-specific timeouts, agent-specific timeouts, dynamic timeout adjustment |
 | **AS-WS-3-6** | **Hierarchical System Prompt & Compliance Builder** | Medium | ❌ Not Started | Implement the hierarchical System Section and User Section builder for WS and voice agents, including system principles, voice guidelines, tool-call behaviors, agent values, optional compliance, and guardrails. Compliance is configured via file-based role/industry overlays and can be toggled per agent/context. | Implement `buildSystemSection` and `buildUserSection` usage in WS/voice flows; wire in `AgentPromptContext` (role, industry, category, values, persona, compliance flags); use file-based prompts under `apps/askable/src/prompts/**` including `system`, `role`, `industries`, `values`, and `compliance`. Design: `rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md`. |
 | **AS-WS-3-7** | **Conversation & Query Context Builder** | Medium | ❌ Not Started | Implement a structured context builder that takes conversation context (real-time, long-term, short-term, other context, agent context, e-commerce capabilities, conversation summary/task/transcript) and produces sized Conversation Context and Query Context blocks for the User Section. | Implement a context transformer layer (normalization, representation rules, sizing/trimming) and builder functions wired into `buildUserSection` to assemble `[CONTEXT_SECTION]`, `[QUERY_CONTEXT]`, `[CONVERSATION_SECTION]`, and related blocks per the context builder pipeline diagrams in `rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md`. |
+| **AS-WS-3-8 (Improved barge-in behavior and speaker voice isolation)** | **Improved barge-in behavior and speaker voice isolation** | High | ❌ Not Started | Improve barge-in correctness and prevent noisy environments from causing premature `audioStreamEnd` / wrong interruptions; isolate user voice vs background speech. | Disable proxy time-based silence timer when server-side VAD is enabled; rely on VAD `audioStreamEnd` to drive `silence_detected` + no-agent-response timeout. Future enhancements: candidate→confirm interruption gating and speaker verification/diarization. Design doc: `rlse/v0.future/design-docs/askable-ws-server-vad-turn-end.md`. |
 
 ---
 
@@ -731,6 +732,25 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 - Timeout configuration easy to manage
 
 ---
+
+#### AS-WS-3-8: Improved barge-in behavior and speaker voice isolation
+
+**Objective**: Improve barge-in correctness and isolate the intended user voice in noisy environments to avoid premature turn termination and false interruptions.
+
+**Implementation Requirements**:
+- Server-side VAD mode:
+  - Disable proxy time-based silence timer when `serverVadEnabled` is active.
+  - Use VAD-emitted `audioStreamEnd` to drive `silence_detected` and the existing “no agent response after silence” timeout flow.
+- Future barge-in correctness (candidate → confirm):
+  - Confirm interruption candidates using short ASR (or ASR confidence) / a lightweight “actual speech” classifier.
+  - Require sustained speech and stricter thresholds during agent speech.
+- Speaker voice isolation (planned enhancement):
+  - Add speaker verification (enrollment + embedding match) and/or diarization to distinguish user voice from other/background speech.
+
+**Success Criteria**:
+- With server VAD enabled, `silence_detected` should not trigger while the user is actively speaking (including short intra-utterance pauses).
+- In noisy backgrounds, user speech segmentation is more stable and agent response timing is less affected by mid-sentence cutoffs.
+- False interruptions from background/other speakers are reduced.
 
 ## Multilingual Support for Phone Call Agents
 

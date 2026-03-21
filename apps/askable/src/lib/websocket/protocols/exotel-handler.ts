@@ -12,6 +12,8 @@
  * - Verify Exotel's requirements for 16kHz and 24kHz formats
  */
 
+import fs from 'fs';
+import path from 'path';
 import WebSocket from 'ws';
 import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
@@ -41,6 +43,69 @@ import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
 // Exotel sends 16-bit PCM (raw/slin), not μ-law, so we process it directly
 
 const logger = createLogger('exotel-protocol');
+
+/** Raw s16le mono 8 kHz PCM from disk; `undefined` = not loaded, `null` = missing/unreadable */
+let cachedAgentPreamblePcm8k: Buffer | null | undefined;
+
+/**
+ * Load `assets/exotel/agent-preamble-8000.pcm` once (8 kHz s16le mono).
+ * Regenerate from WAV: `ffmpeg -i source.wav -f s16le -acodec pcm_s16le -ac 1 -ar 8000 agent-preamble-8000.pcm`
+ */
+function loadAgentPreamblePcm8kOnce(): Buffer | null {
+  if (cachedAgentPreamblePcm8k !== undefined) {
+    return cachedAgentPreamblePcm8k;
+  }
+  try {
+    const assetPath = path.join(__dirname, 'assets', 'exotel', 'agent-preamble-8000.pcm');
+    cachedAgentPreamblePcm8k = fs.readFileSync(assetPath);
+    logger.info('📢 [Exotel] Loaded agent preamble PCM', {
+      bytes: cachedAgentPreamblePcm8k.length,
+      path: assetPath,
+    });
+  } catch (err) {
+    logger.warn('⚠️ [Exotel] Agent preamble PCM not found — skipping intro audio', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    cachedAgentPreamblePcm8k = null;
+  }
+  return cachedAgentPreamblePcm8k;
+}
+
+function resamplePcm8kToExotelRate(pcm8k: Buffer, targetSampleRate: number): Buffer {
+  if (targetSampleRate === 8000) {
+    return pcm8k;
+  }
+  if (pcm8k.length < 2 || pcm8k.length % 2 !== 0) {
+    return pcm8k;
+  }
+  const samples8k = new Int16Array(pcm8k.buffer, pcm8k.byteOffset, pcm8k.length / 2);
+  const resampled = resample(samples8k, 8000, targetSampleRate) as Int16Array;
+  const buf = Buffer.allocUnsafe(resampled.length * 2);
+  for (let i = 0; i < resampled.length; i++) {
+    buf.writeInt16LE(resampled[i], i * 2);
+  }
+  return buf;
+}
+
+/** Trim to whole 100 ms Exotel chunks (and 20 ms alignment) so the pacer never stalls on a partial tail */
+function alignPcmForExotelPreamble(pcm: Buffer, sampleRate: number): Buffer {
+  const c = getChunkSizeConstants(sampleRate);
+  const min = c.minChunkSize;
+  const cm = c.chunkMultiple;
+  if (pcm.length < min) {
+    return Buffer.alloc(0);
+  }
+  const truncated = Math.floor(pcm.length / min) * min;
+  if (truncated === 0) {
+    return Buffer.alloc(0);
+  }
+  let out = pcm.subarray(0, truncated);
+  const rem = out.length % cm;
+  if (rem !== 0) {
+    out = out.subarray(0, out.length - rem);
+  }
+  return out;
+}
 
 /**
  * Internal representation of high-level call lifecycle events derived from Exotel messages.
@@ -1054,6 +1119,7 @@ export async function handleExotelConnection(
   let totalAudioBytesSent = 0; // Track cumulative bytes for timestamp calculation
   let rawMessageCounter = 0; // Track raw messages for logging
   let testChunkSent = false; // Track if we've sent the test chunk
+  let agentPreamblePrepended = false; // Pre-recorded intro PCM (once per call, on Exotel start)
   
   // Exotel alignment buffer: accumulates converted audio until we have aligned chunks
   // CRITICAL: Exotel requires chunks to be multiples of 320 bytes (20ms at 8kHz 16-bit PCM = 160 samples * 2 bytes)
@@ -1625,6 +1691,34 @@ export async function handleExotelConnection(
         isPacing = false;
       }
     }, releaseInterval);
+  };
+
+  /** Prepend aligned preamble PCM to the outbound queue so it plays before Gemini audio */
+  const prependAgentPreambleIfNeeded = () => {
+    if (agentPreamblePrepended) return;
+    if (!streamSid || !startMessageReceived || clientWs.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    const raw8k = loadAgentPreamblePcm8kOnce();
+    if (!raw8k || raw8k.length === 0) return;
+    let pcm = resamplePcm8kToExotelRate(raw8k, finalSampleRate);
+    pcm = alignPcmForExotelPreamble(pcm, finalSampleRate);
+    if (pcm.length === 0) {
+      logger.warn('⚠️ [Exotel] Agent preamble aligned to empty — skipping intro');
+      return;
+    }
+    agentPreamblePrepended = true;
+    audioQueue = Buffer.concat([pcm, audioQueue]);
+    const approxMs = Math.floor((pcm.length / (finalSampleRate * 2)) * 1000);
+    logger.info('📢 [Exotel] Prepended agent preamble to outbound queue', {
+      bytes: pcm.length,
+      approxMs,
+      sampleRateHz: finalSampleRate,
+    });
+    const chunkConstants = getChunkSizeConstants(finalSampleRate);
+    if (!isPacing && audioQueue.length >= chunkConstants.minChunkSize) {
+      startPacing();
+    }
   };
 
   // Helper to initialize Gemini connection
@@ -2495,6 +2589,10 @@ export async function handleExotelConnection(
                 sessionId: currentSession.sessionId,
               });
             }
+
+            if (currentSession) {
+              prependAgentPreambleIfNeeded();
+            }
             
             // Note: No response needed for 'start' event per Exotel protocol
           }
@@ -2588,7 +2686,12 @@ export async function handleExotelConnection(
                     streamSid,
                   });
                 }
-                
+
+                // Preamble is normally sent from the `start` handler; Exotel sometimes sends media before `start`
+                // (in-progress stream). Without this, intro PCM never plays.
+                if (currentSession) {
+                  prependAgentPreambleIfNeeded();
+                }
               }
             }
             
