@@ -4,7 +4,7 @@
 
 export type ProtocolType = 'website' | 'exotel';
 
-/** Collected lead/customer data from send_collected_data tool (phone, email, name, qualifiers, otherData). */
+/** Collected lead/customer data from send_collected_data tool (phone, email, name, qualifiers as string, otherData). */
 export interface CollectedData {
   name?: string;
   email?: string;

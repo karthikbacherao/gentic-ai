@@ -888,7 +888,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                  and any qualifying answers). Call it IN THE SAME RESPONSE where you determine 
                  the lead is qualified — do not only say you will call it; invoke the tool immediately. 
                  If the conversation ends before you call this, all data is lost. Parameters: name, 
-                 email, phone (optional), qualifiers or otherData for qualifying answers.
+                 email, phone (optional), qualifiers (string) and/or otherData for qualifying answers.
                 `,
               parameters: {
                 type: 'OBJECT',
@@ -897,12 +897,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                   email: { type: 'STRING', description: 'Email address' },
                   phone: { type: 'STRING', description: 'Phone number' },
                   qualifiers: {
-                    type: 'OBJECT',
-                    // Some Gemini tool-schema validators are strict about OBJECT schemas.
-                    // Provide an empty `properties` map to make this schema well-formed while
-                    // still allowing arbitrary qualifier keys.
-                    description: 'Any additional qualifier fields (e.g. interest, budget, product)',
-                    properties: {},
+                    type: 'STRING',
+                    description:
+                      'Qualifying answers or structured notes as plain text (e.g. interest, budget, product, or key-value lines).',
                   },
                   otherData: {
                     type: 'STRING',

@@ -18,6 +18,7 @@
     "./dashboard/website-agent": "./src/components/dashboard/website-agent/index.ts",
     "./dashboard/ai-agent": "./src/components/dashboard/ai-agent/index.ts",
     "./dashboard/customer-service": "./src/components/dashboard/customer-service/CustomerServiceDemoDashboard.tsx",
+    "./dashboard/customer-support": "./src/components/dashboard/customer-support/LifestyleCustomerSupportDemoDashboard.tsx",
     "./side-menu": "./src/side-menu.tsx",
     "./footer": "./src/footer.tsx",
     "./appbar": "./src/appbar.tsx",

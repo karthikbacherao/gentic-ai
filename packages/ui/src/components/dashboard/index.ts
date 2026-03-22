@@ -38,6 +38,7 @@ export { default as AIAgentDashboard } from './ai-agent/AIAgentDashboard';
 
 // Customer Service Demo Dashboard
 export { CustomerServiceDemoDashboard } from './customer-service/CustomerServiceDemoDashboard';
+export { LifestyleCustomerSupportDemoDashboard } from './customer-support/LifestyleCustomerSupportDemoDashboard';
 
 // Regulatory Compliance Dashboard
 export * from './regulatory-compliance-dashboard';

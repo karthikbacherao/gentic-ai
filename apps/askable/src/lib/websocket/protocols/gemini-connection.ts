@@ -132,8 +132,9 @@ export function createGeminiConnection(
                   email: { type: 'STRING', description: 'Email address' },
                   phone: { type: 'STRING', description: 'Phone number' },
                   qualifiers: {
-                    type: 'OBJECT',
-                    description: 'Any additional qualifier fields (e.g. interest, budget, product)',
+                    type: 'STRING',
+                    description:
+                      'Qualifying answers or structured notes as plain text (e.g. interest, budget, product, or key-value lines).',
                   },
                   otherData: {
                     type: 'STRING',
