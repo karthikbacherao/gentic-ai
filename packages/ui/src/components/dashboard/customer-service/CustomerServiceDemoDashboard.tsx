@@ -23,10 +23,11 @@ import {
   TableRow,
   Divider,
 } from '@mui/material';
+import { useRouter } from 'next/navigation';
 
 interface CustomerServiceDemoDashboardProps {
   config: any;
-  initialTabId?: string;
+  activeTabId?: string;
 }
 
 function formatCurrency(value: number, currency: string) {
@@ -37,24 +38,24 @@ function formatCurrency(value: number, currency: string) {
   }).format(value);
 }
 
-export function CustomerServiceDemoDashboard({ config, initialTabId }: CustomerServiceDemoDashboardProps) {
+export function CustomerServiceDemoDashboard({ config, activeTabId }: CustomerServiceDemoDashboardProps) {
   const tabs = config.navigation?.tabs || [];
-  const getInitialTab = React.useCallback(
-    () => (tabs.some((t: any) => t.id === initialTabId) ? initialTabId : tabs[0]?.id || 'overview'),
-    [tabs, initialTabId],
-  );
-
-  const [activeTab, setActiveTab] = React.useState<string>(getInitialTab);
+  const activeTab =
+    typeof activeTabId === 'string' && tabs.some((t: any) => t.id === activeTabId) ? activeTabId : 'overview';
   const [selectedUserId, setSelectedUserId] = React.useState<string>(
     config.users?.[0]?.id || 'karthik'
   );
   const [question, setQuestion] = React.useState('');
   const [agentAnswer, setAgentAnswer] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    const next = getInitialTab();
-    setActiveTab(next);
-  }, [getInitialTab]);
+  const router = useRouter();
+  const routeForTab = (tabId: string) => {
+    switch (tabId) {
+      case 'overview':
+        return '/customer-service-demo/onboarding';
+      default:
+        return `/customer-service-demo/${tabId}`;
+    }
+  };
 
   const selectedUser = React.useMemo(
     () => config.users?.find((u: any) => u.id === selectedUserId) || config.users?.[0],
@@ -62,9 +63,8 @@ export function CustomerServiceDemoDashboard({ config, initialTabId }: CustomerS
   );
 
   const handleNavigateTabIntent = (tabId: string) => {
-    if (tabs.some((t: any) => t.id === tabId)) {
-      setActiveTab(tabId);
-    }
+    if (!tabs.some((t: any) => t.id === tabId)) return;
+    router.push(routeForTab(tabId));
   };
 
   const handleAskQuestion = () => {
@@ -120,7 +120,7 @@ export function CustomerServiceDemoDashboard({ config, initialTabId }: CustomerS
     } else {
       nextTab = 'overview';
       answer =
-        "I've pulled up your overview so you can see a snapshot of your portfolio, performance, and recent activity while we talk through your question.";
+        "I've pulled up the HNI onboarding agent so you can share onboarding details out loud, and have the onboarding form fill in automatically.";
     }
 
     handleNavigateTabIntent(nextTab);
@@ -128,6 +128,134 @@ export function CustomerServiceDemoDashboard({ config, initialTabId }: CustomerS
   };
 
   const renderOverview = () => {
+    const onboarding = config.onboardingAgentOverview || {};
+    const questions: string[] = Array.isArray(onboarding.questions) && onboarding.questions.length
+      ? onboarding.questions
+      : [
+          'What is the primary wealth goal for this HNI in the next 6–12 months?',
+          'What is the approximate range of investable assets for this HNI individual?',
+          'Which asset classes are most relevant to this HNI (equity, debt, alternatives, cash)?',
+          'How would you describe the HNI’s risk tolerance (conservative, balanced, aggressive)?',
+          'What is the expected investment horizon (1–3 yrs, 3–5 yrs, 5+ yrs)?',
+        ];
+
+    return (
+      <Stack spacing={2}>
+        <Typography variant="h6">{onboarding.title || 'HNI onboarding agent'}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {onboarding.subtitle ||
+            'Complete onboarding for a High Net Worth (HNI) individual using a voice-led form that fills structured details in real time.'}
+        </Typography>
+
+        <Paper
+          sx={{
+            p: 2.5,
+            backgroundColor: '#f7f8fc',
+            border: '1px solid rgba(25, 118, 210, 0.18)',
+            boxShadow: '0 10px 30px rgba(25, 118, 210, 0.06)',
+          }}
+        >
+          {/* Embedded widget is hosted on the onboarding tab page.
+              This panel only renders the embed container + onboarding form. */}
+
+          <Stack spacing={2}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+              {onboarding.widgetTitle || 'Voice-led onboarding'}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {onboarding.widgetHelperText ||
+                'Click to start the onboarding agent and speak your answers; the form below updates automatically.'}
+            </Typography>
+
+            <Box
+              id="onboarding-agent-embed-container"
+              sx={{
+                width: '100%',
+                mt: 0.5,
+                p: 2,
+                borderRadius: 2,
+                backgroundColor: '#ffffff',
+                border: '1px solid rgba(0,0,0,0.08)',
+              }}
+            >
+              {/* Widget renders itself into this container */}
+              <Typography variant="caption" color="text.secondary">
+                Embedded onboarding widget will appear here.
+              </Typography>
+            </Box>
+
+            <Typography variant="body2" color="text.secondary">
+              {onboarding.formHelperText ||
+                'Answer these onboarding questions so your team and tools have clean, actionable context from the very first conversation.'}
+            </Typography>
+
+            <Box id="onboarding-agent-form" component="form" sx={{ mt: 0.5, display: 'grid', gap: 2 }}>
+              {questions.map((label: string, index: number) => (
+                <Stack key={`q_${index + 1}`} spacing={1}>
+                  <TextField
+                    name={`q_${index + 1}`}
+                    label={label}
+                    variant="outlined"
+                    size="small"
+                    multiline
+                    minRows={2}
+                    fullWidth
+                    InputLabelProps={{
+                      shrink: true,
+                      sx: { color: 'rgba(0,0,0,0.72)' },
+                    }}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        color: 'rgba(0,0,0,0.87)',
+                        backgroundColor: '#fff',
+                        '& fieldset': {
+                          borderColor: 'rgba(0,0,0,0.15)',
+                        },
+                        '&:hover fieldset': {
+                          borderColor: 'rgba(0,0,0,0.28)',
+                        },
+                        '&.Mui-focused fieldset': {
+                          borderColor: '#1976d2',
+                        },
+                      },
+                      '& .MuiInputBase-input': {
+                        fontSize: '0.9rem',
+                      },
+                    }}
+                  />
+                </Stack>
+              ))}
+
+              <Button
+                type="submit"
+                variant="outlined"
+                sx={{
+                  mt: 1,
+                  justifySelf: 'flex-start',
+                  borderRadius: 999,
+                  px: 3,
+                  py: 1,
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  borderColor: 'rgba(0,0,0,0.25)',
+                  color: 'rgba(0,0,0,0.8)',
+                  backgroundColor: '#fff',
+                  '&:hover': {
+                    borderColor: '#1976d2',
+                    backgroundColor: 'rgba(25, 118, 210, 0.06)',
+                  },
+                }}
+              >
+                {onboarding.submitLabel || 'Submit onboarding form'}
+              </Button>
+            </Box>
+          </Stack>
+        </Paper>
+      </Stack>
+    );
+  };
+
+  const renderPortfolio = () => {
     const summary = selectedUser.portfolioSummary;
     return (
       <Stack spacing={2}>
@@ -294,26 +422,6 @@ export function CustomerServiceDemoDashboard({ config, initialTabId }: CustomerS
     </Paper>
   );
 
-  const renderPortfolio = () => renderOverview();
-
-  const renderActiveTab = () => {
-    switch (activeTab) {
-      case 'portfolio':
-        return renderPortfolio();
-      case 'performance':
-        return renderPerformance();
-      case 'risk':
-        return renderRisk();
-      case 'transactions':
-        return renderTransactions();
-      case 'tickets':
-        return renderTickets();
-      case 'overview':
-      default:
-        return renderOverview();
-    }
-  };
-
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <AppBar position="static" color="default" elevation={0}>
@@ -349,7 +457,7 @@ export function CustomerServiceDemoDashboard({ config, initialTabId }: CustomerS
         </Toolbar>
         <Tabs
           value={activeTab}
-          onChange={(_, v) => setActiveTab(v)}
+          onChange={(_, v) => handleNavigateTabIntent(v)}
           variant="scrollable"
           scrollButtons="auto"
           sx={{ px: 2, borderTop: 1, borderColor: 'divider' }}
@@ -422,7 +530,14 @@ export function CustomerServiceDemoDashboard({ config, initialTabId }: CustomerS
           )}
         </Paper>
 
-        {renderActiveTab()}
+        <Box sx={{ flex: 1 }}>
+          {activeTab === 'overview' ? renderOverview() : null}
+          {activeTab === 'portfolio' ? renderPortfolio() : null}
+          {activeTab === 'performance' ? renderPerformance() : null}
+          {activeTab === 'risk' ? renderRisk() : null}
+          {activeTab === 'transactions' ? renderTransactions() : null}
+          {activeTab === 'tickets' ? renderTickets() : null}
+        </Box>
       </Box>
     </Box>
   );

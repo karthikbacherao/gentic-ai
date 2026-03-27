@@ -16,8 +16,8 @@ function toNumberOrDefault(value: string | undefined, fallback: number): number 
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-const DEFAULT_LEADS_MODEL_ID = 'gemini-3-flash-preview';
-const DEFAULT_PEOPLE_MODEL_ID = 'gemini-3-flash-preview';
+const DEFAULT_LEADS_MODEL_ID = 'gemini-3-pro-preview';
+const DEFAULT_PEOPLE_MODEL_ID = 'gemini-3-pro-preview';
 
 export const WORKFLOW_AI_CONFIG = {
   leadsGeneration: {
@@ -84,7 +84,7 @@ export const WORKFLOW_AI_CONFIG = {
     generationConfig: {
       temperature: toNumberOrDefault(
         process.env.ASKABLE_WORKFLOW_LEAD_ENRICHMENT_TEMPERATURE,
-       0.2 
+        0.1 
       ),
       topP: 0.95,
       topK: 40,

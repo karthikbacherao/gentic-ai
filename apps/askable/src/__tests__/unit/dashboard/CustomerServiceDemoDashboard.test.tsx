@@ -6,35 +6,35 @@ import { CustomerServiceDemoDashboard } from '@repo/ui/components/dashboard/cust
 import customerServiceDemoConfig from '@/cms/customer-service-demo';
 
 describe('CustomerServiceDemoDashboard initial tab behavior', () => {
-  it('defaults to overview when no initialTabId is provided', () => {
+  it('defaults to overview when no activeTabId is provided', () => {
     render(<CustomerServiceDemoDashboard config={customerServiceDemoConfig} />);
-    // Overview renders the "Customer snapshot" heading
-    expect(screen.getByText('Customer snapshot')).toBeInTheDocument();
+    // Overview renders the onboarding title
+    expect(screen.getByText('HNI onboarding agent')).toBeInTheDocument();
   });
 
-  it('respects a valid initialTabId on first render', () => {
+  it('respects a valid activeTabId on first render', () => {
     render(
       <CustomerServiceDemoDashboard
         config={customerServiceDemoConfig}
-        initialTabId="transactions"
+        activeTabId="transactions"
       />,
     );
     expect(screen.getByText('Recent transactions')).toBeInTheDocument();
   });
 
-  it('updates active tab when initialTabId changes', () => {
+  it('updates active tab when activeTabId changes', () => {
     const { rerender } = render(
       <CustomerServiceDemoDashboard
         config={customerServiceDemoConfig}
-        initialTabId="overview"
+        activeTabId="overview"
       />,
     );
-    expect(screen.getByText('Customer snapshot')).toBeInTheDocument();
+    expect(screen.getByText('HNI onboarding agent')).toBeInTheDocument();
 
     rerender(
       <CustomerServiceDemoDashboard
         config={customerServiceDemoConfig}
-        initialTabId="tickets"
+        activeTabId="tickets"
       />,
     );
     expect(screen.getByText('Support tickets')).toBeInTheDocument();

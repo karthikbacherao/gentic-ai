@@ -21,15 +21,7 @@ export default function CustomerServiceDemoPageClient() {
 
   return (
     <>
-      <CustomerServiceDemoDashboard config={customerServiceDemoConfig} initialTabId={normalizedTab} />
-      <Script
-        src="/versions/dev/askable-ws.js"
-        data-api-base-url="https://askable.gentic.in"
-        data-site-id="happy-investor-cs"
-        data-widget-type="ws"
-        crossOrigin="anonymous"
-        strategy="afterInteractive"
-      />
+      <CustomerServiceDemoDashboard config={customerServiceDemoConfig} activeTabId={normalizedTab} />
     </>
   );
 }

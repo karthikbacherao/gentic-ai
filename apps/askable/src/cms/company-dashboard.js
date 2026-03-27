@@ -99,6 +99,19 @@ const companyDashboardConfig = {
         'Trigger initial email and 3-day / 5-day MailerLite follow-up automation',
       ],
     },
+    {
+      id: 'add-leads-to-campaign',
+      slug: 'add-leads-to-campaign',
+      title: 'Add leads to campaign',
+      description:
+        'Enter whatever you know about a lead (name, email, phone, company, LinkedIn). We run lead enrichment, then you can add the enriched contact to Email, Telephony, or LinkedIn Lemlist campaigns.',
+      category: 'Campaigns',
+      stepsSummary: [
+        'Paste lead details in one text field',
+        'Run the same lead enrichment workflow used elsewhere',
+        'Review enriched data and add to the right Lemlist campaign via Add to',
+      ],
+    },
   ],
   copy: {
     leadsGeneration: {
@@ -122,6 +135,21 @@ const companyDashboardConfig = {
         'Askable is a voice-led agentic automation platform that deploys voice AI on web and phone. It converts visitors into leads, handles customer support, and runs sales workflows 24/7 in multiple Indian languages.',
       demoLinkDescription:
         'Emails should always include a personalized Askable demo link created using the internal demo creation endpoint.',
+    },
+    addLeadsToCampaign: {
+      leadDetailsLabel: 'Lead details',
+      leadDetailsHelper:
+        'Include any of: full name, email, phone, company, LinkedIn URL. One block of text is fine.',
+      enrichButton: 'Enrich lead',
+      enrichingStatus: 'Enriching lead with AI…',
+      enrichedSectionTitle: 'Enriched lead',
+      addToLabel: 'Add to',
+      addToEmail: 'Email campaign',
+      addToTelephony: 'Telephony campaign',
+      addToLinkedIn: 'LinkedIn campaign',
+      addingStatus: 'Adding to campaign…',
+      campaignConfiguredHint:
+        'Campaign IDs are set via LEMLIST_CAMPAIGN_ID_EMAIL, LEMLIST_CAMPAIGN_ID_TELEPHONY, and LEMLIST_CAMPAIGN_ID_LINKEDIN on the server.',
     },
   },
 };

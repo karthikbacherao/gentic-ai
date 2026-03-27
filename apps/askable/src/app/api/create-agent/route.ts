@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
-import { buildSystemPromptFromConfig } from '@/lib/prompts/build-from-config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -104,22 +103,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       (Array.isArray(configuration.valueSettings) && configuration.valueSettings.length > 0) ||
       configuration.complianceEnabled === true;
 
-    let systemPrompt: string;
-    if (hasPromptBuilderFields) {
-      systemPrompt = buildSystemPromptFromConfig(
-        {
-          role: configuration.role,
-          industry: configuration.industry,
-          category: configuration.category,
-          agentType: configuration.agentType,
-          valueSettings: configuration.valueSettings,
-          persona: configuration.persona,
-          complianceEnabled: configuration.complianceEnabled,
-          enabledComplianceStandards: configuration.enabledComplianceStandards,
-        },
-        configuration.systemPromptOverride
-      );
-    } else {
+    if (!hasPromptBuilderFields) {
       if (
         !configuration.systemPrompt ||
         typeof configuration.systemPrompt !== 'string' ||
@@ -130,7 +114,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           { status: 400 }
         );
       }
-      systemPrompt = configuration.systemPrompt.trim();
     }
 
     // Validate languageCode if provided
@@ -173,7 +156,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const dataCollection = typeNormalized === 'leads-qual' || typeNormalized === 'leads' || typeNormalized === 'presales';
 
     const configPayload: Record<string, unknown> = {
-      systemPrompt,
       ...(configuration.languageCode && typeof configuration.languageCode === 'string' && {
         languageCode: configuration.languageCode.trim(),
       }),
@@ -187,6 +169,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     };
 
     if (hasPromptBuilderFields) {
+      // New agents store only prompt-builder inputs and override.
+      // The effective system prompt is assembled at session-connect time.
       configPayload.role = configuration.role;
       configPayload.industry = configuration.industry;
       configPayload.category = configuration.category;
@@ -198,6 +182,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       if (configuration.systemPromptOverride && typeof configuration.systemPromptOverride === 'string' && configuration.systemPromptOverride.trim()) {
         configPayload.systemPromptOverride = configuration.systemPromptOverride.trim();
       }
+    } else {
+      // Legacy/manual agents keep storing full systemPrompt in DB.
+      configPayload.systemPrompt = configuration.systemPrompt.trim();
     }
 
     if (typeNormalized === 'leads-qual' || typeNormalized === 'leads') {

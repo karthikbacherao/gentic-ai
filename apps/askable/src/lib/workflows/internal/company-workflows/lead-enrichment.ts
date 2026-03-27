@@ -82,6 +82,17 @@ Your task:
 4. For each contact you identify, capture a short summary and rationale, and answer the Askable-specific questions and signals below.
 5. You must enrich with email address and phone number if you can infer them.
 
+You MUST use the provided Google Search tool to verify all business details (Revenue, Employee Count, HQ) and contact signals before generating the JSON. If the search tool does not return specific data, use 'Unknown'.
+
+A few rules to follow:
+"Chain of Thought" and "Grounding" rules to your system instructions:
+
+Search First: "Before generating the JSON, perform a Google Search for '[Input Text] business details' and '[Input Text] LinkedIn'. Use only the search snippets for your findings."
+
+Strict Negative Constraints: "If you cannot find a specific data point (like revenue or phone number) in the search results, you MUST return null or Unknown. Do not estimate based on industry averages."
+
+Source Attribution: (Optional but helpful) Add a sourceUrl field to your signals or business object. This forces the model to find a real URL, which drastically reduces hallucination.
+
 Askable-specific questions to answer about each contact:
 ${questionsBlock}
 
@@ -165,10 +176,14 @@ export async function runLeadEnrichmentWorkflow(
     step.id
   );
 
+
   try {
     const genAI = getGenAI();
     const prompt = buildEnrichmentPrompt(input.freeForm);
     const { modelId, generationConfig } = WORKFLOW_AI_CONFIG.leadEnrichment;
+
+  logger.info('Lead enrichment prompt', prompt);
+  logger.info('Lead enrichment config', JSON.stringify(WORKFLOW_AI_CONFIG.leadEnrichment, null, 2));
 
     const result = await genAI.models.generateContent({
       model: modelId,
@@ -183,6 +198,8 @@ export async function runLeadEnrichmentWorkflow(
         .filter(Boolean)
         .join('\n') ||
       '';
+
+      logger.info('Lead enrichment response', { responseText });
 
     let parsed: any = {};
     try {

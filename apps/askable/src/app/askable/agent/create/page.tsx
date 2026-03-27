@@ -24,7 +24,6 @@ export default function CreateAgentPage() {
       setLoading(false);
       return;
     }
-
     askbKnowledgeSources
       .list({ take: 50 }, authHeaders)
       .then((j) => {
@@ -154,5 +153,6 @@ export default function CreateAgentPage() {
     </>
   );
 }
+
 
 

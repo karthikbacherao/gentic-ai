@@ -1,4 +1,5 @@
 import prisma from '@repo/database';
+import { buildSystemPromptFromConfig } from '@/lib/prompts/build-from-config';
 
 /** Status text keys for askable-ws widget; values are shown in the status area. */
 export interface WidgetStatusTexts {
@@ -249,13 +250,46 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
 
     const config = agent.configuration as any;
     
-    // Extract system prompt from configuration
-    // Configuration structure may vary, so we check multiple possible locations
-    const systemPrompt = 
-      config?.systemPrompt || 
-      config?.agentPrompt || 
-      config?.system_instruction ||
-      config?.prompt ||
+    // Build effective system prompt:
+    // 1) Prefer stored full prompt for legacy agents.
+    // 2) Otherwise compile from prompt-builder fields for new agents.
+    const hasPromptBuilderFields =
+      config?.role != null ||
+      config?.industry != null ||
+      config?.category != null ||
+      (Array.isArray(config?.valueSettings) && config.valueSettings.length > 0) ||
+      config?.complianceEnabled === true ||
+      Array.isArray(config?.persona) ||
+      config?.agentType != null;
+
+    const builtSystemPrompt = hasPromptBuilderFields
+      ? buildSystemPromptFromConfig(
+          {
+            role: typeof config?.role === 'string' ? config.role : undefined,
+            industry: typeof config?.industry === 'string' ? config.industry : undefined,
+            category: typeof config?.category === 'string' ? config.category : undefined,
+            agentType: config?.agentType === 'website' || config?.agentType === 'phone_call' ? config.agentType : undefined,
+            valueSettings: Array.isArray(config?.valueSettings)
+              ? config.valueSettings.filter((v: unknown): v is string => typeof v === 'string')
+              : undefined,
+            persona: Array.isArray(config?.persona)
+              ? config.persona.filter((p: unknown): p is string => typeof p === 'string')
+              : undefined,
+            complianceEnabled: config?.complianceEnabled === true,
+            enabledComplianceStandards: Array.isArray(config?.enabledComplianceStandards)
+              ? config.enabledComplianceStandards.filter((s: unknown): s is string => typeof s === 'string')
+              : undefined,
+          },
+          typeof config?.systemPromptOverride === 'string' ? config.systemPromptOverride : undefined
+        )
+      : undefined;
+
+    const systemPrompt =
+      (typeof config?.systemPrompt === 'string' && config.systemPrompt.trim()) ||
+      (typeof config?.agentPrompt === 'string' && config.agentPrompt.trim()) ||
+      (typeof config?.system_instruction === 'string' && config.system_instruction.trim()) ||
+      (typeof config?.prompt === 'string' && config.prompt.trim()) ||
+      builtSystemPrompt ||
       'You are a helpful AI assistant.';
 
     // Extract language code from configuration

@@ -8,7 +8,7 @@ module.exports = {
   customerName: 'HappyInvestor.in',
   navigation: {
     tabs: [
-      { id: 'overview', label: 'Overview' },
+      { id: 'overview', label: 'Onboarding' },
       { id: 'portfolio', label: 'Portfolio' },
       { id: 'performance', label: 'Performance' },
       { id: 'risk', label: 'Risk' },
@@ -20,6 +20,30 @@ module.exports = {
     title: 'Customer Service Agent Demo',
     subtitle:
       'See how an AI customer service agent can use customer context and dashboard navigation to support HappyInvestor.in clients.',
+  },
+  onboardingAgentOverview: {
+    title: 'HNI onboarding agent',
+    subtitle:
+      'Complete onboarding for a High Net Worth (HNI) individual using a voice-led form that fills structured details in real time.',
+    widgetTitle: 'Voice-led onboarding',
+    widgetHelperText:
+      'Click to start the onboarding agent and speak your answers; the form below updates automatically.',
+    formHelperText:
+      'Answer these onboarding questions so your team and tools have clean, actionable context from the very first conversation.',
+    widgetLabel: 'Start HNI onboarding',
+    submitLabel: 'Submit HNI onboarding form',
+    questions: [
+      'What is the primary wealth goal for this HNI in the next 6–12 months?',
+      'What is the approximate range of investable assets for this HNI individual?',
+      'Which asset classes are most relevant to this HNI (equity, debt, alternatives, cash)?',
+      'How would you describe the HNI’s risk tolerance (conservative, balanced, aggressive)?',
+      'What is the expected investment horizon (1–3 yrs, 3–5 yrs, 5+ yrs)?',
+      'Are there any liquidity needs or upcoming cash requirements we should plan for?',
+      'Are there any tax, regulatory, or compliance constraints to consider (KYC/AML, FATCA/PEP, etc.)?',
+      'Who are the stakeholders involved in onboarding (family members, advisors, CFO/legal)?',
+      'How would you like to receive onboarding updates and how frequently (calls, email, meetings)?',
+      'When would you like onboarding to complete so the relationship can start?',
+    ],
   },
   users: [
     {
