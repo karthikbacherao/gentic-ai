@@ -7,7 +7,13 @@ import { CustomerServiceDemoDashboard } from '@repo/ui/components/dashboard/cust
 const SCRIPT_NONCE = 'customer-service-demo-onboarding-agent';
 
 export default function CustomerServiceOnboardingTabPage() {
-  const onboardingAgentOverview = customerServiceDemoConfig.onboardingAgentOverview || {};
+  const onboardingAgentOverview = (
+    customerServiceDemoConfig as {
+      onboardingAgentOverview?: {
+        widgetLabel?: string;
+      };
+    }
+  ).onboardingAgentOverview;
 
   return (
     <Box
@@ -34,7 +40,7 @@ export default function CustomerServiceOnboardingTabPage() {
         data-auto-start="false"
         data-theme="light"
         data-size="medium"
-        data-label={onboardingAgentOverview.widgetLabel || 'Start voice onboarding'}
+        data-label={onboardingAgentOverview?.widgetLabel || 'Start voice onboarding'}
         strategy="afterInteractive"
       />
     </Box>

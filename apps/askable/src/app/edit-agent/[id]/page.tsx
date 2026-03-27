@@ -20,8 +20,12 @@ import {
   FormControlLabel,
   Checkbox,
   Chip,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
 } from '@mui/material';
 import { useParams, useRouter } from 'next/navigation';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English (US)' },
@@ -448,17 +452,34 @@ export default function EditAgentPage() {
             <FormControlLabel control={<Checkbox checked={complianceEnabled} onChange={(e) => setComplianceEnabled(e.target.checked)} disabled={loading} />} label="Include compliance section" />
           </FormGroup>
 
-          <TextField label="System prompt override (optional)" fullWidth multiline rows={3} value={systemPromptOverride} onChange={(e) => setSystemPromptOverride(e.target.value)} placeholder="Appended after built prompt" disabled={loading} />
           <TextField
-            label="Configuration Blob (JSON)"
+            label="System prompt override (optional)"
             fullWidth
             multiline
-            minRows={8}
-            value={configurationBlob}
-            onChange={(e) => setConfigurationBlob(e.target.value)}
-            helperText="Editable JSON. This is pretty-printed from DB and applied during update."
+            minRows={6}
+            value={systemPromptOverride}
+            onChange={(e) => setSystemPromptOverride(e.target.value)}
+            placeholder="Appended after built prompt"
             disabled={loading}
           />
+
+          <Accordion disableGutters elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+              <Typography variant="subtitle2">Configuration Blob (JSON)</Typography>
+            </AccordionSummary>
+            <AccordionDetails>
+              <TextField
+                fullWidth
+                multiline
+                minRows={4}
+                maxRows={12}
+                value={configurationBlob}
+                onChange={(e) => setConfigurationBlob(e.target.value)}
+                helperText="Editable JSON. This is pretty-printed from DB and applied during update."
+                disabled={loading}
+              />
+            </AccordionDetails>
+          </Accordion>
 
           {isLeadsQual && (
             <>
