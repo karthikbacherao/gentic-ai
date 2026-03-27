@@ -1,10 +1,8 @@
 import React from 'react';
 import { Box } from '@mui/material';
-import Script from 'next/script';
 import customerServiceDemoConfig from '@/cms/customer-service-demo';
 import { CustomerServiceDemoDashboard } from '@repo/ui/components/dashboard/customer-service/CustomerServiceDemoDashboard';
-
-const SCRIPT_NONCE = 'customer-service-demo-onboarding-agent';
+import { CustomerServiceDemoWidgetLoader } from '../CustomerServiceDemoWidgetLoader';
 
 export default function CustomerServiceOnboardingTabPage() {
   const onboardingAgentOverview = (
@@ -26,22 +24,18 @@ export default function CustomerServiceOnboardingTabPage() {
     >
       <CustomerServiceDemoDashboard config={customerServiceDemoConfig} activeTabId="overview" />
 
-      <Script
-        nonce={SCRIPT_NONCE}
-        src={`/versions/dev/askable-ws.js?nonce=${encodeURIComponent(SCRIPT_NONCE)}`}
-        data-api-base-url="https://askable.gentic.in"
-        data-site-id="askable-onboarding-agent"
-        data-widget-type="ws"
-        data-embed="false"
-        data-embed-container="#onboarding-agent-embed-container"
-        data-form-id="onboarding-agent-form"
-        data-language="en"
-        data-auto-open="false"
-        data-auto-start="false"
-        data-theme="light"
-        data-size="medium"
-        data-label={onboardingAgentOverview?.widgetLabel || 'Start voice onboarding'}
-        strategy="afterInteractive"
+      <CustomerServiceDemoWidgetLoader
+        apiBaseUrl="https://askable.gentic.in"
+        siteId="askable-onboarding-agent"
+        embed={false}
+        embedContainer="#onboarding-agent-embed-container"
+        formId="onboarding-agent-form"
+        language="en"
+        autoOpen={false}
+        autoStart={false}
+        theme="light"
+        size="medium"
+        label={onboardingAgentOverview?.widgetLabel || 'Start voice onboarding'}
       />
     </Box>
   );

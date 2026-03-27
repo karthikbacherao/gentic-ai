@@ -25,6 +25,8 @@ import {
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English (US)' },
+  { value: 'en-IN', label: 'English (Indian)' },
+  { value: 'en-GB', label: 'English (UK)' },
   { value: 'hi', label: 'Hindi' },
   { value: 'mr', label: 'Marathi' },
   { value: 'ta', label: 'Tamil' },

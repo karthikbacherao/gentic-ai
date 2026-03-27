@@ -199,8 +199,12 @@ export function getResolvedVoiceName(
     return VOICES.NEUTRAL_EVEN;
   }
 
-  const langShort = (language || '').trim().toLowerCase();
-  return langShort && !langShort.startsWith('en') ? VOICES.FEMALE_BREEZY : VOICES.MALE_FIRM;
+  const langCode = (language || '').trim().toLowerCase();
+  // Keep en-IN on a multilingual-friendly default voice instead of generic US-like English.
+  if (langCode === 'en-in') {
+    return VOICES.MULTILINGUAL_BEST;
+  }
+  return langCode && !langCode.startsWith('en') ? VOICES.FEMALE_BREEZY : VOICES.MALE_FIRM;
 }
 
 /**

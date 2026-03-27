@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
-import { getAgentIdFromPhoneNumber } from '@/lib/phone';
+import { storePhoneNumberMapping, normalizePhoneNumber } from '@/lib/phone';
 
 export const runtime = 'nodejs';
 
@@ -100,30 +100,20 @@ export async function POST(request: NextRequest) {
     // Format: https://<subdomain>/v1/Accounts/<account_sid>/Calls/connect.json
     const exotelApiUrl = `https://${subdomain}/v1/Accounts/${accountSid}/Calls/connect.json`;
 
-    // Lookup agent ID from phone number
-    let agentId: string = "askable-homepage-agent"
-
-/*
-    try {
-      agentId = await getAgentIdFromPhoneNumber(phoneNumber);
-      if (agentId) {
-        logger.info('✅ [Exotel] Agent ID found for phone number', {
-          phoneNumber,
-          agentId,
-        });
-      } else {
-        logger.info('ℹ️ [Exotel] No agent ID found for phone number', {
-          phoneNumber,
-          note: 'Will use default agent ID if configured',
-        });
-      }
-    } catch (error) {
-      logger.warn('⚠️ [Exotel] Error looking up agent ID, continuing without it', {
-        error: error instanceof Error ? error.message : String(error),
-        phoneNumber,
-      });
+    const agentId = 'askable-demo-telephony';
+    const normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
+    if (!normalizedPhoneNumber) {
+      return NextResponse.json(
+        { error: 'Invalid phone number format' },
+        { status: 400 }
+      );
     }
-*/
+
+    await storePhoneNumberMapping(phoneNumber, agentId);
+    logger.info('✅ [Exotel] Phone number mapping stored for customer call', {
+      phoneNumber: normalizedPhoneNumber,
+      agentId,
+    });
 
     // Build the applet URL
     // Format: http://my.exotel.com/{account_sid}/exoml/start_voice/{applet_id}

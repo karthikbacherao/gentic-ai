@@ -467,7 +467,6 @@ export function CustomerServiceDemoDashboard({ config, activeTabId }: CustomerSe
           ))}
         </Tabs>
       </AppBar>
-
       <Box
         sx={{
           flex: 1,
@@ -478,6 +477,7 @@ export function CustomerServiceDemoDashboard({ config, activeTabId }: CustomerSe
           bgcolor: 'background.default',
         }}
       >
+{/*
         <Paper sx={{ p: 2, mb: 2 }}>
           <Typography variant="subtitle1" gutterBottom>
             {config.copy?.questionPanel?.title}
@@ -530,6 +530,7 @@ export function CustomerServiceDemoDashboard({ config, activeTabId }: CustomerSe
           )}
         </Paper>
 
+*/}
         <Box sx={{ flex: 1 }}>
           {activeTab === 'overview' ? renderOverview() : null}
           {activeTab === 'portfolio' ? renderPortfolio() : null}
@@ -539,6 +540,7 @@ export function CustomerServiceDemoDashboard({ config, activeTabId }: CustomerSe
           {activeTab === 'tickets' ? renderTickets() : null}
         </Box>
       </Box>
+
     </Box>
   );
 }

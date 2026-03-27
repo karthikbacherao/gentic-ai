@@ -18,6 +18,8 @@ import {
 } from '@mui/material';
 
 const LANGUAGE_OPTIONS = [
+  { value: 'en-IN', label: 'English (Indian)' },
+  { value: 'en-GB', label: 'English (UK)' },
   { value: 'en', label: 'English (US)' },
   { value: 'hi', label: 'Hindi' },
   { value: 'mr', label: 'Marathi' },

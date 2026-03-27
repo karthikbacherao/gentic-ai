@@ -28,6 +28,7 @@ import { useParams, useRouter } from 'next/navigation';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 
 const LANGUAGE_OPTIONS = [
+  { value: 'en-IN', label: 'English (India)' },
   { value: 'en', label: 'English (US)' },
   { value: 'hi', label: 'Hindi' },
   { value: 'mr', label: 'Marathi' },

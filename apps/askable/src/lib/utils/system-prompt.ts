@@ -166,6 +166,7 @@ export function buildFullSystemPrompt(
 
   // 3c) Language instructions
   const languageInstructions = getLanguageInstructions(language);
+  console.log('languageInstructions', languageInstructions);
   userSectionParts.push(
     [
       '[LANGUAGE_INSTRUCTIONS]',
