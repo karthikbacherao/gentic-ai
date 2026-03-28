@@ -4,12 +4,17 @@
  * Functions for handling lead notification workflow steps:
  * - Creating demo
  * - Drafting sales email
+ * - Adding the lead to a Lemlist email campaign (with drafted copy as variables)
  * - Sending approval emails
  * - Sending final sales emails
  */
 
 import { GoogleGenAI } from '@google/genai';
 import { createLogger } from '@/lib/utils/logger';
+import {
+  createLemlistLeadInCampaign,
+  addLemlistLeadVariables,
+} from '@/lib/integrations/lemlist';
 import { createWorkflowStep, updateWorkflowStepStatus, addWorkflowUpdate, getWorkflow, updateWorkflowStatus, WorkflowStatus } from './workflow-manager';
 import { WorkflowStepStatus, WorkflowUpdateType } from './workflow-manager';
 
@@ -610,7 +615,191 @@ Format your response as JSON with "subject" and "body" fields. The body must be 
 }
 
 /**
- * Step 3: Send approval email to admins
+ * Resolve Lemlist campaign ID for lead-notification (demo campaign fallback).
+ */
+function getLeadNotificationLemlistCampaignId(): string | undefined {
+  return (
+    process.env.LEMLIST_LEAD_NOTIFICATION_CAMPAIGN_ID ||
+    process.env.LEMLIST_ASKABLE_DEMO_CAMPAIGN_ID ||
+    undefined
+  );
+}
+
+function splitLeadDisplayName(name?: string): { firstName?: string; lastName?: string } {
+  if (!name || !String(name).trim()) return {};
+  const parts = String(name).trim().split(/\s+/);
+  if (parts.length === 1) return { firstName: parts[0] };
+  return { firstName: parts[0], lastName: parts.slice(1).join(' ') };
+}
+
+function resolveDemoUrlForLemlist(
+  demoData: { fullDemoUrl?: string; demoUrl?: string; slug?: string } | null | undefined
+): string | undefined {
+  if (!demoData) return undefined;
+  if (demoData.fullDemoUrl) return demoData.fullDemoUrl;
+  const base =
+    process.env.LEAD_WORKFLOW_BASE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    'https://askable.gentic.in';
+  const b = base.replace(/\/$/, '');
+  if (demoData.demoUrl) {
+    const d = demoData.demoUrl;
+    if (d.startsWith('http')) return d;
+    return d.startsWith('/') ? `${b}${d}` : `${b}/${d}`;
+  }
+  if (demoData.slug) {
+    return `${b}/demo/${demoData.slug}`;
+  }
+  return undefined;
+}
+
+/**
+ * Step: Add lead to Lemlist email campaign (drafted subject/body synced as custom variables).
+ * Skips gracefully when campaign ID or Lemlist auth is not configured; does not fail the overall workflow on API errors.
+ */
+export async function addLeadToLemlistCampaign(
+  workflowId: string,
+  userId: string,
+  leadData: LeadData,
+  emailDraft: { subject: string; body: string },
+  demoData: { fullDemoUrl?: string; demoUrl?: string; slug?: string } | null | undefined,
+  stepOrder: number
+): Promise<{
+  skipped?: boolean;
+  reason?: string;
+  lemlistLeadId?: string;
+  error?: string;
+}> {
+  const stepId = 'add-lemlist-campaign';
+  let step: { id: string } | undefined;
+
+  const campaignId = getLeadNotificationLemlistCampaignId();
+  const hasLemlistAuth = !!(
+    process.env.LEMLIST_AUTH_HEADER || process.env.LEMLIST_API_KEY
+  );
+
+  try {
+    step = await createWorkflowStep(
+      workflowId,
+      {
+        stepId,
+        title: 'Add to Lemlist campaign',
+        description: `Add ${leadData.email} to Lemlist email campaign`,
+        order: stepOrder,
+      },
+      userId
+    );
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.RUNNING);
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.PROGRESS,
+      `Adding lead to Lemlist campaign...`,
+      step.id
+    );
+
+    if (!campaignId) {
+      const reason =
+        'LEMLIST_LEAD_NOTIFICATION_CAMPAIGN_ID or LEMLIST_ASKABLE_DEMO_CAMPAIGN_ID not configured';
+      logger.warn(reason, { workflowId, leadEmail: leadData.email });
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.SKIPPED, {
+        reason,
+      });
+      await addWorkflowUpdate(
+        workflowId,
+        userId,
+        WorkflowUpdateType.WARNING,
+        `Lemlist: skipped (${reason})`,
+        step.id
+      );
+      return { skipped: true, reason };
+    }
+
+    if (!hasLemlistAuth) {
+      const reason = 'LEMLIST_API_KEY or LEMLIST_AUTH_HEADER not configured';
+      logger.warn(reason, { workflowId });
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.SKIPPED, { reason });
+      await addWorkflowUpdate(
+        workflowId,
+        userId,
+        WorkflowUpdateType.WARNING,
+        `Lemlist: skipped (${reason})`,
+        step.id
+      );
+      return { skipped: true, reason };
+    }
+
+    const { firstName, lastName } = splitLeadDisplayName(leadData.name);
+    const companyDomain = getLeadDomain(leadData) || undefined;
+    const demoUrl = resolveDemoUrlForLemlist(demoData);
+
+    const created = await createLemlistLeadInCampaign({
+      campaignId,
+      email: leadData.email,
+      firstName,
+      lastName,
+      companyName: leadData.businessName,
+      phone: leadData.phoneNumber,
+      companyDomain: companyDomain || undefined,
+      icebreaker: demoUrl ? `Personalized Askable demo: ${demoUrl}` : undefined,
+    });
+
+    const lemlistLeadId = created?._id;
+    if (!lemlistLeadId) {
+      throw new Error('Lemlist did not return a lead id');
+    }
+
+    // Align variable names with internal email-lead workflow so sequences can reuse templates.
+    const variables: Record<string, string> = {
+      initialEmailSubject: emailDraft.subject,
+      initialEmailBody: emailDraft.body,
+    };
+    if (demoUrl) {
+      variables.demoUrl = demoUrl;
+    }
+
+    await addLemlistLeadVariables(lemlistLeadId, variables);
+
+    await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
+      lemlistLeadId,
+      campaignId,
+    });
+
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      `Lead added to Lemlist campaign (lead id: ${lemlistLeadId})`,
+      step.id
+    );
+
+    return { lemlistLeadId };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error('Lemlist campaign step failed', {
+      error: errorMessage,
+      workflowId,
+      leadEmail: leadData.email,
+    });
+
+    if (step) {
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.FAILED, undefined, errorMessage);
+      await addWorkflowUpdate(
+        workflowId,
+        userId,
+        WorkflowUpdateType.ERROR,
+        `Lemlist: ${errorMessage}`,
+        step.id
+      );
+    }
+
+    return { error: errorMessage };
+  }
+}
+
+/**
+ * Send approval email to admins (after draft + optional Lemlist sync)
  */
 export async function sendApprovalEmail(
   workflowId: string,

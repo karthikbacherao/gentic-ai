@@ -4,15 +4,23 @@
  * POST /api/lead-notification-workflow
  * 
  * Receives a new lead from external API and initiates the workflow:
- * 1. Create demo
+ * 1. Create demo (business leads)
  * 2. Draft sales email
- * 3. Send approval email to admins
+ * 3. Add lead to Lemlist campaign
+ * 4. Send approval email to admins
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
 import { createWorkflow, updateWorkflowStatus, addWorkflowUpdate, WorkflowStatus, WorkflowUpdateType } from '@/lib/workflow/workflow-manager';
-import { createDemoForLead, draftSalesEmail, draftStandardSalesEmail, sendApprovalEmail, isBusinessLead } from '@/lib/workflow/lead-notification';
+import {
+  createDemoForLead,
+  draftSalesEmail,
+  draftStandardSalesEmail,
+  addLeadToLemlistCampaign,
+  sendApprovalEmail,
+  isBusinessLead,
+} from '@/lib/workflow/lead-notification';
 
 const logger = createLogger('lead-notification-workflow');
 
@@ -155,7 +163,32 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    // Step 3: Send approval email
+    // Step 3: Add lead to Lemlist email campaign (drafted copy as variables)
+    try {
+      const lemlistResult = await addLeadToLemlistCampaign(
+        workflow.id,
+        systemUserId,
+        leadData,
+        emailDraft,
+        demoData || null,
+        stepOrder
+      );
+      logger.info('Lemlist campaign step finished', {
+        workflowId: workflow.id,
+        skipped: lemlistResult.skipped,
+        lemlistLeadId: lemlistResult.lemlistLeadId,
+        error: lemlistResult.error,
+      });
+      stepOrder++;
+    } catch (error) {
+      logger.error('Unexpected error in Lemlist step', {
+        error: error instanceof Error ? error.message : String(error),
+        workflowId: workflow.id,
+      });
+      // Non-fatal: continue to approval so sales can still review
+    }
+
+    // Step 4: Send approval email
     try {
       await sendApprovalEmail(workflow.id, systemUserId, leadData, emailDraft, stepOrder);
       logger.info('Approval email sent', { workflowId: workflow.id });
