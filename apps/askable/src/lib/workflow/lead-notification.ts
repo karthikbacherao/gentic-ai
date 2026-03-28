@@ -625,6 +625,22 @@ function getLeadNotificationLemlistCampaignId(): string | undefined {
   );
 }
 
+/**
+ * Whether to push drafted copy as Lemlist custom variables `initialEmailSubject` / `initialEmailBody`.
+ * Set LEMLIST_LEAD_NOTIFICATION_INCLUDE_INITIAL_EMAIL=false to add the lead to the campaign without those fields.
+ * Default: true (backward compatible).
+ */
+function shouldIncludeInitialEmailInLemlistVariables(): boolean {
+  const raw = process.env.LEMLIST_LEAD_NOTIFICATION_INCLUDE_INITIAL_EMAIL;
+  if (raw === undefined || String(raw).trim() === '') {
+    return false;
+  }
+  const s = String(raw).trim().toLowerCase();
+  if (['0', 'false', 'no', 'off'].includes(s)) return false;
+  if (['1', 'true', 'yes', 'on'].includes(s)) return true;
+  return true;
+}
+
 function splitLeadDisplayName(name?: string): { firstName?: string; lastName?: string } {
   if (!name || !String(name).trim()) return {};
   const parts = String(name).trim().split(/\s+/);
@@ -654,7 +670,8 @@ function resolveDemoUrlForLemlist(
 }
 
 /**
- * Step: Add lead to Lemlist email campaign (drafted subject/body synced as custom variables).
+ * Step: Add lead to Lemlist email campaign.
+ * Optionally syncs drafted email as `initialEmailSubject` / `initialEmailBody` (see LEMLIST_LEAD_NOTIFICATION_INCLUDE_INITIAL_EMAIL).
  * Skips gracefully when campaign ID or Lemlist auth is not configured; does not fail the overall workflow on API errors.
  */
 export async function addLeadToLemlistCampaign(
@@ -750,27 +767,37 @@ export async function addLeadToLemlistCampaign(
       throw new Error('Lemlist did not return a lead id');
     }
 
-    // Align variable names with internal email-lead workflow so sequences can reuse templates.
-    const variables: Record<string, string> = {
-      initialEmailSubject: emailDraft.subject,
-      initialEmailBody: emailDraft.body,
-    };
+    const includeInitialEmail = shouldIncludeInitialEmailInLemlistVariables();
+
+    // Align variable names with internal email-lead workflow when initial-email sync is enabled.
+    const variables: Record<string, string> = {};
+    if (includeInitialEmail) {
+      variables.initialEmailSubject = emailDraft.subject;
+      variables.initialEmailBody = emailDraft.body;
+    }
     if (demoUrl) {
       variables.demoUrl = demoUrl;
     }
 
-    await addLemlistLeadVariables(lemlistLeadId, variables);
+    if (Object.keys(variables).length > 0) {
+      await addLemlistLeadVariables(lemlistLeadId, variables);
+    }
 
     await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
       lemlistLeadId,
       campaignId,
+      initialEmailVariablesSynced: includeInitialEmail,
+      lemlistVariableKeys: Object.keys(variables),
     });
 
+    const syncNote = includeInitialEmail
+      ? 'with drafted email variables'
+      : 'without initialEmail variables (LEMLIST_LEAD_NOTIFICATION_INCLUDE_INITIAL_EMAIL disabled)';
     await addWorkflowUpdate(
       workflowId,
       userId,
       WorkflowUpdateType.SUCCESS,
-      `Lead added to Lemlist campaign (lead id: ${lemlistLeadId})`,
+      `Lead added to Lemlist campaign (lead id: ${lemlistLeadId}) — ${syncNote}`,
       step.id
     );
 
