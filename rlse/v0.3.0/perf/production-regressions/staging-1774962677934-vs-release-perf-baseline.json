@@ -1,0 +1,40 @@
+{
+  "baseline": "release-perf-baseline",
+  "baselinePath": "/Users/karthikabacherao/work/gentic-app-base-2/rlse/v0.3.0/perf/production-baselines/release-perf-baseline.json",
+  "runDir": "/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/test-results/staging-perf/staging-1774962677934",
+  "generatedAt": "2026-03-31T13:11:19.187Z",
+  "maxRegressionPct": 25,
+  "releaseVersion": "v0.3.0",
+  "environment": "production",
+  "regressions": [
+    {
+      "metric": "l1.api.entry_to_session_ready.ms",
+      "baselineP95": 4413.5,
+      "currentP95": 6483.7,
+      "deltaPct": 46.90608360711453,
+      "thresholdPct": 25
+    },
+    {
+      "metric": "upstream.model.response.ms",
+      "baselineP95": 7018.199999999999,
+      "currentP95": 11221.399999999989,
+      "deltaPct": 59.89000028497322,
+      "thresholdPct": 25
+    },
+    {
+      "metric": "conversation.response.vad_complete_to_first_audio.ms",
+      "baselineP95": 7220.199999999999,
+      "currentP95": 11390.09999999999,
+      "deltaPct": 57.75324783246989,
+      "thresholdPct": 25
+    },
+    {
+      "metric": "conversation.response.normal.ms",
+      "baselineP95": 7220.199999999999,
+      "currentP95": 11390.09999999999,
+      "deltaPct": 57.75324783246989,
+      "thresholdPct": 25
+    }
+  ],
+  "notes": []
+}

@@ -1,0 +1,125 @@
+[
+  {
+    "sessionIndex": 1,
+    "sessionId": "session_1774957670871_staging-",
+    "wsUrl": "wss://askable-ws.gentic.in/api/voice/ws?sessionId=session_1774957670871_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzQ5NTc2NzA4NzFfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056UTVOVGMyTmpnMCIsImlhdCI6MTc3NDk1NzY3MCwiZXhwIjoxNzc0OTYxMjcwfQ.GPkNdsZUL7Zexdp1QhD5C-knnpWIdZXKh9zzKJ9cpkU&sample-rate=16000",
+    "wsConnectMs": 353,
+    "sessionInitMs": 2850,
+    "introFirstResponseMs": 2764,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 3793,
+        "turnEndToEndMs": 10599,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 5355,
+        "turnEndToEndMs": 10743,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 4025,
+        "turnEndToEndMs": 8351,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 5847,
+        "turnEndToEndMs": 11913,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": 5516,
+        "turnEndToEndMs": 10218,
+        "success": true
+      }
+    ],
+    "success": true
+  },
+  {
+    "sessionIndex": 0,
+    "sessionId": "session_1774957670844_staging-",
+    "wsUrl": "wss://askable-ws.gentic.in/api/voice/ws?sessionId=session_1774957670844_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzQ5NTc2NzA4NDRfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056UTVOVGMyTmpnMCIsImlhdCI6MTc3NDk1NzY3MCwiZXhwIjoxNzc0OTYxMjcwfQ.Af7iPEz8L6MTZiILgY2FGfL-jzcakOnuwFsxDFON98E&sample-rate=16000",
+    "wsConnectMs": 384,
+    "sessionInitMs": 2830,
+    "introFirstResponseMs": 2537,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 4357,
+        "turnEndToEndMs": 10451,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 5274,
+        "turnEndToEndMs": 10001,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 4270,
+        "turnEndToEndMs": 8483,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 6369,
+        "turnEndToEndMs": 14970,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": 6111,
+        "turnEndToEndMs": 10528,
+        "success": true
+      }
+    ],
+    "success": true
+  },
+  {
+    "sessionIndex": 2,
+    "sessionId": "session_1774957670976_staging-",
+    "wsUrl": "wss://askable-ws.gentic.in/api/voice/ws?sessionId=session_1774957670976_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzQ5NTc2NzA5NzZfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056UTVOVGMyTmpnMCIsImlhdCI6MTc3NDk1NzY3MCwiZXhwIjoxNzc0OTYxMjcwfQ.iUIagQyxJu5oqpmdZ-jjHO8EbYGzOExtYevq_r1ludE&sample-rate=16000",
+    "wsConnectMs": 376,
+    "sessionInitMs": 3203,
+    "introFirstResponseMs": 2436,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 4029,
+        "turnEndToEndMs": 9696,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 5394,
+        "turnEndToEndMs": 9565,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 4745,
+        "turnEndToEndMs": 9936,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 5876,
+        "turnEndToEndMs": 12529,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": 5460,
+        "turnEndToEndMs": 10101,
+        "success": true
+      }
+    ],
+    "success": true
+  }
+]

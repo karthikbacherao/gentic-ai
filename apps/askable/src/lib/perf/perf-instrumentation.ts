@@ -61,25 +61,27 @@ export const PERF = {
     const key = measureKey(event, fields);
     if (phase === 'start') {
       inFlight.set(key, now);
-      appendPerfEventFile({
+      const payload = {
         ts: now,
         event,
         phase,
         fields: fields ?? {},
-      });
+      };
+      appendPerfEventFile(payload);
       logPerfEvent(event, { phase, ...(fields ?? {}) });
       return;
     }
     const start = inFlight.get(key);
     const valueMs = start != null ? now - start : undefined;
     if (start != null) inFlight.delete(key);
-    appendPerfEventFile({
+    const payload = {
       ts: now,
       event,
       phase,
       valueMs,
       fields: fields ?? {},
-    });
+    };
+    appendPerfEventFile(payload);
     logPerfEvent(event, { phase, valueMs, ...(fields ?? {}) });
   },
 };

@@ -1,0 +1,16 @@
+session_index,session_id,turn_index,first_response_ms,turn_end_to_end_ms,success,error
+2,session_1774962597558_staging-,1,3960,9956,true,
+2,session_1774962597558_staging-,2,5100,8969,true,
+2,session_1774962597558_staging-,3,4343,7974,true,
+2,session_1774962597558_staging-,4,6157,12011,true,
+2,session_1774962597558_staging-,5,5578,8726,true,
+1,session_1774962596206_staging-,1,3879,9704,true,
+1,session_1774962596206_staging-,2,5238,10044,true,
+1,session_1774962596206_staging-,3,4224,7965,true,
+1,session_1774962596206_staging-,4,6217,12559,true,
+1,session_1774962596206_staging-,5,6663,13403,true,
+0,session_1774962596055_staging-,1,,,false,No agent response for turn 1 (session session_1774962596055_staging-)
+0,session_1774962596055_staging-,2,5252,10168,true,
+0,session_1774962596055_staging-,3,4285,7851,true,
+0,session_1774962596055_staging-,4,5880,12752,true,
+0,session_1774962596055_staging-,5,5840,10017,true,

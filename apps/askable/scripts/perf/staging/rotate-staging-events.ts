@@ -2,6 +2,7 @@ import { config as dotenvConfig } from 'dotenv';
 
 interface Args {
   baseUrl: string;
+  wsBaseUrl?: string;
   adminToken: string;
 }
 
@@ -28,13 +29,14 @@ function parseArgs(argv: string[]): Args {
     }
   }
   const baseUrl = map.get('base-url') ?? '';
+  const wsBaseUrl = map.get('ws-base-url');
   const adminToken = map.get('admin-token') ?? process.env.PERF_ADMIN_TOKEN ?? '';
   if (!baseUrl) throw new Error('Missing --base-url');
   if (!adminToken) throw new Error('Missing --admin-token (or PERF_ADMIN_TOKEN)');
-  return { baseUrl, adminToken };
+  return { baseUrl, wsBaseUrl, adminToken };
 }
 
-async function rotate(baseUrl: string, adminToken: string): Promise<void> {
+async function rotateOne(baseUrl: string, adminToken: string, label: string): Promise<void> {
   const resp = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/perf/events`, {
     method: 'POST',
     headers: {
@@ -45,13 +47,16 @@ async function rotate(baseUrl: string, adminToken: string): Promise<void> {
   if (!resp.ok) {
     throw new Error(`POST /api/perf/events failed: ${resp.status} ${text.slice(0, 300)}`);
   }
-  process.stdout.write(`[staging-rotate] ${text}\n`);
+  process.stdout.write(`[staging-rotate][${label}] ${text}\n`);
 }
 
 async function main(): Promise<void> {
   loadAskableEnv();
   const args = parseArgs(process.argv.slice(2));
-  await rotate(args.baseUrl, args.adminToken);
+  await rotateOne(args.baseUrl, args.adminToken, 'app');
+  if (args.wsBaseUrl && args.wsBaseUrl.trim()) {
+    await rotateOne(args.wsBaseUrl, args.adminToken, 'ws');
+  }
 }
 
 void main().catch((e: unknown) => {

@@ -6,6 +6,7 @@ import { config as dotenvConfig } from 'dotenv';
 
 interface Args {
   baseUrl: string;
+  wsBaseUrl?: string;
   runDir: string;
   adminToken: string;
 }
@@ -57,6 +58,7 @@ function parseArgs(argv: string[]): Args {
     }
   }
   const baseUrl = map.get('base-url') ?? '';
+  const wsBaseUrl = map.get('ws-base-url');
   const runDir = map.get('run-dir') ?? '';
   const adminToken = map.get('admin-token') ?? process.env.PERF_ADMIN_TOKEN ?? '';
   if (!baseUrl) {
@@ -68,7 +70,7 @@ function parseArgs(argv: string[]): Args {
   if (!adminToken) {
     throw new Error('Missing --admin-token (or PERF_ADMIN_TOKEN)');
   }
-  return { baseUrl, runDir, adminToken };
+  return { baseUrl, wsBaseUrl, runDir, adminToken };
 }
 
 async function loadSessions(runDir: string): Promise<SessionRecord[]> {
@@ -110,6 +112,34 @@ async function fetchEvents(baseUrl: string, adminToken: string): Promise<PerfEve
     }
   }
   return events;
+}
+
+async function fetchEventsMerged(
+  baseUrl: string,
+  wsBaseUrl: string | undefined,
+  adminToken: string
+): Promise<PerfEventRecord[]> {
+  const appEvents = await fetchEvents(baseUrl, adminToken);
+  if (!wsBaseUrl || !wsBaseUrl.trim()) return appEvents;
+  const wsEvents = await fetchEvents(wsBaseUrl, adminToken);
+  return [...appEvents, ...wsEvents];
+}
+
+function countEndEventsForSessions(
+  events: PerfEventRecord[],
+  sessionIds: string[],
+  eventName: string
+): number {
+  const ids = new Set(sessionIds);
+  let n = 0;
+  for (const e of events) {
+    if (e.phase !== 'end') continue;
+    if (e.event !== eventName) continue;
+    const sid = String((e.fields?.sessionId as string | undefined) ?? '');
+    if (!ids.has(sid)) continue;
+    if (typeof e.valueMs === 'number' && Number.isFinite(e.valueMs)) n++;
+  }
+  return n;
 }
 
 function collectMetric(
@@ -198,7 +228,7 @@ async function main(): Promise<void> {
   loadAskableEnv();
   const args = parseArgs(process.argv.slice(2));
   process.stdout.write(
-    `[staging-collect] using runDir=${args.runDir} baseUrl=${args.baseUrl}\n`
+    `[staging-collect] using runDir=${args.runDir} baseUrl=${args.baseUrl}${args.wsBaseUrl ? ` wsBaseUrl=${args.wsBaseUrl}` : ''}\n`
   );
   const sessions = await loadSessions(args.runDir);
   const sessionIds = sessions.map((s) => s.sessionId);
@@ -206,10 +236,44 @@ async function main(): Promise<void> {
     throw new Error('No sessions found in sessions.json');
   }
 
-  const events = await fetchEvents(args.baseUrl, args.adminToken);
+  const events = await fetchEventsMerged(args.baseUrl, args.wsBaseUrl, args.adminToken);
   process.stdout.write(
     `[staging-collect] fetched ${events.length} events from /api/perf/events\n`
   );
+
+  process.stdout.write(
+    `[staging-collect] fetched events: ${JSON.stringify(events, null, 2)} \n`
+  );
+
+  const upstreamConnectN = countEndEventsForSessions(
+    events,
+    sessionIds,
+    'gemini.upstream.model.connect.ms'
+  );
+  const upstreamResponseN = countEndEventsForSessions(
+    events,
+    sessionIds,
+    'website.upstream.model.first_response.ms'
+  );
+  const turnResponseN = countEndEventsForSessions(
+    events,
+    sessionIds,
+    'website.turn.response.ms'
+  );
+  if (
+    sessionIds.length > 0 &&
+    upstreamConnectN === 0 &&
+    upstreamResponseN === 0 &&
+    turnResponseN === 0
+  ) {
+    process.stderr.write(
+      `[staging-collect] warning: no WebSocket-layer perf events matched this run's sessionIds ` +
+        `(gemini.upstream / website.upstream / website.turn all 0). ` +
+        `Common cause with split deployments: collector is reading only app /api/perf/events. ` +
+        `Pass --ws-base-url so events from ws-server /api/perf/events are merged. ` +
+        `Also verify ASKABLE_PERF_INSTRUMENTATION=1 and ASKABLE_PERF_EVENT_FILE are set on ws-server.\n`
+    );
+  }
 
   const rows: LayerMetricRow[] = [];
 

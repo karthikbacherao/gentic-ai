@@ -408,6 +408,12 @@ From `apps/askable`:
 npm run perf:staging:rotate -- --base-url http://localhost:3000
 ```
 
+If ws-server is on a different deployment/domain:
+
+```bash
+npm run perf:staging:rotate -- --base-url https://<app-domain> --ws-base-url https://<ws-domain>
+```
+
 2) Run staging load and note the emitted run directory:
 
 ```bash
@@ -429,6 +435,15 @@ Expected tail log:
 ```bash
 npm run perf:staging:collect -- \
   --base-url http://localhost:3000 \
+  --run-dir test-results/staging-perf/staging-<timestamp>
+```
+
+If ws-server is separate, include `--ws-base-url` so upstream/conversation events are merged:
+
+```bash
+npm run perf:staging:collect -- \
+  --base-url https://<app-domain> \
+  --ws-base-url https://<ws-domain> \
   --run-dir test-results/staging-perf/staging-<timestamp>
 ```
 
@@ -464,4 +479,145 @@ Notes:
 - `turn.first_response.ms`: first agent response chunk after turn audio send starts.
 - `turn.end_to_end.ms`: turn send start to agent response completion (idle-based close).
 - If instrumentation is enabled on staging (`ASKABLE_PERF_INSTRUMENTATION=1` + `ASKABLE_PERF_EVENT_FILE`), you can correlate server-side events separately by `sessionId`.
+
+### 10.4.1 Production: upstream / conversation layer metrics show `0` (but dev looks fine)
+
+`layer-metrics.json` mixes two sources:
+
+- **Client-measured** (from `sessions.json`): `l1.api.entry_to_session_ready.ms` (when present) and `api.entry_to_intro_audio_on_client.ms` — these work as long as the load script completes turns.
+- **Server WebSocket–measured** (from perf events): `upstream.model.connect.ms`, `upstream.model.response.ms`, `conversation.response.*` — these require `gemini.*` / `website.*` events in the event stream.
+
+In **production**, Askable often runs **two processes**:
+
+- **Next.js** serves `/api/voice/proxy` and `/api/perf/events` (reads `ASKABLE_PERF_EVENT_FILE` in the Next process).
+- **`ws-server.js`** handles WebSocket voice traffic and writes Gemini-related perf lines to **its own** `ASKABLE_PERF_EVENT_FILE` on **its own** filesystem.
+
+If those two files are not the same, the collector only sees HTTP-side events (e.g. `voice_proxy.*`) and **no** `gemini.upstream.model.connect.ms` / `website.*` lines for your sessions — so upstream and conversation layer metrics collapse to **count `0` and p50 `0`**.
+
+**What to fix (pick one):**
+
+1. **Shared event file** — Set the **same** `ASKABLE_PERF_EVENT_FILE` path on **both** Next and `ws-server`, backed by a **shared volume** (or equivalent) so both append to one file.
+2. **Single combined process** — Run `node server.js` (custom Next + WebSocket on one HTTP server) so one process owns both HTTP and WS and one file is enough.
+3. **Env on both** — Ensure `ASKABLE_PERF_INSTRUMENTATION=1` (or `true`) on **both** processes; otherwise the WS side emits nothing.
+
+`perf:staging:collect` prints a warning when this mismatch is detected.
+
+**Split deployment fix (recommended when Next and ws-server are separate services):**
+
+- Enable instrumentation on ws-server:
+  - `ASKABLE_PERF_INSTRUMENTATION=1`
+  - `ASKABLE_PERF_EVENT_FILE=/tmp/askable-perf-events.jsonl` (or another writable path)
+- Use the secured perf endpoint on ws deployment and pass it to collect/rotate:
+  - `--ws-base-url https://<ws-service-domain>`
+- Collector merges events from:
+  - app `--base-url` (`/api/perf/events`)
+  - ws `--ws-base-url` (`/api/perf/events`)
+
+### 10.5 Create a staging regression baseline
+
+Use this command to run a full staging sample (`rotate -> load -> collect`) and store a reusable baseline snapshot:
+
+```bash
+npm run perf:regression:baseline -- \
+  --base-url https://<staging-api-domain> \
+  --ws-base-url https://<staging-ws-domain> \
+  --baseline staging-3s-5t-v1 \
+  --site-id askable-homepage \
+  --sessions 3 \
+  --turns 5 \
+  --concurrency 3
+```
+
+Output:
+
+- Baseline file written to:
+
+```text
+apps/askable/test-results/staging-perf/baselines/staging-3s-5t-v1.json
+```
+
+- Baseline payload includes:
+  - baseline metadata (`baseline`, `createdAt`, `sourceRunDir`, `baseUrl`)
+  - run config snapshot (`siteId`, `sessions`, `turns`, `concurrency`)
+  - collected `layerMetrics` object from that run
+
+Production/release baseline (stored in release directory):
+
+```bash
+npm run perf:regression:baseline -- \
+  --base-url https://<prod-domain> \
+  --ws-base-url https://<prod-ws-domain> \
+  --environment production \
+  --release-version v0.3.0 \
+  --baseline v0.3.0-prod-major-feature-a \
+  --site-id askable-homepage \
+  --sessions 3 \
+  --turns 5 \
+  --concurrency 3
+```
+
+Release baseline output path:
+
+```text
+rlse/v0.3.0/perf/production-baselines/v0.3.0-prod-major-feature-a.json
+```
+
+### 10.6 Run staging regression against baseline
+
+Use this command to execute another staging sample and compare p95 metrics against a saved baseline:
+
+```bash
+npm run perf:regression -- \
+  --base-url https://<staging-api-domain> \
+  --ws-base-url https://<staging-ws-domain> \
+  --baseline staging-3s-5t-v1 \
+  --site-id askable-homepage \
+  --sessions 3 \
+  --turns 5 \
+  --concurrency 3 \
+  --max-regression-pct 20
+```
+
+What it does:
+
+- Runs `rotate -> load -> collect`.
+- Loads baseline from `test-results/staging-perf/baselines/<baseline>.json`.
+- Compares current run vs baseline using **p95** per metric.
+- Flags a regression when current p95 exceeds baseline p95 by more than `--max-regression-pct`.
+
+Reports written under the new run directory:
+
+```text
+apps/askable/test-results/staging-perf/staging-<timestamp>/
+  regression-vs-<baseline>.json
+  regression-vs-<baseline>.md
+```
+
+Exit behavior:
+
+- Exit `0`: pass (no threshold-exceeding regressions)
+- Exit `2`: fail (one or more regressions)
+- Exit `1`: command/runtime error
+
+Production/release regression (for major features and next-release deployment checks):
+
+```bash
+npm run perf:regression -- \
+  --base-url https://<prod-domain> \
+  --ws-base-url https://<prod-ws-domain> \
+  --environment production \
+  --release-version v0.3.0 \
+  --baseline v0.3.0-prod-major-feature-a \
+  --site-id askable-homepage \
+  --sessions 3 \
+  --turns 5 \
+  --concurrency 3 \
+  --max-regression-pct 15
+```
+
+Release regression report output path:
+
+```text
+rlse/v0.3.0/perf/production-regressions/staging-<timestamp>-vs-v0.3.0-prod-major-feature-a.{json,md}
+```
 

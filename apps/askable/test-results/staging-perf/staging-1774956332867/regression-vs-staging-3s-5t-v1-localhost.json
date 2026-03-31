@@ -1,0 +1,9 @@
+{
+  "baseline": "staging-3s-5t-v1-localhost",
+  "baselinePath": "/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/test-results/staging-perf/baselines/staging-3s-5t-v1-localhost.json",
+  "runDir": "/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/test-results/staging-perf/staging-1774956332867",
+  "generatedAt": "2026-03-31T11:25:33.126Z",
+  "maxRegressionPct": 25,
+  "regressions": [],
+  "notes": []
+}

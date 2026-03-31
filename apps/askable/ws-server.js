@@ -36,6 +36,8 @@ process.stdout.write(`[ws-server] ASKABLE_LOG_LEVEL: ${process.env.ASKABLE_LOG_L
 
 const WebSocket = require('ws');
 const http = require('http');
+const fs = require('fs/promises');
+const path = require('path');
 
 // Timestamp prefix when not production or ASKABLE_LOG_TIMESTAMPS is set
 const getTimestampPrefix = () => {
@@ -168,8 +170,84 @@ try {
   logger.warn('⚠️ JWT token validation will be disabled');
 }
 
-// Create HTTP server (needed for WebSocket upgrade)
-const server = http.createServer();
+function isAuthorizedPerfRequest(req) {
+  const adminToken = process.env.PERF_ADMIN_TOKEN;
+  const provided = req.headers['x-perf-admin-token'];
+  return !!adminToken && !!provided && provided === adminToken;
+}
+
+async function handlePerfEventsHttp(req, res) {
+  if (!isAuthorizedPerfRequest(req)) {
+    res.statusCode = 401;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ error: 'unauthorized' }));
+    return;
+  }
+  const eventFile = process.env.ASKABLE_PERF_EVENT_FILE;
+  if (!eventFile) {
+    res.statusCode = 500;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ error: 'ASKABLE_PERF_EVENT_FILE is not set on ws-server' }));
+    return;
+  }
+
+  if (req.method === 'GET') {
+    try {
+      const body = await fs.readFile(eventFile, 'utf8');
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.end(body);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ error: 'failed_to_read_events', message: msg }));
+    }
+    return;
+  }
+
+  if (req.method === 'POST') {
+    const dir = path.dirname(eventFile);
+    const base = path.basename(eventFile);
+    const rotated = path.join(dir, `${base}.${Date.now()}.bak`);
+    try {
+      await fs.mkdir(dir, { recursive: true });
+      try {
+        await fs.rename(eventFile, rotated);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (!msg.includes('ENOENT')) throw e;
+      }
+      await fs.writeFile(eventFile, '', 'utf8');
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ ok: true, activeFile: eventFile, rotatedFile: rotated }));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ error: 'failed_to_rotate_events', message: msg }));
+    }
+    return;
+  }
+
+  res.statusCode = 405;
+  res.setHeader('Allow', 'GET, POST');
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify({ error: 'method_not_allowed' }));
+}
+
+// Create HTTP server (needed for WebSocket upgrade + perf events endpoint)
+const server = http.createServer((req, res) => {
+  const pathname = (req.url || '').split('?')[0] || '';
+  if (pathname === '/api/perf/events') {
+    void handlePerfEventsHttp(req, res);
+    return;
+  }
+  res.statusCode = 404;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify({ error: 'not_found' }));
+});
 
 // Create WebSocket server
 // Use verifyClient to accept all paths starting with /api/voice/ws

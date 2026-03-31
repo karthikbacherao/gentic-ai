@@ -1,0 +1,11 @@
+{
+  "baseline": "release-perf-baseline",
+  "baselinePath": "/Users/karthikabacherao/work/gentic-app-base-2/rlse/v0.3.0/perf/production-baselines/release-perf-baseline.json",
+  "runDir": "/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/test-results/staging-perf/staging-1774962904478",
+  "generatedAt": "2026-03-31T13:15:09.986Z",
+  "maxRegressionPct": 25,
+  "releaseVersion": "v0.3.0",
+  "environment": "production",
+  "regressions": [],
+  "notes": []
+}

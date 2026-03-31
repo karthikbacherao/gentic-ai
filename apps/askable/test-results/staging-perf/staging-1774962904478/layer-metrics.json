@@ -1,0 +1,61 @@
+{
+  "generatedAt": "2026-03-31T13:15:09.980Z",
+  "metrics": [
+    {
+      "metric": "l1.api.entry_to_session_ready.ms",
+      "p50": 2971,
+      "p95": 2971,
+      "p99": 2971,
+      "mean": 2971,
+      "count": 1
+    },
+    {
+      "metric": "api.entry_to_intro_audio_on_client.ms",
+      "p50": 5942,
+      "p95": 5942,
+      "p99": 5942,
+      "mean": 5942,
+      "count": 1
+    },
+    {
+      "metric": "upstream.model.connect.ms",
+      "p50": 21,
+      "p95": 21,
+      "p99": 21,
+      "mean": 21,
+      "count": 1
+    },
+    {
+      "metric": "upstream.model.response.ms",
+      "p50": 5236,
+      "p95": 5279.2,
+      "p99": 5283.04,
+      "mean": 5236,
+      "count": 2
+    },
+    {
+      "metric": "conversation.response.vad_complete_to_first_audio.ms",
+      "p50": 5334,
+      "p95": 5378.1,
+      "p99": 5382.02,
+      "mean": 5334,
+      "count": 2
+    },
+    {
+      "metric": "conversation.response.normal.ms",
+      "p50": 5334,
+      "p95": 5378.1,
+      "p99": 5382.02,
+      "mean": 5334,
+      "count": 2
+    },
+    {
+      "metric": "conversation.response.with_tool_calls.ms",
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "count": 0
+    }
+  ]
+}
