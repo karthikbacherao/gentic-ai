@@ -34,6 +34,7 @@ interface SessionResult {
   wsUrl: string;
   wsConnectMs: number;
   sessionInitMs: number;
+  introFirstResponseMs: number | null;
   turns: TurnResult[];
   success: boolean;
   error?: string;
@@ -169,7 +170,7 @@ function withSampleRate(wsUrl: string, sampleRate: number): string {
 async function waitForIntroCompletion(
   ws: WebSocket,
   timeoutMs: number
-): Promise<void> {
+): Promise<{ introFirstResponseMs: number | null }> {
   let firstAgentActivityAt: number | null = null;
   let lastAgentActivityAt: number | null = null;
   let done = false;
@@ -204,6 +205,10 @@ async function waitForIntroCompletion(
       await sleep(40);
     }
     process.stdout.write('[staging-load] intro warmup done\n');
+    return {
+      introFirstResponseMs:
+        firstAgentActivityAt != null ? firstAgentActivityAt - startedAt : null,
+    };
   } finally {
     ws.off('message', onMessage);
   }
@@ -360,7 +365,7 @@ async function runSession(
     const turns: TurnResult[] = [];
 
     // Wait for auto-intro to complete so measured turns start cleanly.
-    await waitForIntroCompletion(ws, args.introWarmupMs);
+    const intro = await waitForIntroCompletion(ws, args.introWarmupMs);
     // Extra guard for voice-proxy gate (agentIntroComplete is flipped ~2s after intro start).
     await sleep(args.postIntroGraceMs);
 
@@ -391,6 +396,7 @@ async function runSession(
       wsUrl,
       wsConnectMs: connectMs,
       sessionInitMs: created.e2eMs,
+      introFirstResponseMs: intro.introFirstResponseMs,
       turns,
       success,
       error: success ? undefined : turns.find((t) => !t.success)?.error,
@@ -404,6 +410,7 @@ async function runSession(
       wsUrl: '',
       wsConnectMs: 0,
       sessionInitMs: 0,
+      introFirstResponseMs: null,
       turns: [],
       success: false,
       error: msg,

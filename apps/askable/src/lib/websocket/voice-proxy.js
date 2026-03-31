@@ -370,6 +370,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
   const sendGeminiMessageOrQueue = (obj) => {
     try {
+      if (obj?.realtimeInput?.audio) {
+        startUpstreamFirstResponseMeasure();
+      }
       const json = JSON.stringify(obj);
       if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
         geminiWs.send(json);
@@ -435,6 +438,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let agentIntroComplete = false;
   let agentSpeakingNotificationSent = false; // Track if we've notified client that agent is speaking
   let upstreamFirstResponsePending = false;
+  let turnResponsePending = false;
+  let turnHadToolCalls = false;
   const connectionStartTime = Date.now();
   let sessionEndedEventSent = false; // Ensure session_end analytics is emitted at most once
 
@@ -453,6 +458,27 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     PERF.measure('website.upstream.model.first_response.ms', 'end', {
       sessionId,
       siteId: session.siteId,
+    });
+  };
+
+  const startTurnResponseMeasure = (source) => {
+    if (turnResponsePending) return;
+    turnResponsePending = true;
+    turnHadToolCalls = false;
+    PERF.measure('website.turn.response.ms', 'start', {
+      sessionId,
+      siteId: session.siteId,
+      source,
+    });
+  };
+
+  const finishTurnResponseMeasure = () => {
+    if (!turnResponsePending) return;
+    turnResponsePending = false;
+    PERF.measure('website.turn.response.ms', 'end', {
+      sessionId,
+      siteId: session.siteId,
+      hadToolCalls: turnHadToolCalls,
     });
   };
 
@@ -874,9 +900,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     while (messageQueue.length > 0) {
       const queuedMessage = messageQueue.shift();
       if (queuedMessage && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+        const isAudioMessage = queuedMessage.includes('"audio"');
+        if (isAudioMessage) {
+          startUpstreamFirstResponseMeasure();
+        }
         geminiWs.send(queuedMessage);
         processedCount++;
-        const isAudioMessage = queuedMessage.includes('"audio"');
         logger.trace('📤 [VoiceProxy] Sent queued message to Gemini', {
           sessionId,
           messageType: isAudioMessage ? 'audio chunk' : 'other',
@@ -1521,6 +1550,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         if (toolCall && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
           const functionCalls = toolCall.functionCalls || toolCall.function_calls || [];
           if (functionCalls.length > 0) {
+            turnHadToolCalls = true;
             logger.info('🔧 [VoiceProxy] Tool call execution started', {
               sessionId,
               count: functionCalls.length,
@@ -2098,6 +2128,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             });
             
             if (inlineData?.data) {
+              finishTurnResponseMeasure();
               finishUpstreamFirstResponseMeasure();
               // Agent is speaking - cancel no-response-after-agent timeout
               if (noResponseAfterAgentTimer) {
@@ -2263,7 +2294,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         
         // Handle audio chunks from client
         if (message.type === 'audio' && message.audio) {
-          startUpstreamFirstResponseMeasure();
+          startTurnResponseMeasure('clientAudioChunk');
           logger.trace('🎙️ [VoiceProxy] Received audio chunk from client', {
             sessionId,
             audioLength: message.audio.length,
@@ -2391,6 +2422,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
             // Gemini is ready and setup is sent - send immediately
             const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
+            if (message.type === 'audio') {
+              startUpstreamFirstResponseMeasure();
+            }
             logger.trace('📤 [VoiceProxy] Sending message to Gemini', {
               sessionId,
               messageType,

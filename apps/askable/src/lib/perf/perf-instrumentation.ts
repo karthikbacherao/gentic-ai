@@ -23,6 +23,24 @@ export type PerfMeasurePhase = 'start' | 'end';
 const inFlight = new Map<string, number>();
 const eventFilePath = process.env.ASKABLE_PERF_EVENT_FILE;
 
+function toKeyPart(v: unknown): string {
+  return typeof v === 'string' && v.trim() ? v.trim() : '';
+}
+
+function measureKey(
+  event: string,
+  fields?: Record<string, unknown>
+): string {
+  const sessionId = toKeyPart(fields?.sessionId);
+  const siteId = toKeyPart(fields?.siteId);
+  const tenantId = toKeyPart(fields?.tenantId);
+  const userId = toKeyPart(fields?.userId);
+  if (!sessionId && !siteId && !tenantId && !userId) {
+    return event;
+  }
+  return `${event}::${sessionId}::${siteId}::${tenantId}::${userId}`;
+}
+
 function appendPerfEventFile(payload: Record<string, unknown>): void {
   if (!eventFilePath) return;
   try {
@@ -40,8 +58,9 @@ export const PERF = {
   ): void {
     if (!isPerfInstrumentationEnabled()) return;
     const now = Date.now();
+    const key = measureKey(event, fields);
     if (phase === 'start') {
-      inFlight.set(event, now);
+      inFlight.set(key, now);
       appendPerfEventFile({
         ts: now,
         event,
@@ -51,9 +70,9 @@ export const PERF = {
       logPerfEvent(event, { phase, ...(fields ?? {}) });
       return;
     }
-    const start = inFlight.get(event);
+    const start = inFlight.get(key);
     const valueMs = start != null ? now - start : undefined;
-    if (start != null) inFlight.delete(event);
+    if (start != null) inFlight.delete(key);
     appendPerfEventFile({
       ts: now,
       event,

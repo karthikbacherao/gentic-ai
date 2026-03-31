@@ -390,7 +390,62 @@ Optional flags:
 - `--first-response-timeout-ms 45000`
 - `--inter-chunk-delay-ms 30`
 
-### 10.3 Output artifacts for staging load
+### 10.3 Collect layer metrics for a staging load run
+
+Use this 3-step flow to collect run-level + layer-level metrics from instrumentation events.
+
+Pre-reqs:
+
+- `ASKABLE_PERF_INSTRUMENTATION=1` must be enabled on the running server.
+- `ASKABLE_PERF_EVENT_FILE` must be set on the running server (example: `/tmp/askable-perf-events.jsonl`).
+- `PERF_ADMIN_TOKEN` must be set locally (or pass `--admin-token` to collect scripts).
+
+From `apps/askable`:
+
+1) Rotate the active perf event file so the next run has a clean event window:
+
+```bash
+npm run perf:staging:rotate -- --base-url http://localhost:3000
+```
+
+2) Run staging load and note the emitted run directory:
+
+```bash
+npm run perf:staging:load -- \
+  --base-url http://localhost:3000 \
+  --sessions 1 \
+  --turns 5 \
+  --concurrency 1
+```
+
+Expected tail log:
+
+```text
+[staging-load] complete. output: .../apps/askable/test-results/staging-perf/staging-<timestamp>
+```
+
+3) Collect server-side events for that exact run directory:
+
+```bash
+npm run perf:staging:collect -- \
+  --base-url http://localhost:3000 \
+  --run-dir test-results/staging-perf/staging-<timestamp>
+```
+
+Expected collect log:
+
+```text
+[staging-collect] fetched <N> events from /api/perf/events
+[staging-collect] wrote layer metrics to test-results/staging-perf/staging-<timestamp>/layer-metrics.{json,csv}
+```
+
+Quick verification:
+
+- Open `test-results/staging-perf/staging-<timestamp>/summary.md` for turn metrics.
+- Open `test-results/staging-perf/staging-<timestamp>/layer-metrics.json` for layer metrics.
+- Confirm non-zero counts for expected layers (for example `l1.api.entry_to_session_ready.ms`, `upstream.model.connect.ms`, and `upstream.model.first_response.ms` when matching events exist).
+
+### 10.4 Output artifacts for staging load
 
 Written under:
 
@@ -400,6 +455,8 @@ apps/askable/test-results/staging-perf/staging-<timestamp>/
   run-config.json
   sessions.json
   metrics.csv
+  layer-metrics.json
+  layer-metrics.csv
 ```
 
 Notes:

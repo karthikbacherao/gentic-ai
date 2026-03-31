@@ -20,6 +20,9 @@ interface SessionTurn {
 
 interface SessionRecord {
   sessionId: string;
+  sessionInitMs?: number;
+  wsConnectMs?: number;
+  introFirstResponseMs?: number | null;
   turns: SessionTurn[];
 }
 
@@ -77,6 +80,9 @@ async function loadSessions(runDir: string): Promise<SessionRecord[]> {
   }>;
   return parsed.map((s) => ({
     sessionId: s.sessionId,
+    sessionInitMs: (s as { sessionInitMs?: number }).sessionInitMs,
+    wsConnectMs: (s as { wsConnectMs?: number }).wsConnectMs,
+    introFirstResponseMs: (s as { introFirstResponseMs?: number | null }).introFirstResponseMs,
     turns: s.turns ?? [],
   }));
 }
@@ -109,7 +115,8 @@ async function fetchEvents(baseUrl: string, adminToken: string): Promise<PerfEve
 function collectMetric(
   events: PerfEventRecord[],
   sessionIds: string[],
-  eventName: string
+  eventName: string,
+  predicate?: (e: PerfEventRecord) => boolean
 ): number[] {
   if (sessionIds.length === 0) return [];
   const ids = new Set(sessionIds);
@@ -119,6 +126,7 @@ function collectMetric(
     if (e.event !== eventName) continue;
     const sid = String((e.fields?.sessionId as string | undefined) ?? '');
     if (!ids.has(sid)) continue;
+    if (predicate && !predicate(e)) continue;
     if (typeof e.valueMs === 'number' && Number.isFinite(e.valueMs)) {
       out.push(e.valueMs);
     }
@@ -205,11 +213,40 @@ async function main(): Promise<void> {
 
   const rows: LayerMetricRow[] = [];
 
-  const l1 = collectMetricAny(events, sessionIds, [
+  const l1FromSessions = sessions
+    .map((s) =>
+      typeof s.sessionInitMs === 'number' && Number.isFinite(s.sessionInitMs)
+        ? s.sessionInitMs
+        : null
+    )
+    .filter((v): v is number => typeof v === 'number');
+
+  const l1FromEvents = collectMetricAny(events, sessionIds, [
     'voice_proxy.l1.entry_to_session_ready.ms',
     'voice_proxy.request.total',
   ]);
+  const l1 = l1FromSessions.length > 0 ? l1FromSessions : l1FromEvents;
   rows.push(toRow('l1.api.entry_to_session_ready.ms', distribution(l1)));
+
+  const apiEntryToFirstAgentAudio = sessions
+    .map((s) => {
+      if (typeof s.sessionInitMs !== 'number' || !Number.isFinite(s.sessionInitMs)) return null;
+      if (typeof s.wsConnectMs !== 'number' || !Number.isFinite(s.wsConnectMs)) return null;
+      if (
+        typeof s.introFirstResponseMs !== 'number' ||
+        !Number.isFinite(s.introFirstResponseMs)
+      ) {
+        return null;
+      }
+      return s.sessionInitMs + s.wsConnectMs + s.introFirstResponseMs;
+    })
+    .filter((v): v is number => typeof v === 'number');
+  rows.push(
+    toRow(
+      'api.entry_to_intro_audio_on_client.ms',
+      distribution(apiEntryToFirstAgentAudio)
+    )
+  );
 
   const upstreamConnect = collectMetric(
     events,
@@ -218,15 +255,47 @@ async function main(): Promise<void> {
   );
   rows.push(toRow('upstream.model.connect.ms', distribution(upstreamConnect)));
 
-  const upstreamFirstResponse = collectMetric(
+  const upstreamResponse = collectMetric(
     events,
     sessionIds,
     'website.upstream.model.first_response.ms'
   );
   rows.push(
+    toRow('upstream.model.response.ms', distribution(upstreamResponse))
+  );
+
+  const turnResponseAll = collectMetric(
+    events,
+    sessionIds,
+    'website.turn.response.ms'
+  );
+  rows.push(
     toRow(
-      'upstream.model.first_response.ms',
-      distribution(upstreamFirstResponse)
+      'conversation.response.vad_complete_to_first_audio.ms',
+      distribution(turnResponseAll)
+    )
+  );
+
+  const turnResponseNormal = collectMetric(
+    events,
+    sessionIds,
+    'website.turn.response.ms',
+    (e) => (e.fields?.hadToolCalls as boolean | undefined) !== true
+  );
+  rows.push(
+    toRow('conversation.response.normal.ms', distribution(turnResponseNormal))
+  );
+
+  const turnResponseWithToolCalls = collectMetric(
+    events,
+    sessionIds,
+    'website.turn.response.ms',
+    (e) => (e.fields?.hadToolCalls as boolean | undefined) === true
+  );
+  rows.push(
+    toRow(
+      'conversation.response.with_tool_calls.ms',
+      distribution(turnResponseWithToolCalls)
     )
   );
 
