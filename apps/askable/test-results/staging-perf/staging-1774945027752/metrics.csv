@@ -1,0 +1,6 @@
+session_index,session_id,turn_index,first_response_ms,turn_end_to_end_ms,success,error
+0,session_1774944924202_staging-,1,,,false,No agent response for turn 1 (session session_1774944924202_staging-)
+0,session_1774944924202_staging-,2,,,false,No agent response for turn 2 (session session_1774944924202_staging-)
+0,session_1774944924202_staging-,3,,,false,No agent response for turn 3 (session session_1774944924202_staging-)
+0,session_1774944924202_staging-,4,,,false,No agent response for turn 4 (session session_1774944924202_staging-)
+0,session_1774944924202_staging-,5,,,false,No agent response for turn 5 (session session_1774944924202_staging-)

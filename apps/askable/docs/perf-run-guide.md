@@ -332,3 +332,79 @@ The compare CLI exits non‑zero when regressions exceed configured thresholds (
 
 If you follow the steps above and still see unexpected output, capture the `summary.md` and relevant logs and treat them as artifacts alongside your run ID. This makes it easy to reason about regressions across releases.
 
+---
+
+## 10. Staging load run (real audio, n sessions x m turns)
+
+For Cloud Run staging validation, you can run a dedicated load script that:
+
+- creates `n` real widget sessions,
+- sends `m` real audio turns (Google TTS generated),
+- waits for the agent response and speaking completion (idle-based turn close),
+- writes aggregate latency reports.
+
+### 10.1 One-time: generate 5 Askable question audio files
+
+From `apps/askable`:
+
+```bash
+npm run perf:tts:generate
+```
+
+This uses Google TTS (same pattern as customer regression tests) and writes:
+
+```text
+scripts/perf/audio/askable-questions/
+  askable-turn-1.linear16.b64
+  askable-turn-1.wav
+  askable-turn-2.linear16.b64
+  askable-turn-2.wav
+  askable-turn-3.linear16.b64
+  askable-turn-3.wav
+  askable-turn-4.linear16.b64
+  askable-turn-4.wav
+  askable-turn-5.linear16.b64
+  askable-turn-5.wav
+  manifest.json
+```
+
+Env requirement:
+
+- `GOOGLE_CLOUD_TTS_API_KEY` (or fallback `GOOGLE_GENERATIVE_AI_API_KEY`)
+
+### 10.2 Run staging load
+
+```bash
+npm run perf:staging:load -- \
+  --base-url https://<staging-api-domain> \
+  --site-id askable-homepage \
+  --sessions 20 \
+  --turns 5 \
+  --concurrency 5
+```
+
+Optional flags:
+
+- `--audio-dir scripts/perf/audio/askable-questions`
+- `--turn-timeout-ms 90000`
+- `--first-response-timeout-ms 45000`
+- `--inter-chunk-delay-ms 30`
+
+### 10.3 Output artifacts for staging load
+
+Written under:
+
+```text
+apps/askable/test-results/staging-perf/staging-<timestamp>/
+  summary.md
+  run-config.json
+  sessions.json
+  metrics.csv
+```
+
+Notes:
+
+- `turn.first_response.ms`: first agent response chunk after turn audio send starts.
+- `turn.end_to_end.ms`: turn send start to agent response completion (idle-based close).
+- If instrumentation is enabled on staging (`ASKABLE_PERF_INSTRUMENTATION=1` + `ASKABLE_PERF_EVENT_FILE`), you can correlate server-side events separately by `sessionId`.
+

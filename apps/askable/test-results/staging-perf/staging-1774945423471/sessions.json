@@ -1,0 +1,44 @@
+[
+  {
+    "sessionIndex": 0,
+    "sessionId": "session_1774945331439_staging-",
+    "wsUrl": "ws://localhost:3001/api/voice/ws?sessionId=session_1774945331439_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzQ5NDUzMzE0Mzlfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056UTVORFV6TWprNSIsImlhdCI6MTc3NDk0NTMzMSwiZXhwIjoxNzc0OTQ4OTMxfQ.hoZvrzUEBJcEkAmXNZvLsuvKjarCBvyKAE0BW7YF6t8&sample-rate=16000",
+    "wsConnectMs": 17,
+    "sessionInitMs": 1796,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 4693,
+        "turnEndToEndMs": 10382,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 5963,
+        "turnEndToEndMs": 11401,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 5944,
+        "turnEndToEndMs": 10074,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 7936,
+        "turnEndToEndMs": 12668,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": null,
+        "turnEndToEndMs": null,
+        "success": false,
+        "error": "No agent response for turn 5 (session session_1774945331439_staging-)"
+      }
+    ],
+    "success": false,
+    "error": "No agent response for turn 5 (session session_1774945331439_staging-)"
+  }
+]

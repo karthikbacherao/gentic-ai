@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-03-31T08:04:28.464Z",
+  "sampleRateHertz": 16000,
+  "encoding": "LINEAR16",
+  "turns": [
+    {
+      "turn": 1,
+      "question": "What is Askable and what does it do?",
+      "linear16File": "askable-turn-1.linear16.b64",
+      "wavFile": "askable-turn-1.wav",
+      "bytes": 65560
+    },
+    {
+      "turn": 2,
+      "question": "How does Askable help me add voice AI to my website?",
+      "linear16File": "askable-turn-2.linear16.b64",
+      "wavFile": "askable-turn-2.wav",
+      "bytes": 108976
+    },
+    {
+      "turn": 3,
+      "question": "What industries is Askable best suited for?",
+      "linear16File": "askable-turn-3.linear16.b64",
+      "wavFile": "askable-turn-3.wav",
+      "bytes": 83272
+    },
+    {
+      "turn": 4,
+      "question": "Can you explain how Askable handles customer data and privacy?",
+      "linear16File": "askable-turn-4.linear16.b64",
+      "wavFile": "askable-turn-4.wav",
+      "bytes": 123920
+    },
+    {
+      "turn": 5,
+      "question": "How quickly can I get an Askable voice agent live on my site?",
+      "linear16File": "askable-turn-5.linear16.b64",
+      "wavFile": "askable-turn-5.wav",
+      "bytes": 128332
+    }
+  ]
+}

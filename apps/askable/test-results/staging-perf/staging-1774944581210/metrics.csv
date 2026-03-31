@@ -1,0 +1,28 @@
+session_index,session_id,turn_index,first_response_ms,turn_end_to_end_ms,success,error
+2,session_1774944334223_staging-,1,3078,8236,true,
+2,session_1774944334223_staging-,2,,,false,No agent response for turn 2 (session session_1774944334223_staging-)
+0,session_1774944334215_staging-,1,3233,10688,true,
+0,session_1774944334215_staging-,2,,,false,No agent response for turn 2 (session session_1774944334215_staging-)
+1,session_1774944334227_staging-,1,3434,9597,true,
+1,session_1774944334227_staging-,2,5844,11620,true,
+1,session_1774944334227_staging-,3,,,false,No agent response for turn 3 (session session_1774944334227_staging-)
+4,session_1774944394818_staging-,1,1824,10254,true,
+4,session_1774944394818_staging-,2,,,false,No agent response for turn 2 (session session_1774944394818_staging-)
+3,session_1774944390865_staging-,1,2893,9051,true,
+3,session_1774944390865_staging-,2,5534,9797,true,
+3,session_1774944390865_staging-,3,,,false,No agent response for turn 3 (session session_1774944390865_staging-)
+5,session_1774944403692_staging-,1,2532,8333,true,
+5,session_1774944403692_staging-,2,6335,12628,true,
+5,session_1774944403692_staging-,3,,,false,No agent response for turn 3 (session session_1774944403692_staging-)
+7,session_1774944457712_staging-,1,2497,7596,true,
+7,session_1774944457712_staging-,2,,,false,No agent response for turn 2 (session session_1774944457712_staging-)
+6,session_1774944453215_staging-,1,5620,13020,true,
+6,session_1774944453215_staging-,2,5436,11775,true,
+6,session_1774944453215_staging-,3,,,false,No agent response for turn 3 (session session_1774944453215_staging-)
+8,session_1774944472752_staging-,1,3012,10641,true,
+8,session_1774944472752_staging-,2,6243,10816,true,
+8,session_1774944472752_staging-,3,2197,3761,true,
+8,session_1774944472752_staging-,4,,,false,No agent response for turn 4 (session session_1774944472752_staging-)
+9,session_1774944513435_staging-,1,2487,9999,true,
+9,session_1774944513435_staging-,2,6030,11056,true,
+9,session_1774944513435_staging-,3,,,false,No agent response for turn 3 (session session_1774944513435_staging-)
