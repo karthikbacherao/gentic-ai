@@ -1,0 +1,15 @@
+{
+  "baseUrl": "http://localhost:3000",
+  "siteId": "askable-homepage",
+  "sessions": 1,
+  "turns": 5,
+  "concurrency": 2,
+  "audioDir": "/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/scripts/perf/audio/askable-questions",
+  "turnTimeoutMs": 45000,
+  "firstResponseTimeoutMs": 20000,
+  "interChunkDelayMs": 100,
+  "wsSampleRate": 16000,
+  "introWarmupMs": 25000,
+  "postIntroGraceMs": 3000,
+  "preTurnQuietMs": 1500
+}

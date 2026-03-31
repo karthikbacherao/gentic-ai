@@ -298,9 +298,6 @@ async function runTurn(
       return finish('WS closed while sending audio');
     }
     const payload = JSON.stringify({ type: 'audio', audio: toBase64(chunk) });
-    process.stdout.write(
-      `[staging-load][turn ${turnIndex}] sending audio chunk bytes=${chunk.length}\n`
-    );
     ws.send(payload);
     await sleep(args.interChunkDelayMs);
   }

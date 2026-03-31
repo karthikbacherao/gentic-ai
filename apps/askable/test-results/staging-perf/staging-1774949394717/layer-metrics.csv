@@ -1,0 +1,4 @@
+metric,p50,p95,p99,mean,count
+l1.api.entry_to_session_ready.ms,3261,3261,3261,3261,1
+upstream.model.connect.ms,333,333,333,333,1
+upstream.model.first_response.ms,0,0,0,0,0

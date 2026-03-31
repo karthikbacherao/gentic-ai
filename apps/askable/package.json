@@ -26,6 +26,8 @@
     "perf:build": "tsc -p scripts/perf/tsconfig.build.json",
     "perf:tts:generate": "npm run perf:build && node scripts/perf/dist/staging/generate-askable-tts.js",
     "perf:staging:load": "npm run perf:build && node scripts/perf/dist/staging/staging-load-run.js",
+    "perf:staging:collect": "npm run perf:build && node scripts/perf/dist/staging/collect-staging-events.js",
+    "perf:staging:rotate": "npm run perf:build && node scripts/perf/dist/staging/rotate-staging-events.js",
     "test": "vitest",
     "test:unit": "vitest run src/__tests__/unit",
     "test:unit:watch": "vitest --watch src/__tests__/unit",

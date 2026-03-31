@@ -74,6 +74,7 @@ function createServerVad(options = {}) {
   const START_NOISE_MULTIPLIER = options.startNoiseMultiplier ?? 2.5;
   const CONTINUE_NOISE_MULTIPLIER = options.continueNoiseMultiplier ?? 2.0;
   const NOISE_FLOOR_EMA_ALPHA = options.noiseFloorEmaAlpha ?? 0.05;
+  const MAX_NOISE_FLOOR_RMS = options.maxNoiseFloorRms ?? 0.05;
   const START_DEBOUNCE_MS = options.startDebounceMs ?? 150;
   // How long we must keep receiving (near-)silent audio frames before ending a segment.
   // Higher values reduce premature ends during brief pauses, at the cost of a slightly
@@ -121,6 +122,7 @@ function createServerVad(options = {}) {
     if (!activityActive) {
       const clamped = Math.min(Math.max(rms, 0), 1);
       noiseFloorRms = (1 - NOISE_FLOOR_EMA_ALPHA) * noiseFloorRms + NOISE_FLOOR_EMA_ALPHA * clamped;
+      noiseFloorRms = Math.min(noiseFloorRms, MAX_NOISE_FLOOR_RMS);
     }
 
     const bargeInGuard = context?.bargeInGuard === true;

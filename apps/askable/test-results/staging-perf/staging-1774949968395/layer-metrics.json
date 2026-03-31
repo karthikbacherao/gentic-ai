@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-03-31T09:39:50.834Z",
+  "metrics": [
+    {
+      "metric": "l1.api.entry_to_session_ready.ms",
+      "p50": 3325,
+      "p95": 3325,
+      "p99": 3325,
+      "mean": 3325,
+      "count": 1
+    },
+    {
+      "metric": "upstream.model.connect.ms",
+      "p50": 170,
+      "p95": 170,
+      "p99": 170,
+      "mean": 170,
+      "count": 1
+    },
+    {
+      "metric": "upstream.model.first_response.ms",
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "count": 0
+    }
+  ]
+}

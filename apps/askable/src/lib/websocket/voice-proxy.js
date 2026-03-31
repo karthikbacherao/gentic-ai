@@ -434,8 +434,27 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let agentFinishedSpeaking = false;
   let agentIntroComplete = false;
   let agentSpeakingNotificationSent = false; // Track if we've notified client that agent is speaking
+  let upstreamFirstResponsePending = false;
   const connectionStartTime = Date.now();
   let sessionEndedEventSent = false; // Ensure session_end analytics is emitted at most once
+
+  const startUpstreamFirstResponseMeasure = () => {
+    if (upstreamFirstResponsePending) return;
+    upstreamFirstResponsePending = true;
+    PERF.measure('website.upstream.model.first_response.ms', 'start', {
+      sessionId,
+      siteId: session.siteId,
+    });
+  };
+
+  const finishUpstreamFirstResponseMeasure = () => {
+    if (!upstreamFirstResponsePending) return;
+    upstreamFirstResponsePending = false;
+    PERF.measure('website.upstream.model.first_response.ms', 'end', {
+      sessionId,
+      siteId: session.siteId,
+    });
+  };
 
   // Helper function to trigger summary generation via API route
   const triggerSummaryGeneration = async () => {
@@ -2079,6 +2098,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             });
             
             if (inlineData?.data) {
+              finishUpstreamFirstResponseMeasure();
               // Agent is speaking - cancel no-response-after-agent timeout
               if (noResponseAfterAgentTimer) {
                 clearTimeout(noResponseAfterAgentTimer);
@@ -2151,6 +2171,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             .join('');
           
           if (textParts) {
+            // finishUpstreamFirstResponseMeasure();
             const textMessage = {
               type: 'text',
               text: textParts,
@@ -2242,6 +2263,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         
         // Handle audio chunks from client
         if (message.type === 'audio' && message.audio) {
+          startUpstreamFirstResponseMeasure();
           logger.trace('🎙️ [VoiceProxy] Received audio chunk from client', {
             sessionId,
             audioLength: message.audio.length,

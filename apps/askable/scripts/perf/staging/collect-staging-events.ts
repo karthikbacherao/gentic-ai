@@ -1,0 +1,244 @@
+import fs from 'fs/promises';
+import path from 'path';
+import { distribution } from '../utils/stats';
+import type { MetricDistribution } from '../types';
+import { config as dotenvConfig } from 'dotenv';
+
+interface Args {
+  baseUrl: string;
+  runDir: string;
+  adminToken: string;
+}
+
+interface SessionTurn {
+  turnIndex: number;
+  firstResponseMs: number | null;
+  turnEndToEndMs: number | null;
+  success: boolean;
+  error?: string;
+}
+
+interface SessionRecord {
+  sessionId: string;
+  turns: SessionTurn[];
+}
+
+interface PerfEventRecord {
+  ts?: number;
+  event?: string;
+  phase?: string;
+  valueMs?: number;
+  fields?: Record<string, unknown>;
+}
+
+function loadAskableEnv(): void {
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  dotenvConfig({ path: '.env', quiet: true });
+  dotenvConfig({ path: '.env.local', quiet: true });
+  dotenvConfig({ path: `.env.${nodeEnv}`, quiet: true });
+  dotenvConfig({ path: `.env.${nodeEnv}.local`, quiet: true });
+}
+
+function parseArgs(argv: string[]): Args {
+  const map = new Map<string, string>();
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) continue;
+    const key = a.slice(2);
+    const val = argv[i + 1];
+    if (val && !val.startsWith('--')) {
+      map.set(key, val);
+      i++;
+    } else {
+      map.set(key, 'true');
+    }
+  }
+  const baseUrl = map.get('base-url') ?? '';
+  const runDir = map.get('run-dir') ?? '';
+  const adminToken = map.get('admin-token') ?? process.env.PERF_ADMIN_TOKEN ?? '';
+  if (!baseUrl) {
+    throw new Error('Missing --base-url');
+  }
+  if (!runDir) {
+    throw new Error('Missing --run-dir');
+  }
+  if (!adminToken) {
+    throw new Error('Missing --admin-token (or PERF_ADMIN_TOKEN)');
+  }
+  return { baseUrl, runDir, adminToken };
+}
+
+async function loadSessions(runDir: string): Promise<SessionRecord[]> {
+  const p = path.resolve(runDir, 'sessions.json');
+  const raw = await fs.readFile(p, 'utf8');
+  const parsed = JSON.parse(raw) as Array<{
+    sessionId: string;
+    turns: SessionTurn[];
+  }>;
+  return parsed.map((s) => ({
+    sessionId: s.sessionId,
+    turns: s.turns ?? [],
+  }));
+}
+
+async function fetchEvents(baseUrl: string, adminToken: string): Promise<PerfEventRecord[]> {
+  const resp = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/perf/events`, {
+    method: 'GET',
+    headers: {
+      'x-perf-admin-token': adminToken,
+    },
+  });
+  if (!resp.ok) {
+    const text = await resp.text();
+    throw new Error(`GET /api/perf/events failed: ${resp.status} ${text.slice(0, 300)}`);
+  }
+  const text = await resp.text();
+  const events: PerfEventRecord[] = [];
+  for (const line of text.split('\n')) {
+    const s = line.trim();
+    if (!s) continue;
+    try {
+      events.push(JSON.parse(s) as PerfEventRecord);
+    } catch {
+      // ignore malformed
+    }
+  }
+  return events;
+}
+
+function collectMetric(
+  events: PerfEventRecord[],
+  sessionIds: string[],
+  eventName: string
+): number[] {
+  if (sessionIds.length === 0) return [];
+  const ids = new Set(sessionIds);
+  const out: number[] = [];
+  for (const e of events) {
+    if (e.phase !== 'end') continue;
+    if (e.event !== eventName) continue;
+    const sid = String((e.fields?.sessionId as string | undefined) ?? '');
+    if (!ids.has(sid)) continue;
+    if (typeof e.valueMs === 'number' && Number.isFinite(e.valueMs)) {
+      out.push(e.valueMs);
+    }
+  }
+  return out;
+}
+
+function collectMetricAny(
+  events: PerfEventRecord[],
+  sessionIds: string[],
+  eventNames: string[]
+): number[] {
+  const out: number[] = [];
+  for (const name of eventNames) {
+    out.push(...collectMetric(events, sessionIds, name));
+  }
+  return out;
+}
+
+interface LayerMetricRow {
+  metric: string;
+  p50: number;
+  p95: number;
+  p99: number;
+  mean: number;
+  count: number;
+}
+
+function toRow(metric: string, dist: MetricDistribution): LayerMetricRow {
+  return {
+    metric,
+    p50: dist.p50,
+    p95: dist.p95,
+    p99: dist.p99,
+    mean: dist.mean,
+    count: dist.count,
+  };
+}
+
+async function writeLayerMetrics(
+  runDir: string,
+  rows: LayerMetricRow[]
+): Promise<void> {
+  const outJson = {
+    generatedAt: new Date().toISOString(),
+    metrics: rows,
+  };
+  await fs.writeFile(
+    path.resolve(runDir, 'layer-metrics.json'),
+    JSON.stringify(outJson, null, 2),
+    'utf8'
+  );
+
+  const header = 'metric,p50,p95,p99,mean,count';
+  const csvLines = [header];
+  for (const r of rows) {
+    csvLines.push(
+      `${r.metric},${r.p50},${r.p95},${r.p99},${r.mean},${r.count}`
+    );
+  }
+  await fs.writeFile(
+    path.resolve(runDir, 'layer-metrics.csv'),
+    csvLines.join('\n'),
+    'utf8'
+  );
+}
+
+async function main(): Promise<void> {
+  loadAskableEnv();
+  const args = parseArgs(process.argv.slice(2));
+  process.stdout.write(
+    `[staging-collect] using runDir=${args.runDir} baseUrl=${args.baseUrl}\n`
+  );
+  const sessions = await loadSessions(args.runDir);
+  const sessionIds = sessions.map((s) => s.sessionId);
+  if (sessionIds.length === 0) {
+    throw new Error('No sessions found in sessions.json');
+  }
+
+  const events = await fetchEvents(args.baseUrl, args.adminToken);
+  process.stdout.write(
+    `[staging-collect] fetched ${events.length} events from /api/perf/events\n`
+  );
+
+  const rows: LayerMetricRow[] = [];
+
+  const l1 = collectMetricAny(events, sessionIds, [
+    'voice_proxy.l1.entry_to_session_ready.ms',
+    'voice_proxy.request.total',
+  ]);
+  rows.push(toRow('l1.api.entry_to_session_ready.ms', distribution(l1)));
+
+  const upstreamConnect = collectMetric(
+    events,
+    sessionIds,
+    'gemini.upstream.model.connect.ms'
+  );
+  rows.push(toRow('upstream.model.connect.ms', distribution(upstreamConnect)));
+
+  const upstreamFirstResponse = collectMetric(
+    events,
+    sessionIds,
+    'website.upstream.model.first_response.ms'
+  );
+  rows.push(
+    toRow(
+      'upstream.model.first_response.ms',
+      distribution(upstreamFirstResponse)
+    )
+  );
+
+  await writeLayerMetrics(args.runDir, rows);
+  process.stdout.write(
+    `[staging-collect] wrote layer metrics to ${args.runDir}/layer-metrics.{json,csv}\n`
+  );
+}
+
+void main().catch((e: unknown) => {
+  const msg = e instanceof Error ? e.stack ?? e.message : String(e);
+  process.stderr.write(`${msg}\n`);
+  process.exit(1);
+});
+

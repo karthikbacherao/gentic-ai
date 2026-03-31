@@ -1,0 +1,42 @@
+[
+  {
+    "sessionIndex": 0,
+    "sessionId": "session_1774948931710_staging-",
+    "wsUrl": "ws://localhost:3001/api/voice/ws?sessionId=session_1774948931710_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzQ5NDg5MzE3MTBfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056UTVORGc1TWpZNSIsImlhdCI6MTc3NDk0ODkzMSwiZXhwIjoxNzc0OTUyNTMxfQ.v5rzP0jku-4FT4wv848iDpojNwVcnVyb_ee5zZ2DJEo&sample-rate=16000",
+    "wsConnectMs": 16,
+    "sessionInitMs": 5101,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 4862,
+        "turnEndToEndMs": 10264,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 6852,
+        "turnEndToEndMs": 12525,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 5909,
+        "turnEndToEndMs": 7449,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 7196,
+        "turnEndToEndMs": 12451,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": 7558,
+        "turnEndToEndMs": 11456,
+        "success": true
+      }
+    ],
+    "success": true
+  }
+]
