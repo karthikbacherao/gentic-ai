@@ -122,7 +122,7 @@ function createServerVad(options = {}) {
     if (!activityActive) {
       const clamped = Math.min(Math.max(rms, 0), 1);
       noiseFloorRms = (1 - NOISE_FLOOR_EMA_ALPHA) * noiseFloorRms + NOISE_FLOOR_EMA_ALPHA * clamped;
-      noiseFloorRms = Math.min(noiseFloorRms, MAX_NOISE_FLOOR_RMS);
+      noiseFloorRms = Math.min(noiseFloorRms, MAX_NOISE_FLOOR_RMS); // set a max noise floor RMS
     }
 
     const bargeInGuard = context?.bargeInGuard === true;
