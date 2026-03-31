@@ -1,0 +1,417 @@
+{
+  "runId": "perf-1774935289863-8dedf8c0",
+  "suite": "telephony-regression-suite",
+  "releaseVersion": "v0.3.0",
+  "createdAt": "2026-03-31T05:34:58.892Z",
+  "scenarios": [
+    {
+      "scenarioId": "tel-conn-01-get-vapi-url",
+      "agentVariant": "telephony",
+      "success": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "turnType": "normal",
+          "toolCallCount": 0,
+          "toolChainDepth": 0,
+          "responseFirstByteMs": 2433,
+          "turnEndToEndMs": 2433
+        }
+      ],
+      "segments": [
+        {
+          "segment": "all_turns",
+          "responseFirstByte": {
+            "p50": 2433,
+            "p95": 2433,
+            "p99": 2433,
+            "min": 2433,
+            "max": 2433,
+            "mean": 2433,
+            "stdDev": 0,
+            "count": 1
+          },
+          "turnEndToEnd": {
+            "p50": 2433,
+            "p95": 2433,
+            "p99": 2433,
+            "min": 2433,
+            "max": 2433,
+            "mean": 2433,
+            "stdDev": 0,
+            "count": 1
+          }
+        },
+        {
+          "segment": "normal_turns",
+          "responseFirstByte": {
+            "p50": 2433,
+            "p95": 2433,
+            "p99": 2433,
+            "min": 2433,
+            "max": 2433,
+            "mean": 2433,
+            "stdDev": 0,
+            "count": 1
+          },
+          "turnEndToEnd": {
+            "p50": 2433,
+            "p95": 2433,
+            "p99": 2433,
+            "min": 2433,
+            "max": 2433,
+            "mean": 2433,
+            "stdDev": 0,
+            "count": 1
+          }
+        },
+        {
+          "segment": "tool_involved_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "sampleNote": "no_tool_turns"
+        }
+      ],
+      "connectionSampleMs": 2433
+    },
+    {
+      "scenarioId": "tel-conn-02-ws-upgrade-and-ready",
+      "agentVariant": "telephony",
+      "success": false,
+      "errorMessage": "Unexpected server response: 502",
+      "turns": [],
+      "segments": [
+        {
+          "segment": "all_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          }
+        },
+        {
+          "segment": "normal_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "sampleNote": "no_normal_turns"
+        },
+        {
+          "segment": "tool_involved_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "sampleNote": "no_tool_turns"
+        }
+      ]
+    },
+    {
+      "scenarioId": "tel-conv-01-first-agent-audio",
+      "agentVariant": "telephony",
+      "success": false,
+      "errorMessage": "Unexpected server response: 502",
+      "turns": [],
+      "segments": [
+        {
+          "segment": "all_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          }
+        },
+        {
+          "segment": "normal_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "sampleNote": "no_normal_turns"
+        },
+        {
+          "segment": "tool_involved_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "sampleNote": "no_tool_turns"
+        }
+      ]
+    },
+    {
+      "scenarioId": "tel-conv-02-turn-e2e-latency",
+      "agentVariant": "telephony",
+      "success": false,
+      "errorMessage": "Unexpected server response: 502",
+      "turns": [],
+      "segments": [
+        {
+          "segment": "all_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          }
+        },
+        {
+          "segment": "normal_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "sampleNote": "no_normal_turns"
+        },
+        {
+          "segment": "tool_involved_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "sampleNote": "no_tool_turns"
+        }
+      ]
+    },
+    {
+      "scenarioId": "tel-conv-03-extended-call-stability",
+      "agentVariant": "telephony",
+      "success": false,
+      "errorMessage": "Unexpected server response: 502",
+      "turns": [],
+      "segments": [
+        {
+          "segment": "all_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          }
+        },
+        {
+          "segment": "normal_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "sampleNote": "no_normal_turns"
+        },
+        {
+          "segment": "tool_involved_turns",
+          "responseFirstByte": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "turnEndToEnd": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "stdDev": 0,
+            "count": 0
+          },
+          "sampleNote": "no_tool_turns"
+        }
+      ]
+    }
+  ],
+  "toolOverheadDeltaMs": null
+}

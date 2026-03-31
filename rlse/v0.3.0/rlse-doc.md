@@ -125,8 +125,8 @@ Performance / observability features for Askable are tracked in detail in `apps/
 | AS-PERF-2-2 | CDN Integration | High | Integrate CDN for widget script delivery to reduce global latency. |
 | AS-PERF-2-5 | Database Query Optimization | Medium | Optimize queries, add indexes, and implement query monitoring. |
 | AS-PERF-3-7 | Redis Latency Optimisation for WS/Session Path | High | Bring Redis reads/writes on hot WS/session paths (e.g. `getSession`, phone mapping) down to ≈5ms per op. See `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2). |
-| AS-PERF-3-8 | Performance Regression Test Framework | High | Build a reusable performance regression test framework (CLI + config) that can run targeted perf suites for web widget and telephony flows, capturing response times, latencies, and connection times, and writing structured results (JSON/CSV) under `apps/askable/test-results/v0.3.0/perf/` for comparison across releases. |
-| AS-PERF-3-9 | Perf Regression Suite – Web & Telephony Agents | High | Implement a concrete perf regression test suite using the framework above that exercises both website widget sessions and telephony (Exotel) agents, tracking: TTFB for initial agent response, end‑to‑end response latency per turn, and connection setup times for calls/sessions. Include thresholds, alerting on regressions vs. v0.2.0 baselines, and dashboard/summary reports for rlse‑mgmt review. |
+| AS-PERF-3-8 | Performance Regression Test Framework | High | **Shipped:** CLI + stub suites, baselines, compare, and JSON/CSV/Markdown output under `apps/askable/test-results/v0.3.0/perf/`; docs in `apps/askable/docs/perf-regression-framework.md`. Real website/telephony scenarios: **`AS-PERF-3-9`**. |
+| AS-PERF-3-9 | Perf Regression Suite – Web & Telephony Agents | High | **Shipped:** `website-regression-suite` + `telephony-regression-suite` (HTTP probes, optional WS, stub conversation metrics); baselines/compare via AS-PERF-3-8. See `apps/askable/docs/perf-regression-framework.md`. |
 
 ---
 
@@ -138,3 +138,5 @@ Performance / observability features for Askable are tracked in detail in `apps/
 - **Askable platform:** `apps/askable/Askable.md`
 - **v0.3.0 scope source:** `apps/askable/askable-*.md` (askable-ws-server.md, askable-widget.md, etc.)
 - Askable roadmap docs in `apps/askable/askable-*.md` — authoritative source for v0.3.0 feature IDs and descriptions.
+- **AS-PERF-3-8 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-3-8-perf-framework-design.md`
+- **AS-PERF-3-9 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-3-9-regression-suite-design.md`

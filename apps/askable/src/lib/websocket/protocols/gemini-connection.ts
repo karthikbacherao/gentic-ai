@@ -9,6 +9,7 @@ import WebSocket from 'ws';
 import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
 import { buildEcommerceTools } from '@/lib/ecommerce/gemini-tools';
+import { PERF } from '@/lib/perf/perf-instrumentation';
 
 const logger = createLogger('gemini-connection');
 
@@ -83,6 +84,11 @@ export function createGeminiConnection(
   };
 
   try {
+    PERF.measure('gemini.upstream.model.connect.ms', 'start', {
+      sessionId: session.sessionId,
+      siteId: session.siteId,
+      model: session.model,
+    });
     logger.debug('🔗 [Gemini] Creating WebSocket connection', {
       url: geminiWsUrl.replace(session.apiKey, '***REDACTED***'),
       model: session.model,
@@ -97,6 +103,11 @@ export function createGeminiConnection(
     geminiWs = new WebSocket(geminiWsUrl);
 
     geminiWs.on('open', () => {
+      PERF.measure('gemini.upstream.model.connect.ms', 'end', {
+        sessionId: session.sessionId,
+        siteId: session.siteId,
+        model: session.model,
+      });
       logger.info('✅ [Gemini] WebSocket connection opened', {
         status: 'GEMINI_CONNECTED',
         readyState: geminiWs?.readyState,
@@ -651,6 +662,12 @@ export function createGeminiConnection(
     });
 
     geminiWs.on('error', (error) => {
+      PERF.measure('gemini.upstream.model.connect.ms', 'end', {
+        sessionId: session.sessionId,
+        siteId: session.siteId,
+        model: session.model,
+        error: true,
+      });
       logger.error('❌ [Gemini] WebSocket error', {
         status: 'GEMINI_ERROR',
         error: (error as Error).message,
@@ -676,6 +693,12 @@ export function createGeminiConnection(
     });
 
   } catch (error) {
+    PERF.measure('gemini.upstream.model.connect.ms', 'end', {
+      sessionId: session.sessionId,
+      siteId: session.siteId,
+      model: session.model,
+      error: true,
+    });
     logger.error('Error creating Gemini connection:', error);
     if (callbacks.onError) {
       callbacks.onError(error as Error);

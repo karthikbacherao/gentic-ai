@@ -1,0 +1,14 @@
+{"scenarioId":"web-conn-01-voice-proxy-session-init","turnIndex":0,"turnType":"normal","responseFirstByteMs":3599,"turnEndToEndMs":3599}
+{"scenarioId":"web-conn-02-ws-connect","turnIndex":0,"turnType":"normal","responseFirstByteMs":11,"turnEndToEndMs":11}
+{"scenarioId":"web-conv-01-first-response-ttfb","turnIndex":0,"turnType":"normal","responseFirstByteMs":1267,"turnEndToEndMs":1270}
+{"scenarioId":"web-conv-01-first-response-ttfb","turnIndex":1,"turnType":"normal","responseFirstByteMs":1273,"turnEndToEndMs":1275}
+{"scenarioId":"web-conv-01-first-response-ttfb","turnIndex":2,"turnType":"normal","responseFirstByteMs":1275,"turnEndToEndMs":1282}
+{"scenarioId":"web-conv-02-turn-e2e-latency","turnIndex":0,"turnType":"normal","responseFirstByteMs":1267,"turnEndToEndMs":1269}
+{"scenarioId":"web-conv-02-turn-e2e-latency","turnIndex":1,"turnType":"normal","responseFirstByteMs":1252,"turnEndToEndMs":1253}
+{"scenarioId":"web-conv-02-turn-e2e-latency","turnIndex":2,"turnType":"normal","responseFirstByteMs":1260,"turnEndToEndMs":1263}
+{"scenarioId":"web-conv-02-turn-e2e-latency","turnIndex":3,"turnType":"normal","responseFirstByteMs":1262,"turnEndToEndMs":1264}
+{"scenarioId":"web-conv-03-tool-heavy-turns","turnIndex":0,"turnType":"normal","responseFirstByteMs":1268,"turnEndToEndMs":1271}
+{"scenarioId":"web-conv-03-tool-heavy-turns","turnIndex":1,"turnType":"normal","responseFirstByteMs":1261,"turnEndToEndMs":1263}
+{"scenarioId":"web-conv-03-tool-heavy-turns","turnIndex":2,"turnType":"normal","responseFirstByteMs":1261,"turnEndToEndMs":1263}
+{"scenarioId":"web-conv-03-tool-heavy-turns","turnIndex":3,"turnType":"normal","responseFirstByteMs":1483,"turnEndToEndMs":1486}
+{"scenarioId":"web-conv-03-tool-heavy-turns","turnIndex":4,"turnType":"normal","responseFirstByteMs":1273,"turnEndToEndMs":1275}

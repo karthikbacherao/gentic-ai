@@ -1,0 +1,348 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "runId": "perf-1774934456001-e892b663",
+      "baselineVersion": "v0.3.0-tel-local",
+      "agentVariant": "telephony",
+      "scenarioId": "tel-conn-01-get-vapi-url",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 0,
+          "currentP95": 2682.6,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 0,
+          "currentP95": 2682.6,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 0,
+          "currentP95": 2682.6,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 0,
+          "currentP95": 2682.6,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": [
+        "response.first_byte:all_turns",
+        "turn.end_to_end:all_turns",
+        "response.first_byte:normal_turns",
+        "turn.end_to_end:normal_turns",
+        "response.first_byte:tool_involved_turns",
+        "turn.end_to_end:tool_involved_turns"
+      ]
+    },
+    {
+      "runId": "perf-1774934456001-e892b663",
+      "baselineVersion": "v0.3.0-tel-local",
+      "agentVariant": "telephony",
+      "scenarioId": "tel-conn-02-ws-upgrade-and-ready",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": [
+        "response.first_byte:all_turns",
+        "turn.end_to_end:all_turns",
+        "response.first_byte:normal_turns",
+        "turn.end_to_end:normal_turns",
+        "response.first_byte:tool_involved_turns",
+        "turn.end_to_end:tool_involved_turns"
+      ]
+    },
+    {
+      "runId": "perf-1774934456001-e892b663",
+      "baselineVersion": "v0.3.0-tel-local",
+      "agentVariant": "telephony",
+      "scenarioId": "tel-conv-01-first-agent-audio",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 360.8986841337755,
+          "currentP95": 360.8986841337755,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 885.0397795177996,
+          "currentP95": 885.0397795177996,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 223.73199592065066,
+          "currentP95": 223.73199592065066,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 538.7368108034134,
+          "currentP95": 538.7368108034134,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 390.0482504358515,
+          "currentP95": 390.0482504358515,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 887.020714815706,
+          "currentP95": 887.020714815706,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": [
+        "response.first_byte:tool_involved_turns",
+        "turn.end_to_end:tool_involved_turns"
+      ]
+    },
+    {
+      "runId": "perf-1774934456001-e892b663",
+      "baselineVersion": "v0.3.0-tel-local",
+      "agentVariant": "telephony",
+      "scenarioId": "tel-conv-02-turn-e2e-latency",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 331.5626866929233,
+          "currentP95": 331.5626866929233,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 840.1911495570093,
+          "currentP95": 840.1911495570093,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 247.35668548755345,
+          "currentP95": 247.35668548755345,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 540.2597386483103,
+          "currentP95": 540.2597386483103,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 335.528052393347,
+          "currentP95": 335.528052393347,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 855.4363627862185,
+          "currentP95": 855.4363627862185,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": [
+        "response.first_byte:tool_involved_turns",
+        "turn.end_to_end:tool_involved_turns"
+      ]
+    },
+    {
+      "runId": "perf-1774934456001-e892b663",
+      "baselineVersion": "v0.3.0-tel-local",
+      "agentVariant": "telephony",
+      "scenarioId": "tel-conv-03-extended-call-stability",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 386.0337729603052,
+          "currentP95": 386.0337729603052,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 866.7251761220393,
+          "currentP95": 866.7251761220393,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 259.2818879429251,
+          "currentP95": 259.2818879429251,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 557.0707007274032,
+          "currentP95": 557.0707007274032,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 395.7351056020707,
+          "currentP95": 395.7351056020707,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 902.6290822718292,
+          "currentP95": 902.6290822718292,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": [
+        "response.first_byte:tool_involved_turns",
+        "turn.end_to_end:tool_involved_turns"
+      ]
+    }
+  ]
+}

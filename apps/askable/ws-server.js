@@ -112,6 +112,25 @@ logger.info('🚀 Starting WebSocket server...', {
 });
 process.stdout.write(`[ws-server] Port: ${port}, Hostname: ${hostname}\n`);
 
+// Perf instrumentation env sanity check
+const perfInstr = process.env.ASKABLE_PERF_INSTRUMENTATION;
+const perfEventFile = process.env.ASKABLE_PERF_EVENT_FILE;
+if (perfInstr === '1' || perfInstr === 'true') {
+  if (!perfEventFile) {
+    logger.warn(
+      'PERF instrumentation enabled but ASKABLE_PERF_EVENT_FILE is not set; upstream metrics will not be persisted from ws-server.'
+    );
+  } else {
+    logger.info('PERF instrumentation active in ws-server', {
+      ASKABLE_PERF_EVENT_FILE: perfEventFile,
+    });
+  }
+} else if (perfEventFile) {
+  logger.warn(
+    'ASKABLE_PERF_EVENT_FILE is set but ASKABLE_PERF_INSTRUMENTATION is not enabled; no PERF events will be written from ws-server.'
+  );
+}
+
 // Import WebSocket handler from JavaScript version
 let handleClientConnection, getSession;
 try {

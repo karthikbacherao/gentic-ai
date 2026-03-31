@@ -1,0 +1,63 @@
+{
+  "baselineVersion": "v0.3.0-tel-local",
+  "agentVariant": "telephony",
+  "scenarioId": "tel-conv-02-turn-e2e-latency",
+  "capturedAt": "2026-03-31T05:19:02.171Z",
+  "sourceRunId": "perf-1774934308626-1cf1fccb",
+  "metrics": [
+    {
+      "metric": "response.first_byte",
+      "segment": "all_turns",
+      "p50": 219.66451386921108,
+      "p95": 331.5626866929233,
+      "p99": 335.0522085092962,
+      "mean": 235.45557606344423,
+      "count": 12
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "all_turns",
+      "p50": 456.61657612770796,
+      "p95": 840.1911495570093,
+      "p99": 853.6069371987135,
+      "mean": 524.6324858007332,
+      "count": 12
+    },
+    {
+      "metric": "response.first_byte",
+      "segment": "normal_turns",
+      "p50": 214.05122684314847,
+      "p95": 247.35668548755345,
+      "p99": 253.79340517781674,
+      "mean": 216.15484662353992,
+      "count": 10
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "normal_turns",
+      "p50": 451.37949101626873,
+      "p95": 540.2597386483103,
+      "p99": 551.3636973965913,
+      "mean": 461.21584878489375,
+      "count": 10
+    },
+    {
+      "metric": "response.first_byte",
+      "segment": "tool_involved_turns",
+      "p50": 331.9592232629657,
+      "p95": 335.528052393347,
+      "p99": 335.8452816493809,
+      "mean": 331.9592232629657,
+      "count": 2
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "tool_involved_turns",
+      "p50": 841.7156708799303,
+      "p95": 855.4363627862185,
+      "p99": 856.6559798445553,
+      "mean": 841.7156708799303,
+      "count": 2
+    }
+  ]
+}

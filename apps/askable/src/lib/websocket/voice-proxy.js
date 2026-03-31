@@ -63,6 +63,7 @@ if (!process.env.TS_NODE_REGISTERED) {
 
 const WebSocket = require('ws');
 const { Redis } = require('@upstash/redis');
+const { PERF } = require('@/lib/perf/perf-instrumentation');
 
 // Log levels: off < error < warn < info < debug < trace (trace = per-chunk verbose)
 const LOG_LEVEL_ORDER = { off: 0, error: 1, warn: 2, info: 3, debug: 4, trace: 5 };
@@ -231,8 +232,15 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         sampleRate,
         phoneNumber,
       });
-      
+      PERF.measure('telephony.upstream.first_agent_audio.ms', 'start', {
+        sessionId,
+        siteId: session?.siteId,
+      });
       await handleExotelConnection(clientWs, session || null, undefined, sampleRate, phoneNumber);
+      PERF.measure('telephony.upstream.first_agent_audio.ms', 'end', {
+        sessionId,
+        siteId: session?.siteId,
+      });
       return;
     } catch (error) {
       logger.error('Failed to load Exotel handler:', {
@@ -862,9 +870,19 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   };
 
   try {
+    PERF.measure('gemini.upstream.model.connect.ms', 'start', {
+      sessionId,
+      siteId: session.siteId,
+      model: session.model,
+    });
     geminiWs = new WebSocket(geminiWsUrl);
 
     geminiWs.on('open', () => {
+      PERF.measure('gemini.upstream.model.connect.ms', 'end', {
+        sessionId,
+        siteId: session.siteId,
+        model: session.model,
+      });
       logger.debug('Connected to Gemini WebSocket');
 
       // Use session voice (resolved from agent voiceParameters/voiceName) or language-based default

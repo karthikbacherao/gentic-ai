@@ -5,6 +5,7 @@ import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { getAgentIdFromPhoneNumber, storeCallSidToPhoneMapping, normalizePhoneNumber } from '@/lib/phone';
+import { PERF } from '@/lib/perf/perf-instrumentation';
 import crypto from 'crypto';
 
 export const runtime = 'nodejs';
@@ -92,8 +93,11 @@ function buildWssUrlWithParams(
  * Returns a dynamic WSS URL with custom parameters for Exotel to connect to.
  */
 export async function GET(request: NextRequest) {
+  PERF.measure('exotel_get_vapi_url.request.total', 'start');
   try {
+    PERF.measure('exotel_get_vapi_url.l1.request.parse.ms', 'start');
     const { searchParams } = new URL(request.url);
+    PERF.measure('exotel_get_vapi_url.l1.request.parse.ms', 'end');
     
     // Extract Exotel parameters
     const from = searchParams.get('From') || '';
@@ -151,7 +155,9 @@ export async function GET(request: NextRequest) {
     }
 
     // Get agent configuration first to determine allowed origin
+    PERF.measure('exotel_get_vapi_url.l4.agent_config_lookup.ms', 'start', { siteId });
     const agentConfig = await getAgentConfigBySiteId(siteId);
+    PERF.measure('exotel_get_vapi_url.l4.agent_config_lookup.ms', 'end', { siteId });
     if (!agentConfig) {
       logger.error('❌ [Exotel] Agent not found', { siteId });
       return NextResponse.json(
@@ -251,6 +257,7 @@ export async function GET(request: NextRequest) {
     // Store session info for WebSocket handler
     // CRITICAL: Store sample rate in session since Exotel strips query parameters from WebSocket URL
     const voiceName = getResolvedVoiceName(agentConfig, language);
+    PERF.measure('exotel_get_vapi_url.l4.session_store.ms', 'start', { sessionId, siteId });
     await storeSession(sessionId, {
       sessionId,
       siteId,
@@ -292,6 +299,7 @@ export async function GET(request: NextRequest) {
         return undefined;
       })(),
     });
+    PERF.measure('exotel_get_vapi_url.l4.session_store.ms', 'end', { sessionId, siteId });
     
     // Store call SID to phone number mapping for call summary lookup
     if (callSid && from) {
@@ -319,86 +327,49 @@ export async function GET(request: NextRequest) {
 
     // Build WSS URL with path-based parameters: /api/voice/ws/{sessionId}/{callSid}/{from}
     // Use separate WebSocket hostname in production (askable-ws.gentic.in)
-    const requestUrl = new URL(request.url);
-    const requestHost = request.headers.get('host') || requestUrl.host || 'askable.gentic.in';
-    const hostParts = requestHost.split(':');
-    const hostname = hostParts[0];
-    const hostPort = hostParts[1] || null;
-    
-    // Determine if we're in development
-    const isProduction = process.env.NODE_ENV === 'production';
-    
-    // Check if WebSocket server is running on a separate port (WS_PORT)
-    // This can be set in both development and production
-    const wsServerPort = process.env.WS_PORT;
-    
-    // WebSocket hostname - use environment variable or default
-    // In production, defaults to askable-ws.gentic.in (separate subdomain)
-    const wsHostname = process.env.WS_HOSTNAME || process.env.WEBSOCKET_HOSTNAME;
-    
-    // In development, always use ngrok URL (Exotel needs a public URL)
-    // In production, use separate WebSocket hostname (askable-ws.gentic.in)
-    let wssHost: string;
-    let wssPort: string | null = null;
-    
-    if (!isProduction) {
-      // Development - use tunnel URL for WS (must be the tunnel that forwards to ws-server port, e.g. 3001).
-      // Set WS_HOSTNAME, WEBSOCKET_HOSTNAME, or NGROK_WS_HOST to your WS tunnel host.
-      // Note: ngrok free tier can cause "websocket: bad handshake" (interstitial). Use cloudflared or paid ngrok for the WS tunnel; see TELEPHONY-WSS-README.md.
-      wssHost = wsHostname || process.env.NGROK_WS_HOST || 'allowed-fully-husky.ngrok-free.app';
-      logger.debug('Using ngrok/tunnel URL for development', { wssHost, source: wsHostname ? 'WS_HOSTNAME' : process.env.NGROK_WS_HOST ? 'NGROK_WS_HOST' : 'default' });
-    } else {
-      // Production - use separate WebSocket hostname
-      // Default to askable-ws.gentic.in if not set via environment variable
-      wssHost = wsHostname || 'askable-ws.gentic.in';
-      
-      // In production, we assume a reverse proxy (nginx, Cloudflare, etc.) handles WSS on port 443
-      // The reverse proxy will forward WebSocket connections to the internal server
-      // Therefore, we should NOT include the port in the WSS URL
-      // The URL should be: wss://askable-ws.gentic.in/api/voice/ws/... (no port)
-      wssPort = null; // Always omit port in production - reverse proxy handles routing
-      logger.debug('Production: Using separate WebSocket hostname', { 
-        wssHost, 
-        wsHostname: wsHostname || 'default (askable-ws.gentic.in)',
-        wsServerPort: wsServerPort || 'not set',
-        note: 'WebSocket server on separate subdomain'
-      });
-    }
-    
-    // Determine protocol - always use wss:// for Exotel (secure WebSocket)
-    const wsProtocol = 'wss';
-    
-    // Encode path segments (URL encode to handle special characters)
-    const encodedSessionId = encodeURIComponent(sessionId);
-    const encodedCallSid = callSid ? encodeURIComponent(callSid) : '';
-    const encodedFrom = from ? encodeURIComponent(from) : '';
-    
-    // Build path: /api/voice/ws/{sessionId}/{callSid}/{from}
-    // Format: /sessionId/sid/ph where sid=callSid, ph=phone (from)
-    let pathSegments = `/api/voice/ws/${encodedSessionId}`;
-    if (encodedCallSid) {
-      pathSegments += `/${encodedCallSid}`;
-    }
-    if (encodedFrom) {
-      pathSegments += `/${encodedFrom}`;
-    }
-    
-    // Add sample-rate as query parameter
-    const queryParams = new URLSearchParams();
-    queryParams.append('sample-rate', finalSampleRate.toString());
-    const queryString = queryParams.toString();
-    
-    // Build WSS URL with optional port and query parameters
-    const wssUrl = wssPort 
-      ? `${wsProtocol}://${wssHost}:${wssPort}${pathSegments}?${queryString}`
-      : `${wsProtocol}://${wssHost}${pathSegments}?${queryString}`;
+    PERF.measure('exotel_get_vapi_url.l2.ws_url_build.ms', 'start', { sessionId, siteId });
+    const wssUrl = (() => {
+      const isProduction = process.env.NODE_ENV === 'production';
+      const wsServerPort = process.env.WS_PORT;
+      const wsHostname = process.env.WS_HOSTNAME || process.env.WEBSOCKET_HOSTNAME;
+      let wssHost: string;
+      let wssPort: string | null = null;
+
+      if (!isProduction) {
+        wssHost = wsHostname || process.env.NGROK_WS_HOST || 'allowed-fully-husky.ngrok-free.app';
+        logger.debug('Using ngrok/tunnel URL for development', { wssHost, source: wsHostname ? 'WS_HOSTNAME' : process.env.NGROK_WS_HOST ? 'NGROK_WS_HOST' : 'default' });
+      } else {
+        wssHost = wsHostname || 'askable-ws.gentic.in';
+        wssPort = null;
+        logger.debug('Production: Using separate WebSocket hostname', {
+          wssHost,
+          wsHostname: wsHostname || 'default (askable-ws.gentic.in)',
+          wsServerPort: wsServerPort || 'not set',
+          note: 'WebSocket server on separate subdomain'
+        });
+      }
+
+      const wsProtocol = 'wss';
+      const encodedSessionId = encodeURIComponent(sessionId);
+      const encodedCallSid = callSid ? encodeURIComponent(callSid) : '';
+      const encodedFrom = from ? encodeURIComponent(from) : '';
+      let pathSegments = `/api/voice/ws/${encodedSessionId}`;
+      if (encodedCallSid) pathSegments += `/${encodedCallSid}`;
+      if (encodedFrom) pathSegments += `/${encodedFrom}`;
+      const queryParams = new URLSearchParams();
+      queryParams.append('sample-rate', finalSampleRate.toString());
+      const queryString = queryParams.toString();
+      return wssPort
+        ? `${wsProtocol}://${wssHost}:${wssPort}${pathSegments}?${queryString}`
+        : `${wsProtocol}://${wssHost}${pathSegments}?${queryString}`;
+    })();
+    PERF.measure('exotel_get_vapi_url.l2.ws_url_build.ms', 'end', { sessionId, siteId });
 
     logger.info('✅ [Exotel] VAPI URL generated with path parameters', {
       wssUrl,
       sessionId,
       callSid,
       from,
-      pathSegments,
       sampleRate: finalSampleRate,
       sampleRateInUrl: wssUrl.includes(`sample-rate=${finalSampleRate}`) ? '✅ YES' : '❌ NO',
     });
@@ -411,9 +382,15 @@ export async function GET(request: NextRequest) {
       note: 'Exotel will connect to this URL - check if sample-rate parameter is preserved',
     });
 
+    PERF.measure('exotel_get_vapi_url.request.total', 'end', {
+      siteId,
+      sessionId,
+      callSid,
+    });
     // Return the WSS URL (path parameters are embedded in the URL)
     return NextResponse.json({
       url: wssUrl,
+      sessionId,
     }, {
       headers: {
         'Access-Control-Allow-Origin': '*',
@@ -423,6 +400,7 @@ export async function GET(request: NextRequest) {
     });
 
   } catch (error: any) {
+    PERF.measure('exotel_get_vapi_url.request.total', 'end', { error: true });
     logger.error('❌ [Exotel] Unexpected error in get-vapi-url', {
       error: error?.message,
       stack: error?.stack,

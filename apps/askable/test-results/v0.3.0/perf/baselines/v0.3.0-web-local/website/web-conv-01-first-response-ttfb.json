@@ -1,0 +1,63 @@
+{
+  "baselineVersion": "v0.3.0-web-local",
+  "agentVariant": "website",
+  "scenarioId": "web-conv-01-first-response-ttfb",
+  "capturedAt": "2026-03-31T05:18:40.864Z",
+  "sourceRunId": "perf-1774934299225-e288fd51",
+  "metrics": [
+    {
+      "metric": "response.first_byte",
+      "segment": "all_turns",
+      "p50": 185.1252087391913,
+      "p95": 305.0958970328793,
+      "p99": 311.75305986683816,
+      "mean": 196.21977210820964,
+      "count": 12
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "all_turns",
+      "p50": 443.2183422707021,
+      "p95": 698.1790132205933,
+      "p99": 701.5770420905203,
+      "mean": 473.1146549868087,
+      "count": 12
+    },
+    {
+      "metric": "response.first_byte",
+      "segment": "normal_turns",
+      "p50": 176.9875710271299,
+      "p95": 207.09977762121707,
+      "p99": 209.43905268851668,
+      "mean": 174.29324796795845,
+      "count": 10
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "normal_turns",
+      "p50": 438.669925481081,
+      "p95": 479.8389951791614,
+      "p99": 491.274351445958,
+      "mean": 428.0245554111898,
+      "count": 10
+    },
+    {
+      "metric": "response.first_byte",
+      "segment": "tool_involved_turns",
+      "p50": 305.8523928094655,
+      "p95": 312.66085479874164,
+      "p99": 313.2660514200106,
+      "mean": 305.8523928094655,
+      "count": 2
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "tool_involved_turns",
+      "p50": 698.5651528649032,
+      "p95": 702.0404096636921,
+      "p99": 702.3493213791401,
+      "mean": 698.5651528649032,
+      "count": 2
+    }
+  ]
+}

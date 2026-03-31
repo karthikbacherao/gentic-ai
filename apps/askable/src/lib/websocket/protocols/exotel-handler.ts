@@ -39,6 +39,7 @@ import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { resample } from 'wave-resampler';
 import { normalizePhoneNumber, storeCallSidToPhoneMapping, getPhoneNumberFromCallSid } from '@/lib/phone';
 import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
+import { PERF } from '@/lib/perf/perf-instrumentation';
 // Note: mulaw import removed - we no longer encode to μ-law (Exotel expects 16-bit PCM)
 // Exotel sends 16-bit PCM (raw/slin), not μ-law, so we process it directly
 
@@ -1722,6 +1723,8 @@ export async function handleExotelConnection(
   };
 
   // Helper to initialize Gemini connection
+  let turnIngressAt: number | null = null;
+
   const initializeGeminiConnection = (sessionInfo: SessionInfo) => {
     logger.info('🔗 [Exotel] Initializing Gemini connection', {
       sessionId: sessionInfo.sessionId,
@@ -1739,6 +1742,13 @@ export async function handleExotelConnection(
     
     geminiConnection = createGeminiConnection(sessionInfo, {
     onAudioReceived: (audioData: string, mimeType: string) => {
+      if (turnIngressAt != null) {
+        PERF.measure('telephony.tel.first_agent_audio.ms', 'end', {
+          sessionId: sessionInfo.sessionId,
+          siteId: sessionInfo.siteId,
+        });
+        turnIngressAt = null;
+      }
       // Agent is speaking - cancel no-response timeout if it's running
       if (noResponseTimeout) {
         clearTimeout(noResponseTimeout);
@@ -2828,6 +2838,25 @@ export async function handleExotelConnection(
                 }
                 
                 // Send to Gemini with correct sample rate
+                if (turnIngressAt == null) {
+                  turnIngressAt = Date.now();
+                  PERF.measure('telephony.turn_ingress_l2', 'start', {
+                    sessionId: session?.sessionId || null,
+                    siteId: session?.siteId || null,
+                  });
+                  PERF.measure('telephony.tel.media_to_model.forward.ms', 'start', {
+                    sessionId: session?.sessionId || null,
+                    siteId: session?.siteId || null,
+                  });
+                  PERF.measure('telephony.tel.first_agent_audio.ms', 'start', {
+                    sessionId: session?.sessionId || null,
+                    siteId: session?.siteId || null,
+                  });
+                }
+                PERF.measure('telephony.tel.media_to_model.forward.ms', 'end', {
+                  sessionId: session?.sessionId || null,
+                  siteId: session?.siteId || null,
+                });
                 geminiConnection.sendAudio(geminiAudio, geminiTargetRate);
                 
                 // Reset silence timer - user is still speaking

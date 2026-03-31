@@ -1,0 +1,345 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "runId": "perf-1774934441615-d1e59b45",
+      "baselineVersion": "v0.3.0-web-local",
+      "agentVariant": "website",
+      "scenarioId": "web-conn-01-widget-session-init",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 0,
+          "currentP95": 2231.6,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 0,
+          "currentP95": 2231.6,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 0,
+          "currentP95": 2231.6,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 0,
+          "currentP95": 2231.6,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": [
+        "response.first_byte:all_turns",
+        "turn.end_to_end:all_turns",
+        "response.first_byte:normal_turns",
+        "turn.end_to_end:normal_turns",
+        "response.first_byte:tool_involved_turns",
+        "turn.end_to_end:tool_involved_turns"
+      ]
+    },
+    {
+      "runId": "perf-1774934441615-d1e59b45",
+      "baselineVersion": "v0.3.0-web-local",
+      "agentVariant": "website",
+      "scenarioId": "web-conn-02-ws-connect",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 0,
+          "currentP95": 0,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": [
+        "response.first_byte:all_turns",
+        "turn.end_to_end:all_turns",
+        "response.first_byte:normal_turns",
+        "turn.end_to_end:normal_turns",
+        "response.first_byte:tool_involved_turns",
+        "turn.end_to_end:tool_involved_turns"
+      ]
+    },
+    {
+      "runId": "perf-1774934441615-d1e59b45",
+      "baselineVersion": "v0.3.0-web-local",
+      "agentVariant": "website",
+      "scenarioId": "web-conv-01-first-response-ttfb",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 305.0958970328793,
+          "currentP95": 305.0958970328793,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 698.1790132205933,
+          "currentP95": 698.1790132205933,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 207.09977762121707,
+          "currentP95": 207.09977762121707,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 479.8389951791614,
+          "currentP95": 479.8389951791614,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 312.66085479874164,
+          "currentP95": 312.66085479874164,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 702.0404096636921,
+          "currentP95": 702.0404096636921,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": [
+        "response.first_byte:tool_involved_turns",
+        "turn.end_to_end:tool_involved_turns"
+      ]
+    },
+    {
+      "runId": "perf-1774934441615-d1e59b45",
+      "baselineVersion": "v0.3.0-web-local",
+      "agentVariant": "website",
+      "scenarioId": "web-conv-02-turn-e2e-latency",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 322.99743624497205,
+          "currentP95": 322.99743624497205,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 710.7468170430511,
+          "currentP95": 710.7468170430511,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 213.87472102232277,
+          "currentP95": 213.87472102232277,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 490.195243794471,
+          "currentP95": 490.195243794471,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 327.1582331797108,
+          "currentP95": 327.1582331797108,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 714.987056510523,
+          "currentP95": 714.987056510523,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": [
+        "response.first_byte:tool_involved_turns",
+        "turn.end_to_end:tool_involved_turns"
+      ]
+    },
+    {
+      "runId": "perf-1774934441615-d1e59b45",
+      "baselineVersion": "v0.3.0-web-local",
+      "agentVariant": "website",
+      "scenarioId": "web-conv-03-tool-heavy-turns",
+      "passed": true,
+      "rows": [
+        {
+          "metric": "response.first_byte",
+          "segment": "all_turns",
+          "baselineP95": 320.32745314668864,
+          "currentP95": 320.32745314668864,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "all_turns",
+          "baselineP95": 769.9631835371255,
+          "currentP95": 769.9631835371255,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "normal_turns",
+          "baselineP95": 208.4995221942663,
+          "currentP95": 208.4995221942663,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "normal_turns",
+          "baselineP95": 488.43422316759825,
+          "currentP95": 488.43422316759825,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "response.first_byte",
+          "segment": "tool_involved_turns",
+          "baselineP95": 324.96356332302094,
+          "currentP95": 324.96356332302094,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        },
+        {
+          "metric": "turn.end_to_end",
+          "segment": "tool_involved_turns",
+          "baselineP95": 806.0367601886392,
+          "currentP95": 806.0367601886392,
+          "deltaPct": 0,
+          "thresholdPct": 15,
+          "passed": true
+        }
+      ],
+      "insufficientSampleSegments": []
+    }
+  ]
+}

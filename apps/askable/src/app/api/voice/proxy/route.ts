@@ -6,6 +6,7 @@ import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
 import type { SessionInfo } from '@/lib/websocket/protocols/types';
+import { PERF } from '@/lib/perf/perf-instrumentation';
 
 export const runtime = 'nodejs';
 
@@ -37,8 +38,11 @@ function addCorsHeaders(response: NextResponse, origin: string | null): NextResp
 }
 
 export async function POST(request: NextRequest) {
+  PERF.measure('voice_proxy.request.total', 'start');
   try {
+    PERF.measure('voice_proxy.l1.request.parse.ms', 'start');
     const body = await request.json();
+    PERF.measure('voice_proxy.l1.request.parse.ms', 'end');
     const { siteId, fingerprint, language, formFields: rawFormFields } = body;
 
     // AS-WIDGET-2-8: Normalize form fields (name required; type, label, required optional)
@@ -93,7 +97,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Get agent configuration
+    PERF.measure('voice_proxy.l4.agent_config_lookup.ms', 'start', { siteId });
     const agentConfig = await getAgentConfigBySiteId(siteId);
+    PERF.measure('voice_proxy.l4.agent_config_lookup.ms', 'end', { siteId });
     if (!agentConfig) {
       const response = NextResponse.json(
         { error: 'Agent not found or inactive' },
@@ -156,7 +162,9 @@ export async function POST(request: NextRequest) {
     );
 
     if (!shouldBypassQuota) {
+      PERF.measure('voice_proxy.l4.quota_check.ms', 'start');
       const hasQuota = await checkQuota(fingerprint);
+      PERF.measure('voice_proxy.l4.quota_check.ms', 'end');
       if (!hasQuota) {
         const response = NextResponse.json(
           { error: 'Daily quota exceeded. Please try again tomorrow.' },
@@ -164,13 +172,16 @@ export async function POST(request: NextRequest) {
         );
         return addCorsHeaders(response, origin);
       }
+      PERF.measure('voice_proxy.l4.quota_increment.ms', 'start');
       await incrementQuota(fingerprint);
+      PERF.measure('voice_proxy.l4.quota_increment.ms', 'end');
     }
 
     // Use languageCode from agent config, fallback to request body, then default to 'en'
     const finalLanguage = agentConfig.languageCode || language || 'en';
     
     // Build enhanced system prompt with language instructions, e-commerce, and LeadsQual when present
+    PERF.measure('voice_proxy.l3.prompt_build.ms', 'start');
     const enhancedSystemPrompt = buildFullSystemPrompt(
       agentConfig.systemPrompt,
       finalLanguage,
@@ -178,6 +189,7 @@ export async function POST(request: NextRequest) {
       agentConfig.leadsQualConfig ?? undefined,
       agentConfig.preSalesConfig ?? undefined
     );
+    PERF.measure('voice_proxy.l3.prompt_build.ms', 'end');
 
     // Get API key
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -242,7 +254,9 @@ export async function POST(request: NextRequest) {
       })(),
       formFields: formFields?.length ? formFields : undefined,
     } satisfies SessionInfo;
+    PERF.measure('voice_proxy.l4.session_store.ms', 'start', { sessionId, siteId });
     await storeSession(sessionId, sessionInfo);
+    PERF.measure('voice_proxy.l4.session_store.ms', 'end', { sessionId, siteId });
 
     // Return connection information
     // The WebSocket connection will be established via /api/voice/ws
@@ -255,6 +269,7 @@ export async function POST(request: NextRequest) {
     const isProduction = process.env.NODE_ENV === 'production';
     const useSeparateWsServer = process.env.WS_PORT && !isProduction;
 
+    PERF.measure('voice_proxy.l2.ws_url_build.ms', 'start');
     let wsUrl: string;
     if (useSeparateWsServer) {
       const wsPort = process.env.WS_PORT;
@@ -271,6 +286,7 @@ export async function POST(request: NextRequest) {
         wsUrl = `${protocol}://${hostname}:${hostPort}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
       }
     }
+    PERF.measure('voice_proxy.l2.ws_url_build.ms', 'end', { sessionId, siteId });
 
     // Widget UI config from agent (color, status texts); used by askable-ws widget
     const defaultStatusTexts = {
@@ -290,6 +306,7 @@ export async function POST(request: NextRequest) {
       },
     };
 
+    PERF.measure('voice_proxy.request.total', 'end', { siteId, sessionId });
     const response = NextResponse.json({
       wsUrl,
       sessionId,
@@ -301,6 +318,7 @@ export async function POST(request: NextRequest) {
     return addCorsHeaders(response, origin);
 
   } catch (error: any) {
+    PERF.measure('voice_proxy.request.total', 'end', { error: true });
     console.error('[voice-proxy] Unexpected error:', {
       message: error?.message,
       stack: error?.stack,

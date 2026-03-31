@@ -1,0 +1,334 @@
+# Askable perf run guide
+
+This guide shows how to run the Askable performance regression suites end‑to‑end and how to read the generated outputs.
+
+It assumes you are working from the repo root at `work/gentic-app-base-2` and targeting the `askable` workspace.
+
+For framework internals and design notes, see `perf-regression-framework.md`. This document is focused on **hands-on steps** and **example results**.
+
+---
+
+## 1. One‑time setup
+
+- **Install dependencies** (from repo root):
+
+  ```bash
+  npm install
+  ```
+
+- **Build the perf scripts** (compiled Node.js runtime):
+
+  ```bash
+  cd apps/askable
+  npm run perf:build
+  ```
+
+This compiles `scripts/perf/**/*.ts` into `scripts/perf/dist/**/*.js`, which the CLI then executes with `node`.
+
+---
+
+## 2. Start the app + WebSocket server
+
+Perf runs hit real Askable endpoints; you must have both the Next.js app and the WS proxy running.
+
+### 2.1 Start Next.js dev server
+
+From repo root:
+
+```bash
+cd apps/askable
+npm run dev:next
+```
+
+This starts:
+
+- HTTP server on `http://localhost:3000` serving `/api/voice/proxy` and `/api/exotel/get-vapi-url`.
+
+### 2.2 Start WS server
+
+In a **second terminal**:
+
+```bash
+cd apps/askable
+PORT=3001 node ws-server.js
+```
+
+This starts:
+
+- WS server on `ws://localhost:3001/api/voice/ws`
+- Uses `src/lib/websocket/voice-proxy.js` to proxy to Gemini.
+
+You should see logs like:
+
+```text
+[ws-server] 🚀 Starting WebSocket server...
+[ws-server] Node version: v20.0.0
+[ws-server] Working directory: .../apps/askable
+[ws-server] NODE_ENV: development
+2026-03-31T... [ws-server] ✅ WebSocket server ready on ws://0.0.0.0:3001/api/voice/ws
+```
+
+---
+
+## 3. Configure perf environment
+
+Most defaults are sane for local runs; only tweak what you need.
+
+Common env vars (see `perf-regression-framework.md` for the full table):
+
+- **HTTP target + widget origin**
+
+  ```bash
+  export ASKABLE_PERF_BASE_URL=http://localhost:3000
+  export ASKABLE_PERF_ORIGIN=http://localhost:3000
+  export ASKABLE_PERF_SITE_ID=askable-homepage
+  ```
+
+- **Sample count + timeouts**
+
+  ```bash
+  export ASKABLE_PERF_SAMPLE_COUNT=3          # per scenario; lower to speed runs
+  export ASKABLE_PERF_FETCH_TIMEOUT_MS=12000  # HTTP request timeout
+  export ASKABLE_PERF_WS_CONNECT_TIMEOUT_MS=12000
+  ```
+
+- **Instrumentation (optional but recommended for deep metrics)**
+
+  ```bash
+  export ASKABLE_PERF_INSTRUMENTATION=1
+  export ASKABLE_PERF_EVENT_FILE=/tmp/askable-perf-events.jsonl
+  ```
+
+  With these set:
+
+  - API routes (`voice/proxy`, `get-vapi-url`) and WS handlers emit `PERF.measure(...)` events.
+  - Regression suites ingest those events by `sessionId` to compute layer metrics like `upstream.model.connect.ms`.
+
+---
+
+## 4. Run a perf suite
+
+All commands below assume:
+
+- You are in `apps/askable`.
+- Next.js and `ws-server.js` are running.
+
+### 4.1 Website regression suite
+
+Run the main website regression suite for a release:
+
+```bash
+cd apps/askable
+npm run perf:run -- --suite website-regression-suite --version v0.3.0 --environment development
+```
+
+What this does:
+
+- Builds perf scripts (via `perf:build`) if needed.
+- Runs `scripts/perf/dist/cli.js run` with:
+  - `suite=website-regression-suite`
+  - `releaseVersion=v0.3.0`
+  - `environment=development` → loads `.env.development`
+- Executes these scenarios:
+  - `web-conn-01-voice-proxy-session-init`
+  - `web-conn-02-ws-connect`
+  - `web-conv-01-first-response-ttfb`
+  - `web-conv-02-turn-e2e-latency`
+  - `web-conv-03-tool-heavy-turns`
+
+You should see logs like:
+
+```text
+[perf] boot pid=... node=v20.0.0 (loading cli-main…)
+[perf] run: starting pid=... node=v20.0.0 (loading runner + suites next…)
+[perf] dotenv: loading .../.env.development …
+[perf] suite=website-regression-suite releaseVersion=v0.3.0 dotenvTarget=.env.development
+[perf] running website-regression-suite…
+[perf] website-regression-suite: starting connection probes…
+[perf] web-conn-01-voice-proxy-session-init: sample 1/3 -> http://localhost:3000/api/voice/proxy
+...
+[perf] web-conv-03-tool-heavy-turns: cycle 5/5 -> /api/voice/proxy + ws connect
+[perf] web-conv-03-tool-heavy-turns: ws connected in 2ms
+[perf] runPerf: 5 scenario(s) resolved, writing artifacts…
+Perf run complete: perf-1774940339126-bc2eb72f
+Output directory: .../apps/askable/test-results/v0.3.0/perf/runs/perf-1774940339126-bc2eb72f
+```
+
+### 4.2 Telephony regression suite
+
+(Optional, similar shape; update `ASKABLE_PERF_EXOTEL_FROM/TO/EXOTEL_SITE_ID` first.)
+
+```bash
+npm run perf:run -- --suite telephony-regression-suite --version v0.3.0 --environment development
+```
+
+---
+
+## 5. Understanding the output files
+
+All perf artifacts live under:
+
+```text
+apps/askable/test-results/<version-id>/perf/
+```
+
+For example:
+
+```text
+apps/askable/test-results/v0.3.0/perf/
+  runs/
+    perf-1774940339126-bc2eb72f/
+      manifest.json
+      metrics.json
+      metrics.csv
+      summary.md
+      env.json
+      events.jsonl      # optional per-turn events, when enabled
+  baselines/
+    v0.3.0-web-local/
+      website/
+        web-conn-01-voice-proxy-session-init.json
+        web-conn-02-ws-connect.json
+  comparisons/
+    perf-<run-id>-vs-<baseline-version>.json
+    perf-<run-id>-vs-<baseline-version>.md
+```
+
+Key files:
+
+- **`summary.md`**: human‑readable report per scenario (p50/p95/p99, means, counts).
+- **`metrics.csv`**: flattened metrics suitable for spreadsheets / dashboards.
+- **`manifest.json`**: lists all scenarios, versions, suites, and basic metadata.
+- **`env.json`**: captures the env snapshot used for the run (key perf env vars).
+- **`events.jsonl`**: (optional) raw per‑turn events emitted by the runner.
+
+See `perf-regression-framework.md` for a full table of files.
+
+---
+
+## 6. Sample `summary.md` excerpt
+
+Below is an excerpt of a real website regression run showing both connection metrics and layer metrics:
+
+```md
+## web-conn-01-voice-proxy-session-init (website)
+
+- Status: **ok**
+
+- Connection mean (samples): **2800 ms**
+
+### all_turns
+
+| Metric | p50 | p95 | p99 | mean | count |
+|--------|-----|-----|-----|------|-------|
+| response.first_byte.ms | 1401.0 | 5253.9 | 5596.4 | 2799.7 | 3 |
+| turn.end_to_end.ms     | 1401.0 | 5253.9 | 5596.4 | 2799.7 | 3 |
+
+### layer_metrics
+
+| Metric                          | p50   | p95    | p99    | mean   | count |
+|---------------------------------|-------|--------|--------|--------|-------|
+| web.widget.session_init.ms      | 1401.0| 5253.9 | 5596.4 | 2799.7 | 3     |
+| l1.api.entry_to_session_ready.ms| 1401.0| 5253.0 | 5595.4 | 2799.3 | 3     |
+| upstream.model.connect.ms       | 0.0   | 0.0    | 0.0    | 0.0    | 0     |
+```
+
+Interpretation:
+
+- `response.first_byte.ms` / `turn.end_to_end.ms` are computed from HTTP timing.
+- `web.widget.session_init.ms` and `l1.api.entry_to_session_ready.ms` are layer‑wise metrics based on the same HTTP timings.
+- `upstream.model.connect.ms` is **sourced from `PERF.measure('gemini.upstream.model.connect.ms', ...)` events** emitted on the WS path; `count=0` here means no matching upstream events were found for these sessions.
+
+---
+
+## 7. Sample `metrics.csv` snippet
+
+`metrics.csv` flattens all metrics across segments and scenarios. Example rows:
+
+```csv
+scenario_id,agent_variant,segment,metric,p50,p95,p99,mean,count
+web-conn-01-voice-proxy-session-init,website,all_turns,response.first_byte.ms,1401,5253.9,5596.4,2799.7,3
+web-conn-01-voice-proxy-session-init,website,all_turns,turn.end_to_end.ms,1401,5253.9,5596.4,2799.7,3
+web-conn-01-voice-proxy-session-init,website,layer,web.widget.session_init.ms,1401,5253.9,5596.4,2799.7,3
+web-conn-01-voice-proxy-session-init,website,layer,l1.api.entry_to_session_ready.ms,1401,5253,5595.4,2799.3,3
+web-conn-01-voice-proxy-session-init,website,layer,upstream.model.connect.ms,0,0,0,0,0
+```
+
+You can:
+
+- Load this into a spreadsheet or BI tool.
+- Filter by `scenario_id` + `agent_variant`.
+- Watch p95 / p99 over time per release.
+
+---
+
+## 8. Baselines and comparisons (CI / release usage)
+
+Once you have a stable “good” run, you can capture it as a baseline and compare future runs to it.
+
+### 8.1 Create a baseline from a run
+
+```bash
+cd apps/askable
+npm run perf:baseline:create -- --run perf-1774940339126-bc2eb72f --version v0.3.0 --baseline v0.3.0-web-local
+```
+
+This writes baseline snapshots under:
+
+```text
+apps/askable/test-results/v0.3.0/perf/baselines/v0.3.0-web-local/website/
+  web-conn-01-voice-proxy-session-init.json
+  web-conn-02-ws-connect.json
+  ...
+```
+
+### 8.2 Compare a run to a baseline
+
+```bash
+npm run perf:compare -- --run perf-<new-run-id> --version v0.3.0 --baseline v0.3.0-web-local
+```
+
+Outputs:
+
+- `comparisons/<run-id>-vs-<baseline-version>.json`
+- `comparisons/<run-id>-vs-<baseline-version>.md`
+
+The compare CLI exits non‑zero when regressions exceed configured thresholds (e.g. `ASKABLE_PERF_MAX_REGRESSION_PCT`).
+
+---
+
+## 9. Troubleshooting perf runs
+
+- **No output / appears stuck**
+  - Check for `[perf] boot pid=...` and `[perf] run:` lines.
+  - If you see only `boot` but no `run`, `tsc` build may still be running.
+  - If it hangs on `dotenv: loading …`, consider `ASKABLE_PERF_SKIP_DOTENV=1`.
+
+- **HTTP probe failures**
+  - Ensure Next.js dev server is running on `ASKABLE_PERF_BASE_URL`.
+  - Use `ASKABLE_PERF_STRICT_HTTP=1` to fail on non‑2xx responses.
+
+- **WS connect failures**
+  - Ensure `ws-server.js` is running and port matches `WS_PORT` / defaults.
+  - Look at `[ws-server]` logs for auth / token errors.
+
+- **Upstream layer metrics all zero**
+  - Verify instrumentation env:
+
+    ```bash
+    echo $ASKABLE_PERF_INSTRUMENTATION
+    echo $ASKABLE_PERF_EVENT_FILE
+    ```
+
+  - Confirm `/tmp/askable-perf-events.jsonl` contains events like:
+
+    ```bash
+    grep "gemini.upstream.model.connect.ms" /tmp/askable-perf-events.jsonl
+    ```
+
+  - Check `ws-server.js` startup logs for:
+
+    - `PERF instrumentation active in ws-server { ASKABLE_PERF_EVENT_FILE: '/tmp/askable-perf-events.jsonl' }`
+
+If you follow the steps above and still see unexpected output, capture the `summary.md` and relevant logs and treat them as artifacts alongside your run ID. This makes it easy to reason about regressions across releases.
+

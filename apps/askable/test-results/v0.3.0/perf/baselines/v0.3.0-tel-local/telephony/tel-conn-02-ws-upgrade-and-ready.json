@@ -1,0 +1,63 @@
+{
+  "baselineVersion": "v0.3.0-tel-local",
+  "agentVariant": "telephony",
+  "scenarioId": "tel-conn-02-ws-upgrade-and-ready",
+  "capturedAt": "2026-03-31T05:19:02.170Z",
+  "sourceRunId": "perf-1774934308626-1cf1fccb",
+  "metrics": [
+    {
+      "metric": "response.first_byte",
+      "segment": "all_turns",
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "count": 0
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "all_turns",
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "count": 0
+    },
+    {
+      "metric": "response.first_byte",
+      "segment": "normal_turns",
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "count": 0
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "normal_turns",
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "count": 0
+    },
+    {
+      "metric": "response.first_byte",
+      "segment": "tool_involved_turns",
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "count": 0
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "tool_involved_turns",
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "count": 0
+    }
+  ]
+}

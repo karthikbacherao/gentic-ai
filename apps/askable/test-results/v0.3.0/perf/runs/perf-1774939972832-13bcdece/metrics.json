@@ -1,0 +1,882 @@
+{
+  "manifest": {
+    "runId": "perf-1774939972832-13bcdece",
+    "suite": "website-regression-suite",
+    "releaseVersion": "v0.3.0",
+    "createdAt": "2026-03-31T06:53:21.259Z",
+    "scenarios": [
+      {
+        "scenarioId": "web-conn-01-voice-proxy-session-init",
+        "agentVariant": "website",
+        "success": true,
+        "turns": [
+          {
+            "turnIndex": 0,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 5234,
+            "turnEndToEndMs": 5234
+          },
+          {
+            "turnIndex": 1,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1346,
+            "turnEndToEndMs": 1346
+          },
+          {
+            "turnIndex": 2,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1317,
+            "turnEndToEndMs": 1317
+          }
+        ],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 1346,
+              "p95": 4845.2,
+              "p99": 5156.24,
+              "min": 1317,
+              "max": 5234,
+              "mean": 2632.3333333333335,
+              "stdDev": 2253.156082772193,
+              "count": 3
+            },
+            "turnEndToEnd": {
+              "p50": 1346,
+              "p95": 4845.2,
+              "p99": 5156.24,
+              "min": 1317,
+              "max": 5234,
+              "mean": 2632.3333333333335,
+              "stdDev": 2253.156082772193,
+              "count": 3
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 1346,
+              "p95": 4845.2,
+              "p99": 5156.24,
+              "min": 1317,
+              "max": 5234,
+              "mean": 2632.3333333333335,
+              "stdDev": 2253.156082772193,
+              "count": 3
+            },
+            "turnEndToEnd": {
+              "p50": 1346,
+              "p95": 4845.2,
+              "p99": 5156.24,
+              "min": 1317,
+              "max": 5234,
+              "mean": 2632.3333333333335,
+              "stdDev": 2253.156082772193,
+              "count": 3
+            }
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ],
+        "layerMetrics": [
+          {
+            "metric": "web.widget.session_init.ms",
+            "distribution": {
+              "p50": 1346,
+              "p95": 4845.2,
+              "p99": 5156.24,
+              "min": 1317,
+              "max": 5234,
+              "mean": 2632.3333333333335,
+              "stdDev": 2253.156082772193,
+              "count": 3
+            }
+          },
+          {
+            "metric": "l1.api.entry_to_session_ready.ms",
+            "distribution": {
+              "p50": 1346,
+              "p95": 4843.4,
+              "p99": 5154.28,
+              "min": 1317,
+              "max": 5232,
+              "mean": 2631.6666666666665,
+              "stdDev": 2252.0014061570505,
+              "count": 3
+            }
+          },
+          {
+            "metric": "upstream.model.connect.ms",
+            "distribution": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          }
+        ],
+        "connectionSampleMs": 2632.3333333333335
+      },
+      {
+        "scenarioId": "web-conn-02-ws-connect",
+        "agentVariant": "website",
+        "success": true,
+        "turns": [
+          {
+            "turnIndex": 0,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 14,
+            "turnEndToEndMs": 14
+          },
+          {
+            "turnIndex": 1,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 2,
+            "turnEndToEndMs": 2
+          },
+          {
+            "turnIndex": 2,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 2,
+            "turnEndToEndMs": 2
+          }
+        ],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 2,
+              "p95": 12.799999999999999,
+              "p99": 13.76,
+              "min": 2,
+              "max": 14,
+              "mean": 6,
+              "stdDev": 6.928203230275509,
+              "count": 3
+            },
+            "turnEndToEnd": {
+              "p50": 2,
+              "p95": 12.799999999999999,
+              "p99": 13.76,
+              "min": 2,
+              "max": 14,
+              "mean": 6,
+              "stdDev": 6.928203230275509,
+              "count": 3
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 2,
+              "p95": 12.799999999999999,
+              "p99": 13.76,
+              "min": 2,
+              "max": 14,
+              "mean": 6,
+              "stdDev": 6.928203230275509,
+              "count": 3
+            },
+            "turnEndToEnd": {
+              "p50": 2,
+              "p95": 12.799999999999999,
+              "p99": 13.76,
+              "min": 2,
+              "max": 14,
+              "mean": 6,
+              "stdDev": 6.928203230275509,
+              "count": 3
+            }
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ],
+        "layerMetrics": [
+          {
+            "metric": "web.ws.connect.ms",
+            "distribution": {
+              "p50": 2,
+              "p95": 12.799999999999999,
+              "p99": 13.76,
+              "min": 2,
+              "max": 14,
+              "mean": 6,
+              "stdDev": 6.928203230275509,
+              "count": 3
+            }
+          },
+          {
+            "metric": "session.connection.setup.ms",
+            "distribution": {
+              "p50": 1390,
+              "p95": 1463.8,
+              "p99": 1470.36,
+              "min": 1312,
+              "max": 1472,
+              "mean": 1391.3333333333333,
+              "stdDev": 80.00833289935076,
+              "count": 3
+            }
+          },
+          {
+            "metric": "upstream.model.connect.ms",
+            "distribution": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          }
+        ],
+        "connectionSampleMs": 6
+      },
+      {
+        "scenarioId": "web-conv-01-first-response-ttfb",
+        "agentVariant": "website",
+        "success": true,
+        "turns": [
+          {
+            "turnIndex": 0,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1331,
+            "turnEndToEndMs": 1333
+          },
+          {
+            "turnIndex": 1,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1380,
+            "turnEndToEndMs": 1382
+          },
+          {
+            "turnIndex": 2,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1309,
+            "turnEndToEndMs": 1313
+          }
+        ],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 1331,
+              "p95": 1375.1,
+              "p99": 1379.02,
+              "min": 1309,
+              "max": 1380,
+              "mean": 1340,
+              "stdDev": 36.345563690772494,
+              "count": 3
+            },
+            "turnEndToEnd": {
+              "p50": 1333,
+              "p95": 1377.1,
+              "p99": 1381.02,
+              "min": 1313,
+              "max": 1382,
+              "mean": 1342.6666666666667,
+              "stdDev": 35.50117368951812,
+              "count": 3
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 1331,
+              "p95": 1375.1,
+              "p99": 1379.02,
+              "min": 1309,
+              "max": 1380,
+              "mean": 1340,
+              "stdDev": 36.345563690772494,
+              "count": 3
+            },
+            "turnEndToEnd": {
+              "p50": 1333,
+              "p95": 1377.1,
+              "p99": 1381.02,
+              "min": 1313,
+              "max": 1382,
+              "mean": 1342.6666666666667,
+              "stdDev": 35.50117368951812,
+              "count": 3
+            }
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ],
+        "layerMetrics": [
+          {
+            "metric": "l1.api.entry_to_session_ready.ms",
+            "distribution": {
+              "p50": 1331,
+              "p95": 1375.1,
+              "p99": 1379.02,
+              "min": 1309,
+              "max": 1380,
+              "mean": 1340,
+              "stdDev": 36.345563690772494,
+              "count": 3
+            }
+          },
+          {
+            "metric": "web.widget.session_init.ms",
+            "distribution": {
+              "p50": 1331,
+              "p95": 1375.1,
+              "p99": 1379.02,
+              "min": 1310,
+              "max": 1380,
+              "mean": 1340.3333333333333,
+              "stdDev": 35.92121007612819,
+              "count": 3
+            }
+          },
+          {
+            "metric": "web.ws.connect.ms",
+            "distribution": {
+              "p50": 2,
+              "p95": 2.9,
+              "p99": 2.98,
+              "min": 2,
+              "max": 3,
+              "mean": 2.3333333333333335,
+              "stdDev": 0.5773502691896258,
+              "count": 3
+            }
+          },
+          {
+            "metric": "session.connection.setup.ms",
+            "distribution": {
+              "p50": 1333,
+              "p95": 1377.1,
+              "p99": 1381.02,
+              "min": 1313,
+              "max": 1382,
+              "mean": 1342.6666666666667,
+              "stdDev": 35.50117368951812,
+              "count": 3
+            }
+          },
+          {
+            "metric": "upstream.model.connect.ms",
+            "distribution": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          },
+          {
+            "metric": "upstream.model.first_response.ms",
+            "distribution": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          }
+        ]
+      },
+      {
+        "scenarioId": "web-conv-02-turn-e2e-latency",
+        "agentVariant": "website",
+        "success": true,
+        "turns": [
+          {
+            "turnIndex": 0,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1449,
+            "turnEndToEndMs": 1451
+          },
+          {
+            "turnIndex": 1,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1336,
+            "turnEndToEndMs": 1338
+          },
+          {
+            "turnIndex": 2,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1609,
+            "turnEndToEndMs": 1611
+          },
+          {
+            "turnIndex": 3,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1303,
+            "turnEndToEndMs": 1305
+          }
+        ],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 1392.5,
+              "p95": 1585,
+              "p99": 1604.2,
+              "min": 1303,
+              "max": 1609,
+              "mean": 1424.25,
+              "stdDev": 138.12403845819162,
+              "count": 4
+            },
+            "turnEndToEnd": {
+              "p50": 1394.5,
+              "p95": 1587,
+              "p99": 1606.2,
+              "min": 1305,
+              "max": 1611,
+              "mean": 1426.25,
+              "stdDev": 138.12403845819162,
+              "count": 4
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 1392.5,
+              "p95": 1585,
+              "p99": 1604.2,
+              "min": 1303,
+              "max": 1609,
+              "mean": 1424.25,
+              "stdDev": 138.12403845819162,
+              "count": 4
+            },
+            "turnEndToEnd": {
+              "p50": 1394.5,
+              "p95": 1587,
+              "p99": 1606.2,
+              "min": 1305,
+              "max": 1611,
+              "mean": 1426.25,
+              "stdDev": 138.12403845819162,
+              "count": 4
+            }
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ],
+        "layerMetrics": [
+          {
+            "metric": "l1.api.entry_to_session_ready.ms",
+            "distribution": {
+              "p50": 1392.5,
+              "p95": 1585,
+              "p99": 1604.2,
+              "min": 1303,
+              "max": 1609,
+              "mean": 1424.25,
+              "stdDev": 138.12403845819162,
+              "count": 4
+            }
+          },
+          {
+            "metric": "web.widget.session_init.ms",
+            "distribution": {
+              "p50": 1392.5,
+              "p95": 1585,
+              "p99": 1604.2,
+              "min": 1303,
+              "max": 1609,
+              "mean": 1424.25,
+              "stdDev": 138.12403845819162,
+              "count": 4
+            }
+          },
+          {
+            "metric": "web.ws.connect.ms",
+            "distribution": {
+              "p50": 2,
+              "p95": 2,
+              "p99": 2,
+              "min": 2,
+              "max": 2,
+              "mean": 2,
+              "stdDev": 0,
+              "count": 4
+            }
+          },
+          {
+            "metric": "session.connection.setup.ms",
+            "distribution": {
+              "p50": 1394.5,
+              "p95": 1587,
+              "p99": 1606.2,
+              "min": 1305,
+              "max": 1611,
+              "mean": 1426.25,
+              "stdDev": 138.12403845819162,
+              "count": 4
+            }
+          },
+          {
+            "metric": "upstream.model.connect.ms",
+            "distribution": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          },
+          {
+            "metric": "upstream.model.first_response.ms",
+            "distribution": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          }
+        ]
+      },
+      {
+        "scenarioId": "web-conv-03-tool-heavy-turns",
+        "agentVariant": "website",
+        "success": true,
+        "turns": [
+          {
+            "turnIndex": 0,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1314,
+            "turnEndToEndMs": 1316
+          },
+          {
+            "turnIndex": 1,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1314,
+            "turnEndToEndMs": 1317
+          },
+          {
+            "turnIndex": 2,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1309,
+            "turnEndToEndMs": 1311
+          },
+          {
+            "turnIndex": 3,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1319,
+            "turnEndToEndMs": 1321
+          },
+          {
+            "turnIndex": 4,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 1308,
+            "turnEndToEndMs": 1310
+          }
+        ],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 1314,
+              "p95": 1318,
+              "p99": 1318.8,
+              "min": 1308,
+              "max": 1319,
+              "mean": 1312.8,
+              "stdDev": 4.43846820423443,
+              "count": 5
+            },
+            "turnEndToEnd": {
+              "p50": 1316,
+              "p95": 1320.2,
+              "p99": 1320.84,
+              "min": 1310,
+              "max": 1321,
+              "mean": 1315,
+              "stdDev": 4.527692569068709,
+              "count": 5
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 1314,
+              "p95": 1318,
+              "p99": 1318.8,
+              "min": 1308,
+              "max": 1319,
+              "mean": 1312.8,
+              "stdDev": 4.43846820423443,
+              "count": 5
+            },
+            "turnEndToEnd": {
+              "p50": 1316,
+              "p95": 1320.2,
+              "p99": 1320.84,
+              "min": 1310,
+              "max": 1321,
+              "mean": 1315,
+              "stdDev": 4.527692569068709,
+              "count": 5
+            }
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ],
+        "layerMetrics": [
+          {
+            "metric": "l1.api.entry_to_session_ready.ms",
+            "distribution": {
+              "p50": 1314,
+              "p95": 1318,
+              "p99": 1318.8,
+              "min": 1308,
+              "max": 1319,
+              "mean": 1312.8,
+              "stdDev": 4.43846820423443,
+              "count": 5
+            }
+          },
+          {
+            "metric": "web.widget.session_init.ms",
+            "distribution": {
+              "p50": 1314,
+              "p95": 1318.2,
+              "p99": 1318.84,
+              "min": 1308,
+              "max": 1319,
+              "mean": 1313,
+              "stdDev": 4.527692569068709,
+              "count": 5
+            }
+          },
+          {
+            "metric": "web.ws.connect.ms",
+            "distribution": {
+              "p50": 2,
+              "p95": 2,
+              "p99": 2,
+              "min": 2,
+              "max": 2,
+              "mean": 2,
+              "stdDev": 0,
+              "count": 5
+            }
+          },
+          {
+            "metric": "session.connection.setup.ms",
+            "distribution": {
+              "p50": 1316,
+              "p95": 1320.2,
+              "p99": 1320.84,
+              "min": 1310,
+              "max": 1321,
+              "mean": 1315,
+              "stdDev": 4.527692569068709,
+              "count": 5
+            }
+          },
+          {
+            "metric": "upstream.model.connect.ms",
+            "distribution": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          },
+          {
+            "metric": "upstream.model.first_response.ms",
+            "distribution": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          }
+        ]
+      }
+    ],
+    "toolOverheadDeltaMs": null
+  },
+  "environment": {
+    "releaseVersion": "v0.3.0",
+    "agentVariant": "website",
+    "scenarioId": "web-conn-01-voice-proxy-session-init,web-conn-02-ws-connect,web-conv-01-first-response-ttfb,web-conv-02-turn-e2e-latency,web-conv-03-tool-heavy-turns",
+    "environment": "development",
+    "warmMode": "warm",
+    "timestamp": "2026-03-31T06:53:21.259Z"
+  }
+}

@@ -22,6 +22,8 @@
     "start:combined": "NODE_ENV=production node server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "typecheck:perf": "tsc -p scripts/perf/tsconfig.json --noEmit",
+    "perf:build": "tsc -p scripts/perf/tsconfig.build.json",
     "test": "vitest",
     "test:unit": "vitest run src/__tests__/unit",
     "test:unit:watch": "vitest --watch src/__tests__/unit",
@@ -39,7 +41,10 @@
     "test:e2e:customer-regression": "playwright test e2e/regression/critical/customer-deployment-regression.spec.ts --project=chromium",
     "test:e2e:feature-regression": "playwright test e2e/regression/features --project=chromium",
     "preflight": "node -e \"const p=require('./package.json'); process.env.VERSION_ID=process.env.VERSION_ID||p.version; require('child_process').execSync('npx playwright test e2e/regression/critical/customer-deployment-regression.spec.ts --project=chromium', {stdio:'inherit', env:process.env})\"",
-    "test:regression:all": "vitest run --config vitest.regression.config.mts && playwright test e2e/regression"
+    "test:regression:all": "vitest run --config vitest.regression.config.mts && playwright test e2e/regression",
+    "perf:run": "npm run perf:build && node scripts/perf/dist/cli.js run",
+    "perf:baseline:create": "npm run perf:build && node scripts/perf/dist/cli.js baseline:create",
+    "perf:compare": "npm run perf:build && node scripts/perf/dist/cli.js compare"
   },
   "dependencies": {
     "@google/genai": "^1.19.0",

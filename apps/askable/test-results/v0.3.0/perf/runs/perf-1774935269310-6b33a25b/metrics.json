@@ -1,0 +1,427 @@
+{
+  "manifest": {
+    "runId": "perf-1774935269310-6b33a25b",
+    "suite": "website-regression-suite",
+    "releaseVersion": "v0.3.0",
+    "createdAt": "2026-03-31T05:34:39.795Z",
+    "scenarios": [
+      {
+        "scenarioId": "web-conn-01-voice-proxy-session-init",
+        "agentVariant": "website",
+        "success": true,
+        "turns": [
+          {
+            "turnIndex": 0,
+            "turnType": "normal",
+            "toolCallCount": 0,
+            "toolChainDepth": 0,
+            "responseFirstByteMs": 5330,
+            "turnEndToEndMs": 5330
+          }
+        ],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 5330,
+              "p95": 5330,
+              "p99": 5330,
+              "min": 5330,
+              "max": 5330,
+              "mean": 5330,
+              "stdDev": 0,
+              "count": 1
+            },
+            "turnEndToEnd": {
+              "p50": 5330,
+              "p95": 5330,
+              "p99": 5330,
+              "min": 5330,
+              "max": 5330,
+              "mean": 5330,
+              "stdDev": 0,
+              "count": 1
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 5330,
+              "p95": 5330,
+              "p99": 5330,
+              "min": 5330,
+              "max": 5330,
+              "mean": 5330,
+              "stdDev": 0,
+              "count": 1
+            },
+            "turnEndToEnd": {
+              "p50": 5330,
+              "p95": 5330,
+              "p99": 5330,
+              "min": 5330,
+              "max": 5330,
+              "mean": 5330,
+              "stdDev": 0,
+              "count": 1
+            }
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ],
+        "connectionSampleMs": 5330
+      },
+      {
+        "scenarioId": "web-conn-02-ws-connect",
+        "agentVariant": "website",
+        "success": false,
+        "errorMessage": "",
+        "turns": [],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_normal_turns"
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ]
+      },
+      {
+        "scenarioId": "web-conv-01-first-response-ttfb",
+        "agentVariant": "website",
+        "success": false,
+        "errorMessage": "",
+        "turns": [],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_normal_turns"
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ]
+      },
+      {
+        "scenarioId": "web-conv-02-turn-e2e-latency",
+        "agentVariant": "website",
+        "success": false,
+        "errorMessage": "",
+        "turns": [],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_normal_turns"
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ]
+      },
+      {
+        "scenarioId": "web-conv-03-tool-heavy-turns",
+        "agentVariant": "website",
+        "success": false,
+        "errorMessage": "",
+        "turns": [],
+        "segments": [
+          {
+            "segment": "all_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            }
+          },
+          {
+            "segment": "normal_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_normal_turns"
+          },
+          {
+            "segment": "tool_involved_turns",
+            "responseFirstByte": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "turnEndToEnd": {
+              "p50": 0,
+              "p95": 0,
+              "p99": 0,
+              "min": 0,
+              "max": 0,
+              "mean": 0,
+              "stdDev": 0,
+              "count": 0
+            },
+            "sampleNote": "no_tool_turns"
+          }
+        ]
+      }
+    ],
+    "toolOverheadDeltaMs": null
+  },
+  "environment": {
+    "releaseVersion": "v0.3.0",
+    "agentVariant": "website",
+    "scenarioId": "web-conn-01-voice-proxy-session-init,web-conn-02-ws-connect,web-conv-01-first-response-ttfb,web-conv-02-turn-e2e-latency,web-conv-03-tool-heavy-turns",
+    "environment": "development",
+    "warmMode": "warm",
+    "timestamp": "2026-03-31T05:34:39.795Z"
+  }
+}

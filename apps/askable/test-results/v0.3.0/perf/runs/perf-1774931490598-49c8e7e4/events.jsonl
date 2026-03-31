@@ -1,0 +1,12 @@
+{"scenarioId":"stub-website-multi-turn","turnIndex":0,"turnType":"normal","responseFirstByteMs":188.0883001536131,"turnEndToEndMs":411.72648943960667}
+{"scenarioId":"stub-website-multi-turn","turnIndex":1,"turnType":"normal","responseFirstByteMs":208.1972634792328,"turnEndToEndMs":447.1574466302991}
+{"scenarioId":"stub-website-multi-turn","turnIndex":2,"turnType":"normal","responseFirstByteMs":153.98511189967394,"turnEndToEndMs":424.2548067495227}
+{"scenarioId":"stub-website-multi-turn","turnIndex":3,"turnType":"normal","responseFirstByteMs":161.8582395464182,"turnEndToEndMs":439.95914462953806}
+{"scenarioId":"stub-website-multi-turn","turnIndex":4,"turnType":"tool_call","responseFirstByteMs":349.2379718646407,"turnEndToEndMs":765.570728816092}
+{"scenarioId":"stub-website-multi-turn","turnIndex":5,"turnType":"normal","responseFirstByteMs":210.56470667943358,"turnEndToEndMs":459.3180103972554}
+{"scenarioId":"stub-website-multi-turn","turnIndex":6,"turnType":"normal","responseFirstByteMs":164.5601210743189,"turnEndToEndMs":371.5606140717864}
+{"scenarioId":"stub-website-multi-turn","turnIndex":7,"turnType":"normal","responseFirstByteMs":180.0583590194583,"turnEndToEndMs":449.8579228669405}
+{"scenarioId":"stub-website-multi-turn","turnIndex":8,"turnType":"tool_call","responseFirstByteMs":328.84967187419534,"turnEndToEndMs":690.6148723140359}
+{"scenarioId":"stub-website-multi-turn","turnIndex":9,"turnType":"normal","responseFirstByteMs":206.98699407279491,"turnEndToEndMs":348.1934826076031}
+{"scenarioId":"stub-website-multi-turn","turnIndex":10,"turnType":"normal","responseFirstByteMs":187.3859192430973,"turnEndToEndMs":345.04607290029526}
+{"scenarioId":"stub-website-multi-turn","turnIndex":11,"turnType":"normal","responseFirstByteMs":161.3564789481461,"turnEndToEndMs":349.8850227892399}

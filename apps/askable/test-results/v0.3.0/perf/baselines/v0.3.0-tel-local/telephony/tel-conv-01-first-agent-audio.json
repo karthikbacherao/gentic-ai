@@ -1,0 +1,63 @@
+{
+  "baselineVersion": "v0.3.0-tel-local",
+  "agentVariant": "telephony",
+  "scenarioId": "tel-conv-01-first-agent-audio",
+  "capturedAt": "2026-03-31T05:19:02.170Z",
+  "sourceRunId": "perf-1774934308626-1cf1fccb",
+  "metrics": [
+    {
+      "metric": "response.first_byte",
+      "segment": "all_turns",
+      "p50": 215.26057226583362,
+      "p95": 360.8986841337755,
+      "p99": 386.5503024796024,
+      "mean": 236.3387512927875,
+      "count": 12
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "all_turns",
+      "p50": 486.2294348888099,
+      "p95": 885.0397795177996,
+      "p99": 886.7830025799573,
+      "mean": 543.272658229495,
+      "count": 12
+    },
+    {
+      "metric": "response.first_byte",
+      "segment": "normal_turns",
+      "p50": 213.69802312925458,
+      "p95": 223.73199592065066,
+      "p99": 226.0728864422068,
+      "mean": 210.84377339854836,
+      "count": 10
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "normal_turns",
+      "p50": 469.1016825288534,
+      "p95": 538.7368108034134,
+      "p99": 541.3356334805488,
+      "mean": 474.87961526587605,
+      "count": 10
+    },
+    {
+      "metric": "response.first_byte",
+      "segment": "tool_involved_turns",
+      "p50": 363.81364076398313,
+      "p95": 390.0482504358515,
+      "p99": 392.3802157400176,
+      "mean": 363.81364076398313,
+      "count": 2
+    },
+    {
+      "metric": "turn.end_to_end",
+      "segment": "tool_involved_turns",
+      "p50": 885.2378730475903,
+      "p95": 887.020714815706,
+      "p99": 887.1791896395385,
+      "mean": 885.2378730475903,
+      "count": 2
+    }
+  ]
+}

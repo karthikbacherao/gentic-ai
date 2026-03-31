@@ -28,6 +28,7 @@ import {
   buildFormSubmitIntent,
 } from '../intent-messages';
 import { runInitiateSalesCallbackWorkflow } from '@/lib/workflow/sales-handoff';
+import { PERF } from '@/lib/perf/perf-instrumentation';
 
 const logger = createLogger('website-protocol');
 
@@ -41,6 +42,7 @@ export async function handleWebsiteConnection(
   });
 
   let geminiConnection: GeminiConnection | null = null;
+  let turnIngressAt: number | null = null;
   
   // Conversation tracking for summary generation
   const conversationTranscript: Array<{ role: 'user' | 'assistant'; content: string }> = [];
@@ -135,6 +137,13 @@ export async function handleWebsiteConnection(
   // Create Gemini connection
   geminiConnection = createGeminiConnection(session, {
     onAudioReceived: (audioData: string, mimeType: string) => {
+      if (turnIngressAt != null) {
+        PERF.measure('website.upstream.model.first_response.ms', 'end', {
+          sessionId: session.sessionId,
+          siteId: session.siteId,
+        });
+        turnIngressAt = null;
+      }
       // Forward audio to website client
       const audioMessage = {
         type: 'audio',
@@ -472,6 +481,17 @@ export async function handleWebsiteConnection(
       });
       
       if (message.type === 'audio' && message.audio) {
+        if (turnIngressAt == null) {
+          turnIngressAt = Date.now();
+          PERF.measure('website.turn_ingress_l2', 'start', {
+            sessionId: session.sessionId,
+            siteId: session.siteId,
+          });
+          PERF.measure('website.upstream.model.first_response.ms', 'start', {
+            sessionId: session.sessionId,
+            siteId: session.siteId,
+          });
+        }
         // Website sends audio in 16kHz PCM format (already correct for Gemini)
         geminiConnection?.sendAudio(message.audio, 16000);
       } else if (message.type === 'audioStreamEnd') {
