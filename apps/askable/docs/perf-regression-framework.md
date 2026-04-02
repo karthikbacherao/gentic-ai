@@ -1,5 +1,10 @@
 # Askable performance regression framework (AS-PERF-3-8 / AS-PERF-3-9)
 
+Status:
+
+- `AS-PERF-3-8` — ✅ Complete (v0.3.0)
+- `AS-PERF-3-9` — ✅ Complete (v0.3.0)
+
 Run from the repo root with `npm --workspace askable` or `cd apps/askable`.
 
 ## Notes

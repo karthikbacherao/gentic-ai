@@ -63,7 +63,16 @@ if (!process.env.TS_NODE_REGISTERED) {
 
 const WebSocket = require('ws');
 const { Redis } = require('@upstash/redis');
-const { PERF } = require('@/lib/perf/perf-instrumentation');
+let PERF = { measure: () => {} };
+try {
+  ({ PERF } = require('@/lib/perf/perf-instrumentation'));
+} catch {
+  try {
+    ({ PERF } = require('../perf/perf-instrumentation'));
+  } catch {
+    // Best effort: keep no-op PERF in unit test contexts
+  }
+}
 
 // Log levels: off < error < warn < info < debug < trace (trace = per-chunk verbose)
 const LOG_LEVEL_ORDER = { off: 0, error: 1, warn: 2, info: 3, debug: 4, trace: 5 };

@@ -2,7 +2,7 @@
 
 **Release version:** v0.3.0  
 **Rlse mgmt owner:** Karthik Bacherao (rlse-mgmt)  
-**Last updated:** 2026-03-18  
+**Last updated:** 2026-03-31  
 **Status:** Planning — scope and timelines in definition.  
 
 ---
@@ -32,7 +32,7 @@ v0.3.0 is the third planned production release of the **Askable** platform, foll
   - **Askable WS server (backend):** Health and readiness endpoints plus basic metrics for the WS server (**`AS-WS-2-2`**), to make the service observable and safe to run behind load balancers and orchestration systems.
   - **Widget audio UX (frontend):** Client-side **voice activity detection** and **noise reduction** for the Askable widget (**`AS-WIDGET-3-9`**, **`AS-WIDGET-3-10`**) to improve perceived responsiveness, barge‑in behavior, and recognition quality in noisy environments without violating existing CSP/perf constraints.
   - **Performance & scalability:** Redis caching and CDN integration plus DB and Redis latency improvements along the hot WS/session and call paths (**`AS-PERF-2-1`**, **`AS-PERF-2-2`**, **`AS-PERF-2-5`**, **`AS-PERF-3-7`**) as defined in the Askable performance roadmap.
-  - **Perf regression & quality gates:** A reusable performance regression framework and concrete perf regression suites for web and telephony agents (**`AS-PERF-3-8`**, **`AS-PERF-3-9`**), with explicit tracking of end‑to‑end latencies (including external API latency changes) and connection times, wired into go/no‑go criteria for this release.
+  - **Perf regression & quality gates:** ✅ **Complete / shipped** for this release — reusable performance regression framework and concrete perf regression suites for web and telephony agents (**`AS-PERF-3-8`**, **`AS-PERF-3-9`**) with end‑to‑end latency and connection-time tracking, plus baseline/compare quality gates.
 - **Out of scope / deferred for v0.3.0 unless explicitly added:**
   - Large new feature families unrelated to performance/scalability/operability (e.g. entirely new product lines, major dashboard redesigns).
   - Items explicitly marked for a later version in the Askable docs (post‑v0.3.0 roadmap) — including connection pooling, advanced caching strategies, external load balancing, and advanced monitoring dashboards — unless re‑prioritized and pulled into the v0.3.0 plan.
@@ -128,11 +128,14 @@ Performance / observability features for Askable are tracked in detail in `apps/
 | AS-PERF-3-8 | Performance Regression Test Framework | High | **Shipped:** CLI + stub suites, baselines, compare, and JSON/CSV/Markdown output under `apps/askable/test-results/v0.3.0/perf/`; docs in `apps/askable/docs/perf-regression-framework.md`. Real website/telephony scenarios: **`AS-PERF-3-9`**. |
 | AS-PERF-3-9 | Perf Regression Suite – Web & Telephony Agents | High | **Shipped:** `website-regression-suite` + `telephony-regression-suite` (HTTP probes, optional WS, stub conversation metrics); baselines/compare via AS-PERF-3-8. See `apps/askable/docs/perf-regression-framework.md`. |
 
+Both `AS-PERF-3-8` and `AS-PERF-3-9` are marked complete for v0.3.0 release tracking.
+
 ---
 
 
 ## Related docs
 
+- [Release v0.4.0](../v0.4.0/rlse-doc.md) · [v0.5.0](../v0.5.0/rlse-doc.md) · [v0.6.0](../v0.6.0/rlse-doc.md) — planned follow-on releases
 - [Release v0.2.0](../v0.2.0/rlse-doc.md) — previous release
 - [Release v0.1.0](../v0.1.0/rlse-doc.md)
 - **Askable platform:** `apps/askable/Askable.md`
