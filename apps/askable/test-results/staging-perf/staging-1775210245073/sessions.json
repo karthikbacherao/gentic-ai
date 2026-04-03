@@ -1,0 +1,127 @@
+[
+  {
+    "sessionIndex": 2,
+    "sessionId": "session_1775210171268_staging-",
+    "wsUrl": "wss://askable-ws.gentic.in/api/voice/ws?sessionId=session_1775210171268_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzUyMTAxNzEyNjhfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056VXlNVEF4TnpBdyIsImlhdCI6MTc3NTIxMDE3MSwiZXhwIjoxNzc1MjEzNzcxfQ.gcW8HETv0-IPTs3FWbhuEwjSjL01lm_I3Si-dQCNc2U&sample-rate=16000",
+    "wsConnectMs": 379,
+    "sessionInitMs": 1882,
+    "introFirstResponseMs": 2455,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 3808,
+        "turnEndToEndMs": 13042,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 5301,
+        "turnEndToEndMs": 9580,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 4278,
+        "turnEndToEndMs": 8494,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 5706,
+        "turnEndToEndMs": 9272,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": null,
+        "turnEndToEndMs": null,
+        "success": false,
+        "error": "WS closed while sending audio"
+      }
+    ],
+    "success": false,
+    "error": "WS closed while sending audio"
+  },
+  {
+    "sessionIndex": 0,
+    "sessionId": "session_1775210171263_staging-",
+    "wsUrl": "wss://askable-ws.gentic.in/api/voice/ws?sessionId=session_1775210171263_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzUyMTAxNzEyNjNfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056VXlNVEF4TnpBdyIsImlhdCI6MTc3NTIxMDE3MSwiZXhwIjoxNzc1MjEzNzcxfQ.XggNbnR9zwDIT_-GIHin9ihWyrBCXcMzny2wcOlGVCg&sample-rate=16000",
+    "wsConnectMs": 389,
+    "sessionInitMs": 1700,
+    "introFirstResponseMs": 2539,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 3650,
+        "turnEndToEndMs": 8917,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 5175,
+        "turnEndToEndMs": 10458,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 4161,
+        "turnEndToEndMs": 7718,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 5805,
+        "turnEndToEndMs": 11261,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": 5571,
+        "turnEndToEndMs": 9380,
+        "success": true
+      }
+    ],
+    "success": true
+  },
+  {
+    "sessionIndex": 1,
+    "sessionId": "session_1775210171255_staging-",
+    "wsUrl": "wss://askable-ws.gentic.in/api/voice/ws?sessionId=session_1775210171255_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzUyMTAxNzEyNTVfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056VXlNVEF4TnpBdyIsImlhdCI6MTc3NTIxMDE3MSwiZXhwIjoxNzc1MjEzNzcxfQ.-xMA9Ma8hHYCNhmX5_CObhMpw8X4IKZwjaIODY6XnJw&sample-rate=16000",
+    "wsConnectMs": 365,
+    "sessionInitMs": 1682,
+    "introFirstResponseMs": 2895,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 4024,
+        "turnEndToEndMs": 10762,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 5461,
+        "turnEndToEndMs": 11303,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 4418,
+        "turnEndToEndMs": 7814,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 6268,
+        "turnEndToEndMs": 12598,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": 5887,
+        "turnEndToEndMs": 11862,
+        "success": true
+      }
+    ],
+    "success": true
+  }
+]

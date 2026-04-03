@@ -6,9 +6,10 @@ import react from '@vitejs/plugin-react';
 // Load .env files before any tests so modules that read process.env at import time
 // (like lib/redis and lib/websocket/voice-proxy.js) see UPSTASH_REDIS_URL, etc.
 [path.resolve(__dirname), process.cwd()].forEach((root) => {
-  loadEnv({ path: path.join(root, '.env') });
-  loadEnv({ path: path.join(root, '.env.local'), override: true });
-  loadEnv({ path: path.join(root, '.env.test'), override: true });
+  const base = { quiet: true as const };
+  loadEnv({ ...base, path: path.join(root, '.env') });
+  loadEnv({ ...base, path: path.join(root, '.env.local'), override: true });
+  loadEnv({ ...base, path: path.join(root, '.env.test'), override: true });
 });
 
 export default defineConfig({

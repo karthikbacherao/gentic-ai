@@ -1,0 +1,16 @@
+session_index,session_id,turn_index,first_response_ms,turn_end_to_end_ms,success,error
+2,session_1775210171268_staging-,1,3808,13042,true,
+2,session_1775210171268_staging-,2,5301,9580,true,
+2,session_1775210171268_staging-,3,4278,8494,true,
+2,session_1775210171268_staging-,4,5706,9272,true,
+2,session_1775210171268_staging-,5,,,false,WS closed while sending audio
+0,session_1775210171263_staging-,1,3650,8917,true,
+0,session_1775210171263_staging-,2,5175,10458,true,
+0,session_1775210171263_staging-,3,4161,7718,true,
+0,session_1775210171263_staging-,4,5805,11261,true,
+0,session_1775210171263_staging-,5,5571,9380,true,
+1,session_1775210171255_staging-,1,4024,10762,true,
+1,session_1775210171255_staging-,2,5461,11303,true,
+1,session_1775210171255_staging-,3,4418,7814,true,
+1,session_1775210171255_staging-,4,6268,12598,true,
+1,session_1775210171255_staging-,5,5887,11862,true,

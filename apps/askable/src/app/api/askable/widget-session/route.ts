@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
-import { getAgentConfigBySiteId, validateOrigin } from '@/lib/db/agentConfig';
+import { validateOrigin } from '@/lib/db/agentConfig';
+import { getWidgetSessionAgentConfig } from '@/lib/db/widget-session-agent-config';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { ASKABLE_AGENT_SYSTEM_PROMPT, ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 
@@ -408,8 +409,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get agent configuration
-    const agentConfig = await getAgentConfigBySiteId(siteId);
+    // Get agent configuration (request-scoped memo — C2)
+    const agentConfig = await getWidgetSessionAgentConfig(siteId);
     if (!agentConfig) {
       return NextResponse.json(
         { error: 'Agent not found or inactive' },

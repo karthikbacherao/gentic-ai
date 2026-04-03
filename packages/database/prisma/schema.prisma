@@ -753,6 +753,8 @@ model AskbAgent {
   @@index([tenantId])
   @@index([userId])
   @@index([status])
+  /// Hot path: getAgentConfigBySiteId(siteId) when siteId is tenantId — filter active + order by updatedAt desc
+  @@index([tenantId, status, updatedAt])
 }
 
 model AskbSettings {

@@ -123,7 +123,7 @@ Performance / observability features for Askable are tracked in detail in `apps/
 |-----------|---------|----------|---------------------|
 | AS-PERF-2-1 | Redis Caching Layer | High | **✅ Complete (v0.3.0):** Prisma read caching with Redis (TTL + SWR + cascade invalidation on writes); hot agent paths use long TTL. Opt-in when TCP Redis URL is configured. Design: `rlse/v0.3.0/design-docs/feature-as-perf-2-1-redis-cache-design.md`. |
 | AS-PERF-2-2 | CDN Integration | High | Integrate CDN for widget script delivery to reduce global latency. |
-| AS-PERF-2-5 | Database Query Optimization | Medium | Optimize queries, add indexes, and implement query monitoring. |
+| AS-PERF-2-5 | Database Query Optimization | Medium | **v0.3.0 slice:** connection-path query work (C1–C3) + slow-query observability (G3). Extended / deferred scope: **`AS-PERF-2-6`**. Design: `rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md`. |
 | AS-PERF-3-7 | Redis Latency Optimisation for WS/Session Path | High | Bring Redis reads/writes on hot WS/session paths (e.g. `getSession`, phone mapping) down to ≈5ms per op. See `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2). |
 | AS-PERF-3-8 | Performance Regression Test Framework | High | **Shipped:** CLI + stub suites, baselines, compare, and JSON/CSV/Markdown output under `apps/askable/test-results/v0.3.0/perf/`; docs in `apps/askable/docs/perf-regression-framework.md`. Real website/telephony scenarios: **`AS-PERF-3-9`**. |
 | AS-PERF-3-9 | Perf Regression Suite – Web & Telephony Agents | High | **Shipped:** `website-regression-suite` + `telephony-regression-suite` (HTTP probes, optional WS, stub conversation metrics); baselines/compare via AS-PERF-3-8. See `apps/askable/docs/perf-regression-framework.md`. |
@@ -144,3 +144,4 @@ Performance / observability features for Askable are tracked in detail in `apps/
 - **AS-PERF-2-1 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-2-1-redis-cache-design.md`
 - **AS-PERF-3-8 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-3-8-perf-framework-design.md`
 - **AS-PERF-3-9 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-3-9-regression-suite-design.md`
+- **AS-PERF-2-5 / AS-PERF-2-6 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md` (v0.3.0 slice vs phase 2 — see doc)

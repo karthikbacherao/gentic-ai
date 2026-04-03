@@ -45,7 +45,7 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 |-----------|---------|----------|--------|-------------|----------------------|
 | **AS-PERF-2-1** | **Redis Caching Layer** | High | ✅ **Complete (v0.3.0)** | Redis-backed Prisma read cache for agent and related hot models; long TTL on hot agent config; cascade invalidation on writes | Design: `rlse/v0.3.0/design-docs/feature-as-perf-2-1-redis-cache-design.md`. Optional cache warming / hit-rate dashboards deferred. |
 | **AS-PERF-2-2** | **CDN Integration** | High | 📋 Planned in v0.3.0 (not complete) | Integrate CDN for widget script delivery to reduce global latency (moved from v0.2.0 scope). | CDN configuration, asset optimization, cache headers, geographic distribution |
-| **AS-PERF-2-5** | **Database Query Optimization** | Medium | 📋 Planned in v0.3.0 (not complete) | Optimize database queries, add indexes, implement query monitoring | Query analysis, index optimization, slow query logging, query caching |
+| **AS-PERF-2-5** | **Database Query Optimization** | Medium | 📋 Planned in v0.3.0 (not complete) | v0.3.0 slice: connection-path query work (C1–C3) and slow-query observability (G3). | Design: [`feature-as-perf-2-5-db-query-optimisation-design.md`](../../rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md) |
 | **AS-PERF-3-7** | **Redis Latency Optimisation for WS/Session Path** | High | 📋 Planned in v0.3.0 (not complete) | Bring Redis reads/writes on hot WS/session paths down to ≈5ms per operation | Same‑region Redis, reduce per‑op overhead, optional in‑memory session/phone mapping cache; see `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2) |
 | **AS-PERF-3-8** | **Performance Regression Test Framework** | High | ✅ Complete (v0.3.0) | Build a reusable performance regression test framework (CLI + config) that can run targeted perf suites for web widget and telephony flows, capturing response times, latencies, and connection times. | Framework to orchestrate repeatable perf runs, write structured results (JSON/CSV) under `apps/askable/test-results/v0.3.0/perf/`, and compare against stored baselines (e.g. v0.2.0) with threshold-based pass/fail. Code: `apps/askable/scripts/perf/`. Docs: `apps/askable/docs/perf-regression-framework.md`. Design: `rlse/v0.3.0/design-docs/feature-as-perf-3-8-perf-framework-design.md`. |
 | **AS-PERF-3-9** | **Perf Regression Suite – Web & Telephony Agents** | High | ✅ Complete (v0.3.0) | Concrete perf suites: `website-regression-suite` and `telephony-regression-suite` (HTTP probes for widget-session + get-vapi-url; optional WS; deterministic stub conversation metrics). | Run `npm run perf:run -- --suite website-regression-suite --version v0.3.0` (Askable must be reachable). Docs: `apps/askable/docs/perf-regression-framework.md`. Design: `rlse/v0.3.0/design-docs/feature-as-perf-3-9-regression-suite-design.md`. |
@@ -64,6 +64,7 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 | **AS-PERF-3-4** | **Edge Computing** | Medium | ❌ Not Started | Deploy edge functions for reduced latency in global deployments | Edge function deployment, geographic distribution, edge caching |
 | **AS-PERF-3-5** | **Performance Budgets** | Low | ❌ Not Started | Define and enforce performance budgets for bundle sizes and load times | Budget definitions, CI/CD integration, automated alerts |
 | **AS-PERF-3-6** | **DB Latency Optimisation for Call Setup Path** | High | ❌ Not Started | Bring all DB reads on the Exotel call setup path down to ≤300ms (target 5–10ms in‑zone) | Region/zone alignment, query/index optimisation, short‑TTL agentConfig cache; see `apps/askable/docs/exotel-call-timeline.md` (Phase 1) |
+| **AS-PERF-2-6** | **Database Query Optimization (phase 2 — deferred scope)** | Medium | ❌ Not Started | Punted items from the AS-PERF-2-5 roadmap: RBAC/connection paths (C4), conversation hot paths (T1–T4), broad index audit (G1), `DatabaseService` patterns (G2), statement timeouts / read replicas (G4–G5). | Same design doc — **Future scope**: [`feature-as-perf-2-5-db-query-optimisation-design.md`](../../rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md) |
 
 ---
 
@@ -457,6 +458,16 @@ model KnowledgeSource {
   @@index([type, status])
 }
 ```
+
+---
+
+#### AS-PERF-2-6: Database Query Optimization (phase 2)
+
+**Relationship to AS-PERF-2-5:** **`AS-PERF-2-5`** covers the **v0.3.0** implementation slice (C1–C3, G3 in the design doc). **`AS-PERF-2-6`** tracks all **deferred / post–v0.3.0** work from the same design (C4, T1–T4, G1, G2, G4, G5 — see **Future scope** in the doc below).
+
+**Design doc (shared):** [`feature-as-perf-2-5-db-query-optimisation-design.md`](../../rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md)
+
+**Objective**: Deliver the remaining query-optimisation items after the v0.3.0 slice, prioritised using slow-query signals from G3.
 
 ---
 

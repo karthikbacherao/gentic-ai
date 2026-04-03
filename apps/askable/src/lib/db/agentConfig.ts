@@ -207,45 +207,42 @@ export function getResolvedVoiceName(
   return langCode && !langCode.startsWith('en') ? VOICES.FEMALE_BREEZY : VOICES.MALE_FIRM;
 }
 
+/** Prisma select for `getAgentConfigBySiteId` — only fields needed to build `AgentConfig` (C1 / AS-PERF-2-5). */
+const ASKB_AGENT_CONFIG_SELECT = {
+  tenantId: true,
+  userId: true,
+  type: true,
+  configuration: true,
+  status: true,
+} as const;
+
 /**
  * Get agent configuration by siteId (which maps to tenantId or agentId)
  * @param siteId - Site identifier (can be tenantId or agentId)
  * @returns Agent configuration including system prompt and allowed domains
+ *
+ * Lookup semantics (keep two round-trips, not one `OR` query): an exact **id** match must win even if
+ * that agent is inactive; the tenant fallback only returns **active** agents (latest `updatedAt`).
+ * A single `OR` + `orderBy` would break that precedence.
  */
 export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfig | null> {
   try {
-    // First try to find by agent ID
+    // 1) Prefer lookup by primary key (any status — matches legacy behaviour).
     let agent = await prisma.askbAgent.findUnique({
       where: { id: siteId },
-      select: {
-        tenantId: true,
-        userId: true,
-        type: true,
-        configuration: true,
-        status: true,
-      },
+      select: ASKB_AGENT_CONFIG_SELECT,
     });
 
-    // If not found by ID, try to find by tenantId
+    // 2) Treat siteId as tenantId: latest active agent only (composite index tenantId+status+updatedAt).
     if (!agent) {
-      const agents = await prisma.askbAgent.findMany({
+      agent = await prisma.askbAgent.findFirst({
         where: {
           tenantId: siteId,
           status: 'active',
         },
-        orderBy: {
-          updatedAt: 'desc',
-        },
-        take: 1,
-        select: {
-          tenantId: true,
-          userId: true,
-          type: true,
-          configuration: true,
-          status: true,
-        },
+        orderBy: { updatedAt: 'desc' },
+        select: ASKB_AGENT_CONFIG_SELECT,
       });
-      agent = agents[0] || null;
     }
 
     if (!agent) {

@@ -6,9 +6,10 @@ import { defineConfig } from 'vitest/config';
 // are set when modules like lib/redis or websocket/voice-proxy read process.env at import time.
 // Mirror the pattern from vitest.integration.config.mts.
 [path.resolve(__dirname), process.cwd()].forEach((root) => {
-  loadEnv({ path: path.join(root, '.env') });
-  loadEnv({ path: path.join(root, '.env.local'), override: true });
-  loadEnv({ path: path.join(root, '.env.test'), override: true });
+  const base = { quiet: true as const };
+  loadEnv({ ...base, path: path.join(root, '.env') });
+  loadEnv({ ...base, path: path.join(root, '.env.local'), override: true });
+  loadEnv({ ...base, path: path.join(root, '.env.test'), override: true });
 });
 
 /**

@@ -116,7 +116,7 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
     });
 
     // Second read should be served from cache (we assert cache keys exist in Redis).
-    await read();
+    const second = await read();
 
     const keyPattern = cacheKeyPatternForModel('AskbAgent');
     const hasCachedKeys = await redisHasAnyKey(redis, keyPattern);
@@ -137,6 +137,7 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
 
     // Immediately after update, cached reads must not return the old configuration.
     const after1 = await read();
+
     expect(after1?.configuration).toMatchObject({
       languageCode: 'hi',
       systemPromptOverride: 'PROMPT_NEW',

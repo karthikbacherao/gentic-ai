@@ -2,7 +2,6 @@
   "name": "@repo/prisma-extension-redis",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
