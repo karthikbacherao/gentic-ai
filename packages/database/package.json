@@ -47,6 +47,7 @@
     "clean": "rm -rf dist .next node_modules"
   },
   "dependencies": {
+    "@repo/prisma-extension-redis": "*",
     "@emotion/react": "latest",
     "@emotion/styled": "latest",
     "@faker-js/faker": "^9.8.0",

@@ -141,5 +141,6 @@ Both `AS-PERF-3-8` and `AS-PERF-3-9` are marked complete for v0.3.0 release trac
 - **Askable platform:** `apps/askable/Askable.md`
 - **v0.3.0 scope source:** `apps/askable/askable-*.md` (askable-ws-server.md, askable-widget.md, etc.)
 - Askable roadmap docs in `apps/askable/askable-*.md` — authoritative source for v0.3.0 feature IDs and descriptions.
+- **AS-PERF-2-1 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-2-1-redis-cache-design.md`
 - **AS-PERF-3-8 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-3-8-perf-framework-design.md`
 - **AS-PERF-3-9 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-3-9-regression-suite-design.md`
