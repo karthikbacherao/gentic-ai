@@ -1,0 +1,125 @@
+[
+  {
+    "sessionIndex": 2,
+    "sessionId": "session_1775192172287_staging-",
+    "wsUrl": "ws://localhost:3001/api/voice/ws?sessionId=session_1775192172287_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzUxOTIxNzIyODdfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056VXhPVEl4TnpBeiIsImlhdCI6MTc3NTE5MjE3MiwiZXhwIjoxNzc1MTk1NzcyfQ.mfrycuTSNWzh4RxVL7WzznmNq7iA1iSNuuY13rVatbo&sample-rate=16000",
+    "wsConnectMs": 279,
+    "sessionInitMs": 2283,
+    "introFirstResponseMs": 2806,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 5084,
+        "turnEndToEndMs": 10712,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 6113,
+        "turnEndToEndMs": 10467,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 5336,
+        "turnEndToEndMs": 9543,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 7629,
+        "turnEndToEndMs": 15435,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": 6362,
+        "turnEndToEndMs": 10285,
+        "success": true
+      }
+    ],
+    "success": true
+  },
+  {
+    "sessionIndex": 1,
+    "sessionId": "session_1775192172288_staging-",
+    "wsUrl": "ws://localhost:3001/api/voice/ws?sessionId=session_1775192172288_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzUxOTIxNzIyODhfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056VXhPVEl4TnpBeiIsImlhdCI6MTc3NTE5MjE3MiwiZXhwIjoxNzc1MTk1NzcyfQ.J6T7asQfzfiDpnXFzAH9pSI2X5SnVX3-_pmgdkVL-d4&sample-rate=16000",
+    "wsConnectMs": 283,
+    "sessionInitMs": 2286,
+    "introFirstResponseMs": 2669,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 4653,
+        "turnEndToEndMs": 10500,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 6052,
+        "turnEndToEndMs": 13845,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 5479,
+        "turnEndToEndMs": 9439,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 7044,
+        "turnEndToEndMs": 13135,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": 6699,
+        "turnEndToEndMs": 11010,
+        "success": true
+      }
+    ],
+    "success": true
+  },
+  {
+    "sessionIndex": 0,
+    "sessionId": "session_1775192172262_staging-",
+    "wsUrl": "ws://localhost:3001/api/voice/ws?sessionId=session_1775192172262_staging-&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzUxOTIxNzIyNjJfc3RhZ2luZy0iLCJzaXRlSWQiOiJhc2thYmxlLWhvbWVwYWdlIiwiZmluZ2VycHJpbnQiOiJjM1JoWjJsdVp5MXdaWEptTFRFM056VXhPVEl4TnpBeiIsImlhdCI6MTc3NTE5MjE3MiwiZXhwIjoxNzc1MTk1NzcyfQ.g9lHwj4W4Gpdy0CM7k90dGUHA9R_Nvhbu7gY-SToZjU&sample-rate=16000",
+    "wsConnectMs": 170,
+    "sessionInitMs": 2283,
+    "introFirstResponseMs": 2951,
+    "turns": [
+      {
+        "turnIndex": 1,
+        "firstResponseMs": 4891,
+        "turnEndToEndMs": 15487,
+        "success": true
+      },
+      {
+        "turnIndex": 2,
+        "firstResponseMs": 6302,
+        "turnEndToEndMs": 10785,
+        "success": true
+      },
+      {
+        "turnIndex": 3,
+        "firstResponseMs": 5031,
+        "turnEndToEndMs": 9328,
+        "success": true
+      },
+      {
+        "turnIndex": 4,
+        "firstResponseMs": 7300,
+        "turnEndToEndMs": 13996,
+        "success": true
+      },
+      {
+        "turnIndex": 5,
+        "firstResponseMs": 7011,
+        "turnEndToEndMs": 11192,
+        "success": true
+      }
+    ],
+    "success": true
+  }
+]

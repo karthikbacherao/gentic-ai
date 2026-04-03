@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { createCascadeInvalidationExtension } from './invalidationExtension';
 import { createRedisExtension } from './redisConfig';
+import { Redis } from 'iovalkey';
 
 /**
  * Opt-in: set `REDIS_URL` or `PRISMA_REDIS_URL` (TCP `redis://` / `rediss://`).
@@ -26,4 +27,15 @@ export function extendPrismaWithRedisCache(base: PrismaClient, redisUrl: string)
   const redisExt = createRedisExtension(redisUrl);
   const invExt = createCascadeInvalidationExtension(redisUrl);
   return base.$extends(redisExt).$extends(invExt);
+}
+
+/**
+ * Helper for regression tests and ops tooling to directly interact with Redis.
+ * This is the same Redis backend the Prisma cache extension uses.
+ */
+export function createRedisClient(redisUrl: string): Redis {
+  return new Redis(redisUrl, {
+    maxRetriesPerRequest: 2,
+    enableReadyCheck: true,
+  });
 }

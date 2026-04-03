@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-The Askable platform is currently at version 0.1.0 with partial performance optimization implementation. Core performance features including 30-second connection timeouts, optimized widget bundle builds with minification and tree-shaking, real-time audio processing with minimal latency, and efficient WebSocket message handling are implemented and functional. Widget bundle sizes range from ~196KB (askable-ws.js) to ~449KB (askable.js with React), and the knowledge service provides sub-second vector search response times. However, significant performance enhancements remain to be implemented including Redis caching for frequently accessed data, CDN integration for global widget script delivery, connection pooling for WebSocket servers, and comprehensive performance monitoring and metrics collection. These improvements are critical for scaling to enterprise-level deployments and ensuring optimal user experience across all geographic regions.
+The Askable platform is currently at version 0.1.0 with partial performance optimization implementation. Core performance features including 30-second connection timeouts, optimized widget bundle builds with minification and tree-shaking, real-time audio processing with minimal latency, and efficient WebSocket message handling are implemented and functional. Widget bundle sizes range from ~196KB (askable-ws.js) to ~449KB (askable.js with React), and the knowledge service provides sub-second vector search response times. **Redis-backed read caching for selected database workloads** is implemented for v0.3.0 (**`AS-PERF-2-1`**, opt-in per deployment). Other major enhancements remain, including CDN integration for global widget script delivery, connection pooling for WebSocket servers, and comprehensive performance monitoring and metrics collection. These improvements are critical for scaling to enterprise-level deployments and ensuring optimal user experience across all geographic regions.
 
 ---
 
@@ -21,7 +21,7 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 | **Audio Processing** | ✅ Production | 0.1.0 | Real-time resampling (44.1/48kHz → 16kHz), 24kHz playback, minimal latency, efficient processing |
 | **WebSocket Performance** | ✅ Production | 0.1.0 | Concurrent connections, message queuing, connection state management, efficient message handling |
 | **Knowledge Service Performance** | ✅ Production | 0.1.0 | Sub-second vector search, batch processing for embeddings, optimized queries, connection pooling |
-| **Redis Caching** | ❌ Not Started | - | No caching layer implemented, all data fetched from database |
+| **Redis Caching (DB read path)** | ✅ Production (opt-in) | 0.3.0 | Prisma query result caching via Redis (TTL + stale-while-revalidate + invalidation on writes) for allowlisted models; requires TCP Redis URL; see **`AS-PERF-2-1`** |
 | **CDN Integration** | ❌ Not Started | - | Widget scripts served directly, no global CDN distribution |
 | **Connection Pooling** | ❌ Not Started | - | No connection pooling for WebSocket server |
 | **Performance Monitoring** | ❌ Not Started | - | Basic logging only, no metrics collection, no APM integration |
@@ -43,7 +43,7 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
-| **AS-PERF-2-1** | **Redis Caching Layer** | High | 📋 Planned in v0.3.0 (not complete) | Implement Redis caching for agent configs, session data, and frequently accessed data | Cache strategy, TTL management, cache invalidation, cache warming |
+| **AS-PERF-2-1** | **Redis Caching Layer** | High | ✅ **Complete (v0.3.0)** | Redis-backed Prisma read cache for agent and related hot models; long TTL on hot agent config; cascade invalidation on writes | Design: `rlse/v0.3.0/design-docs/feature-as-perf-2-1-redis-cache-design.md`. Optional cache warming / hit-rate dashboards deferred. |
 | **AS-PERF-2-2** | **CDN Integration** | High | 📋 Planned in v0.3.0 (not complete) | Integrate CDN for widget script delivery to reduce global latency (moved from v0.2.0 scope). | CDN configuration, asset optimization, cache headers, geographic distribution |
 | **AS-PERF-2-5** | **Database Query Optimization** | Medium | 📋 Planned in v0.3.0 (not complete) | Optimize database queries, add indexes, implement query monitoring | Query analysis, index optimization, slow query logging, query caching |
 | **AS-PERF-3-7** | **Redis Latency Optimisation for WS/Session Path** | High | 📋 Planned in v0.3.0 (not complete) | Bring Redis reads/writes on hot WS/session paths down to ≈5ms per operation | Same‑region Redis, reduce per‑op overhead, optional in‑memory session/phone mapping cache; see `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2) |
@@ -73,13 +73,14 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 
 #### AS-PERF-2-1: Redis Caching Layer
 
+**Status (v0.3.0):** ✅ **Complete** — implemented as Prisma client extensions (read caching + post-write invalidation). See `rlse/v0.3.0/design-docs/feature-as-perf-2-1-redis-cache-design.md`.
+
 **Objective**: Implement a comprehensive Redis caching layer to reduce database load, improve response times, and enhance scalability for frequently accessed data.
 
-**Current State**: 
-- Redis is used only for session storage and quota management
-- No caching for agent configurations, knowledge sources, or other frequently accessed data
-- All data fetched directly from database on every request
-- No cache warming or invalidation strategies
+**Current State (after implementation)**:
+- Redis remains used for session storage, quota, and telephony mappings as before.
+- **New:** allowlisted Prisma models (e.g. Askable agent and related dashboard reads) can be served from a Redis-backed query cache when `REDIS_URL` / `PRISMA_REDIS_URL` is set; disable with `PRISMA_REDIS_CACHE=false`.
+- Invalidation runs on model writes (with cascading patterns where configured). Full cache warming, admin purge UI, and hit/miss metrics dashboards are **not** required for this milestone (may follow in later items).
 
 **Implementation Requirements**:
 - **Cache Strategy Design**:

@@ -10,29 +10,29 @@ import { EXCLUDED_FROM_AUTO_CACHE } from './models';
 /** TTL seconds — hot agent config (widget, voice, WS, Exotel connect). */
 export const TTL_ASKB_AGENT_HOT = 60 * 60 * 24 * 7; // 7 days
 
-/** Stale-while-revalidate: serve stale until this many seconds after TTL, then refresh in background. */
-export const SWR_ASKB_AGENT_HOT = 60 * 60 * 24; // 1 day
+/** Stale-while-revalidate: serve stale for this many seconds after TTL expiry. */
+export const SWR_ASKB_AGENT_HOT = 30; // 30 seconds
 
 export const TTL_ASKB_WEBSITE = 3600;
-export const SWR_ASKB_WEBSITE = 300;
+export const SWR_ASKB_WEBSITE = 30;
 
 export const TTL_ASKB_KNOWLEDGE_SOURCE = 1800;
-export const SWR_ASKB_KNOWLEDGE_SOURCE = 120;
+export const SWR_ASKB_KNOWLEDGE_SOURCE = 30;
 
 export const TTL_ASKB_SETTINGS = 900;
-export const SWR_ASKB_SETTINGS = 60;
+export const SWR_ASKB_SETTINGS = 30;
 
 export const TTL_ASKB_USER_ROLE = 300;
-export const SWR_ASKB_USER_ROLE = 60;
+export const SWR_ASKB_USER_ROLE = 30;
 
 export const TTL_ASKB_DISCOVERED_URL = 1800;
-export const SWR_ASKB_DISCOVERED_URL = 120;
+export const SWR_ASKB_DISCOVERED_URL = 30;
 
 export const TTL_WA_AGENT = 3600;
-export const SWR_WA_AGENT = 300;
+export const SWR_WA_AGENT = 30;
 
 export const TTL_WA_KNOWLEDGE_SOURCE = 1800;
-export const SWR_WA_KNOWLEDGE_SOURCE = 120;
+export const SWR_WA_KNOWLEDGE_SOURCE = 30;
 
 export function buildAutoCacheConfig(): AutoCacheConfig {
   return {
@@ -80,7 +80,7 @@ export function buildAutoCacheConfig(): AutoCacheConfig {
       },
     ],
     ttl: 300,
-    stale: 60,
+    stale: 30,
   };
 }
 
@@ -89,7 +89,7 @@ export function buildCacheConfig(): CacheConfig {
     auto: buildAutoCacheConfig(),
     type: 'JSON',
     ttl: 300,
-    stale: 60,
+    stale: 30,
     cacheKey: {
       delimiter: ':',
       case: CacheCase.CAMEL_CASE,

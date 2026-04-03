@@ -22,6 +22,7 @@ export {
 
 export {
   extendPrismaWithRedisCache,
+  createRedisClient,
   getRedisUrlForPrisma,
   isRedisCacheEnabled,
 } from './factory';

@@ -2,8 +2,8 @@
 
 **Release version:** v0.3.0  
 **Rlse mgmt owner:** Karthik Bacherao (rlse-mgmt)  
-**Last updated:** 2026-03-31  
-**Status:** Planning — scope and timelines in definition.  
+**Last updated:** 2026-04-03  
+**Status:** Planning — scope and timelines in definition. (Several items below are **complete** and tracked in Askable performance docs.)  
 
 ---
 
@@ -31,7 +31,7 @@ v0.3.0 is the third planned production release of the **Askable** platform, foll
 - **In scope (proposed):**
   - **Askable WS server (backend):** Health and readiness endpoints plus basic metrics for the WS server (**`AS-WS-2-2`**), to make the service observable and safe to run behind load balancers and orchestration systems.
   - **Widget audio UX (frontend):** Client-side **voice activity detection** and **noise reduction** for the Askable widget (**`AS-WIDGET-3-9`**, **`AS-WIDGET-3-10`**) to improve perceived responsiveness, barge‑in behavior, and recognition quality in noisy environments without violating existing CSP/perf constraints.
-  - **Performance & scalability:** Redis caching and CDN integration plus DB and Redis latency improvements along the hot WS/session and call paths (**`AS-PERF-2-1`**, **`AS-PERF-2-2`**, **`AS-PERF-2-5`**, **`AS-PERF-3-7`**) as defined in the Askable performance roadmap.
+  - **Performance & scalability:** ✅ **`AS-PERF-2-1` (Redis caching layer — complete / shipped in tree; opt-in via env).** CDN integration, DB query optimisation, and WS/session Redis latency work remain: **`AS-PERF-2-2`**, **`AS-PERF-2-5`**, **`AS-PERF-3-7`** per the Askable performance roadmap.
   - **Perf regression & quality gates:** ✅ **Complete / shipped** for this release — reusable performance regression framework and concrete perf regression suites for web and telephony agents (**`AS-PERF-3-8`**, **`AS-PERF-3-9`**) with end‑to‑end latency and connection-time tracking, plus baseline/compare quality gates.
 - **Out of scope / deferred for v0.3.0 unless explicitly added:**
   - Large new feature families unrelated to performance/scalability/operability (e.g. entirely new product lines, major dashboard redesigns).
@@ -121,14 +121,14 @@ Performance / observability features for Askable are tracked in detail in `apps/
 
 | Feature ID | Feature | Priority | Description / Notes |
 |-----------|---------|----------|---------------------|
-| AS-PERF-2-1 | Redis Caching Layer | High | Implement Redis caching for agent configs, session data, and frequently accessed data. |
+| AS-PERF-2-1 | Redis Caching Layer | High | **✅ Complete (v0.3.0):** Prisma read caching with Redis (TTL + SWR + cascade invalidation on writes); hot agent paths use long TTL. Opt-in when TCP Redis URL is configured. Design: `rlse/v0.3.0/design-docs/feature-as-perf-2-1-redis-cache-design.md`. |
 | AS-PERF-2-2 | CDN Integration | High | Integrate CDN for widget script delivery to reduce global latency. |
 | AS-PERF-2-5 | Database Query Optimization | Medium | Optimize queries, add indexes, and implement query monitoring. |
 | AS-PERF-3-7 | Redis Latency Optimisation for WS/Session Path | High | Bring Redis reads/writes on hot WS/session paths (e.g. `getSession`, phone mapping) down to ≈5ms per op. See `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2). |
 | AS-PERF-3-8 | Performance Regression Test Framework | High | **Shipped:** CLI + stub suites, baselines, compare, and JSON/CSV/Markdown output under `apps/askable/test-results/v0.3.0/perf/`; docs in `apps/askable/docs/perf-regression-framework.md`. Real website/telephony scenarios: **`AS-PERF-3-9`**. |
 | AS-PERF-3-9 | Perf Regression Suite – Web & Telephony Agents | High | **Shipped:** `website-regression-suite` + `telephony-regression-suite` (HTTP probes, optional WS, stub conversation metrics); baselines/compare via AS-PERF-3-8. See `apps/askable/docs/perf-regression-framework.md`. |
 
-Both `AS-PERF-3-8` and `AS-PERF-3-9` are marked complete for v0.3.0 release tracking.
+`AS-PERF-2-1`, `AS-PERF-3-8`, and `AS-PERF-3-9` are marked **complete** for v0.3.0 release tracking (see `apps/askable/askable-performance.md`).
 
 ---
 

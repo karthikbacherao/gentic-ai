@@ -2,12 +2,13 @@
 
 **Version:** v0.3.0  
 **Last updated:** 2026-04-03  
+**Status:** ✅ **Complete (implemented)** — tracked for v0.3.0 release; behaviour is opt-in via deployment configuration.
 
 ---
 
 ## Summary
 
-We integrated the community **`prisma-extension-redis`** package behind a workspace wrapper **`@repo/prisma-extension-redis`**, wired into **`@repo/database`** when `REDIS_URL` or `PRISMA_REDIS_URL` is set (TCP `redis://` / `rediss://`). Auto-cache applies only to a small allowlist of Prisma models (Askable + dashboard hot reads), with **7-day TTL and 1-day stale-while-revalidate (SWR)** for **`AskbAgent`** to match hot widget/voice/telephony paths. A second Prisma extension runs **after** successful writes and **SCAN+UNLINK** invalidates cache keys for the mutated model plus **cascaded** related models (e.g. `AskbWebsite` → also clears `AskbAgent` and `AskbDiscoveredUrl` patterns). Caching is disabled when `PRISMA_REDIS_CACHE=false` so Upstash REST-only envs do not accidentally enable TCP.
+We integrated the community **`prisma-extension-redis`** package behind a workspace wrapper **`@repo/prisma-extension-redis`**, wired into **`@repo/database`** when `REDIS_URL` or `PRISMA_REDIS_URL` is set (TCP `redis://` / `rediss://`). Auto-cache applies only to a small allowlist of Prisma models (Askable + dashboard hot reads), with **7-day TTL and 30-second stale-while-revalidate (SWR)** for **`AskbAgent`** to match hot widget/voice/telephony paths. A second Prisma extension runs **after** successful writes and **SCAN+UNLINK** invalidates cache keys for the mutated model plus **cascaded** related models (e.g. `AskbWebsite` → also clears `AskbAgent` and `AskbDiscoveredUrl` patterns). Caching is disabled when `PRISMA_REDIS_CACHE=false` so Upstash REST-only envs do not accidentally enable TCP.
 
 ---
 
@@ -43,17 +44,17 @@ We integrated the community **`prisma-extension-redis`** package behind a worksp
 
 | # | Call path / entry | Prisma / data | Cache strategy | TTL | SWR | Revalidation notes |
 |---|-------------------|---------------|----------------|-----|-----|-------------------|
-| 1 | `getAgentConfigBySiteId` (`agentConfig.ts`) | `AskbAgent` `findUnique` / `findMany` | Auto | 7d | 1d | `AskbAgent` write; cascade from `AskbWebsite` / `AskbKnowledgeSource` |
-| 2 | `POST /api/askable/widget-session` | Same via #1 | Auto | 7d | 1d | Origin validation uses cached row |
-| 3 | `POST /api/voice/proxy` | `getAgentConfigBySiteId` | Auto | 7d | 1d | Same as #1 |
-| 4 | `GET/POST` Exotel routes (`get-vapi-url`, `handoff-config`) | `getAgentConfigBySiteId` | Auto | 7d | 1d | Same |
-| 5 | WS `exotel-handler` (phone connect) | `getAgentConfigBySiteId` | Auto | 7d | 1d | Same |
-| 6 | `POST /api/widget/analytics` | `getAgentConfigBySiteId` + writes analytics | Reads: auto; analytics writes uncached models | 7d / N/A | 1d / — | Analytics model not auto-cached |
-| 7 | `POST /api/conversations/summarize` | `getAgentConfigBySiteId` | Auto | 7d | 1d | Same |
-| 8 | `summary-email-options.ts` | `getAgentConfigBySiteId` | Auto | 7d | 1d | Same |
+| 1 | `getAgentConfigBySiteId` (`agentConfig.ts`) | `AskbAgent` `findUnique` / `findMany` | Auto | 7d | 30s | `AskbAgent` write; cascade from `AskbWebsite` / `AskbKnowledgeSource` |
+| 2 | `POST /api/askable/widget-session` | Same via #1 | Auto | 7d | 30s | Origin validation uses cached row |
+| 3 | `POST /api/voice/proxy` | `getAgentConfigBySiteId` | Auto | 7d | 30s | Same as #1 |
+| 4 | `GET/POST` Exotel routes (`get-vapi-url`, `handoff-config`) | `getAgentConfigBySiteId` | Auto | 7d | 30s | Same |
+| 5 | WS `exotel-handler` (phone connect) | `getAgentConfigBySiteId` | Auto | 7d | 30s | Same |
+| 6 | `POST /api/widget/analytics` | `getAgentConfigBySiteId` + writes analytics | Reads: auto; analytics writes uncached models | 7d / N/A | 30s / — | Analytics model not auto-cached |
+| 7 | `POST /api/conversations/summarize` | `getAgentConfigBySiteId` | Auto | 7d | 30s | Same |
+| 8 | `summary-email-options.ts` | `getAgentConfigBySiteId` | Auto | 7d | 30s | Same |
 | 9 | `DatabaseService` list/read (`askb-*` tables) | `findMany` / `findFirst` on mapped models | Auto for allowlisted models | Per-model (see `redisConfig.ts`) | Per-model | Any `create/update/...` on same model triggers SCAN invalidation |
-| 10 | Dashboard WA APIs (via `DatabaseService` / Prisma) | `WAAgent`, `WAKnowledgeSource` | Auto | 1h / 30m | 5m / 2m | Writes invalidate `WAAgent` / `WAKnowledgeSource` patterns |
-| 11 | `AskbSettings` / roles (`hasPermission`) | `AskbUserRole`, `AskbSettings` | Auto | 15m / 5m | 1m / 1m | Invalidates on role/settings mutation |
+| 10 | Dashboard WA APIs (via `DatabaseService` / Prisma) | `WAAgent`, `WAKnowledgeSource` | Auto | 1h / 30m | 30s / 30s | Writes invalidate `WAAgent` / `WAKnowledgeSource` patterns |
+| 11 | `AskbSettings` / roles (`hasPermission`) | `AskbUserRole`, `AskbSettings` | Auto | 15m / 5m | 30s / 30s | Invalidates on role/settings mutation |
 
 **Constants** (seconds) are defined in `packages/prisma-extension-redis/src/redisConfig.ts` (`TTL_*`, `SWR_*`).
 
@@ -63,14 +64,14 @@ We integrated the community **`prisma-extension-redis`** package behind a worksp
 
 | Source mutation model | Invalidated key patterns |
 |------------------------|---------------------------|
-| `AskbWebsite` | `prisma:AskbWebsite:*`, `prisma:AskbAgent:*`, `prisma:AskbDiscoveredUrl:*` |
-| `AskbKnowledgeSource` | `prisma:AskbKnowledgeSource:*`, `prisma:AskbAgent:*` |
-| `AskbAgent` | `prisma:AskbAgent:*` |
-| `AskbSettings` | `prisma:AskbSettings:*` |
-| `AskbUserRole` | `prisma:AskbUserRole:*` |
-| `AskbDiscoveredUrl` | `prisma:AskbDiscoveredUrl:*` |
-| `WAAgent` | `prisma:WAAgent:*` |
-| `WAKnowledgeSource` | `prisma:WAKnowledgeSource:*` |
+| `AskbWebsite` | `prisma:askbWebsite:*`, `prisma:askbAgent:*`, `prisma:askbDiscoveredUrl:*` |
+| `AskbKnowledgeSource` | `prisma:askbKnowledgeSource:*`, `prisma:askbAgent:*` |
+| `AskbAgent` | `prisma:askbAgent:*` |
+| `AskbSettings` | `prisma:askbSettings:*` |
+| `AskbUserRole` | `prisma:askbUserRole:*` |
+| `AskbDiscoveredUrl` | `prisma:askbDiscoveredUrl:*` |
+| `WAAgent` | `prisma:waAgent:*` |
+| `WAKnowledgeSource` | `prisma:waKnowledgeSource:*` |
 
 ---
 
