@@ -42,15 +42,6 @@ export function buildAutoCacheConfig(): AutoCacheConfig {
         model: 'AskbAgent',
         ttl: TTL_ASKB_AGENT_HOT,
         stale: SWR_ASKB_AGENT_HOT,
-        // Exclude all write operations from triggering an invalidation
-        excludedOperations: [
-          'create', 
-          'update', 
-          'updateMany', 
-          'upsert', 
-          'delete', 
-          'deleteMany'
-        ],
       },
       {
         model: 'AskbWebsite',
