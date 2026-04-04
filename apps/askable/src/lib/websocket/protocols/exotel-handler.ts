@@ -32,7 +32,7 @@ import {
   ExotelStartMessage,
   ExotelStopMessage,
 } from './types';
-import { getAgentConfigBySiteId } from '@/lib/db/agentConfig';
+import { getTelephonySetupAgentConfig } from '@/lib/db/telephony-agent-config';
 import { storeSession, updateSession } from '../session-storage';
 import { runInitiateSalesCallbackWorkflow } from '@/lib/workflow/sales-handoff';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
@@ -947,8 +947,8 @@ async function createSessionFromExotelParams(
     status: 'FETCHING_AGENT_CONFIG',
   });
 
-  // Get agent configuration
-  const agentConfig = await getAgentConfigBySiteId(siteId);
+  // Get agent configuration (in-flight dedupe for concurrent fallback setups — C3)
+  const agentConfig = await getTelephonySetupAgentConfig(siteId);
   if (!agentConfig) {
     logger.error('❌ [Exotel] Agent not found for siteId', {
       status: 'AGENT_NOT_FOUND',

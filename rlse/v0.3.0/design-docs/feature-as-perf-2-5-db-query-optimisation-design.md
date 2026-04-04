@@ -2,7 +2,7 @@
 
 **Version:** v0.3.0  
 **Last updated:** 2026-04-03  
-**Status:** 🟡 **Planned / In design** — implementation scope for **v0.3.0** is fixed below (C1, C2, C3, G3); other items are tracked for future releases.
+**Status:** 🟢 **Complete (v0.3.0 slice)** — C1, C2, C3, and G3 are implemented and tracked below; deferred items remain under **`AS-PERF-2-6`**.
 
 ---
 
@@ -109,14 +109,14 @@ Not committed for v0.3.0; prioritise using **G3** signals and product load. In *
 
 ---
 
-## Tracking implemented changes (to be updated as work lands)
+## Tracking implemented changes
 
 | ID | Release | Status | Notes / links |
 |----|---------|--------|----------------|
-| C1 | v0.3.0 | In progress | `getAgentConfigBySiteId`: shared `select`, `findFirst` for tenant path; composite index `@@index([tenantId, status, updatedAt])` on `AskbAgent`. |
+| C1 | v0.3.0 | Done | `getAgentConfigBySiteId`: shared `select`, `findFirst` for tenant path; composite index `@@index([tenantId, status, updatedAt])` on `AskbAgent`. |
 | C2 | v0.3.0 | Done | Widget-session: `getWidgetSessionAgentConfig` (`react` `cache` → `getAgentConfigBySiteId`) in `lib/db/widget-session-agent-config.ts`; used by `widget-session/route.ts` and `v1/route.ts`. |
-| C3 | v0.3.0 | Planned | _TBD_ |
-| G3 | v0.3.0 | Planned | _TBD_ |
+| C3 | v0.3.0 | Done | Exotel `get-vapi-url` + voice proxy: `getConnectionPathAgentConfig` (`react` `cache`); WS fallback: `getTelephonySetupAgentConfig` (in-flight dedupe). Phone→agent remains Redis; agent reads use C1 `AskbAgent` index. |
+| G3 | v0.3.0 | Done | Opt-in Prisma query events: `PRISMA_LOG_SLOW_QUERIES=true`, `PRISMA_SLOW_QUERY_MS` (default 250), optional `PRISMA_QUERY_LOG_SAMPLE_RATE`. Implementation: `packages/database/prisma/prisma-slow-query.ts` + `prisma.ts`. |
 
 ---
 

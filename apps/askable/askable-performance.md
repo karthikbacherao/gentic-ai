@@ -3,12 +3,13 @@
 | Version | Status | Last Updated |
 |---------|--------|--------------|
 | 0.1.0 | ⚠️ Partial | January 2026 |
+| 0.3.0 (perf slice) | ✅ AS-PERF-2-5 v0.3.0 slice complete | April 2026 |
 
 ---
 
 ## Executive Summary
 
-The Askable platform is currently at version 0.1.0 with partial performance optimization implementation. Core performance features including 30-second connection timeouts, optimized widget bundle builds with minification and tree-shaking, real-time audio processing with minimal latency, and efficient WebSocket message handling are implemented and functional. Widget bundle sizes range from ~196KB (askable-ws.js) to ~449KB (askable.js with React), and the knowledge service provides sub-second vector search response times. **Redis-backed read caching for selected database workloads** is implemented for v0.3.0 (**`AS-PERF-2-1`**, opt-in per deployment). Other major enhancements remain, including CDN integration for global widget script delivery, connection pooling for WebSocket servers, and comprehensive performance monitoring and metrics collection. These improvements are critical for scaling to enterprise-level deployments and ensuring optimal user experience across all geographic regions.
+The Askable platform is currently at version 0.1.0 with partial performance optimization implementation. Core performance features including 30-second connection timeouts, optimized widget bundle builds with minification and tree-shaking, real-time audio processing with minimal latency, and efficient WebSocket message handling are implemented and functional. Widget bundle sizes range from ~196KB (askable-ws.js) to ~449KB (askable.js with React), and the knowledge service provides sub-second vector search response times. **Redis-backed read caching for selected database workloads** is implemented for v0.3.0 (**`AS-PERF-2-1`**, opt-in per deployment). The **v0.3.0 database query optimisation slice** (**`AS-PERF-2-5`**: C1–C3 + G3) is **complete** — connection-path query tuning, memoisation on widget-session and Exotel/voice entrypoints, and opt-in Prisma slow-query logging. Other major enhancements remain, including CDN integration for global widget script delivery, connection pooling for WebSocket servers, and comprehensive performance monitoring and metrics collection beyond slow-query JSON lines. These improvements are critical for scaling to enterprise-level deployments and ensuring optimal user experience across all geographic regions.
 
 ---
 
@@ -25,7 +26,7 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 | **CDN Integration** | ❌ Not Started | - | Widget scripts served directly, no global CDN distribution |
 | **Connection Pooling** | ❌ Not Started | - | No connection pooling for WebSocket server |
 | **Performance Monitoring** | ❌ Not Started | - | Basic logging only, no metrics collection, no APM integration |
-| **Database Optimization** | ⚠️ Partial | 0.1.0 | Basic connection management, no read replicas, no query optimization monitoring |
+| **Database Optimization** | ⚠️ Partial overall; **v0.3.0 slice ✅** | 0.3.0 | **AS-PERF-2-5 (C1–C3, G3):** composite index + tighter `getAgentConfigBySiteId` reads; request-scoped / telephony memoisation on widget-session and Exotel/voice paths; opt-in Prisma slow-query JSON logging (`PRISMA_LOG_SLOW_QUERIES`). Read replicas, broad index audit, and conversation-phase items remain future work (`AS-PERF-2-6`). |
 
 ---
 
@@ -45,7 +46,7 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 |-----------|---------|----------|--------|-------------|----------------------|
 | **AS-PERF-2-1** | **Redis Caching Layer** | High | ✅ **Complete (v0.3.0)** | Redis-backed Prisma read cache for agent and related hot models; long TTL on hot agent config; cascade invalidation on writes | Design: `rlse/v0.3.0/design-docs/feature-as-perf-2-1-redis-cache-design.md`. Optional cache warming / hit-rate dashboards deferred. |
 | **AS-PERF-2-2** | **CDN Integration** | High | 📋 Planned in v0.3.0 (not complete) | Integrate CDN for widget script delivery to reduce global latency (moved from v0.2.0 scope). | CDN configuration, asset optimization, cache headers, geographic distribution |
-| **AS-PERF-2-5** | **Database Query Optimization** | Medium | 📋 Planned in v0.3.0 (not complete) | v0.3.0 slice: connection-path query work (C1–C3) and slow-query observability (G3). | Design: [`feature-as-perf-2-5-db-query-optimisation-design.md`](../../rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md) |
+| **AS-PERF-2-5** | **Database Query Optimization** | Medium | ✅ **Complete (v0.3.0 slice)** | v0.3.0 slice shipped: connection-path query work (C1–C3) and slow-query observability (G3). Phase 2 / backlog: **`AS-PERF-2-6`**. | Design: [`feature-as-perf-2-5-db-query-optimisation-design.md`](../../rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md) |
 | **AS-PERF-3-7** | **Redis Latency Optimisation for WS/Session Path** | High | 📋 Planned in v0.3.0 (not complete) | Bring Redis reads/writes on hot WS/session paths down to ≈5ms per operation | Same‑region Redis, reduce per‑op overhead, optional in‑memory session/phone mapping cache; see `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2) |
 | **AS-PERF-3-8** | **Performance Regression Test Framework** | High | ✅ Complete (v0.3.0) | Build a reusable performance regression test framework (CLI + config) that can run targeted perf suites for web widget and telephony flows, capturing response times, latencies, and connection times. | Framework to orchestrate repeatable perf runs, write structured results (JSON/CSV) under `apps/askable/test-results/v0.3.0/perf/`, and compare against stored baselines (e.g. v0.2.0) with threshold-based pass/fail. Code: `apps/askable/scripts/perf/`. Docs: `apps/askable/docs/perf-regression-framework.md`. Design: `rlse/v0.3.0/design-docs/feature-as-perf-3-8-perf-framework-design.md`. |
 | **AS-PERF-3-9** | **Perf Regression Suite – Web & Telephony Agents** | High | ✅ Complete (v0.3.0) | Concrete perf suites: `website-regression-suite` and `telephony-regression-suite` (HTTP probes for widget-session + get-vapi-url; optional WS; deterministic stub conversation metrics). | Run `npm run perf:run -- --suite website-regression-suite --version v0.3.0` (Askable must be reachable). Docs: `apps/askable/docs/perf-regression-framework.md`. Design: `rlse/v0.3.0/design-docs/feature-as-perf-3-9-regression-suite-design.md`. |
@@ -379,16 +380,20 @@ const poolConfig = {
 
 #### AS-PERF-2-5: Database Query Optimization
 
+**Status (v0.3.0 slice):** ✅ **Complete** — see `rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md` (tracking table: C1–C3, G3). Follow-on work is **`AS-PERF-2-6`**.
+
 **Objective**: Optimize database queries, add appropriate indexes, and implement query monitoring to improve database performance.
 
-**Current State**: 
-- Basic database queries without optimization
-- No query performance monitoring
-- No slow query logging
-- Limited indexing
-- No query caching
+**Delivered in v0.3.0 (slice)**:
+- **C1:** Shared Prisma `select` for `getAgentConfigBySiteId`; tenant path uses `findFirst` + `orderBy updatedAt`; composite index `@@index([tenantId, status, updatedAt])` on `AskbAgent` (migration + migration notification under `packages/database/prisma/`).
+- **C2:** `getWidgetSessionAgentConfig` (React `cache`) for widget-session routes.
+- **C3:** `getConnectionPathAgentConfig` for Exotel `get-vapi-url` and voice proxy; `getTelephonySetupAgentConfig` for Exotel WS fallback; Redis phone mapping documented as non-Postgres.
+- **G3:** Opt-in structured slow-query lines via `packages/database/prisma/prisma-slow-query.ts` (`PRISMA_LOG_SLOW_QUERIES`, `PRISMA_SLOW_QUERY_MS`, optional `PRISMA_QUERY_LOG_SAMPLE_RATE`).
 
-**Implementation Requirements**:
+**Current State (beyond the v0.3.0 slice)**:
+- Broader indexing (G1), `DatabaseService` query-shape helpers (G2), statement timeouts / read replicas (G4–G5), and conversation-path items (T1–T4) remain **not** part of this milestone — see **`AS-PERF-2-6`**.
+
+**Implementation Requirements** (original backlog; many items deferred to AS-PERF-2-6):
 - **Query Analysis**:
   - Identify slow queries
   - Analyze query execution plans

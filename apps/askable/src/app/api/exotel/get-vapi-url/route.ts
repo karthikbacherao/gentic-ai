@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
-import { getAgentConfigBySiteId, getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
+import { getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
+import { getConnectionPathAgentConfig } from '@/lib/db/connection-path-agent-config';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
@@ -156,7 +157,7 @@ export async function GET(request: NextRequest) {
 
     // Get agent configuration first to determine allowed origin
     PERF.measure('exotel_get_vapi_url.l4.agent_config_lookup.ms', 'start', { siteId });
-    const agentConfig = await getAgentConfigBySiteId(siteId);
+    const agentConfig = await getConnectionPathAgentConfig(siteId);
     PERF.measure('exotel_get_vapi_url.l4.agent_config_lookup.ms', 'end', { siteId });
     if (!agentConfig) {
       logger.error('❌ [Exotel] Agent not found', { siteId });

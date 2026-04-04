@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
-import { getAgentConfigBySiteId, getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
+import { getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
+import { getConnectionPathAgentConfig } from '@/lib/db/connection-path-agent-config';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
@@ -98,7 +99,7 @@ export async function POST(request: NextRequest) {
 
     // Get agent configuration
     PERF.measure('voice_proxy.l4.agent_config_lookup.ms', 'start', { siteId });
-    const agentConfig = await getAgentConfigBySiteId(siteId);
+    const agentConfig = await getConnectionPathAgentConfig(siteId);
     PERF.measure('voice_proxy.l4.agent_config_lookup.ms', 'end', { siteId });
     if (!agentConfig) {
       const response = NextResponse.json(

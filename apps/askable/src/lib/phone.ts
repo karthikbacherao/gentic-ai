@@ -148,11 +148,8 @@ export async function storePhoneNumberMapping(
 }
 
 /**
- * Get agent ID from phone number lookup in Redis
- * Checks multiple variations to handle Exotel's format differences
- * 
- * @param phoneNumber - Phone number (will be normalized and checked in variations)
- * @returns Agent ID if found, null otherwise
+ * Get agent ID from phone number lookup in Redis (Exotel mapping is not stored in Postgres).
+ * Checks multiple normalizations for format differences.
  */
 export async function getAgentIdFromPhoneNumber(
   phoneNumber: string

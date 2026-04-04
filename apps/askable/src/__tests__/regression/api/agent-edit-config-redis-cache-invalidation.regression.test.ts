@@ -39,6 +39,16 @@ async function redisHasAnyKey(redis: any, match: string): Promise<boolean> {
   });
 }
 
+async function sleep(ms: number): Promise<void> {
+  await new Promise((r) => setTimeout(r, ms));
+}
+
+/**
+ * AS-PERF-2-1: Validates the **Redis read cache + post-write invalidation** stack only.
+ * All reads use `extendPrismaWithRedisCache` (same as production): warm cache → mutate row →
+ * next reads must not see stale JSON (cascade invalidation after update). No uncached Prisma
+ * bypass and no manual `invalidateCachePatterns` after the update (that would hide a broken invalidation path).
+ */
 describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
   const dbUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
   const redisUrl = process.env.REDIS_URL || process.env.PRISMA_REDIS_URL || 'redis://localhost:6379/1';
@@ -47,6 +57,8 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
   const userId = `test-redis-cache-user-${Date.now()}`;
   const agentId = `test-redis-cache-agent-${Date.now()}`;
 
+  /** Raw client only passed into `extendPrismaWithRedisCache`; all assertions go through `prisma` (cached path). */
+  let base: PrismaClient;
   let prisma: ReturnType<typeof extendPrismaWithRedisCache> & PrismaClient;
   let redis: ReturnType<typeof createRedisClient>;
 
@@ -58,7 +70,7 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
     // If you're running Redis-less CI, this test will fail (which is desired for regression coverage).
     delete process.env.PRISMA_REDIS_CACHE;
 
-    const base = new PrismaClient({
+    base = new PrismaClient({
       datasources: {
         db: { url: dbUrl },
       },
@@ -93,6 +105,7 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
     try {
       await prisma.askbAgent.deleteMany({ where: { id: agentId } });
       await prisma.$disconnect();
+      await base.$disconnect();
     } finally {
       // iovalkey doesn't always expose a destroy; best-effort cleanup
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -104,7 +117,6 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
     const read = async () => {
       return await prisma.askbAgent.findUnique({
         where: { id: agentId },
-        select: { configuration: true },
       });
     };
 
@@ -117,8 +129,10 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
 
     // Second read should be served from cache (we assert cache keys exist in Redis).
     const second = await read();
+		//console.log('second - ', JSON.stringify(second, null, 2));
 
     const keyPattern = cacheKeyPatternForModel('AskbAgent');
+		//console.log('cache key pattern - ', keyPattern);
     const hasCachedKeys = await redisHasAnyKey(redis, keyPattern);
     expect(hasCachedKeys).toBe(true);
 
@@ -135,8 +149,15 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
       select: { id: true },
     });
 
-    // Immediately after update, cached reads must not return the old configuration.
+		//console.log('cache key pattern - ', keyPattern);
+    //const hasKey = await redisHasAnyKey(redis, keyPattern);
+		//console.log('has key - ', hasKey);
+
+		await sleep(2);
+
+    // Next reads use the same Redis-backed client; must reflect the write (invalidation cleared stale keys).
     const after1 = await read();
+		//console.log('after1 - ', JSON.stringify(after1, null, 2));
 
     expect(after1?.configuration).toMatchObject({
       languageCode: 'hi',

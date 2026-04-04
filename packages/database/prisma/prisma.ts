@@ -4,6 +4,7 @@ import {
   getRedisUrlForPrisma,
   isRedisCacheEnabled,
 } from '@repo/prisma-extension-redis';
+import { buildPrismaLogOptions, registerSlowQueryListener } from './prisma-slow-query';
 //import { withAccelerate } from '@prisma/extension-accelerate'
 
 //import { PrismaNeon } from '@prisma/adapter-neon'
@@ -12,7 +13,9 @@ import {
 //const adapter = new PrismaNeon(neon)
 
 function createBaseClient(): PrismaClient {
-  return new PrismaClient();
+  return new PrismaClient({
+    log: buildPrismaLogOptions(),
+  });
 }
 
 function applyRedisCacheIfEnabled(client: PrismaClient): PrismaClient {
@@ -39,5 +42,7 @@ if (process.env.NODE_ENV === 'production') {
   }
   prisma = globalWithPrisma.prisma;
 }
+
+registerSlowQueryListener(prisma);
 
 export default prisma;
