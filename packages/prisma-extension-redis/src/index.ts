@@ -41,5 +41,13 @@ export {
 export {
   ALL_PRISMA_MODEL_NAMES,
   EXCLUDED_FROM_AUTO_CACHE,
+  isModelInRedisSkipInvalidationList,
   REDIS_CACHED_MODELS,
+  REDIS_SKIP_INVALIDATION,
 } from './models';
+
+export {
+  uncacheOptionsForModel,
+  type PrismaWithRedisUncacheHelpers,
+  type UncacheOptionsForModelInput,
+} from './uncacheOptionsForModel';

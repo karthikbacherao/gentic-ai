@@ -72,3 +72,14 @@ export const ALL_PRISMA_MODEL_NAMES = [
 export const EXCLUDED_FROM_AUTO_CACHE = ALL_PRISMA_MODEL_NAMES.filter(
   (m) => !(REDIS_CACHED_MODELS as readonly string[]).includes(m)
 );
+
+/**
+ * Delegate models that skip post-mutation cascade SCAN+UNLINK; call sites must pass `uncache`
+ * via {@link uncacheOptionsForModel} (only allowed for models in this list).
+ */
+export const REDIS_SKIP_INVALIDATION = ['AskbAgent'] as const;
+
+export function isModelInRedisSkipInvalidationList(model: string): boolean {
+  const m = model.toLowerCase();
+  return (REDIS_SKIP_INVALIDATION as readonly string[]).some((x) => x.toLowerCase() === m);
+}

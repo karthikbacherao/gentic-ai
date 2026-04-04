@@ -5,6 +5,7 @@ import {
   createRedisClient,
   extendPrismaWithRedisCache,
   invalidateCachePatterns,
+  uncacheOptionsForModel,
 } from '@repo/prisma-extension-redis';
 
 async function redisHasAnyKey(redis: any, match: string): Promise<boolean> {
@@ -39,15 +40,8 @@ async function redisHasAnyKey(redis: any, match: string): Promise<boolean> {
   });
 }
 
-async function sleep(ms: number): Promise<void> {
-  await new Promise((r) => setTimeout(r, ms));
-}
-
 /**
- * AS-PERF-2-1: Validates the **Redis read cache + post-write invalidation** stack only.
- * All reads use `extendPrismaWithRedisCache` (same as production): warm cache → mutate row →
- * next reads must not see stale JSON (cascade invalidation after update). No uncached Prisma
- * bypass and no manual `invalidateCachePatterns` after the update (that would hide a broken invalidation path).
+ * AS-PERF-2-1: Auto-cache + `uncacheOptionsForModel` on update; `REDIS_SKIP_INVALIDATION` skips cascade SCAN for `AskbAgent`.
  */
 describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
   const dbUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
@@ -128,11 +122,9 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
     });
 
     // Second read should be served from cache (we assert cache keys exist in Redis).
-    const second = await read();
-		//console.log('second - ', JSON.stringify(second, null, 2));
+    await read();
 
     const keyPattern = cacheKeyPatternForModel('AskbAgent');
-		//console.log('cache key pattern - ', keyPattern);
     const hasCachedKeys = await redisHasAnyKey(redis, keyPattern);
     expect(hasCachedKeys).toBe(true);
 
@@ -147,17 +139,10 @@ describe('AS-PERF-2-1 regression: agent config cache reflects updates', () => {
         },
       },
       select: { id: true },
+      ...uncacheOptionsForModel(prisma, { model: 'AskbAgent', id: agentId }),
     });
 
-		//console.log('cache key pattern - ', keyPattern);
-    //const hasKey = await redisHasAnyKey(redis, keyPattern);
-		//console.log('has key - ', hasKey);
-
-		await sleep(2);
-
-    // Next reads use the same Redis-backed client; must reflect the write (invalidation cleared stale keys).
     const after1 = await read();
-		//console.log('after1 - ', JSON.stringify(after1, null, 2));
 
     expect(after1?.configuration).toMatchObject({
       languageCode: 'hi',

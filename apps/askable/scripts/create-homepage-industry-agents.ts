@@ -12,6 +12,7 @@
  */
 
 import prisma from '@repo/database';
+import { uncacheOptionsForModel } from '@repo/prisma-extension-redis';
 import { buildAskableHomepageContext } from '../src/components/DemoAgent/homepageContext';
 import { buildRealEstateAgentContext } from '../src/components/industries/realestate/demoData';
 import { buildEcommerceAgentContext } from '../src/components/industries/ecommerce/demoData';
@@ -100,6 +101,7 @@ async function main() {
         configuration,
         updatedAt: new Date(),
       },
+      ...uncacheOptionsForModel(prisma, { model: 'AskbAgent', id: agent.id }),
     });
 
     console.log(`  ✓ ${agent.id} (${agent.name})`);

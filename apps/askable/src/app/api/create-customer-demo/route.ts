@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
+import { uncacheOptionsForModel } from '@repo/prisma-extension-redis';
 import redis from '@/lib/redis';
 import { buildDemoSystemPrompt, type LegacyDemoConfig } from '@/lib/demo/buildDemoSystemPrompt';
 
@@ -118,6 +119,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           configuration,
           updatedAt: new Date(),
         },
+        ...uncacheOptionsForModel(prisma, { model: 'AskbAgent', id: slug }),
       });
 
       const cacheKey = `${AGENT_CONFIG_CACHE_PREFIX}${slug}`;

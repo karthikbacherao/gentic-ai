@@ -1,9 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
+import { uncacheOptionsForModel } from '@repo/prisma-extension-redis';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const VALID_AGENT_TYPES = ['qna', 'support', 'leads-qual', 'leads', 'presales'] as const;
+
+/** Shared with GET and with `uncacheOptionsForModel` so PATCH invalidates the same auto-cache keys. */
+const ASKB_AGENT_GET_SELECT = {
+  id: true,
+  name: true,
+  type: true,
+  status: true,
+  tenantId: true,
+  userId: true,
+  configuration: true,
+  knowledgeSourceIds: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 /**
  * GET /api/agents/[agentId]
@@ -21,18 +36,7 @@ export async function GET(
 
     const agent = await prisma.askbAgent.findUnique({
       where: { id: agentId.trim() },
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        status: true,
-        tenantId: true,
-        userId: true,
-        configuration: true,
-        knowledgeSourceIds: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: ASKB_AGENT_GET_SELECT,
     });
 
     if (!agent) {
@@ -241,8 +245,9 @@ export async function PATCH(
       return NextResponse.json({ error: 'Agent not found' }, { status: 404 });
     }
 
+    const idTrimmed = agentId.trim();
     const updated = await prisma.askbAgent.update({
-      where: { id: agentId.trim() },
+      where: { id: idTrimmed },
       data: {
         name: name.trim(),
         tenantId: tenantId.trim(),
@@ -264,6 +269,13 @@ export async function PATCH(
         createdAt: true,
         updatedAt: true,
       },
+      ...uncacheOptionsForModel(prisma, {
+        model: 'AskbAgent',
+        id: idTrimmed,
+        findUniqueArgsVariants: [
+          { where: { id: idTrimmed }, select: ASKB_AGENT_GET_SELECT },
+        ],
+      }),
     });
 
     return NextResponse.json({
