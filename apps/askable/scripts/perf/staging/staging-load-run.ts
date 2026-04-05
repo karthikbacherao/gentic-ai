@@ -2,7 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import WebSocket from 'ws';
 import { config as dotenvConfig } from 'dotenv';
-import { distribution } from '../utils/stats';
+import { buildStagingLoadSummaryMarkdownTable } from '../registry/staging-metrics';
 
 interface Args {
   baseUrl: string;
@@ -435,20 +435,6 @@ async function runPool<T>(
   return out;
 }
 
-function flattenTurnMetric(
-  sessions: SessionResult[],
-  selector: (t: TurnResult) => number | null
-): number[] {
-  const out: number[] = [];
-  for (const s of sessions) {
-    for (const t of s.turns) {
-      const v = selector(t);
-      if (typeof v === 'number' && Number.isFinite(v)) out.push(v);
-    }
-  }
-  return out;
-}
-
 async function writeResults(
   args: Args,
   sessions: SessionResult[]
@@ -457,31 +443,23 @@ async function writeResults(
   const dir = path.resolve(process.cwd(), `test-results/staging-perf/${runId}`);
   await fs.mkdir(dir, { recursive: true });
 
-  const sessionInit = sessions.map((s) => s.sessionInitMs).filter((v) => v > 0);
-  const wsConnect = sessions.map((s) => s.wsConnectMs).filter((v) => v > 0);
-  const firstResp = flattenTurnMetric(sessions, (t) => t.firstResponseMs);
-  const turnE2e = flattenTurnMetric(sessions, (t) => t.turnEndToEndMs);
-
-  const summary = [
-    `# Staging load run ${runId}`,
-    '',
+  const headerLines = [
     `- Base URL: \`${args.baseUrl}\``,
     `- Site ID: \`${args.siteId}\``,
     `- Sessions: **${args.sessions}**`,
     `- Turns/session: **${args.turns}**`,
     `- Concurrency: **${args.concurrency}**`,
     `- Success sessions: **${sessions.filter((s) => s.success).length}/${sessions.length}**`,
-    '',
-    '## Metrics',
-    '',
-    '| Metric | p50 | p95 | p99 | mean | count |',
-    '|--------|-----|-----|-----|------|-------|',
-    `| session.init.ms | ${distribution(sessionInit).p50.toFixed(1)} | ${distribution(sessionInit).p95.toFixed(1)} | ${distribution(sessionInit).p99.toFixed(1)} | ${distribution(sessionInit).mean.toFixed(1)} | ${distribution(sessionInit).count} |`,
-    `| ws.connect.ms | ${distribution(wsConnect).p50.toFixed(1)} | ${distribution(wsConnect).p95.toFixed(1)} | ${distribution(wsConnect).p99.toFixed(1)} | ${distribution(wsConnect).mean.toFixed(1)} | ${distribution(wsConnect).count} |`,
-    `| turn.first_response.ms | ${distribution(firstResp).p50.toFixed(1)} | ${distribution(firstResp).p95.toFixed(1)} | ${distribution(firstResp).p99.toFixed(1)} | ${distribution(firstResp).mean.toFixed(1)} | ${distribution(firstResp).count} |`,
-    `| turn.end_to_end.ms | ${distribution(turnE2e).p50.toFixed(1)} | ${distribution(turnE2e).p95.toFixed(1)} | ${distribution(turnE2e).p99.toFixed(1)} | ${distribution(turnE2e).mean.toFixed(1)} | ${distribution(turnE2e).count} |`,
-    '',
-  ].join('\n');
+  ];
+  const summary = buildStagingLoadSummaryMarkdownTable(
+    runId,
+    headerLines,
+    sessions.map((s) => ({
+      sessionInitMs: s.sessionInitMs,
+      wsConnectMs: s.wsConnectMs,
+      turns: s.turns,
+    }))
+  );
 
   await fs.writeFile(path.join(dir, 'summary.md'), summary, 'utf8');
   await fs.writeFile(path.join(dir, 'run-config.json'), JSON.stringify(args, null, 2), 'utf8');

@@ -451,6 +451,7 @@ Expected collect log:
 
 ```text
 [staging-collect] fetched <N> events from /api/perf/events
+[staging-collect] wrote events-seen.json (<M> distinct end-phase event names for this run)
 [staging-collect] wrote layer metrics to test-results/staging-perf/staging-<timestamp>/layer-metrics.{json,csv}
 ```
 
@@ -472,6 +473,7 @@ apps/askable/test-results/staging-perf/staging-<timestamp>/
   metrics.csv
   layer-metrics.json
   layer-metrics.csv
+  events-seen.json          # after collect: counts of end-phase perf event names for this run’s sessionIds
 ```
 
 Notes:
@@ -479,6 +481,29 @@ Notes:
 - `turn.first_response.ms`: first agent response chunk after turn audio send starts.
 - `turn.end_to_end.ms`: turn send start to agent response completion (idle-based close).
 - If instrumentation is enabled on staging (`ASKABLE_PERF_INSTRUMENTATION=1` + `ASKABLE_PERF_EVENT_FILE`), you can correlate server-side events separately by `sessionId`.
+
+### 10.4.2 Adding a new staging perf counter / metric
+
+Staging metrics are driven by one registry so load output, collect output, and regression baselines stay in sync:
+
+- Registry: `apps/askable/scripts/perf/registry/staging-metrics.ts`
+- Helpers: `apps/askable/scripts/perf/utils/perf-event-source.ts` (`collectEndPhaseSamples`, `countEndEventsForSessions`, `collectMetricSamples`)
+
+**Steps:**
+
+1. **Instrument** — In the server path (and any client path if needed), call `PERF.measure('<event.name>', 'start' | 'end', { sessionId, ... })` from `src/lib/perf/perf-instrumentation.ts`. End phases must carry `valueMs` (duration) for the same logical `event` string and correlation fields (`measureKey` uses `sessionId` / `siteId` / `tenantId` / `userId` when present). Enable `ASKABLE_PERF_INSTRUMENTATION=1` and `ASKABLE_PERF_EVENT_FILE` where the code runs.
+
+2. **Register the reported metric** — Edit `staging-metrics.ts`:
+   - **Layer / server-side metrics** (rows in `layer-metrics.json` after collect): add an entry to `STAGING_LAYER_METRIC_SAMPLES` with a stable `id` (this is the key in JSON and in regression baselines) and a `samples(ctx)` function that returns an array of durations (ms). Use `collectEndPhaseSamples(ctx.events, ctx.sessionIds, { eventNames: [...], predicate? })` for standard end-phase `valueMs` extraction. For hybrid logic (e.g. L1 from HTTP timings vs `voice_proxy.*` events), follow the existing `l1.api.entry_to_session_ready.ms` pattern.
+   - **Load summary only** (rows in `summary.md` from the load script): add an entry to `STAGING_LOAD_SUMMARY_METRICS` with a `samples(sessions)` function over `StagingLoadSessionLike` (session-init, ws connect, per-turn timings). Extend `StagingLoadSessionLike` / `SessionResult` if you need new fields persisted in `sessions.json`.
+
+3. **Optional: empty-event warning** — If the new metric depends on WebSocket-layer events that should appear for every staging run, add the instrumentation `event` string to `STAGING_WS_LAYER_EMPTY_WARN_EVENTS` so `perf:staging:collect` can warn when none of those events matched the run’s `sessionIds` (split-app vs `--ws-base-url` issues).
+
+4. **Document the mapping** — Add a row to the “Instrumentation events → layer metrics” table in `docs/perf-regression-framework.md` so regression suites and humans know the event name.
+
+5. **Rebuild and verify** — From `apps/askable`: `npm run perf:build`, then run load + collect. Check `events-seen.json` for your end-phase event name and counts; check `layer-metrics.json` / `summary.md` for the new `id`.
+
+6. **Baselines** — If you gate on regression vs a baseline snapshot, refresh the baseline (`npm run perf:regression:baseline -- ...`) so the new metric is included; older baselines will not list the new key until updated.
 
 ### 10.4.1 Production: upstream / conversation layer metrics show `0` (but dev looks fine)
 

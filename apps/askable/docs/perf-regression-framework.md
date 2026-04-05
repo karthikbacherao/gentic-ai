@@ -85,6 +85,8 @@ Key mappings:
 
 Scenarios fall back to HTTP/WS proxy approximations when these events are missing; the summary markdown notes when samples for a given layer metric are empty.
 
+**Staging load (`perf:staging:load` + `perf:staging:collect`):** reported metric ids and how instrumentation events roll up into `layer-metrics.json` are defined in `apps/askable/scripts/perf/registry/staging-metrics.ts`. To add or change a counter for staging, follow **§10.4.2** in `docs/perf-run-guide.md`.
+
 ## Output layout
 
 Under `apps/askable/test-results/<version-id>/perf/`:

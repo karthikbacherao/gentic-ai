@@ -1,8 +1,12 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { distribution } from '../utils/stats';
-import type { MetricDistribution } from '../types';
 import { config as dotenvConfig } from 'dotenv';
+import type { PerfEventRecord } from '../utils/perf-event-source';
+import {
+  buildStagingLayerMetricRows,
+  shouldWarnStagingNoWsLayerEvents,
+  type StagingLayerMetricRow,
+} from '../registry/staging-metrics';
 
 interface Args {
   baseUrl: string;
@@ -25,14 +29,6 @@ interface SessionRecord {
   wsConnectMs?: number;
   introFirstResponseMs?: number | null;
   turns: SessionTurn[];
-}
-
-interface PerfEventRecord {
-  ts?: number;
-  event?: string;
-  phase?: string;
-  valueMs?: number;
-  fields?: Record<string, unknown>;
 }
 
 function loadAskableEnv(): void {
@@ -84,7 +80,8 @@ async function loadSessions(runDir: string): Promise<SessionRecord[]> {
     sessionId: s.sessionId,
     sessionInitMs: (s as { sessionInitMs?: number }).sessionInitMs,
     wsConnectMs: (s as { wsConnectMs?: number }).wsConnectMs,
-    introFirstResponseMs: (s as { introFirstResponseMs?: number | null }).introFirstResponseMs,
+    introFirstResponseMs: (s as { introFirstResponseMs?: number | null })
+      .introFirstResponseMs,
     turns: s.turns ?? [],
   }));
 }
@@ -125,80 +122,27 @@ async function fetchEventsMerged(
   return [...appEvents, ...wsEvents];
 }
 
-function countEndEventsForSessions(
+/** End-phase event names seen for this run's session ids (for debugging). */
+function summarizeEventsSeen(
   events: PerfEventRecord[],
-  sessionIds: string[],
-  eventName: string
-): number {
+  sessionIds: string[]
+): Record<string, number> {
   const ids = new Set(sessionIds);
-  let n = 0;
+  const counts: Record<string, number> = {};
   for (const e of events) {
     if (e.phase !== 'end') continue;
-    if (e.event !== eventName) continue;
     const sid = String((e.fields?.sessionId as string | undefined) ?? '');
     if (!ids.has(sid)) continue;
-    if (typeof e.valueMs === 'number' && Number.isFinite(e.valueMs)) n++;
+    const name = e.event ?? '';
+    if (!name) continue;
+    counts[name] = (counts[name] ?? 0) + 1;
   }
-  return n;
-}
-
-function collectMetric(
-  events: PerfEventRecord[],
-  sessionIds: string[],
-  eventName: string,
-  predicate?: (e: PerfEventRecord) => boolean
-): number[] {
-  if (sessionIds.length === 0) return [];
-  const ids = new Set(sessionIds);
-  const out: number[] = [];
-  for (const e of events) {
-    if (e.phase !== 'end') continue;
-    if (e.event !== eventName) continue;
-    const sid = String((e.fields?.sessionId as string | undefined) ?? '');
-    if (!ids.has(sid)) continue;
-    if (predicate && !predicate(e)) continue;
-    if (typeof e.valueMs === 'number' && Number.isFinite(e.valueMs)) {
-      out.push(e.valueMs);
-    }
-  }
-  return out;
-}
-
-function collectMetricAny(
-  events: PerfEventRecord[],
-  sessionIds: string[],
-  eventNames: string[]
-): number[] {
-  const out: number[] = [];
-  for (const name of eventNames) {
-    out.push(...collectMetric(events, sessionIds, name));
-  }
-  return out;
-}
-
-interface LayerMetricRow {
-  metric: string;
-  p50: number;
-  p95: number;
-  p99: number;
-  mean: number;
-  count: number;
-}
-
-function toRow(metric: string, dist: MetricDistribution): LayerMetricRow {
-  return {
-    metric,
-    p50: dist.p50,
-    p95: dist.p95,
-    p99: dist.p99,
-    mean: dist.mean,
-    count: dist.count,
-  };
+  return counts;
 }
 
 async function writeLayerMetrics(
   runDir: string,
-  rows: LayerMetricRow[]
+  rows: StagingLayerMetricRow[]
 ): Promise<void> {
   const outJson = {
     generatedAt: new Date().toISOString(),
@@ -241,31 +185,8 @@ async function main(): Promise<void> {
     `[staging-collect] fetched ${events.length} events from /api/perf/events\n`
   );
 
-  process.stdout.write(
-    `[staging-collect] fetched events: ${JSON.stringify(events, null, 2)} \n`
-  );
-
-  const upstreamConnectN = countEndEventsForSessions(
-    events,
-    sessionIds,
-    'gemini.upstream.model.connect.ms'
-  );
-  const upstreamResponseN = countEndEventsForSessions(
-    events,
-    sessionIds,
-    'website.upstream.model.first_response.ms'
-  );
-  const turnResponseN = countEndEventsForSessions(
-    events,
-    sessionIds,
-    'website.turn.response.ms'
-  );
-  if (
-    sessionIds.length > 0 &&
-    upstreamConnectN === 0 &&
-    upstreamResponseN === 0 &&
-    turnResponseN === 0
-  ) {
+  const ctx = { events, sessionIds, sessions };
+  if (shouldWarnStagingNoWsLayerEvents(ctx)) {
     process.stderr.write(
       `[staging-collect] warning: no WebSocket-layer perf events matched this run's sessionIds ` +
         `(gemini.upstream / website.upstream / website.turn all 0). ` +
@@ -275,94 +196,25 @@ async function main(): Promise<void> {
     );
   }
 
-  const rows: LayerMetricRow[] = [];
-
-  const l1FromSessions = sessions
-    .map((s) =>
-      typeof s.sessionInitMs === 'number' && Number.isFinite(s.sessionInitMs)
-        ? s.sessionInitMs
-        : null
-    )
-    .filter((v): v is number => typeof v === 'number');
-
-  const l1FromEvents = collectMetricAny(events, sessionIds, [
-    'voice_proxy.l1.entry_to_session_ready.ms',
-    'voice_proxy.request.total',
-  ]);
-  const l1 = l1FromSessions.length > 0 ? l1FromSessions : l1FromEvents;
-  rows.push(toRow('l1.api.entry_to_session_ready.ms', distribution(l1)));
-
-  const apiEntryToFirstAgentAudio = sessions
-    .map((s) => {
-      if (typeof s.sessionInitMs !== 'number' || !Number.isFinite(s.sessionInitMs)) return null;
-      if (typeof s.wsConnectMs !== 'number' || !Number.isFinite(s.wsConnectMs)) return null;
-      if (
-        typeof s.introFirstResponseMs !== 'number' ||
-        !Number.isFinite(s.introFirstResponseMs)
-      ) {
-        return null;
-      }
-      return s.sessionInitMs + s.wsConnectMs + s.introFirstResponseMs;
-    })
-    .filter((v): v is number => typeof v === 'number');
-  rows.push(
-    toRow(
-      'api.entry_to_intro_audio_on_client.ms',
-      distribution(apiEntryToFirstAgentAudio)
-    )
+  const seen = summarizeEventsSeen(events, sessionIds);
+  await fs.writeFile(
+    path.resolve(args.runDir, 'events-seen.json'),
+    JSON.stringify(
+      {
+        generatedAt: new Date().toISOString(),
+        sessionIds,
+        endPhaseEventCountsByName: seen,
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  process.stdout.write(
+    `[staging-collect] wrote events-seen.json (${Object.keys(seen).length} distinct end-phase event names for this run)\n`
   );
 
-  const upstreamConnect = collectMetric(
-    events,
-    sessionIds,
-    'gemini.upstream.model.connect.ms'
-  );
-  rows.push(toRow('upstream.model.connect.ms', distribution(upstreamConnect)));
-
-  const upstreamResponse = collectMetric(
-    events,
-    sessionIds,
-    'website.upstream.model.first_response.ms'
-  );
-  rows.push(
-    toRow('upstream.model.response.ms', distribution(upstreamResponse))
-  );
-
-  const turnResponseAll = collectMetric(
-    events,
-    sessionIds,
-    'website.turn.response.ms'
-  );
-  rows.push(
-    toRow(
-      'conversation.response.vad_complete_to_first_audio.ms',
-      distribution(turnResponseAll)
-    )
-  );
-
-  const turnResponseNormal = collectMetric(
-    events,
-    sessionIds,
-    'website.turn.response.ms',
-    (e) => (e.fields?.hadToolCalls as boolean | undefined) !== true
-  );
-  rows.push(
-    toRow('conversation.response.normal.ms', distribution(turnResponseNormal))
-  );
-
-  const turnResponseWithToolCalls = collectMetric(
-    events,
-    sessionIds,
-    'website.turn.response.ms',
-    (e) => (e.fields?.hadToolCalls as boolean | undefined) === true
-  );
-  rows.push(
-    toRow(
-      'conversation.response.with_tool_calls.ms',
-      distribution(turnResponseWithToolCalls)
-    )
-  );
-
+  const rows = buildStagingLayerMetricRows(ctx);
   await writeLayerMetrics(args.runDir, rows);
   process.stdout.write(
     `[staging-collect] wrote layer metrics to ${args.runDir}/layer-metrics.{json,csv}\n`
@@ -374,4 +226,3 @@ void main().catch((e: unknown) => {
   process.stderr.write(`${msg}\n`);
   process.exit(1);
 });
-
