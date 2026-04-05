@@ -28,6 +28,8 @@ import { useRouter } from 'next/navigation';
 interface CustomerServiceDemoDashboardProps {
   config: any;
   activeTabId?: string;
+  /** Base path for this demo instance, e.g. `/wealth-management/happyinvestor-in` */
+  basePath?: string;
 }
 
 function formatCurrency(value: number, currency: string) {
@@ -38,23 +40,43 @@ function formatCurrency(value: number, currency: string) {
   }).format(value);
 }
 
-export function CustomerServiceDemoDashboard({ config, activeTabId }: CustomerServiceDemoDashboardProps) {
+const DEFAULT_WEALTH_DEMO_BASE = '/wealth-management/happyinvestor-in';
+
+/** Maps voice/tool tab ids to portfolio page ?tab= value (consolidated sections). */
+function normalizePortfolioTabParam(tabId: string): string {
+  const t = (tabId || '').toLowerCase();
+  if (t === 'support') return 'tickets';
+  if (t === 'transaction') return 'transactions';
+  if (t === 'ticket') return 'tickets';
+  if (['portfolio', 'performance', 'risk', 'transactions', 'tickets'].includes(t)) return t;
+  return 'portfolio';
+}
+
+export function CustomerServiceDemoDashboard({
+  config,
+  activeTabId,
+  basePath = DEFAULT_WEALTH_DEMO_BASE,
+}: CustomerServiceDemoDashboardProps) {
   const tabs = config.navigation?.tabs || [];
-  const activeTab =
-    typeof activeTabId === 'string' && tabs.some((t: any) => t.id === activeTabId) ? activeTabId : 'overview';
+  const resolvedSectionId = React.useMemo(() => {
+    const raw = (activeTabId || 'overview').toLowerCase();
+    if (raw === 'overview') return 'overview';
+    return normalizePortfolioTabParam(raw);
+  }, [activeTabId]);
+
+  /** Top nav: onboarding vs portfolio; legacy section ids map to portfolio + scroll. */
+  const navTabValue = resolvedSectionId === 'overview' ? 'overview' : 'portfolio';
+
   const [selectedUserId, setSelectedUserId] = React.useState<string>(
     config.users?.[0]?.id || 'karthik'
   );
   const [question, setQuestion] = React.useState('');
   const [agentAnswer, setAgentAnswer] = React.useState<string | null>(null);
   const router = useRouter();
-  const routeForTab = (tabId: string) => {
-    switch (tabId) {
-      case 'overview':
-        return '/customer-service-demo/onboarding';
-      default:
-        return `/customer-service-demo/${tabId}`;
-    }
+
+  const pushPortfolioWithTab = (tabId: string) => {
+    const param = normalizePortfolioTabParam(tabId);
+    router.push(`${basePath}/portfolio?tab=${encodeURIComponent(param)}`);
   };
 
   const selectedUser = React.useMemo(
@@ -63,9 +85,22 @@ export function CustomerServiceDemoDashboard({ config, activeTabId }: CustomerSe
   );
 
   const handleNavigateTabIntent = (tabId: string) => {
-    if (!tabs.some((t: any) => t.id === tabId)) return;
-    router.push(routeForTab(tabId));
+    const t = (tabId || '').toLowerCase();
+    if (t === 'overview') {
+      router.push(`${basePath}/onboarding`);
+      return;
+    }
+    pushPortfolioWithTab(t);
   };
+
+  React.useEffect(() => {
+    if (navTabValue !== 'portfolio') return;
+    const section = normalizePortfolioTabParam(resolvedSectionId);
+    const el = document.getElementById(`wealth-demo-section-${section}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [navTabValue, resolvedSectionId, basePath]);
 
   const handleAskQuestion = () => {
     const q = question.toLowerCase();
@@ -456,7 +491,7 @@ export function CustomerServiceDemoDashboard({ config, activeTabId }: CustomerSe
           </Box>
         </Toolbar>
         <Tabs
-          value={activeTab}
+          value={navTabValue}
           onChange={(_, v) => handleNavigateTabIntent(v)}
           variant="scrollable"
           scrollButtons="auto"
@@ -532,12 +567,16 @@ export function CustomerServiceDemoDashboard({ config, activeTabId }: CustomerSe
 
 */}
         <Box sx={{ flex: 1 }}>
-          {activeTab === 'overview' ? renderOverview() : null}
-          {activeTab === 'portfolio' ? renderPortfolio() : null}
-          {activeTab === 'performance' ? renderPerformance() : null}
-          {activeTab === 'risk' ? renderRisk() : null}
-          {activeTab === 'transactions' ? renderTransactions() : null}
-          {activeTab === 'tickets' ? renderTickets() : null}
+          {navTabValue === 'overview' ? renderOverview() : null}
+          {navTabValue === 'portfolio' ? (
+            <Stack spacing={4}>
+              <Box id="wealth-demo-section-portfolio">{renderPortfolio()}</Box>
+              <Box id="wealth-demo-section-performance">{renderPerformance()}</Box>
+              <Box id="wealth-demo-section-risk">{renderRisk()}</Box>
+              <Box id="wealth-demo-section-transactions">{renderTransactions()}</Box>
+              <Box id="wealth-demo-section-tickets">{renderTickets()}</Box>
+            </Stack>
+          ) : null}
         </Box>
       </Box>
 

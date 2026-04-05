@@ -643,7 +643,7 @@ export function AskableWSWidgetComponent(props: {
                   base.searchParams.set('tab', rawTabId);
                   url = base.toString();
                 } else {
-                  url = `/customer-service-demo?tab=${encodeURIComponent(rawTabId)}`;
+                  url = `/wealth-management/happyinvestor-in/portfolio?tab=${encodeURIComponent(rawTabId)}`;
                 }
                 const actionLabel =
                   typeof payload.reason === 'string' && payload.reason.trim()

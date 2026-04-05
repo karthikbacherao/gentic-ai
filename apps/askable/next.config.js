@@ -27,6 +27,41 @@ const nextConfig = {
     }
     return config;
   },
+  async redirects() {
+    const base = '/wealth-management/happyinvestor-in';
+    return [
+      {
+        source: '/customer-service-demo/onboarding',
+        destination: `${base}/onboarding`,
+        permanent: true,
+      },
+      {
+        source: '/customer-service-demo/portfolio',
+        destination: `${base}/portfolio`,
+        permanent: true,
+      },
+      {
+        source: '/customer-service-demo/performance',
+        destination: `${base}/portfolio?tab=performance`,
+        permanent: true,
+      },
+      {
+        source: '/customer-service-demo/risk',
+        destination: `${base}/portfolio?tab=risk`,
+        permanent: true,
+      },
+      {
+        source: '/customer-service-demo/transactions',
+        destination: `${base}/portfolio?tab=transactions`,
+        permanent: true,
+      },
+      {
+        source: '/customer-service-demo/tickets',
+        destination: `${base}/portfolio?tab=tickets`,
+        permanent: true,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

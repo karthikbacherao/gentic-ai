@@ -1,25 +1,21 @@
-// CMS config for Customer Service Demo (HappyInvestor.in)
-// All visible content, navigation labels, and demo data for the /customer-service-demo
-// page must be configured here so that non-engineering teams can adjust copy and
-// tab structure without touching React components.
+// CMS config for the Happy Investor wealth-management demo (HappyInvestor.in)
+// Routes: `/wealth-management/happyinvestor-in/onboarding` and `.../portfolio`
+// (legacy `/customer-service-demo` redirects here). All visible content, navigation,
+// and demo data must be configured here.
 
 module.exports = {
-  app: 'customer-service-demo',
+  app: 'wealth-management-happyinvestor',
   customerName: 'HappyInvestor.in',
   navigation: {
     tabs: [
       { id: 'overview', label: 'Onboarding' },
       { id: 'portfolio', label: 'Portfolio' },
-      { id: 'performance', label: 'Performance' },
-      { id: 'risk', label: 'Risk' },
-      { id: 'transactions', label: 'Transactions' },
-      { id: 'tickets', label: 'Tickets' },
     ],
   },
   header: {
-    title: 'Customer Service Agent Demo',
+    title: 'Happy Investor — wealth demo',
     subtitle:
-      'See how an AI customer service agent can use customer context and dashboard navigation to support HappyInvestor.in clients.',
+      'Onboarding agent on one page; customer-service agent on Portfolio with portfolio, performance, risk, transactions, and tickets in one scrollable view.',
   },
   onboardingAgentOverview: {
     title: 'HNI onboarding agent',
