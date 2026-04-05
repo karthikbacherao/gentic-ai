@@ -31,18 +31,23 @@ function applyRedisCacheIfEnabled(client: PrismaClient): PrismaClient {
 
 let prisma: PrismaClient;
 
+function createClientWithSlowQueryHook(): PrismaClient {
+  const base = createBaseClient();
+  // Must run before Redis $extends: extended clients do not expose `$on` (query events).
+  registerSlowQueryListener(base);
+  return applyRedisCacheIfEnabled(base);
+}
+
 if (process.env.NODE_ENV === 'production') {
-  prisma = applyRedisCacheIfEnabled(createBaseClient());
+  prisma = createClientWithSlowQueryHook();
 } else {
   let globalWithPrisma = global as typeof globalThis & {
     prisma: PrismaClient;
   };
   if (!globalWithPrisma.prisma) {
-    globalWithPrisma.prisma = applyRedisCacheIfEnabled(createBaseClient());
+    globalWithPrisma.prisma = createClientWithSlowQueryHook();
   }
   prisma = globalWithPrisma.prisma;
 }
-
-registerSlowQueryListener(prisma);
 
 export default prisma;

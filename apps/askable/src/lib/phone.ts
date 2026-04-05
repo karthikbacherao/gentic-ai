@@ -101,6 +101,23 @@ export function getPhoneNumberVariations(phoneNumber: string): string[] {
   if (!normalized.startsWith('0') && normalized.length === 10) {
     variations.push(`0${normalized}`);
   }
+
+  // Indian mobile: same subscriber as +91xxxxxxxxxx, 0xxxxxxxxxx (national trunk), and 10-digit local.
+  // Exotel inbound "From" is often national (leading 0); customer-call / APIs often use E.164 (+91).
+  // Redis may be keyed by either — include all so lookup matches regardless of which format was stored.
+  let local10: string | null = null;
+  if (digits.length === 12 && digits.startsWith('91')) {
+    local10 = digits.slice(2);
+  } else if (digits.length === 11 && digits.startsWith('0')) {
+    local10 = digits.slice(1);
+  } else if (digits.length === 10 && /^[6-9]/.test(digits)) {
+    local10 = digits;
+  }
+  if (local10 && local10.length === 10 && /^[6-9]/.test(local10)) {
+    variations.push(local10);
+    variations.push(`0${local10}`);
+    variations.push(`91${local10}`);
+  }
   
   // Remove duplicates
   return Array.from(new Set(variations));
@@ -108,8 +125,12 @@ export function getPhoneNumberVariations(phoneNumber: string): string[] {
 
 /**
  * Store phone number to agent ID mapping in Redis
- * 
- * @param phoneNumber - Phone number (will be normalized)
+ *
+ * Writes one key per entry in {@link getPhoneNumberVariations} so direct key reads and deletes
+ * stay consistent with how Exotel may represent the same subscriber (+91, 0…, 10-digit).
+ * Lookup would still work with a single key; multi-key is optional redundancy.
+ *
+ * @param phoneNumber - Phone number (any supported format)
  * @param agentId - Agent ID to associate with the phone number
  * @returns Promise that resolves when stored
  */
@@ -118,24 +139,25 @@ export async function storePhoneNumberMapping(
   agentId: string
 ): Promise<void> {
   try {
-    const normalized = normalizePhoneNumber(phoneNumber);
-    if (!normalized) {
-      throw new Error('Invalid phone number');
-    }
-    
     if (!agentId || !agentId.trim()) {
       throw new Error('Agent ID is required');
     }
-    
-    const key = `exotel:phone:agent:${normalized}`;
-    
-    // Store with no expiration (persistent mapping)
-    await redis.set(key, agentId.trim());
-    
+
+    const variations = getPhoneNumberVariations(phoneNumber);
+    if (!variations.length) {
+      throw new Error('Invalid phone number');
+    }
+
+    const value = agentId.trim();
+    const keys = variations.map((v) => `exotel:phone:agent:${v}`);
+
+    await Promise.all(keys.map((key) => redis.set(key, value)));
+
     logger.info('Phone number mapping stored', {
-      phoneNumber: normalized,
-      agentId: agentId.trim(),
-      key,
+      phoneNumber: variations[0],
+      variationCount: variations.length,
+      agentId: value,
+      keys,
     });
   } catch (error) {
     logger.error('Error storing phone number mapping', {
@@ -195,25 +217,28 @@ export async function getAgentIdFromPhoneNumber(
 
 /**
  * Delete phone number to agent ID mapping from Redis
- * 
- * @param phoneNumber - Phone number (will be normalized)
+ *
+ * Removes keys for every {@link getPhoneNumberVariations} entry so deletion works whether the
+ * mapping was stored from E.164, national (0…), or 10-digit local — and matches multi-key store.
+ *
+ * @param phoneNumber - Phone number (any supported format)
  * @returns Promise that resolves when deleted
  */
 export async function deletePhoneNumberMapping(
   phoneNumber: string
 ): Promise<void> {
   try {
-    const normalized = normalizePhoneNumber(phoneNumber);
-    if (!normalized) {
+    const variations = getPhoneNumberVariations(phoneNumber);
+    if (!variations.length) {
       throw new Error('Invalid phone number');
     }
-    
-    const key = `exotel:phone:agent:${normalized}`;
-    await redis.del(key);
-    
+
+    const keys = variations.map((v) => `exotel:phone:agent:${v}`);
+    await redis.del(...keys);
+
     logger.info('Phone number mapping deleted', {
-      phoneNumber: normalized,
-      key,
+      phoneNumber: variations[0],
+      keys,
     });
   } catch (error) {
     logger.error('Error deleting phone number mapping', {

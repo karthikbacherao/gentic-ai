@@ -3,7 +3,7 @@
 | Version | Status | Last Updated |
 |---------|--------|--------------|
 | 0.1.0 | ⚠️ Partial | January 2026 |
-| 0.3.0 (perf slice) | ✅ AS-PERF-2-5 v0.3.0 slice complete | April 2026 |
+| 0.3.0 (perf slice) | ✅ AS-PERF-2-5 slice; AS-PERF-3-8 / AS-PERF-3-9 complete | April 2026 |
 
 ---
 
@@ -27,6 +27,7 @@ The Askable platform is currently at version 0.1.0 with partial performance opti
 | **Connection Pooling** | ❌ Not Started | - | No connection pooling for WebSocket server |
 | **Performance Monitoring** | ❌ Not Started | - | Basic logging only, no metrics collection, no APM integration |
 | **Database Optimization** | ⚠️ Partial overall; **v0.3.0 slice ✅** | 0.3.0 | **AS-PERF-2-5 (C1–C3, G3):** composite index + tighter `getAgentConfigBySiteId` reads; request-scoped / telephony memoisation on widget-session and Exotel/voice paths; opt-in Prisma slow-query JSON logging (`PRISMA_LOG_SLOW_QUERIES`). Read replicas, broad index audit, and conversation-phase items remain future work (`AS-PERF-2-6`). |
+| **Perf regression framework** | ✅ Complete (v0.3.0) | 0.3.0 | **`AS-PERF-3-8`:** CLI, baselines, compare, JSON/CSV/Markdown reports. **`AS-PERF-3-9`:** `website-regression-suite` + `telephony-regression-suite`. See `apps/askable/docs/perf-regression-framework.md`. |
 
 ---
 

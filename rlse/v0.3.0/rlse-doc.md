@@ -3,7 +3,7 @@
 **Release version:** v0.3.0  
 **Rlse mgmt owner:** Karthik Bacherao (rlse-mgmt)  
 **Last updated:** 2026-04-03  
-**Status:** Planning — scope and timelines in definition. (Several items below are **complete** and tracked in Askable performance docs.)  
+**Status:** Planning — scope and timelines in definition. **Complete for tracking:** `AS-PERF-3-8`, `AS-PERF-3-9`, `AS-WS-3-9` / `AS-WIDGET-3-9`, `AS-WS-3-10` / `AS-WIDGET-3-10` (see tables and `apps/askable/askable-*.md`).  
 
 ---
 
@@ -30,7 +30,7 @@ v0.3.0 is the third planned production release of the **Askable** platform, foll
 
 - **In scope (proposed):**
   - **Askable WS server (backend):** Health and readiness endpoints plus basic metrics for the WS server (**`AS-WS-2-2`**), to make the service observable and safe to run behind load balancers and orchestration systems.
-  - **Widget audio UX (frontend):** Client-side **voice activity detection** and **noise reduction** for the Askable widget (**`AS-WIDGET-3-9`**, **`AS-WIDGET-3-10`**) to improve perceived responsiveness, barge‑in behavior, and recognition quality in noisy environments without violating existing CSP/perf constraints.
+  - **Widget audio UX (frontend):** ✅ **Shipped (v0.3.0)** — client-side **voice activity detection** and **noise reduction** for the Askable widget (**`AS-WIDGET-3-9`** / **`AS-WS-3-9`**, **`AS-WIDGET-3-10`** / **`AS-WS-3-10`**) for improved responsiveness, barge‑in behavior, and recognition quality in noisy environments within CSP/perf constraints.
   - **Performance & scalability:** ✅ **`AS-PERF-2-1` (Redis caching layer — complete / shipped in tree; opt-in via env).** ✅ **`AS-PERF-2-5` (v0.3.0 slice — connection-path query work C1–C3 + slow-query observability G3 — complete / shipped).** CDN integration and WS/session Redis latency work remain: **`AS-PERF-2-2`**, **`AS-PERF-3-7`** per the Askable performance roadmap.
   - **Perf regression & quality gates:** ✅ **Complete / shipped** for this release — reusable performance regression framework and concrete perf regression suites for web and telephony agents (**`AS-PERF-3-8`**, **`AS-PERF-3-9`**) with end‑to‑end latency and connection-time tracking, plus baseline/compare quality gates.
 - **Out of scope / deferred for v0.3.0 unless explicitly added:**
@@ -107,8 +107,8 @@ The following are **candidate** v0.3.0 features from `apps/askable/askable-*.md`
 | Feature ID | Feature | Priority | Description |
 |------------|---------|----------|-------------|
 | AS-WS-2-2 | Health Monitoring Endpoints | High | HTTP health check, readiness/liveness probes, metrics endpoint. |
-| AS-WS-3-9 | Client-Side VAD (Voice Activity Detection) | High | Implement client-side VAD in the web widget using lightweight DSP to more accurately and quickly detect user speech start/end, reducing perceived latency and improving barge-in behavior for web agents. Integrate with existing audio pipeline and expose tunable thresholds per tenant/agent where needed. |
-| AS-WS-3-10 | Client-Side Noise Cancellation/Reduction (RNN) | High | Add optional client-side noise cancellation/reduction for the widget audio capture path using an RNN-based library (e.g. RNNoise-style), with sensible defaults and feature flags per tenant/agent. Aim to improve recognition quality in noisy environments without significantly increasing CPU usage or breaking existing CSP/perf constraints. |
+| AS-WS-3-9 | Client-Side VAD (Voice Activity Detection) | High | **✅ Complete (v0.3.0):** Client-side VAD in the web widget (DSP-based speech start/end); integrated with the audio pipeline; tunable per tenant/agent where needed. Same scope as **`AS-WIDGET-3-9`** in `apps/askable/askable-widget.md`. Design: `rlse/v0.3.0/design-docs/feature-as-ws-3-9-client-vad-design.md`. |
+| AS-WS-3-10 | Noise cancellation / reduction (RNN) | High | **✅ Complete (v0.3.0):** RNN-style noise reduction for the widget audio path with feature flags and performance guardrails; aligns with **`AS-WIDGET-3-10`**. Design: `rlse/v0.3.0/design-docs/feature-as-ws-3-10-noise-reduction-design.md`. |
 
 ### Askable Widget — v0.3.0
 
@@ -128,7 +128,7 @@ Performance / observability features for Askable are tracked in detail in `apps/
 | AS-PERF-3-8 | Performance Regression Test Framework | High | **Shipped:** CLI + stub suites, baselines, compare, and JSON/CSV/Markdown output under `apps/askable/test-results/v0.3.0/perf/`; docs in `apps/askable/docs/perf-regression-framework.md`. Real website/telephony scenarios: **`AS-PERF-3-9`**. |
 | AS-PERF-3-9 | Perf Regression Suite – Web & Telephony Agents | High | **Shipped:** `website-regression-suite` + `telephony-regression-suite` (HTTP probes, optional WS, stub conversation metrics); baselines/compare via AS-PERF-3-8. See `apps/askable/docs/perf-regression-framework.md`. |
 
-`AS-PERF-2-1`, **`AS-PERF-2-5` (v0.3.0 slice)**, `AS-PERF-3-8`, and `AS-PERF-3-9` are marked **complete** for v0.3.0 release tracking (see `apps/askable/askable-performance.md`).
+`AS-PERF-2-1`, **`AS-PERF-2-5` (v0.3.0 slice)**, `AS-PERF-3-8`, `AS-PERF-3-9`, **`AS-WS-3-9` / `AS-WIDGET-3-9`**, and **`AS-WS-3-10` / `AS-WIDGET-3-10`** are marked **complete** for v0.3.0 release tracking (see `apps/askable/askable-performance.md` and `apps/askable/askable-widget.md`).
 
 ---
 
@@ -145,3 +145,5 @@ Performance / observability features for Askable are tracked in detail in `apps/
 - **AS-PERF-3-8 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-3-8-perf-framework-design.md`
 - **AS-PERF-3-9 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-3-9-regression-suite-design.md`
 - **AS-PERF-2-5 / AS-PERF-2-6 design doc:** `rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md` (v0.3.0 slice vs phase 2 — see doc)
+- **AS-WS-3-9 / AS-WIDGET-3-9 design doc:** `rlse/v0.3.0/design-docs/feature-as-ws-3-9-client-vad-design.md`
+- **AS-WS-3-10 / AS-WIDGET-3-10 design doc:** `rlse/v0.3.0/design-docs/feature-as-ws-3-10-noise-reduction-design.md`

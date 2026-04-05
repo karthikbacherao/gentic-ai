@@ -1,7 +1,8 @@
 ## Design: AS-WS-3-10 — Server-Side Noise Reduction for Askable WS
 
 **Version:** v0.3.0  
-**Last updated:** 2026-03-18
+**Last updated:** 2026-04-03  
+**Status:** ✅ **Complete (v0.3.0)** (widget roadmap: **`AS-WIDGET-3-10`**)
 
 ---
 
