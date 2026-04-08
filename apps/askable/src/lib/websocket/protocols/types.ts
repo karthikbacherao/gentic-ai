@@ -2,7 +2,7 @@
  * Protocol Types and Interfaces
  */
 
-export type ProtocolType = 'website' | 'exotel';
+export type ProtocolType = 'website' | 'exotel' | 'twilio';
 
 /** Collected lead/customer data from send_collected_data tool (phone, email, name, qualifiers as string, otherData). */
 export interface CollectedData {

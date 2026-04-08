@@ -83,7 +83,20 @@ wss.on('connection', async (ws, req) => {
     from = url.searchParams.get('from');
   }
   
-  const protocol = url.searchParams.get('protocol') || 'exotel'; // Default to exotel for path-based connections
+  const userAgent = (req.headers['user-agent'] || '').toLowerCase();
+  const protocol = (() => {
+    const explicit = (url.searchParams.get('protocol') || '').toLowerCase();
+    if (explicit === 'twilio' || explicit === 'exotel' || explicit === 'website') {
+      return explicit;
+    }
+    if (url.searchParams.get('twilio') === 'true' || req.url?.includes('/twilio')) {
+      return 'twilio';
+    }
+    if (userAgent.includes('twilio')) {
+      return 'twilio';
+    }
+    return 'exotel';
+  })(); // Telephony defaults to exotel when no Twilio signal is present
 
   logger.info('🔌 New WebSocket connection attempt', {
     url: req.url,
@@ -158,7 +171,7 @@ wss.on('connection', async (ws, req) => {
       phoneNumber: from || null,
     };
     
-    await handleClientConnection(ws, sessionId, protocol as 'website' | 'exotel', reqWithPhoneNumber);
+    await handleClientConnection(ws, sessionId, protocol as 'website' | 'exotel' | 'twilio', reqWithPhoneNumber);
     
     logger.info('✅ handleClientConnection completed', {
       sessionId,

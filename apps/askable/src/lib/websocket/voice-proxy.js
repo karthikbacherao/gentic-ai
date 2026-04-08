@@ -190,12 +190,20 @@ function detectProtocol(req) {
   const url = req?.url || '';
   const userAgent = req?.headers?.['user-agent'] || '';
   
-  // Check URL path for Exotel endpoint
+  // Check URL path for explicit protocol endpoints
+  if (url.includes('/twilio') || url.includes('twilio=true')) {
+    return 'twilio';
+  }
+
   if (url.includes('/exotel') || url.includes('exotel=true')) {
     return 'exotel';
   }
   
-  // Check User-Agent for Exotel
+  // Check User-Agent for telephony provider
+  if (userAgent.toLowerCase().includes('twilio')) {
+    return 'twilio';
+  }
+
   if (userAgent.toLowerCase().includes('exotel')) {
     return 'exotel';
   }
@@ -217,14 +225,22 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     protocol: detectedProtocol,
   });
 
-  // Route Exotel to JavaScript handler
-  if (detectedProtocol === 'exotel') {
+  // Route telephony protocols to provider-specific handlers
+  if (detectedProtocol === 'exotel' || detectedProtocol === 'twilio') {
     try {
-      // Use regular require for JavaScript version
-      const { handleExotelConnection } = require('./protocols/exotel-handler.js');
+      let handleTelephonyConnection;
+      if (detectedProtocol === 'twilio') {
+        try {
+          ({ handleTwilioConnection: handleTelephonyConnection } = require('./protocols/twilio-handler.js'));
+        } catch (e) {
+          ({ handleTwilioConnection: handleTelephonyConnection } = require('./protocols/twilio-handler.ts'));
+        }
+      } else {
+        ({ handleExotelConnection: handleTelephonyConnection } = require('./protocols/exotel-handler.js'));
+      }
       
-      if (!handleExotelConnection || typeof handleExotelConnection !== 'function') {
-        throw new Error('handleExotelConnection not found or not a function');
+      if (!handleTelephonyConnection || typeof handleTelephonyConnection !== 'function') {
+        throw new Error(`${detectedProtocol} handler not found or not a function`);
       }
       
       const session = await getSession(sessionId);
@@ -235,8 +251,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       // Extract phone number from req (from URL path)
       const phoneNumber = req?.phoneNumber || null;
       
-      logger.debug('Routing to Exotel handler', {
+      logger.debug('Routing to telephony handler', {
         sessionId,
+        protocol: detectedProtocol,
         hasSession: !!session,
         sampleRate,
         phoneNumber,
@@ -245,14 +262,15 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         sessionId,
         siteId: session?.siteId,
       });
-      await handleExotelConnection(clientWs, session || null, undefined, sampleRate, phoneNumber);
+      await handleTelephonyConnection(clientWs, session || null, undefined, sampleRate, phoneNumber);
       PERF.measure('telephony.upstream.first_agent_audio.ms', 'end', {
         sessionId,
         siteId: session?.siteId,
       });
       return;
     } catch (error) {
-      logger.error('Failed to load Exotel handler:', {
+      logger.error('Failed to load telephony handler:', {
+        protocol: detectedProtocol,
         error: error.message,
         stack: error.stack,
       });

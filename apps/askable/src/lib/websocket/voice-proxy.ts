@@ -21,6 +21,7 @@ import { createLogger } from '@/lib/utils/logger';
 import { SessionInfo } from './protocols/types';
 import { handleWebsiteConnection } from './protocols/website-handler';
 import { handleExotelConnection } from './protocols/exotel-handler';
+import { handleTwilioConnection } from './protocols/twilio-handler';
 import { ProtocolType } from './protocols/types';
 import { getSession } from './session-storage';
 
@@ -33,12 +34,20 @@ export function detectProtocol(req: { url?: string; headers?: Record<string, str
   const url = req.url || '';
   const userAgent = (req.headers?.['user-agent'] as string) || '';
   
-  // Check URL path for Exotel endpoint
+  // Check URL path for explicit protocol endpoints
+  if (url.includes('/twilio') || url.includes('twilio=true')) {
+    return 'twilio';
+  }
+
   if (url.includes('/exotel') || url.includes('exotel=true')) {
     return 'exotel';
   }
   
-  // Check User-Agent for Exotel
+  // Check User-Agent for telephony provider
+  if (userAgent.toLowerCase().includes('twilio')) {
+    return 'twilio';
+  }
+
   if (userAgent.toLowerCase().includes('exotel')) {
     return 'exotel';
   }
@@ -84,9 +93,13 @@ export async function handleClientConnection(
 
   // Route to appropriate protocol handler
   try {
-    if (detectedProtocol === 'exotel') {
+    if (detectedProtocol === 'exotel' || detectedProtocol === 'twilio') {
       // Exotel may not have session initially (comes from start message)
-      await handleExotelConnection(clientWs, session || null, undefined, sampleRate, phoneNumber);
+      if (detectedProtocol === 'twilio') {
+        await handleTwilioConnection(clientWs, session || null, undefined, sampleRate, phoneNumber);
+      } else {
+        await handleExotelConnection(clientWs, session || null, undefined, sampleRate, phoneNumber);
+      }
     } else {
       // Website protocol requires session
       if (!session) {
