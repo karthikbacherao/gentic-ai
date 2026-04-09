@@ -118,7 +118,7 @@ interface ConversationSummary {
 function isListeningOrWaiting(statusText: string | null): boolean {
   if (!statusText) return false;
   const lower = statusText.toLowerCase();
-  return lower.includes('listening') || lower.includes('waiting for response');
+  return lower.includes('listening') || lower.includes('thinking');
 }
 
 /**
@@ -840,7 +840,7 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         const statusText = status?.textContent?.toLowerCase() || '';
         return statusText.includes('connecting') ||
                statusText.includes('listening') ||
-               statusText.includes('waiting for response') ||
+               statusText.includes('thinking') ||
                statusText.includes('agent speaking');
       }, { timeout: 30000 });
       
@@ -982,7 +982,7 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
           const status = shadowRoot.querySelector('.askable-status');
           const statusText = status?.textContent || '';
           const lower = statusText.toLowerCase();
-          return lower.includes('listening') || lower.includes('waiting for response');
+          return lower.includes('listening') || lower.includes('thinking');
         }, { timeout: 10000 }).catch(() => {
           console.log('⚠️  Widget may not be in listening state, continuing...');
         });
@@ -1061,7 +1061,7 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
                 if (!shadowRoot) return false;
                 const status = shadowRoot.querySelector('.askable-status');
                 const statusText = (status?.textContent ?? '').toLowerCase();
-                return statusText.includes('listening') || statusText.includes('waiting for response');
+                return statusText.includes('listening') || statusText.includes('thinking');
               },
               { timeout: AGENT_FINISH_TIMEOUT_MS }
             )

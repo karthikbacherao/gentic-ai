@@ -92,7 +92,7 @@ describe('REG-CRIT-003-STAGEHAND: Widget Voice Interaction → Agent Response', 
     // Step 4: Wait for agent response using Stagehand's wait capabilities
     // The agent should respond with audio/text after the mic is clicked
     await agent.execute(
-      'Wait for the widget status to change to show that the agent is speaking or responding. This may show as "Agent speaking", "Listening", or "Waiting for response".'
+      'Wait for the widget status to change to show that the agent is speaking or responding. This may show as "Agent speaking", "Listening", or "Thinking".'
     );
 
     // Step 5: Verify widget state and agent response
@@ -108,7 +108,7 @@ describe('REG-CRIT-003-STAGEHAND: Widget Voice Interaction → Agent Response', 
       
       const hasResponse = 
         statusText.includes('agent speaking') ||
-        statusText.includes('waiting for response') ||
+        statusText.includes('thinking') ||
         statusText.includes('speaking') ||
         statusText.includes('listening');
       

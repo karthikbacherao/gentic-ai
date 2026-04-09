@@ -295,7 +295,7 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
     const displayState = widgetState?.displayState;
     if (displayState === 'Connecting...') return 'connecting';
     if (orbActive) return 'speaking';
-    if (displayState === 'Waiting for response...') return 'thinking';
+    if (displayState === 'Thinking...') return 'thinking';
     if (widgetState?.isRecording || displayState === 'Listening') return 'listening';
     return 'ready';
   })();

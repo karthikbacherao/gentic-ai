@@ -66,7 +66,7 @@ const FORM_ID = 'demo-cta-form';
 function isListeningOrWaiting(statusText: string | null): boolean {
   if (!statusText) return false;
   const lower = statusText.toLowerCase();
-  return lower.includes('listening') || lower.includes('waiting for response');
+  return lower.includes('listening') || lower.includes('thinking');
 }
 
 async function generateTTSAudio(page: unknown, text: string): Promise<string | null> {
@@ -246,7 +246,7 @@ async function waitForAgentResponse(
           if (!sr) return false;
           const status = sr.querySelector('.askable-status');
           const t = (status?.textContent ?? '').toLowerCase();
-          return t.includes('listening') || t.includes('waiting for response');
+          return t.includes('listening') || t.includes('thinking');
         },
         { timeout: finishTimeoutMs }
       )
@@ -389,7 +389,7 @@ test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)'
         if (!sr) return false;
         const status = sr.querySelector('.askable-status');
         const t = (status?.textContent ?? '').toLowerCase();
-        return t.includes('connecting') || t.includes('listening') || t.includes('waiting for response') || t.includes('agent speaking');
+        return t.includes('connecting') || t.includes('listening') || t.includes('thinking') || t.includes('agent speaking');
       },
       { timeout: 30000 }
     );
@@ -457,7 +457,7 @@ test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)'
         const host = document.querySelector('#askable-ws-widget-host');
         if (!host) return false;
         const t = (host.shadowRoot?.querySelector('.askable-status')?.textContent ?? '').toLowerCase();
-        return t.includes('listening') || t.includes('waiting for response');
+        return t.includes('listening') || t.includes('thinking');
       },
       { timeout: 10000 }
     ).catch(() => {});
@@ -473,7 +473,7 @@ test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)'
         const host = document.querySelector('#askable-ws-widget-host');
         if (!host) return false;
         const t = (host.shadowRoot?.querySelector('.askable-status')?.textContent ?? '').toLowerCase();
-        return t.includes('listening') || t.includes('waiting for response');
+        return t.includes('listening') || t.includes('thinking');
       },
       { timeout: 10000 }
     ).catch(() => {});
@@ -489,7 +489,7 @@ test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)'
         const host = document.querySelector('#askable-ws-widget-host');
         if (!host) return false;
         const t = (host.shadowRoot?.querySelector('.askable-status')?.textContent ?? '').toLowerCase();
-        return t.includes('listening') || t.includes('waiting for response');
+        return t.includes('listening') || t.includes('thinking');
       },
       { timeout: 10000 }
     ).catch(() => {});

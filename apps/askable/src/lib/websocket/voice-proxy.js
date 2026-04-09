@@ -848,7 +848,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       noAgentResponseAfterSilenceTimer = null;
     }
 
-    // Notify client that silence was detected so widget transitions to "Waiting for response..."
+    // Notify client that silence was detected so widget transitions to "Thinking..."
     if (clientWs && clientWs.readyState === WebSocket.OPEN) {
       try {
         clientWs.send(JSON.stringify({ type: 'silence_detected' }));
@@ -2542,7 +2542,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
                 // If VAD decides the user is done speaking, replicate the behavior
                 // of the time-based silence timer:
-                // - notify the widget to transition to "Waiting for response..."
+                // - notify the widget to transition to "Thinking..."
                 // - start the "no agent response after silence" disconnect timer
                 if (m?.realtimeInput?.audioStreamEnd === true) {
                   if (

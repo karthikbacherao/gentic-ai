@@ -48,7 +48,7 @@ type DisplayState =
   | 'Connection timeout. Please try again.'
   | 'Submitting email address...'
   | 'Done'
-  | 'Waiting for response...'
+  | 'Thinking...'
   | 'Agent speaking...';
 
 /** Status text keys for widget status area (from agentConfig.widgetUi.statusTexts). */
@@ -60,7 +60,7 @@ const DEFAULT_STATUS_TEXTS: Record<string, string> = {
   connectionTimeout: 'Connection timeout. Please try again.',
   submittingEmail: 'Submitting email address...',
   done: 'Done',
-  waitingForResponse: 'Waiting for response...',
+  waitingForResponse: 'Thinking...',
   agentSpeaking: 'Agent speaking...',
 };
 
@@ -72,7 +72,7 @@ const DISPLAY_STATE_TO_KEY: Record<DisplayState, string> = {
   'Connection timeout. Please try again.': 'connectionTimeout',
   'Submitting email address...': 'submittingEmail',
   'Done': 'done',
-  'Waiting for response...': 'waitingForResponse',
+  'Thinking...': 'waitingForResponse',
   'Agent speaking...': 'agentSpeaking',
 };
 
@@ -510,7 +510,7 @@ export function AskableWSWidgetComponent(props: {
               isRecording,
               hasResampler: !!resamplerRef.current,
             });
-            setDisplayState('Waiting for response...');
+            setDisplayState('Thinking...');
           } else if (message.type === 'agent_speaking') {
             // Agent started speaking - keep recording active, just update display state
             // Don't stop recording - user can interrupt or continue after agent finishes
@@ -936,7 +936,7 @@ export function AskableWSWidgetComponent(props: {
     
     // When agent starts speaking, transition to "Agent speaking..."
     if (isSpeaking) {
-      if (displayState === 'Connecting...' || displayState === 'Listening' || displayState === 'Waiting for response...') {
+      if (displayState === 'Connecting...' || displayState === 'Listening' || displayState === 'Thinking...') {
         setDisplayState('Agent speaking...');
       }
     }
@@ -946,9 +946,9 @@ export function AskableWSWidgetComponent(props: {
         setDisplayState('Listening');
       }
     }
-    // When agent stops speaking and we're not recording, set to "Waiting for response..."
+    // When agent stops speaking and we're not recording, set to "Thinking..."
     else if (!isSpeaking && !isRecording && displayState === 'Agent speaking...') {
-      setDisplayState('Waiting for response...');
+      setDisplayState('Thinking...');
     }
   }, [isSpeaking, isRecording, displayState]);
 
@@ -1558,7 +1558,7 @@ class AskableWSWidget {
         'Listening',
         'Speaking',
         'Agent speaking...',
-        'Waiting for response...',
+        'Thinking...',
       ];
       const isActiveSession = 
         effectiveState.isRecording || 

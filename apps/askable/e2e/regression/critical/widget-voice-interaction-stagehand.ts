@@ -87,7 +87,7 @@ async function runTest() {
     // The agent should respond with audio/text after the mic is clicked
     console.log('👂 Waiting for agent response...');
     await agent.execute(
-      'Wait for the widget status to change to show that the agent is speaking or responding. This may show as "Agent speaking", "Listening", or "Waiting for response".'
+      'Wait for the widget status to change to show that the agent is speaking or responding. This may show as "Agent speaking", "Listening", or "Thinking".'
     );
 
     // Step 5: Verify widget state and agent response
@@ -103,7 +103,7 @@ async function runTest() {
       
       const hasResponse = 
         statusText.includes('agent speaking') ||
-        statusText.includes('waiting for response') ||
+        statusText.includes('thinking') ||
         statusText.includes('speaking') ||
         statusText.includes('listening');
       

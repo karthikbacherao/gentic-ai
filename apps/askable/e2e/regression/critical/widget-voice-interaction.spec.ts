@@ -117,7 +117,7 @@ interface QuestionResponse {
 function isListeningOrWaiting(statusText: string | null): boolean {
   if (!statusText) return false;
   const lower = statusText.toLowerCase();
-  return lower.includes('listening') || lower.includes('waiting for response');
+  return lower.includes('listening') || lower.includes('thinking');
 }
 
 /**
@@ -702,7 +702,7 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response', () =>
     }
 
     // Step 8: Wait for connection to establish
-    // Status should transition: "Click to speak" → "Connecting..." → "Listening"/"Waiting for response..." or "Agent speaking..."
+    // Status should transition: "Click to speak" → "Connecting..." → "Listening"/"Thinking..." or "Agent speaking..."
     console.log('⏳ Waiting for WebSocket connection to establish...');
     
     // Wait for status to change from "click to speak" (connection establishing)
@@ -767,7 +767,7 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response', () =>
 
     // Step 9: Wait for agent's initial introduction to complete
     // The agent typically introduces itself for 20-30 seconds after mic click
-    // State transition: "Connecting..." → "Agent speaking..." → "Listening"/"Waiting for response..."
+    // State transition: "Connecting..." → "Agent speaking..." → "Listening"/"Thinking..."
     console.log('\n⏳ Waiting for agent introduction to complete...');
     
     // Check current status first
@@ -781,7 +781,7 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response', () =>
     });
     console.log(`📊 Current status before intro wait: "${currentIntroStatus || 'unknown'}"`);
     
-    // If already in "listening" or "waiting for response" state, agent may have already finished introduction
+    // If already in "listening" or "thinking" state, agent may have already finished introduction
     if (currentIntroStatus && isListeningOrWaiting(currentIntroStatus)) {
       console.log('✅ Agent already in listening/waiting state (introduction may have completed)');
     } else {
@@ -807,7 +807,7 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response', () =>
           const statusEl = shadowRoot.querySelector('.askable-status');
           const statusText = statusEl?.textContent || '';
           const lower = statusText.toLowerCase();
-          return lower.includes('listening') || lower.includes('waiting for response');
+          return lower.includes('listening') || lower.includes('thinking');
         });
         return status;
       });
@@ -969,7 +969,7 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response', () =>
               const status = shadowRoot.querySelector('.askable-status');
               const statusText = status?.textContent || '';
               const lower = statusText.toLowerCase();
-              return lower.includes('listening') || lower.includes('waiting for response');
+              return lower.includes('listening') || lower.includes('thinking');
             },
             { timeout: 10000 }
           );
@@ -1004,7 +1004,7 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response', () =>
       }
 
       // Wait for agent to respond to this question
-      // Expected flow: "Listening"/"Waiting for response..." → "Agent speaking..." → "Listening"/"Waiting for response..."
+      // Expected flow: "Listening"/"Thinking..." → "Agent speaking..." → "Listening"/"Thinking..."
       console.log(`   ⏳ Waiting for agent to respond...`);
       
       // Wait for agent to start speaking
@@ -1041,7 +1041,7 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response', () =>
           throw new Error(`Connection lost during question ${i + 1} - status is "click to speak"`);
         }
         
-        // Wait for agent to finish speaking (status changes back to "Listening" or "Waiting for response...")
+        // Wait for agent to finish speaking (status changes back to "Listening" or "Thinking...")
         try {
           await page.waitForFunction(
             () => {
@@ -1052,8 +1052,8 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response', () =>
               const status = shadowRoot.querySelector('.askable-status');
               const statusText = status?.textContent || '';
               const lower = statusText.toLowerCase();
-              // Agent finished when status is "Listening" or "Waiting for response..."
-              return lower.includes('listening') || lower.includes('waiting for response');
+              // Agent finished when status is "Listening" or "Thinking..."
+              return lower.includes('listening') || lower.includes('thinking');
             },
             { timeout: AGENT_FINISH_TIMEOUT_MS }
           );
