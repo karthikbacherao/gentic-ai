@@ -155,6 +155,13 @@ export async function POST(request: NextRequest) {
         ? Math.min(3000, Math.max(200, Math.round(pg.pauseCommitMs)))
         : undefined;
 
+    const playgroundEnableNr =
+      pg.enableNr === true || pg.enableNr === 'true'
+        ? true
+        : pg.enableNr === false || pg.enableNr === 'false'
+          ? false
+          : undefined;
+
     const widgetVersionBase =
       typeof pg.widgetVersionBase === 'string' && pg.widgetVersionBase.trim().startsWith('/versions/')
         ? pg.widgetVersionBase.trim().replace(/\/$/, '')
@@ -170,7 +177,8 @@ export async function POST(request: NextRequest) {
       language: finalLanguage,
       voiceName,
       serverVadEnabled: agentConfig.serverVadEnabled === true,
-      serverNREnabled: agentConfig.serverNREnabled === true,
+      serverNREnabled:
+        playgroundEnableNr !== undefined ? playgroundEnableNr : agentConfig.serverNREnabled === true,
       collectDataEnabled: agentConfig.collectDataEnabled === true,
       enableEcommerce: agentConfig.enableEcommerce === true,
       eCommerceConfig:

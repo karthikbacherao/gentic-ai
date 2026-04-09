@@ -136,12 +136,13 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
   const [multilingual, setMultilingual] = React.useState(false);
   const [thinkingDepth, setThinkingDepth] = React.useState<'brief' | 'balanced' | 'thorough'>('balanced');
 
-  const [vadMode, setVadMode] = React.useState<'client_vad' | 'server_auto'>('client_vad');
+  const [vadMode, setVadMode] = React.useState<'client_vad' | 'server_auto'>('server_auto');
   const [userSpeechSensitivity, setUserSpeechSensitivity] = React.useState<'high' | 'medium' | 'low'>('high');
   const [allowInterruptions, setAllowInterruptions] = React.useState(true);
   const [interruptionSensitivity, setInterruptionSensitivity] = React.useState(50);
   const [continueAfterFalseInterruption, setContinueAfterFalseInterruption] = React.useState(false);
   const [pauseCommitMs, setPauseCommitMs] = React.useState(800);
+  const [enableNr, setEnableNr] = React.useState(true);
 
   const [summaryEmail, setSummaryEmail] = React.useState('');
   const [widgetVersionPath, setWidgetVersionPath] = React.useState<string>(WIDGET_VERSION_OPTIONS[0].path);
@@ -207,6 +208,7 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
             multilingual,
             thinkingDepth,
             vadMode,
+            enableNr,
             userSpeechSensitivity,
             allowInterruptions,
             interruptionSensitivity,
@@ -251,6 +253,7 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
     multilingual,
     thinkingDepth,
     vadMode,
+    enableNr,
     userSpeechSensitivity,
     allowInterruptions,
     interruptionSensitivity,
@@ -483,7 +486,7 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
               <TextField
                 fullWidth
                 size="small"
-                label="Session label (prompt only)"
+                label="Session label"
                 value={agentIdLabel}
                 onChange={(e) => setAgentIdLabel(e.target.value)}
               />
@@ -491,7 +494,7 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
               <TextField
                 fullWidth
                 size="small"
-                label="Version label (prompt only)"
+                label="Version label"
                 value={agentVersionLabel}
                 onChange={(e) => setAgentVersionLabel(e.target.value)}
                 sx={{ gridColumn: { xs: 'auto', md: '1 / -1' } }}
@@ -534,14 +537,14 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
               onChange={(_, v) => setVadMode(v as 'client_vad' | 'server_auto')}
             >
               <FormControlLabel
+                value="server_auto"
+                control={<Radio size="small" />}
+                label="Server Speech Detection"
+              />
+              <FormControlLabel
                 value="client_vad"
                 control={<Radio size="small" />}
                 label="Client VAD"
-              />
-              <FormControlLabel
-                value="server_auto"
-                control={<Radio size="small" />}
-                label="Server auto speech detection"
               />
             </RadioGroup>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
@@ -549,6 +552,26 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
               proxy.
             </Typography>
           </FormControl>
+
+          <Divider sx={{ my: 2 }} />
+
+          <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+            Noise reduction
+          </Typography>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={enableNr}
+                onChange={(_, v) => setEnableNr(v)}
+                color="primary"
+              />
+            }
+            label="Enable server noise reduction (NR)"
+            sx={{ mb: 1, display: 'block', alignItems: 'flex-start' }}
+          />
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+            Improves speech activity detection in noisy environments.
+          </Typography>
 
           <Divider sx={{ my: 2 }} />
 
@@ -679,10 +702,10 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
           </FormControl>
 
           <FormControl fullWidth size="small" sx={{ mb: 2 }}>
-            <InputLabel id="vg">Voice gender (prompt)</InputLabel>
+            <InputLabel id="vg">Voice gender</InputLabel>
             <Select
               labelId="vg"
-              label="Voice gender (prompt)"
+              label="Voice gender"
               value={voiceGender}
               onChange={(e: SelectChangeEvent) => setVoiceGender(e.target.value)}
             >
@@ -695,7 +718,7 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
           <TextField
             fullWidth
             size="small"
-            label="Voice style (prompt)"
+            label="Voice style"
             value={voiceStyle}
             onChange={(e) => setVoiceStyle(e.target.value)}
             sx={{ mb: 2 }}
@@ -710,10 +733,10 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
           />
 
           <FormControl fullWidth size="small" sx={{ mb: 2 }}>
-            <InputLabel id="think">Thinking depth (prompt)</InputLabel>
+            <InputLabel id="think">Thinking depth</InputLabel>
             <Select
               labelId="think"
-              label="Thinking depth (prompt)"
+              label="Thinking depth"
               value={thinkingDepth}
               onChange={(e: SelectChangeEvent) =>
                 setThinkingDepth(e.target.value as 'brief' | 'balanced' | 'thorough')
