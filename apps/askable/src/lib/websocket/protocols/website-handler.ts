@@ -32,6 +32,52 @@ import { PERF } from '@/lib/perf/perf-instrumentation';
 
 const logger = createLogger('website-protocol');
 
+/** Mirror playground system additions from voice-proxy.js for the TypeScript website path. */
+function withPlaygroundSystemPrompt(session: SessionInfo): SessionInfo {
+  if (!session.isPlaygroundSession) return session;
+  const lines: string[] = [
+    '[Playground mode] You are running in the Askable website voice playground (askable-ws / voice-proxy.js). Telephony agents (Exotel/Twilio) are not in scope here; the same controls may be extended to phone sessions later.',
+  ];
+  if (session.playgroundAgentKind) {
+    lines.push(
+      `Agent use case: ${session.playgroundAgentKind}. Adopt tone and priorities that fit this scenario.`,
+    );
+  }
+  if (session.playgroundAgentVersionLabel) {
+    lines.push(`Build / version label: ${session.playgroundAgentVersionLabel}.`);
+  }
+  if (session.playgroundAgentIdLabel) {
+    lines.push(`Session agent id label: ${session.playgroundAgentIdLabel}.`);
+  }
+  if (session.playgroundVoiceGender) {
+    lines.push(
+      `Voice gender persona: ${session.playgroundVoiceGender}. Keep self-reference consistent with this persona.`,
+    );
+  }
+  if (session.playgroundVoiceStyle) {
+    lines.push(`Delivery style: ${session.playgroundVoiceStyle}.`);
+  }
+  if (session.playgroundMultilingual) {
+    lines.push(
+      'Multilingual: the user may switch languages; respond in their language and code-switch naturally when helpful.',
+    );
+  }
+  const td = session.playgroundThinkingDepth || 'balanced';
+  if (td === 'brief') {
+    lines.push('Thinking: keep responses concise with minimal preamble.');
+  } else if (td === 'thorough') {
+    lines.push(
+      'Thinking: consider edge cases and accuracy before answering; keep speech natural and avoid overly long monologues.',
+    );
+  } else {
+    lines.push('Thinking: balance correctness with conversational pace.');
+  }
+  return {
+    ...session,
+    systemPrompt: `${session.systemPrompt}\n\n${lines.join('\n')}`,
+  };
+}
+
 export async function handleWebsiteConnection(
   clientWs: WebSocket,
   session: SessionInfo
@@ -82,7 +128,9 @@ export async function handleWebsiteConnection(
 
     const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
     const emailOptions = await getSummaryEmailOptions(session.siteId);
-    const emailRecipient = emailOptions?.to;
+    const playgroundEmail = session.playgroundSummaryEmail?.trim() || '';
+    const playgroundEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(playgroundEmail);
+    const emailRecipient = playgroundEmailValid ? playgroundEmail : emailOptions?.to;
     const emailBcc = emailOptions?.bcc;
 
     logger.info('📝 [Website] Starting conversation summary generation', {
@@ -135,7 +183,7 @@ export async function handleWebsiteConnection(
   };
 
   // Create Gemini connection
-  geminiConnection = createGeminiConnection(session, {
+  geminiConnection = createGeminiConnection(withPlaygroundSystemPrompt(session), {
     onAudioReceived: (audioData: string, mimeType: string) => {
       if (turnIngressAt != null) {
         PERF.measure('website.upstream.model.first_response.ms', 'end', {

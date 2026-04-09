@@ -136,7 +136,7 @@ export interface WidgetConfigFromApi {
   statusTexts?: Record<string, string>;
 }
 
-interface WidgetState {
+export interface WidgetState {
   isRecording: boolean;
   isSpeaking: boolean;
   isConnected: boolean;
@@ -181,6 +181,22 @@ class AudioResampler {
    * Tries to detect the widget script URL and derive processor URL from it
    */
   private getProcessorUrl(): string {
+    if (typeof window !== 'undefined') {
+      const base = (window as unknown as { __ASKABLE_WS_VERSION_BASE__?: string })
+        .__ASKABLE_WS_VERSION_BASE__;
+      if (typeof base === 'string' && base.trim().startsWith('/versions/')) {
+        const clean = base.replace(/\/$/, '');
+        try {
+          const processorUrl = `${window.location.origin}${clean}/audio-processor.js`;
+          logger.info('[AudioResampler] Using playground widget version base for processor', {
+            processorUrl,
+          });
+          return processorUrl;
+        } catch {
+          // fall through
+        }
+      }
+    }
     // Try to get the current script's base URL
     const scripts = document.getElementsByTagName('script');
     for (let i = scripts.length - 1; i >= 0; i--) {
@@ -386,7 +402,7 @@ export function AskableWSWidgetComponent(props: {
   wsUrl: string;
   sessionId: string;
   onStateChange?: (state: WidgetState) => void;
-  onMicApiReady?: (api: { handleMicClick: () => void }) => void;
+  onMicApiReady?: (api: { handleMicClick: () => void; disconnect: () => void }) => void;
   onDisplayUrl?: (payload: DisplayUrlPayload | null) => void;
   onFormFieldUpdate?: OnFormFieldUpdate;
   onFormSubmit?: OnFormSubmit;
@@ -921,9 +937,9 @@ export function AskableWSWidgetComponent(props: {
   // Expose mic API
   useEffect(() => {
     if (onMicApiReady) {
-      onMicApiReady({ handleMicClick });
+      onMicApiReady({ handleMicClick, disconnect: stopRecording });
     }
-  }, [handleMicClick, onMicApiReady]);
+  }, [handleMicClick, onMicApiReady, stopRecording]);
 
   // Connect on mount
   /*
@@ -1024,8 +1040,21 @@ export function AskableWSWidgetComponent(props: {
         clearTimeout(connectionTimeoutRef.current);
         connectionTimeoutRef.current = null;
       }
+      if (resamplerRef.current) {
+        resamplerRef.current.stop();
+        resamplerRef.current = null;
+      }
+      if (wsRef.current) {
+        try {
+          wsRef.current.close();
+        } catch {
+          // ignore
+        }
+        wsRef.current = null;
+      }
+      stopAllPlayback();
     };
-  }, []);
+  }, [stopAllPlayback]);
 
   return null;
 }

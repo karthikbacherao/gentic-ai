@@ -359,14 +359,65 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let assistantOutputBuffer = '';
   let turnStartTime = Date.now();
   let bargeInGuardUntilMs = 0;
+  /** True while agent TTS is streaming to the client (playground interruption gating). */
+  let agentPlayingAudio = false;
 
   // --- Simple server-side VAD (RMS-based) ---
-  // Run only when explicitly enabled on the session.
-  // Prefer session.serverVadEnabled if available; fallback to env var for backward compatibility
-  const SERVER_VAD_ENABLED = session.serverVadEnabled === true;
+  // Playground: toggling "automatic detection" forces Gemini auto vs server VAD.
+  // Otherwise: use agent session.serverVadEnabled only.
+  const PLAYGROUND_SESSION = session.isPlaygroundSession === true;
+  const geminiAutoForPlayground =
+    session.playgroundGeminiAutomaticDetection === false ? false : true;
+  const SERVER_VAD_ENABLED = PLAYGROUND_SESSION
+    ? !geminiAutoForPlayground
+    : session.serverVadEnabled === true;
   const SERVER_NR_ENABLED = session.serverNREnabled === true;
   const { createServerVad } = require('./server-vad');
   const { createServerNR } = require('./server-nr');
+
+  function computePlaygroundBargeInGuardMs(sess) {
+    if (!sess || sess.isPlaygroundSession !== true) return 800;
+    const slider =
+      typeof sess.playgroundInterruptionSensitivity === 'number' &&
+      Number.isFinite(sess.playgroundInterruptionSensitivity)
+        ? Math.min(100, Math.max(0, sess.playgroundInterruptionSensitivity))
+        : 50;
+    const minG = 320;
+    const maxG = 3200;
+    const t = slider / 100;
+    let ms = maxG - t * (maxG - minG);
+    if (sess.playgroundContinueAfterFalseInterruption === true) {
+      ms = Math.max(minG, ms - 450);
+    } else if (sess.playgroundContinueAfterFalseInterruption === false) {
+      ms += 650;
+    }
+    if (sess.playgroundAllowUserInterruptions === false) {
+      ms = Math.max(ms, 4200);
+    }
+    return Math.round(ms);
+  }
+
+  const playgroundAllowUserInterruptions = session.playgroundAllowUserInterruptions !== false;
+
+  function mapPlaygroundServerVadTuning(sess) {
+    const unified = sess.playgroundUserSpeechSensitivity;
+    const start = String(unified || sess.playgroundSpeechStartSensitivity || 'high').toLowerCase();
+    const end = String(unified || sess.playgroundSpeechEndSensitivity || 'high').toLowerCase();
+    let minSilenceMs = 1100;
+    if (end === 'high') minSilenceMs = 700;
+    else if (end === 'medium') minSilenceMs = 1100;
+    else minSilenceMs = 1600;
+    let startAbsThreshold = 0.03;
+    let startDebounceMs = 150;
+    if (start === 'high') {
+      startAbsThreshold = 0.022;
+      startDebounceMs = 120;
+    } else if (start === 'low') {
+      startAbsThreshold = 0.042;
+      startDebounceMs = 210;
+    }
+    return { minSilenceMs, startAbsThreshold, startDebounceMs };
+  }
 
   // Optional NR module: used ONLY to improve activity detection analysis (VAD RMS),
   // while audio sent to Gemini remains raw/unmodified.
@@ -382,18 +433,29 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     serverNR.init().catch(() => {});
   }
 
-  const serverVad = SERVER_VAD_ENABLED
-    ? createServerVad({
-        sampleRate: 16000,
-        frameDurationMs: 100,
-        // Tuning is encapsulated in server-vad.js (override here if needed)
-        logger,
-        sessionId,
-        getAnalysisChunk: serverNR
-          ? async (b64) => await serverNR.denoiseBase64Pcm16ForAnalysis(b64)
-          : undefined,
-      })
-    : null;
+  const serverVadOpts = {
+    sampleRate: 16000,
+    frameDurationMs: 100,
+    logger,
+    sessionId,
+    getAnalysisChunk: serverNR
+      ? async (b64) => await serverNR.denoiseBase64Pcm16ForAnalysis(b64)
+      : undefined,
+  };
+  if (PLAYGROUND_SESSION) {
+    Object.assign(serverVadOpts, mapPlaygroundServerVadTuning(session));
+    if (
+      typeof session.playgroundPauseCommitMs === 'number' &&
+      Number.isFinite(session.playgroundPauseCommitMs)
+    ) {
+      serverVadOpts.minSilenceMs = Math.min(
+        3000,
+        Math.max(350, Math.round(session.playgroundPauseCommitMs)),
+      );
+    }
+  }
+
+  const serverVad = SERVER_VAD_ENABLED ? createServerVad(serverVadOpts) : null;
 
   const sendGeminiMessageOrQueue = (obj) => {
     try {
@@ -436,9 +498,23 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   // Prod: was 750ms (too sensitive for some speakers with brief pauses).
   // When server-side VAD is enabled, align/relax this to reduce premature turn ends.
   const SILENCE_TIMEOUT_MS_BASE = IS_DEV_ENV ? 1500 : 750;
+  let silenceTailMs = SILENCE_TIMEOUT_MS_BASE;
+  if (PLAYGROUND_SESSION) {
+    if (
+      typeof session.playgroundPauseCommitMs === 'number' &&
+      Number.isFinite(session.playgroundPauseCommitMs)
+    ) {
+      silenceTailMs = Math.min(5000, Math.max(300, Math.round(session.playgroundPauseCommitMs)));
+    } else if (
+      typeof session.playgroundSilenceDurationMs === 'number' &&
+      Number.isFinite(session.playgroundSilenceDurationMs)
+    ) {
+      silenceTailMs = Math.min(5000, Math.max(300, Math.round(session.playgroundSilenceDurationMs)));
+    }
+  }
   const SILENCE_TIMEOUT_MS = SERVER_VAD_ENABLED
-    ? Math.max(SILENCE_TIMEOUT_MS_BASE, 1100)
-    : SILENCE_TIMEOUT_MS_BASE;
+    ? Math.max(silenceTailMs, 1100)
+    : silenceTailMs;
 
   // No-response: how long we wait before treating the session as idle / timed out.
   // Historically this was 30s, which is too aggressive for long intros / slow models.
@@ -571,6 +647,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           apiKey: session.apiKey, // Pass API key for summary generation
           collectedData: collectedData || undefined,
           actionsTaken: actionsTaken.length ? actionsTaken : undefined,
+          summaryEmailRecipient:
+            session.playgroundSummaryEmail && String(session.playgroundSummaryEmail).trim()
+              ? String(session.playgroundSummaryEmail).trim()
+              : undefined,
         }),
       });
       
@@ -1323,6 +1403,46 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
       const tools = toolsArray.length > 0 ? toolsArray : undefined;
 
+      function mapStartSensitivityLevel(level) {
+        const l = String(level || 'high').toLowerCase();
+        if (l === 'low') return 'START_SENSITIVITY_LOW';
+        if (l === 'medium') return 'START_SENSITIVITY_MEDIUM';
+        return 'START_SENSITIVITY_HIGH';
+      }
+      function mapEndSensitivityLevel(level) {
+        const l = String(level || 'high').toLowerCase();
+        if (l === 'low') return 'END_SENSITIVITY_LOW';
+        if (l === 'medium') return 'END_SENSITIVITY_MEDIUM';
+        return 'END_SENSITIVITY_HIGH';
+      }
+      const playgroundPauseMs =
+        PLAYGROUND_SESSION &&
+        typeof session.playgroundPauseCommitMs === 'number' &&
+        Number.isFinite(session.playgroundPauseCommitMs)
+          ? Math.min(3000, Math.max(200, Math.round(session.playgroundPauseCommitMs)))
+          : null;
+      const aadSilenceMs =
+        playgroundPauseMs !== null
+          ? playgroundPauseMs
+          : PLAYGROUND_SESSION &&
+              typeof session.playgroundSilenceDurationMs === 'number' &&
+              Number.isFinite(session.playgroundSilenceDurationMs)
+            ? Math.min(5000, Math.max(100, Math.round(session.playgroundSilenceDurationMs)))
+            : 600;
+      const aadPrefixMs =
+        playgroundPauseMs !== null
+          ? Math.min(800, Math.max(20, Math.round(playgroundPauseMs / 4)))
+          : PLAYGROUND_SESSION &&
+              typeof session.playgroundPrefixPaddingMs === 'number' &&
+              Number.isFinite(session.playgroundPrefixPaddingMs)
+            ? Math.min(1000, Math.max(0, Math.round(session.playgroundPrefixPaddingMs)))
+            : 200;
+
+      const speechUnifiedLevel =
+        session.playgroundUserSpeechSensitivity ||
+        session.playgroundSpeechStartSensitivity ||
+        'high';
+
       // Log enabled tools for this agent
       if (tools && tools.length > 0) {
         const enabledTools = tools.flatMap(tool => 
@@ -1383,16 +1503,20 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                 },
               }
             : {
-          	realtimeInputConfig: {
-          	  automaticActivityDetection: {
-          	    disabled: false, // default
-          	    startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
-          	    endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
-          	    prefixPaddingMs: 200, // min ms of speech before activity start
-          	    silenceDurationMs: 600, // min ms of silence before activity end, allows for small pauses between utterances
-          	  }
-          	}
-					}),
+                realtimeInputConfig: {
+                  automaticActivityDetection: {
+                    disabled: false,
+                    startOfSpeechSensitivity: PLAYGROUND_SESSION
+                      ? mapStartSensitivityLevel(speechUnifiedLevel)
+                      : 'START_SENSITIVITY_HIGH',
+                    endOfSpeechSensitivity: PLAYGROUND_SESSION
+                      ? mapEndSensitivityLevel(speechUnifiedLevel)
+                      : 'END_SENSITIVITY_HIGH',
+                    prefixPaddingMs: aadPrefixMs,
+                    silenceDurationMs: aadSilenceMs,
+                  },
+                },
+              }),
           /*realtime_input_config: {
             automatic_activity_detection: {
               //start_of_speech_sensitivity: "START_SENSITIVITY_MEDIUM",
@@ -1425,6 +1549,47 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                 .map((f) => `- ${f.name}${f.label ? ` (${f.label})` : ''}${f.required ? ' [required]' : ''}`)
                 .join('\n');
               text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. Once you've introduced yourself, say you can help the user sign up for a demo and start by asking questions to fill the form. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form. Do not ask the user to confirm — submit once all data is collected.`;
+            }
+            if (PLAYGROUND_SESSION) {
+              const lines = [];
+              lines.push(
+                '[Playground mode] You are running in the Askable website voice playground (askable-ws / voice-proxy.js). Telephony agents (Exotel/Twilio) are not in scope here; the same controls may be extended to phone sessions later.'
+              );
+              if (session.playgroundAgentKind) {
+                lines.push(
+                  `Agent use case: ${session.playgroundAgentKind}. Adopt tone and priorities that fit this scenario.`
+                );
+              }
+              if (session.playgroundAgentVersionLabel) {
+                lines.push(`Build / version label: ${session.playgroundAgentVersionLabel}.`);
+              }
+              if (session.playgroundAgentIdLabel) {
+                lines.push(`Session agent id label: ${session.playgroundAgentIdLabel}.`);
+              }
+              if (session.playgroundVoiceGender) {
+                lines.push(
+                  `Voice gender persona: ${session.playgroundVoiceGender}. Keep self-reference consistent with this persona.`
+                );
+              }
+              if (session.playgroundVoiceStyle) {
+                lines.push(`Delivery style: ${session.playgroundVoiceStyle}.`);
+              }
+              if (session.playgroundMultilingual) {
+                lines.push(
+                  'Multilingual: the user may switch languages; respond in their language and code-switch naturally when helpful.'
+                );
+              }
+              const td = session.playgroundThinkingDepth || 'balanced';
+              if (td === 'brief') {
+                lines.push('Thinking: keep responses concise with minimal preamble.');
+              } else if (td === 'thorough') {
+                lines.push(
+                  'Thinking: consider edge cases and accuracy before answering; keep speech natural and avoid overly long monologues.'
+                );
+              } else {
+                lines.push('Thinking: balance correctness with conversational pace.');
+              }
+              text += `\n\n${lines.join('\n')}`;
             }
             return { parts: [{ text }] };
           })(),
@@ -1973,6 +2138,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         const generationComplete = serverContent?.generationComplete || serverContent?.generation_complete;
         
         if (turnComplete || generationComplete) {
+          agentPlayingAudio = false;
           const turnDuration = Date.now() - turnStartTime;
           
           if (!agentIntroComplete) {
@@ -2031,7 +2197,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           agentFinishedSpeaking = true;
           // After agent finishes speaking, be slightly more conservative about treating ambient noise as user speech,
           // but only for a short window to still allow quick "yes/no" responses.
-          bargeInGuardUntilMs = Date.now() + 800;
+          bargeInGuardUntilMs = Date.now() + computePlaygroundBargeInGuardMs(session);
           startNoResponseAfterAgentTimeout();
         }
         
@@ -2169,6 +2335,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                 logger.debug('🔊 [VoiceProxy] Agent responded, cancelled agent response timeout', { sessionId });
               }
               agentFinishedSpeaking = false;
+              agentPlayingAudio = true;
 
               // Notify client that agent is speaking (first audio chunk only) so widget stops recording
               if (!agentSpeakingNotificationSent && clientWs.readyState === WebSocket.OPEN) {
@@ -2211,6 +2378,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
         // Handle interruption
         if (interrupted) {
+          agentPlayingAudio = false;
           const interruptMessage = {
             type: 'interrupted',
             stopAudio: true,
@@ -2321,6 +2489,17 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         
         // Handle audio chunks from client
         if (message.type === 'audio' && message.audio) {
+          if (
+            !serverVad &&
+            PLAYGROUND_SESSION &&
+            session.playgroundAllowUserInterruptions === false &&
+            agentPlayingAudio
+          ) {
+            logger.trace('🔇 [VoiceProxy] Dropping user audio while agent is speaking (playground)', {
+              sessionId,
+            });
+            return;
+          }
           startTurnResponseMeasure('clientAudioChunk');
           logger.trace('🎙️ [VoiceProxy] Received audio chunk from client', {
             sessionId,
@@ -2341,7 +2520,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           // Optional server-side VAD: emits activityStart/activityEnd/audioStreamEnd and gates forwarding until start.
           if (serverVad) {
             const now = Date.now();
-            const canStartUserSpeech = agentIntroComplete;
+            const canStartUserSpeech = PLAYGROUND_SESSION
+              ? agentIntroComplete && playgroundAllowUserInterruptions
+              : agentIntroComplete;
             const bargeInGuard = canStartUserSpeech && now < bargeInGuardUntilMs;
 
             // While the agent is still speaking, run NR/VAD only for analysis (noise floor) and

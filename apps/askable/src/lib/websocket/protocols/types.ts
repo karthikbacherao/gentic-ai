@@ -85,6 +85,54 @@ export interface SessionInfo {
   enableTriggerCustomerCall?: boolean;
   /** When false, disables the navigate_dashboard_tab tool. Defaults to enabled. */
   enableNavigateDashboardTab?: boolean;
+
+  // --- Playground / website session overrides (stored on Redis session; consumed by voice-proxy.js) ---
+  /** When true, session was created from the Askable playground; enables playground-only behavior. */
+  isPlaygroundSession?: boolean;
+  /**
+   * When automatic detection is true (default), Gemini handles start/end of speech.
+   * When false, server-side VAD in voice-proxy.js is used (manual activity markers).
+   */
+  playgroundGeminiAutomaticDetection?: boolean;
+  /** Gemini automatic activity: start sensitivity (ignored when server VAD is active). */
+  playgroundSpeechStartSensitivity?: 'high' | 'medium' | 'low';
+  /** Gemini automatic activity: end sensitivity (ignored when server VAD is active). */
+  playgroundSpeechEndSensitivity?: 'high' | 'medium' | 'low';
+  /** Gemini automatic activity: silence duration before end of speech (ms). */
+  playgroundSilenceDurationMs?: number;
+  /** Gemini automatic activity: prefix padding (ms). */
+  playgroundPrefixPaddingMs?: number;
+  /** Optional: override native audio model id suffix (e.g. gemini-2.5-flash-native-audio-preview-12-2025). */
+  playgroundModelId?: string;
+  /** Playground persona label (e.g. Customer support) — appended to system prompt. */
+  playgroundAgentKind?: string;
+  /** Free-form version label for the playground — appended to system prompt. */
+  playgroundAgentVersionLabel?: string;
+  /** Optional explicit agent id override for logging/summary (defaults to siteId). */
+  playgroundAgentIdLabel?: string;
+  /** Voice style / delivery hints — appended to system prompt. */
+  playgroundVoiceStyle?: string;
+  /** Voice gender persona hint — appended to system prompt. */
+  playgroundVoiceGender?: string;
+  /** When true, instruct the model to handle multiple languages gracefully. */
+  playgroundMultilingual?: boolean;
+  /** Thinking depth hint: brief | balanced | thorough — appended to system prompt. */
+  playgroundThinkingDepth?: 'brief' | 'balanced' | 'thorough';
+  /** When set, conversation summary email is sent here (playground) in addition to normal rules. */
+  playgroundSummaryEmail?: string;
+  /** Playground: allow user to interrupt while agent audio is playing (website voice-proxy path). Default true. */
+  playgroundAllowUserInterruptions?: boolean;
+  /** Playground: 0 = least sensitive to post-agent pickup (longer barge-in guard), 100 = most sensitive. */
+  playgroundInterruptionSensitivity?: number;
+  /**
+   * Playground: when true, recover faster after interruptions; when false, longer guard helps ignore
+   * false-positive cut-ins so the agent can continue.
+   */
+  playgroundContinueAfterFalseInterruption?: boolean;
+  /** Playground: single knob for user speech detection (maps to start/end sensitivity server-side). */
+  playgroundUserSpeechSensitivity?: 'high' | 'medium' | 'low';
+  /** Playground: ms of pause before an utterance is committed (silence / end-of-speech tuning). */
+  playgroundPauseCommitMs?: number;
 }
 
 // Exotel Protocol Types

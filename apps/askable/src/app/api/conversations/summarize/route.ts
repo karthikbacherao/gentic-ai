@@ -49,6 +49,7 @@ export async function POST(request: NextRequest) {
       apiKey: providedApiKey,
       collectedData,
       actionsTaken,
+      summaryEmailRecipient: rawSummaryEmailRecipient,
     } = body;
 
     logger.info('📝 [Conversations] Summary generation request received', {
@@ -212,10 +213,16 @@ export async function POST(request: NextRequest) {
     }
 
     // AS-WS-2-12: resolve summary email to/BCC from agent config or env
+    // Playground / voice-proxy may pass summaryEmailRecipient to deliver a copy to the tester.
     const shouldSendEmail = process.env.SEND_WEBSITE_CONVERSATION_EMAILS !== 'false';
+    const playgroundEmail =
+      typeof rawSummaryEmailRecipient === 'string' && rawSummaryEmailRecipient.trim()
+        ? rawSummaryEmailRecipient.trim()
+        : '';
+    const playgroundEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(playgroundEmail);
     const emailOptions = await getSummaryEmailOptions(effectiveAgentId ?? agentId);
-    const emailRecipient = emailOptions?.to;
-    const emailBcc = emailOptions?.bcc;
+    const emailRecipient = playgroundEmailValid ? playgroundEmail : emailOptions?.to;
+    const emailBcc = playgroundEmailValid ? emailOptions?.bcc : emailOptions?.bcc;
 
     logger.debug('Email configuration for website conversation', {
       shouldSendEmail,
