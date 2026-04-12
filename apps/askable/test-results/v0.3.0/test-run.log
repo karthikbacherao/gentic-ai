@@ -1,0 +1,4 @@
+
+> askable@0.1.0 preflight
+> playwright test e2e/regression/critical/customer-deployment-regression.spec.ts --project=chromium
+

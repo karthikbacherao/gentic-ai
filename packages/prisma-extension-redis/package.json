@@ -11,15 +11,16 @@
   },
   "dependencies": {
     "iovalkey": "^0.2.1",
+    "next": "^15.5.15",
     "prisma-extension-redis": "^2.1.1"
   },
   "peerDependencies": {
     "@prisma/client": "^6.0.0"
   },
   "devDependencies": {
+    "@prisma/client": "^6.13.0",
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
-    "@prisma/client": "^6.13.0",
     "eslint": "^8.57.0",
     "typescript": "^5.3.3",
     "vitest": "^2.0.0"

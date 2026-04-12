@@ -18,28 +18,21 @@
     "./types": "./src/services/DatabaseService.ts"
   },
   "scripts": {
-  	"generate": "prisma generate",
+    "generate": "prisma generate",
     "db:push": "prisma db push",
-
-		"db:migrate:dev": "dotenv -e .env.development -- prisma migrate dev",
-  	"db:migrate:staging": "dotenv -e .env.staging -- prisma migrate dev",
-
-		"build": "dotenv -e .env.production -- prisma generate",
-		"build:staging": "dotenv -e .env.staging -- prisma generate",
-
-		"db:seed:dev": "dotenv -e .env.development -- tsx prisma/seed.ts",
-  	"db:seed:staging": "dotenv -e .env.staging -- tsx prisma/seed.ts",
-
-		"deploy:staging": "dotenv -e .env.staging -- prisma migrate deploy",
-		"deploy:prod": "dotenv -e .env.production -- prisma migrate deploy",
-
+    "db:migrate:dev": "dotenv -e .env.development -- prisma migrate dev",
+    "db:migrate:staging": "dotenv -e .env.staging -- prisma migrate dev",
+    "build": "dotenv -e .env.production -- prisma generate",
+    "build:staging": "dotenv -e .env.staging -- prisma generate",
+    "db:seed:dev": "dotenv -e .env.development -- tsx prisma/seed.ts",
+    "db:seed:staging": "dotenv -e .env.staging -- tsx prisma/seed.ts",
+    "deploy:staging": "dotenv -e .env.staging -- prisma migrate deploy",
+    "deploy:prod": "dotenv -e .env.production -- prisma migrate deploy",
     "db:seed:wa": "node prisma/seed-data/seed-simple.js",
     "db:seed:wa:simple": "node seed-website-agent.js",
     "db:seed:ai-agent": "node seed-ai-agent-dashboard.js",
-
     "dev": "tsup prisma/*.ts --watch",
     "format": "prisma format",
-    "generate": "prisma generate",
     "lint": "eslint . --max-warnings 0",
     "pre-build": "npm run generate",
     "predev": "npm run generate",
@@ -47,22 +40,23 @@
     "clean": "rm -rf dist .next node_modules"
   },
   "dependencies": {
-    "@repo/prisma-extension-redis": "*",
     "@emotion/react": "latest",
     "@emotion/styled": "latest",
     "@faker-js/faker": "^9.8.0",
     "@mui/material": "latest",
     "@neondatabase/serverless": "^0.10.4",
     "@prisma/adapter-neon": "^6.0.1",
-    "@prisma/client": "^6.13.0",
+    "@prisma/client": "^6.19.3",
     "@prisma/extension-accelerate": "^1.2.1",
-    "prisma": "6.13.0"
+    "@repo/prisma-extension-redis": "*",
+    "next": "^15.5.15",
+    "prisma": "6.19.3"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
     "@testing-library/dom": "^10.4.1",
-		"dotenv-cli": "^11.0.0",
+    "dotenv-cli": "^11.0.0",
     "eslint": "^8.57.0",
     "rimraf": "^5.0.5",
     "tsup": "^8.0.2",

@@ -67,6 +67,7 @@
     "classcat": "^5.0.5",
     "contentlayer": "^0.3.4",
     "dayjs": "^1.11.13",
+    "next": "^15.5.15",
     "react-color": "^2.19.3",
     "react-dom": "^18.2.0",
     "react-markdown": "^10.1.0",
