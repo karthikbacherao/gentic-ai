@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
+import {
+  buildConferencePinPlayDigits,
+  CONFERENCE_PIN_INITIAL_PAUSE_SEC,
+  CONFERENCE_PIN_POST_DTMF_PAUSE_SEC,
+  normalizeConferencePinInput,
+} from '@/lib/twilio/conference-dtmf';
 
 export const runtime = 'nodejs';
 
@@ -45,6 +51,12 @@ async function resolveWsUrl(request: NextRequest, input: URLSearchParams): Promi
   return payload;
 }
 
+function paramsForSessionResolution(params: URLSearchParams): URLSearchParams {
+  const copy = new URLSearchParams(params);
+  copy.delete('pin');
+  return copy;
+}
+
 async function twimlResponse(request: NextRequest, params: URLSearchParams) {
   const callSid = params.get('CallSid');
   const from = params.get('From');
@@ -53,12 +65,24 @@ async function twimlResponse(request: NextRequest, params: URLSearchParams) {
     return NextResponse.json({ error: 'CallSid and From are required' }, { status: 400 });
   }
 
-  const payload = await resolveWsUrl(request, params);
+  const rawPin = params.get('pin');
+  const normalizedPin = rawPin != null && rawPin !== '' ? normalizeConferencePinInput(rawPin) : null;
+
+  const payload = await resolveWsUrl(request, paramsForSessionResolution(params));
   const wsUrl = appendTwilioProtocolMarker(payload.url);
   const escapedWsUrl = escapeXmlAttribute(wsUrl);
+
+  const pinPrefix =
+    normalizedPin != null
+      ? `  <Pause length="${CONFERENCE_PIN_INITIAL_PAUSE_SEC}"/>
+  <Play digits="${escapeXmlAttribute(buildConferencePinPlayDigits(normalizedPin))}"/>
+  <Pause length="${CONFERENCE_PIN_POST_DTMF_PAUSE_SEC}"/>
+`
+      : '';
+
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Connect>
+${pinPrefix}  <Connect>
     <Stream url="${escapedWsUrl}" />
   </Connect>
 </Response>`;
@@ -67,6 +91,7 @@ async function twimlResponse(request: NextRequest, params: URLSearchParams) {
     callSid,
     from,
     sessionId: payload.sessionId,
+    conferencePin: normalizedPin != null,
   });
 
   return new NextResponse(twiml, {
@@ -92,8 +117,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const params = new URLSearchParams(new URL(request.url).searchParams);
     const form = await request.formData();
-    const params = new URLSearchParams();
     for (const [key, value] of form.entries()) {
       if (typeof value === 'string') {
         params.set(key, value);

@@ -64,7 +64,7 @@
   	"eslint": "^8.57.0",
   	"lodash": ">=4.17.21",
   	"minimatch": ">=9.0.7",
-  	"next": "15.5.10",
+  	"next": "15.5.15",
   	"@mui/material": "^7.2.0",
   	"@mui/icons-material": "^7.2.0",
   	"@mui/material-nextjs": "^7.2.0",

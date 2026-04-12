@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
 import { getAgentIdFromPhoneNumber } from '@/lib/phone';
+import { normalizeConferencePinInput } from '@/lib/twilio/conference-dtmf';
 
 export const runtime = 'nodejs';
 
@@ -11,7 +12,7 @@ const DEFAULT_TWILIO_INCOMING_URL = 'https://askable.gentic.in/api/get-twilio-ws
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { phoneNumber, task } = body;
+    const { phoneNumber, task, pin: pinRaw } = body;
 
     if (!phoneNumber) {
       return NextResponse.json({ error: 'phoneNumber is required' }, { status: 400 });
@@ -51,6 +52,17 @@ export async function POST(request: NextRequest) {
     }
     if (task) {
       webhookUrl.searchParams.set('task', String(task));
+    }
+
+    if (pinRaw != null && String(pinRaw).trim() !== '') {
+      const normalizedPin = normalizeConferencePinInput(String(pinRaw));
+      if (!normalizedPin) {
+        return NextResponse.json(
+          { error: 'Invalid pin: use digits, spaces, hyphens, * and # only' },
+          { status: 400 }
+        );
+      }
+      webhookUrl.searchParams.set('pin', normalizedPin);
     }
 
     const twilioApiUrl = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`;

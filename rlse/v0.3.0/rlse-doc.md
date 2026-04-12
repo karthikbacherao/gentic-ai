@@ -2,8 +2,8 @@
 
 **Release version:** v0.3.0  
 **Rlse mgmt owner:** Karthik Bacherao (rlse-mgmt)  
-**Last updated:** 2026-04-03  
-**Status:** Planning — scope and timelines in definition. **Complete for tracking:** `AS-PERF-3-8`, `AS-PERF-3-9`, `AS-WS-3-9` / `AS-WIDGET-3-9`, `AS-WS-3-10` / `AS-WIDGET-3-10` (see tables and `apps/askable/askable-*.md`).  
+**Last updated:** 2026-04-09  
+**Status:** DEV COMPLETE (2026-04-09); QA in progress. **Complete for tracking:** `AS-PERF-3-8`, `AS-PERF-3-9`, `AS-WS-3-9` / `AS-WIDGET-3-9`, `AS-WS-3-10` / `AS-WIDGET-3-10` (see tables and `apps/askable/askable-*.md`).  
 
 ---
 
@@ -11,8 +11,8 @@
 
 | Status | Value | Target date |
 |--------|--------|-------------|
-| Dev status | <span style="color:green">**Planned / In progress**</span> | 2026-03-25 |
-| QA status | <span style="color:#e67700">**Planned (not started)**</span> | 2026-04-05 |
+| Dev status | <span style="color:green">**Complete (2026-04-09)**</span> | 2026-04-05 |
+| QA status | <span style="color:#e67700">**In progress**</span> | 2026-04-05 |
 | Integration status | <span style="color:#e67700">**Planned (not started)**</span> | 2026-04-08 |
 | Overall release status | <span style="color:green">**Planned (Committed)**</span> | 2026-04-15 |
 
@@ -31,7 +31,7 @@ v0.3.0 is the third planned production release of the **Askable** platform, foll
 - **In scope (proposed):**
   - **Askable WS server (backend):** Health and readiness endpoints plus basic metrics for the WS server (**`AS-WS-2-2`**), to make the service observable and safe to run behind load balancers and orchestration systems.
   - **Widget audio UX (frontend):** ✅ **Shipped (v0.3.0)** — client-side **voice activity detection** and **noise reduction** for the Askable widget (**`AS-WIDGET-3-9`** / **`AS-WS-3-9`**, **`AS-WIDGET-3-10`** / **`AS-WS-3-10`**) for improved responsiveness, barge‑in behavior, and recognition quality in noisy environments within CSP/perf constraints.
-  - **Performance & scalability:** ✅ **`AS-PERF-2-1` (Redis caching layer — complete / shipped in tree; opt-in via env).** ✅ **`AS-PERF-2-5` (v0.3.0 slice — connection-path query work C1–C3 + slow-query observability G3 — complete / shipped).** CDN integration and WS/session Redis latency work remain: **`AS-PERF-2-2`**, **`AS-PERF-3-7`** per the Askable performance roadmap.
+  - **Performance & scalability:** ✅ **`AS-PERF-2-1` (Redis caching layer — complete / shipped in tree; opt-in via env).** ✅ **`AS-PERF-2-5` (v0.3.0 slice — connection-path query work C1–C3 + slow-query observability G3 — complete / shipped).** ⏭ **`AS-PERF-2-2` skipped for v0.3.0** (script load latency ~500ms, acceptable for now). ✅ **`AS-PERF-3-7` complete** (read replicas added; reads down to <100ms).
   - **Perf regression & quality gates:** ✅ **Complete / shipped** for this release — reusable performance regression framework and concrete perf regression suites for web and telephony agents (**`AS-PERF-3-8`**, **`AS-PERF-3-9`**) with end‑to‑end latency and connection-time tracking, plus baseline/compare quality gates.
 - **Out of scope / deferred for v0.3.0 unless explicitly added:**
   - Large new feature families unrelated to performance/scalability/operability (e.g. entirely new product lines, major dashboard redesigns).
@@ -45,11 +45,11 @@ v0.3.0 is the third planned production release of the **Askable** platform, foll
 
 | Milestone | Target date | Status / notes |
 |-----------|-------------|----------------|
-| Code freeze | 2026-04-03 | <span style="color:#e67700">**Planned**</span> — Feature work target complete; only fixes after this date. |
-| DEV complete | 2026-04-05 | <span style="color:#e67700">**Planned**</span> — All v0.3.0 features implemented and merged to main. |
+| Code freeze | 2026-04-03 | <span style="color:green">**Complete (2026-04-09)**</span> — Feature work target complete; only fixes after this date. |
+| DEV complete | 2026-04-05 | <span style="color:green">**Complete (2026-04-09)**</span> — All v0.3.0 features implemented and merged to main. |
 | UT complete | 2026-04-07 | <span style="color:#e67700">**Planned**</span> — Unit tests green; coverage snapshot captured. |
-| QA – Smoke | 2026-04-08 | <span style="color:#e67700">**Planned**</span> — Basic sanity for key flows on staging. |
-| QA – Regression | 2026-04-09 | <span style="color:#e67700">**Planned**</span> — Full regression suite (`npm run test:regression`, E2E) on target branch. |
+| QA – Smoke | 2026-04-08 | <span style="color:#e67700">**In progress**</span> — Basic sanity for key flows on staging. |
+| QA – Regression | 2026-04-09 | <span style="color:#e67700">**In progress**</span> — Full regression suite (`npm run test:regression`, E2E) on target branch. |
 | QA – Integration | 2026-04-10 | <span style="color:#e67700">**Planned**</span> — API/DB/integration tests on staging; perf and load checks as applicable. |
 | QA – Sign-off | 2026-04-12 | <span style="color:#e67700">**Planned**</span> — QA sign-off and handoff to rlse-mgmt for go/no-go. |
 | Go/no-go | 2026-04-13 | <span style="color:#e67700">**Planned**</span> — Decision meeting; owner: rlse-mgmt + tech lead. |
@@ -122,9 +122,9 @@ Performance / observability features for Askable are tracked in detail in `apps/
 | Feature ID | Feature | Priority | Description / Notes |
 |-----------|---------|----------|---------------------|
 | AS-PERF-2-1 | Redis Caching Layer | High | **✅ Complete (v0.3.0):** Prisma read caching with Redis (TTL + SWR + cascade invalidation on writes); hot agent paths use long TTL. Opt-in when TCP Redis URL is configured. Design: `rlse/v0.3.0/design-docs/feature-as-perf-2-1-redis-cache-design.md`. |
-| AS-PERF-2-2 | CDN Integration | High | Integrate CDN for widget script delivery to reduce global latency. |
+| AS-PERF-2-2 | CDN Integration | High | ⏭ **Skipped (v0.3.0):** widget script load latency is around **500ms**, acceptable for now. |
 | AS-PERF-2-5 | Database Query Optimization | Medium | **✅ Complete (v0.3.0 slice):** connection-path query work (C1–C3) + slow-query observability (G3). Extended / deferred scope: **`AS-PERF-2-6`**. Design: `rlse/v0.3.0/design-docs/feature-as-perf-2-5-db-query-optimisation-design.md`. |
-| AS-PERF-3-7 | Redis Latency Optimisation for WS/Session Path | High | Bring Redis reads/writes on hot WS/session paths (e.g. `getSession`, phone mapping) down to ≈5ms per op. See `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2). |
+| AS-PERF-3-7 | Redis Latency Optimisation for WS/Session Path | High | **✅ Complete (2026-04-09):** Created read replicas for now; read latency is down to **<100ms**, which is sufficient for current release needs. See `apps/askable/docs/exotel-call-timeline.md` (Phases 1–2). |
 | AS-PERF-3-8 | Performance Regression Test Framework | High | **Shipped:** CLI + stub suites, baselines, compare, and JSON/CSV/Markdown output under `apps/askable/test-results/v0.3.0/perf/`; docs in `apps/askable/docs/perf-regression-framework.md`. Real website/telephony scenarios: **`AS-PERF-3-9`**. |
 | AS-PERF-3-9 | Perf Regression Suite – Web & Telephony Agents | High | **Shipped:** `website-regression-suite` + `telephony-regression-suite` (HTTP probes, optional WS, stub conversation metrics); baselines/compare via AS-PERF-3-8. See `apps/askable/docs/perf-regression-framework.md`. |
 

@@ -15,6 +15,7 @@ import {
 
 export default function TwilioTestCallPage() {
   const [phoneNumber, setPhoneNumber] = React.useState<string>('');
+  const [pin, setPin] = React.useState<string>('');
   const [task, setTask] = React.useState<string>('');
   const [loading, setLoading] = React.useState<boolean>(false);
   const [response, setResponse] = React.useState<any>(null);
@@ -38,6 +39,7 @@ export default function TwilioTestCallPage() {
         },
         body: JSON.stringify({
           phoneNumber: phoneNumber.trim(),
+          pin: pin.trim() || undefined,
           task: task.trim() || undefined,
         }),
       });
@@ -82,6 +84,16 @@ export default function TwilioTestCallPage() {
             onChange={(e) => setPhoneNumber(e.target.value)}
             placeholder="e.g. +919876543210"
             disabled={loading}
+          />
+
+          <TextField
+            label="Conference PIN (Optional)"
+            fullWidth
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            placeholder="e.g. 123456# — sent as DTMF after connect with pauses for the IVR"
+            disabled={loading}
+            helperText="Digits, * and # only. After the callee answers, Twilio waits, then sends each key with short gaps before the voice stream starts."
           />
 
           <TextField

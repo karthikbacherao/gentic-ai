@@ -243,9 +243,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         throw new Error(`${detectedProtocol} handler not found or not a function`);
       }
      
-      PERF.measure('voice_proxy.init.get_session.ms', 'start', { sessionId, siteId });
+      PERF.measure('voice_proxy.init.get_session.ms', 'start', { sessionId });
       const session = await getSession(sessionId);
-      PERF.measure('voice_proxy.init.get_session.ms', 'end', { sessionId, siteId });
+      PERF.measure('voice_proxy.init.get_session.ms', 'end', { sessionId });
       
       // Extract sample rate from req (defaults to 8000)
       const sampleRate = req?.sampleRate || 8000;
