@@ -1,0 +1,75 @@
+{
+  "baseline": "release-perf-deployment-baseline",
+  "createdAt": "2026-04-12T13:47:21.151Z",
+  "sourceRunDir": "/Users/karthikabacherao/work/gentic-app-base-2/apps/askable/test-results/staging-perf/staging-1776001639511",
+  "baseUrl": "https://askable.gentic.in",
+  "releaseVersion": "v0.3.0",
+  "environment": "production",
+  "config": {
+    "siteId": "askable-homepage",
+    "sessions": 3,
+    "turns": 5,
+    "concurrency": 3
+  },
+  "layerMetrics": {
+    "generatedAt": "2026-04-12T13:47:21.113Z",
+    "metrics": [
+      {
+        "metric": "l1.api.entry_to_session_ready.ms",
+        "p50": 2405,
+        "p95": 3797.3,
+        "p99": 3921.06,
+        "mean": 2742.3333333333335,
+        "count": 3
+      },
+      {
+        "metric": "api.entry_to_intro_audio_on_client.ms",
+        "p50": 4596,
+        "p95": 6355.5,
+        "p99": 6511.9,
+        "mean": 5181,
+        "count": 3
+      },
+      {
+        "metric": "upstream.model.connect.ms",
+        "p50": 22,
+        "p95": 22,
+        "p99": 22,
+        "mean": 22,
+        "count": 3
+      },
+      {
+        "metric": "upstream.model.response.ms",
+        "p50": 5295,
+        "p95": 6447.099999999999,
+        "p99": 6747.82,
+        "mean": 5114.733333333334,
+        "count": 15
+      },
+      {
+        "metric": "conversation.response.vad_complete_to_first_audio.ms",
+        "p50": 5445,
+        "p95": 6979.2,
+        "p99": 7015.04,
+        "mean": 5398,
+        "count": 15
+      },
+      {
+        "metric": "conversation.response.normal.ms",
+        "p50": 5445,
+        "p95": 6979.2,
+        "p99": 7015.04,
+        "mean": 5398,
+        "count": 15
+      },
+      {
+        "metric": "conversation.response.with_tool_calls.ms",
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "mean": 0,
+        "count": 0
+      }
+    ]
+  }
+}

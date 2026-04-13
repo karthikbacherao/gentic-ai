@@ -10,10 +10,16 @@ import { PrismaClient } from '@repo/database/client';
 const appRoot = path.resolve(__dirname, '../..');
 [appRoot, process.cwd()].forEach((base) => {
   loadEnv({ path: path.join(base, '.env') });
-  loadEnv({ path: path.join(base, '.env.local') });
-  loadEnv({ path: path.join(base, '.env.test') });
-  loadEnv({ path: path.join(base, '.env.development') });
+  loadEnv({ path: path.join(base, '.env.local'), override: true });
+  loadEnv({ path: path.join(base, '.env.test'), override: true });
+  loadEnv({ path: path.join(base, '.env.development'), override: true });
 });
+if (process.env.TEST_DATABASE_URL?.trim()) {
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+}
+if (process.env.TEST_DIRECT_URL?.trim()) {
+  process.env.DIRECT_URL = process.env.TEST_DIRECT_URL;
+}
 
 let prisma: PrismaClient | null = null;
 
@@ -32,7 +38,12 @@ export function getTestPrisma(): PrismaClient {
 
 export async function disconnectTestPrisma(): Promise<void> {
   if (prisma) {
-    await prisma.$disconnect();
+    try {
+      await prisma.$disconnect();
+    } catch {
+      /* ignore */
+    }
     prisma = null;
   }
 }
+

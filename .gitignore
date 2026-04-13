@@ -99,3 +99,6 @@ node_modules
 # Vendored RNNoise sources (optional / build-time dependency)
 apps/askable/vendor/rnnoise/
 apps/askable/vendor/rnnoise_data*.tar.gz
+
+apps/askable/test-results/staging-perf/
+apps/askable/test-results/playwright/

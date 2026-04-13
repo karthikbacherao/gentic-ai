@@ -49,7 +49,7 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 | **AS-WS-2-11** | **Basic E-commerce Integration** | Medium | ✅ **Completed** | Enable AI agents to discover products from e-commerce platforms and add items to cart. Allows users to search for products via voice/text and perform basic cart operations. | Product discovery via voice/text, Shopify AJAX/Storefront, cart (add/view) and checkout, per-tool flags (enableSearchProducts, enableAddToCart, enableBeginCheckout), secure display-url intents with URL whitelisting and safe logging, widget URL bar and action button, e-commerce workflows (recommendation/call stubbed). **Source: External request (FEAT-0.2-EXT-001).** Design: `rlse/v0.2.0/design-docs/as-ws-2-11-ecommerce-design.md`. Notification: `rlse/v0.2.0/notifications/feature-as-ws-2-11-ecommerce-dev-notification.md`.
 | **AS-WS-2-12** | **Conversation Summary Emails to Configured Admins** | Medium | ✅ **Completed** | Send conversation summary emails (website and phone/call) only to configured admins. Configuration is **agent-level**: each agent can specify which admin email address(es) receive summaries for that agent. | Agent config field(s) for summary email recipients; when set, use agent-level list for that agent’s summaries; otherwise to = env only. When agent recipients are set, BCC to Askable admins (env) for debugging/quality. Design: `rlse/v0.2.0/design-docs/as-ws-2-12-summary-email-admins-design.md`. **Source: FEAT-0.2-RLSE-001 (rlse/v0.2.0/rlse-doc.md).** |
 
-### Version 0.3.0 (Future Release)
+### Version 0.3.0
 
 | Feature ID | Feature | Priority | Status | Description | Implementation Details |
 |-----------|---------|----------|--------|-------------|----------------------|
@@ -65,6 +65,8 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 | **AS-WS-3-6** | **Hierarchical System Prompt & Compliance Builder** | Medium | ❌ Not Started | Implement the hierarchical System Section and User Section builder for WS and voice agents, including system principles, voice guidelines, tool-call behaviors, agent values, optional compliance, and guardrails. Compliance is configured via file-based role/industry overlays and can be toggled per agent/context. | Implement `buildSystemSection` and `buildUserSection` usage in WS/voice flows; wire in `AgentPromptContext` (role, industry, category, values, persona, compliance flags); use file-based prompts under `apps/askable/src/prompts/**` including `system`, `role`, `industries`, `values`, and `compliance`. Design: `rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md`. |
 | **AS-WS-3-7** | **Conversation & Query Context Builder** | Medium | ❌ Not Started | Implement a structured context builder that takes conversation context (real-time, long-term, short-term, other context, agent context, e-commerce capabilities, conversation summary/task/transcript) and produces sized Conversation Context and Query Context blocks for the User Section. | Implement a context transformer layer (normalization, representation rules, sizing/trimming) and builder functions wired into `buildUserSection` to assemble `[CONTEXT_SECTION]`, `[QUERY_CONTEXT]`, `[CONVERSATION_SECTION]`, and related blocks per the context builder pipeline diagrams in `rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md`. |
 | **AS-WS-3-8 (Improved barge-in behavior and speaker voice isolation)** | **Improved barge-in behavior and speaker voice isolation** | High | ❌ Not Started | Improve barge-in correctness and prevent noisy environments from causing premature `audioStreamEnd` / wrong interruptions; isolate user voice vs background speech. | Disable proxy time-based silence timer when server-side VAD is enabled; rely on VAD `audioStreamEnd` to drive `silence_detected` + no-agent-response timeout. Future enhancements: candidate→confirm interruption gating and speaker verification/diarization. Design doc: `rlse/v0.future/design-docs/askable-ws-server-vad-turn-end.md`. |
+| **AS-WS-3-11** | **Askable Voice Playground** | Medium | 🟢 **Approved — rlse-mgmt · low-risk v0.3.0 addition** | Internal or operator-facing surface to **test different voice parameters** (synthesis, pacing, provider settings) and compare outcomes to choose better defaults **per task type**. | Scoped as **low risk**; approved by **rlse-mgmt** as an explicit **addition to v0.3.0** (see `rlse/v0.3.0/rlse-doc.md` — *Rlse-mgmt–approved additions to v0.3.0 (low risk)*). |
+| **AS-WS-3-12** | **Twilio telephony support** | High | 🟢 **Approved — rlse-mgmt · low-risk v0.3.0 addition** | Extend telephony agents to support **Twilio** alongside existing providers; enhance the Twilio **test call** flow so operators can **dial into a conference number** for validation. | **De-risked** via a **wrapper code path** with **minimal changes** to the **core telephony handler**. Tagged **low risk** and approved by **rlse-mgmt** as a **v0.3.0 addition** (see `rlse/v0.3.0/rlse-doc.md`). |
 
 ---
 
@@ -752,6 +754,43 @@ The Askable WebSocket Server is currently at version 0.1.0 and is fully operatio
 - In noisy backgrounds, user speech segmentation is more stable and agent response timing is less affected by mid-sentence cutoffs.
 - False interruptions from background/other speakers are reduced.
 
+---
+
+#### AS-WS-3-11: Askable Voice Playground
+
+**Objective**: Provide a controlled place to experiment with **voice parameters** for Askable agents and compare behavior across tasks, so teams can tune synthesis, pacing, and provider settings with less guesswork.
+
+**Release classification**: **Low-risk addition** to **v0.3.0**, **approved by rlse-mgmt** (not part of the original v0.3.0 perf/ops core scope; pulled in explicitly). Source: `rlse/v0.3.0/rlse-doc.md`.
+
+**Scope (summary)**:
+- Try alternate voice / TTS-related parameters per agent or scenario.
+- Compare outcomes for **different tasks** (e.g. support vs sales vs short prompts).
+- Keep blast radius small: playground or internal-only surfaces preferred until defaults are promoted.
+
+**Success Criteria**:
+- Operators or internal users can vary parameters and observe differences in a single session or repeatable test.
+- Changes do not weaken production isolation of API keys, prompts, or tenant boundaries.
+
+---
+
+#### AS-WS-3-12: Twilio telephony support
+
+**Objective**: Run telephony agents on **Twilio** with the same conversation quality targets as existing phone integrations, and improve **testability** (including **dial-in to a conference number** on the Twilio test-call page).
+
+**Release classification**: **Low-risk addition** to **v0.3.0**, **approved by rlse-mgmt**. Integration is **de-risked** by a **wrapper** around existing flows so the **core telephony handler** changes stay **minimal**. Source: `rlse/v0.3.0/rlse-doc.md`.
+
+**Scope (summary)**:
+- Twilio signaling / media path wired through a dedicated adapter or wrapper into the shared voice pipeline.
+- Test-call UI: support **dialing into a conference** for joint debugging or QA.
+- Preserve existing Exotel (or other) behavior where present; feature-flag or config-gate Twilio per tenant/agent as needed.
+
+**Success Criteria**:
+- End-to-end call connects through Twilio for configured agents.
+- Test conference dial-in works for staged validation.
+- No regression to non-Twilio telephony paths when Twilio is disabled.
+
+---
+
 ## Multilingual Support for Phone Call Agents
 
 ### Overview
@@ -830,5 +869,5 @@ The Askable WS Server supports multilingual phone call agents through the `langu
 
 ---
 
-**Last Updated:** January 2026  
+**Last Updated:** April 2026  
 **Maintained By:** Askable Development Team

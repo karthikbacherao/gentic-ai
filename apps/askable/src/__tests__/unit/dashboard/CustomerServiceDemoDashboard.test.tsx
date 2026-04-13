@@ -1,20 +1,9 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 // Direct path so we don't pull in the full dashboard index (which pulls in theme/next/font)
 import { CustomerServiceDemoDashboard } from '@repo/ui/components/dashboard/customer-service/CustomerServiceDemoDashboard';
 import customerServiceDemoConfig from '@/cms/customer-service-demo';
-
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    replace: vi.fn(),
-    prefetch: vi.fn(),
-    back: vi.fn(),
-    forward: vi.fn(),
-    refresh: vi.fn(),
-  }),
-}));
 
 describe('CustomerServiceDemoDashboard initial tab behavior', () => {
   it('defaults to overview when no activeTabId is provided', () => {

@@ -2,3 +2,347 @@
 > askable@0.1.0 preflight
 > playwright test e2e/regression/critical/customer-deployment-regression.spec.ts --project=chromium
 
+[dotenv@17.3.1] injecting env (0) from .env/.env.development -- tip: 🤖 agentic secret storage: https://dotenvx.com/as2
+[dotenv@17.3.1] injecting env (0) from .env/.env -- tip: 🤖 agentic secret storage: https://dotenvx.com/as2
+[dotenv@17.3.1] injecting env (0) from ../../.env/.env.development -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.3.1] injecting env (0) from ../../.env/.env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.3.1] injecting env (0) from ../../../.env/.env.development -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.3.1] injecting env (0) from ../../../.env/.env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[dotenv@17.3.1] injecting env (0) from ../../../../.env/.env.development -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+[dotenv@17.3.1] injecting env (0) from ../../../../.env/.env -- tip: 🔐 prevent committing .env to code: https://dotenvx.com/precommit
+[Test] ✅ Loaded .env.development from current directory
+[Test] ✅ Loaded .env from current directory
+
+Running 1 test using 1 worker
+
+[1A[2K(node:34138) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[1A[2K(node:34138) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+[1A[2K[Test] ✅ Loaded .env.development from current directory
+
+[1A[2K[Test] ✅ Loaded .env from current directory
+
+[1A[2K[1/1] [chromium] › e2e/regression/critical/customer-deployment-regression.spec.ts:654:9 › REG-CUST-001: Customer Deployment Regression Test › should validate widget for Askable Homepage
+[1A[2K[chromium] › e2e/regression/critical/customer-deployment-regression.spec.ts:654:9 › REG-CUST-001: Customer Deployment Regression Test › should validate widget for Askable Homepage
+
+
+================================================================================
+
+[1A[2K🏢 Testing Customer: Askable Homepage
+
+[1A[2K🌐 URL: https://askable.gentic.in
+
+[1A[2K📝 Description: Askable is an AI-powered customer support and sales assistant platform. It helps businesses provide instant, intelligent responses to customer inquiries 24/7 using voice AI technology.
+
+[1A[2K================================================================================
+
+
+[1A[2K📱 Navigating to customer website...
+
+[1A[2K⏳ Waiting for widget to load...
+
+[1A[2K[Browser:log] https://askable.gentic.in/_next/static/chunks/app/layout-f8f3949ba65bc11c.js:0 No auth data found during session check
+
+[1A[2K[Browser:warning] https://static.hsappstatic.net/embedded-viral-link-ui/static-1.6266/app.js:24 [quick-fetch] quickFetchScript was not included or running in Node.js environment. Falling back to stubbed implementation.
+
+[1A[2K✅ Widget loaded successfully
+
+[1A[2K🎤 Clicking microphone button to connect...
+
+[1A[2K⏳ Waiting for WebSocket connection...
+
+[1A[2K⏳ Waiting for agent introduction...
+
+[1A[2K⌛ Intro poll @ 0s — status: "Connecting..."
+
+[1A[2K[Test] ✅ Captured Askable WebSocket URL: wss://askable-ws.gentic.in/api/voice/ws?sessionId=session_1775993491389_ouhr7d&protocol=website&token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiJzZXNzaW9uXzE3NzU5OTM0OTEzODlfb3VocjdkIiwic2l0ZUlkIjoiYXNrYWJsZS1ob21lcGFnZSIsImZpbmdlcnByaW50IjoiYjNWb2NqZGsiLCJpYXQiOjE3NzU5OTM0OTEsImV4cCI6MTc3NTk5NzA5MX0.JvxpzQrb1WivpgREC0pf7j8L3C2FsVfanqRMM02VbYM&sampleRate=16000
+
+[1A[2K[Browser:error] https://askable.gentic.in/versions/dev/askable-ws.js:9 [AskableWS] Error starting recording: NotSupportedError: Not supported
+
+[1A[2K⌛ Intro poll @ 5s — status: "Agent speaking..."
+
+[1A[2K⌛ Intro poll @ 10s — status: "Agent speaking..."
+
+[1A[2K⌛ Intro poll @ 15s — status: "Agent speaking..."
+
+[1A[2K✅ Agent introduction completed (detected listening/waiting state "Thinking..." after 18s).
+
+[1A[2K
+🤖 Generating relevant questions using AI...
+
+[1A[2K   🤖 Generating 3 relevant questions using Gemini/gemini-2.5-flash...
+
+[1A[2K   ✅ Generated 3 questions
+
+[1A[2K✅ Generated 3 questions:
+
+[1A[2K   1. How does your voice AI assist customers?
+
+[1A[2K   2. Does it handle both sales and support inquiries?
+
+[1A[2K   3. Is the assistant available 24/7?
+
+[1A[2K
+🎤 Asking questions and capturing responses...
+
+[1A[2K
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1A[2K📌 Question 1/3: "How does your voice AI assist customers?"
+
+[1A[2K━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1A[2K   🎤 Generating TTS audio for question: "How does your voice AI assist customers?"
+
+[1A[2K   🎙️  Generating TTS audio using Google Cloud TTS API...
+
+[1A[2K   ✅ TTS audio generated (75648 bytes)
+
+[1A[2K   ✅ TTS audio generated
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K   ✅ Audio question sent
+
+[1A[2K   ⏳ Waiting for agent response...
+
+[1A[2K   [wait agent @ 0s] status: "Thinking..." (host: true, shadow: true)
+
+[1A[2K[Test] 📝 Captured text response from WebSocket (Q1): **Defining Key Assistance**
+
+I'm focused on highlighting Askable's core customer assistance. I need to emphasize its value, specifically multilingual support, the ability to pull knowledgeable answers directly from website content, and the always-on availability. These points resonate with the user's needs, and highlight Askable's key value.
+
+
+
+
+[1A[2K   ✅ Agent started speaking
+
+[1A[2K   [wait agent finish @ 0s] status: "Agent speaking..."
+
+[1A[2K[Test] 📝 Captured text response from WebSocket (Q2): **Defining Key Assistance**
+
+I'm focused on highlighting Askable's core customer assistance. I need to emphasize its value, specifically multilingual support, the ability to pull knowledgeable answers directly from website content, and the always-on availability. These points resonate with the user's needs, and highlight Askable's key value. Our voice assistant understands multiple languages and provides knowledgeable answers instantly from your website content. It offers 24/7 support for immediate customer engagement.
+
+[1A[2K   [wait agent finish @ 6s] status: "Agent speaking..."
+
+[1A[2K   [wait agent finish @ 10s] status: "Agent speaking..."
+
+[1A[2K   ✅ Agent finished speaking
+
+[1A[2K
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1A[2K📌 Question 2/3: "Does it handle both sales and support inquiries?"
+
+[1A[2K━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1A[2K   🎤 Generating TTS audio for question: "Does it handle both sales and support inquiries?"
+
+[1A[2K   🎙️  Generating TTS audio using Google Cloud TTS API...
+
+[1A[2K   ✅ TTS audio generated (89484 bytes)
+
+[1A[2K   ✅ TTS audio generated
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K   ✅ Audio question sent
+
+[1A[2K   ⏳ Waiting for agent response...
+
+[1A[2K   [wait agent @ 0s] status: "Thinking..." (host: true, shadow: true)
+
+[1A[2K[Test] 📝 Captured text response from WebSocket (Q3): **Confirming AI Capabilities**
+
+I've determined that Askable's AI does, in fact, handle both sales and support inquiries. The `AGENT_CONTEXT` clearly outlines its capabilities for customer support and sales enablement. I'm aiming to articulate this concisely and professionally.
+
+
+
+
+[1A[2K   ✅ Agent started speaking
+
+[1A[2K   [wait agent finish @ 0s] status: "Agent speaking..."
+
+[1A[2K   [wait agent finish @ 6s] status: "Agent speaking..."
+
+[1A[2K   ✅ Agent finished speaking
+
+[1A[2K
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1A[2K📌 Question 3/3: "Is the assistant available 24/7?"
+
+[1A[2K━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1A[2K   🎤 Generating TTS audio for question: "Is the assistant available 24/7?"
+
+[1A[2K   🎙️  Generating TTS audio using Google Cloud TTS API...
+
+[1A[2K   ✅ TTS audio generated (84681 bytes)
+
+[1A[2K   ✅ TTS audio generated
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K[Browser:log] [Test] ✅ Audio message sent via intercepted WebSocket
+
+[1A[2K   ✅ Audio question sent
+
+[1A[2K   ⏳ Waiting for agent response...
+
+[1A[2K   [wait agent @ 0s] status: "Thinking..." (host: true, shadow: true)
+
+[1A[2K   [wait agent @ 4s] status: "Thinking..." (host: true, shadow: true)
+
+[1A[2K   ✅ Agent started speaking
+
+[1A[2K   [wait agent finish @ 0s] status: "Agent speaking..."
+
+[1A[2K   [wait agent finish @ 6s] status: "Agent speaking..."
+
+[1A[2K   [wait agent finish @ 10s] status: "Agent speaking..."
+
+[1A[2K   ✅ Agent finished speaking
+
+[1A[2K   ⏳ Waiting for final responses...
+
+[1A[2K
+🔍 Validating response relevance using AI...
+
+[1A[2K
+   Question 1: "How does your voice AI assist customers?"
+
+[1A[2K   Response: **Defining Key Assistance**
+
+I'm focused on highlighting Askable's core customer assistance. I need to emphasize its value, specifically multilingual support, the ability to pull knowledgeable answers directly from website content, and the always-on availability. These points resonate with the user's needs, and highlight Askable's key value.
+
+
+
+
+[1A[2K   Relevance: ❌ (Score: 10/100)
+
+[1A[2K   Reason: No
+Relevance Score: 10
+Reason
+
+[1A[2K
+   Question 2: "Does it handle both sales and support inquiries?"
+
+[1A[2K   Response: **Defining Key Assistance**
+
+I'm focused on highlighting Askable's core customer assistance. I need to emphasize its value, specifically multilingual support, the ability to pull knowledgeable answers directly from website content, and the always-on availability. These points resonate with the user's needs, and highlight Askable's key value. Our voice assistant understands multiple languages and provides knowledgeable answers instantly from your website content. It offers 24/7 support for immediate customer engagement.
+
+[1A[2K   Relevance: ❌ (Score: 0/100)
+
+[1A[2K   Reason: No
+Relevance Score: 0
+Reason
+
+[1A[2K
+   Question 3: "Is the assistant available 24/7?"
+
+[1A[2K   Response: **Confirming AI Capabilities**
+
+I've determined that Askable's AI does, in fact, handle both sales and support inquiries. The `AGENT_CONTEXT` clearly outlines its capabilities for customer support and sales enablement. I'm aiming to articulate this concisely and professionally.
+
+
+
+
+[1A[2K   Relevance: ❌ (Score: 0/100)
+
+[1A[2K   Reason: No
+Relevance Score: 0
+Reason:
+
+[1A[2K
+📝 Generating conversation summary...
+
+[1A[2K
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1A[2K📊 TEST SUMMARY
+
+[1A[2K━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[1A[2KCustomer: Askable Homepage
+
+[1A[2KURL: https://askable.gentic.in
+
+[1A[2KQuestions Asked: 3
+
+[1A[2KResponses Received: 3
+
+[1A[2KAverage Relevance Score: 3.3/100
+
+[1A[2KTest Status: ✅ PASSED
+
+[1A[2K
+Summary:
+The conversation shows a customer asking about Ask
+
+[1A[2K━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+
+[1A[2K  1 passed (2.0m)

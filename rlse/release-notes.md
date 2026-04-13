@@ -4,6 +4,30 @@ Public-facing release notes for the Askable platform. Newest releases first.
 
 ---
 
+## v0.3.0 (2026-04-12)
+
+**Third production release** — Faster, more reliable voice on the web, stronger performance foundations, and clearer quality checks behind the scenes.
+
+### Highlights
+
+- **Clearer voice on noisy sites** — Smarter handling of when you are speaking and reduced background noise so conversations feel more natural and responsive.
+- **Speed and stability** — Under-the-hood improvements so answers and sessions stay quick as usage grows, with optional caching when your team enables it.
+- **Safer rollouts** — Automated performance checks help catch slowdowns before they reach customers.
+- **Reliable script hosting** — The current release widget bundle is published under a stable path so your site always loads the right script.
+
+### Improvements and fixes
+
+- Smoother website voice experience with better timing and audio quality in real-world conditions.
+- Database and infrastructure tuning for common conversation paths.
+- Internal tooling for performance baselines and comparisons (web and phone journeys).
+
+### Upgrade / migration
+
+- If you pin the widget by URL, use your agreed version folder (for example `public/versions/v0.3.0/`) or the current release path your team documents (for example `versions/release-latest/` on the Askable host). Update **integrity (SRI) hashes** whenever the script URL changes.
+- No customer-facing breaking changes are intended for standard embeds; confirm with your implementation owner if you use custom integrations.
+
+---
+
 ## v0.2.0 (2026-03-15)
 
 **Second production release** — Smarter handoffs, voice forms, e-commerce, and a more reliable website voice experience.

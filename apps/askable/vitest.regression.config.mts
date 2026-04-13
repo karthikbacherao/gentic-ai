@@ -19,6 +19,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      'next/navigation': path.resolve(__dirname, './src/test-utils/next-navigation-stub.ts'),
       '@': path.resolve(__dirname, './src'),
       '@repo/ui': path.resolve(__dirname, '../../packages/ui/src'),
       '@repo/lib': path.resolve(__dirname, '../../packages/lib/src'),

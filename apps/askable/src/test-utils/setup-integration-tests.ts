@@ -3,13 +3,21 @@ import { config as loadEnv } from 'dotenv';
 import { beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { getTestPrisma as getTestPrismaFromDb, disconnectTestPrisma } from './test-database';
 
+type TestPrisma = ReturnType<typeof getTestPrismaFromDb>;
+
 // Load .env again in case config ran in another process or cwd differs (backup for workers).
 const appRoot = path.resolve(__dirname, '../..');
 [appRoot, process.cwd()].forEach((base) => {
   loadEnv({ path: path.join(base, '.env') });
-  loadEnv({ path: path.join(base, '.env.local') });
-  loadEnv({ path: path.join(base, '.env.test') });
+  loadEnv({ path: path.join(base, '.env.local'), override: true });
+  loadEnv({ path: path.join(base, '.env.test'), override: true });
 });
+if (process.env.TEST_DATABASE_URL?.trim()) {
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+}
+if (process.env.TEST_DIRECT_URL?.trim()) {
+  process.env.DIRECT_URL = process.env.TEST_DIRECT_URL;
+}
 
 /**
  * Integration test setup for Askable v0.1
@@ -34,109 +42,80 @@ export const TEST_TENANT_IDS = {
 
 export const getTestPrisma = getTestPrismaFromDb;
 
+function isTransientDbError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { code?: string; message?: string };
+  if (e.code === 'P1001' || e.code === 'P1017') return true;
+  const msg = String(e.message ?? '');
+  return msg.includes("Can't reach database") || msg.includes('Server has closed the connection');
+}
+
+async function runCleanupDeletes(testPrisma: TestPrisma): Promise<void> {
+  // Clean up waitlist entries with test email patterns (safe - only matches test emails)
+  await testPrisma.waitlist.deleteMany({
+    where: {
+      OR: [
+        { email: { contains: 'test-' } },
+        { email: { contains: 'test-db-' } },
+        { email: { contains: 'duplicate-' } },
+        { email: { contains: 'metadata-' } },
+        { email: { contains: 'CaseTest-' } },
+        { email: { contains: 'voiceforme2e' } },
+        { tenantId: { in: Object.values(TEST_TENANT_IDS) } },
+      ],
+    },
+  });
+
+  await testPrisma.askbAgent.deleteMany({
+    where: {
+      OR: [
+        { tenantId: { in: Object.values(TEST_TENANT_IDS) } },
+        { id: { startsWith: 'test-' } },
+      ],
+    },
+  });
+
+  await testPrisma.user.deleteMany({
+    where: { email: { contains: 'test-' } },
+  });
+
+  await testPrisma.askbUserRole.deleteMany({
+    where: {
+      OR: [
+        { email: { contains: 'test-' } },
+        { tenantId: { in: Object.values(TEST_TENANT_IDS) } },
+      ],
+    },
+  });
+}
+
 /**
  * Clean up test data after each test
  * Removes records with test tenantIds to prevent test pollution
  */
 export async function cleanupTestData() {
-  const testPrisma = getTestPrisma();
-  
+  const attempt = async (): Promise<void> => {
+    const testPrisma = getTestPrisma();
+    await testPrisma.$connect();
+    await runCleanupDeletes(testPrisma);
+  };
+
   try {
-    // Clean up waitlist entries with test email patterns (safe - only matches test emails)
-    // Patterns include:
-    // - test-*, test-db-* (explicit test prefixes)
-    // - duplicate-*, duplicate-check-* (duplicate test patterns - catches both)
-    // - metadata-* (metadata test pattern)
-    // - CaseTest-* (case sensitivity test pattern)
-    await testPrisma.waitlist.deleteMany({
-      where: {
-        OR: [
-          {
-            email: {
-              contains: 'test-',
-            },
-          },
-          {
-            email: {
-              contains: 'test-db-',
-            },
-          },
-          {
-            email: {
-              contains: 'duplicate-',
-            },
-          },
-          {
-            email: {
-              contains: 'metadata-',
-            },
-          },
-          {
-            email: {
-              contains: 'CaseTest-',
-            },
-          },
-          {
-            email: {
-              contains: 'voiceforme2e',
-            },
-          },
-          {
-            tenantId: {
-              in: Object.values(TEST_TENANT_IDS),
-            },
-          },
-        ],
-      },
-    });
-
-    // Clean up test agents (by test tenantIds or test ID patterns)
-    await testPrisma.askbAgent.deleteMany({
-      where: {
-        OR: [
-          {
-            tenantId: {
-              in: Object.values(TEST_TENANT_IDS),
-            },
-          },
-          {
-            id: {
-              startsWith: 'test-',
-            },
-          },
-        ],
-      },
-    });
-
-    // Clean up test users (by test email patterns)
-    await testPrisma.user.deleteMany({
-      where: {
-        email: {
-          contains: 'test-',
-        },
-      },
-    });
-
-    // Clean up test user roles
-    await testPrisma.askbUserRole.deleteMany({
-      where: {
-        OR: [
-          {
-            email: {
-              contains: 'test-',
-            },
-          },
-          {
-            tenantId: {
-              in: Object.values(TEST_TENANT_IDS),
-            },
-          },
-        ],
-      },
-    });
+    await attempt();
   } catch (error) {
-    console.error('Error cleaning up test data:', error);
-    // Don't throw - cleanup errors shouldn't fail tests
+    if (!isTransientDbError(error)) {
+      console.error('Error cleaning up test data:', error);
+      return;
+    }
+    console.warn(
+      '[integration] cleanup: transient DB error (P1001/P1017); resetting Prisma client and retrying once',
+    );
+    await disconnectTestPrisma();
+    try {
+      await attempt();
+    } catch (retryErr) {
+      console.warn('[integration] cleanup skipped (non-fatal):', retryErr);
+    }
   }
 }
 
@@ -149,7 +128,9 @@ beforeAll(async () => {
     await testPrisma.$connect();
     console.log('✅ Test database connected');
   } catch (error) {
-    console.error('❌ Failed to connect to test database:', error);
+    const hint =
+      '\n  Hint: Use a reachable Postgres URL. In apps/askable/.env.test set DATABASE_URL (or TEST_DATABASE_URL, copied to DATABASE_URL) and DIRECT_URL (or TEST_DIRECT_URL) for the same Supabase project/region as your staging DB. Ensure `.env.test` overrides a stale DATABASE_URL from `.env` (integration setup loads it with override).';
+    console.error('❌ Failed to connect to test database:', error, hint);
     throw error;
   }
 });

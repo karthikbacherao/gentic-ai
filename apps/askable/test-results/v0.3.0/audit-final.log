@@ -46,19 +46,6 @@ node_modules/engine.io/node_modules/cookie
         Depends on vulnerable versions of @trigger.dev/core
         apps/knowledge-service/node_modules/@trigger.dev/sdk
 
-effect  <3.20.0
-Severity: high
-Effect `AsyncLocalStorage` context lost/contaminated inside Effect fibers under concurrent load with RPC - https://github.com/advisories/GHSA-38f7-945m-qr2g
-fix available via `npm audit fix --force`
-Will install prisma@6.19.3, which is outside the stated dependency range
-packages/database/node_modules/effect
-  @prisma/config  6.13.0-dev.1 - 6.19.2 || 6.20.0-dev.1 - 7.6.0-integration-feat-prisma-bootstrap.13
-  Depends on vulnerable versions of effect
-  packages/database/node_modules/@prisma/config
-    prisma  6.13.0-dev.1 - 6.19.2 || 6.20.0-dev.1 - 7.6.0-integration-feat-prisma-bootstrap.13
-    Depends on vulnerable versions of @prisma/config
-    packages/database/node_modules/prisma
-
 esbuild  <=0.24.2
 Severity: moderate
 esbuild enables any website to send any requests to the development server and read the response - https://github.com/advisories/GHSA-67mh-4wv8-2f99
@@ -184,7 +171,7 @@ node_modules/external-editor/node_modules/tmp
         node_modules/@turbo/gen
 
 
-42 vulnerabilities (11 low, 28 moderate, 3 high)
+39 vulnerabilities (11 low, 28 moderate)
 
 To address issues that do not require attention, run:
   npm audit fix

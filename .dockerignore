@@ -120,3 +120,5 @@ Dockerfile
 # Optional: ignore test coverage outputs
 coverage
 
+apps/askable/test-results/staging-perf/
+apps/askable/test-results/playwright/

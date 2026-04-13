@@ -68,7 +68,7 @@ v0.4.0 is the **foundation release** for **industry-specific voice agents** ship
 
 ### Expected targets at go/no-go
 
-- **Code coverage:** **65–70%** combined integration + regression **line** coverage on changed/critical paths; snapshot under `apps/askable/test-results/v0.4.0/coverage/` when used.
+- **Code coverage:** **65–70%** combined integration + regression **line** coverage on changed/critical paths (gate deferred from v0.3.0). Store snapshots under `apps/askable/test-results/v0.4.0/coverage/`; document methodology, merge steps if used (`nyc merge`), and threshold pass/fail in **`docs/v0.4/coverage-report.md`**.
 - **Integration test pass rate:** 100% or documented exceptions with approval.
 - **Regression / E2E:** Critical paths green; flakes documented with rerun evidence.
 - **Perf:** No critical regressions on agreed flows; optional comparison vs v0.3.0 where relevant.

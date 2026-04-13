@@ -32,8 +32,8 @@ npm run test:integration -- waitlist
 
 Integration tests require:
 
-1. **Test Database**: Set `TEST_DATABASE_URL` environment variable (or uses `DATABASE_URL` as fallback)
-2. **Test Redis** (for WebSocket tests): Set `TEST_REDIS_URL` environment variable
+1. **Test Database**: Prefer `apps/askable/.env.test` with **`DATABASE_URL`** and **`DIRECT_URL`** pointing at a **reachable** Postgres (usually the same Supabase project/region as staging). The file is loaded **after** `.env` and **overrides** it. Alternatively set **`TEST_DATABASE_URL`** / **`TEST_DIRECT_URL`** (they are copied onto `DATABASE_URL` / `DIRECT_URL` before Prisma runs). On startup, integration tests log a line like `[integration-env] DATABASE_URL → host:port · DIRECT_URL → …` (passwords omitted)—confirm that **region** (e.g. `aws-0-ap-southeast-1`) and **port** (`6543` for transaction pooler vs `5432` for session/direct per Supabase) match **Project Settings → Database** in the Supabase dashboard. If you still see `P1001` for `aws-1-us-east-2…`, your `.env.test` still references that host; replace both URLs from the dashboard. Paused projects or IP restrictions also cause `P1001`.
+2. **Test Redis** (for WebSocket tests): Set `UPSTASH_REDIS_URL` / Redis vars as in `.env` (see WebSocket tests)
 3. **Test Data**: Tests use test-specific tenantIds (see `setup-integration-tests.ts`)
 
 ## Test Naming Convention

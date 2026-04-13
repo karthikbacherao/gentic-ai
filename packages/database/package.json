@@ -20,6 +20,7 @@
   "scripts": {
     "generate": "prisma generate",
     "db:push": "prisma db push",
+    "db:validate:prod": "dotenv -e .env.production -- prisma validate",
     "db:migrate:dev": "dotenv -e .env.development -- prisma migrate dev",
     "db:migrate:staging": "dotenv -e .env.staging -- prisma migrate dev",
     "build": "dotenv -e .env.production -- prisma generate",
@@ -46,11 +47,11 @@
     "@mui/material": "latest",
     "@neondatabase/serverless": "^0.10.4",
     "@prisma/adapter-neon": "^6.0.1",
-    "@prisma/client": "^6.19.3",
+    "@prisma/client": "^6.13.0",
     "@prisma/extension-accelerate": "^1.2.1",
     "@repo/prisma-extension-redis": "*",
     "next": "^15.5.15",
-    "prisma": "6.19.3"
+    "prisma": "^6.13.0"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",
