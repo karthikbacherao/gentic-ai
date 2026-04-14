@@ -11,7 +11,7 @@ export default function WealthManagementDemoLayout({
       component="main"
       sx={{
         minHeight: '100vh',
-        bgcolor: 'background.default',
+        bgcolor: '#edf3ff',
         display: 'flex',
         flexDirection: 'column',
       }}

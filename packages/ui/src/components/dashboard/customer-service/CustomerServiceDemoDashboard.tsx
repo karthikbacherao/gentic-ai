@@ -41,6 +41,8 @@ function formatCurrency(value: number, currency: string) {
 }
 
 const DEFAULT_WEALTH_DEMO_BASE = '/wealth-management/happyinvestor-in';
+const SURFACE_BG = '#f6f9ff';
+const PAGE_BG = '#eef4ff';
 
 /** Maps voice/tool tab ids to portfolio page ?tab= value (consolidated sections). */
 function normalizePortfolioTabParam(tabId: string): string {
@@ -73,6 +75,15 @@ export function CustomerServiceDemoDashboard({
   const [question, setQuestion] = React.useState('');
   const [agentAnswer, setAgentAnswer] = React.useState<string | null>(null);
   const router = useRouter();
+  const onboarding = config.onboardingAgentOverview || {};
+  const portfolioOverview = config.portfolioOverview || {};
+  const sectionCardSx = {
+    p: 2.5,
+    backgroundColor: '#ffffff',
+    border: '1px solid rgba(25, 118, 210, 0.16)',
+    boxShadow: '0 8px 24px rgba(25, 118, 210, 0.08)',
+    borderRadius: 2,
+  };
 
   const pushPortfolioWithTab = (tabId: string) => {
     const param = normalizePortfolioTabParam(tabId);
@@ -162,8 +173,63 @@ export function CustomerServiceDemoDashboard({
     setAgentAnswer(answer);
   };
 
+  const renderDemoBrief = ({
+    title,
+    subtitle,
+    demoPurpose,
+    actionsToTake,
+    interactionGuide,
+    problemStatement,
+    proposedSolution,
+  }: {
+    title: string;
+    subtitle: string;
+    demoPurpose: string;
+    actionsToTake: string[];
+    interactionGuide: string;
+    problemStatement: string;
+    proposedSolution: string;
+  }) => (
+    <Paper sx={sectionCardSx}>
+      <Stack spacing={1.25}>
+        <Typography variant="h6">{title}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {subtitle}
+        </Typography>
+        <Divider />
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+          Demo purpose
+        </Typography>
+        <Typography variant="body2">{demoPurpose}</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mt: 0.5 }}>
+          Actions to take
+        </Typography>
+        <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2.5 }}>
+          {actionsToTake.map((action: string) => (
+            <Typography key={action} component="li" variant="body2" color="text.secondary">
+              {action}
+            </Typography>
+          ))}
+        </Stack>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mt: 0.5 }}>
+          How to interact with the agent
+        </Typography>
+        <Typography variant="body2">{interactionGuide}</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mt: 0.5 }}>
+          Problem
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {problemStatement}
+        </Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mt: 0.5 }}>
+          Solution proposed
+        </Typography>
+        <Typography variant="body2">{proposedSolution}</Typography>
+      </Stack>
+    </Paper>
+  );
+
   const renderOverview = () => {
-    const onboarding = config.onboardingAgentOverview || {};
     const questions: string[] = Array.isArray(onboarding.questions) && onboarding.questions.length
       ? onboarding.questions
       : [
@@ -176,18 +242,38 @@ export function CustomerServiceDemoDashboard({
 
     return (
       <Stack spacing={2}>
-        <Typography variant="h6">{onboarding.title || 'HNI onboarding agent'}</Typography>
-        <Typography variant="body2" color="text.secondary">
-          {onboarding.subtitle ||
-            'Complete onboarding for a High Net Worth (HNI) individual using a voice-led form that fills structured details in real time.'}
-        </Typography>
+        {renderDemoBrief({
+          title: onboarding.title || 'HNI onboarding agent',
+          subtitle:
+            onboarding.subtitle ||
+            'Complete onboarding for a High Net Worth (HNI) individual using a voice-led form that fills structured details in real time.',
+          demoPurpose:
+            onboarding.demoPurpose ||
+            'Show how advisors can capture structured onboarding context in one guided conversation.',
+          actionsToTake:
+            onboarding.actionsToTake || [
+              'Start the onboarding assistant.',
+              'Provide realistic client answers.',
+              'Review the structured output in the form.',
+            ],
+          interactionGuide:
+            onboarding.interactionGuide ||
+            'Speak naturally, provide complete answers, and ask follow-up clarifying questions.',
+          problemStatement:
+            onboarding.problemStatement ||
+            'Traditional onboarding is fragmented and slow, with context split across multiple tools.',
+          proposedSolution:
+            onboarding.proposedSolution ||
+            'Voice-led onboarding that captures client intent and converts it into structured advisor-ready context.',
+        })}
 
         <Paper
           sx={{
             p: 2.5,
-            backgroundColor: '#f7f8fc',
+            backgroundColor: SURFACE_BG,
             border: '1px solid rgba(25, 118, 210, 0.18)',
             boxShadow: '0 10px 30px rgba(25, 118, 210, 0.06)',
+            borderRadius: 2,
           }}
         >
           {/* Embedded widget is hosted on the onboarding tab page.
@@ -207,16 +293,12 @@ export function CustomerServiceDemoDashboard({
               sx={{
                 width: '100%',
                 mt: 0.5,
-                p: 2,
+                p: 0,
                 borderRadius: 2,
                 backgroundColor: '#ffffff',
                 border: '1px solid rgba(0,0,0,0.08)',
               }}
             >
-              {/* Widget renders itself into this container */}
-              <Typography variant="caption" color="text.secondary">
-                Embedded onboarding widget will appear here.
-              </Typography>
             </Box>
 
             <Typography variant="body2" color="text.secondary">
@@ -224,7 +306,16 @@ export function CustomerServiceDemoDashboard({
                 'Answer these onboarding questions so your team and tools have clean, actionable context from the very first conversation.'}
             </Typography>
 
-            <Box id="onboarding-agent-form" component="form" sx={{ mt: 0.5, display: 'grid', gap: 2 }}>
+            <Box
+              id="onboarding-agent-form"
+              component="form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                // Keep onboarding demo in-page when widget triggers submit_form.
+                console.info('[customer-service-demo] onboarding form submit intercepted');
+              }}
+              sx={{ mt: 0.5, display: 'grid', gap: 2 }}
+            >
               {questions.map((label: string, index: number) => (
                 <Stack key={`q_${index + 1}`} spacing={1}>
                   <TextField
@@ -294,9 +385,34 @@ export function CustomerServiceDemoDashboard({
     const summary = selectedUser.portfolioSummary;
     return (
       <Stack spacing={2}>
+        {renderDemoBrief({
+          title: portfolioOverview.title || 'Portfolio intelligence demo',
+          subtitle:
+            portfolioOverview.subtitle ||
+            'Explore allocation, performance, risk, transactions, and support context for advisory conversations.',
+          demoPurpose:
+            portfolioOverview.demoPurpose ||
+            'Show how one workspace helps advisors respond with confidence during live client reviews.',
+          actionsToTake:
+            portfolioOverview.actionsToTake || [
+              'Switch demo customers.',
+              'Walk through each portfolio section.',
+              'Use the agent to ask contextual questions.',
+            ],
+          interactionGuide:
+            portfolioOverview.interactionGuide ||
+            'Ask targeted portfolio questions and cross-check the corresponding section in the dashboard.',
+          problemStatement:
+            portfolioOverview.problemStatement ||
+            'Advisors lose time when portfolio, risk, and service data are scattered across systems.',
+          proposedSolution:
+            portfolioOverview.proposedSolution ||
+            'Consolidated portfolio intelligence with agent-assisted navigation to key client insights.',
+        })}
+
         <Typography variant="h6">Customer snapshot</Typography>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <Paper sx={{ p: 2, flex: 1 }}>
+          <Paper sx={{ ...sectionCardSx, p: 2, flex: 1 }}>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
               Portfolio value
             </Typography>
@@ -314,7 +430,7 @@ export function CustomerServiceDemoDashboard({
               />
             </Stack>
           </Paper>
-          <Paper sx={{ p: 2, flex: 1 }}>
+          <Paper sx={{ ...sectionCardSx, p: 2, flex: 1 }}>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
               Allocation by asset class
             </Typography>
@@ -340,7 +456,7 @@ export function CustomerServiceDemoDashboard({
   };
 
   const renderTransactions = () => (
-    <Paper sx={{ p: 2 }}>
+    <Paper sx={{ ...sectionCardSx, p: 2 }}>
       <Typography variant="h6" gutterBottom>
         Recent transactions
       </Typography>
@@ -372,7 +488,7 @@ export function CustomerServiceDemoDashboard({
   );
 
   const renderTickets = () => (
-    <Paper sx={{ p: 2 }}>
+    <Paper sx={{ ...sectionCardSx, p: 2 }}>
       <Typography variant="h6" gutterBottom>
         Support tickets
       </Typography>
@@ -402,7 +518,7 @@ export function CustomerServiceDemoDashboard({
   );
 
   const renderRisk = () => (
-    <Paper sx={{ p: 2, maxWidth: 480 }}>
+    <Paper sx={{ ...sectionCardSx, p: 2, maxWidth: 480 }}>
       <Typography variant="h6" gutterBottom>
         Risk metrics
       </Typography>
@@ -434,7 +550,7 @@ export function CustomerServiceDemoDashboard({
   );
 
   const renderPerformance = () => (
-    <Paper sx={{ p: 2 }}>
+    <Paper sx={{ ...sectionCardSx, p: 2 }}>
       <Typography variant="h6" gutterBottom>
         Performance vs benchmark
       </Typography>
@@ -458,8 +574,8 @@ export function CustomerServiceDemoDashboard({
   );
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      <AppBar position="static" color="default" elevation={0}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', bgcolor: PAGE_BG }}>
+      <AppBar position="static" color="default" elevation={0} sx={{ bgcolor: '#f8fbff' }}>
         <Toolbar
           sx={{
             display: 'flex',
@@ -509,7 +625,7 @@ export function CustomerServiceDemoDashboard({
           flexDirection: 'column',
           gap: 2,
           p: 3,
-          bgcolor: 'background.default',
+          bgcolor: PAGE_BG,
         }}
       >
 {/*

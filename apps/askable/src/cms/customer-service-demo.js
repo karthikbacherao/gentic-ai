@@ -15,12 +15,25 @@ module.exports = {
   header: {
     title: 'Happy Investor — wealth demo',
     subtitle:
-      'Onboarding agent on one page; customer-service agent on Portfolio with portfolio, performance, risk, transactions, and tickets in one scrollable view.',
+      'Demo the onboarding and portfolio journeys. Use the voice agent to capture client context and answer advisor questions in real time.',
   },
   onboardingAgentOverview: {
     title: 'HNI onboarding agent',
     subtitle:
       'Complete onboarding for a High Net Worth (HNI) individual using a voice-led form that fills structured details in real time.',
+    demoPurpose:
+      'Show how an advisor can complete discovery for an HNI prospect in one guided conversation, while generating structured onboarding data for downstream planning.',
+    actionsToTake: [
+      'Start the voice onboarding assistant and respond as the prospect or advisor.',
+      'Answer the discovery prompts with realistic financial context.',
+      'Review the auto-filled form for completeness and signal readiness for advisor follow-up.',
+    ],
+    interactionGuide:
+      'Use short, complete answers for goals, income, portfolio mix, and liabilities. Ask follow-up questions like "what should we clarify next?" to show conversational guidance.',
+    problemStatement:
+      'HNI onboarding is often fragmented across calls, notes, and forms, causing incomplete data, slow proposal turnaround, and inconsistent advisor experiences.',
+    proposedSolution:
+      'A voice-led onboarding workflow that captures intent, extracts structured details in real time, and gives advisors a clean summary to move from discovery to recommendation faster.',
     widgetTitle: 'Voice-led onboarding',
     widgetHelperText:
       'Click to start the onboarding agent and speak your answers; the form below updates automatically.',
@@ -33,13 +46,31 @@ module.exports = {
       'Could you share your current annual income range and average monthly surplus available for investing?',
       'What does your existing portfolio look like today across equity, debt, real estate, alternatives, and cash?',
       'Do you have any ongoing liabilities or major commitments (home loan, business obligations, education funding) we should factor into your plan?',
-      'How comfortable are you with market fluctuations, and what level of temporary portfolio decline would still feel acceptable to you?',
-      'What is your expected investment horizon for your key goals (under 3 years, 3-5 years, 5-10 years, or 10+ years)?',
-      'Are there near-term liquidity needs or planned expenses where capital must be easily accessible?',
+      //'How comfortable are you with market fluctuations, and what level of temporary portfolio decline would still feel acceptable to you?',
+      //'What is your expected investment horizon for your key goals (under 3 years, 3-5 years, 5-10 years, or 10+ years)?',
+      //'Are there near-term liquidity needs or planned expenses where capital must be easily accessible?',
       //'Are there any tax, legal, or compliance considerations we should account for from day one (for example NRI status, FATCA, or family trust structures)?',
       //'Who should be included in important investment decisions and reviews (spouse, family office, CA, legal advisor)?',
       //'How would you like us to engage with you going forward in terms of channel and review frequency (monthly calls, quarterly reviews, WhatsApp/email updates)?',
     ],
+  },
+  portfolioOverview: {
+    title: 'Portfolio intelligence demo',
+    subtitle:
+      'Demonstrate how advisors can quickly move from customer context to actionable portfolio insights, risk review, and support status.',
+    demoPurpose:
+      'Show how a single portfolio workspace helps advisors answer client questions across allocation, performance, risk, transactions, and support tickets.',
+    actionsToTake: [
+      'Switch between demo customers to compare portfolio behavior.',
+      'Review portfolio, performance, and risk sections in sequence.',
+      'Use the voice/chat agent to ask for latest transactions or ticket status and verify context-aware responses.',
+    ],
+    interactionGuide:
+      'Ask direct questions such as "How is this portfolio positioned for risk?" or "What changed this month?" and then navigate to the related section to validate the answer.',
+    problemStatement:
+      'Portfolio servicing is usually spread across disconnected tools, making it hard for advisors to answer quickly and confidently during live client conversations.',
+    proposedSolution:
+      'A consolidated advisor view paired with an intelligent agent that interprets customer context and guides users to the right portfolio data instantly.',
   },
   users: [
     {

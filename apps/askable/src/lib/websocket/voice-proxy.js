@@ -547,6 +547,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let upstreamFirstResponsePending = false;
   let turnResponsePending = false;
   let turnHadToolCalls = false;
+  let enabledToolNames = [];
+  let lastToolCallBatch = null;
+  let lastToolResponseBatch = null;
   const connectionStartTime = Date.now();
   let sessionEndedEventSent = false; // Ensure session_end analytics is emitted at most once
 
@@ -1452,6 +1455,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         const enabledTools = tools.flatMap(tool => 
           tool.functionDeclarations?.map(fd => fd.name) || []
         );
+        enabledToolNames = enabledTools;
         logger.info('🔧 [VoiceProxy] Enabled tools for agent:', {
           sessionId,
           siteId: session.siteId,
@@ -1469,6 +1473,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           } : undefined,
         });
       } else {
+        enabledToolNames = [];
         logger.info('🔧 [VoiceProxy] No tools enabled for agent', {
           sessionId,
           siteId: session.siteId,
@@ -1747,18 +1752,27 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           const functionCalls = toolCall.functionCalls || toolCall.function_calls || [];
           if (functionCalls.length > 0) {
             turnHadToolCalls = true;
-            logger.info('🔧 [VoiceProxy] Tool call execution started', {
+            const batchStartedAt = Date.now();
+            lastToolCallBatch = {
+              startedAt: new Date(batchStartedAt).toISOString(),
+              toolNames: functionCalls.map((fc) => fc.name),
+              toolCallIds: functionCalls.map((fc) => fc.id || fc.name),
+            };
+            logger.debug('🔧 [VoiceProxy] Tool call execution started', {
               sessionId,
               count: functionCalls.length,
               toolNames: functionCalls.map((fc) => fc.name),
+              enabledToolNames,
             });
             // Use async IIFE to handle async tool calls
             (async () => {
               const functionResponses = [];
               for (const fc of functionCalls) {
+                const toolStartedAt = Date.now();
+                const prevResponseCount = functionResponses.length;
                 const argsKeys = fc.args && typeof fc.args === 'object' ? Object.keys(fc.args) : [];
                 const argsValues = formatToolCallArgsForLog(fc.args);
-                logger.info('🔧 [VoiceProxy] Tool call received', {
+                logger.debug('🔧 [VoiceProxy] Tool call received', {
                   sessionId,
                   toolCallId: fc.id || fc.name,
                   toolName: fc.name,
@@ -1852,6 +1866,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                       functionResponses.push({ id: fc.id || fc.name, name: fc.name, response: { success: false, error: intentErr?.message || 'Failed to send intent' } });
                     }
                   } else {
+                    logger.warn('📋 [VoiceProxy] update_form_field rejected', {
+                      sessionId,
+                      toolCallId: fc.id || fc.name,
+                      requestedFieldName: fieldName || '(empty)',
+                      allowedFieldNames: session.formFields.map((f) => f.name),
+                    });
                     functionResponses.push({
                       id: fc.id || fc.name,
                       name: fc.name,
@@ -2111,6 +2131,25 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                     response: { success: false, error: 'Unknown or unsupported tool' },
                   });
                 }
+
+                if (functionResponses.length > prevResponseCount) {
+                  const latestResponse = functionResponses[functionResponses.length - 1];
+                  logger.debug('🔧 [VoiceProxy] Tool call resolved', {
+                    sessionId,
+                    toolCallId: latestResponse?.id || fc.id || fc.name,
+                    toolName: latestResponse?.name || fc.name,
+                    success: latestResponse?.response?.success === true,
+                    error: latestResponse?.response?.error,
+                    durationMs: Date.now() - toolStartedAt,
+                  });
+                } else {
+                  logger.warn('🔧 [VoiceProxy] Tool call produced no response payload', {
+                    sessionId,
+                    toolCallId: fc.id || fc.name,
+                    toolName: fc.name,
+                    durationMs: Date.now() - toolStartedAt,
+                  });
+                }
               }
               
               // Send responses after all tool calls are processed
@@ -2120,12 +2159,24 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                     functionResponses,
                   },
                 };
-                geminiWs.send(JSON.stringify(toolResponseMessage));
-                logger.info('🔧 [VoiceProxy] Tool response sent to model', {
+                const serializedToolResponse = JSON.stringify(toolResponseMessage);
+                geminiWs.send(serializedToolResponse);
+                lastToolResponseBatch = {
+                  sentAt: new Date().toISOString(),
+                  responseCount: functionResponses.length,
+                  names: functionResponses.map((fr) => fr.name),
+                  failures: functionResponses
+                    .filter((fr) => fr.response?.success !== true)
+                    .map((fr) => ({ name: fr.name, error: fr.response?.error || 'unknown error' })),
+                  payloadSize: serializedToolResponse.length,
+                  elapsedMs: Date.now() - batchStartedAt,
+                };
+                logger.debug('🔧 [VoiceProxy] Tool response sent to model', {
                   sessionId,
                   responseCount: functionResponses.length,
                   toolNames: functionResponses.map((fr) => fr.name),
                   results: functionResponses.map((fr) => ({ name: fr.name, success: fr.response?.success === true })),
+                  elapsedMs: Date.now() - batchStartedAt,
                 });
               }
             })();
@@ -2156,12 +2207,17 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
           
           // Log consolidated turn information
-          logger.info('🔄 [VoiceProxy] Turn completed', {
+          logger.trace('🔄 [VoiceProxy] Turn completed', {
             sessionId,
             turnDuration: `${turnDuration}ms`,
             userInput: userInputBuffer.trim() || '(no speech detected)',
             assistantOutput: assistantOutputBuffer.trim() || '(no response yet)',
             transcriptLength: conversationTranscript.length,
+          });
+          logger.debug('📝 [VoiceProxy] Turn transcription (consolidated)', {
+            sessionId,
+            transcription: userInputBuffer.trim() || '(no speech detected)',
+            transcriptionLength: userInputBuffer.trim().length,
           });
           
           // When turn completes, add the complete buffered user input to transcript
@@ -2210,7 +2266,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         if (inputTranscription?.text) {
           const userText = inputTranscription.text;
           const trimmed = typeof userText === 'string' ? userText.trim() : '';
-          logger.debug('🎤 [VoiceProxy] Received user input transcription from Gemini', {
+          logger.trace('🎤 [VoiceProxy] Received user input transcription chunk from Gemini', {
             sessionId,
             transcription: trimmed,
             transcriptionLength: userText.length,
@@ -2226,7 +2282,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             userInputBuffer += userText;
             // User is actually speaking (transcription received) - reset no-response timeout
             resetNoResponseAfterAgentTimeout();
-            logger.debug('🔄 [VoiceProxy] No-response timeout reset - user speech transcription received', {
+            logger.trace('🔄 [VoiceProxy] No-response timeout reset - user speech transcription received', {
               sessionId,
               transcription: trimmed,
             });
@@ -2447,6 +2503,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     geminiWs.on('close', (code, reason) => {
       clearAllWebsiteTimers();
       const reasonString = reason ? reason.toString() : 'No reason provided';
+      const isPotentialToolOrFeatureMismatch =
+        code === 1008 ||
+        /not implemented|not supported|not enabled/i.test(reasonString);
       logger.error('Gemini WebSocket closed', {
         code,
         reason: reasonString,
@@ -2454,6 +2513,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         initialMessageSent,
         queuedMessages: messageQueue.length,
         timestamp: new Date().toISOString(),
+        enabledToolNames,
+        formFieldNames: session.formFields?.map((f) => f.name) || [],
+        lastToolCallBatch,
+        lastToolResponseBatch,
+        diagnosticHint: isPotentialToolOrFeatureMismatch
+          ? 'Possible Gemini feature/tool mismatch (declaration, model capability, or payload shape). Check enabledToolNames and lastTool* batches above.'
+          : undefined,
       });
       
       // Generate conversation summary when Gemini connection closes (if not already generated)
