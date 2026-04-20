@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-// Mock Upstash Redis so tests don't hit the real network or /pipeline
-vi.mock('@upstash/redis', () => {
+// Mock ioredis so tests don't hit the real network
+vi.mock('ioredis', () => {
   class MockRedis {
     private store = new Map<string, any>();
     async set(key: string, value: any) {
@@ -11,7 +11,7 @@ vi.mock('@upstash/redis', () => {
       return this.store.get(key) ?? null;
     }
   }
-  return { Redis: MockRedis };
+  return { default: MockRedis };
 });
 
 // Track Gemini WebSocket connections created by voice-proxy so tests can

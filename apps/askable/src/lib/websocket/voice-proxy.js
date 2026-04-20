@@ -62,7 +62,7 @@ if (!process.env.TS_NODE_REGISTERED) {
 }
 
 const WebSocket = require('ws');
-const { Redis } = require('@upstash/redis');
+const Redis = require('ioredis');
 let PERF = { measure: () => {} };
 try {
   ({ PERF } = require('@/lib/perf/perf-instrumentation'));
@@ -141,8 +141,9 @@ function formatToolCallArgsForLog(args) {
 
 // Initialize Redis client (same env as @/lib/redis so API and ws-server share the same instance)
 const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_URL ?? '',
-  token: process.env.UPSTASH_REDIS_TOKEN ?? '',
+  host: process.env.REDIS_HOST ?? '127.0.0.1',
+  port: Number(process.env.REDIS_PORT ?? 6379),
+  ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
 });
 
 /**
@@ -153,7 +154,7 @@ async function storeSession(sessionId, info) {
   try {
     const key = `askable:ws:session:${sessionId}`;
     // Store for 1 hour
-    await redis.set(key, JSON.stringify(info), { ex: 3600 });
+    await redis.set(key, JSON.stringify(info), 'EX', 3600);
   } catch (error) {
     logger.error('Error storing session in Redis:', error);
     throw error;
@@ -171,12 +172,7 @@ async function getSession(sessionId) {
     if (!data) {
       return null;
     }
-    // Upstash Redis may auto-deserialize JSON, so handle both cases
-    if (typeof data === 'string') {
-      return JSON.parse(data);
-    }
-    // Already an object
-    return data;
+    return JSON.parse(data);
   } catch (error) {
     logger.error('Error getting session from Redis:', error);
     return null;
@@ -1792,7 +1788,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                   // Store live lead for real-time leads panel (AS-WS-2-8)
                   if (session.siteId) {
                     const liveKey = `conversation:live:agent:${session.siteId}:${sessionId}`;
-                    redis.set(liveKey, JSON.stringify({ sessionId, collectedData, timestamp: Date.now() }), { ex: 3600 }).catch((err) => logger.warn('Failed to store live lead', { error: err?.message }));
+                    redis.set(liveKey, JSON.stringify({ sessionId, collectedData, timestamp: Date.now() }), 'EX', 3600).catch((err) => logger.warn('Failed to store live lead', { error: err?.message }));
                   }
                   functionResponses.push({ id: fc.id || fc.name, name: fc.name || 'send_collected_data', response: { success: true } });
                 } else if (fc.name === 'request_sales_callback' && session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length && fc.args) {

@@ -69,6 +69,7 @@
     "alawmulaw": "^6.0.0",
     "concurrently": "^9.1.0",
     "dotenv": "^17.2.3",
+    "ioredis": "^5.10.1",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.453.0",
     "next": "^15.5.15",

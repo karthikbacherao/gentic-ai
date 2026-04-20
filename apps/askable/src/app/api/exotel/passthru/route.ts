@@ -29,7 +29,7 @@ async function storeSessionCompletion(data: PassthruData): Promise<void> {
     };
     
     // Store for 7 days (604800 seconds)
-    await redis.set(key, JSON.stringify(completionData), { ex: 604800 });
+    await redis.set(key, JSON.stringify(completionData), 'EX', 604800);
     
     logger.info('✅ [Exotel] Session completion stored in Redis', {
       callSid: data.callSid,

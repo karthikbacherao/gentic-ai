@@ -53,7 +53,7 @@ export async function getAgentConfig(slug: string): Promise<AgentConfig> {
   const cacheKey = `${AGENT_CONFIG_CACHE_PREFIX}${slug}`;
 
   try {
-    const cached = await redis.get<string>(cacheKey);
+    const cached = await redis.get(cacheKey);
     if (cached) {
       const parsed = JSON.parse(cached) as AgentConfig;
       return parsed;
@@ -65,7 +65,7 @@ export async function getAgentConfig(slug: string): Promise<AgentConfig> {
   try {
     const fromDb = await getAgentConfigFromDb(slug);
     if (fromDb) {
-      await redis.set(cacheKey, JSON.stringify(fromDb), { ex: AGENT_CONFIG_CACHE_TTL_NEW_SEC });
+      await redis.set(cacheKey, JSON.stringify(fromDb), 'EX', AGENT_CONFIG_CACHE_TTL_NEW_SEC);
       return fromDb;
     }
   } catch (e) {
@@ -81,7 +81,7 @@ export async function getAgentConfig(slug: string): Promise<AgentConfig> {
     }
     const data = (await response.json()) as AgentConfig;
     data.isLegacyAgent = true;
-    await redis.set(cacheKey, JSON.stringify(data), { ex: AGENT_CONFIG_CACHE_TTL_SEC });
+    await redis.set(cacheKey, JSON.stringify(data), 'EX', AGENT_CONFIG_CACHE_TTL_SEC);
     return data;
   } catch (error) {
     console.error('Error fetching agent config:', error);

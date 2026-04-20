@@ -211,24 +211,24 @@ export async function storeConversationSummary(
     
     // Store with session ID as primary key
     const sessionKey = `conversation:summary:${summary.sessionId}`;
-    await redis.set(sessionKey, JSON.stringify(normalizedSummary), { ex: 86400 * 7 }); // 7 days expiry
+    await redis.set(sessionKey, JSON.stringify(normalizedSummary), 'EX', 86400 * 7); // 7 days expiry
     
     // Store with phone number for lookup (if phone conversation)
     if (normalizedPhone) {
       const phoneKey = `conversation:summary:phone:${normalizedPhone}:${summary.sessionId}`;
-      await redis.set(phoneKey, JSON.stringify(normalizedSummary), { ex: 86400 * 7 });
+      await redis.set(phoneKey, JSON.stringify(normalizedSummary), 'EX', 86400 * 7);
     }
     
     // Store with visitor ID for lookup (if website conversation)
     if (summary.visitorId) {
       const visitorKey = `conversation:summary:visitor:${summary.visitorId}:${summary.sessionId}`;
-      await redis.set(visitorKey, JSON.stringify(normalizedSummary), { ex: 86400 * 7 });
+      await redis.set(visitorKey, JSON.stringify(normalizedSummary), 'EX', 86400 * 7);
     }
     
     // Store with agent ID for lookup (if provided)
     if (summary.agentId) {
       const agentKey = `conversation:summary:agent:${summary.agentId}:${summary.sessionId}`;
-      await redis.set(agentKey, JSON.stringify(normalizedSummary), { ex: 86400 * 7 });
+      await redis.set(agentKey, JSON.stringify(normalizedSummary), 'EX', 86400 * 7);
     }
     
     logger.info('Conversation summary stored', {
@@ -265,7 +265,7 @@ export async function getConversationSummaryBySessionId(
     }
 
     const sessionKey = `conversation:summary:${sessionId}`;
-    const summary = await redis.get<string>(sessionKey);
+    const summary = await redis.get(sessionKey);
 
     if (summary) {
       return JSON.parse(summary) as ConversationSummary;
@@ -301,7 +301,7 @@ export async function getConversationSummariesByAgentId(
     const keys: string[] = [];
     let cursor = '0';
     do {
-      const [nextCursor, batch] = await redis.scan(cursor, { match: pattern, count: 100 });
+      const [nextCursor, batch] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
       cursor = typeof nextCursor === 'string' ? nextCursor : String(nextCursor);
       if (Array.isArray(batch)) keys.push(...batch);
     } while (cursor !== '0');
@@ -350,7 +350,7 @@ export async function getLiveLeadsByAgentId(agentId: string, limit: number = 30)
     const keys: string[] = [];
     let cursor = '0';
     do {
-      const [nextCursor, batch] = await redis.scan(cursor, { match: pattern, count: 50 });
+      const [nextCursor, batch] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 50);
       cursor = typeof nextCursor === 'string' ? nextCursor : String(nextCursor);
       if (Array.isArray(batch)) keys.push(...batch);
     } while (cursor !== '0');
@@ -400,7 +400,7 @@ export async function storeLiveLeadData(
   try {
     if (!agentId?.trim() || !sessionId?.trim()) return;
     const key = `conversation:live:agent:${agentId.trim()}:${sessionId.trim()}`;
-    await redis.set(key, JSON.stringify({ sessionId, collectedData, timestamp: Date.now() }), { ex: 3600 });
+    await redis.set(key, JSON.stringify({ sessionId, collectedData, timestamp: Date.now() }), 'EX', 3600);
   } catch (error) {
     logger.warn('Failed to store live lead data', {
       error: error instanceof Error ? error.message : String(error),

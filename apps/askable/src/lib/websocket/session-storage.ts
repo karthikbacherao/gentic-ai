@@ -19,7 +19,7 @@ export async function storeSession(sessionId: string, info: SessionInfo): Promis
   try {
     const key = `askable:ws:session:${sessionId}`;
     // Store for 1 hour
-    await redis.set(key, JSON.stringify(info), { ex: 3600 });
+    await redis.set(key, JSON.stringify(info), 'EX', 3600);
   } catch (error) {
     logger.error('Error storing session in Redis:', error);
     throw error;
@@ -58,16 +58,11 @@ export async function updateSession(
 export async function getSession(sessionId: string): Promise<SessionInfo | null> {
   try {
     const key = `askable:ws:session:${sessionId}`;
-    const data = await redis.get<string | SessionInfo>(key);
+    const data = await redis.get(key);
     if (!data) {
       return null;
     }
-    // Upstash Redis may auto-deserialize JSON, so handle both cases
-    if (typeof data === 'string') {
-      return JSON.parse(data) as SessionInfo;
-    }
-    // Already an object (auto-deserialized by Upstash)
-    return data as SessionInfo;
+    return JSON.parse(data) as SessionInfo;
   } catch (error) {
     logger.error('Error getting session from Redis:', error);
     return null;

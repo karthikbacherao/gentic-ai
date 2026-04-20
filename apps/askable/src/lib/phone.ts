@@ -187,7 +187,7 @@ export async function getAgentIdFromPhoneNumber(
     // Try each variation
     for (const variation of variations) {
       const key = `exotel:phone:agent:${variation}`;
-      const agentId = await redis.get<string>(key);
+      const agentId = await redis.get(key);
       
       if (agentId) {
         logger.info('Agent ID found for phone number', {
@@ -342,11 +342,11 @@ export async function storeCallSummary(
     
     // Store with session ID as primary key
     const sessionKey = `exotel:call:summary:${sessionId}`;
-    await redis.set(sessionKey, JSON.stringify(callSummary), { ex: 86400 * 7 }); // 7 days expiry
+    await redis.set(sessionKey, JSON.stringify(callSummary), 'EX', 86400 * 7); // 7 days expiry
     
     // Also store with phone number for lookup
     const phoneKey = `exotel:call:summary:phone:${normalized}:${sessionId}`;
-    await redis.set(phoneKey, JSON.stringify(callSummary), { ex: 86400 * 7 }); // 7 days expiry
+    await redis.set(phoneKey, JSON.stringify(callSummary), 'EX', 86400 * 7); // 7 days expiry
     
     logger.info('Call summary stored', {
       sessionId,
@@ -380,7 +380,7 @@ export async function getCallSummaryBySessionId(
     }
     
     const sessionKey = `exotel:call:summary:${sessionId}`;
-    const summary = await redis.get<string>(sessionKey);
+    const summary = await redis.get(sessionKey);
     
     if (summary) {
       return JSON.parse(summary) as CallSummary;
@@ -456,7 +456,7 @@ export async function storeCallSidToPhoneMapping(
     const key = `exotel:call:phone:${callSid}`;
     
     // Store with 1 hour expiry (calls typically don't last longer)
-    await redis.set(key, normalized, { ex: 3600 });
+    await redis.set(key, normalized, 'EX', 3600);
     
     logger.info('Call SID to phone mapping stored', {
       callSid,
@@ -488,7 +488,7 @@ export async function getPhoneNumberFromCallSid(
     }
     
     const key = `exotel:call:phone:${callSid}`;
-    const phoneNumber = await redis.get<string>(key);
+    const phoneNumber = await redis.get(key);
     
     if (phoneNumber) {
       logger.info('Phone number found for call SID', {

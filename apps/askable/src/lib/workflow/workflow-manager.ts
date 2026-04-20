@@ -268,9 +268,7 @@ export async function createWorkflow(config: WorkflowConfig): Promise<Workflow> 
 
     // Store workflow (TTL: 30 days)
     const workflowKey = getWorkflowKey(workflowId);
-    await redis.set(workflowKey, safeJsonStringify(workflow), {
-      ex: 30 * 24 * 60 * 60,
-    });
+    await redis.set(workflowKey, safeJsonStringify(workflow), 'EX', 30 * 24 * 60 * 60);
 
     // Add to index for tenant/user
     const indexKey = getWorkflowIndexKey(config.tenantId, config.userId);
@@ -303,7 +301,7 @@ export async function updateWorkflowStatus(
 ): Promise<Workflow> {
   try {
     const workflowKey = getWorkflowKey(workflowId);
-    const workflowData = await redis.get<string | Workflow>(workflowKey);
+    const workflowData = await redis.get(workflowKey);
 
     if (!workflowData) {
       throw new Error(`Workflow ${workflowId} not found`);
@@ -327,9 +325,7 @@ export async function updateWorkflowStatus(
     }
 
     // Update in Redis
-    await redis.set(workflowKey, safeJsonStringify(workflow), {
-      ex: 30 * 24 * 60 * 60,
-    });
+    await redis.set(workflowKey, safeJsonStringify(workflow), 'EX', 30 * 24 * 60 * 60);
 
     logger.info('Workflow status updated', {
       workflowId,
@@ -376,9 +372,7 @@ export async function createWorkflowStep(
 
     // Store step
     const stepKey = getWorkflowStepKey(stepId);
-    await redis.set(stepKey, safeJsonStringify(step), {
-      ex: 30 * 24 * 60 * 60,
-    });
+    await redis.set(stepKey, safeJsonStringify(step), 'EX', 30 * 24 * 60 * 60);
 
     // Add to workflow steps list
     const stepsKey = getWorkflowStepsKey(workflowId);
@@ -413,7 +407,7 @@ export async function updateWorkflowStepStatus(
 ): Promise<WorkflowStep> {
   try {
     const stepKey = getWorkflowStepKey(stepId);
-    const stepData = await redis.get<string | WorkflowStep>(stepKey);
+    const stepData = await redis.get(stepKey);
 
     if (!stepData) {
       throw new Error(`Workflow step ${stepId} not found`);
@@ -446,9 +440,7 @@ export async function updateWorkflowStepStatus(
     }
 
     // Update in Redis
-    await redis.set(stepKey, safeJsonStringify(step), {
-      ex: 30 * 24 * 60 * 60,
-    });
+    await redis.set(stepKey, safeJsonStringify(step), 'EX', 30 * 24 * 60 * 60);
 
     logger.info('Workflow step status updated', {
       stepId,
@@ -494,9 +486,7 @@ export async function addWorkflowUpdate(
 
     // Store update
     const updateKey = getWorkflowUpdateKey(updateId);
-    await redis.set(updateKey, safeJsonStringify(update), {
-      ex: 30 * 24 * 60 * 60,
-    });
+    await redis.set(updateKey, safeJsonStringify(update), 'EX', 30 * 24 * 60 * 60);
 
     // Add to workflow updates list (keep last 50)
     const updatesKey = getWorkflowUpdatesKey(workflowId);
@@ -527,7 +517,7 @@ export async function addWorkflowUpdate(
 export async function getWorkflow(workflowId: string): Promise<Workflow | null> {
   try {
     const workflowKey = getWorkflowKey(workflowId);
-    const workflowData = await redis.get<string | Workflow>(workflowKey);
+    const workflowData = await redis.get(workflowKey);
 
     if (!workflowData) {
       return null;
@@ -543,7 +533,7 @@ export async function getWorkflow(workflowId: string): Promise<Workflow | null> 
     
     for (const stepId of stepIds) {
       const stepKey = getWorkflowStepKey(stepId);
-      const stepData = await redis.get<string | WorkflowStep>(stepKey);
+      const stepData = await redis.get(stepKey);
       if (stepData) {
         steps.push(deserializeWorkflowStep(stepData));
       }
@@ -559,7 +549,7 @@ export async function getWorkflow(workflowId: string): Promise<Workflow | null> 
 
     for (const updateId of updateIds) {
       const updateKey = getWorkflowUpdateKey(updateId);
-      const updateData = await redis.get<string | WorkflowUpdate>(updateKey);
+      const updateData = await redis.get(updateKey);
       if (updateData) {
         updates.push(deserializeWorkflowUpdate(updateData));
       }
@@ -595,7 +585,7 @@ export async function findWorkflowStepByStepId(
 
     for (const id of stepIds) {
       const stepKey = getWorkflowStepKey(id);
-      const stepData = await redis.get<string | WorkflowStep>(stepKey);
+      const stepData = await redis.get(stepKey);
       if (stepData) {
         const step = deserializeWorkflowStep(stepData);
         if (step.stepId === stepId) {

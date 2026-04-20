@@ -1,8 +1,17 @@
-import { Redis } from '@upstash/redis'
+import Redis from 'ioredis'
+
+const redisHost = process.env.REDIS_HOST ?? '127.0.0.1'
+const redisPort = Number(process.env.REDIS_PORT ?? 6379)
+const redisPassword = process.env.REDIS_PASSWORD
 
 const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_URL ?? '',
-  token: process.env.UPSTASH_REDIS_TOKEN ?? '',
+  host: redisHost,
+  port: Number.isNaN(redisPort) ? 6379 : redisPort,
+  ...(redisPassword ? { password: redisPassword } : {}),
+})
+
+redis.on('error', (error) => {
+  console.error('[Redis] Client error:', error)
 })
 
 export default redis;
@@ -18,7 +27,8 @@ export async function checkQuota(fingerprint: string): Promise<boolean> {
   const dailyKey = `${key}:${today}`;
   
   try {
-    const count = await redis.get<number>(dailyKey) || 0;
+    const countValue = await redis.get(dailyKey);
+    const count = countValue ? Number.parseInt(countValue, 10) : 0;
     return count < 100; // Limit to 100 sessions per day
   } catch (error) {
     console.error('[Redis] Error checking quota:', error);
@@ -37,13 +47,14 @@ export async function incrementQuota(fingerprint: string): Promise<void> {
   const dailyKey = `${key}:${today}`;
   
   try {
-    const count = await redis.get<number>(dailyKey) || 0;
+    const countValue = await redis.get(dailyKey);
+    const count = countValue ? Number.parseInt(countValue, 10) : 0;
     // Set expiry to end of day (in seconds)
     const now = new Date();
     const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
     const ttl = Math.floor((endOfDay.getTime() - now.getTime()) / 1000);
     
-    await redis.set(dailyKey, count + 1, { ex: ttl });
+    await redis.set(dailyKey, String(count + 1), 'EX', ttl);
   } catch (error) {
     console.error('[Redis] Error incrementing quota:', error);
     // Fail silently - quota check will handle errors
