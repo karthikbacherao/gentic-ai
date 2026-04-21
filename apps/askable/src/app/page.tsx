@@ -35,6 +35,7 @@ export default function HomePage() {
       <KeyCapabilities />
       <BusinessImpact />
       <WaitlistSignup />
+      {/*}
       <script src="https://js-na2.hsforms.net/forms/embed/245399930.js" defer></script>
       <div
         className="hs-form-frame"
@@ -42,6 +43,7 @@ export default function HomePage() {
         data-form-id="43e18840-25e9-4723-9946-e4905b8221d0"
         data-portal-id="245399930"
       />
+      */}
       <SimpleFooter />
       <Script
         src="/versions/dev/askable-ws.js"
