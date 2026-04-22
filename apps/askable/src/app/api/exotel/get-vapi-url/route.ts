@@ -388,9 +388,16 @@ export async function GET(request: NextRequest) {
       sessionId,
       callSid,
     });
-    // Return the WSS URL (path parameters are embedded in the URL)
+    // Backward compatibility:
+    // Older clients and regression tests expect `wsUrl` and `ws://`.
+    // Keep `url` as the canonical field while exposing legacy aliases.
+    const legacyWsUrl = wssUrl.replace(/^wss:\/\//, 'ws://');
+
+    // Return the WebSocket URL (path parameters are embedded in the URL)
     return NextResponse.json({
       url: wssUrl,
+      wssUrl,
+      wsUrl: legacyWsUrl,
       sessionId,
     }, {
       headers: {

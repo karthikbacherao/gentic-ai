@@ -399,8 +399,15 @@ export async function storeLiveLeadData(
 ): Promise<void> {
   try {
     if (!agentId?.trim() || !sessionId?.trim()) return;
-    const key = `conversation:live:agent:${agentId.trim()}:${sessionId.trim()}`;
-    await redis.set(key, JSON.stringify({ sessionId, collectedData, timestamp: Date.now() }), 'EX', 3600);
+    const normalizedAgentId = agentId.trim();
+    const normalizedSessionId = sessionId.trim();
+    const key = `conversation:live:agent:${normalizedAgentId}:${normalizedSessionId}`;
+    await redis.set(
+      key,
+      JSON.stringify({ sessionId: normalizedSessionId, collectedData, timestamp: Date.now() }),
+      'EX',
+      3600
+    );
   } catch (error) {
     logger.warn('Failed to store live lead data', {
       error: error instanceof Error ? error.message : String(error),

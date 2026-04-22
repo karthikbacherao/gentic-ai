@@ -212,7 +212,7 @@ export async function sendEmailViaMailerLite(
  * 1) Trigger: subscriber joins the "Askable Demo Leads" group.
  * 2) Delay: wait 2–3 days.
  *    - Branch A (clicked demo link): send Calendly invite email
- *      (e.g. to https://calendly.com/karthik-gentic).
+ *      (e.g. to https://calendar.app.google/6B7qimdCDFTEFrPF8).
  *    - Branch B (no click): send richer "voice-led sales" nudge email.
  * 3) Final delay: wait until day 7.
  *    - If still no click: send a final reminder about Askable's value.

@@ -1,8 +1,19 @@
-# Askable Homepage Wireframe (ASCII)
+# Askable Homepage Wireframe v2 (ASCII)
+
+## A/B Testing Config
+Use a config key to select homepage variant:
+
+```ts
+export type HomepageVariant = "A" | "B";
+export const HOMEPAGE_VARIANT: HomepageVariant = "A"; // "A" = current wireframe below, "B" = variant section at end
+```
+
+- Option A: keep the current wireframe exactly as-is (all sections below).
+- Option B: apply only the variant overrides listed in `## Option B Overrides`.
 
 ## Purpose
-This wireframe defines the layout and messaging for the new Askable homepage.
-It is content-first and implementation-agnostic, intended for review before coding.
+This wireframe defines a conversion-first homepage for Askable in 2026.
+It reframes the page as a "Conversion Architecture": each section removes decision friction for SME stakeholders by proving ROI, reliability, and fast time-to-value.
 
 ---
 
@@ -10,15 +21,16 @@ It is content-first and implementation-agnostic, intended for review before codi
 
 ```text
 +--------------------------------------------------------------------------------------------------+
-| ASKABLE LOGO                                                                 [Sign in] [Demo] [Start free trial] |
+| ASKABLE LOGO                                                                 [Founder Demo] [Try Live Demo] |
 |--------------------------------------------------------------------------------------------------|
 | Product | Solutions | Pricing | Integrations | Resources | Docs | Company                       |
 +--------------------------------------------------------------------------------------------------+
 ```
 
 ### Messaging
-- Primary nav should feel like a typical SaaS product website.
-- CTA priority: `Start free trial` as primary, `Book demo` as secondary.
+- Keep header intentionally minimal to reduce exits and cognitive load.
+- CTA priority: `Start free trial` primary, `Talk to specialist` secondary.
+- Avoid full navigation in campaign/landing contexts to keep users in the conversion flow.
 
 ---
 
@@ -26,12 +38,12 @@ It is content-first and implementation-agnostic, intended for review before codi
 
 ```text
 +--------------------------------------------------------------------------------------------------+
-| LAUNCH AI AGENTS FOR YOUR WEBSITE AND PHONE LINES IN MINUTES                                    |
+| LAUNCH Voice-Led AI AGENTS FOR YOUR WEBSITE AND PHONE LINES IN MINUTES                                    |
 |--------------------------------------------------------------------------------------------------|
 | Askable helps teams deploy website and telephony agents that answer instantly, qualify leads,   |
 | book appointments, and hand off to humans with full context.                                    |
 |                                                                                                  |
-| [Try Web Agent Live]   [Call an Agent Now]   [Get Instant Callback]                             |
+| [Try Agent Demo]   [Book Founder Demo]   [Get instant callback]                                   |
 |                                                                                                  |
 | Trusted by support, sales, and operations teams in fast-growing businesses.                     |
 +--------------------------------------------------------------------------------------------------+
@@ -40,10 +52,12 @@ It is content-first and implementation-agnostic, intended for review before codi
 ### Messaging
 - Position Askable as an outcome-driven agent platform, not just chat.
 - Emphasize dual-channel capability: website + telephony.
+- Lead with business outcomes, not AI feature language.
+
 
 ---
 
-## 3) Quick Actions (Immediate Engagement)
+## 3) Progressive Disclosure: "How It Works in 30 Seconds"
 
 ```text
 +------------------------------------------------------+  +------------------------------------------------------+
@@ -64,16 +78,17 @@ It is content-first and implementation-agnostic, intended for review before codi
 ```
 
 ### Messaging
-- Keep this section action-oriented and conversion-focused.
+- Introduce complexity gradually: goal -> channel -> demo.
+- Keep interaction low-friction for first-time visitors.
 - Highlight instant callback to demonstrate telephony readiness.
 
 ---
 
-## 4) Agent Templates (Choose Your Agent Type)
+## 4) Agent Templates (Choose Your Agent Type - Industry + Usecase fit)
 
 ```text
 +--------------------------------------------------------------------------------------------------+
-| CHOOSE YOUR AGENT TYPE                                                                           |
+| BUILT FOR HOW SMEs ACTUALLY OPERATE                                                               |
 |--------------------------------------------------------------------------------------------------|
 | [Sales Agent]            [Support Agent]          [Onboarding Agent]                            |
 | Qualify leads, answer    Resolve common issues,   Guide new users to activation and value.      |
@@ -89,12 +104,13 @@ It is content-first and implementation-agnostic, intended for review before codi
 ```
 
 ### Messaging
-- Communicate prebuilt templates with clear business outcomes.
-- Reinforce extensibility with custom workflow option.
+- Communicate prebuilt templates with clear business outcomes
+- Help each stakeholder quickly answer: "Will this work for my business?"
+- Prioritize relevance and outcomes over taxonomy of features.
 
 ---
 
-## 5) Value Props (Why Askable)
+## 5) Value Architecture (ROI, Barrier, Reliability)
 
 ```text
 +--------------------------------------------------------------------------------------------------+
@@ -111,12 +127,12 @@ It is content-first and implementation-agnostic, intended for review before codi
 ```
 
 ### Messaging
-- Keep language practical and operations-friendly.
-- Anchor the section in speed, control, and reliability.
+- Mirror the real buying criteria of SME executives.
+- Keep proof and credibility higher than technical jargon.
 
 ---
 
-## 6) How It Works (3 Steps)
+## 6) Interactive Demo Split (Voice First)
 
 ```text
 +--------------------------------------------------------------------------------------------------+
@@ -152,6 +168,7 @@ It is content-first and implementation-agnostic, intended for review before codi
 
 ### Messaging
 - Show both channels as first-class, equally mature product areas.
+- Pre-answer objections that commonly delay SME buying decisions.
 
 ---
 
@@ -168,7 +185,8 @@ It is content-first and implementation-agnostic, intended for review before codi
 ```
 
 ### Messaging
-- Include a concrete metric-based statement to build trust.
+- Every testimonial should include measurable outcomes and time window.
+- Prefer "before vs after" metrics over generic praise.
 
 ---
 
@@ -192,7 +210,7 @@ It is content-first and implementation-agnostic, intended for review before codi
 
 ---
 
-## 10) FAQ
+## 10) FAQ (Risk Removal)
 
 ```text
 +--------------------------------------------------------------------------------------------------+
@@ -215,12 +233,12 @@ It is content-first and implementation-agnostic, intended for review before codi
 +--------------------------------------------------------------------------------------------------+
 | READY TO LAUNCH YOUR FIRST ASKABLE AGENT TODAY?                                                  |
 |--------------------------------------------------------------------------------------------------|
-| [Start free trial]     [Request instant callback]     [Book a guided demo]                      |
+| [Try Agent Demo]       [Book Founder Demo]           [Get instant callback]                      |
 +--------------------------------------------------------------------------------------------------+
 ```
 
 ### Messaging
-- End with three intent-based options: self-serve, callback, sales-assisted.
+- End with three intent-based options: Try Agent Demo, Book Founder Demo, Get instant callback.
 
 ---
 
@@ -238,7 +256,110 @@ It is content-first and implementation-agnostic, intended for review before codi
 ---
 
 ## Tone and Content Guidelines
-- Positioning: Practical AI agents that drive measurable outcomes.
-- Tone: Clear, confident, operationally credible.
-- Emphasis: Conversion lift, response time, resolution quality, and handoff reliability.
-- Avoid: Hype-first claims without operational value.
+- Positioning: Voice-led, autonomous AI agents that improve SME revenue and efficiency.
+- Tone: Clear, confident, empirically grounded, and operations-friendly.
+- Emphasis: ROI metrics, implementation speed, reliability, and low onboarding overhead.
+- Content rule: Replace technical feature labels with business outcome statements wherever possible.
+- Information architecture: Apply progressive disclosure (What/Why -> How -> Fit -> Trust -> Act).
+- Avoid: Navigation clutter, jargon-heavy copy, and unquantified claims.
+
+---
+
+## Option B Overrides
+
+Apply these overrides only when `HOMEPAGE_VARIANT = "B"`.
+
+### 2) Hero (Option B)
+
+- Headline:
+  - `LAUNCH Voice-Led AI AGENTS FOR YOUR WEBSITE AND PHONE LINES IN MINUTES`
+  - becomes
+  - `GROW REVENUE AND CUT RESPONSE COSTS WITH VOICE-LED AI AGENTS`
+
+```text
++--------------------------------------------------------------------------------------------------+
+| GROW REVENUE AND CUT RESPONSE COSTS WITH VOICE-LED AI AGENTS                                    |
+|--------------------------------------------------------------------------------------------------|
+| Askable helps SME teams handle inquiries in human-like voice and chat, qualify leads,           |
+| and route high-intent buyers to humans with full context in seconds.                            |
+|                                                                                                  |
+| Outcome proof: Up to 60% fewer repetitive support tickets | Up to 25% higher lead conversion    |
+|                                                                                                  |
+| [Start free trial]   [Get instant callback demo]   [See 5-minute ROI walkthrough]               |
+|                                                                                                  |
+| Trusted by growth-focused support, sales, and operations teams.                                 |
++--------------------------------------------------------------------------------------------------+
+```
+
+### 3) Immediate Engagement (Option B)
+
+```text
++--------------------------------------------------------------------------------------------------+
+| SEE ASKABLE IN ACTION (NO SETUP REQUIRED)                                                        |
+|--------------------------------------------------------------------------------------------------|
+| Step 1: Pick your goal        Step 2: Choose channel       Step 3: Experience a live response   |
+| [Qualify leads v]             [Voice + Web v]              [Run demo now]                        |
+|                                                                                                  |
+| [Play interactive demo]                         [Request guided walkthrough]                      |
++--------------------------------------------------------------------------------------------------+
+```
+
+### 4) Agent Templates (Option B)
+
+- Section label:
+  - `Choose Your Agent`
+  - becomes
+  - `BUILT FOR HOW SMEs ACTUALLY OPERATE`
+
+```text
++--------------------------------------------------------------------------------------------------+
+| [Healthcare] [Real Estate] [Education] [Home Services] [Ecommerce] [Financial Services]         |
+|                                                                                                  |
+| Example outcomes by segment:                                                                     |
+| - Recover missed calls with instant callback workflows                                           |
+| - Improve appointment show rates with voice reminders                                            |
+| - Convert more website visitors with qualification agents                                        |
+|                                                                                                  |
+| [View industry playbooks]                                                                        |
++--------------------------------------------------------------------------------------------------+
+```
+
+### 4) Agent Templates Messaging (Option B)
+
+- Help each stakeholder quickly answer: "Will this work for my business?"
+- Prioritize relevance and outcomes over taxonomy of features.
+
+### 5) Value Props / Value Architecture (Option B)
+
+- Section label:
+  - `Value Props (Why Askable)`
+  - becomes
+  - `5) Value Architecture (ROI, Barrier, Reliability)`
+
+- Subheading:
+  - `WHY TEAMS CHOOSE ASKABLE`
+  - becomes
+  - `WHY SME LEADERS CHOOSE ASKABLE`
+
+```text
++--------------------------------------------------------------------------------------------------+
+| [Immediate ROI]            [Low Barrier to Entry]          [Technical Reliability]               |
+| Measure impact in weeks     Launch without large teams       Human-like latency, resilient       |
+| with conversion and cost    or long training programs.       routing, and auditable workflows.  |
+| metrics.                                                                                         |
+|                                                                                                  |
+| [Outcome dashboard preview]                                                                      |
++--------------------------------------------------------------------------------------------------+
+```
+
+### 9) Pricing Preview (Option B)
+
+```text
++--------------------------------------------------------------------------------------------------+
+| CHOOSE YOUR NEXT STEP                                                                            |
+|--------------------------------------------------------------------------------------------------|
+| [Try Agent Demo]   [Get instant callback demo]   [Book 20-min Founder call]                  |
+|                                                                                                  |
+| Microcopy: No long setup. Launch quickly. Keep your existing workflows.                         |
++--------------------------------------------------------------------------------------------------+
+```

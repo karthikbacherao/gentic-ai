@@ -13,13 +13,28 @@ import { getWorkflow } from '@/lib/workflow/workflow-manager';
 
 const logger = createLogger('approve-email');
 
-function getBaseUrl(req: NextRequest): string {
-  return (
-    process.env.LEAD_WORKFLOW_BASE_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    req.nextUrl.origin ||
-    'http://localhost:3000'
-  );
+function resolveInternalBaseUrl(req: NextRequest): string {
+  if (process.env.LEAD_WORKFLOW_BASE_URL) {
+    return process.env.LEAD_WORKFLOW_BASE_URL;
+  }
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    return process.env.NEXT_PUBLIC_APP_URL;
+  }
+
+  const forwardedHost = req.headers.get('x-forwarded-host');
+  const forwardedProto = req.headers.get('x-forwarded-proto');
+  if (forwardedHost) {
+    const proto = forwardedProto || 'https';
+    return `${proto}://${forwardedHost}`;
+  }
+
+  const host = req.headers.get('host');
+  if (host) {
+    const proto = req.nextUrl.protocol?.replace(':', '') || 'http';
+    return `${proto}://${host}`;
+  }
+
+  return req.nextUrl.origin || 'http://localhost:3000';
 }
 
 /**
@@ -46,9 +61,9 @@ export async function GET(request: NextRequest) {
       return new NextResponse('Email draft not found', { status: 404 });
     }
 
-    const baseUrl = getBaseUrl(request);
-    const approveUrl = `${baseUrl}/api/lead-notification-workflow/approve`;
-    const editUrl = `${baseUrl}/api/lead-notification-workflow/edit?workflowId=${workflowId}`;
+    // Use relative paths in HTML actions to ensure browser posts to current origin.
+    const approveUrl = '/api/lead-notification-workflow/approve';
+    const editUrl = `/api/lead-notification-workflow/edit?workflowId=${workflowId}`;
 
     // Return HTML page for approval
     const html = `
@@ -371,7 +386,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Call send-sales-email API
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+    const baseUrl = resolveInternalBaseUrl(request);
     const authSecret = process.env.LEAD_NOTIFICATION_AUTH_SECRET;
 
     logger.info('Calling send-sales-email API', { workflowId, baseUrl });

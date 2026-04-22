@@ -37,9 +37,10 @@ export async function GET(request: NextRequest) {
       return new NextResponse('Email draft not found', { status: 404 });
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
-    const submitUrl = `${baseUrl}/api/lead-notification-workflow/edit`;
-    const approveUrl = `${baseUrl}/api/lead-notification-workflow/approve?workflowId=${workflowId}`;
+    // Use same-origin relative paths in browser HTML to avoid internal/proxy origins
+    // (e.g. https://localhost:8080) leaking into client-side fetch URLs.
+    const submitUrl = '/api/lead-notification-workflow/edit';
+    const approveUrl = `/api/lead-notification-workflow/approve?workflowId=${workflowId}`;
 
     // Return HTML form for editing
     const html = `

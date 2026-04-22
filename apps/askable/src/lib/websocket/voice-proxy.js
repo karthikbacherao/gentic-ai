@@ -139,16 +139,33 @@ function formatToolCallArgsForLog(args) {
   return out;
 }
 
+// Keep unit tests hermetic; avoid connecting to external Redis in vitest runs.
+function createTestRedisClient() {
+  const store = new Map();
+  return {
+    async set(key, value) {
+      store.set(key, value);
+      return 'OK';
+    },
+    async get(key) {
+      return store.has(key) ? store.get(key) : null;
+    },
+  };
+}
+
 // Initialize Redis client (same env as @/lib/redis so API and ws-server share the same instance)
-const redis = new Redis({
-  connectTimeout: 10000,
-  retryStrategy(times) {
-    return Math.min(times * 50, 2000);
-  },
-  host: process.env.REDIS_HOST ?? '127.0.0.1',
-  port: Number(process.env.REDIS_PORT ?? 6379),
-  ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
-});
+const isUnitTestEnv = process.env.NODE_ENV === 'test' || !!process.env.VITEST;
+const redis = isUnitTestEnv
+  ? createTestRedisClient()
+  : new Redis({
+      connectTimeout: 10000,
+      retryStrategy(times) {
+        return Math.min(times * 50, 2000);
+      },
+      host: process.env.REDIS_HOST ?? '127.0.0.1',
+      port: Number(process.env.REDIS_PORT ?? 6379),
+      ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
+    });
 
 /**
  * Store session information (called from the proxy route)

@@ -41,7 +41,7 @@ export default function AskableHeader() {
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
             <Button
               variant="contained"
-              href="https://calendly.com/karthik-gentic"
+              href="https://calendar.app.google/6B7qimdCDFTEFrPF8"
               target="_blank"
               rel="noopener noreferrer"
               sx={{

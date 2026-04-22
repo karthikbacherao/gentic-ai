@@ -35,14 +35,15 @@ describe('conversation-summary live leads (AS-WS-2-8)', () => {
         email: 'jane@example.com',
       });
       expect(mockSet).toHaveBeenCalledTimes(1);
-      const [key, value, options] = mockSet.mock.calls[0];
+      const [key, value, mode, ttl] = mockSet.mock.calls[0];
       expect(key).toBe('conversation:live:agent:agent-1:sess-1');
       expect(JSON.parse(value as string)).toEqual({
         sessionId: 'sess-1',
         collectedData: { name: 'Jane', email: 'jane@example.com' },
         timestamp: expect.any(Number),
       });
-      expect(options).toEqual({ ex: 3600 });
+      expect(mode).toBe('EX');
+      expect(ttl).toBe(3600);
     });
 
     it('does not call redis when agentId is empty', async () => {
@@ -61,7 +62,8 @@ describe('conversation-summary live leads (AS-WS-2-8)', () => {
       expect(mockSet).toHaveBeenCalledWith(
         'conversation:live:agent:agent-1:sess-1',
         expect.any(String),
-        { ex: 3600 }
+        'EX',
+        3600
       );
     });
   });
@@ -77,7 +79,13 @@ describe('conversation-summary live leads (AS-WS-2-8)', () => {
       mockScan.mockResolvedValue(['0', []]);
       const result = await getLiveLeadsByAgentId('agent-1');
       expect(result).toEqual([]);
-      expect(mockScan).toHaveBeenCalledWith('0', { match: 'conversation:live:agent:agent-1:*', count: 50 });
+      expect(mockScan).toHaveBeenCalledWith(
+        '0',
+        'MATCH',
+        'conversation:live:agent:agent-1:*',
+        'COUNT',
+        50
+      );
     });
 
     it('returns live leads sorted by timestamp descending', async () => {
