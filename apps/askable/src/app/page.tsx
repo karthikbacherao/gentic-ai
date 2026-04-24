@@ -1,10 +1,18 @@
 import React from 'react';
-import HomepageV1 from '@/components/homepage-v1/HomepageV1';
+import HomepageV2 from '@/components/homepage-v2/HomepageV2';
+import { resolveHomepageV2Option } from '@/components/homepage-v2/version';
 
 /**
- * Default homepage: v1 (legacy MainHero + sections).
- * New marketing homepage: /v2 (?option=a|b).
+ * Default homepage: v2.
+ * Legacy homepage remains available at /v1.
  */
-export default function HomePage() {
-  return <HomepageV1 />;
+type HomePageProps = {
+  searchParams?: {
+    option?: string;
+  };
+};
+
+export default function HomePage({ searchParams }: HomePageProps) {
+  const option = resolveHomepageV2Option(searchParams?.option);
+  return <HomepageV2 option={option} />;
 }

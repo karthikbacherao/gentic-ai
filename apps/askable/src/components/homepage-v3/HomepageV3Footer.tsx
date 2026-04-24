@@ -55,7 +55,7 @@ export default function HomepageV3Footer({ columns, brandLabel, links }: Homepag
                 </Typography>
                 {column.items.map((item) => (
                   <MuiLink
-                    key={item.href}
+                    key={`${column.id}-${item.label}-${item.href}`}
                     component={NextLink}
                     href={item.href}
                     underline="hover"

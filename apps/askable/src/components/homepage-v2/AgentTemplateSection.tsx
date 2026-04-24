@@ -32,6 +32,7 @@ type AgentFeature = {
 
 type AgentTemplate = {
   name: string;
+  agentId: string;
   avatarLabel: string;
   accent: string;
   description: string;
@@ -41,6 +42,7 @@ type AgentTemplate = {
 const ALL_AGENT_TEMPLATES: AgentTemplate[] = [
   {
     name: 'Customer Support Agent',
+    agentId: 'askable-customer-support',
     avatarLabel: 'CS',
     accent: '#0ea5e9',
     description:
@@ -53,6 +55,7 @@ const ALL_AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     name: '24/7 Receptionist Agent',
+    agentId: 'askable-receptionist',
     avatarLabel: 'RX',
     accent: '#6366f1',
     description:
@@ -65,6 +68,7 @@ const ALL_AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     name: 'Lead Qualification Agent',
+    agentId: 'askable-lead-qualification',
     avatarLabel: 'LQ',
     accent: '#14b8a6',
     description:
@@ -77,6 +81,7 @@ const ALL_AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     name: 'Meeting Scheduling Agent',
+    agentId: 'askable-meeting-scheduling',
     avatarLabel: 'MS',
     accent: '#3b82f6',
     description:
@@ -89,6 +94,7 @@ const ALL_AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     name: 'Site Visit Booking Agent',
+    agentId: 'askable-site-visit-booking',
     avatarLabel: 'SV',
     accent: '#a855f7',
     description:
@@ -101,6 +107,7 @@ const ALL_AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     name: 'FAQ Answering Agent',
+    agentId: 'askable-faq',
     avatarLabel: 'FAQ',
     accent: '#8b5cf6',
     description:
@@ -113,6 +120,7 @@ const ALL_AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     name: 'Website Agent',
+    agentId: 'askable-website',
     avatarLabel: 'WA',
     accent: '#0ea5e9',
     description:
@@ -125,6 +133,7 @@ const ALL_AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     name: 'Telephony Agent',
+    agentId: 'askable-telephony',
     avatarLabel: 'TA',
     accent: '#fb7185',
     description:
@@ -137,6 +146,7 @@ const ALL_AGENT_TEMPLATES: AgentTemplate[] = [
   },
   {
     name: 'Sales Enablement Agent',
+    agentId: 'askable-sales',
     avatarLabel: 'SE',
     accent: '#f97316',
     description:
@@ -155,7 +165,7 @@ const VISIBLE_AGENT_COUNT = 3;
 export default function AgentTemplateSection({ option }: AgentTemplateSectionProps) {
   void option;
 
-  const handleDialAgent = React.useCallback(() => {
+  const handleDialAgent = React.useCallback((agentId: string) => {
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches) {
       const phoneNumber = process.env.NEXT_PUBLIC_ASKABLE_AGENT_PHONE ?? '+18005551234';
       window.location.href = `tel:${phoneNumber}`;
@@ -167,7 +177,7 @@ export default function AgentTemplateSection({ option }: AgentTemplateSectionPro
       return;
     }
 
-    window.location.href = askableHomepageV2Links.ctas.agentTemplates.dialPhoneFallback;
+    window.location.href = `/agent/${agentId}?auto-start=true`;
   }, []);
 
   return (
@@ -216,7 +226,7 @@ export default function AgentTemplateSection({ option }: AgentTemplateSectionPro
   );
 }
 
-function AgentCard({ agent, onDialAgent }: { agent: AgentTemplate; onDialAgent: () => void }) {
+function AgentCard({ agent, onDialAgent }: { agent: AgentTemplate; onDialAgent: (agentId: string) => void }) {
   return (
     <Card sx={{ borderRadius: 3, border: '1px solid #e2e8f0', boxShadow: 'none', height: '100%' }}>
       <CardContent sx={{ p: { xs: 2, md: 2.4 }, display: 'flex', flexDirection: 'column', gap: 1.35, height: '100%' }}>
@@ -254,11 +264,11 @@ function AgentCard({ agent, onDialAgent }: { agent: AgentTemplate; onDialAgent: 
         </Stack>
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 'auto' }}>
-          <Button component="a" href={askableHomepageV2Links.ctas.agentTemplates.clickToSpeak} variant="contained" sx={{ textTransform: 'none', fontWeight: 700, flex: 1 }}>
+          <Button component="a" href={`/agent/${agent.agentId}?auto-start=true`} variant="contained" sx={{ textTransform: 'none', fontWeight: 700, flex: 1 }}>
             Click to speak
           </Button>
           <Button
-            onClick={onDialAgent}
+            onClick={() => onDialAgent(agent.agentId)}
             variant="outlined"
             startIcon={<PhoneInTalkRoundedIcon />}
             sx={{ textTransform: 'none', fontWeight: 700, flex: 1 }}

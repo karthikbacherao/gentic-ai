@@ -7,7 +7,7 @@ export const askableHomepageV2Links = {
       'Contact Us': '/contact',
     },
     ctas: {
-      tryDemo: '/demo',
+      tryDemo: '/agent/askable-sales?auto-start=true',
       bookFounderDemo: '/book-founder-demo',
     },
     product: {
@@ -27,17 +27,17 @@ export const askableHomepageV2Links = {
       travel: '/industries/travel',
     },
     resources: {
-      documentation: '/docs',
-      apiReference: '/docs/api',
-      guides: '/docs/guides',
-      blog: '/blog',
-      changelog: '/changelog',
-      security: '/security',
-      roadmap: '/roadmap',
-      trust: '/trust',
-      developerHub: '/developers',
-      openSource: 'https://github.com',
-      apiStatus: '/status',
+      documentation: 'https://docs.gentic.in',
+      apiReference: 'https://github.com/gentic-ai/askable-widget',
+      guides: 'https://docs.gentic.in',
+      blog: 'https://www.gentic.in/blog',
+      changelog: 'https://www.gentic.in',
+      security: 'https://www.gentic.in',
+      roadmap: 'https://www.gentic.in',
+      trust: 'https://www.gentic.in',
+      developerHub: 'https://github.com/gentic-ai/askable-widget',
+      openSource: 'https://github.com/gentic-ai/askable-widget',
+      apiStatus: 'https://www.gentic.in',
     },
   },
   ctas: {
@@ -47,8 +47,8 @@ export const askableHomepageV2Links = {
     },
     agentTemplates: {
       exploreMoreAgents: '/agents',
-      clickToSpeak: '/widget/test',
-      dialPhoneFallback: '/widget/test',
+      clickToSpeak: '/agent/askable-sales?auto-start=true',
+      dialPhoneFallback: '/agent/askable-sales?auto-start=true',
     },
   },
 } as const;

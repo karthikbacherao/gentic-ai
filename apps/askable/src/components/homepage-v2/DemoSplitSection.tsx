@@ -51,7 +51,7 @@ export default function DemoSplitSection() {
                   Test lead qualification, contextual responses, and handoff behavior directly in a website flow.
                 </Typography>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.2}>
-                  <Button variant="contained" href="/widget/test" sx={{ textTransform: 'none' }}>
+                  <Button variant="contained" href="/agent/askable-sales?auto-start=true" sx={{ textTransform: 'none' }}>
                     Start web demo
                   </Button>
                   <Button variant="outlined" href="/demo-landing" sx={{ textTransform: 'none' }}>

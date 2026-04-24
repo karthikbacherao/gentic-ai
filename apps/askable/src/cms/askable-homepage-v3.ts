@@ -40,9 +40,9 @@ export const askableHomepageV3MegaMenu: HomepageV3MegaColumn[] = [
     id: 'platform',
     label: 'Platform',
     items: [
-      { label: 'Document Champion', href: '/platform/documents', description: 'PDFs to knowledge, fast.' },
-      { label: 'Analytics Dashboard', href: '/platform/analytics', description: 'Latency, intents, outcomes.' },
-      { label: 'API Docs', href: '/platform/api', description: 'Integrate Askable anywhere.' },
+      { label: 'Document Champion', href: 'https://www.gentic.in', description: 'PDFs to knowledge, fast.' },
+      { label: 'Analytics Dashboard', href: 'https://www.gentic.in', description: 'Latency, intents, outcomes.' },
+      { label: 'API Docs', href: 'https://www.gentic.in', description: 'Integrate Askable anywhere.' },
     ],
   },
   {
@@ -50,8 +50,8 @@ export const askableHomepageV3MegaMenu: HomepageV3MegaColumn[] = [
     label: 'Company',
     items: [
       { label: 'Pricing', href: '/pricing', description: 'Usage-based, no surprises.' },
-      { label: 'Security', href: '/security', description: 'Audits, DPA, roadmap.' },
-      { label: 'About Us', href: '/about', description: 'Team & mission.' },
+      { label: 'Security', href: 'https://www.gentic.in', description: 'Audits, DPA, roadmap.' },
+      { label: 'About Us', href: 'https://www.gentic.in', description: 'Team & mission.' },
     ],
   },
 ];
@@ -60,9 +60,9 @@ export const askableHomepageV3Nav = {
   brandLabel: 'Askable',
   brandHref: '/',
   startFreeTrialLabel: 'Start Free Trial',
-  startFreeTrialHref: '/signup',
+  startFreeTrialHref: 'https://www.gentic.in',
   bookDemoLabel: 'Book Founder Demo',
-  bookDemoHref: '/demo',
+  bookDemoHref: 'https://www.gentic.in',
   megaMenu: askableHomepageV3MegaMenu,
 } as const;
 
@@ -72,9 +72,9 @@ export const askableHomepageV3Hero = {
   subheadline:
     'Transform browsers into buyers with autonomous voice agents. Drive 40% higher engagement and reduce support overhead instantly.',
   ctaPrimaryLabel: 'Start Free Trial',
-  ctaPrimaryHref: '/signup',
+  ctaPrimaryHref: 'https://www.gentic.in',
   ctaSecondaryLabel: 'Book Founder Demo',
-  ctaSecondaryHref: '/demo',
+  ctaSecondaryHref: 'https://www.gentic.in',
   trustMarquee: {
     items: [
       { id: 'soc2', label: 'SOC 2 Type II' },
@@ -213,7 +213,7 @@ export const askableHomepageV3Deployment = {
       description: 'One script tag on web; telephony via SIP or PSTN handoff when you are ready.',
     },
   ],
-  scriptSnippet: '<script src="https://cdn.askable.ai/agent.js" async></script>',
+  scriptSnippet: '<script src="https://cdn.askable.in/agent.js" async></script>',
 } as const;
 
 /** Pricing preview (section 7) */
@@ -261,7 +261,7 @@ export const askableHomepageV3PricingPreview = {
 export const askableHomepageV3FinalCta = {
   primaryTitle: 'Start Scaling Your Voice Support Today.',
   primaryCtaLabel: 'Start Free Trial',
-  primaryCtaHref: '/signup',
+  primaryCtaHref: 'https://www.gentic.in',
   founderTitle: 'Not sure where to start?',
   founderBody:
     'Consult with Karthik, our founder, to build your first voice workflow — no pressure, just a working plan.',
@@ -270,14 +270,14 @@ export const askableHomepageV3FinalCta = {
   formCompanyLabel: 'Company name',
   formIndustryLabel: 'Industry',
   formSubmitLabel: 'Book Demo',
-  formSubmitHref: '/demo',
+  formSubmitHref: 'https://www.gentic.in',
 } as const;
 
 /** Footer links */
 export const askableHomepageV3Footer = {
   resourceLinks: [
-    { label: 'GitHub', href: 'https://github.com/' },
-    { label: 'Blog', href: '/blog' },
+    { label: 'GitHub', href: 'https://github.com/gentic-ai/askable-widget' },
+    { label: 'Blog', href: 'https://www.gentic.in/blog' },
   ],
-  socialLinks: [{ label: 'LinkedIn', href: 'https://www.linkedin.com/company/askable-ai/' }],
+  socialLinks: [{ label: 'LinkedIn', href: 'https://www.linkedin.com/company/105597897' }],
 } as const;

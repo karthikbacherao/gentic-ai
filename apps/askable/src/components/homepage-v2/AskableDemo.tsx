@@ -10,9 +10,13 @@ import { AskableWSWidgetComponent, type WidgetState } from '@/widget/askable-ws'
 
 type DemoUiState = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'ready' | 'error';
 type DemoVariant = 'gradient' | 'mesh';
+type AskableDemoProps = {
+  forcedAgentId?: string;
+  autoStart?: boolean;
+};
 
 const AGENT_ID_INDIA = 'askable-homepage';
-const AGENT_ID_GLOBAL = 'askable-homepage-en';
+const AGENT_ID_GLOBAL = 'askable-homepage';
 const AB_STORAGE_KEY = 'askable-homepage-demo-variant';
 
 function hashString(input: string): string {
@@ -86,8 +90,8 @@ function emitMetric(name: string, payload: Record<string, unknown>) {
   (window as unknown as { dataLayer?: unknown[] }).dataLayer?.push({ event: 'askable_homepage_demo', ...body });
 }
 
-export default function AskableDemo() {
-  const [agentId, setAgentId] = React.useState(AGENT_ID_GLOBAL);
+export default function AskableDemo({ forcedAgentId, autoStart = false }: AskableDemoProps) {
+  const [agentId, setAgentId] = React.useState(forcedAgentId || AGENT_ID_GLOBAL);
   const [variant, setVariant] = React.useState<DemoVariant>('gradient');
 
   const [sessionError, setSessionError] = React.useState<string | null>(null);
@@ -105,10 +109,17 @@ export default function AskableDemo() {
   const micApiRef = React.useRef<{ handleMicClick: () => void; disconnect: () => void } | null>(null);
   const pendingMicAfterSessionRef = React.useRef(false);
   const mountedRef = React.useRef(false);
+  const autoStartedRef = React.useRef(false);
 
   React.useEffect(() => {
     mountedRef.current = true;
     setVariant(pickVariant());
+    if (forcedAgentId) {
+      emitMetric('demo_view', { variant: pickVariant(), agentId: forcedAgentId, forced: true });
+      return () => {
+        mountedRef.current = false;
+      };
+    }
     void (async () => {
       const inIndia = await isLikelyIndiaUser();
       if (!mountedRef.current) return;
@@ -119,7 +130,7 @@ export default function AskableDemo() {
     return () => {
       mountedRef.current = false;
     };
-  }, []);
+  }, [forcedAgentId]);
 
   React.useEffect(() => {
     const id = window.setInterval(() => {
@@ -178,7 +189,7 @@ export default function AskableDemo() {
     sessionStartRef.current = Date.now();
     try {
       const fingerprint = await buildFingerprint();
-      const language = agentId === AGENT_ID_INDIA ? 'hi' : 'en';
+      const language = agentId === AGENT_ID_INDIA || agentId.endsWith('-hi') ? 'hi' : 'en';
       const res = await fetch('/api/playground/ws-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -239,6 +250,12 @@ export default function AskableDemo() {
     }
     micApiRef.current?.handleMicClick();
   }, [agentId, variant, uiState, applying, widgetState?.isRecording, wsUrl, applyConfiguration]);
+
+  React.useEffect(() => {
+    if (!autoStart || autoStartedRef.current || applying) return;
+    autoStartedRef.current = true;
+    void handleMicPress();
+  }, [autoStart, applying, handleMicPress]);
 
   const bgStyle =
     variant === 'mesh'
@@ -383,7 +400,7 @@ export default function AskableDemo() {
       {wsUrl && sessionId ? (
         <AskableWSWidgetComponent
           key={sessionId}
-          language={agentId === AGENT_ID_INDIA ? 'hi' : 'en'}
+          language={agentId === AGENT_ID_INDIA || agentId.endsWith('-hi') ? 'hi' : 'en'}
           wsUrl={wsUrl}
           sessionId={sessionId}
           initialConnected={false}
