@@ -1,0 +1,115 @@
+'use client';
+
+import React from 'react';
+import NextLink from 'next/link';
+import { Box, Container, Link as MuiLink, Stack, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
+
+type FooterColumn = (typeof import('@/cms/askable-homepage-v3').askableHomepageV3MegaMenu)[number];
+type FooterLinks = typeof import('@/cms/askable-homepage-v3').askableHomepageV3Footer;
+
+export type HomepageV3FooterProps = {
+  columns: readonly FooterColumn[];
+  brandLabel: string;
+  links: FooterLinks;
+};
+
+export default function HomepageV3Footer({ columns, brandLabel, links }: HomepageV3FooterProps) {
+  return (
+    <Box
+      component="footer"
+      sx={(theme) => ({
+        py: { xs: 4, md: 6 },
+        mt: 0,
+        bgcolor: theme.palette.mode === 'dark' ? 'grey.950' : 'grey.900',
+        color: alpha('#fff', 0.9),
+        borderTop: `1px solid ${alpha(theme.palette.divider, 0.3)}`,
+      })}
+    >
+      <Container maxWidth="lg">
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={4} justifyContent="space-between">
+          <Stack spacing={1.25} sx={{ maxWidth: 360 }}>
+            <Typography variant="h6" sx={{ fontWeight: 800, color: 'common.white' }}>
+              {brandLabel}
+            </Typography>
+            <Typography variant="body2" sx={{ color: alpha('#fff', 0.72), lineHeight: 1.6 }}>
+              Voice AI agents for support, booking, and sales. Built for scale with transparent pricing.
+            </Typography>
+            <Typography variant="caption" sx={{ color: alpha('#fff', 0.66), lineHeight: 1.5 }}>
+              We take security seriously. Contact us for our latest security audits and data processing agreements.
+            </Typography>
+          </Stack>
+
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={{ xs: 2, sm: 4, md: 6 }}
+            sx={{ flexWrap: 'wrap' }}
+          >
+            {columns.map((column) => (
+              <Stack key={column.id} spacing={1} sx={{ minWidth: 150 }}>
+                <Typography
+                  variant="overline"
+                  sx={{ color: alpha('#fff', 0.62), fontWeight: 800, letterSpacing: 0.08 }}
+                >
+                  {column.label}
+                </Typography>
+                {column.items.map((item) => (
+                  <MuiLink
+                    key={item.href}
+                    component={NextLink}
+                    href={item.href}
+                    underline="hover"
+                    sx={{ color: alpha('#fff', 0.88), fontWeight: 600, fontSize: '0.9rem' }}
+                  >
+                    {item.label}
+                  </MuiLink>
+                ))}
+              </Stack>
+            ))}
+          </Stack>
+        </Stack>
+
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1.5}
+          justifyContent="space-between"
+          alignItems={{ xs: 'flex-start', sm: 'center' }}
+          sx={{ mt: 4, pt: 2, borderTop: `1px solid ${alpha('#fff', 0.14)}` }}
+        >
+          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
+            {links.resourceLinks.map((item) => (
+              <MuiLink
+                key={item.label}
+                component={NextLink}
+                href={item.href}
+                underline="hover"
+                sx={{ color: alpha('#fff', 0.72), fontWeight: 600, fontSize: '0.85rem' }}
+              >
+                {item.label}
+              </MuiLink>
+            ))}
+          </Stack>
+          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
+            {links.socialLinks.map((item) => (
+              <MuiLink
+                key={item.label}
+                component={NextLink}
+                href={item.href}
+                target="_blank"
+                rel="noreferrer"
+                underline="hover"
+                sx={{ color: alpha('#fff', 0.8), fontWeight: 700, fontSize: '0.85rem' }}
+              >
+                {item.label}
+              </MuiLink>
+            ))}
+          </Stack>
+        </Stack>
+
+        <Typography variant="caption" sx={{ display: 'block', mt: 2, color: alpha('#fff', 0.55) }}>
+          {`© ${new Date().getFullYear()} ${brandLabel}. All rights reserved.`}
+        </Typography>
+      </Container>
+    </Box>
+  );
+}

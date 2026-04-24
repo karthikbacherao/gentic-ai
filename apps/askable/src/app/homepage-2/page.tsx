@@ -1,33 +1,13 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import React from 'react';
-import { Box } from '@mui/material';
-import {
-  HeroSection,
-  ROISection,
-  FeaturesSection,
-  IndustrySolutionsSection,
-  IndustryGridSection,
-  CTASection,
-  FooterSection,
-} from './homepage';
+type Homepage2PageProps = {
+  searchParams?: {
+    option?: string;
+  };
+};
 
-export default function HomePage() {
-  return (
-    <Box
-      sx={{
-        margin: 0,
-        padding: 0,
-        overflowX: 'hidden',
-      }}
-    >
-      <HeroSection />
-      <ROISection />
-      <FeaturesSection />
-      <IndustrySolutionsSection />
-      <IndustryGridSection />
-      <CTASection />
-      <FooterSection />
-    </Box>
-  );
+/** Legacy URL: v2 homepage now lives at /v2 */
+export default function Homepage2Page({ searchParams }: Homepage2PageProps) {
+  const option = searchParams?.option;
+  redirect(option ? `/v2?option=${encodeURIComponent(option)}` : '/v2');
 }

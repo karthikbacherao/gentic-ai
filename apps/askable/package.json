@@ -55,6 +55,7 @@
   },
   "dependencies": {
     "@google/genai": "^1.19.0",
+    "@mui/x-charts": "^9.0.2",
     "@next/third-parties": "^16.0.7",
     "@prisma/client": "^6.13.0",
     "@prisma/nextjs-monorepo-workaround-plugin": "^7.4.0",
@@ -69,6 +70,7 @@
     "alawmulaw": "^6.0.0",
     "concurrently": "^9.1.0",
     "dotenv": "^17.2.3",
+    "framer-motion": "^12.38.0",
     "ioredis": "^5.10.1",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.453.0",

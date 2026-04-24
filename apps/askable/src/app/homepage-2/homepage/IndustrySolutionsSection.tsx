@@ -1,284 +1,284 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Box,
-  Container,
-  Typography,
-  Tabs,
-  Tab,
+  Button,
   Card,
   CardContent,
+  Chip,
+  Container,
+  Tab,
   Stack,
-  Button,
-  useTheme,
-  useMediaQuery,
+  Tabs,
+  Typography,
 } from '@mui/material';
-import { styled } from '@mui/material/styles';
+import ArrowOutwardRoundedIcon from '@mui/icons-material/ArrowOutwardRounded';
+import QueryStatsRoundedIcon from '@mui/icons-material/QueryStatsRounded';
+import GavelRoundedIcon from '@mui/icons-material/GavelRounded';
+import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded';
+import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
+import LanguageRoundedIcon from '@mui/icons-material/LanguageRounded';
+import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded';
+import AutoGraphRoundedIcon from '@mui/icons-material/AutoGraphRounded';
 
-const SolutionsContainer = styled(Box)(({ theme }) => ({
-  padding: '80px 0',
-  background: 'linear-gradient(180deg, #f8fafc 0%, #ffffff 100%)',
-  position: 'relative',
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    background: `
-      radial-gradient(circle at 30% 20%, rgba(79, 70, 229, 0.05) 0%, transparent 50%),
-      radial-gradient(circle at 70% 80%, rgba(236, 72, 153, 0.05) 0%, transparent 50%)
-    `,
-    pointerEvents: 'none',
-  },
-}));
+type IndustryFeature = {
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+};
 
-const StyledTabs = styled(Tabs)(({ theme }) => ({
-  '& .MuiTabs-indicator': {
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    height: '4px',
-    borderRadius: '2px',
-  },
-  '& .MuiTab-root': {
-    textTransform: 'none',
-    fontSize: '1.1rem',
-    fontWeight: 600,
-    color: '#64748b',
-    '&.Mui-selected': {
-      color: '#667eea',
-    },
-  },
-}));
+type IndustrySolution = {
+  key: string;
+  label: string;
+  headline: string;
+  details: string;
+  callouts: string[];
+  features: IndustryFeature[];
+};
 
-const SolutionCard = styled(Card)(({ theme }) => ({
-  borderRadius: '20px',
-  background: 'rgba(255, 255, 255, 0.9)',
-  backdropFilter: 'blur(10px)',
-  border: '1px solid rgba(255, 255, 255, 0.2)',
-  boxShadow: '0 10px 30px rgba(0, 0, 0, 0.08)',
-  transition: 'all 0.3s ease',
-  '&:hover': {
-    transform: 'translateY(-5px)',
-    boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
-  },
-}));
-
-const CTAButton = styled(Button)(({ theme }) => ({
-  borderRadius: '25px',
-  padding: '12px 32px',
-  fontSize: '1rem',
-  fontWeight: 600,
-  textTransform: 'none',
-  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-  color: 'white',
-  boxShadow: '0 8px 25px rgba(102, 126, 234, 0.3)',
-  '&:hover': {
-    background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
-    boxShadow: '0 12px 35px rgba(102, 126, 234, 0.4)',
-    transform: 'translateY(-2px)',
-  },
-  transition: 'all 0.3s ease',
-}));
-
-const solutionsData = [
+const INDUSTRY_SOLUTIONS: IndustrySolution[] = [
   {
-    id: 'support',
-    label: 'Customer Support',
-    title: 'Resolve Issues Faster with a Voice of Reassurance',
-    description: 'Transform your customer support from a cost center to a loyalty driver. Askable provides an accessible, empathetic, and immediate first point of contact that resolves issues faster and improves satisfaction.',
+    key: 'ecommerce',
+    label: 'E-commerce',
+    headline: 'Turn browsing intent into completed checkouts',
+    details:
+      'Askable acts as a shopping assistant that answers product, policy, and delivery questions instantly on website and phone. It reduces checkout drop-offs and improves buyer confidence across high-intent journeys.',
+    callouts: ['Product Q&A at point-of-purchase', 'Order + delivery status automation', 'Cart rescue with proactive outreach'],
     features: [
       {
-        title: 'Instant Verbal Resolution',
-        description: 'Customers get immediate, spoken answers 24/7, dramatically reducing wait times and customer frustration.',
+        title: 'Conversion Guidance',
+        description:
+          'Guide visitors through product discovery, side-by-side comparisons, and checkout confidence with context-aware prompts that reduce indecision at high-intent moments.',
+        icon: <QueryStatsRoundedIcon fontSize="small" />,
       },
       {
-        title: 'Reduce Call Center Volume',
-        description: 'By handling Tier-1 and repetitive queries, Askable frees up your support agents and lowers operational costs.',
+        title: 'Post-purchase Support',
+        description:
+          'Resolve tracking, returns, exchanges, and policy questions instantly across website and telephony so buyers get fast answers without waiting for a support queue.',
+        icon: <LocalShippingRoundedIcon fontSize="small" />,
       },
       {
-        title: 'Enhanced Accessibility',
-        description: 'A voice-first interface makes support accessible to a wider range of customers, including those with visual impairments or difficulty typing.',
+        title: 'Revenue Recovery',
+        description:
+          'Detect hesitation signals in conversation and trigger personalized reminders or outbound follow-ups that recover abandoned carts and stalled checkouts.',
+        icon: <AutoGraphRoundedIcon fontSize="small" />,
       },
     ],
-    ctaText: 'Reimagine Your Customer Support',
   },
   {
-    id: 'sales',
-    label: 'Sales Enablement',
-    title: 'Guide Every Buyer with a Personal AI Sales Consultant',
-    description: 'Create a high-touch sales experience at scale. Askable acts as an on-demand sales expert on your website, guiding customers, answering product questions, and nurturing leads around the clock.',
+    key: 'saas-tech',
+    label: 'SaaS & Tech',
+    headline: 'Shorten sales cycles and improve onboarding outcomes',
+    details:
+      'For complex products, Askable qualifies leads, explains technical value clearly, and supports onboarding with contextual voice assistance. Teams capture more qualified pipeline while reducing repetitive support load.',
+    callouts: ['Intelligent lead qualification flows', 'Feature education on demand', 'Onboarding support at scale'],
     features: [
       {
-        title: 'Voice-Guided Selling',
-        description: 'Proactively assist shoppers by helping them compare products, understand features, and find what they\'re looking for, just like an in-store assistant.',
+        title: 'Intent Qualification',
+        description:
+          'Capture intent, company size, stack maturity, and urgency through dynamic qualification flows, then route each lead into the right demo, sales, or self-serve path.',
+        icon: <QueryStatsRoundedIcon fontSize="small" />,
       },
       {
-        title: '24/7 Lead Qualification',
-        description: 'Engage every website visitor in a natural conversation, qualify their needs, and automatically schedule demos or route them to the right sales representative.',
+        title: 'Technical Discovery',
+        description:
+          'Handle API, architecture, pricing, and integration questions with knowledge-grounded responses so prospects get accurate technical clarity before speaking to sales.',
+        icon: <LanguageRoundedIcon fontSize="small" />,
       },
       {
-        title: 'Overcome Purchase Hesitation',
-        description: 'Instantly address last-minute questions and concerns at the point of decision, reducing cart abandonment and increasing revenue.',
+        title: 'Activation Workflows',
+        description:
+          'Reduce time-to-value with guided onboarding, milestone nudges, and escalation to humans when needed so new users reach first success faster.',
+        icon: <SupportAgentRoundedIcon fontSize="small" />,
       },
     ],
-    ctaText: 'Amplify Your Sales Team',
   },
   {
-    id: 'faq',
-    label: 'FAQ Automation',
-    title: 'Transform Your FAQ Page into a Conversation',
-    description: 'Your customers don\'t want to read a wall of text. They want answers. Askable turns your static knowledge base into a dynamic, conversational resource where users can simply ask their questions and get instant, spoken replies.',
+    key: 'real-estate',
+    label: 'Real Estate',
+    headline: 'Capture and qualify every property lead, 24/7',
+    details:
+      'Askable engages each inquiry instantly, captures buyer/renter requirements, and schedules site visits automatically. It keeps high-intent prospects warm and improves broker productivity.',
+    callouts: ['Always-on lead intake', 'Automatic viewing coordination', 'Faster broker handoff with context'],
     features: [
       {
-        title: '"Just Ask" Experience',
-        description: 'Eliminate searching and scrolling. Users can get the exact information they need with a simple voice command.',
+        title: 'Lead Qualification',
+        description:
+          'Collect buyer/renter budget, preferred localities, timeline, financing status, and property intent conversationally before assigning to an agent.',
+        icon: <QueryStatsRoundedIcon fontSize="small" />,
       },
       {
-        title: 'Deeper Customer Insights',
-        description: 'Discover what your customers really want to know. Askable\'s analytics show you the most common questions, revealing gaps in your content and product.',
+        title: 'Visit Scheduling',
+        description:
+          'Coordinate site-visit slots across brokers, confirm availability in real time, and send reminders or reschedules through both voice and web conversations.',
+        icon: <CalendarMonthRoundedIcon fontSize="small" />,
       },
       {
-        title: 'Consistent, Accurate Information',
-        description: 'Ensure every customer gets the same, brand-approved answer every time, powered directly by your verified knowledge base.',
+        title: 'Listing Intelligence',
+        description:
+          'Answer listing-specific questions on amenities, approvals, floor plans, neighborhoods, and pricing details instantly to keep prospects engaged through decision-making.',
+        icon: <AutoGraphRoundedIcon fontSize="small" />,
       },
     ],
-    ctaText: 'Make Your Knowledge Base Talk',
+  },
+  {
+    key: 'bfsi',
+    label: 'BFSI',
+    headline: 'Deliver compliant, high-confidence customer conversations',
+    details:
+      'Askable supports BFSI teams with policy-aware voice automation for servicing, collections, and lead qualification. Institutions improve response speed while maintaining governance and consistency.',
+    callouts: ['Compliance-aligned scripts', 'Secure customer servicing', 'Scalable support and recovery operations'],
+    features: [
+      {
+        title: 'Compliance Guardrails',
+        description:
+          'Run policy-aligned scripts with configurable guardrails, auditable conversation trails, and controlled escalation paths for sensitive customer interactions.',
+        icon: <GavelRoundedIcon fontSize="small" />,
+      },
+      {
+        title: 'Financial Servicing',
+        description:
+          'Handle account servicing, eligibility checks, renewal status, and product queries quickly with consistent messaging across website and telephony channels.',
+        icon: <SupportAgentRoundedIcon fontSize="small" />,
+      },
+      {
+        title: 'Collections and Follow-up',
+        description:
+          'Automate reminder cadences and outreach journeys with respectful, personalized voice nudges that improve recovery outcomes without compromising customer experience.',
+        icon: <AutoGraphRoundedIcon fontSize="small" />,
+      },
+    ],
   },
 ];
 
 export const IndustrySolutionsSection: React.FC = () => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const [activeTab, setActiveTab] = useState(0);
-
-  const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
+  const [activeTab, setActiveTab] = React.useState(0);
+  const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
     setActiveTab(newValue);
   };
 
-  const currentSolution = solutionsData[activeTab];
+  const selected = INDUSTRY_SOLUTIONS[activeTab] ?? INDUSTRY_SOLUTIONS[0];
 
   return (
-    <SolutionsContainer>
+    <Box
+      sx={{
+        py: { xs: 7, md: 9 },
+        background: '#f3f4f6',
+      }}
+    >
       <Container maxWidth="lg">
-        <Stack spacing={6}>
-          {/* Section Header */}
-          <Stack spacing={3} alignItems="center" textAlign="center">
-            <Typography
-              variant={isMobile ? 'h3' : 'h2'}
-              fontWeight={700}
-              sx={{
-                color: '#1a202c',
-                maxWidth: 800,
-                lineHeight: 1.2,
-              }}
-            >
-              Custom-Tuned for Your Industry's Needs
+        <Stack spacing={4}>
+          <Stack spacing={2} alignItems="center" textAlign="center">
+            <Typography variant="h3" sx={{ color: '#0f172a', fontWeight: 800, lineHeight: 1.15, maxWidth: 900 }}>
+              Powerful Voice AI Solutions Across Industries
             </Typography>
-            <Typography
-              variant="h6"
-              sx={{
-                color: '#64748b',
-                maxWidth: 600,
-                fontWeight: 400,
-                lineHeight: 1.6,
-              }}
-            >
-              A voice for every business
+            <Typography sx={{ color: '#475569', maxWidth: 880 }}>
+              Askable is designed with industry-specific intelligence to deliver relevant, compliant, and effective
+              solutions across key verticals.
             </Typography>
           </Stack>
 
-          {/* Tabs */}
           <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-            <StyledTabs
+            <Tabs
               value={activeTab}
               onChange={handleTabChange}
-              variant={isMobile ? 'scrollable' : 'standard'}
+              variant="scrollable"
               scrollButtons="auto"
               allowScrollButtonsMobile
+              sx={{
+                maxWidth: '100%',
+                '& .MuiTabs-indicator': {
+                  height: 3,
+                  borderRadius: 10,
+                  background: 'linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%)',
+                },
+                '& .MuiTab-root': {
+                  textTransform: 'none',
+                  fontWeight: 800,
+                  fontSize: { xs: '1.08rem', md: '1.22rem' },
+                  color: '#64748b',
+                  minHeight: 42,
+                  '&.Mui-selected': {
+                    color: '#4338ca',
+                  },
+                },
+              }}
             >
-              {solutionsData.map((solution, index) => (
-                <Tab key={solution.id} label={solution.label} />
+              {INDUSTRY_SOLUTIONS.map((industry) => (
+                <Tab key={industry.key} label={industry.label} />
               ))}
-            </StyledTabs>
+            </Tabs>
           </Box>
 
-          {/* Solution Content */}
-          <SolutionCard>
-            <CardContent sx={{ p: 6 }}>
-              <Stack spacing={4}>
-                {/* Solution Header */}
-                <Stack spacing={3} alignItems="center" textAlign="center">
-                  <Typography
-                    variant={isMobile ? 'h4' : 'h3'}
-                    fontWeight={700}
-                    sx={{
-                      color: '#1a202c',
-                      lineHeight: 1.2,
-                    }}
-                  >
-                    {currentSolution.title}
-                  </Typography>
-                  <Typography
-                    variant="h6"
-                    sx={{
-                      color: '#64748b',
-                      fontWeight: 400,
-                      lineHeight: 1.6,
-                      maxWidth: 800,
-                    }}
-                  >
-                    {currentSolution.description}
-                  </Typography>
-                </Stack>
-
-                {/* Features Grid */}
-                <Stack
-                  direction={{ xs: 'column', md: 'row' }}
-                  spacing={4}
-                  sx={{ width: '100%' }}
-                >
-                  {currentSolution.features.map((feature, index) => (
-                    <Box key={index} sx={{ flex: 1 }}>
-                      <Stack spacing={2} textAlign="center">
-                        <Typography
-                          variant="h6"
-                          fontWeight={600}
-                          sx={{
-                            color: '#1a202c',
-                            lineHeight: 1.3,
-                          }}
-                        >
-                          {feature.title}
-                        </Typography>
-                        <Typography
-                          variant="body1"
-                          sx={{
-                            color: '#64748b',
-                            lineHeight: 1.6,
-                          }}
-                        >
-                          {feature.description}
-                        </Typography>
-                      </Stack>
-                    </Box>
-                  ))}
-                </Stack>
-
-                {/* CTA Button */}
-                <Box sx={{ display: 'flex', justifyContent: 'center', pt: 2 }}>
-                  <CTAButton size="large">
-                    {currentSolution.ctaText}
-                  </CTAButton>
-                </Box>
-              </Stack>
-            </CardContent>
-          </SolutionCard>
+          <IndustrySolutionPanel industry={selected} />
         </Stack>
       </Container>
-    </SolutionsContainer>
+    </Box>
   );
 };
 
 export default IndustrySolutionsSection;
+
+function IndustrySolutionPanel({ industry }: { industry: IndustrySolution }) {
+  return (
+    <Card
+      sx={{
+        borderRadius: 3,
+        border: '1px solid #dbe7ff',
+        boxShadow: 'none',
+        background: 'linear-gradient(180deg, #eaf3ff 0%, #dde9ff 52%, #edf3ff 100%)',
+      }}
+    >
+      <CardContent sx={{ p: { xs: 2.25, md: 3 } }}>
+        <Stack spacing={3}>
+          <Stack spacing={1.3}>
+            <Typography variant="h4" sx={{ color: '#0f172a', fontWeight: 900, lineHeight: 1.2, fontSize: { xs: '1.8rem', md: '2.1rem' } }}>
+              {industry.headline}
+            </Typography>
+            <Typography sx={{ color: '#475569', maxWidth: 980 }}>{industry.details}</Typography>
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+              {industry.callouts.map((callout) => (
+                <Chip key={callout} label={callout} size="small" />
+              ))}
+            </Stack>
+          </Stack>
+
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
+              gap: 1.5,
+            }}
+          >
+            {industry.features.map((feature) => (
+              <Card key={feature.title} sx={{ borderRadius: 2.2, border: '1px solid #e2e8f0', boxShadow: 'none' }}>
+                <CardContent sx={{ p: 1.8 }}>
+                  <Stack spacing={1}>
+                    <Stack direction="row" spacing={0.8} alignItems="center">
+                      <Box sx={{ color: '#4f46e5', display: 'inline-flex' }}>{feature.icon}</Box>
+                      <Typography sx={{ color: '#0f172a', fontWeight: 700, fontSize: 14.5 }}>{feature.title}</Typography>
+                    </Stack>
+                    <Typography sx={{ color: '#64748b', fontSize: 13.5, lineHeight: 1.55 }}>{feature.description}</Typography>
+                  </Stack>
+                </CardContent>
+              </Card>
+            ))}
+          </Box>
+
+          <Box>
+            <Button
+              component="a"
+              href={`/industry/${industry.key}`}
+              variant="contained"
+              endIcon={<ArrowOutwardRoundedIcon />}
+              sx={{ textTransform: 'none', fontWeight: 700 }}
+            >
+              Explore more
+            </Button>
+          </Box>
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}

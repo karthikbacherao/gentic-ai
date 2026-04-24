@@ -15,7 +15,7 @@ import { styled } from '@mui/material/styles';
 
 const IndustryGridContainer = styled(Box)(({ theme }) => ({
   padding: '80px 0',
-  background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+  background: '#eef2ff',
   position: 'relative',
   '&::before': {
     content: '""',
@@ -24,10 +24,7 @@ const IndustryGridContainer = styled(Box)(({ theme }) => ({
     left: 0,
     right: 0,
     bottom: 0,
-    background: `
-      radial-gradient(circle at 15% 25%, rgba(124, 58, 237, 0.05) 0%, transparent 50%),
-      radial-gradient(circle at 85% 75%, rgba(236, 72, 153, 0.05) 0%, transparent 50%)
-    `,
+    background: 'none',
     pointerEvents: 'none',
   },
 }));

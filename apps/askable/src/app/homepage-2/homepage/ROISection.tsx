@@ -15,7 +15,7 @@ import { styled } from '@mui/material/styles';
 
 const ROIContainer = styled(Box)(({ theme }) => ({
   padding: '80px 0',
-  background: 'linear-gradient(180deg, #f8fafc 0%, #ffffff 100%)',
+  background: '#f8fafc',
   position: 'relative',
   '&::before': {
     content: '""',
@@ -24,10 +24,7 @@ const ROIContainer = styled(Box)(({ theme }) => ({
     left: 0,
     right: 0,
     bottom: 0,
-    background: `
-      radial-gradient(circle at 10% 20%, rgba(79, 70, 229, 0.05) 0%, transparent 50%),
-      radial-gradient(circle at 90% 80%, rgba(236, 72, 153, 0.05) 0%, transparent 50%)
-    `,
+    background: 'none',
     pointerEvents: 'none',
   },
 }));

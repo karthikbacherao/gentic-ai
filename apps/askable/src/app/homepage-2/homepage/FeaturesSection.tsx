@@ -15,7 +15,7 @@ import { styled } from '@mui/material/styles';
 
 const FeaturesContainer = styled(Box)(({ theme }) => ({
   padding: '80px 0',
-  background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+  background: '#f3e8ff',
   position: 'relative',
   '&::before': {
     content: '""',
@@ -24,10 +24,7 @@ const FeaturesContainer = styled(Box)(({ theme }) => ({
     left: 0,
     right: 0,
     bottom: 0,
-    background: `
-      radial-gradient(circle at 20% 30%, rgba(124, 58, 237, 0.05) 0%, transparent 50%),
-      radial-gradient(circle at 80% 70%, rgba(236, 72, 153, 0.05) 0%, transparent 50%)
-    `,
+    background: 'none',
     pointerEvents: 'none',
   },
 }));
