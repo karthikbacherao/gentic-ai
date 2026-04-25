@@ -165,19 +165,14 @@ const VISIBLE_AGENT_COUNT = 3;
 export default function AgentTemplateSection({ option }: AgentTemplateSectionProps) {
   void option;
 
-  const handleDialAgent = React.useCallback((agentId: string) => {
-    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches) {
-      const phoneNumber = process.env.NEXT_PUBLIC_ASKABLE_AGENT_PHONE ?? '+18005551234';
-      window.location.href = `tel:${phoneNumber}`;
-      return;
-    }
-
-    if (typeof window !== 'undefined' && (window as any).askableWSWidget?.openAndStart) {
-      (window as any).askableWSWidget.openAndStart();
-      return;
-    }
-
-    window.location.href = `/agent/${agentId}?auto-start=true`;
+  const handleDialAgent = React.useCallback(() => {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const locale = navigator.language || '';
+    const isIndia = timezone === 'Asia/Kolkata' || locale.toLowerCase().includes('-in');
+    const phoneNumber = isIndia
+      ? askableHomepageV2Links.phone.askableSales.india
+      : askableHomepageV2Links.phone.askableSales.us;
+    window.location.href = `tel:${phoneNumber}`;
   }, []);
 
   return (
@@ -226,7 +221,7 @@ export default function AgentTemplateSection({ option }: AgentTemplateSectionPro
   );
 }
 
-function AgentCard({ agent, onDialAgent }: { agent: AgentTemplate; onDialAgent: (agentId: string) => void }) {
+function AgentCard({ agent, onDialAgent }: { agent: AgentTemplate; onDialAgent: () => void }) {
   return (
     <Card sx={{ borderRadius: 3, border: '1px solid #e2e8f0', boxShadow: 'none', height: '100%' }}>
       <CardContent sx={{ p: { xs: 2, md: 2.4 }, display: 'flex', flexDirection: 'column', gap: 1.35, height: '100%' }}>
@@ -268,7 +263,7 @@ function AgentCard({ agent, onDialAgent }: { agent: AgentTemplate; onDialAgent: 
             Click to speak
           </Button>
           <Button
-            onClick={() => onDialAgent(agent.agentId)}
+            onClick={onDialAgent}
             variant="outlined"
             startIcon={<PhoneInTalkRoundedIcon />}
             sx={{ textTransform: 'none', fontWeight: 700, flex: 1 }}

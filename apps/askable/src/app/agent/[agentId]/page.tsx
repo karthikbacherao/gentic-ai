@@ -4,16 +4,18 @@ import MegaMenuNavbar from '@/components/homepage-v2/MegaMenuNavbar';
 import AskableDemo from '@/components/homepage-v2/AskableDemo';
 
 type AgentDemoPageProps = {
-  params: {
+  params: Promise<{
     agentId: string;
-  };
-  searchParams?: {
+  }>;
+  searchParams?: Promise<{
     'auto-start'?: string;
-  };
+  }>;
 };
 
-export default function AgentDemoPage({ params, searchParams }: AgentDemoPageProps) {
-  const autoStart = searchParams?.['auto-start'] === 'true';
+export default async function AgentDemoPage({ params, searchParams }: AgentDemoPageProps) {
+  const resolvedParams = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const autoStart = resolvedSearchParams?.['auto-start'] === 'true';
 
   return (
     <Box sx={{ minHeight: '100vh', background: 'linear-gradient(180deg, #f4f6ff 0%, #ebe8ff 52%, #f4f6ff 100%)' }}>
@@ -28,11 +30,11 @@ export default function AgentDemoPage({ params, searchParams }: AgentDemoPagePro
               Askable Agent Demo
             </Typography>
             <Typography variant="h3" sx={{ color: '#0f172a', fontWeight: 800 }}>
-              Live conversation with `{params.agentId}`
+              Live conversation with `{resolvedParams.agentId}`
             </Typography>
           </Stack>
 
-          <AskableDemo forcedAgentId={params.agentId} autoStart={autoStart} />
+          <AskableDemo forcedAgentId={resolvedParams.agentId} autoStart={autoStart} />
         </Stack>
       </Container>
     </Box>

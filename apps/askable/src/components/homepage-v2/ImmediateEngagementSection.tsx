@@ -17,6 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import type { HomepageV2Option } from './version';
+import { askableHomepageV2Links } from '@/cms/askable-homepage-v2';
 
 type ImmediateEngagementSectionProps = {
   option: HomepageV2Option;
@@ -40,6 +41,12 @@ export default function ImmediateEngagementSection({ option, mode = 'demo' }: Im
         '& .MuiSelect-icon': { color: '#ffffff' },
       }
     : undefined;
+  const timezone = typeof window !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || '' : '';
+  const locale = typeof navigator !== 'undefined' ? navigator.language || '' : '';
+  const isIndia = timezone === 'Asia/Kolkata' || locale.toLowerCase().includes('-in');
+  const dialPhoneNumber = isIndia
+    ? askableHomepageV2Links.phone.askableSales.india
+    : askableHomepageV2Links.phone.askableSales.us;
 
   return (
     <Box
@@ -236,7 +243,7 @@ export default function ImmediateEngagementSection({ option, mode = 'demo' }: Im
                   ) : (
                     <Button
                       variant="outlined"
-                      href={isContact ? '/book-founder-demo' : '/exotel/test-call'}
+                      href={`tel:${dialPhoneNumber}`}
                       sx={{
                         textTransform: 'none',
                         width: 'fit-content',

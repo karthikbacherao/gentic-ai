@@ -2,6 +2,9 @@
 
 import React from 'react';
 import { Box, Button, Chip, Container, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import TranslateRoundedIcon from '@mui/icons-material/TranslateRounded';
+import FactCheckRoundedIcon from '@mui/icons-material/FactCheckRounded';
+import HubRoundedIcon from '@mui/icons-material/HubRounded';
 import AnnouncementBar, { announcementDiscountPreset, announcementLaunchPreset } from '../AnnouncementBar';
 import AskableDemo from '../AskableDemo';
 import MegaMenuNavbar from '../MegaMenuNavbar';
@@ -63,7 +66,7 @@ export default function HeroV1() {
             </Box>
           ) : null}
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 4, md: 6 }} alignItems="center">
-          <Box sx={{ flex: 1 }}>
+          <Box sx={{ flex: 1, py: { xs: 2, md: 0 } }}>
             <Stack spacing={2.5}>
               <Chip
                 label="Website + Phone AI Agents"
@@ -72,6 +75,41 @@ export default function HeroV1() {
               <Typography variant={isMobile ? 'h3' : 'h2'} sx={{ fontWeight: 800, lineHeight: 1.1, maxWidth: 760 }}>
                 Launch voice-led AI agents for your website and phone lines in minutes
               </Typography>
+              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+                <Chip
+                  label="Multilingual"
+                  icon={<TranslateRoundedIcon sx={{ fontSize: 16 }} />}
+                  size="small"
+                  sx={{
+                    bgcolor: 'rgba(255,255,255,0.16)',
+                    color: 'white',
+                    border: '1px solid rgba(255,255,255,0.35)',
+                    '& .MuiChip-icon': { color: '#ffffff' },
+                  }}
+                />
+                <Chip
+                  label="Factual Answers"
+                  icon={<FactCheckRoundedIcon sx={{ fontSize: 16 }} />}
+                  size="small"
+                  sx={{
+                    bgcolor: 'rgba(255,255,255,0.16)',
+                    color: 'white',
+                    border: '1px solid rgba(255,255,255,0.35)',
+                    '& .MuiChip-icon': { color: '#ffffff' },
+                  }}
+                />
+                <Chip
+                  label="CRM Integrations"
+                  icon={<HubRoundedIcon sx={{ fontSize: 16 }} />}
+                  size="small"
+                  sx={{
+                    bgcolor: 'rgba(255,255,255,0.16)',
+                    color: 'white',
+                    border: '1px solid rgba(255,255,255,0.35)',
+                    '& .MuiChip-icon': { color: '#ffffff' },
+                  }}
+                />
+              </Stack>
               <Typography sx={{ color: 'rgba(255,255,255,0.9)', fontSize: { xs: 16, md: 19 }, maxWidth: 760 }}>
                 Askable helps teams deploy website and telephony agents that answer instantly, qualify leads, book appointments, and hand off to humans with full context.
               </Typography>
