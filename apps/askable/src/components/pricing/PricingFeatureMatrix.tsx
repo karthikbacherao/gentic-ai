@@ -14,10 +14,31 @@ import {
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import RemoveRoundedIcon from '@mui/icons-material/RemoveRounded';
 
 type MatrixContent = typeof import('@/cms/askable-pricing').askablePricingPageContent.matrix;
 
 type Props = { content: MatrixContent };
+
+const SCALE_ONLY = new Set(['Custom Guardrails', 'Private Infrastructure']);
+const BUILD_AND_ABOVE = new Set([
+  'CRM Integrations (Salesforce/HubSpot)',
+  'Secure Data Collection',
+  'Emotional Intelligence NLU',
+]);
+
+function hasFeature(label: string, plan: 'starter' | 'build' | 'scale') {
+  if (SCALE_ONLY.has(label)) return plan === 'scale';
+  if (BUILD_AND_ABOVE.has(label)) return plan === 'build' || plan === 'scale';
+  return true;
+}
+
+function FeatureAvailabilityIcon({ available }: { available: boolean }) {
+  if (available) {
+    return <CheckCircleIcon sx={{ color: '#6366f1' }} />;
+  }
+  return <RemoveRoundedIcon sx={{ color: 'text.disabled' }} />;
+}
 
 export default function PricingFeatureMatrix({ content }: Props) {
   return (
@@ -48,9 +69,9 @@ export default function PricingFeatureMatrix({ content }: Props) {
                           <Tooltip title={item.hint}><InfoOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} /></Tooltip>
                         </Box>
                       </TableCell>
-                      <TableCell><CheckCircleIcon sx={{ color: '#6366f1' }} /></TableCell>
-                      <TableCell><CheckCircleIcon sx={{ color: '#6366f1' }} /></TableCell>
-                      <TableCell><CheckCircleIcon sx={{ color: '#6366f1' }} /></TableCell>
+                      <TableCell><FeatureAvailabilityIcon available={hasFeature(item.label, 'starter')} /></TableCell>
+                      <TableCell><FeatureAvailabilityIcon available={hasFeature(item.label, 'build')} /></TableCell>
+                      <TableCell><FeatureAvailabilityIcon available={hasFeature(item.label, 'scale')} /></TableCell>
                     </TableRow>
                   ))}
                 </React.Fragment>

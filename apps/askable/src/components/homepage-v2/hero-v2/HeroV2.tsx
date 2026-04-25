@@ -5,6 +5,7 @@ import { Box, Button, Chip, Container, Stack, Typography, useMediaQuery, useThem
 import AnnouncementBar, { announcementDiscountPreset, announcementLaunchPreset } from '../AnnouncementBar';
 import AskableDemo from '../AskableDemo';
 import MegaMenuNavbar from '../MegaMenuNavbar';
+import { askableHomepageV2Links } from '@/cms/askable-homepage-v2';
 
 /** Set to 'launch', 'discount', or null to hide the announcement bar. */
 const HERO_ANNOUNCEMENT: 'launch' | 'discount' | null = null;
@@ -12,6 +13,7 @@ const HERO_ANNOUNCEMENT: 'launch' | 'discount' | null = null;
 export default function HeroV2() {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const heroCtas = askableHomepageV2Links.ctas.hero;
   return (
     <Box
       sx={{
@@ -41,7 +43,7 @@ export default function HeroV2() {
       <Container
         maxWidth="lg"
         sx={{
-          pt: { xs: 1, md: 1.25 },
+          pt: { xs: 3, md: 1.25 },
           pb: { xs: 4, md: 4 },
           flex: { xs: '0 0 auto', md: 1 },
           display: 'flex',
@@ -78,14 +80,14 @@ export default function HeroV2() {
               </Typography>
               <Stack spacing={1.5} sx={{ pt: 1, maxWidth: 560 }}>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <Button variant="contained" size="large" sx={{ textTransform: 'none', flex: 1 }}>
+                  <Button variant="contained" size="large" href={heroCtas.tryAgentDemo} sx={{ textTransform: 'none', flex: 1 }}>
                     Try Agent Demo
                   </Button>
-                  <Button variant="outlined" size="large" sx={{ textTransform: 'none', flex: 1, color: 'white', borderColor: 'white' }}>
+                  <Button variant="outlined" size="large" href={heroCtas.bookFounderDemo} sx={{ textTransform: 'none', flex: 1, color: 'white', borderColor: 'white' }}>
                     Book Founder Demo
                   </Button>
                 </Stack>
-                <Button variant="outlined" size="large" fullWidth sx={{ textTransform: 'none', color: 'white', borderColor: 'white' }}>
+                <Button variant="outlined" size="large" href={heroCtas.getInstantCallback} fullWidth sx={{ textTransform: 'none', color: 'white', borderColor: 'white' }}>
                   Get instant callback
                 </Button>
               </Stack>

@@ -1,4 +1,10 @@
 export const askableHomepageV2Links = {
+  phone: {
+    askableSales: {
+      india: '+918047362840',
+      us: '+12134235583',
+    },
+  },
   navbar: {
     brandHref: '/',
     navLinks: {
@@ -7,18 +13,18 @@ export const askableHomepageV2Links = {
       'Contact Us': '/contact',
     },
     ctas: {
-      tryDemo: '/agent/askable-sales?auto-start=true',
+      tryDemo: '/agent/askable-sales',
       bookFounderDemo: '/book-founder-demo',
     },
     product: {
       exploreMoreAgents: '/agents',
       websiteAgents: '/agents/website',
       telephonyAgents: '/agents/telephony',
-      receptionistAgent: '/agents/receptionist',
-      leadQualificationAgent: '/agents/lead-qualification',
-      meetingSchedulingAgent: '/agents/meeting-scheduling',
-      siteVisitBookingAgent: '/agents/site-visit-booking',
-      customerSupportAgent: '/agents/customer-support',
+      receptionistAgent: '/agent/askable-receptionist',
+      leadQualificationAgent: '/agent/askable-lead-qualification',
+      meetingSchedulingAgent: '/agent/askable-meeting-scheduling',
+      siteVisitBookingAgent: '/agent/askable-site-visit-booking',
+      customerSupportAgent: '/agent/askable-customer-support',
     },
     solutions: {
       bfsi: '/industries/bfsi',
@@ -41,6 +47,11 @@ export const askableHomepageV2Links = {
     },
   },
   ctas: {
+    hero: {
+      tryAgentDemo: '/agent/askable-sales',
+      getInstantCallback: '/#instant-callback',
+      bookFounderDemo: '/book-founder-demo',
+    },
     homepage: {
       contactNextStep: '/api/waitlist',
       bookFounderDemo: '/book-founder-demo',

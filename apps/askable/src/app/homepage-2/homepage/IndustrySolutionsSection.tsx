@@ -269,7 +269,7 @@ function IndustrySolutionPanel({ industry }: { industry: IndustrySolution }) {
           <Box>
             <Button
               component="a"
-              href={`/industry/${industry.key}`}
+              href={`/industries/${industry.key}`}
               variant="contained"
               endIcon={<ArrowOutwardRoundedIcon />}
               sx={{ textTransform: 'none', fontWeight: 700 }}

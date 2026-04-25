@@ -183,17 +183,14 @@ export default function AgentsPageV2() {
     });
   }, [channel, query, useCase]);
 
-  const handleDialAgent = React.useCallback((agentId: string) => {
-    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches) {
-      const phoneNumber = process.env.NEXT_PUBLIC_ASKABLE_AGENT_PHONE ?? '+18005551234';
-      window.location.href = `tel:${phoneNumber}`;
-      return;
-    }
-    if (typeof window !== 'undefined' && (window as any).askableWSWidget?.openAndStart) {
-      (window as any).askableWSWidget.openAndStart();
-      return;
-    }
-    window.location.href = `/agent/${agentId}?auto-start=true`;
+  const handleDialAgent = React.useCallback(() => {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const locale = navigator.language || '';
+    const isIndia = timezone === 'Asia/Kolkata' || locale.toLowerCase().includes('-in');
+    const phoneNumber = isIndia
+      ? askableHomepageV2Links.phone.askableSales.india
+      : askableHomepageV2Links.phone.askableSales.us;
+    window.location.href = `tel:${phoneNumber}`;
   }, []);
 
   return (
@@ -311,7 +308,7 @@ export default function AgentsPageV2() {
                       Click to speak
                     </Button>
                     <Button
-                      onClick={() => handleDialAgent(agent.agentId)}
+                      onClick={handleDialAgent}
                       variant="outlined"
                       startIcon={<PhoneInTalkRoundedIcon />}
                       sx={{ textTransform: 'none', fontWeight: 700, flex: 1 }}

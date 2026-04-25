@@ -15,8 +15,28 @@ export default function TelephonySection() {
     setVariant(getTelephonyVariant());
   }, []);
 
+  const handleCallbackLead = React.useCallback(
+    async ({ phone }: { phone: string; variant: TelephonyDemoVariant }) => {
+      const response = await fetch('/api/twilio/create-call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phoneNumber: phone,
+          agentId: 'askable-sales',
+          task: 'homepage-instant-callback',
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Unable to queue callback');
+      }
+    },
+    []
+  );
+
   return (
     <Box
+      id="instant-callback"
       sx={{
         py: { xs: 7, md: 9 },
         background: (theme) =>
@@ -42,7 +62,7 @@ export default function TelephonySection() {
           </Stack>
 
           <Box sx={{ width: '100%', maxWidth: (theme) => `${theme.breakpoints.values.md}px`, mx: 'auto' }}>
-            <TelephonyAgentDemo variant={variant} />
+            <TelephonyAgentDemo variant={variant} onSubmitLead={handleCallbackLead} />
           </Box>
         </Stack>
       </Container>

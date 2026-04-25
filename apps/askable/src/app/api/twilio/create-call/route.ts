@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
-import { getAgentIdFromPhoneNumber } from '@/lib/phone';
+import { getAgentIdFromPhoneNumber, storePhoneNumberMapping } from '@/lib/phone';
 import { normalizeConferencePinInput } from '@/lib/twilio/conference-dtmf';
 
 export const runtime = 'nodejs';
@@ -12,7 +12,7 @@ const DEFAULT_TWILIO_INCOMING_URL = 'https://askable.gentic.in/api/get-twilio-ws
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { phoneNumber, task, pin: pinRaw } = body;
+    const { phoneNumber, task, pin: pinRaw, agentId: explicitAgentId } = body;
 
     if (!phoneNumber) {
       return NextResponse.json({ error: 'phoneNumber is required' }, { status: 400 });
@@ -36,7 +36,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let agentId: string | null = null;
+    let agentId: string | null = typeof explicitAgentId === 'string' && explicitAgentId.trim() ? explicitAgentId.trim() : null;
+    if (agentId) {
+      try {
+        await storePhoneNumberMapping(phoneNumber, agentId);
+      } catch (error) {
+        logger.warn('Agent mapping store failed for Twilio create-call', {
+          error: error instanceof Error ? error.message : String(error),
+          phoneNumber,
+          agentId,
+        });
+      }
+    }
+
+    if (!agentId) {
     try {
       agentId = await getAgentIdFromPhoneNumber(phoneNumber);
     } catch (error) {
@@ -44,6 +57,7 @@ export async function POST(request: NextRequest) {
         error: error instanceof Error ? error.message : String(error),
         phoneNumber,
       });
+    }
     }
 
     const webhookUrl = new URL(incomingUrl);

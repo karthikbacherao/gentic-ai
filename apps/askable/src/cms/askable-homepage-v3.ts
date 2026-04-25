@@ -23,7 +23,7 @@ export const askableHomepageV3MegaMenu: HomepageV3MegaColumn[] = [
     items: [
       { label: 'Website Agents', href: '/agents/website', description: 'Voice on your site, 24/7.' },
       { label: 'Telephony Agents', href: '/agents/telephony', description: 'Inbound & outbound calls.' },
-      { label: 'Custom Personas', href: '/agents/personas', description: 'Brand-aligned voices & tone.' },
+      { label: 'Custom Personas', href: '/agents', description: 'Brand-aligned voices & tone.' },
     ],
   },
   {
@@ -276,6 +276,7 @@ export const askableHomepageV3FinalCta = {
 /** Footer links */
 export const askableHomepageV3Footer = {
   resourceLinks: [
+    { label: 'Gentic AI', href: 'https://www.gentic.in' },
     { label: 'GitHub', href: 'https://github.com/gentic-ai/askable-widget' },
     { label: 'Blog', href: 'https://www.gentic.in/blog' },
   ],
