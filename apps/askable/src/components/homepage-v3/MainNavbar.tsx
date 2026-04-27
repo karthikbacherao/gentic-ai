@@ -134,7 +134,16 @@ export default function MainNavbar({
                 {brandLabel}
               </Typography>
               {brandSubscript ? (
-                <Typography sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600, lineHeight: 1.1 }}>
+                <Typography
+                  sx={{
+                    fontSize: 11,
+                    color: 'text.secondary',
+                    fontWeight: 600,
+                    lineHeight: 1.1,
+                    textAlign: 'right',
+                    alignSelf: 'flex-end',
+                  }}
+                >
                   {brandSubscript}
                 </Typography>
               ) : null}
@@ -234,7 +243,7 @@ export default function MainNavbar({
           <Stack sx={{ px: 2, pb: 1 }} spacing={0.1}>
             <Typography sx={{ fontWeight: 800 }}>{brandLabel}</Typography>
             {brandSubscript ? (
-              <Typography sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600 }}>
+              <Typography sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600, textAlign: 'right', alignSelf: 'flex-end' }}>
                 {brandSubscript}
               </Typography>
             ) : null}

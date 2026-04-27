@@ -30,14 +30,19 @@ export default function HomepageV3Footer({ columns, brandLabel, brandSubscript, 
       <Container maxWidth="lg">
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={4} justifyContent="space-between">
           <Stack spacing={1.25} sx={{ maxWidth: 360 }}>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: 'common.white' }}>
-              {brandLabel}
-            </Typography>
-            {brandSubscript ? (
-              <Typography variant="caption" sx={{ color: alpha('#fff', 0.78), fontWeight: 700, mt: -0.5 }}>
-                {brandSubscript}
+            <Stack spacing={0.1} sx={{ width: 'fit-content' }}>
+              <Typography variant="h6" sx={{ fontWeight: 800, color: 'common.white' }}>
+                {brandLabel}
               </Typography>
-            ) : null}
+              {brandSubscript ? (
+                <Typography
+                  variant="caption"
+                  sx={{ color: alpha('#fff', 0.78), fontWeight: 700, mt: -0.5, textAlign: 'right' }}
+                >
+                  {brandSubscript}
+                </Typography>
+              ) : null}
+            </Stack>
             <Typography variant="body2" sx={{ color: alpha('#fff', 0.72), lineHeight: 1.6 }}>
               Voice AI agents for support, booking, and sales. Built for scale with transparent pricing.
             </Typography>

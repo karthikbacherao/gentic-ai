@@ -489,7 +489,16 @@ export default function MegaMenuNavbar() {
                   <Typography sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1 }}>
                     {askableHomepageV2Links.branding.name}
                   </Typography>
-                  <Typography sx={{ fontSize: 11.5, fontWeight: 600, lineHeight: 1.1, opacity: 0.92 }}>
+                  <Typography
+                    sx={{
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      lineHeight: 1.1,
+                      opacity: 0.92,
+                      textAlign: 'right',
+                      alignSelf: 'flex-end',
+                    }}
+                  >
                     {askableHomepageV2Links.branding.subscript}
                   </Typography>
                 </Stack>
@@ -740,7 +749,7 @@ export default function MegaMenuNavbar() {
                 <Typography sx={{ fontWeight: 800, color: '#0f172a', fontSize: 20, lineHeight: 1 }}>
                   {askableHomepageV2Links.branding.name}
                 </Typography>
-                <Typography sx={{ color: '#475569', fontSize: 11, fontWeight: 600 }}>
+                <Typography sx={{ color: '#475569', fontSize: 11, fontWeight: 600, textAlign: 'right', alignSelf: 'flex-end' }}>
                   {askableHomepageV2Links.branding.subscript}
                 </Typography>
               </Stack>
