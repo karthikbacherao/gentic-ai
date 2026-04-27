@@ -89,7 +89,7 @@ export default function RealEstateHero({ useAskableWsWidget = false }: RealEstat
                       textRendering: 'optimizeLegibility',
                     }}
                   >
-                    Equip Your Real Estate Business with Voice AI that Closes Deals.
+                    AI Lead Qualification for Indian Real Estate
                   </Typography>
                   
                   <Typography

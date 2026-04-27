@@ -225,6 +225,18 @@ const MEGA_GROUPS = {
         items: [
           { title: 'Blog', description: 'Product updates, voice AI research, and customer stories.', href: askableHomepageV2Links.navbar.resources.blog, icon: Newspaper },
           { title: 'Changelog', description: 'What shipped, when, and how it affects your stack.', href: askableHomepageV2Links.navbar.resources.changelog, icon: Megaphone },
+          {
+            title: 'Multi-Agent Workflows',
+            description: 'See how RX, CS, and LQ agents collaborate end to end.',
+            href: askableHomepageV2Links.navbar.resources.multiAgentWorkflows,
+            icon: Layers,
+          },
+          {
+            title: 'Document Champion',
+            description: 'Turn PDFs and DOCX into grounded voice AI experiences.',
+            href: askableHomepageV2Links.navbar.resources.documentChampion,
+            icon: FileCode2,
+          },
         ],
       },
       {
@@ -471,9 +483,16 @@ export default function MegaMenuNavbar() {
               <Typography
                 component={NextLink as any}
                 href={askableHomepageV2Links.navbar.brandHref}
-                sx={{ textDecoration: 'none', fontSize: 22, fontWeight: 800, color: 'common.white' }}
+                sx={{ textDecoration: 'none', color: 'common.white' }}
               >
-                Askable
+                <Stack spacing={0.1}>
+                  <Typography sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1 }}>
+                    {askableHomepageV2Links.branding.name}
+                  </Typography>
+                  <Typography sx={{ fontSize: 11.5, fontWeight: 600, lineHeight: 1.1, opacity: 0.92 }}>
+                    {askableHomepageV2Links.branding.subscript}
+                  </Typography>
+                </Stack>
               </Typography>
 
               {isDesktop && (
@@ -717,7 +736,14 @@ export default function MegaMenuNavbar() {
               <IconButton aria-label="Close menu" edge="start" onClick={() => setMobileOpen(false)} sx={{ color: '#0f172a' }}>
                 <CloseIcon />
               </IconButton>
-              <Typography sx={{ fontWeight: 800, color: '#0f172a', fontSize: 20, flex: 1 }}>Askable</Typography>
+              <Stack spacing={0.1} sx={{ flex: 1 }}>
+                <Typography sx={{ fontWeight: 800, color: '#0f172a', fontSize: 20, lineHeight: 1 }}>
+                  {askableHomepageV2Links.branding.name}
+                </Typography>
+                <Typography sx={{ color: '#475569', fontSize: 11, fontWeight: 600 }}>
+                  {askableHomepageV2Links.branding.subscript}
+                </Typography>
+              </Stack>
             </Stack>
             <Divider />
             <Box sx={{ px: 2, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>

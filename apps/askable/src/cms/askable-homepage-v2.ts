@@ -1,4 +1,9 @@
 export const askableHomepageV2Links = {
+  branding: {
+    name: 'Askable',
+    subscript: 'by Gentic AI',
+    descriptor: 'Voice AI Platform',
+  },
   phone: {
     askableSales: {
       india: '+918047362840',
@@ -13,7 +18,7 @@ export const askableHomepageV2Links = {
       'Contact Us': '/contact',
     },
     ctas: {
-      tryDemo: '/agent/askable-sales',
+      tryDemo: '/agent/askable-sales?auto-start=true',
       bookFounderDemo: '/book-founder-demo',
     },
     product: {
@@ -36,11 +41,13 @@ export const askableHomepageV2Links = {
       documentation: 'https://docs.gentic.in',
       apiReference: 'https://github.com/gentic-ai/askable-widget',
       guides: 'https://docs.gentic.in',
-      blog: 'https://www.gentic.in/blog',
-      changelog: 'https://www.gentic.in',
-      security: 'https://www.gentic.in',
-      roadmap: 'https://www.gentic.in',
-      trust: 'https://www.gentic.in',
+      blog: '/blog',
+      changelog: '/changelog',
+      multiAgentWorkflows: '/multi-agent-workflows',
+      documentChampion: '/pdf-to-voice-ai-agent',
+      security: '/trust-security-safety',
+      roadmap: '/methodology',
+      trust: '/trust-security-safety',
       developerHub: 'https://github.com/gentic-ai/askable-widget',
       openSource: 'https://github.com/gentic-ai/askable-widget',
       apiStatus: 'https://www.gentic.in',
@@ -48,7 +55,7 @@ export const askableHomepageV2Links = {
   },
   ctas: {
     hero: {
-      tryAgentDemo: '/agent/askable-sales',
+      tryAgentDemo: '/agent/askable-sales?auto-start=true',
       getInstantCallback: '/#instant-callback',
       bookFounderDemo: '/book-founder-demo',
     },
@@ -61,6 +68,27 @@ export const askableHomepageV2Links = {
       clickToSpeak: '/agent/askable-sales?auto-start=true',
       dialPhoneFallback: '/agent/askable-sales?auto-start=true',
     },
+  },
+  trust: {
+    title: 'Trust, Security and Safety are our top priorities',
+    subtitle:
+      'Askable by Gentic AI is built as a responsible voice AI platform for high-stakes workflows. We are startup-fast and roadmap-driven: contact us to review our security, privacy, and safety roadmap in detail.',
+    priorities: [
+      {
+        label: 'Security',
+        description: 'Secure-by-design architecture and controls for enterprise-grade voice and data flows.',
+      },
+      {
+        label: 'Responsible AI',
+        description: 'Human-in-the-loop guardrails, escalation patterns, and transparent behavior boundaries.',
+      },
+      {
+        label: 'Privacy',
+        description: 'Privacy-first handling of customer data with clear governance and roadmap commitments.',
+      },
+    ],
+    ctaLabel: 'Contact us for roadmap details',
+    ctaHref: '/contact',
   },
 } as const;
 

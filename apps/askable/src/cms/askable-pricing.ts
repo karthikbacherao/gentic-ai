@@ -36,7 +36,7 @@ export const askablePricingPageContent = {
         tagline: 'For High-Volume Brands.',
         baseMonthly: 499,
         perMinute: 0.03,
-        features: ['Voice Cloning', 'Priority API access', 'Dedicated Account Manager'],
+        features: ['Custom Workflows', 'Priority API access', 'Dedicated Account Manager'],
         recommended: false,
       },
     ],

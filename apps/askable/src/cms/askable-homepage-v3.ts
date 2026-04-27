@@ -40,8 +40,8 @@ export const askableHomepageV3MegaMenu: HomepageV3MegaColumn[] = [
     id: 'platform',
     label: 'Platform',
     items: [
-      { label: 'Document Champion', href: 'https://www.gentic.in', description: 'PDFs to knowledge, fast.' },
-      { label: 'Analytics Dashboard', href: 'https://www.gentic.in', description: 'Latency, intents, outcomes.' },
+      { label: 'Document Champion', href: '/pdf-to-voice-ai-agent', description: 'PDFs to knowledge, fast.' },
+      { label: 'Multi-Agent Workflows', href: '/multi-agent-workflows', description: 'RX + CS + LQ collaboration.' },
       { label: 'API Docs', href: 'https://www.gentic.in', description: 'Integrate Askable anywhere.' },
     ],
   },
@@ -50,7 +50,8 @@ export const askableHomepageV3MegaMenu: HomepageV3MegaColumn[] = [
     label: 'Company',
     items: [
       { label: 'Pricing', href: '/pricing', description: 'Usage-based, no surprises.' },
-      { label: 'Security', href: 'https://www.gentic.in', description: 'Audits, DPA, roadmap.' },
+      { label: 'Security', href: '/trust-security-safety', description: 'Audits, DPA, roadmap.' },
+      { label: 'Methodology', href: '/methodology', description: 'ROI and benchmark assumptions.' },
       { label: 'About Us', href: 'https://www.gentic.in', description: 'Team & mission.' },
     ],
   },
@@ -58,6 +59,7 @@ export const askableHomepageV3MegaMenu: HomepageV3MegaColumn[] = [
 
 export const askableHomepageV3Nav = {
   brandLabel: 'Askable',
+  brandSubscript: 'by Gentic AI',
   brandHref: '/',
   startFreeTrialLabel: 'Start Free Trial',
   startFreeTrialHref: 'https://www.gentic.in',
@@ -275,10 +277,12 @@ export const askableHomepageV3FinalCta = {
 
 /** Footer links */
 export const askableHomepageV3Footer = {
+  lastUpdated: '2026-04-27T14:20:00+05:30',
   resourceLinks: [
     { label: 'Gentic AI', href: 'https://www.gentic.in' },
     { label: 'GitHub', href: 'https://github.com/gentic-ai/askable-widget' },
-    { label: 'Blog', href: 'https://www.gentic.in/blog' },
+    { label: 'Blog', href: '/blog' },
+    { label: 'Changelog', href: '/changelog' },
   ],
   socialLinks: [{ label: 'LinkedIn', href: 'https://www.linkedin.com/company/105597897' }],
 } as const;

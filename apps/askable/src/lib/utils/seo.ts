@@ -7,15 +7,15 @@ import generatePageMetaData from '@repo/lib/utils/seoMetaData';
 const ASKABLE_SEO_CONFIG = {
   settings: {
     websiteUrl: 'https://askable.gentic.in',
-    websiteName: 'Askable',
+    websiteName: 'Askable by Gentic AI',
     seoContact: {
-      contactNumber: '+91 80 47362840',
+      contactNumber: '+91 80 47362840, +1 213 423 5583',
       contactEmail: 'karthik.bacherao@gentic.in',
     },
     enableSiteLinkSearch: false,
     siteLogo: '/favicon.svg',
     organization: {
-      name: 'Askable',
+      name: 'Askable by Gentic AI',
       logo: '/favicon.svg',
     },
     corporateContact: [
@@ -25,9 +25,19 @@ const ASKABLE_SEO_CONFIG = {
         areaServed: 'IN',
       },
       {
+        telephone: '+1 213 423 5583',
+        contactType: 'Customer Support',
+        areaServed: 'Global',
+      },
+      {
         telephone: '+91 80 47362840',
         contactType: 'Sales',
         areaServed: 'IN',
+      },
+      {
+        telephone: '+1 213 423 5583',
+        contactType: 'Sales',
+        areaServed: 'Global',
       },
     ],
   },
@@ -97,7 +107,7 @@ export function getAskableOrganizationSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
-    "name": "Askable",
+    "name": "Askable by Gentic AI",
     "url": "https://askable.gentic.in",
     "logo": "https://askable.gentic.in/favicon.svg",
     "contactPoint": [
@@ -111,11 +121,27 @@ export function getAskableOrganizationSchema() {
       },
       {
         "@type": "ContactPoint",
+        "telephone": "+1 213 423 5583",
+        "contactType": "Customer Support",
+        "email": "karthik.bacherao@gentic.in",
+        "areaServed": "Global",
+        "availableLanguage": ["en"],
+      },
+      {
+        "@type": "ContactPoint",
         "telephone": "+91 80 47362840",
         "contactType": "Sales",
         "email": "karthik.bacherao@gentic.in",
         "areaServed": "IN",
         "availableLanguage": ["en", "hi", "mr", "ta", "te", "bn", "kn", "ml"],
+      },
+      {
+        "@type": "ContactPoint",
+        "telephone": "+1 213 423 5583",
+        "contactType": "Sales",
+        "email": "karthik.bacherao@gentic.in",
+        "areaServed": "Global",
+        "availableLanguage": ["en"],
       },
     ],
     "sameAs": [
@@ -130,7 +156,7 @@ export function getAskableOrganizationSchema() {
 export function getAskableSoftwareApplicationSchema() {
   return {
     "@type": "SoftwareApplication",
-    "name": "Askable",
+    "name": "Askable by Gentic AI",
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Web Browser",
     "offers": {
@@ -163,5 +189,27 @@ export function getAskableSoftwareApplicationSchema() {
       "worstRating": "1",
     },
     */
+  };
+}
+
+export function getAskableServiceSchema(params: {
+  name: string;
+  description: string;
+  areaServed?: string;
+  urlPath: string;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    "name": params.name,
+    "description": params.description,
+    "provider": {
+      "@type": "Organization",
+      "name": "Askable by Gentic AI",
+      "url": "https://askable.gentic.in",
+    },
+    "serviceType": "Voice AI Platform",
+    "areaServed": params.areaServed || "IN",
+    "url": `https://askable.gentic.in${params.urlPath}`,
   };
 }

@@ -12,6 +12,7 @@ import {
 import {
   LinkedIn,
 } from '@mui/icons-material';
+import { askableHomepageV3Footer } from '@/cms/askable-homepage-v3';
 
 export default function SimpleFooter() {
   const theme = useTheme();
@@ -28,14 +29,26 @@ export default function SimpleFooter() {
       <Container maxWidth="lg">
         <Grid container spacing={4} alignItems="center">
           <Grid size={{ xs: 12, md: 6 }}>
-            <Typography
-              variant="body2"
-              sx={{
-                color: 'rgba(255, 255, 255, 0.7)',
-              }}
-            >
-              © {currentYear} Askable by Gentic AI. All rights reserved.
-            </Typography>
+            <Box>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: 'rgba(255, 255, 255, 0.7)',
+                }}
+              >
+                © {currentYear} Askable by Gentic AI. All rights reserved.
+              </Typography>
+              <Typography
+                variant="caption"
+                sx={{
+                  display: 'block',
+                  mt: 0.6,
+                  color: 'rgba(255, 255, 255, 0.55)',
+                }}
+              >
+                Last updated: {new Date(askableHomepageV3Footer.lastUpdated).toLocaleString()}
+              </Typography>
+            </Box>
           </Grid>
           
           <Grid size={{ xs: 12, md: 6 }}>

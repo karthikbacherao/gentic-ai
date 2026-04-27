@@ -89,7 +89,7 @@ export default function TravelHero({ useAskableWsWidget = false }: TravelHeroPro
                       textRendering: 'optimizeLegibility',
                     }}
                   >
-                    Stop Just Chatting. Start Converting High-Intent Travelers.
+                    Voice AI for OTAs and Tour Operators
                   </Typography>
                   
                   <Typography
@@ -106,7 +106,7 @@ export default function TravelHero({ useAskableWsWidget = false }: TravelHeroPro
                       textRendering: 'optimizeLegibility',
                     }}
                   >
-                    The travel industry runs on high-friction, high-stakes decisions. A standard chatbot can't handle the complexity.
+                    OTA and tour-operator support runs on high-friction, high-stakes decisions. A standard chatbot cannot handle this operational complexity.
                   </Typography>
 
                   <Typography

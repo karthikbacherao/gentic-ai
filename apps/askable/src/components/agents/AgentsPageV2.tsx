@@ -335,6 +335,7 @@ export default function AgentsPageV2() {
       <HomepageV3Footer
         columns={askableHomepageV3Nav.megaMenu}
         brandLabel={askableHomepageV3Nav.brandLabel}
+        brandSubscript={askableHomepageV3Nav.brandSubscript}
         links={askableHomepageV3Footer}
       />
     </Box>

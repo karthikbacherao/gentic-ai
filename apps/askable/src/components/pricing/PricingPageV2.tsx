@@ -10,10 +10,14 @@ import { askablePricingPageContent } from '@/cms/askable-pricing';
 import MegaMenuNavbar from '@/components/homepage-v2/MegaMenuNavbar';
 import HomepageV3Footer from '@/components/homepage-v3/HomepageV3Footer';
 import PricingROIHero from './PricingROIHero';
+import BillEstimator from './BillEstimator';
 import PricingUsageGrid from './PricingUsageGrid';
 import PricingFeatureMatrix from './PricingFeatureMatrix';
 import PricingFAQ from './PricingFAQ';
 import PricingFinalCTA from './PricingFinalCTA';
+import AnswerSnippetBlock from '@/components/seo/AnswerSnippetBlock';
+import GlossaryDefinitionBlock from '@/components/seo/GlossaryDefinitionBlock';
+import { askableSeoAnswerContent } from '@/cms/askable-seo-answer-content';
 
 type Props = { fontClassName?: string };
 
@@ -35,13 +39,17 @@ export default function PricingPageV2({ fontClassName }: Props) {
         <MegaMenuNavbar />
       </Box>
       <PricingROIHero content={askablePricingPageContent.hero} />
+      <BillEstimator />
       <PricingUsageGrid content={askablePricingPageContent.pricing} />
       <PricingFeatureMatrix content={askablePricingPageContent.matrix} />
       <PricingFAQ content={askablePricingPageContent.faq} />
+      <AnswerSnippetBlock title={askableSeoAnswerContent.pricing.title} items={askableSeoAnswerContent.pricing.items} />
+      <GlossaryDefinitionBlock title={askableSeoAnswerContent.glossary.title} items={askableSeoAnswerContent.glossary.items} />
       <PricingFinalCTA content={askablePricingPageContent.finalCta} />
       <HomepageV3Footer
         columns={askableHomepageV3Nav.megaMenu}
         brandLabel={askableHomepageV3Nav.brandLabel}
+        brandSubscript={askableHomepageV3Nav.brandSubscript}
         links={askableHomepageV3Footer}
       />
     </Box>

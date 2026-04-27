@@ -11,10 +11,11 @@ type FooterLinks = typeof import('@/cms/askable-homepage-v3').askableHomepageV3F
 export type HomepageV3FooterProps = {
   columns: readonly FooterColumn[];
   brandLabel: string;
+  brandSubscript?: string;
   links: FooterLinks;
 };
 
-export default function HomepageV3Footer({ columns, brandLabel, links }: HomepageV3FooterProps) {
+export default function HomepageV3Footer({ columns, brandLabel, brandSubscript, links }: HomepageV3FooterProps) {
   return (
     <Box
       component="footer"
@@ -32,6 +33,11 @@ export default function HomepageV3Footer({ columns, brandLabel, links }: Homepag
             <Typography variant="h6" sx={{ fontWeight: 800, color: 'common.white' }}>
               {brandLabel}
             </Typography>
+            {brandSubscript ? (
+              <Typography variant="caption" sx={{ color: alpha('#fff', 0.78), fontWeight: 700, mt: -0.5 }}>
+                {brandSubscript}
+              </Typography>
+            ) : null}
             <Typography variant="body2" sx={{ color: alpha('#fff', 0.72), lineHeight: 1.6 }}>
               Voice AI agents for support, booking, and sales. Built for scale with transparent pricing.
             </Typography>
@@ -107,7 +113,10 @@ export default function HomepageV3Footer({ columns, brandLabel, links }: Homepag
         </Stack>
 
         <Typography variant="caption" sx={{ display: 'block', mt: 2, color: alpha('#fff', 0.55) }}>
-          {`© ${new Date().getFullYear()} ${brandLabel}. All rights reserved.`}
+          {`© ${new Date().getFullYear()} ${brandSubscript ? `${brandLabel} ${brandSubscript}` : brandLabel}. All rights reserved.`}
+        </Typography>
+        <Typography variant="caption" sx={{ display: 'block', mt: 0.7, color: alpha('#fff', 0.5) }}>
+          Last updated: {new Date(links.lastUpdated).toLocaleString()}
         </Typography>
       </Container>
     </Box>

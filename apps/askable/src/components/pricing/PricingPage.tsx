@@ -24,7 +24,12 @@ export default function PricingPage({ fontClassName }: Props) {
       <ScrollRevealSection><PricingFeatureMatrix content={askablePricingPageContent.matrix} /></ScrollRevealSection>
       <ScrollRevealSection><PricingFAQ content={askablePricingPageContent.faq} /></ScrollRevealSection>
       <ScrollRevealSection><PricingFinalCTA content={askablePricingPageContent.finalCta} /></ScrollRevealSection>
-      <HomepageV3Footer columns={askableHomepageV3Nav.megaMenu} brandLabel={askableHomepageV3Nav.brandLabel} links={askableHomepageV3Footer} />
+      <HomepageV3Footer
+        columns={askableHomepageV3Nav.megaMenu}
+        brandLabel={askableHomepageV3Nav.brandLabel}
+        brandSubscript={askableHomepageV3Nav.brandSubscript}
+        links={askableHomepageV3Footer}
+      />
     </Box>
   );
 }

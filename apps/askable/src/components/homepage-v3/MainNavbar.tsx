@@ -29,6 +29,7 @@ import type { HomepageV3SpacingVariant, HomepageV3Sx } from './types';
 
 export type MainNavbarProps = {
   brandLabel: string;
+  brandSubscript?: string;
   brandHref: string;
   megaMenu: HomepageV3MegaColumn[];
   startFreeTrialLabel: string;
@@ -41,6 +42,7 @@ export type MainNavbarProps = {
 
 export default function MainNavbar({
   brandLabel,
+  brandSubscript,
   brandHref,
   megaMenu,
   startFreeTrialLabel,
@@ -125,9 +127,18 @@ export default function MainNavbar({
             href={brandHref}
             underline="none"
             color="inherit"
-            sx={{ fontWeight: 800, letterSpacing: '-0.02em', mr: { md: 2 } }}
+            sx={{ mr: { md: 2 } }}
           >
-            {brandLabel}
+            <Stack spacing={0.1}>
+              <Typography sx={{ fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1 }}>
+                {brandLabel}
+              </Typography>
+              {brandSubscript ? (
+                <Typography sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600, lineHeight: 1.1 }}>
+                  {brandSubscript}
+                </Typography>
+              ) : null}
+            </Stack>
           </MuiLink>
 
           <Stack
@@ -220,7 +231,14 @@ export default function MainNavbar({
 
       <Drawer anchor="left" open={mobileOpen} onClose={() => setMobileOpen(false)}>
         <Box sx={{ width: 300, pt: 2 }} role="presentation">
-          <Typography sx={{ px: 2, pb: 1, fontWeight: 800 }}>{brandLabel}</Typography>
+          <Stack sx={{ px: 2, pb: 1 }} spacing={0.1}>
+            <Typography sx={{ fontWeight: 800 }}>{brandLabel}</Typography>
+            {brandSubscript ? (
+              <Typography sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600 }}>
+                {brandSubscript}
+              </Typography>
+            ) : null}
+          </Stack>
           <Divider />
           {megaMenu.map((col) => (
             <Box key={col.id} sx={{ px: 2, py: 1.5 }}>

@@ -71,6 +71,7 @@ export default function HomepageV3({ fontClassName }: HomepageV3Props) {
       <HomepageV3Footer
         columns={askableHomepageV3Nav.megaMenu}
         brandLabel={askableHomepageV3Nav.brandLabel}
+        brandSubscript={askableHomepageV3Nav.brandSubscript}
         links={askableHomepageV3Footer}
       />
     </Box>

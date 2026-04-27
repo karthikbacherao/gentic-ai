@@ -89,7 +89,7 @@ export default function BFSIHero({ useAskableWsWidget = false }: BFSIHeroProps =
                       textRendering: 'optimizeLegibility',
                     }}
                   >
-                    Stop Managing Calls. Start Automating Engagement.
+                    Automated Voice AI for Retail Banking
                   </Typography>
                   
                   <Typography

@@ -96,7 +96,7 @@ export default function EcommerceHero({ useAskableWsWidget = false }: EcommerceH
                     textRendering: 'optimizeLegibility',
                   }}
                 >
-                  Your E-commerce Site Has a 70% Cart Abandonment Rate. We Fix That.
+                  AI Sizing Assistant for E-commerce
                 </Typography>
                 
                 <Typography
