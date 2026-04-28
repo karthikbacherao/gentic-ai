@@ -241,12 +241,14 @@ export default function MainNavbar({
       <Drawer anchor="left" open={mobileOpen} onClose={() => setMobileOpen(false)}>
         <Box sx={{ width: 300, pt: 2 }} role="presentation">
           <Stack sx={{ px: 2, pb: 1 }} spacing={0.1}>
-            <Typography sx={{ fontWeight: 800 }}>{brandLabel}</Typography>
-            {brandSubscript ? (
-              <Typography sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600, textAlign: 'right', alignSelf: 'flex-end' }}>
-                {brandSubscript}
-              </Typography>
-            ) : null}
+            <Stack spacing={0.1} sx={{ width: 'fit-content' }}>
+              <Typography sx={{ fontWeight: 800 }}>{brandLabel}</Typography>
+              {brandSubscript ? (
+                <Typography sx={{ fontSize: 11, color: 'text.secondary', fontWeight: 600, textAlign: 'right' }}>
+                  {brandSubscript}
+                </Typography>
+              ) : null}
+            </Stack>
           </Stack>
           <Divider />
           {megaMenu.map((col) => (

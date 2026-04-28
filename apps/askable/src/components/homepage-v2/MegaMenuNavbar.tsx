@@ -746,12 +746,14 @@ export default function MegaMenuNavbar() {
                 <CloseIcon />
               </IconButton>
               <Stack spacing={0.1} sx={{ flex: 1 }}>
-                <Typography sx={{ fontWeight: 800, color: '#0f172a', fontSize: 20, lineHeight: 1 }}>
-                  {askableHomepageV2Links.branding.name}
-                </Typography>
-                <Typography sx={{ color: '#475569', fontSize: 11, fontWeight: 600, textAlign: 'right', alignSelf: 'flex-end' }}>
-                  {askableHomepageV2Links.branding.subscript}
-                </Typography>
+                <Stack spacing={0.1} sx={{ width: 'fit-content' }}>
+                  <Typography sx={{ fontWeight: 800, color: '#0f172a', fontSize: 20, lineHeight: 1 }}>
+                    {askableHomepageV2Links.branding.name}
+                  </Typography>
+                  <Typography sx={{ color: '#475569', fontSize: 11, fontWeight: 600, textAlign: 'right' }}>
+                    {askableHomepageV2Links.branding.subscript}
+                  </Typography>
+                </Stack>
               </Stack>
             </Stack>
             <Divider />

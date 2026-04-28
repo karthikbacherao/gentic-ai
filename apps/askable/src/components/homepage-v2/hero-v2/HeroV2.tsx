@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Box, Button, Chip, Container, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Button, Chip, Container, Stack, Typography, useTheme } from '@mui/material';
 import TranslateRoundedIcon from '@mui/icons-material/TranslateRounded';
 import FactCheckRoundedIcon from '@mui/icons-material/FactCheckRounded';
 import HubRoundedIcon from '@mui/icons-material/HubRounded';
@@ -15,7 +15,6 @@ const HERO_ANNOUNCEMENT: 'launch' | 'discount' | null = null;
 
 export default function HeroV2() {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const heroCtas = askableHomepageV2Links.ctas.hero;
   return (
     <Box
@@ -72,7 +71,7 @@ export default function HeroV2() {
                 label="Website + Phone AI Agents"
                 sx={{ width: 'fit-content', fontWeight: 600, bgcolor: 'rgba(255,255,255,0.16)', color: 'white', border: '1px solid rgba(255,255,255,0.35)' }}
               />
-              <Typography variant={isMobile ? 'h3' : 'h2'} sx={{ fontWeight: 800, lineHeight: 1.1, maxWidth: 760 }}>
+              <Typography component="h1" variant="h2" sx={{ fontWeight: 800, lineHeight: 1.1, maxWidth: 760, fontSize: { xs: theme.typography.h3.fontSize, md: theme.typography.h2.fontSize } }}>
                 Grow revenue and cut response costs with voice-led AI agents
               </Typography>
               <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">

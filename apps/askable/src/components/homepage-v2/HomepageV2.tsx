@@ -54,8 +54,10 @@ export default function HomepageV2({ option }: HomepageV2Props) {
       <HomepageV3DeploymentProcess content={askableHomepageV3Deployment} />
       <HomepageV3PricingPreview content={askableHomepageV3PricingPreview} />
       <TrustSecuritySafetySection />
+{/*
       <AnswerSnippetBlock title={askableSeoAnswerContent.homepage.title} items={askableSeoAnswerContent.homepage.items} />
       <GlossaryDefinitionBlock title={askableSeoAnswerContent.glossary.title} items={askableSeoAnswerContent.glossary.items} />
+*/}
       <FinalCTASection />
       <HomepageV3Footer
         columns={askableHomepageV3Nav.megaMenu}

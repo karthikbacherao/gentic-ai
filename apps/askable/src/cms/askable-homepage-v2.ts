@@ -41,7 +41,7 @@ export const askableHomepageV2Links = {
       documentation: 'https://docs.gentic.in',
       apiReference: 'https://github.com/gentic-ai/askable-widget',
       guides: 'https://docs.gentic.in',
-      blog: '/blog',
+      blog: 'https://www.gentic.in/blog',
       changelog: '/changelog',
       multiAgentWorkflows: '/multi-agent-workflows',
       documentChampion: '/pdf-to-voice-ai-agent',
