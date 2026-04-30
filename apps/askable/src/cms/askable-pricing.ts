@@ -74,6 +74,10 @@ export const askablePricingPageContent = {
     title: 'Pricing & Security FAQ',
     items: [
       {
+        q: 'How is Askable priced?',
+        a: 'Askable uses usage-based pricing with transparent base plans and per-minute billing. Pricing supports progressive adoption with ROI modeling and plan-level feature visibility.',
+      },
+      {
         q: 'Is my business data used to train public models?',
         a: 'No. Dedicated infrastructure and strict data boundaries keep your business data private to your deployment.',
       },

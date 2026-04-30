@@ -127,6 +127,25 @@ const nextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
+      // Prevent indexing for technical crawl files
+      {
+        source: '/robots.txt',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex',
+          },
+        ],
+      },
+      {
+        source: '/sitemap.xml',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex',
+          },
+        ],
+      },
       // Widget files - CSP headers + cache control + CORS headers
 			{
         source: '/versions/:path*',
