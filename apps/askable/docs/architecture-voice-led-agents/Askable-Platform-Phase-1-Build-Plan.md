@@ -191,51 +191,51 @@ flowchart TB
 
 ## Open decisions, research, and ADRs
 
-Track these as **ADRs**, short **decision records**, or time-boxed **research spikes** so implementation is not blocked by implicit choices. The checklist below includes an item to keep this section current until decisions land.
+Original questions remain in **Decision needed** (or **What to decide**) for traceability; **Decision (Phase 1)** records the current choice. Formal **ADRs** should still capture rationale, alternatives, and compliance evidence where noted. Time-boxed **research spikes** narrow implementation detail (schemas, latencies, ontology) after these defaults.
 
 ### Already called out elsewhere in this plan
 
-| Area | What to decide or document | Where it appears |
-|------|----------------------------|------------------|
-| **Kubernetes** | Hosting (managed vs self-managed), **agent sandbox** posture (e.g. gVisor, Kata, namespace-only isolation), deployment and secrets/GitOps, HA and upgrade story | Master table row 1; detailed task table A |
-| **Pod topology** | Concrete **super / system / worker** placement, resource profiles, network policies, identity boundaries (no lateral privilege escalation) | Master table row 2; detailed task table A |
-| **Control vs data plane** | Which components emit **small control messages with references** vs move **blobs and large retrieval payloads**; Redis vs object store roles and hard limits | Detailed task table A |
-| **Knowledge formats** | Final **supported document types** for Phase 1 and explicit exclusions | Detailed task table E |
-| **K8s + sandbox ADR** | Single approved ADR before cluster work is considered “locked” | Done checklist |
+| Area | What to decide or document | Where it appears | **Decision (Phase 1)** |
+|------|----------------------------|------------------|------------------------|
+| **Kubernetes** | Hosting (managed vs self-managed), **agent sandbox** posture (e.g. gVisor, Kata, namespace-only isolation), deployment and secrets/GitOps, HA and upgrade story | Master table row 1; detailed task table A | **GKE** clusters with **agent sandboxes** for **trial** purposes. |
+| **Pod topology** | Concrete **super / system / worker** placement, resource profiles, network policies, identity boundaries (no lateral privilege escalation) | Master table row 2; detailed task table A | **On-demand** cluster with **three nodes** (one node dedicated to each of **super**, **system**, **worker** classes). Design remains **horizontally scalable** when load grows. |
+| **Control vs data plane** | Which components emit **small control messages with references** vs move **blobs and large retrieval payloads**; Redis vs object store roles and hard limits | Detailed task table A | **10 KB maximum** for **control-plane** messages; payloads beyond that must use **data-plane** retrieval (references only on control path). **Phase 1 data plane:** **in-memory Redis and/or DB** for retrievals; later migration toward **Agent FS**. **Agent FS (Phase 1):** **admin/dashboard-only** surface—reads **Redis config keys** (and related metadata) to **display** data, not the general runtime mutation path yet. |
+| **Knowledge formats** | Final **supported document types** for Phase 1 and explicit exclusions | Detailed task table E | Support **common document formats** in Phase 1. **Exclude audio and video** sources in Phase 1. |
+| **K8s + sandbox ADR** | Single approved ADR before cluster work is considered “locked” | Done checklist | Write ADR to **encode GKE + sandbox-for-trial**, ops, and security assumptions; decision direction is set above. |
 
 ### Decisions implied by the architecture but not fixed in this plan
 
-| Topic | Decision needed | Notes |
-|-------|-----------------|--------|
-| **Workflow durability** | Engine and persistence for **durable workflow instances** (replay, idempotency, visibility APIs) | Drives HA, backup, and worker scaling; must align with B5/B6.3. |
-| **MemGraph storage shape** | How **graph-mode retrieval** is implemented: application graph on Redis, separate graph or vector layer, or hybrid | Must preserve tenant isolation and B3 retrieval semantics; validate latency experimentally. |
-| **Vectors and hybrid retrieval** | **Embedding model**, dimensions, and **index serving** for top-n slice; how it combines with **graph depth/breadth** (B4) | Architecture defers vendor choice; Phase 1 still needs a concrete stack. |
-| **Gemini and residency** | **Vertex AI vs other** Google API surfaces, default **region**, and whether prompts/retrieval payloads may leave approved boundaries | Compliance and DPA implications. |
-| **Worker multi-tenancy** | Isolation model for **worker pods** (labels, quotas, namespace-per-tenant, stronger isolation tiers) | Maps to B7.4 and Part C security. |
-| **Workflow definition packaging** | Where **managed definitions** live for Phase 1: repo/markdown, in-product editor, API-only, or mix | B5.1 allows multiple packaging paths; pick one primary for Phase 1. |
-| **Phase 1 interrupts** | Exact semantics for **cancel**, **pause**, and **compensation** per step class under **bounded orchestration** (B6.1) | Prevents ambiguous “interrupt” behavior across services. |
-| **Collective memory** | Phase 1 scope for **anonymized collective** paths: full pipeline, read-only stub, or **deferred** | B3.3; ties to privacy review. |
-| **Memory → knowledge promotion** | Default tenant mode: **gated approval** vs limited **auto-promotion** with audit | B3.5, B3.9, B4.3. |
-| **PII / masking (ingestion)** | First pipeline stage for **masking or tokenization** (rules, vendor, manual queue) even if minimal | B8.7; avoids retrofitting trust boundaries. |
-| **Integrations** | First **CRM, email, calendar, telephony** vendors; OAuth vs API keys; secret storage and rotation | B7.3 capability tiers; least privilege by default. |
-| **Crawl and URL ingestion** | Robots compliance, rate limits, retention of fetched web content, and whether **authenticated** crawl is in Phase 1 | Legal and abuse prevention. |
+| Topic | Decision needed | **Decision (Phase 1)** | Notes |
+|-------|-----------------|------------------------|--------|
+| **Workflow durability** | Engine and persistence for **durable workflow instances** (replay, idempotency, visibility APIs) | **Custom** workflow engine with **checkpointing**; persistence in **database and/or Redis** (finalize in implementation design). | Aligns with B5/B6.3; revisit if operational load favors a mature engine later. |
+| **MemGraph storage shape** | How **graph-mode retrieval** is implemented: application graph on Redis, separate graph or vector layer, or hybrid | **Application-layer graph on Redis**—topology and **graph semantics** specified in **AgentMem / memory-graph design tasks**. | Validate latency vs B3 targets in spike S3. |
+| **Vectors and hybrid retrieval** | **Embedding model**, dimensions, and **index serving** for top-n slice; how it combines with **graph depth/breadth** (B4) | **Embeddings:** **Gemini multimodal** **`gemini-embedding-2`** (confirm exact API model identifier in integration task). **Vector store (Phase 1):** **Supabase Postgres** vectors in the **knowledge-source** app. Implement a **pluggable vector layer** so the backing store can be swapped later. **Knowledge-graph activations, semantics, and ontology** are **designed in the knowledge-graph task**. | Hybrid retrieval behavior still follows B4; implementation details in design spikes. |
+| **Gemini and residency** | **Vertex AI vs other** Google API surfaces, default **region**, and whether prompts/retrieval payloads may leave approved boundaries | **All customer and agent data** stay in **self-hosted data containers** inside **cloud VPCs** in approved environments; posture must remain **compliance-aligned** (document regions and subprocessors in ADR). | Model API usage must still satisfy this boundary design. |
+| **Worker multi-tenancy** | Isolation model for **worker pods** (labels, quotas, namespace-per-tenant, stronger isolation tiers) | **Agent sandboxes** provide isolation semantics. **Agents are instantiated per tenant**; workers **may pool capacity per tenant** where policy allows. | Maps to B7.4 and Part C security. |
+| **Workflow definition packaging** | Where **managed definitions** live for Phase 1: repo/markdown, in-product editor, API-only, or mix | Definitions are **Markdown only** in Phase 1, with **versioning** via **copy-on-write** for updates. **New immutable versions** are minted only on **significant** changes—for example **new step additions** or **major step changes**; minor edits stay on the same version under CoW until a significant change triggers a version bump (exact rules in workflow design doc). | B5.1 managed, human-readable definitions. |
+| **Phase 1 interrupts** | Exact semantics for **cancel**, **pause**, and **compensation** per step class under **bounded orchestration** (B6.1) | **Pause** and **resume** only, for **human-in-the-loop** workflows. **Higher-order agent interruptions** deferred to **Phase 3**. All tasks are **bounded** with **configurable execution time limits**. | Cancel/compensation matrix can stay minimal if out of scope for Phase 1—confirm in workflow design. |
+| **Collective memory** | Phase 1 scope for **anonymized collective** paths: full pipeline, read-only stub, or **deferred** | **Supported in Phase 1.** Collective / anonymized memory is **materialized by memory-system workflows**; detailed schema and governance in **AgentMem design phase**. | B3.3; privacy review still required. |
+| **Memory → knowledge promotion** | Default tenant mode: **gated approval** vs limited **auto-promotion** with audit | **Approval required** is the **default** for Phase 1. | B3.5, B3.9, B4.3. |
+| **PII / masking (ingestion)** | First pipeline stage for **masking or tokenization** (rules, vendor, manual queue) even if minimal | **All stored data must be masked** at rest in governed stores. Maintain **masking definitions** and **rules** for **transform** and **controlled unmasking** (least privilege, audit). | B8.7; integrate with S5 observability redaction. |
+| **Integrations** | First **CRM, email, calendar, telephony** vendors; OAuth vs API keys; secret storage and rotation | **CRM:** **HubSpot**, **LeadSquared**, **Salesforce**. **Mail:** **common providers** (top set TBD in integration task). **Calendar:** **top three** common calendar integrations. **Telephony:** **internal APIs** to trigger calls. **Scheduling:** **internal task scheduler** for integration-driven schedules. **Auth Phase 1:** **API keys** only. **Phase 2:** **OAuth**, **key rotation**, and a dedicated **integration platform**. | B7.3 capability tiers; document secret handling even for API keys. |
+| **Crawl and URL ingestion** | Robots compliance, rate limits, retention of fetched web content, and whether **authenticated** crawl is in Phase 1 | Crawlers remain **robots.txt compliant** (honor **allow/disallow** and crawl-delay style limits where applicable). A crawl job runs only after **explicit action by the website owner/admin** (consent to crawl **their** property)—owner approval does **not** override robots; disallowed paths are skipped. **Public pages only** in Phase 1; apply **rate/volume limits**. **Default cadence:** **once per week**; admin may increase to **once per day**; **higher rates** require **Gentic admin** approval. **Roadmap:** introduce a **GenticBot** agent (or equivalent managed bot identity) so site operators can **explicitly allow or disallow** the Gentic crawler in policy and UI, in addition to robots—design TBD, not a Phase 1 blocker if robots + owner trigger suffice. | Document owner consent, robots behavior, and GenticBot roadmap in ADR / crawl design doc. |
 
 ### Time-boxed research spikes (suggested)
 
-| Spike | Goal | Suggested output |
-|-------|------|------------------|
-| **S1 — K8s, sandbox, tenancy** | Choose hosting and **worker isolation** model | ADR covering rows 1–2 and worker tenancy |
-| **S2 — Workflow durability** | One **happy path** and one **failure + replay** path on candidate engine | Go/no-go + integration boundaries for Workflow as a Service |
-| **S3 — MemGraph + retrieval** | Prove **keyed read**, **QnA**, and **graph-mode** against chosen store(s) | Measured latencies + gap list vs B3 target classes |
-| **S4 — RAG for Gemini** | Chunking, metadata schema, one **grounded** answer with **provenance** | Ingestion + retrieval contract for B8/B4 |
-| **S5 — Observability and PII** | Correlation IDs across workflow, memory, retrieval, tools; **redaction** defaults | Logging/trace schema that satisfies B1.5 and Part C |
+| Spike | Goal | Suggested output | **Status vs decisions** |
+|-------|------|------------------|-------------------------|
+| **S1 — K8s, sandbox, tenancy** | Choose hosting and **worker isolation** model | ADR covering rows 1–2 and worker tenancy | **Direction set:** GKE, sandboxes for trial, 3-node on-demand topology; ADR still to formalize HA and network policy detail. |
+| **S2 — Workflow durability** | One **happy path** and one **failure + replay** path on candidate engine | Go/no-go + integration boundaries for Workflow as a Service | **Direction set:** custom checkpointed engine; spike validates replay and store choice (DB vs Redis). |
+| **S3 — MemGraph + retrieval** | Prove **keyed read**, **QnA**, and **graph-mode** against chosen store(s) | Measured latencies + gap list vs B3 target classes | **Direction set:** app-layer graph on Redis; spike proves performance and locking. |
+| **S4 — RAG for Gemini** | Chunking, metadata schema, one **grounded** answer with **provenance** | Ingestion + retrieval contract for B8/B4 | **Direction set:** Gemini multimodal **`gemini-embedding-2`** + Supabase vector layer; spike covers chunking and hybrid activation tuning. |
+| **S5 — Observability and PII** | Correlation IDs across workflow, memory, retrieval, tools; **redaction** defaults | Logging/trace schema that satisfies B1.5 and Part C | **Direction set:** masking rules mandatory; spike defines log/trace redaction vs store masking. |
 
 ---
 
 ## Phase 1 “done” checklist (suggested)
 
-- [ ] **Open decisions**: each row under *Decisions implied by the architecture* is either **resolved with ADR/link** or explicitly **deferred to Phase 2+** with rationale; research spikes S1–S5 closed or superseded.
-- [ ] ADR: Kubernetes and sandbox posture approved.
+- [ ] **Open decisions**: **Decision (Phase 1)** column kept current; each topic has a **linked ADR or design doc** where “finalize in task” remains, or an explicit **deferral to Phase 2+**; research spikes S1–S5 **closed or superseded** with measured outcomes where applicable.
+- [ ] ADR: **GKE**, **agent sandboxes (trial)**, **three-node topology**, and **VPC / self-hosted data** posture **published** (references *Decision (Phase 1)* rows).
 - [ ] Cluster live with super/system/worker separation and documented network/identity controls.
 - [ ] Agents and skills manageable by admins; audit trail on definition changes.
 - [ ] Workflow service: start/status/monitor; system workflow agent executing bounded steps.
