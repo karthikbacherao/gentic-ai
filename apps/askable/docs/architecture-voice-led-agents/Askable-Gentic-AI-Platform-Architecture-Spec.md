@@ -817,18 +817,3 @@ The platform must evolve through versioned contracts for agent definitions, work
 | `assets/Gentic-Workflow-Architecture-2a50c6f4-6c88-4dbc-a396-551cf3073d1b.png` | Workflow definition-to-execution lifecycle (durability, orchestration, interruptions) |
 | `assets/B6-agent-orchestration-373f4ff4-2158-4718-b545-899770a98826.png` | B6 workflow orchestration runtime architecture (phases, scheduling, durable execution) |
 | `assets/B7-agent-execution-runtime-aecc1a07-8152-465a-a148-9c00118e3c46.png` | B7 execution runtime architecture (control/data planes, guardrails, pod isolation) |
-
-### Standards and references
-
-- RFC 2119 requirement keywords (`must`, `should`, `may`).
-- `apps/askable/WORKFLOW_ENGINE_ARCHITECTURE.md` for workflow-engine depth.
-
----
-
-## Anti-rote checklist (initial pass)
-
-1. Domain-specific language present (Askable/Gentic, voice-led, collaborative agent runtime)? **Yes**
-2. Mandatory cross-cutting sections present with initial depth? **Yes**
-3. Clear separation of architecture vs implementation detail? **Yes**
-4. Major sections include design-doc hooks? **Yes**
-5. Open questions captured instead of invented certainty? **Yes**
