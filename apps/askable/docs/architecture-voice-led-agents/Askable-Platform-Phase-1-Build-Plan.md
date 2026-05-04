@@ -112,13 +112,14 @@ flowchart TB
 
 ## Detailed task tables by theme
 
-### A. Runtime — Kubernetes
+### A. Runtime — Kubernetes — **IN PROGRESS**
 
-| Task | Outcome | Notes |
-|------|---------|--------|
-| Compare managed K8s vs self-managed; sandbox options (gVisor, Kata, namespace isolation) | ADR or short decision doc | Include cost, ops burden, compliance |
-| Define **super / system / worker** placement, resource profiles, network policies | Draft configs in repo | Prevent lateral escalation across classes (B7.4) |
-| Control plane vs data plane | Documented limits: small control messages with **references** to artifacts in data plane stores (B7.1) | Align redis/blob store boundaries |
+| Task | Status | Outcome / decision | Notes |
+|------|--------|-------------------|--------|
+| Compare managed K8s vs self-managed; sandbox options (gVisor, Kata, namespace isolation) | **IN PROGRESS** | **Decision:** Run **Kubernetes** on **GKE** (or equivalent managed control plane) with **gVisor** for **agent sandboxes**. **Minimum cluster size:** **3 nodes** for Phase 1 trial topology. **Data-plane CNI:** default GKE networking for Phase 1; **Cilium** for data-plane networking is **targeted for Phase 2/3** (document migration path in ADR). | ADR: cost, ops, compliance, sandbox blast radius. |
+| Define **super / system / worker** placement, resource profiles, network policies | **IN PROGRESS** | **Topology:** Three workload **classes** on a **minimum 3-node** pool (scale nodes out as replica count and load grow). **Super pods:** orchestration, **incoming workflow job submission**, **agent monitoring and reporting**, and **management** plane concerns. **System pods:** **all system workflows**—knowledge ingestion, **memory** processing, knowledge post-processing, and other **system agents**. **Worker pods:** **application / tenant agent workflows** only. **Replicas (initial targets):** super **2**, system **3**, worker **5**—tune per environment; spread across nodes with **anti-affinity** where practical. **Isolation:** the three pod types provide **separate privilege tiers** for **network** and **data** access plus **resource guarantees** for reliable execution (NetworkPolicy, quotas, gVisor where applicable—finalize in manifests). | Draft Helm/manifests in repo; B7.4 no lateral escalation across classes. |
+| Control plane vs data plane | **IN PROGRESS** | **Control plane:** keep messages **minimal**—workflow **trigger**, **monitoring**, **status** updates, and other **necessary internal agent coordination**; target **under 1 KB** typical, **hard max 3 KB** per message (enforce in code and ingress sidecars as feasible). **Data plane:** bulk reads/writes via **Redis**, **blob** stores, **vector** (Supabase/pgvector), and **Supabase** relational data as needed for Phase 1—control messages carry **references**, not payloads (B7.1). | Align with detailed **Decision (Phase 1)** row in *Open decisions*; redis/blob boundaries. |
+| **K8s config + GKE baseline deploy** | **IN PROGRESS** | Produce **version-controlled manifests** (Helm/Kustomize or raw YAML) for **super**, **system**, and **worker** workloads; include **namespaces**, **NetworkPolicy** stubs, **RuntimeClass** / Agent Sandbox wiring for workers; **deploy a minimal working config** to a **non-prod GKE** project and capture a short **runbook** (prereqs, `gcloud`/CI steps, smoke checks). | **Options, rationale, pricing/latency tables, and draft YAML:** [GKE-Super-System-Worker-Runtime-Options-and-Config.md](./k8s/GKE-Super-System-Worker-Runtime-Options-and-Config.md). Keep that doc updated when CRD/API versions change. |
 
 ### B. Agents — creation and governance (Phase 1 depth)
 
@@ -197,9 +198,9 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 
 | Area | What to decide or document | Where it appears | **Decision (Phase 1)** |
 |------|----------------------------|------------------|------------------------|
-| **Kubernetes** | Hosting (managed vs self-managed), **agent sandbox** posture (e.g. gVisor, Kata, namespace-only isolation), deployment and secrets/GitOps, HA and upgrade story | Master table row 1; detailed task table A | **GKE** clusters with **agent sandboxes** for **trial** purposes. |
-| **Pod topology** | Concrete **super / system / worker** placement, resource profiles, network policies, identity boundaries (no lateral privilege escalation) | Master table row 2; detailed task table A | **On-demand** cluster with **three nodes** (one node dedicated to each of **super**, **system**, **worker** classes). Design remains **horizontally scalable** when load grows. |
-| **Control vs data plane** | Which components emit **small control messages with references** vs move **blobs and large retrieval payloads**; Redis vs object store roles and hard limits | Detailed task table A | **10 KB maximum** for **control-plane** messages; payloads beyond that must use **data-plane** retrieval (references only on control path). **Phase 1 data plane:** **in-memory Redis and/or DB** for retrievals; later migration toward **Agent FS**. **Agent FS (Phase 1):** **admin/dashboard-only** surface—reads **Redis config keys** (and related metadata) to **display** data, not the general runtime mutation path yet. |
+| **Kubernetes** | Hosting (managed vs self-managed), **agent sandbox** posture (e.g. gVisor, Kata, namespace-only isolation), deployment and secrets/GitOps, HA and upgrade story | Master table row 1; detailed task table A (**IN PROGRESS**) | **Kubernetes on GKE** (managed control plane) with **gVisor** **agent sandboxes**; **minimum 3 nodes** for Phase 1 trial. **Cilium** data-plane CNI **deferred to Phase 2/3** (see detailed task table A). **Status:** implementation **in progress**. |
+| **Pod topology** | Concrete **super / system / worker** placement, resource profiles, network policies, identity boundaries (no lateral privilege escalation) | Master table row 2; detailed task table A (**IN PROGRESS**) | **Minimum 3-node** pool; three pod **classes**—**super** (orchestration, workflow ingress, agent monitoring/reporting, management), **system** (system workflows: knowledge ingestion, **memory** processing, knowledge post-processing, other system agents), **worker** (application agent workflows). **Replicas:** super **2**, system **3**, worker **5** (initial targets). Isolation + resource tiers per B7.4. **Status:** **in progress**. |
+| **Control vs data plane** | Which components emit **small control messages with references** vs move **blobs and large retrieval payloads**; Redis vs object store roles and hard limits | Detailed task table A (**IN PROGRESS**) | **Control plane:** **under 1 KB** typical, **max 3 KB** per message—triggers, monitoring, status, internal coordination only (references on control path). **Data plane:** **Redis**, **blobs**, **vector** (Supabase/pgvector), **Supabase** relational as needed for Phase 1. **Agent FS (Phase 1):** **admin/dashboard-only**; reads **Redis config keys** (and metadata) to display; broader Agent FS evolution later. **Status:** **in progress**. |
 | **Knowledge formats** | Final **supported document types** for Phase 1 and explicit exclusions | Detailed task table E | Support **common document formats** in Phase 1. **Exclude audio and video** sources in Phase 1. |
 | **K8s + sandbox ADR** | Single approved ADR before cluster work is considered “locked” | Done checklist | Write ADR to **encode GKE + sandbox-for-trial**, ops, and security assumptions; decision direction is set above. |
 
@@ -224,7 +225,7 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 
 | Spike | Goal | Suggested output | **Status vs decisions** |
 |-------|------|------------------|-------------------------|
-| **S1 — K8s, sandbox, tenancy** | Choose hosting and **worker isolation** model | ADR covering rows 1–2 and worker tenancy | **Direction set:** GKE, sandboxes for trial, 3-node on-demand topology; ADR still to formalize HA and network policy detail. |
+| **S1 — K8s, sandbox, tenancy** | Choose hosting and **worker isolation** model | ADR covering rows 1–2 and worker tenancy | **Direction set:** GKE, **gVisor** sandboxes, **min 3 nodes**, super/system/worker roles and replica targets (see table A); **Cilium** → Phase 2/3. **In progress:** manifests, HA, NetworkPolicy detail. |
 | **S2 — Workflow durability** | One **happy path** and one **failure + replay** path on candidate engine | Go/no-go + integration boundaries for Workflow as a Service | **Direction set:** custom checkpointed engine; spike validates replay and store choice (DB vs Redis). |
 | **S3 — MemGraph + retrieval** | Prove **keyed read**, **QnA**, and **graph-mode** against chosen store(s) | Measured latencies + gap list vs B3 target classes | **Direction set:** app-layer graph on Redis; spike proves performance and locking. |
 | **S4 — RAG for Gemini** | Chunking, metadata schema, one **grounded** answer with **provenance** | Ingestion + retrieval contract for B8/B4 | **Direction set:** Gemini multimodal **`gemini-embedding-2`** + Supabase vector layer; spike covers chunking and hybrid activation tuning. |
@@ -254,4 +255,5 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 ## References
 
 - [Askable-Gentic-AI-Platform-Architecture-Spec.md](./Askable-Gentic-AI-Platform-Architecture-Spec.md) — Parts B1, B3, B4, B5, B6 (Phase 1 orchestration), B7 (Phase 1 FS), B8.
+- [GKE-Super-System-Worker-Runtime-Options-and-Config.md](./k8s/GKE-Super-System-Worker-Runtime-Options-and-Config.md) — GKE options, pricing/latency comparison, chosen Phase 1 topology, draft manifests (super / system / worker).
 - Linked design docs under `./design-docs/` for B1–B9 implementation detail.
