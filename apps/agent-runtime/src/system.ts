@@ -3,18 +3,35 @@ import { config, jobStatusSubject } from "./config.js";
 import { readJsonBody, writeJson } from "./http.js";
 import { connectNats, decodeJson, encodeJson } from "./nats.js";
 import type { JobRecord, RuntimeJob } from "./types.js";
+import type { NatsContext } from "./nats.js";
 
 const start = async (): Promise<void> => {
-  const { js, jsm } = await connectNats();
+  let natsContext: NatsContext | null = null;
+  const initializeNats = async (): Promise<void> => {
+    natsContext = await connectNats();
+  };
+
+  void initializeNats().catch((error) => {
+    console.error("NATS initialization failed", error);
+  });
 
   const server = createServer(async (req, res) => {
     try {
       if (req.method === "GET" && req.url === "/health") {
-        writeJson(res, 200, { ok: true, role: "system" });
+        writeJson(res, 200, {
+          ok: true,
+          role: "system",
+          natsConnected: Boolean(natsContext)
+        });
         return;
       }
 
       if (req.method === "POST" && req.url === "/internal/jobs") {
+        if (!natsContext) {
+          writeJson(res, 503, { error: "NATS not ready yet" });
+          return;
+        }
+
         const body = await readJsonBody<RuntimeJob>(req);
         if (!body?.jobId || !body.submittedAt) {
           writeJson(res, 400, { error: "Missing jobId or submittedAt" });
@@ -29,11 +46,11 @@ const start = async (): Promise<void> => {
           enqueuedAt: now,
           payload: body.payload ?? {}
         };
-        await js.publish(
+        await natsContext.js.publish(
           jobStatusSubject(body.jobId),
           encodeJson(record as unknown as Record<string, unknown>)
         );
-        await js.publish(
+        await natsContext.js.publish(
           config.taskSubject,
           encodeJson(body as unknown as Record<string, unknown>)
         );
@@ -43,8 +60,13 @@ const start = async (): Promise<void> => {
       }
 
       if (req.method === "GET" && req.url?.startsWith("/internal/jobs/")) {
+        if (!natsContext) {
+          writeJson(res, 503, { error: "NATS not ready yet" });
+          return;
+        }
+
         const jobId = req.url.replace("/internal/jobs/", "");
-        const message = await jsm.streams.getMessage(config.statusStream, {
+        const message = await natsContext.jsm.streams.getMessage(config.statusStream, {
           last_by_subj: jobStatusSubject(jobId)
         });
         if (!message) {

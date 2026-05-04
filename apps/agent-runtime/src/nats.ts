@@ -19,14 +19,26 @@ export type NatsContext = {
 };
 
 export const connectNats = async (): Promise<NatsContext> => {
-  const nc = await connect({
-    servers: config.natsUrl,
-    maxReconnectAttempts: -1
-  });
-  const js = nc.jetstream();
-  const jsm = await nc.jetstreamManager();
-  await ensureJetStreamResources(jsm);
-  return { nc, js, jsm };
+  const retryDelayMs = 2000;
+
+  while (true) {
+    try {
+      const nc = await connect({
+        servers: config.natsUrl,
+        maxReconnectAttempts: -1
+      });
+      const js = nc.jetstream();
+      const jsm = await nc.jetstreamManager();
+      await ensureJetStreamResources(jsm);
+      return { nc, js, jsm };
+    } catch (error) {
+      console.error(
+        `NATS connect failed (will retry in ${retryDelayMs}ms):`,
+        String(error)
+      );
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
+  }
 };
 
 const upsertStream = async (

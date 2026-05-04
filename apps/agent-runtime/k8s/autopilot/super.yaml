@@ -26,13 +26,16 @@ spec:
       labels:
         app: agent-runtime-super
     spec:
+      priorityClassName: gentic-critical
       automountServiceAccountToken: false
       containers:
         - name: super
-          image: ghcr.io/gentic-ai/agent-runtime:latest
-          imagePullPolicy: IfNotPresent
+          image: us-central1-docker.pkg.dev/gentic-451209/gentic-repo/agent-runtime:latest
+          imagePullPolicy: Always
           command: ["node", "dist/super.js"]
           envFrom:
+            - secretRef:
+                name: gentic-secrets
             - configMapRef:
                 name: runtime-config
           env:

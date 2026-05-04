@@ -86,6 +86,12 @@ metadata:
   name: agent-runtime-system
   namespace: gentic-system
 spec:
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   replicas: 3
   selector:
     matchLabels:
@@ -95,13 +101,16 @@ spec:
       labels:
         app: agent-runtime-system
     spec:
+      priorityClassName: gentic-critical
       automountServiceAccountToken: false
       containers:
         - name: system
-          image: ghcr.io/gentic-ai/agent-runtime:latest
-          imagePullPolicy: IfNotPresent
+          image: us-central1-docker.pkg.dev/gentic-451209/gentic-repo/agent-runtime:latest
+          imagePullPolicy: Always
           command: ["node", "dist/system.js"]
           envFrom:
+            - secretRef:
+                name: gentic-secrets
             - configMapRef:
                 name: runtime-config
           env:

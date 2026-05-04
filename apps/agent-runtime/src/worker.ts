@@ -21,79 +21,85 @@ const startMetricsServer = (): void => {
     }
     writeJson(res, 404, { error: "Not found" });
   });
-  server.listen(config.workerMetricsPort, () => {
+  server.on("error", (error) => {
+    console.error("worker metrics server failed to bind", error);
+  });
+  server.listen(config.workerMetricsPort, "0.0.0.0", () => {
     console.log(`worker metrics listening on :${config.workerMetricsPort}`);
   });
 };
 
 const run = async (): Promise<void> => {
-  const { js } = await connectNats();
-  const consumer = await js.consumers.get(
-    config.taskStream,
-    config.workerConsumerDurable
-  );
-
   startMetricsServer();
-  console.log(`worker ${workerId} listening to ${config.taskStream}`);
-
-  const messages = await consumer.consume();
-  for await (const message of messages) {
-    const task = decodeJson<RuntimeJob>(message.data);
-    const startedAt = Date.now();
-    const submittedAt = Number(task.submittedAt || startedAt);
-    const enqueuedAt = Number(task.submittedAt || startedAt);
-
-    const processingRecord: JobRecord = {
-      jobId: task.jobId,
-      status: "processing",
-      submittedAt,
-      enqueuedAt,
-      startedAt,
-      queueLatencyMs: startedAt - enqueuedAt,
-      workerId,
-      payload: task.payload ?? {}
-    };
-    await js.publish(
-      jobStatusSubject(task.jobId),
-      encodeJson(processingRecord as unknown as Record<string, unknown>)
-    );
-
+  while (true) {
     try {
-      const processingDelay = config.defaultProcessingMs + randomJitter();
-      await sleep(processingDelay);
-      const completedAt = Date.now();
+      const { js } = await connectNats();
+      const consumer = await js.consumers.get(
+        config.taskStream,
+        config.workerConsumerDurable
+      );
+      console.log(`worker ${workerId} listening to ${config.taskStream}`);
 
-      const doneRecord: JobRecord = {
-        ...processingRecord,
-        status: "done",
-        completedAt,
-        processingLatencyMs: completedAt - startedAt,
-        totalLatencyMs: completedAt - submittedAt
-      };
-      await js.publish(
-        jobStatusSubject(task.jobId),
-        encodeJson(doneRecord as unknown as Record<string, unknown>)
-      );
-      message.ack();
+      const messages = await consumer.consume();
+      for await (const message of messages) {
+        const task = decodeJson<RuntimeJob>(message.data);
+        const startedAt = Date.now();
+        const submittedAt = Number(task.submittedAt || startedAt);
+        const enqueuedAt = Number(task.submittedAt || startedAt);
+
+        const processingRecord: JobRecord = {
+          jobId: task.jobId,
+          status: "processing",
+          submittedAt,
+          enqueuedAt,
+          startedAt,
+          queueLatencyMs: startedAt - enqueuedAt,
+          workerId,
+          payload: task.payload ?? {}
+        };
+        await js.publish(
+          jobStatusSubject(task.jobId),
+          encodeJson(processingRecord as unknown as Record<string, unknown>)
+        );
+
+        try {
+          const processingDelay = config.defaultProcessingMs + randomJitter();
+          //await sleep(processingDelay);
+          const completedAt = Date.now();
+
+          const doneRecord: JobRecord = {
+            ...processingRecord,
+            status: "done",
+            completedAt,
+            processingLatencyMs: completedAt - startedAt,
+            totalLatencyMs: completedAt - submittedAt
+          };
+          await js.publish(
+            jobStatusSubject(task.jobId),
+            encodeJson(doneRecord as unknown as Record<string, unknown>)
+          );
+          message.ack();
+        } catch (error) {
+          const failedAt = Date.now();
+          const failedRecord: JobRecord = {
+            ...processingRecord,
+            status: "failed",
+            completedAt: failedAt,
+            totalLatencyMs: failedAt - submittedAt,
+            error: String(error)
+          };
+          await js.publish(
+            jobStatusSubject(task.jobId),
+            encodeJson(failedRecord as unknown as Record<string, unknown>)
+          );
+          message.ack();
+        }
+      }
     } catch (error) {
-      const failedAt = Date.now();
-      const failedRecord: JobRecord = {
-        ...processingRecord,
-        status: "failed",
-        completedAt: failedAt,
-        totalLatencyMs: failedAt - submittedAt,
-        error: String(error)
-      };
-      await js.publish(
-        jobStatusSubject(task.jobId),
-        encodeJson(failedRecord as unknown as Record<string, unknown>)
-      );
-      message.ack();
+      console.error("worker loop error; retrying", error);
+      await sleep(2000);
     }
   }
 };
 
-run().catch((error) => {
-  console.error("worker crashed", error);
-  process.exit(1);
-});
+void run();

@@ -12,38 +12,60 @@ const callSystem = <TResponse>(
   method: "GET" | "POST",
   path: string,
   body?: unknown
-): Promise<TResponse> =>
-  new Promise((resolve, reject) => {
-    const url = new URL(path, config.systemBaseUrl);
-    const bodyString = body ? JSON.stringify(body) : undefined;
+): Promise<TResponse> => {
+  const singleAttempt = (): Promise<TResponse> =>
+    new Promise((resolve, reject) => {
+      const url = new URL(path, config.systemBaseUrl);
+      const bodyString = body ? JSON.stringify(body) : undefined;
 
-    const req = httpRequest(
-      {
-        hostname: url.hostname,
-        port: url.port,
-        path: url.pathname,
-        method,
-        headers: bodyString
-          ? {
-              "Content-Type": "application/json",
-              "Content-Length": Buffer.byteLength(bodyString)
-            }
-          : undefined
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on("data", (chunk: Buffer) => chunks.push(chunk));
-        res.on("end", () => {
-          const raw = Buffer.concat(chunks).toString("utf8");
-          const parsed = raw ? (JSON.parse(raw) as TResponse) : ({} as TResponse);
-          resolve(parsed);
-        });
+      const req = httpRequest(
+        {
+          hostname: url.hostname,
+          port: url.port,
+          path: url.pathname,
+          method,
+          headers: bodyString
+            ? {
+                "Content-Type": "application/json",
+                "Content-Length": Buffer.byteLength(bodyString)
+              }
+            : undefined
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on("data", (chunk: Buffer) => chunks.push(chunk));
+          res.on("end", () => {
+            const raw = Buffer.concat(chunks).toString("utf8");
+            const parsed = raw ? (JSON.parse(raw) as TResponse) : ({} as TResponse);
+            resolve(parsed);
+          });
+        }
+      );
+      req.on("error", reject);
+      if (bodyString) req.write(bodyString);
+      req.end();
+    });
+
+  const maxAttempts = 5;
+  const retryDelayMs = 300;
+
+  const runWithRetry = async (): Promise<TResponse> => {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await singleAttempt();
+      } catch (error) {
+        lastError = error;
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        }
       }
-    );
-    req.on("error", reject);
-    if (bodyString) req.write(bodyString);
-    req.end();
-  });
+    }
+    throw lastError;
+  };
+
+  return runWithRetry();
+};
 
 const server = createServer(async (req, res) => {
   try {
