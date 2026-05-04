@@ -11,6 +11,27 @@ This document bridges **agent sandbox execution**, **control-plane messaging**, 
 
 ---
 
+## 0. Placement and network boundary requirements (mandatory)
+
+For Phase 1, deployments must satisfy the following placement and access constraints:
+
+- Run cluster resources in the **same region/zone locality** as **self-hosted Redis**, **self-hosted Supabase**, and other Gentic platform apps used by the runtime path.
+- Keep all runtime tiers in the **same VPC** (or explicitly peered private networks) as those data services.
+- Prefer private connectivity and internal DNS/service discovery over public ingress for data-path traffic.
+- Enforce **least-privilege** data reachability per tier: each tier gets only the minimum network and identity permissions needed.
+
+Tier-specific data access intent:
+
+| Tier | Allowed data access (minimum) | Disallowed by default |
+|------|-------------------------------|------------------------|
+| **Super** | Workflow metadata, submission/status paths, system-tier messaging endpoints | Direct broad access to worker-only execution stores; unrestricted tenant data reads |
+| **System** | Control messaging stores (NATS/Redis Streams), workflow state/checkpoints, ingestion pipeline stores as needed | Unscoped access to unrelated tenant corpora |
+| **Worker** | Task-scoped references for execution (Redis/vector/Supabase paths required for assigned job only) | Cluster-admin APIs, broad cross-tenant data scans, direct access to super-tier internals |
+
+Implementation controls should combine **NetworkPolicy**, namespace isolation, service accounts/Workload Identity, and narrowly scoped credentials/roles so nodes and pods can access only the right data for the specific runtime role.
+
+---
+
 ## 1. Three-layer model: sandbox, data plane, control messaging
 
 Agentic workflows often run **untrusted or elevated-risk** code. A practical architecture separates:

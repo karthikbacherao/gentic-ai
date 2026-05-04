@@ -1,0 +1,29 @@
+const readInt = (name: string, fallback: number): number => {
+  const value = process.env[name];
+  if (!value) return fallback;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+export const config = {
+  superPort: readInt("SUPER_PORT", 8080),
+  systemPort: readInt("SYSTEM_PORT", 8081),
+  workerMetricsPort: readInt("WORKER_METRICS_PORT", 9090),
+  systemBaseUrl:
+    process.env.SYSTEM_BASE_URL ??
+    "http://agent-runtime-system.gentic-system.svc.cluster.local:8081",
+  natsUrl:
+    process.env.NATS_URL ?? "nats://agent-runtime-nats.gentic-system.svc.cluster.local:4222",
+  taskStream: process.env.NATS_TASK_STREAM ?? "AGENT_RUNTIME_TASKS",
+  taskSubject: process.env.NATS_TASK_SUBJECT ?? "agent_runtime.jobs.submit",
+  statusStream: process.env.NATS_STATUS_STREAM ?? "AGENT_RUNTIME_STATUS",
+  statusSubjectPrefix:
+    process.env.NATS_STATUS_SUBJECT_PREFIX ?? "agent_runtime.jobs.status",
+  workerConsumerDurable:
+    process.env.NATS_WORKER_CONSUMER_DURABLE ?? "agent-runtime-worker",
+  defaultProcessingMs: readInt("WORKER_DEFAULT_PROCESSING_MS", 120),
+  processingJitterMs: readInt("WORKER_PROCESSING_JITTER_MS", 30)
+};
+
+export const jobStatusSubject = (jobId: string): string =>
+  `${config.statusSubjectPrefix}.${jobId}`;

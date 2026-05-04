@@ -1,0 +1,23 @@
+{
+  "name": "agent-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev:super": "tsx src/super.ts",
+    "dev:system": "tsx src/system.ts",
+    "dev:worker": "tsx src/worker.ts",
+    "build": "tsc -p tsconfig.json",
+    "start:super": "node dist/super.js",
+    "start:system": "node dist/system.js",
+    "start:worker": "node dist/worker.js"
+  },
+  "dependencies": {
+    "nats": "^2.29.3",
+    "tsx": "^4.20.6",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.5.2",
+    "typescript": "^5.9.2"
+  }
+}
