@@ -49,6 +49,9 @@ export const askbAgents = {
   create: cache(async (data: any, headers?: Record<string, string>) => {
     return dbOperation('create', 'askb-agents', { data }, headers);
   }),
+  update: cache(async (id: string, data: any, headers?: Record<string, string>) => {
+    return dbOperation('update', 'askb-agents', { where: { id }, data }, headers);
+  }),
   list: cache(async (options?: QueryOptions, headers?: Record<string, string>) => {
     return dbOperation<any[]>('list', 'askb-agents', options, headers);
   }),

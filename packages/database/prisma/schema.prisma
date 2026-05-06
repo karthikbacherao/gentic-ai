@@ -8,7 +8,6 @@ datasource db {
   provider          = "postgresql"
   url               = env("DATABASE_URL")
   directUrl					= env("DIRECT_URL")
-  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
 model Account {
@@ -755,6 +754,48 @@ model AskbAgent {
   @@index([status])
   /// Hot path: getAgentConfigBySiteId(siteId) when siteId is tenantId — filter active + order by updatedAt desc
   @@index([tenantId, status, updatedAt])
+}
+
+/// Askable agent activity log entries for admin/operator observability.
+/// Multi-tenant and user-aware. Stores event-level traces per agent/session.
+model AskbAgentActivityLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  agentId   String
+  sessionId String?
+  eventType String
+  payload   Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([agentId])
+  @@index([eventType])
+  @@index([createdAt])
+}
+
+/// Askable scheduler log entries for agent-triggered or system-triggered runs.
+/// Multi-tenant and user-aware. Tracks schedule status and execution timing.
+model AskbAgentSchedulerLog {
+  id           String   @id @default(cuid())
+  tenantId     String
+  userId       String
+  agentId      String
+  scheduleType String?  // cron | one_time | event
+  status       String   // scheduled | running | completed | failed | cancelled
+  runAt        DateTime?
+  payload      Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([agentId])
+  @@index([status])
+  @@index([runAt])
+  @@index([createdAt])
 }
 
 model AskbSettings {

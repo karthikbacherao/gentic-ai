@@ -46,6 +46,12 @@ Skills are **not** “only DB rows” or “only repo files” in this platform.
 
 This document follows that hybrid: **`.ts` base definitions** + **`skill.md`-style DB enhancements** + **Skills Registry** section for dynamic orchestration.
 
+### Coding conventions (skills code)
+
+- use backticks for string literals in skills-related TypeScript modules for consistency (`const x = \`value\``);
+- keep string-heavy prompt/instruction content in top-level constants;
+- keep line width around 80 characters where practical for readability and review.
+
 ## Skills vs Workflows
 
 Skills and workflows are related but distinct:

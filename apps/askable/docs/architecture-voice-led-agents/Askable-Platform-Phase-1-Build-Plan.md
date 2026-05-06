@@ -126,8 +126,8 @@ flowchart TB
 | Task | Status | Outcome | Notes |
 |------|--------|---------|--------|
 | Agent CRUD + versioning | **IN PROGRESS** | Stable agent IDs bound to tenant | B1.1; design: [Task B — Gentic Admin Page Design](./design-docs/B1-Task-B-Gentic-Admin-Page-Design.md) |
-| Skills catalog + binding | Planned | Skills visible to **system admins**; capability mapping | Distinct from workflows (B5.1) |
-| Activity and scheduler logs | Planned | Queryable logs with tenant/user/session correlation | B1.5 |
+| Skills catalog + binding | **COMPLETE** | Skills visible to **system admins**; capability mapping | Distinct from workflows (B5.1); design: [Agent Skills Design Doc](./design-docs/Agent-Skills-Design-Doc.md); implementation: `/askable/admin/skills` catalog + agent skill binding |
+| Activity and scheduler logs | **COMPLETE** | Queryable logs with tenant/user/session correlation | B1.5; design: [Task B — Activity and Scheduler Logs Design](./design-docs/B1-Task-B-Activity-and-Scheduler-Logs-Design.md); implementation: `/admin/logs/[agent-id]` + `/api/admin/logs/[agentId]` |
 
 ### C. AgentMem and MemGraph (Phase 1)
 
