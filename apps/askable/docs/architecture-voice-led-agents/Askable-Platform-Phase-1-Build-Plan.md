@@ -121,22 +121,23 @@ flowchart TB
 | Control plane vs data plane | **COMPLETE** | **Control plane:** keep messages **minimal**—workflow **trigger**, **monitoring**, **status** updates, and other **necessary internal agent coordination**; target **under 1 KB** typical, **hard max 3 KB** per message (enforce in code and ingress sidecars as feasible). **Data plane:** bulk reads/writes via **Redis**, **blob** stores, **vector** (Supabase/pgvector), and **Supabase** relational data as needed for Phase 1—control messages carry **references**, not payloads (B7.1). | Align with detailed **Decision (Phase 1)** row in *Open decisions*; redis/blob boundaries. |
 | **K8s config + GKE baseline deploy** | **COMPLETE** | Produce **version-controlled manifests** (Helm/Kustomize or raw YAML) for **super**, **system**, and **worker** workloads; include **namespaces**, **NetworkPolicy** stubs, **RuntimeClass** / Agent Sandbox wiring for workers; **deploy a minimal working config** to a **non-prod GKE** project and capture a short **runbook** (prereqs, `gcloud`/CI steps, smoke checks). | **Options, rationale, pricing/latency tables, and draft YAML:** [GKE-Super-System-Worker-Runtime-Options-and-Config.md](./k8s/GKE-Super-System-Worker-Runtime-Options-and-Config.md). **Runbook and deploy:** [agent-runtime README](../../../agent-runtime/README.md). |
 
-### B. Agents — creation and governance (Phase 1 depth) — **IN PROGRESS**
+### B. Agents — creation and governance (Phase 1 depth) — **COMPLETE**
 
 | Task | Status | Outcome | Notes |
 |------|--------|---------|--------|
-| Agent CRUD + versioning | **IN PROGRESS** | Stable agent IDs bound to tenant | B1.1; design: [Task B — Gentic Admin Page Design](./design-docs/B1-Task-B-Gentic-Admin-Page-Design.md) |
+| Agent CRUD + versioning | **COMPLETE** | Stable agent IDs bound to tenant | B1.1; design: [Task B — Gentic Admin Page Design](./design-docs/B1-Task-B-Gentic-Admin-Page-Design.md) |
 | Skills catalog + binding | **COMPLETE** | Skills visible to **system admins**; capability mapping | Distinct from workflows (B5.1); design: [Agent Skills Design Doc](./design-docs/Agent-Skills-Design-Doc.md); implementation: `/askable/admin/skills` catalog + agent skill binding |
 | Activity and scheduler logs | **COMPLETE** | Queryable logs with tenant/user/session correlation | B1.5; design: [Task B — Activity and Scheduler Logs Design](./design-docs/B1-Task-B-Activity-and-Scheduler-Logs-Design.md); implementation: `/admin/logs/[agent-id]` + `/api/admin/logs/[agentId]` |
 
-### C. AgentMem and MemGraph (Phase 1)
+### C. AgentMem and MemGraph (Phase 1) — **IN PROGRESS**
 
-| Task | Outcome | Notes |
-|------|---------|--------|
-| Redis data model for spaces, MemNodes, links | Meets isolation + hot read targets (design validation, not vendor claim) | B3.6 |
-| Implement retrieval modes | Keyed read, NL QnA, graph traversal with depth/strategy | B3.1.2, B3.1.3 |
-| Debug page | Side-by-side retrieval comparisons, scores, activated neighbors | Internal QA surface |
-| Reinforcement + suppression hooks | Access counts; monitor can repress nodes | B3.2 |
+| Task | Status | Outcome | Notes |
+|------|--------|---------|--------|
+| AgentMem + MemGraph design doc | **IN PROGRESS** | Detailed design aligned to B3 and B4; includes data model, retrieval, workflows, privacy, performance, and implementation tasks | Design doc: [Askable-Agent-Mem-Design-Specification.md](./design-docs/Askable-Agent-Mem-Design-Specification.md) |
+| Redis data model for spaces, MemNodes, links | Planned | Meets isolation + hot read targets (design validation, not vendor claim) | B3.6 |
+| Implement retrieval modes | Planned | Keyed read, NL QnA, graph traversal with depth/strategy | B3.1.2, B3.1.3 |
+| Debug page | Planned | Side-by-side retrieval comparisons, scores, activated neighbors | Internal QA surface |
+| Reinforcement + suppression hooks | Planned | Access counts; monitor can repress nodes | B3.2 |
 
 ### D. Workflows
 

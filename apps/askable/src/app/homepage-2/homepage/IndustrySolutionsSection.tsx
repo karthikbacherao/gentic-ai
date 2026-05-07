@@ -30,6 +30,8 @@ type IndustryFeature = {
 
 type IndustrySolution = {
   key: string;
+  /** When set, overrides `/industries/${key}` for the Explore CTA */
+  exploreHref?: string;
   label: string;
   headline: string;
   details: string;
@@ -68,6 +70,7 @@ const INDUSTRY_SOLUTIONS: IndustrySolution[] = [
   },
   {
     key: 'saas-tech',
+    exploreHref: '/industries/ecommerce',
     label: 'SaaS & Tech',
     headline: 'Shorten sales cycles and improve onboarding outcomes',
     details:
@@ -96,6 +99,7 @@ const INDUSTRY_SOLUTIONS: IndustrySolution[] = [
   },
   {
     key: 'real-estate',
+    exploreHref: '/industries/realestate',
     label: 'Real Estate',
     headline: 'Capture and qualify every property lead, 24/7',
     details:
@@ -269,7 +273,7 @@ function IndustrySolutionPanel({ industry }: { industry: IndustrySolution }) {
           <Box>
             <Button
               component="a"
-              href={`/industries/${industry.key}`}
+              href={industry.exploreHref ?? `/industries/${industry.key}`}
               variant="contained"
               endIcon={<ArrowOutwardRoundedIcon />}
               sx={{ textTransform: 'none', fontWeight: 700 }}

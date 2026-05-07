@@ -284,5 +284,9 @@ export const askableHomepageV3Footer = {
     { label: 'Blog', href: '/blog' },
     { label: 'Changelog', href: '/changelog' },
   ],
-  socialLinks: [{ label: 'LinkedIn', href: 'https://www.linkedin.com/company/105597897' }],
+  socialLinks: [
+    { label: 'Terms of Service', href: 'https://gentic.in/terms' },
+    { label: 'Privacy Policy', href: 'https://gentic.in/privacy' },
+    { label: 'LinkedIn', href: 'https://www.linkedin.com/company/105597897' },
+  ],
 } as const;

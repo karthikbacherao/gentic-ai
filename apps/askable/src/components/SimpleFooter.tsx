@@ -79,24 +79,6 @@ export default function SimpleFooter() {
               </Link>
               
               <Link
-                href="https://gentic.in/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                sx={{
-                  color: 'rgba(255, 255, 255, 0.7)',
-                  textDecoration: 'none',
-                  fontSize: '0.875rem',
-                  '&:hover': {
-                    color: 'white',
-                    textDecoration: 'underline',
-                  },
-                  transition: 'color 0.3s ease',
-                }}
-              >
-                Privacy Policy
-              </Link>
-              
-              <Link
                 href="https://gentic.in/terms"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -113,7 +95,25 @@ export default function SimpleFooter() {
               >
                 Terms of Service
               </Link>
-              
+
+              <Link
+                href="https://gentic.in/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={{
+                  color: 'rgba(255, 255, 255, 0.7)',
+                  textDecoration: 'none',
+                  fontSize: '0.875rem',
+                  '&:hover': {
+                    color: 'white',
+                    textDecoration: 'underline',
+                  },
+                  transition: 'color 0.3s ease',
+                }}
+              >
+                Privacy Policy
+              </Link>
+
               <Link
                 href="https://www.linkedin.com/company/105597897/"
                 target="_blank"
