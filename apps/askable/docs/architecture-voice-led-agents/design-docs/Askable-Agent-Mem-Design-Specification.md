@@ -1,6 +1,10 @@
 #### C1. AgentMem & MemGraph design doc
 
+This subsection titles the canonical Phase 1 AgentMem and MemGraph specification; the headings below are the normative design contract for implementation, testing, and operational review. All runtime and service behavior must be traceable to sections here or to explicit follow-on ADRs.
+
 ### 1. Introduction and Scope
+
+This section frames what the memory subsystem must prove in Phase 1: correctness of isolation, predictable latency classes, and observable evolution of graph state. It bounds scope so implementation teams do not conflate knowledge ingestion, workflow engine internals, or unrestricted cross-tenant aggregation with AgentMem responsibilities.
 
 This design defines the implementation of AgentMem and MemGraph for Phase 1, aligned to architecture sections B3 and B4. The objective is to provide low-latency memory retrieval for live conversations, strict tenant and user isolation, and auditable memory evolution through workflow-driven post-processing.
 
@@ -14,6 +18,8 @@ In scope for this design:
 - Tenant controls, privacy hooks, operational dashboards, test hooks, and load testing.
 - Service boundaries: core library in `packages/lib/gentic/mem`, service and debug APIs in `apps/agent-mem`.
 
+The following exclusions keep Phase 1 deliverable bounded: multimodal-heavy memory, unrestricted cross-tenant sharing, and any anonymous access plane are intentionally deferred so core graph semantics and tenancy can harden first.
+
 Out of scope for Phase 1:
 
 - Full multimodal memory persistence (v2 roadmap).
@@ -22,7 +28,11 @@ Out of scope for Phase 1:
 
 ### 2. Memory as a Graph
 
+Memory is modeled as a typed, weighted graph rather than a chronological log so retrieval can follow relevance-ranked activation and policy-scoped regions. The design favors explicit partition keys and stable addressing over implicit naming, which keeps multi-tenant isolation enforceable in storage and at query time.
+
 #### 2.1 Memory Spaces and Partitioning
+
+Spaces are the primary unit of data-plane partitioning: every node and link resolves to a scope that the policy layer can allow or deny before any read or write. Partitioning is implemented so bulk operations (for example user deletion) and caching keys can be derived deterministically from `tenantId`, `userId`, and `spaceName`.
 
 Memory is organized into explicit spaces. Every read/write requires a resolved memory scope:
 
@@ -44,7 +54,9 @@ Suggested base spaces for Phase 1:
 - `outcomes:history`
 - `collective:anonymized` (system-managed only)
 
-#### 2.1.2 Agent spaces - what are the different spaces an agent has access to
+#### 2.1.1 Agent spaces - what are the different spaces an agent has access to
+
+Agent binding to spaces is declared in tenant configuration and enforced on every call path; an agent never receives a blanket grant to all spaces within a tenant. Collective and system spaces use stricter write paths so application agents cannot mutate aggregate or operational state without going through approved workflows.
 
 Agent access is capability-bound and policy-first:
 
@@ -73,6 +85,8 @@ Tenant (t1)
 
 #### 2.2 Memory Data Model - MemNodes
 
+The data model separates durable vertex identity (MemNode) from traversable relationships (MemLink) and from derived projections used for fast retrieval. Storage layout in Redis (or equivalent) should mirror this logical model so graph repair, sweeps, and audits can operate on explicit node and edge records without scanning opaque blobs.
+
 MemGraph is a weighted directed graph:
 
 - Vertex = `MemNode`
@@ -80,6 +94,8 @@ MemGraph is a weighted directed graph:
 - Link weights evolve via reinforcement/decay and policy filters.
 
 #### 2.2.1 Structure of a MemNode
+
+The MemNode record is the single source of truth for durable content, policy classification, and scoring inputs. Derivation and activation behavior is intentionally excluded from the node and defined in Graph Schema so behavior can evolve without rewriting node payloads.
 
 ```text
 MemNode {
@@ -95,27 +111,6 @@ MemNode {
   updatedAt: timestamp
   eventTime: timestamp
   source: { type, refId, provenance[] }
-  derivedNodes: {
-    nodeId: string
-    relationType: "derived_from" | "distills" | "summarizes" | "outcome_of" | "connected"
-    createdByWorkflow: string
-    createdAt: timestamp
-    confidence?: number
-  }[]
-  activations: {
-    schemaVersion: string
-    defaultProfile: string
-    roleProfiles: {
-      role: "sales" | "support" | "system" | string
-      enabledTypes: ("topical" | "collective" | "outcome_focused" | "dynamic")[]
-      config: {
-        topicalMaxNodes?: number
-        collectiveMaxNodes?: number
-        outcomeWindowDays?: number
-        dynamicQueries?: string[]
-      }
-    }[]
-  }
   scores: {
     relevanceBase: number
     recency: number
@@ -133,9 +128,11 @@ MemNode {
 }
 ```
 
-`derivedNodes` is the canonical list of connected nodes created by memory workflows from this node. It supports explainability for "what this node produced later" and enables hybrid retrieval to activate distilled context quickly.
+Field-level design notes complement the schema block above. Relationship lineage and query-time activation rules are defined in Graph Schema and applied via `MemLink` traversal plus retrieval plans, not embedded per node.
 
 #### 2.2.2 Derived MemNodes and Node Types
+
+Node types encode lifecycle and trust level: conversational hot path emits minimal `raw_turn` artifacts, while async workflows tighten the graph through typed distillations. The type system guides which suppressions, reinforcement rules, and promotion gates apply so operators can reason about data quality without reading raw embeddings.
 
 Phase 1 node types:
 
@@ -144,6 +141,7 @@ Phase 1 node types:
 - `preference`: user preference and constraints.
 - `outcome`: result labels (won/lost/callback/etc.).
 - `summary`: synthesized thread summary.
+- `recommendation`: offers, promotions, product suggestions, and other important guidance captured for continuity and personalization.
 - `knowledge_ref`: memory pointer to knowledge evidence.
 - `collective_pattern`: anonymized aggregate pattern (system-generated).
 
@@ -152,7 +150,9 @@ Derived node generation:
 - `raw_turn` is written in hot path.
 - async workflows derive `distilled_fact`, `preference`, `outcome`, `summary`.
 - collective jobs emit `collective_pattern` in collective spaces only.
-- each derivation appends a `derivedNodes[]` entry to the origin node and creates graph links for connected retrieval.
+- each derivation creates typed graph links (`MemLink`) from source to derived nodes for connected retrieval.
+
+Graph connectivity is modeled through explicit `MemLink` records only. Workflow attribution for derivations is stored on links and workflow logs.
 
 Connected node behavior:
 
@@ -160,7 +160,17 @@ Connected node behavior:
 - connected nodes are included in hybrid retrieval only after policy checks.
 - connected node traversals return derivation metadata (`relationType`, `createdByWorkflow`) for debugging and auditability.
 
+Operational and commercial guidance must persist with the same tenancy and policy envelope as factual memory so continuity (for example “offer already shown”) is enforceable. Recommendation records are first-class nodes to avoid burying business-critical state in unstructured summaries alone.
+
+Recommendation memory note:
+
+- agents must store material recommendations (offers/promotions/product suggestions/guidance) as memory artifacts with attribution and timestamps.
+- each stored recommendation should include a `rationale` field for system decision traceability and quality review.
+- recommendation rationale is strictly system-internal metadata and must never be communicated directly to end users.
+
 #### 2.2.3 Mem Node Tags
+
+Tags are deliberately lightweight facets for retrieval filtering and dashboards; they are indexed or denormalized as needed per mode (keyed versus semantic versus graph). The design forbids relying on tags alone for authorization so mis-tagged nodes cannot widen access beyond space and policy bindings.
 
 Tag families:
 
@@ -175,6 +185,8 @@ Tag families:
 Tags are query filters, not security controls. Security is enforced by scope and policy checks.
 
 #### 2.3 Individual vs Collective Memory
+
+Individual and collective subgraphs remain logically separate at storage and query boundaries; blending happens only inside the retrieval merger after anonymization checks and disclosure rules succeed. Collective outputs must remain statistical or pattern-shaped so they cannot reconstruct a single identifiable user narrative.
 
 Isolation contract:
 
@@ -194,7 +206,11 @@ Query
 
 ### 3. Memory Retrieval
 
+Retrieval is split into composable modes so the hot path can stay on keyed reads while richer context is assembled through hybrid and graph paths under explicit budgets. Each mode returns explainability metadata (seeds, activated edges, suppressed counts) sufficient for debugging without leaking internal rationale to end users.
+
 #### 3.1 Retrieval Modes
+
+Modes are selected by caller contract and tenant policy: production agents typically use hybrid or graph with caps, while admin tools may run comparative queries across modes for validation. Semantic (RAG) slices are constrained to tenant-allowed projections so vector search cannot escape space boundaries without an explicit gateway.
 
 1. **Keyed Read** (`mem.get`): deterministic by keys and tags; target hot path 5-10 ms class.
 2. **Configured Semantic Retrieval (RAG)** (`mem.query` semantic): vector/semantic projection over allowed spaces.
@@ -211,10 +227,12 @@ Graph traversal strategies:
 Hybrid retrieval contract:
 
 - semantic retrieval identifies top candidate seeds.
-- MemGraph then activates connected nodes (including `derivedNodes`) to enrich final context.
+- MemGraph then activates connected nodes via graph links to enrich final context.
 - activation depth and node caps are schema-driven and role-specific.
 
 #### 3.2 Memory Activation
+
+Activation expands the candidate set beyond the immediate semantic hits by applying schema-defined triggers in a fixed order with hard caps per type. The activation engine treats suppression as a hard filter applied before ranking so unsafe or policy-blocked paths never influence scores.
 
 Activation pipeline:
 
@@ -222,7 +240,7 @@ Activation pipeline:
 2. Seed candidates by lexical/semantic match.
 3. Resolve activation schema profile (default + role override).
 4. Apply connected-node + link traversal (`depth`, `fanout`, `strategy`).
-5. Run configured activation types (topical, collective, outcome-focused, dynamic).
+5. Run configured activation types (topical, collective, outcome-focused, dynamic, contextual).
 6. Score each node: relevance + recency + reinforcement - suppression.
 7. Apply policy masks and final filters.
 8. Return activated set with explainability metadata and activation traces.
@@ -232,6 +250,7 @@ Activations are dynamic triggers configured via graph schema:
 - default activation profile applies to all roles.
 - role-specific profiles override defaults (for example `sales` vs `support`).
 - schema controls per-activation limits, ordering, and enabled query expansions.
+- contextual activations can trigger additional memory-region queries based on incoming context attributes.
 
 ASCII activation:
 
@@ -249,8 +268,8 @@ Role-based activation example:
 ```text
 Activation Schema
   default: { topical: on, max: 3 }
-  sales:   { outcome_focused: on, collective: on, dynamic: ["pricing_objections"] }
-  support: { topical: on, collective: limited, dynamic: ["similar_resolution_paths"] }
+  sales:   { outcome_focused: on, collective: on, dynamic: ["pricing_objections"], contextual: ["buyer_stage", "product_family"] }
+  support: { topical: on, collective: limited, dynamic: ["similar_resolution_paths"], contextual: ["order_status", "issue_type"] }
 ```
 
 Activation types:
@@ -267,8 +286,14 @@ Activation types:
 4. **Dynamic Activations**
    - schema-defined additional memory queries executed during retrieval.
    - results are merged with strict policy boundaries and traceable query IDs.
+5. **Contextual Activations**
+   - schema-defined context triggers that activate additional memory regions based on incoming context.
+   - incoming context keys (for example `buyer_stage`, `order_status`, `issue_type`, `product_family`) run additional contextual queries.
+   - contextual query results activate additional memory nodes and are merged into final retrieval context with policy gating.
 
 #### 3.3 Reinforcement
+
+Reinforcement is designed as bounded feedback into ranking weights rather than unchecked popularity: updates batch separately from the request path, respect decay and quality floors, and emit audit records when policy-relevant thresholds change. This prevents a single noisy session from permanently skewing retrieval for a user or tenant.
 
 Reinforcement updates are asynchronous and auditable:
 
@@ -284,18 +309,121 @@ Controls:
 
 ### 4. Mem Workflows
 
+Workflows carry all non-hot-path enrichment: distillation, link repair, collective materialization, and suppression propagation. They are invoked asynchronously with durable enqueue semantics so conversational latency stays within architecture targets while graph consistency converges within a tenant-configured window.
+
 #### 4.1 Schematic Derivation
+
+Schemas are versioned artifacts that drive which derived nodes exist, which activation edges are eligible, and which promotion gates apply. Changing a schema schedules sweeps rather than mutating historic nodes silently, preserving auditability and rollback.
 
 Memory workflows are schema-driven. A memory schema defines:
 
 - required distillations on each core memory add.
-- optional regional activation link rules.
-- default activation profiles and role-specific activation overrides.
+- user-level derivations (`userId:fields`, derivation logic, confidence thresholds, and write targets).
+- space-level activations (space-scoped triggers, expansion limits, and traversal strategy).
+- tenant-level activations (tenant-wide defaults, policy-gated collective expansion, and global caps).
+- role-specific activations (for example sales/support/system role overrides on activation types and query expansions).
 - promotion candidates and validation checks.
 
 Regional schemas may add activation links for relevance in specific geographies, products, or compliance zones.
 
-#### 4.1.1 Memory Sweeps to update schema
+#### 4.1.1 Graph Schema model (Phase 1)
+
+Graph Schema is the authoritative definition for derivation and activation behavior. It is versioned per tenant and evaluated at retrieval/workflow time.
+
+Graph Schema supports:
+
+- **User-level derivations**: synthesized from memory additions; defined as `userId:fields`, derivation logic, thresholds, and output node mapping.
+- **Space-level activations**: triggers and expansion rules scoped to a memory space.
+- **Tenant-level activations**: tenant-wide defaults, caps, and policy-gated activation paths.
+- **Role-specific activations**: overrides for roles such as sales/support/system on activation modes, depth, and contextual query expansions.
+
+Activation and derivation changes are applied by updating schema versions and sweeps/projections, not by mutating existing MemNode payload shape.
+
+Graph Schema examples (illustrative):
+
+```text
+graphSchema:
+  version: "v1.3"
+  tenantId: "askable"
+
+  userLevelDerivations:
+    - key: "u-ecom-143:conversation:distilled:facts"
+      fields: ["business_type", "platform", "pain_point", "integration_requirements"]
+      logic: "distill_facts_from_recent_turns"
+      confidenceThreshold: 0.70
+      outputNodeType: "distilled_fact"
+      outputSpace: "conversation:distilled"
+    - key: "u-ecom-143:profile:preferences"
+      fields: ["pricing_sensitivity", "onboarding_preference", "compliance_priority", "communication_style"]
+      logic: "infer_preferences_from_multi_turn_signals"
+      confidenceThreshold: 0.72
+      outputNodeType: "preference"
+      outputSpace: "profile:preferences"
+    - key: "u-ecom-143:outcomes:history"
+      fields: ["objection_type", "conversion_state", "resolution_path", "final_outcome"]
+      logic: "label_outcomes_from_events_and_confirmed_actions"
+      confidenceThreshold: 0.80
+      outputNodeType: "outcome"
+      outputSpace: "outcomes:history"
+    - key: "u-ecom-143:conversation:distilled:summaries"
+      fields: ["session_summary", "decision_rationale", "next_best_action"]
+      logic: "summarize_thread_with_time_decay_weighting"
+      confidenceThreshold: 0.68
+      outputNodeType: "summary"
+      outputSpace: "conversation:distilled"
+    - key: "u-ecom-143:conversation:distilled:recommendations"
+      fields: ["offer", "promotion", "product_suggestion", "guidance", "internal_rationale"]
+      logic: "derive_recommendations_from_user_context_and_policy"
+      confidenceThreshold: 0.75
+      outputNodeType: "recommendation"
+      outputSpace: "conversation:distilled"
+    - key: "u-ecom-143:conversation:distilled:knowledge_refs"
+      fields: ["knowledge_source_id", "provenance_refs", "citation_anchor"]
+      logic: "extract_referenceable_knowledge_links"
+      confidenceThreshold: 0.78
+      outputNodeType: "knowledge_ref"
+      outputSpace: "conversation:distilled"
+
+  spaceLevelActivations:
+    - spaceName: "conversation:distilled"
+      triggers: ["topic_match", "intent_match"]
+      maxNodes: 8
+      strategy: "related"
+
+  tenantLevelActivations:
+    default:
+      enabledTypes: ["topical", "collective", "contextual"]
+      depth: 3
+      fanout: 12
+      collectiveCap: 2
+    tenantOverrides:
+      askable-enterprise-eu:
+        enabledTypes: ["topical", "contextual", "outcome_focused"]
+        depth: 2
+        fanout: 8
+        collectiveCap: 1
+        contextAllowlist: ["region", "compliance_tier", "buyer_stage"]
+        suppressionPolicyPack: "eu-strict-v2"
+      askable-smb-us:
+        enabledTypes: ["topical", "collective", "dynamic", "contextual"]
+        depth: 4
+        fanout: 15
+        collectiveCap: 3
+        dynamicQueryBudget: 2
+        suppressionPolicyPack: "standard-v1"
+
+  roleSpecificActivations:
+    sales:
+      enabledTypes: ["topical", "outcome_focused", "dynamic", "contextual"]
+      dynamicQueries: ["pricing_objections", "conversion_path"]
+    support:
+      enabledTypes: ["topical", "collective", "dynamic", "contextual"]
+      dynamicQueries: ["similar_resolution_paths", "delivery_exception_playbook"]
+```
+
+#### 4.1.2 Memory Sweeps to update schema
+
+Sweeps are the safe mechanism for schema evolution: they walk node sets in checkpoints, apply re-tagging or reprojection rules idempotently, and report progress metrics to operators. Dry-run mode is mandatory for risky changes so blast radius can be estimated before committing writes.
 
 Schema sweeps are resumable batch jobs that reprocess existing nodes when schema versions change.
 
@@ -306,7 +434,9 @@ Sweep requirements:
 - dry-run mode with diff counts.
 - rollback by writing new corrected versions, not destructive rewrites.
 
-#### 4.1 Mem Add Workflow
+#### 4.1.3 Mem Add Workflow
+
+The mem-add path deliberately splits durable append from graph enrichment: the client receives success once the authoritative `raw_turn` (or equivalent) and workflow ticket are persisted. Async workers consume a single stream of events per tenant where possible to preserve ordering assumptions for downstream projections.
 
 Hot path:
 
@@ -317,13 +447,15 @@ Hot path:
 Async path:
 
 1. distill facts/preferences/outcomes/summaries.
-2. write `derivedNodes` relations on source nodes.
-3. update/add links and activation-ready connected edges.
+2. write/update graph links with derivation attribution.
+3. apply Graph Schema activation definitions (user/space/tenant/role scopes) to refresh activation-ready projections.
 4. apply tags and policy metadata.
 5. emit reinforcement baseline and retrieval projections.
-6. refresh activation schema projections if role/profile mappings changed.
+6. refresh activation schema projections if schema version or role/profile mappings changed.
 
 #### 4.2 Collective Memory Workflows
+
+Collective workflows run in the system trust tier with inputs restricted to anonymized aggregates and eligibility-tagged outcomes. Published `collective_pattern` snapshots are immutable for a version window so runtime retrieval can cite stable aggregate evidence without race conditions.
 
 Collective pipeline:
 
@@ -334,7 +466,57 @@ Collective pipeline:
 
 No direct PII-bearing node can enter collective spaces.
 
+#### 4.3 Suppression Workflow (toxicity, compliance, safety, and negative filters)
+
+Suppression is modeled as a first-class pipeline with explicit outcomes and versioned policy packs so compliance teams can reason about what was evaluated, when, and under which thresholds. Downstream retrieval and reinforcement consumers read suppression state from node metadata and projection indexes rather than re-running classifiers on every read.
+
+Suppression is an explicit workflow that evaluates memory nodes against configured risk thresholds and negative filters, then applies retrieval-time and storage-time controls without breaking auditability.
+
+Suppression trigger sources:
+
+- toxicity scoring thresholds (abuse, hate, harassment, explicit unsafe language).
+- compliance policies (regulated categories, residency restrictions, contractual constraints).
+- safety thresholds (self-harm, violence, fraud, policy-restricted content classes).
+- tenant-configured negative filters (custom deny terms, blocked intents, banned topics, legal hold flags).
+- human/operator actions (manual suppress or emergency kill-switch rules).
+
+Suppression workflow stages:
+
+1. ingest or memory-workflow event emits candidate node IDs.
+2. suppression evaluator runs policy packs (toxicity/compliance/safety/custom filters).
+3. decision engine assigns outcome:
+   - `allow`
+   - `suppress_soft` (exclude from standard retrieval)
+   - `suppress_hard` (exclude from all non-forensic retrieval and optionally redact content projection)
+   - `quarantine` (isolate pending human review)
+4. node metadata is updated (`scores.suppression`, `policy.suppressUntil`, reason codes, rule IDs).
+5. graph/link propagation updates connected nodes and retrieval projections where required.
+6. audit event is written with actor/model/rules/thresholds and decision rationale.
+
+Threshold and policy configuration:
+
+- thresholds are tenant-scoped with optional region overrides.
+- policy packs are versioned and pinned per evaluation run.
+- default-safe behavior applies when policy services are unavailable (fail closed for risky classes).
+- suppression precedence is higher than reinforcement and activation ranking.
+
+Retrieval behavior under suppression:
+
+- suppressed nodes do not appear in normal keyed, semantic, hybrid, or graph responses.
+- connected traversal skips suppressed nodes and re-ranks remaining path candidates.
+- response metadata includes suppression counters (not sensitive content) for explainability.
+- privileged forensic views require elevated scopes and explicit audit reason.
+
+Operational guarantees:
+
+- suppression propagation latency is measured and alerted.
+- suppression decisions are replayable when policy versions change.
+- bulk re-evaluation (sweeps) is supported after threshold/config updates.
+- every suppression decision is immutable in audit logs.
+
 ### 5. Memory - Tenant Management
+
+Tenant management is the control plane for memory: it defines which agents may touch which spaces, which retrieval modes are enabled, and how long data may live. All runtime requests resolve effective config from tenant policy plus optional regional overlays before touching the data plane.
 
 Tenant configuration is stored and enforced per tenant:
 
@@ -344,6 +526,8 @@ Tenant configuration is stored and enforced per tenant:
 - retention, decay, and suppression policies.
 
 #### 5.1 Reinforcement Config
+
+Reinforcement parameters are tuned per tenant to match risk appetite: aggressive commercial tenants may allow faster strengthening of proven paths, while regulated tenants may cap influence and require higher quality bars. Changes should version and optionally trigger re-scoring jobs for active nodes when material.
 
 Configurable per tenant:
 
@@ -355,6 +539,8 @@ Configurable per tenant:
 
 #### 5.2 Suppression/negative filters
 
+This subsection lists tenant-facing sources that feed the suppression workflow configuration: static lists, compliance classes, and operator overrides. Runtime behavior for evaluation stages and audit requirements is defined in section 4.3; here the emphasis is on what tenants and admins can configure without bypassing global safety minima.
+
 Suppression sources:
 
 - compliance policies.
@@ -364,7 +550,9 @@ Suppression sources:
 
 Suppressed nodes remain durable for audit if required, but are excluded from retrieval views unless privileged forensic access is authorized.
 
-### 5. Data Privacy and Compliance Hooks
+### 6. Data Privacy and Compliance Hooks
+
+Privacy is enforced as cross-cutting hooks on write, read, export, and delete paths rather than as optional logging. The design assumes counsel-defined retention and residency requirements are expressed as policy that AgentMem enforces uniformly across API and workflow surfaces.
 
 Privacy/compliance hooks are mandatory in all memory paths:
 
@@ -381,7 +569,9 @@ Access control:
 - no unauthenticated memory API path.
 - user data deletion must support tenant-scoped purge by `userId` with full audit trail and policy checks.
 
-### 5. Performance Requirements
+### 7. Performance Requirements
+
+Performance targets are architecture-level goals validated by load tests and production SLO dashboards, not per-instance guarantees. When async lag exceeds configured windows, the system must surface degraded-read semantics explicitly rather than silently returning stale graph views.
 
 Architecture targets for Phase 1 validation:
 
@@ -390,13 +580,25 @@ Architecture targets for Phase 1 validation:
 - graph retrieval: 200-300 ms class with bounded depth.
 - memory add hot path: non-blocking enqueue and durable write.
 
+Latency requirements table:
+
+| Operation class | Requirement | Target / Notes |
+|---|---|---|
+| `user:space` keyed reads (for example `user:preferences`, `user:facts`) | Must be **O(1)** for configured retrieval window | Return all known preferences and configured `n` facts in O(1) class for bounded payload reads |
+| Small keyed read (`mem.get`) | Keep existing requirement | 5-10 ms class for compact, cached payloads |
+| Natural-language memory QnA (`mem.query`) | Keep existing requirement | Sub-second typical latency |
+| Graph retrieval (`mem.query` graph/hybrid) | Keep existing requirement | 200-300 ms class with bounded depth/fanout |
+| Memory add hot path | Keep existing requirement | Non-blocking enqueue with durable write acknowledgement |
+
 Operational targets:
 
 - p95 and p99 latency reported by tenant and mode.
 - queue lag and sweep lag visible in dashboard.
 - degraded-read state surfaced when async graph updates fall behind configured windows.
 
-### 5. Mem as a Service
+### 8. Mem as a Service
+
+The library-service split keeps hot algorithms and types reusable across apps while isolating transport, auth, and operational UI in `apps/agent-mem`. REST remains a debug and integration surface only; production agent runtimes should prefer in-process or internal RPC to the same core library with identical policy enforcement.
 
 Service decomposition:
 
@@ -429,7 +631,9 @@ All REST endpoints must require API token authentication. Minimum requirement fo
 - per-token rate limits and audit logs.
 - destructive endpoints (for example user-level memory deletion) require elevated scope and optional step-up verification.
 
-### 6. Mem Dashboard - administration and debugging
+### 9. Mem Dashboard - administration and debugging
+
+The dashboard is the primary operator surface for proving isolation, explaining retrieval, and triaging workflow backlog without raw store access. Every view should bind to `tenantId` and respect the same capability model as APIs so internal tools cannot become a shadow admin path.
 
 Dashboard capabilities (admin/internal):
 
@@ -440,7 +644,9 @@ Dashboard capabilities (admin/internal):
 - run safe replay for a query against historical schema versions.
 - monitor workflow queue lag and sweep progress.
 
-### 7. Testability and Test Hooks
+### 10. Testability and Test Hooks
+
+Testability is a design requirement: deterministic seeds, frozen schema fixtures, and replayable activation traces allow CI to catch ranking and policy regressions. Fault injection covers partial failure modes that are easy to miss in happy-path integration tests alone.
 
 Required hooks:
 
@@ -457,7 +663,9 @@ Test matrix:
 - e2e: agent query with policy gates and explainability metadata.
 - compliance: delete/export paths and audit proof checks.
 
-### Detailed Example - Askable Sales Agent (1-month journey)
+### 11. Detailed Example - Askable Sales Agent (1-month journey)
+
+This walkthrough illustrates how the same user narrative exercises multiple retrieval modes, activations, and workflow-derived edges over time. It is illustrative of expected MemGraph behavior rather than prescribed product copy.
 
 Scenario:
 
@@ -481,6 +689,8 @@ sales: {
 ```
 
 #### Visit 1 (Day 1) - Discovery and fit
+
+Design focus: establish initial `raw_turn` anchors and cold-start retrieval with minimal individual memory plus light collective scaffolding.
 
 Conversation narrative:
 
@@ -509,9 +719,11 @@ Memory stored:
 Workflow output:
 
 - `summary` node for visit 1.
-- `derivedNodes[]` on the source turn links to created fact/preference/summary nodes.
+- graph links connect source turn to created fact/preference/summary nodes with workflow attribution.
 
 #### Visit 2 (Day 7) - Pricing and ROI objection
+
+Design focus: keyed reads of distilled preferences combine with topical and dynamic activation to reuse prior objections without repeating discovery questions.
 
 Conversation narrative:
 
@@ -541,6 +753,8 @@ Agent behavior impact:
 
 #### Visit 3 (Day 15) - Integration and implementation risk
 
+Design focus: hybrid retrieval merges knowledge-seeded semantics with workflow-connected user facts to constrain implementation advice.
+
 Conversation narrative:
 
 - User: "How hard is setup with HubSpot and WhatsApp follow-ups?"
@@ -565,9 +779,11 @@ Memory stored:
 Workflow output:
 
 - memory workflow creates a `summary` node: "integration confidence improved if staged rollout is guaranteed."
-- source nodes record new `derivedNodes[]` references and connected edges.
+- source and derived nodes are connected through typed graph links with derivation metadata.
 
 #### Visit 4 (Day 22) - Compliance and trust check
+
+Design focus: policy-sensitive retrieval prioritizes provenance-bearing knowledge alongside reinforced user risk preferences without exposing internal rationale externally.
 
 Conversation narrative:
 
@@ -594,6 +810,8 @@ Agent behavior impact:
 - Sales activation profile prioritizes trust proof points in subsequent retrieval.
 
 #### Visit 5 (Day 30) - Final decision and subscription
+
+Design focus: graph mode over a reinforced subgraph delivers a coherent recommendation path while emitting auditable outcomes and optional collective-pattern contributions.
 
 Conversation narrative:
 
@@ -631,7 +849,9 @@ Successful outcome:
   - compliance assurance.
 - future conversations start with stronger personalized context and fewer repeated discovery questions.
 
-### Detailed Example - Askable Customer Support Agent (1-month journey)
+### 12. Detailed Example - Askable Customer Support Agent (1-month journey)
+
+This narrative spans pre-purchase and post-purchase states to show how order-scoped keyed reads, hybrid policy retrieval, and resolution-oriented activations interoperate across sessions.
 
 Scenario:
 
@@ -656,6 +876,8 @@ support: {
 
 #### Visit 1 (Day 2) - Product Q&A before purchase
 
+Design focus: product FAQ semantic retrieval plus topical activation establishes durable fit and sizing preferences linked for later checkout.
+
 Conversation narrative:
 
 - User: "I am looking at your running shoes. Are they good for wide feet and long walks?"
@@ -676,6 +898,8 @@ Memory stored:
 - `summary` node: "high intent, fit uncertainty, needs size confidence."
 
 #### Visit 2 (Day 5) - Purchase completion
+
+Design focus: hybrid retrieval connects deterministic order facts (`order_id`) back to preference summaries via typed graph links.
 
 Conversation narrative:
 
@@ -699,10 +923,12 @@ Memory stored:
 
 Workflow output:
 
-- `derivedNodes[]` links purchase outcome to earlier sizing preference nodes.
+- graph links connect purchase outcome to earlier sizing preference nodes.
 - reinforcement increases on nodes that informed successful conversion.
 
 #### Visit 3 (Day 11) - Delivery tracking question
+
+Design focus: keyed order lookup combines with dynamic playbooks so exception messaging stays consistent without ad-hoc state.
 
 Conversation narrative:
 
@@ -723,6 +949,8 @@ Memory stored:
 - `summary` update: user prefers proactive delivery communication.
 
 #### Visit 4 (Day 18) - Refund and exchange policy
+
+Design focus: policy corpus semantics plus individualized fit history determines eligible resolution paths while collective hints shape non-identifying guidance.
 
 Conversation narrative:
 
@@ -750,6 +978,8 @@ Workflow output:
 - creates candidate `summary` node for recommendation stage.
 
 #### Visit 5 (Day 27) - Exchange recommendation and closure
+
+Design focus: consolidated graph traversal with outcome-focused ranking closes the journey with traceable recommendation nodes and reinforcement-friendly resolution outcomes.
 
 Conversation narrative:
 
@@ -785,7 +1015,9 @@ Successful outcome:
 - final exchange recommendation is personalized and evidence-backed.
 - user receives a suitable replacement and reports satisfaction, improving retention likelihood.
 
-### 9. Performance - load tests and throughput measurements
+### 13. Performance - load tests and throughput measurements
+
+Load testing validates envelope claims under realistic tenant mixes, not best-case single-tenant microbenchmarks. Scenarios must include workflow-induced write amplification and suppression propagation so p99 reflects production tail behavior.
 
 Load test plan:
 
@@ -808,9 +1040,13 @@ Exit criteria:
 - no cross-tenant leakage under stress tests.
 - degraded-read mode is explicit and observable.
 
-### 8. Implementation plan and tasks
+### 14. Implementation plan and tasks
+
+The implementation plan sequences shared library contracts before service wiring so multiple consumers can adopt memory APIs without duplication. Tasks are intentionally vertical slices bounded by milestones to keep Phase 1 delivery reviewable.
 
 #### A. `packages/lib/gentic/mem` (core library)
+
+Core library tasks establish types, traversal, scoring, and workflow contracts independent of Redis key layout specifics so persistence adapters can evolve. Tests here should be largely pure-domain with fixture graphs.
 
 1. Define MemNode/MemLink TypeScript schemas and validation.
 2. Implement space resolver and policy guard interface.
@@ -823,6 +1059,8 @@ Exit criteria:
 
 #### B. `apps/agent-mem` (service + dashboard)
 
+Service tasks integrate persistence, auth, workers, and UI while delegating semantics to `packages/lib/gentic/mem`. Operational concerns (queues, backoff, dashboards) belong here exclusively.
+
 1. Create authenticated REST debug APIs for add/query/node/suppress/reinforce/delete-by-user.
 2. Implement API token middleware with tenant binding and capability scopes.
 3. Add service adapters for Redis persistence and queue processors.
@@ -833,6 +1071,8 @@ Exit criteria:
 8. Add integration/e2e tests and load test harness scripts, including user-level memory deletion coverage.
 
 #### C. Milestones
+
+Milestones gate demo readiness versus production hardening: early milestones prove API safety and basic retrieval, later milestones add collective materialization, sweeps, and operator-grade observability.
 
 - **M1**: Core data model + keyed retrieval + token-authenticated API skeleton.
 - **M2**: QnA/graph retrieval + reinforcement/suppression + explainability payload.
