@@ -26,6 +26,7 @@ coverage
 
 # Turbo
 .turbo
+.turbo-prune-agent-runtime/
 
 # Vercel
 .vercel
