@@ -1,0 +1,30 @@
+{
+  "preset": "smoke",
+  "totalMs": 5804,
+  "requests": 27,
+  "ok": 27,
+  "fail": 0,
+  "errorRate": 0,
+  "p50_ms": 303,
+  "p95_ms": 1557,
+  "p99_ms": 1570,
+  "slo": {
+    "p95": {
+      "actual": 1557,
+      "threshold": 2000,
+      "pass": true
+    },
+    "p99": {
+      "actual": 1570,
+      "threshold": 3000,
+      "pass": true
+    },
+    "errorRate": {
+      "actual": 0,
+      "threshold": 0.02,
+      "pass": true
+    }
+  },
+  "passed": true,
+  "generatedAt": "2026-05-08T07:19:48.372Z"
+}

@@ -1,175 +1,253 @@
-# Agent Runtime
+# Agent Runtime (`apps/agent-runtime`)
 
-Minimal 3-tier runtime for Askable/Gentic Phase 1 deployment and latency validation.
+Minimal **three-process** dispatcher built for Phase 1 cluster wiring and latency validation:
 
-## What this app does
+| Role | Binary / entry | Responsibility |
+|------|----------------|----------------|
+| **`super`** | **`src/super.ts`** → **`dist/super.js`** | Public HTTP: **`POST /jobs`**, **`GET /jobs/:id`**. Proxies to **`system`**. |
+| **`system`** | **`src/system.ts`** | JetStream publish + consolidated job status (**`internal/jobs`** APIs). |
+| **`worker`** | **`src/worker.ts`** | Consumer for task stream; optional **Redis-backed memory workflows** via **`@repo/lib`**. |
 
-- `super` service: public entrypoint for job submission (`POST /jobs`) and status lookup (`GET /jobs/:id`)
-- `system` service: internal API that publishes tasks and status to NATS JetStream
-- `worker` service: consumes tasks from JetStream, simulates task processing, updates status and latency fields
+NATS JetStream is the backbone: tasks and status streams are configurable via env (see **`src/config.ts`**).
 
-This is intentionally lightweight and meant to validate:
-- cluster/runtime wiring (super/system/worker pod classes),
-- NATS JetStream messaging flow,
-- end-to-end and queue/processing latency behavior.
+---
 
-## Job lifecycle and latency fields
+## What this buys you
 
-1. `super` accepts job and forwards to `system`.
-2. `system` publishes to JetStream task stream and writes initial status event.
-3. `worker` consumes task, processes it, publishes status updates.
-4. `super` reads status via `system`.
+1. **Durable-ish job handoff**: super accepts a job envelope, workers compete fairly, status evolves **`queued`** → **`processing`** → **`done`** / **`failed`**.
+2. **Latency instrumentation**: **`queueLatencyMs`**, **`processingLatencyMs`**, **`totalLatencyMs`** on terminal records (**`GET /jobs/:id`**).
+3. **Optional Gentic Mem sidecar**: when **`AGENT_MEM_REDIS_URL`** is set on the worker, each task payload may be interpreted as a **`MemWorkflowEvent`** (`mem.node.added`, link events, sweep telemetry, …) and **`MemService.processWorkflowEvent`** runs against the **same Redis dataset** your **`apps/agent-mem`** instance uses — enabling **conversation distillation**, preference extraction, link projections, and reinforce/suppress propagation without blocking the synchronous mem API.
 
-Status payload fields:
-- `queueLatencyMs`: time from enqueue to worker start (best proxy for super->worker dispatch path)
-- `processingLatencyMs`: worker processing time
-- `totalLatencyMs`: submitted->done end-to-end latency
+If **`AGENT_MEM_REDIS_URL`** is **unset**, workers keep backward-compatible behavior: simulated processing delay (**`WORKER_DEFAULT_PROCESSING_MS`** + jitter) whenever the payload is **not** handled as memory work.
 
-`processingLatencyMs` currently includes a small simulated delay in `worker.ts`:
-- `WORKER_DEFAULT_PROCESSING_MS` (default `120`)
-- plus random jitter `WORKER_PROCESSING_JITTER_MS` (default `30`)
+---
 
-## Project structure
+## Project layout
 
 ```text
 apps/agent-runtime/
   src/
-    super.ts
-    system.ts
-    worker.ts
-    nats.ts
-    config.ts
-    http.ts
-    types.ts
-  k8s/autopilot/
-    namespaces.yaml
-    priority.yaml
-    configmap.yaml
-    data-bridge.yaml
-    network-policies.yaml
-    system.yaml
-    super.yaml
-    worker.yaml
-    kustomization.yaml
+    super.ts           # POST /jobs, GET /jobs/:id (HTTP client to system)
+    system.ts          # JetStream orchestration + /internal/jobs/*
+    worker.ts          # Consumer loop, optional MemService invocation
+    nats.ts            # Connect, codecs
+    http.ts            # Small HTTP helpers (system only)
+    config.ts          # Env → ports, NATS streams, jitter, REDIS toggle
+    types.ts           # JobRecord / RuntimeJob shapes
+    mem-processors.ts  # Bridges payload → MemService.processWorkflowEvent
+    mem-runtime.ts     # Singleton Redis + StubMemSpaceResolver wiring
+  k8s/autopilot/       # Namespaces, super/system/worker Deployments, config, netpol
+  Dockerfile           # Typical monorepo build context
+  Dockerfile.pruned    # Turbo-pruned installs (CI / slimmer contexts)
+  tsup.config.ts       # Bundle `super`, `system`, `worker`
 ```
+
+Schemas for accepted workflow payloads:**`packages/lib/src/gentic/mem/workflow-events.ts`** (**`parseMemWorkflowEvent`**, **`memAddedWorkflowEventSchema`**, …). **`nodeId`** must be a **UUID string** matching the node persisted by agent-mem and **`tenantId`** must equal the **`MemService` context tenant** injected from the inbound payload (**`tenantId`** field).
+
+---
+
+## Environment variables
+
+### Ports and service discovery
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| **`SUPER_PORT`** | **`8080`** | Super HTTP listener. |
+| **`SYSTEM_PORT`** | **`8081`** | System HTTP listener. |
+| **`WORKER_METRICS_PORT`** | **`9090`** | Worker **`GET /health`** on **`0.0.0.0`**. |
+| **`SYSTEM_BASE_URL`** | **`http://agent-runtime-system.gentic-system.svc.cluster.local:8081`** | Super → system HTTP |
+| **`NATS_URL`** | cluster-local NATS hostname | **`nats://…:4222`** |
+
+### NATS topology
+
+| Variable | Default |
+|----------|---------|
+| **`NATS_TASK_STREAM`** | **`AGENT_RUNTIME_TASKS`** |
+| **`NATS_TASK_SUBJECT`** | **`agent_runtime.jobs.submit`** |
+| **`NATS_STATUS_STREAM`** | **`AGENT_RUNTIME_STATUS`** |
+| **`NATS_STATUS_SUBJECT_PREFIX`** | **`agent_runtime.jobs.status`** |
+| **`NATS_WORKER_CONSUMER_DURABLE`** | **`agent-runtime-worker`** |
+
+### Latency shim (legacy / non-mem path)
+
+| Variable | Default |
+|----------|---------|
+| **`WORKER_DEFAULT_PROCESSING_MS`** | **`120`** |
+| **`WORKER_PROCESSING_JITTER_MS`** | **`30`** |
+
+Used when **`AGENT_MEM_REDIS_URL`** is missing **or** the payload does not yield **`handled: true`** from **`processAgentMemWorkflowEvent`** (still marks job **`done`** after delay).
+
+### Memory integration (workers only)
+
+| Variable | Purpose |
+|----------|---------|
+| **`AGENT_MEM_REDIS_URL`** | When present (non-empty trimmed string), **`worker.ts`** instantiates **`getRuntimeMemService(url)`** and runs **`MemService.processWorkflowEvent`** against **`createRedisMemRepository`**. Uses **`StubMemSpaceResolver`** and **`PermissiveMemPolicyGuard`** — same shapes as **`apps/agent-mem`** in-process service; **Redis instance must align** with **`apps/agent-mem`**’s **`REDIS_URL`** so reads/writes observe the same graph. |
+
+Operational tip: **`GET /jobs/:id`** can show **`status: done`** even when **`handled`** was **`false`** (e.g. invalid Zod-safe payload → parse returns **`null`**). Cross-check distilled spaces with keyed queries on agent-mem when debugging.
+
+---
 
 ## Local development
 
 ### Prerequisites
 
-- Node 20+
-- NATS with JetStream enabled locally (example: `nats-server -js`)
+- **Node.js 20+**
+- NATS server with JetStream (**`nats-server -js`**) listening on **`4222`** (or export **`NATS_URL`**).
 
-### Run services
+### Three terminals
 
 ```bash
+cd apps/agent-runtime
 npm install
+
+# Terminal A
 NATS_URL=nats://localhost:4222 npm run dev:system
+
+# Terminal B
 NATS_URL=nats://localhost:4222 npm run dev:super
+
+# Terminal C — optional Redis for async mem parity
+export AGENT_MEM_REDIS_URL='redis://127.0.0.1:6379'
 NATS_URL=nats://localhost:4222 npm run dev:worker
 ```
 
+Production-style run after build:
+
+```bash
+npm run build
+NODE_ENV=production NATS_URL=... npm run start:system
+NODE_ENV=production NATS_URL=... npm run start:super
+AGENT_MEM_REDIS_URL=... NATS_URL=... npm run start:worker
+```
+
+---
+
+## Integration with **`apps/agent-mem`**
+
+1. **`agent-mem`** sends **`POST { "payload": { …MemWorkflowEvent } }`** to **`AGENT_MEM_WORKFLOW_RUNTIME_BASE_URL/jobs`** (see **`apps/agent-mem/src/lib/workflow-runtime-client.ts`**).
+2. **Super** forwards to **`system`**, worker receives **`task.payload`** as the envelope.
+3. **Worker** calls **`parseMemWorkflowEvent`** indirectly via **`MemService.processWorkflowEvent`** (see **`packages/lib/src/gentic/mem/mem-service.ts`**): successful **`mem.node.added`** for **`conversation:summary`** yields **`conversation:distilled`**, **`profile:preferences`**, and collective rollup nodes.
+
+**Misconfiguration checklist**
+
+- **`AGENT_MEM_REDIS_URL`** on workers ≠ **`REDIS_URL`** used by **`agent-mem`** → distillations invisible to API queries.
+- Payload placeholder **`nodeId`** (not UUID) → parse fails **`handled: false`**.
+- Workflow Manager **`accepted`** stops runtime path — WM must drain or **`agent-mem`** never hits runtime.
+
+---
+
+## HTTP contract (super)
+
+### Submit
+
+```http
+POST /jobs
+Content-Type: application/json
+
+{ "payload": { /* arbitrary JSON; mem workflows use MemWorkflowEvent shape */ } }
+```
+
+**`202`** body:
+
+```json
+{
+  "accepted": true,
+  "jobId": "<uuid>",
+  "submittedAt": 1715200000000,
+  "statusUrl": "/jobs/<uuid>"
+}
+```
+
+### Poll
+
+```http
+GET /jobs/<jobId>
+```
+
+Returns latest **`JobRecord`** published on the status subject (shape in **`src/types.ts`**): **`status`**, **`queueLatencyMs`**, **`processingLatencyMs`**, **`totalLatencyMs`**, optional **`error`**.
+
+---
+
 ## Deploy to GKE Autopilot
 
-Kubernetes manifests live under `k8s/autopilot`.
+Manifests live under **`k8s/autopilot`**.
 
-### 1) Build and push image (multi-arch)
+### Build and push image
+
+From repo root or app directory per your CI (multi-arch example):
 
 ```bash
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t us-central1-docker.pkg.dev/gentic-451209/gentic-repo/agent-runtime:latest \
+  -t us-central1-docker.pkg.dev/<project>/<repo>/agent-runtime:<tag> \
+  -f apps/agent-runtime/Dockerfile \
   --push .
 ```
 
-### 2) Sync secrets
+Ensure worker pods receive **`AGENT_MEM_REDIS_URL`** (Secret/ConfigMap) **and** roll out after secret edits (**`kubectl rollout restart`**).
 
-`super`, `system`, and `worker` load environment values from `gentic-secrets`.
-Ensure the secret exists in all three namespaces:
-- `gentic-super`
-- `gentic-system`
-- `gentic-workers`
-
-### 3) Configure data bridge
-
-`k8s/autopilot/data-bridge.yaml` maps stable in-cluster service names to internal VM IPs:
-- Redis: `redis-internal` -> `10.128.0.4`
-- Supabase: `supabase-internal` -> `10.128.0.5`
-
-### 4) Apply manifests
+### Apply and restart
 
 ```bash
-kubectl apply -k k8s/autopilot
-```
+kubectl apply -k apps/agent-runtime/k8s/autopilot
 
-### 5) Restart workloads after image/config updates
-
-```bash
 kubectl rollout restart deploy/agent-runtime-super -n gentic-super
 kubectl rollout restart deploy/agent-runtime-system -n gentic-system
 kubectl rollout restart deploy/agent-runtime-worker -n gentic-workers
 ```
 
-### 6) Check rollout
+**`data-bridge.yaml`** and related resources map stable in-cluster DNS to internal infra (Redis, etc.); tune for your VPC.
+
+---
+
+## Operational notes
+
+- **`imagePullPolicy: Always`** avoids stale `:latest`.
+- **`system`** and **`worker`** retry transient NATS/DNS failures on startup (**`worker` loop logs and sleeps on catastrophic errors).
+- Prefer logging **multiple worker replicas** with label selectors (**`kubectl logs`** **`--prefix`**) — default single-pod tails miss concurrent consumers.
+- Pruned Dockerfile path exists for **`turbo prune`** workspaces; verify **`dist/*.js`** layout matches **`start:*`** scripts in the image layer you ship.
+
+---
+
+## Troubleshooting commands
 
 ```bash
 kubectl get pods -A | grep gentic
-kubectl rollout status deploy/agent-runtime-super -n gentic-super --timeout=180s
-kubectl rollout status deploy/agent-runtime-system -n gentic-system --timeout=180s
-kubectl rollout status deploy/agent-runtime-worker -n gentic-workers --timeout=180s
+
+kubectl logs -n gentic-super deploy/agent-runtime-super --tail=120
+kubectl logs -n gentic-system deploy/agent-runtime-system --tail=120
+kubectl logs -n gentic-workers -l app=agent-runtime-worker --tail=200 --prefix=true
+
+kubectl describe deploy/agent-runtime-worker -n gentic-workers
 ```
 
-## End-to-end latency test
+Common issues:
 
-### Port-forward super API
+- **`no match for platform in manifest`**: push **`linux/amd64`** for Autopilot nodes.
+- **`EAI_AGAIN`** to **`.svc.cluster.local`**: DNS / netpol egress; redeploy retry-capable images.
+- **Jobs **`done`** but no distilled nodes**: **`AGENT_MEM_REDIS_URL`**, payload validation, or WM absorbing events — see **`apps/agent-mem/README.md`** workflow section.
+
+---
+
+## End-to-end latency probe (generic)
+
+Port-forward **`super`** and submit a benign payload:
 
 ```bash
 kubectl -n gentic-super port-forward svc/agent-runtime-super 8080:8080
-```
 
-### Submit + poll (zsh-safe)
-
-```bash
-resp=$(curl -s -X POST http://localhost:8080/jobs -H "Content-Type: application/json" -d '{"payload":{"task":"latency-test"}}')
-echo "$resp"
+resp=$(curl -s -X POST http://localhost:8080/jobs \
+  -H "Content-Type: application/json" \
+  -d '{"payload":{"task":"latency-test"}}')
 job_id=$(echo "$resp" | jq -r '.jobId')
-echo "job_id=$job_id"
 
 while true; do
   out=$(curl -s "http://localhost:8080/jobs/$job_id")
-  job_status=$(echo "$out" | jq -r '.status // empty')
+  st=$(echo "$out" | jq -r '.status // empty')
   echo "$out" | jq
-  if [ "$job_status" = "done" ] || [ "$job_status" = "failed" ]; then
-    break
-  fi
+  [ "$st" = "done" ] || [ "$st" = "failed" ] && break
   sleep 0.5
 done
 ```
 
-Interpretation:
-- super->worker dispatch proxy: `queueLatencyMs`
-- worker compute: `processingLatencyMs`
-- end-to-end: `totalLatencyMs`
-
-## Operational notes
-
-- All runtime Deployments use `imagePullPolicy: Always` to avoid stale `:latest` cache issues.
-- `worker` and `system` include startup retry logic for transient DNS/NATS errors.
-- `priorityClassName: gentic-critical` is used for `super` and `system`.
-- `revisionHistoryLimit: 2` with constrained rolling update strategy is configured for `system` and `worker`.
-
-## Troubleshooting quick commands
-
-```bash
-kubectl get pods -A | grep gentic
-kubectl get rs -n gentic-system -l app=agent-runtime-system
-kubectl get rs -n gentic-workers -l app=agent-runtime-worker
-kubectl logs -n gentic-system deploy/agent-runtime-system --tail=120
-kubectl logs -n gentic-workers deploy/agent-runtime-worker --tail=120
-kubectl describe pod -n gentic-workers <pod-name>
-```
-
-Common issues:
-- `no match for platform in manifest`: image pushed without `linux/amd64`; rebuild with buildx multi-arch.
-- `EAI_AGAIN ...svc.cluster.local`: transient DNS; verify DNS egress policy and ensure new image with retry logic is deployed.
-- rollout stuck with multiple old ReplicaSets active: scale old RS to `0`, then restart deployment.
+Interpret **`queueLatencyMs`** as super→worker dispatch proxy, **`processingLatencyMs`** as worker time (includes mem work or synthetic sleep).

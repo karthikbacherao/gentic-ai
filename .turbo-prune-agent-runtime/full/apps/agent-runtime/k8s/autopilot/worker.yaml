@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: worker-sa
+  namespace: gentic-workers
+  annotations:
+    iam.gke.io/gcp-service-account: gentic-worker-sa@gentic-451209.iam.gserviceaccount.com
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-runtime-worker
+  namespace: gentic-workers
+spec:
+  selector:
+    app: agent-runtime-worker
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-runtime-worker
+  namespace: gentic-workers
+spec:
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  replicas: 5
+  selector:
+    matchLabels:
+      app: agent-runtime-worker
+  template:
+    metadata:
+      labels:
+        app: agent-runtime-worker
+    spec:
+      automountServiceAccountToken: false
+      runtimeClassName: gvisor
+      serviceAccountName: worker-sa
+      containers:
+        - name: worker
+          image: us-central1-docker.pkg.dev/gentic-451209/gentic-repo/agent-runtime:latest
+          imagePullPolicy: Always
+          command: ["node", "dist/worker.js"]
+          envFrom:
+            - secretRef:
+                name: gentic-secrets
+            - configMapRef:
+                name: runtime-config
+          env:
+            - name: WORKER_METRICS_PORT
+              value: "9090"
+          ports:
+            - containerPort: 9090
+              name: metrics
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "1500m"
+              memory: "2Gi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9090
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9090
+            initialDelaySeconds: 10
+            periodSeconds: 10

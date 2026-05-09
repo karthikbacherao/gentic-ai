@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: runtime-config
+  namespace: gentic-super
+data:
+  SYSTEM_BASE_URL: "http://agent-runtime-system.gentic-system.svc.cluster.local:8081"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: runtime-config
+  namespace: gentic-system
+data:
+  NATS_URL: "nats://agent-runtime-nats.gentic-system.svc.cluster.local:4222"
+  NATS_TASK_STREAM: "AGENT_RUNTIME_TASKS"
+  NATS_TASK_SUBJECT: "agent_runtime.jobs.submit"
+  NATS_STATUS_STREAM: "AGENT_RUNTIME_STATUS"
+  NATS_STATUS_SUBJECT_PREFIX: "agent_runtime.jobs.status"
+  NATS_WORKER_CONSUMER_DURABLE: "agent-runtime-worker"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: runtime-config
+  namespace: gentic-workers
+data:
+  NATS_URL: "nats://agent-runtime-nats.gentic-system.svc.cluster.local:4222"
+  NATS_TASK_STREAM: "AGENT_RUNTIME_TASKS"
+  NATS_TASK_SUBJECT: "agent_runtime.jobs.submit"
+  NATS_STATUS_STREAM: "AGENT_RUNTIME_STATUS"
+  NATS_STATUS_SUBJECT_PREFIX: "agent_runtime.jobs.status"
+  NATS_WORKER_CONSUMER_DURABLE: "agent-runtime-worker"
+  WORKER_DEFAULT_PROCESSING_MS: "120"
+  WORKER_PROCESSING_JITTER_MS: "30"
+
+  # Optional: async memory processors (consumes mem.* workflow events from AgentMem).
+  # When unset/empty, the worker stays in latency-simulation mode.
+  AGENT_MEM_BASE_URL: ""
+  AGENT_MEM_API_TOKEN: ""
+  AGENT_MEM_TIMEOUT_MS: "15000"

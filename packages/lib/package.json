@@ -9,6 +9,7 @@
     "./loggly/provider": "./src/loggly/provider.js",
     "./loggly/server": "./src/loggly/tracker.js",
     "./gentic/": "./src/gentic/",
+    "./gentic/mem": "./src/gentic/mem/index.ts",
     "./mods/": "./src/mods/",
     "./utils/": "./src/utils/",
     "./hooks/": "./src/hooks/",
@@ -18,11 +19,13 @@
     "./streams": "./src/streams/index.js"
   },
   "scripts": {
+    "test": "vitest run --config vitest.config.mts",
     "lint": "eslint . --max-warnings 0",
     "generate:lib": "turbo gen core-lib",
     "clean": "rm -rf dist .next node_modules"
   },
   "devDependencies": {
+    "vitest": "^4.0.18",
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
     "@testing-library/dom": "^10.4.1",

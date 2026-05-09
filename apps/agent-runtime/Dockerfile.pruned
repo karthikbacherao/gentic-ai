@@ -1,0 +1,22 @@
+FROM node:20-alpine AS installer
+WORKDIR /repo
+COPY json/ ./
+COPY package-lock.json ./package-lock.json
+RUN npm ci
+
+FROM installer AS builder
+WORKDIR /repo
+COPY full/ ./
+RUN npm run build --workspace=agent-runtime
+
+FROM node:20-alpine AS runner
+WORKDIR /repo
+ENV NODE_ENV=production
+
+COPY json/ ./
+COPY package-lock.json ./package-lock.json
+RUN npm ci --omit=dev
+COPY --from=builder /repo/apps/agent-runtime/dist ./apps/agent-runtime/dist
+COPY --from=builder /repo/apps/agent-runtime/dist ./dist
+
+CMD ["node", "apps/agent-runtime/dist/super.js"]

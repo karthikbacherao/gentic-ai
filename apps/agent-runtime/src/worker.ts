@@ -4,6 +4,8 @@ import { config, jobStatusSubject } from "./config.js";
 import { writeJson } from "./http.js";
 import { connectNats, decodeJson, encodeJson } from "./nats.js";
 import type { JobRecord, RuntimeJob } from "./types.js";
+import { processAgentMemWorkflowEvent } from "./mem-processors.js";
+import { getRuntimeMemService } from "./mem-runtime.js";
 
 const workerId = process.env.WORKER_ID ?? hostname();
 
@@ -64,7 +66,26 @@ const run = async (): Promise<void> => {
 
         try {
           const processingDelay = config.defaultProcessingMs + randomJitter();
-          //await sleep(processingDelay);
+          const hasAsyncMemProcessors = Boolean(config.agentMemRedisUrl);
+
+          let handledAsyncMem = false;
+          if (hasAsyncMemProcessors) {
+            const payload = task.payload ?? {};
+            const service = getRuntimeMemService(config.agentMemRedisUrl!);
+            const result = await processAgentMemWorkflowEvent(
+              payload as Record<string, unknown> as any,
+              {
+                service,
+                jobId: task.jobId,
+              },
+            );
+            handledAsyncMem = result.handled;
+          }
+
+          // Preserve legacy latency simulation when we did not actually process anything.
+          if (!handledAsyncMem) {
+            await sleep(processingDelay);
+          }
           const completedAt = Date.now();
 
           const doneRecord: JobRecord = {

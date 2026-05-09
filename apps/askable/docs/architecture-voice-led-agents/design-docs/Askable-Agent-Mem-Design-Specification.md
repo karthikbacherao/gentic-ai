@@ -311,6 +311,8 @@ Controls:
 
 Workflows carry all non-hot-path enrichment: distillation, link repair, collective materialization, and suppression propagation. They are invoked asynchronously with durable enqueue semantics so conversational latency stays within architecture targets while graph consistency converges within a tenant-configured window.
 
+Normative platform binding: memory workflow definitions **must be registered with the Workflow Manager**, and runnable instances **must execute in agent runtimes on system nodes** (the workflow-system execution tier), not inline on conversational-agent hot paths. Registration and routing through the Workflow Manager preserves durable lifecycle, observability, and capability boundaries consistent with Workflow as a Service.
+
 #### 4.1 Schematic Derivation
 
 Schemas are versioned artifacts that drive which derived nodes exist, which activation edges are eligible, and which promotion gates apply. Changing a schema schedules sweeps rather than mutating historic nodes silently, preserving auditability and rollback.
@@ -610,11 +612,25 @@ Service decomposition:
 For debugging and testing only, provide REST API endpoints in `apps/agent-mem`:
 
 - `POST /api/mem/add`
-- `POST /api/mem/query`
+- `POST /api/mem/query` — `mode`: **`keyed`** | **`graph`** | **`qna`** | **`graph_semantic`**. For **`qna`** / **`graph_semantic`**: optional natural-language **`query`**; optional **`queryEmbedding`** (finite **`number[]`**, length ≥ 2); optional **`semanticWeight`** in **[0, 1]** (library default **0.5** when hybrid activates). Stored node vectors use **`content.attributes.memEmbedding`** (**`MEM_NODE_EMBEDDING_ATTRIBUTE`** in **`@repo/lib/gentic/mem`**) with the **same dimension** as **`queryEmbedding`**. Query/add embedding generation uses a managed provider chain (optional centralized provider endpoint, deterministic local fallback).
 - `GET /api/mem/node/:id`
+- `GET /api/mem/spaces` — CMS **`spaceName`** catalogue for **`X-Tenant-Id`** + whether allowlist enforcement is on (**`mem:read`**).
 - `POST /api/mem/suppress`
 - `POST /api/mem/reinforce`
 - `DELETE /api/mem/user/:userId`
+- `POST /api/mem/link` — create/update **`MemLink`** (endpoints must exist, same **`userId`**; **`mem:write`**).
+- `DELETE /api/mem/link/:linkId` — remove link record + indexes (**`mem:write`**).
+- `GET /api/mem/node/:id/links?direction=outgoing|incoming` — edges from or into node id (**`mem:read`**; default outgoing).
+- `POST /api/mem/sweep/recency-decay` — full or incremental decay sweep (**`mem:sweep`** on normal tokens, or **`AGENT_MEM_SWEEP_CRON_SECRET`** Bearer for job runners — same **`X-Tenant-Id`** + body, default cron grant **`mem:sweep`**, optional **`AGENT_MEM_SWEEP_CRON_SCOPE=mem:*`**).
+- `GET /api/mem/sweep/status` — operator-safe sweep posture (cron configured/scope, workflow webhook configured) for dashboard visibility (**`mem:read`**).
+  Includes Workflow Manager config + definition preflight cache visibility (definition key/version, cache primed boolean), never secrets.
+- `POST /api/mem/sweep/status` — manual “prime WM definition now” action for the current process cache (**`mem:write`**), returns updated WM definition status.
+- `GET /api/mem/workflow/instance/:id` — debug Workflow Manager instance status lookup (**`mem:read`**).
+- `GET /api/mem/workflow/definitions` — debug Workflow Manager definition catalogue lookup (**`mem:read`**).
+- `GET /api/mem/workflow/definition/:key/:version` — debug Workflow Manager definition detail lookup (**`mem:read`**).
+- `GET /api/health` — liveness (no Redis). `GET /api/health/ready` — readiness (**Redis** **`PING`**).
+- `GET /api/mem/sweep/last?userId=` — last **completed** sweep checkpoint (**`mem:read`**).
+- `GET /api/mem/sweep/progress?userId=` — **in-flight incremental** decay cursor (**`mem:read`**).
 
 `DELETE /api/mem/user/:userId` behavior:
 
@@ -624,9 +640,11 @@ For debugging and testing only, provide REST API endpoints in `apps/agent-mem`:
 - emits immutable audit entries with actor, reason, timestamp, and deleted counts.
 - requires capability scope such as `mem:delete:user` in the API token.
 
-All REST endpoints must require API token authentication. Minimum requirement for Phase 1:
+All REST endpoints must require authentication. Minimum requirement for Phase 1:
 
-- `Authorization: Bearer <token>`
+- `Authorization: Bearer <token>` plus `X-Tenant-Id`. **Static token:** `<token>` equals **`AGENT_MEM_API_TOKEN`**; scopes come from optional **`AGENT_MEM_ALLOWED_SCOPES`** (comma-separated) or default **`mem:*`**. **Optional JWT:** when **`AGENT_MEM_JWT_HS256_SECRET`** is set, `<token>` may be an **HS256** JWT instead; payload must include **`tenantId`** or **`tenant_id`** matching **`X-Tenant-Id`**; scopes from **`scope`** (OAuth-style), **`scopes`** / **`permissions`** (array), or default **`mem:*`**; optional **`exp`** enforced. **`AGENT_MEM_ALLOWED_SCOPES`** remains a **deployment ceiling** on JWT-claimed scopes (JWT **`mem:*`** expands only to allowed concrete scopes, not platform-wide).
+- Sweep cron runner option: **`AGENT_MEM_SWEEP_CRON_SECRET`** enables a dedicated Bearer for **`POST /api/mem/sweep/recency-decay`**; grant defaults to **`mem:sweep`**, optionally **`AGENT_MEM_SWEEP_CRON_SCOPE=mem:*`**.
+- Optional **`AGENT_MEM_ENFORCE_SPACE_ALLOWLIST=true`** restricts **`spaceName`** (writes + **`POST …/query`**) to names declared in **`apps/agent-mem/src/cms/agent-mem-spaces.ts`** (per-tenant rows or **`tenantPattern: "*"`** fallback); default leaves enforcement off (backward compatible).
 - token bound to tenant and capability scopes.
 - per-token rate limits and audit logs.
 - destructive endpoints (for example user-level memory deletion) require elevated scope and optional step-up verification.
@@ -1034,6 +1052,15 @@ Measurements:
 - reinforcement update latency.
 - suppression propagation latency.
 
+Runbook execution contract (Phase 1+):
+
+- `npm run load:slo:smoke` for pre-merge smoke baseline artifact.
+- `npm run load:slo:standard` for periodic baseline capture.
+- Required env: `AGENT_MEM_BASE_URL`, `AGENT_MEM_API_TOKEN`, `AGENT_MEM_TENANT_ID`.
+- Optional SLO controls: `AGENT_MEM_LOAD_SLO_P95_MS`, `AGENT_MEM_LOAD_SLO_P99_MS`, `AGENT_MEM_LOAD_SLO_ERROR_RATE`.
+- Optional artifact override: `AGENT_MEM_LOAD_ARTIFACT_PATH`.
+- A run is passing only when p95, p99, and error-rate all meet thresholds; harness exits non-zero on SLO failure.
+
 Exit criteria:
 
 - architecture latency classes are met or documented with mitigations.
@@ -1044,38 +1071,135 @@ Exit criteria:
 
 The implementation plan sequences shared library contracts before service wiring so multiple consumers can adopt memory APIs without duplication. Tasks are intentionally vertical slices bounded by milestones to keep Phase 1 delivery reviewable.
 
+#### 14.1 What is already aligned (kickoff readiness)
+
+Enough is specified in this doc and `Askable-Platform-Phase-1-Build-Plan.md` to start **M1**:
+
+- Scope, data model (`MemNode` / `MemLink`), spaces/partition keys, retrieval modes (§2–§3, §8).
+- Workflow binding: memory workflows registered with **Workflow Manager** and executed on **system-tier agent runtimes** (§4); hot path enqueue + durability expectations.
+- Service split: **`packages/lib/gentic/mem`** (domain + contracts) and **`apps/agent-mem`** (transport, persistence, workers, UI) (§8).
+
+Open at implementation time (not blockers for M1 library + in-memory tests, but required before production wiring):
+
+- **Workflow Manager client contract** in this monorepo (register definition, start instance, status). **`apps/agent-mem`** now includes a typed HTTP shim **`workflow-manager-client.ts`** (`definitions:register`, `definitions:list`, `definitions:get`, `memory-events:start`, `instances/:id` status) gated by **`AGENT_MEM_WORKFLOW_MANAGER_BASE_URL`** (+ optional **`AGENT_MEM_WORKFLOW_MANAGER_BEARER`**, timeout). Egress performs a per-process **definition-registration preflight** once per key/version (**`AGENT_MEM_WORKFLOW_MANAGER_MEM_EVENT_DEF_KEY`**, **`AGENT_MEM_WORKFLOW_MANAGER_MEM_EVENT_DEF_VERSION`**) before WM start attempts, then falls back to **`workflow-webhook-client.ts`** when needed. Full WM definition lifecycle + durable SDK contracts remain build-plan row **4**.
+- **Redis deployment and credentials** per environment; use an injectable client (do not couple AgentMem to any app-local default Redis singleton).
+- **Registry integration** (JWKS rotation with `kid`, short-lived token mint, issuer lifecycle) on top of **`AGENT_MEM_JWT_HS256_SECRET`** — shared HS256 secret remains a Phase 1 shim until the registry issues managed tokens.
+
+Baseline repo layout for AgentMem lives under **`packages/lib/src/gentic/mem`** (import **`@repo/lib/gentic/mem`**) and **`apps/agent-mem`** (Next.js App Router).
+
+#### 14.2 Recommended build sequence (first weeks)
+
+1. **Scaffold** `packages/lib/src/gentic/mem/` with public `index.ts`, Zod (or equivalent) schemas for `MemNode` / `MemLink`, and **partition-key helpers** (`tenantId`, `userId`, `spaceName`, optional `agentId`).
+2. **In-memory store + repository interface** in the library for unit tests and local dev (swap for Redis later without changing retrieval APIs).
+3. **Policy guard + space resolver** interfaces; stub tenant config loader until CMS/config path exists.
+4. **Retrieval engine v1**: **`keyed`**, **`qna`** (lexical overlap + optional **client-supplied** **`queryEmbedding`** / stored **`memEmbedding`** cosine blend), and **`graph`**, each with explainability payloads. Full RAG (indexer, Gemini rerank, managed vector store) remains a later milestone.
+5. **Scaffold `apps/agent-mem`**: Next.js App Router, internal dependency on `@repo/lib/gentic/mem`, health route, env validation.
+6. **Redis adapter** in the service layer implementing the library’s persistence port; wire **one** debug API (`POST /api/mem/add` + `POST /api/mem/query` keyed path) behind token middleware.
+7. **Workflow event types** in the library; **enqueue on mem add** from the service via Workflow Manager adapter (stub acceptable until row 4 of the build plan is fully integrated).
+8. Continue through **§14 A–C** for M2–M4.
+
+#### 14.3 Progress (engineering log)
+
+Tracked against this section and the codebase; update as milestones advance.
+
+#### 14.3.1 Consolidated task status table
+
+| Task area | Status | Notes |
+|---|---|---|
+| Library scaffold, schemas, repository port, in-memory repo | **Completed** | `packages/lib/src/gentic/mem` scaffolded and validated with tests. |
+| Redis repository + core REST debug/service surface (`add/query/link/node/spaces/suppress/reinforce/delete-user/sweep`) | **Completed** | Endpoints and Redis adapter are live in `apps/agent-mem`. |
+| AuthN/AuthZ (static bearer + HS256 JWT + scope ceiling + issuer/audience checks) | **Completed** | Includes `AGENT_MEM_ALLOWED_SCOPES`, tenant match, and cron sweep auth path. |
+| Sweep runtime + checkpoints + readiness | **Completed** | Incremental/full sweep, progress/last checkpoints, `/api/health/ready`. |
+| Workflow egress baseline (WM-first + runtime + webhook fallback) | **Completed** | `workflow-manager-client` + `workflow-runtime-client` + webhook fallback wired. |
+| Async memory processors (initial distillation + collective) | **Completed** | Implemented in `apps/agent-runtime` worker (`mem-processors.ts`). |
+| Operator surfaces baseline (`/dashboard/sweeps`, `/dashboard/retrieval`, `/dashboard/operations`) | **Completed** | Includes queue/backlog posture + suppression/audit + event metrics API. |
+| Retrieval maturity Phase 1 (`qna`, managed embeddings, ANN-like LSH prefilter, `graph_semantic`) | **Completed** | Service-managed embedding provider chain (centralized endpoint + deterministic fallback), probe tags, and semantic seed/graph expansion planner. |
+| Test baseline (unit + route + opt-in e2e + load harness) | **Completed** | Vitest coverage across lib/service/runtime; e2e/load harness scripts present. |
+| Stronger vector index + Gemini rerank + deeper graph-semantic merging | **Completed** | Shipped stronger vector candidate planning (multi-probe + lexical backfill), optional Gemini rerank hook, and deeper graph-semantic seed+graph merged ranking path. |
+| WM canonical durable SDK lifecycle integration | **Completed** | Durable WM lifecycle path now includes idempotent start envelopes, bounded retries/backoff, and optional instance terminal-status reconciliation polling. |
+| Link/reinforcement async processors + full suppression propagation | **Completed** | Async processors now handle `mem.link.upserted` / `mem.link.deleted`, reinforcement neighbor propagation, and suppression propagation with loop guards. |
+| Registry-native JWKS/kid token lifecycle | **To Be Started** | HS256 path exists; managed key distribution/rotation still open. |
+| Activation-graph-centric operator UX and richer drill-downs | **Completed (initial)** | Operations dashboard now supports nodeType/tag/time filters, richer drill-downs, and suppression-audit CSV export. |
+| Sustained SLO-grade load runbooks + long-horizon baselines | **Completed (initial)** | Harness now supports SLO presets, pass/fail thresholds, and JSON baseline artifacts for repeatable runs. |
+
+**Done (M1-majority)** — *see `packages/lib/src/gentic/mem` and `apps/agent-mem`*
+
+- **§14.2 steps 1–7**: library scaffold; in-memory repo; partition + policy/resolver stubs; **keyed retrieval** with explainability counts; **`apps/agent-mem`** skeleton; Redis `MemGraphRepository`; debug auth (`Bearer` + `X-Tenant-Id`, optional fixed tenant env); **`mem.node.added` event** + enqueue **stub** after writes (plus **`mem.node.updated`**, links, sweep — see egress bullet below).
+- **§8 REST (Phase 1 debug)**: **`POST /api/mem/add`**, **`POST /api/mem/query`** (`mode`: keyed \| graph \| qna + optional **`queryEmbedding`** / **`semanticWeight`**), **`POST /api/mem/link`**, **`DELETE /api/mem/link/[id]`**, **`GET /api/mem/node/[id]`**, **`GET /api/mem/node/[id]/links?direction=outgoing|incoming`**, **`GET /api/mem/spaces`**, **`POST /api/mem/suppress`**, **`POST /api/mem/reinforce`**, **`DELETE /api/mem/user/[userId]`**, **`POST /api/mem/sweep/recency-decay`**, **`GET /api/mem/sweep/last`**, **`GET /api/mem/sweep/progress`** (incremental cursor).
+- Retrieval: **suppression-aware** keyed + bounded **graph BFS**, plus **`qnaRetrieval`** (**`@repo/lib/gentic/mem`**) combining lexical overlap (**text** / **summary** / **tags**) with optional **cosine** blend when **`queryEmbedding`** aligns with **`content.attributes.memEmbedding`** on nodes (**`MEM_NODE_EMBEDDING_ATTRIBUTE`**). Explainability exposes **`rankingSignal`**: **`lexical`** \| **`hybrid_semantic_lexical`**. Managed embedding generation is service-integrated via an optional centralized provider URL with deterministic local fallback; vector retrieval now includes repository-level embedding nearest-neighbor candidate fetch (Redis + in-memory adapters) and optional Gemini rerank.
+- Helpers: **`applySuppressForRetrieval`**, **`applyReinforcementDelta`**, **`isHiddenByRetrievalSuppression`** (`node-mutations.ts`).
+- Redis: **dual index on links** (`lf` / `lt`) so **node delete** removes touching **`MemLink`** records; matches in-memory sweep on delete for tests.
+- **Space allowlist (optional)**: CMS module **`apps/agent-mem/src/cms/agent-mem-spaces.ts`** + **`AllowlistMemSpaceResolver`**; enable with **`AGENT_MEM_ENFORCE_SPACE_ALLOWLIST=true`** (default off). Violations → **HTTP 422** `SPACE_NOT_ALLOWED` on **`POST /api/mem/add`**, **`POST /api/mem/query`**, **`POST …/suppress`**, **`POST …/reinforce`**.
+- **Decay sweep**: **`inferRecencyDecayUpdates`**, **`POST /api/mem/sweep/recency-decay`** (full sweep or **`incremental: true`** Redis cursor keyed by tenant+user; **`nodesBudget`** per POST; **`abandonIncremental`** clears cursor; deterministic **sorted** id universe + signature resets cursor when membership shifts); optional **`AGENT_MEM_SWEEP_CRON_SECRET`** allows **`Authorization: Bearer <secret>`** (**`sweep-cron-auth`**) instead of deployment token + **`mem:sweep`**. **`GET /api/mem/sweep/last?userId=`** reads completed-run checkpoint (**`saveLastSweepRun`**); **`GET /api/mem/sweep/progress?userId=`** reads saved incremental cursor. **`GET /api/health/ready`** = Redis ping. **`memWorkflowEventSchema`** includes **`mem.sweep.recency_decay.completed`** (emitted once per finished sweep incl. incremental finish). **`applyRecencyHalfLifeDecay`** leaves **`updatedAt`** untouched until an explicit write occurs.
+- **Operator UI**: **`/dashboard/sweeps`**, **`/dashboard/retrieval`** (MUI shell + nav); shared **`sessionStorage`** keys for token / tenant / user / **spaceName** **`nodeLookupId`** (`dashboard-storage.ts`). Sweeps page: optional **maxNodes** / **batchSize**, incremental options, **load last sweep** (**`GET …/sweep/last`**) + **load incremental cursor** (**`GET …/sweep/progress`**), **run decay** (**`POST …/recency-decay`**). Retrieval page: **`GET /api/mem/spaces`** hint + allowlist warning, keyed / **qna** (**NL + optional **`queryEmbedding` JSON**) / **graph** playground, **`GET /api/mem/node/[id]`** inspector.
+- **Capability scopes**: env **`AGENT_MEM_ALLOWED_SCOPES`** comma list (`mem:*`, **`mem:read`**, **`mem:write`**, **`mem:query`**, **`mem:delete:user`**, **`mem:sweep`**); omit or empty → **`mem:*`** for the **static** API token. JWTs use the same vocabulary in claims; **`AGENT_MEM_ALLOWED_SCOPES`** acts as a **ceiling** for JWT-derived grants. Optional **`AGENT_MEM_JWT_HS256_SECRET`** enables **HS256** Bearer JWTs (`apps/agent-mem` **`jwt-hs256.ts`**, **`mem-auth.ts`**) with optional **`AGENT_MEM_JWT_ISSUER`** and **`AGENT_MEM_JWT_AUDIENCE`** bindings.
+- **Workflow egress**: **`workflow-stub`** now uses **WM-first** dispatch with definition preflight cache (register once per process/key-version). Order:
+  1) typed **`workflow-manager-client`** start call when configured,
+  2) **agent-runtime** durable enqueue via **`workflow-runtime-client`** (`POST /jobs`) when configured,
+  3) **`workflow-webhook-client`** fallback (optional Bearer, timeout, retries, idempotency, HMAC signing — see §14.1).
+  Events: **`mem.node.added`**, **`mem.node.updated`** (reinforce / suppress), **`mem.link.upserted`** / **`mem.link.deleted`**, **`mem.sweep.recency_decay.completed`**. Dev logging when URL unset.
+- **Vitest (@repo/lib)**: keyed + ranking + graph + qna (**lexical + hybrid embedding fixtures**) + decay (`*-retrieval.test.ts`, `recency-decay.test.ts`).
+- **Vitest (apps/agent-mem)**: **`mem-scopes`**, **`mem-auth`** (JWT + static token), **`sweep-cron-auth`**, **`workflow-webhook-client`**, **`workflow-manager-client`**, **route-handler coverage for WM debug + sweep status prime** (`workflow-routes.test.ts`), plus opt-in running-service e2e for WM/sweep debug routes (`workflow-routes.e2e.integration.test.ts`, run with **`AGENT_MEM_E2E=1`**) and a Redis-backed end-to-end flow (`service-flows.e2e.integration.test.ts`, requires **`AGENT_MEM_E2E=1`** and **`REDIS_URL`** or **`AGENT_MEM_INTEGRATION_REDIS_URL`**; includes delete-user verification). Includes a load harness script (`npm run load:harness`, `scripts/load-harness.mjs`) for add/query/sweep latency sampling with optional periodic delete-user requests. Sweep signature unit coverage; **`*.integration.test.ts`** Redis adapter / sweep-progress tests run when **`REDIS_URL`** or **`AGENT_MEM_INTEGRATION_REDIS_URL`** is set (skipped otherwise).
+
+**Outstanding before calling M1 “closed”**
+
+- **Registry-native tokens**: JWKS (`kid`) + key rotation + mint UX — today’s **`AGENT_MEM_JWT_HS256_SECRET`** path already supports per-request differentiated scopes and optional **`aud`/`iss`** checks, but not managed key distribution.
+
+**Now executing (M2)**
+
+- **`qna` hybrid (done in repo):** service-managed query embeddings (optional caller-supplied `queryEmbedding`) + optional **`memEmbedding`** on nodes; provider chain supports centralized embedding endpoint integration with deterministic local fallback. Repository adapters now expose vector nearest-neighbor candidate retrieval to complement recency/LSH paths, and Gemini rerank hooks are wired in query flow.
+- **Workflow egress (partial):** typed **`workflow-manager-client`** (`definitions:register/list/get`, start/status) + webhook fallback (timeout/retries/idempotency/HMAC) are in repo — **still open:** canonical **Workflow Manager SDK** integration (full definition lifecycle/retries across instances, durable envelopes), **cron / system-job** sweep vs operator-only REST.
+
+
+---
+
 #### A. `packages/lib/gentic/mem` (core library)
 
 Core library tasks establish types, traversal, scoring, and workflow contracts independent of Redis key layout specifics so persistence adapters can evolve. Tests here should be largely pure-domain with fixture graphs.
 
-1. Define MemNode/MemLink TypeScript schemas and validation.
-2. Implement space resolver and policy guard interface.
-3. Build retrieval engine (`keyed`, `qna`, `graph`) with explainability payloads.
-4. Implement scoring pipeline (relevance, recency, reinforcement, suppression).
-5. Add reinforcement/decay processor contracts.
-6. Define workflow event contracts for mem add, distillation, and collective materialization.
-7. Add schema sweep/reprojection runner interfaces and checkpoint model.
-8. Ship unit and deterministic traversal fixtures.
+1. **Done** — Scaffold package path and exports under `packages/lib/src/gentic/mem` (consumed as `@repo/lib/gentic/mem`).
+2. **Done** — Define MemNode/MemLink TypeScript schemas and validation; document reserved `userId` values for collective/system (§2.1).
+3. **Done** — Repository / store port + **InMemoryMemRepository**; **`listNodeIdsForUser`** for decay sweeps.
+4. **Partial** — Resolver + guard interfaces (**`StubMemSpaceResolver`** / **`AllowlistMemSpaceResolver`**, **`PermissiveMemPolicyGuard`**); tenant **`spaceName`** allowlist lives in **`apps/agent-mem/src/cms/agent-mem-spaces.ts`**, gated by **`AGENT_MEM_ENFORCE_SPACE_ALLOWLIST`**. Caller-scoped refinement still queued.
+5. **Completed (Phase 1+)** — **`keyed`**, **`graph`**, **`qna`** (lexical + optional **stored-vector** cosine via **`memEmbedding`** / **`queryEmbedding`**) plus **`graph_semantic`** seed+expand planning; repository-level vector candidate retrieval and deeper merge/rerank flow are now wired.
+6. **In progress** — Composite **ranking** + lexical / hybrid **qna** scores; widen further when managed embeddings + activation graph converge.
+7. **Partial — decay sweep** — HTTP sweep route + **`inferRecencyDecayUpdates`**; orchestrate via **Workflow Manager / cron** instead of REST in production.
+8. **Completed (Phase 1+)** — **`memWorkflowEventSchema`**: **`mem.node.added`**, **`mem.node.updated`** (reinforce / suppress), **`mem.link.upserted`**, **`mem.link.deleted`**, **`mem.sweep.recency_decay.completed`** (telemetry/webhook), with async processors now covering distillation, collective, link/reinforcement handling, and suppression propagation.
+9. **Partial — A9 checkpoint envelope** — **`SweepCheckpoint`** Zod (`sweep/checkpoint.ts`) + **`POST …/recency-decay`** with **incremental Redis progress** (`sweep-progress` rows); fuller WM-owned checkpoint serialization + graph reprojection sweeps still queued.
+10. **Partial** — Unit tests cover **keyed**, **graph**, **qna** (**lexical + embedding-blend fixtures**), **ranking**, **decay** / **infer** / **listNodeIds**; Redis integration when env set; **HTTP e2e** + workflow processor E2E next.
 
 #### B. `apps/agent-mem` (service + dashboard)
 
 Service tasks integrate persistence, auth, workers, and UI while delegating semantics to `packages/lib/gentic/mem`. Operational concerns (queues, backoff, dashboards) belong here exclusively.
 
-1. Create authenticated REST debug APIs for add/query/node/suppress/reinforce/delete-by-user.
-2. Implement API token middleware with tenant binding and capability scopes.
-3. Add service adapters for Redis persistence and queue processors.
-4. Implement memory workflow workers (distillation, link update, reinforcement update).
-5. Implement collective memory workflow workers with anonymization guards.
-6. Create admin dashboard pages for retrieval inspection and activation graphs.
-7. Add operational pages for queue lag, sweep status, suppression events, and audit trails.
-8. Add integration/e2e tests and load test harness scripts, including user-level memory deletion coverage.
+1. **Done (REST §8 + sweep)** — Authenticated **add**, **query**, **link POST/DELETE**, **node links** (**`direction=outgoing|incoming`**), **`GET …/spaces`**, **suppress**, **reinforce**, **delete-by-user**, **sweep POST** + **checkpoint/progress GET** (**capabilities** to harden later).
+2. **Done (scopes)** — **`AGENT_MEM_ALLOWED_SCOPES`** ceilings static token + JWT claims; optional **`AGENT_MEM_JWT_HS256_SECRET`** accepts HS256 **Bearer** with **`tenantId`** claim matching **`X-Tenant-Id`**, plus optional **`AGENT_MEM_JWT_ISSUER`** / **`AGENT_MEM_JWT_AUDIENCE`** binding. **B2 follow-on:** JWKS + key rotation when registry integration lands.
+3. **Done** — **Injectable Redis** via env; enqueue **stub** fires after **`add`**, **`reinforce`**, **`suppress`** (**`mem.node.updated`**), link writes, decay sweep (**Workflow Manager adapter** pending).
+4. **Async memory processors (completed, Phase 1+)** — distillation + collective derived nodes, link upsert/delete handling, reinforcement neighbor propagation, and suppression propagation are implemented in **`apps/agent-runtime`** by consuming AgentMem workflow events enqueued by `agent-mem` (durable enqueue via WM-first → `POST /jobs`).
+5. **Collective memory (initial complete)** — collective output is anonymized (lightweight redaction heuristic in Phase 1) and written as `collective_fact` into allowed spaces, with suppression propagation now wired in async processors.
+6. **Partial** — **`/dashboard/sweeps`** (checkpoint read + sweep **POST** tuning: maxNodes/batchSize) + **`/dashboard/retrieval`** (query playground incl. **qna** / **graph_semantic** + node lookup) + **`/dashboard/operations`** (queue lag/backlog posture, suppression/audit trails, workflow posture, and event metrics via **`GET /api/mem/operator/overview`**); activation graph editor + dense vector consoles still queued.
+7. **Done (initial)** — operational page for queue lag/backlog and suppression/audit/event operator view shipped via **`/dashboard/operations`** and **`/api/mem/operator/overview`**. Remaining UX depth: activation graph-centric visualization and richer drill-down filters.
+8. **Completed (Phase 1+)** — integration/e2e tests and load harness now exist (`workflow-routes.e2e.integration.test.ts`, `service-flows.e2e.integration.test.ts`, `scripts/load-harness.mjs`) including user-level memory deletion coverage in e2e and optional periodic delete in load harness; SLO runbook presets, thresholds, and baseline artifact outputs are now in place.
 
 #### C. Milestones
 
 Milestones gate demo readiness versus production hardening: early milestones prove API safety and basic retrieval, later milestones add collective materialization, sweeps, and operator-grade observability.
 
-- **M1**: Core data model + keyed retrieval + token-authenticated API skeleton.
-- **M2**: QnA/graph retrieval + reinforcement/suppression + explainability payload.
-- **M3**: Memory workflows + collective materialization + schema sweeps.
-- **M4**: Dashboard + load tests + compliance test hooks + Phase 1 sign-off.
+Milestone deliveries that include memory workflows assume the same constraint as §4: workflow definitions registered with the **Workflow Manager**, with execution hosted in **agent runtimes on system nodes** rather than conversational replicas.
+
+- **M1 — Core slice** — per-caller differentiated scopes enabled via **`AGENT_MEM_JWT_HS256_SECRET`** + JWT claims (with optional **`aud`/`iss`** env checks); JWKS deferred to registry hardening.  
+  - Library: **A1–A5** — **`keyed`**, **`qna`** (lexical + optional **`queryEmbedding`** / **`memEmbedding`** blend), **`graph`** + suppression-aware behavior.  
+  - Service: **B1 REST surface** + **B2 scopes** (static token + optional HS256 JWT, **`AGENT_MEM_ALLOWED_SCOPES`** ceiling) + **B3 Redis** + enqueue **stub + optional webhook egress** + **@repo/lib** / **apps/agent-mem** vitest proofs.  
+  - Workflow: **webhook client** (**timeout / retries / idempotency / optional HMAC**) + dev logging; WM **definition/instance API** remains build-plan row **4**.
+
+- **M2 — Retrieval depth** *(current sprint)* —  
+  - **A6–A8**: composite ranking across **keyed / graph / qna** (**lexical + bounded hybrid cosine when vectors present**); **decay sweep** + **A8** **`mem.sweep.recency_decay.completed`** (HTTP + webhook); embedding pipeline supports centralized provider integration + deterministic fallback, with repository-level vector nearest-neighbor candidate retrieval enabled. **Still queued:** **WM-driven** periodic sweeps vs REST.
+  - **Async processing status:** distillation/collective, link/reinforcement handlers, and suppression propagation are implemented in `agent-runtime`; durable WM lifecycle is now integrated.
+  - Reinforcement/suppression semantics reflected in retrieval and writes per §5 / §7.
+
+- **M3 — Async graph convergence**  
+  - **B4–B5** wired to system runtimes via **`agent-runtime` async processors** (distillation, collective, link/reinforcement, suppression propagation) and durable Workflow Manager lifecycle integration. **A9** sweep interfaces with at least one runnable sweep job; collective path remains behind policy gates.
+
+- **M4 — Operator readiness + Phase 1 sign-off**  
+  - **B6–B8** dashboard, observability pages, integration/e2e + load harness; latency and isolation exit criteria from §13.
 

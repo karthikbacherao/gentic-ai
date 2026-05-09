@@ -33,3 +33,9 @@ data:
   NATS_WORKER_CONSUMER_DURABLE: "agent-runtime-worker"
   WORKER_DEFAULT_PROCESSING_MS: "120"
   WORKER_PROCESSING_JITTER_MS: "30"
+
+  # Optional: async memory processors (consumes mem.* workflow events from AgentMem).
+  # When unset/empty, the worker stays in latency-simulation mode.
+  AGENT_MEM_BASE_URL: ""
+  AGENT_MEM_API_TOKEN: ""
+  AGENT_MEM_TIMEOUT_MS: "15000"

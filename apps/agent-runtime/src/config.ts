@@ -22,7 +22,11 @@ export const config = {
   workerConsumerDurable:
     process.env.NATS_WORKER_CONSUMER_DURABLE ?? "agent-runtime-worker",
   defaultProcessingMs: readInt("WORKER_DEFAULT_PROCESSING_MS", 120),
-  processingJitterMs: readInt("WORKER_PROCESSING_JITTER_MS", 30)
+  processingJitterMs: readInt("WORKER_PROCESSING_JITTER_MS", 30),
+
+  // Optional: direct mem repository wiring for async processors.
+  // When unset, worker remains latency-sim only.
+  agentMemRedisUrl: process.env.AGENT_MEM_REDIS_URL?.trim()
 };
 
 export const jobStatusSubject = (jobId: string): string =>
