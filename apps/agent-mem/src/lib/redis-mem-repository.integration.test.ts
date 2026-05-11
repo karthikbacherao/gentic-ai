@@ -36,21 +36,34 @@ async function purgeAgentMemTenant(redis: Redis, tenantId: string): Promise<void
 }
 
 describe.skipIf(!integrationRedisUrl)('redis-mem-repository (integration)', () => {
-  let redis: Redis;
+  let redis: Redis | undefined;
+  let redisReachable = false;
   let tenantId: string;
 
   beforeAll(async () => {
-    redis = new Redis(integrationRedisUrl, { maxRetriesPerRequest: 3 });
-    await redis.ping();
-    tenantId = `it_${randomUUID()}`;
+    const r = new Redis(integrationRedisUrl, { maxRetriesPerRequest: 3, lazyConnect: true });
+    r.on('error', () => undefined);
+    try {
+      await r.connect();
+      await r.ping();
+      redis = r;
+      redisReachable = true;
+      tenantId = `it_${randomUUID()}`;
+    } catch {
+      await r.quit().catch(() => undefined);
+      redis = undefined;
+      redisReachable = false;
+    }
   });
 
   afterAll(async () => {
-    if (tenantId) await purgeAgentMemTenant(redis, tenantId);
-    await redis.quit();
+    if (redisReachable && redis && tenantId) await purgeAgentMemTenant(redis, tenantId);
+    if (redis) await redis.quit().catch(() => undefined);
   });
 
-  it('stores nodes per space and deletes with link cleanup', async () => {
+  it('stores nodes per space and deletes with link cleanup', async ({ skip }) => {
+    skip(!redisReachable || !redis, 'Redis unreachable (wrong URL/AUTH/offline)');
+
     const repo = createRedisMemRepository(redis);
     const userId = 'int-user-link';
     const space = 'session:short-term';
@@ -82,7 +95,8 @@ describe.skipIf(!integrationRedisUrl)('redis-mem-repository (integration)', () =
     expect(await repo.getNode(tenantId, n2.id)).toBeNull();
   });
 
-  it('persist sweep progress keyed by tenant and user', async () => {
+  it('persist sweep progress keyed by tenant and user', async ({ skip }) => {
+    skip(!redisReachable || !redis, 'Redis unreachable (wrong URL/AUTH/offline)');
     const userId = 'int-user-sweep-progress';
     const now = new Date().toISOString();
     const rec = sweepProgressSchema.parse({
@@ -105,7 +119,8 @@ describe.skipIf(!integrationRedisUrl)('redis-mem-repository (integration)', () =
     await redis.unlink(redisSweepCheckpointKey(tenantId, userId), redisSweepProgressKey(tenantId, userId));
   });
 
-  it('supports getLink and deleteLink', async () => {
+  it('supports getLink and deleteLink', async ({ skip }) => {
+    skip(!redisReachable || !redis, 'Redis unreachable (wrong URL/AUTH/offline)');
     const repo = createRedisMemRepository(redis);
     const uid = 'int-user-getlink';
     const space = 'session:short-term';

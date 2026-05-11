@@ -82,6 +82,9 @@ Used when **`AGENT_MEM_REDIS_URL`** is missing **or** the payload does not yield
 | Variable | Purpose |
 |----------|---------|
 | **`AGENT_MEM_REDIS_URL`** | When present (non-empty trimmed string), **`worker.ts`** instantiates **`getRuntimeMemService(url)`** and runs **`MemService.processWorkflowEvent`** against **`createRedisMemRepository`**. Uses **`StubMemSpaceResolver`** and **`PermissiveMemPolicyGuard`** — same shapes as **`apps/agent-mem`** in-process service; **Redis instance must align** with **`apps/agent-mem`**’s **`REDIS_URL`** so reads/writes observe the same graph. |
+| **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`** | Optional. **`POST`** target (e.g. Askable **`/api/agent-mem/workflow-llm`**) for **`processor: 'llm'`** derivation/distillation. Without it, summaries fall back to **short extract** (~**`template.truncateTo`** chars in schema). |
+| **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_BEARER`** | Bearer token for the LLM URL (typically same as **`AGENT_MEM_API_TOKEN`** on Askable). |
+| **`AGENT_MEM_WORKFLOW_LLM_TIMEOUT_MS`** | HTTP timeout when calling the workflow LLM provider (default 30s). |
 
 Operational tip: **`GET /jobs/:id`** can show **`status: done`** even when **`handled`** was **`false`** (e.g. invalid Zod-safe payload → parse returns **`null`**). Cross-check distilled spaces with keyed queries on agent-mem when debugging.
 
@@ -96,20 +99,25 @@ Operational tip: **`GET /jobs/:id`** can show **`status: done`** even when **`ha
 
 ### Three terminals
 
+**Super** proxies HTTP to **system**; set **`SYSTEM_BASE_URL`** so it targets your local system process (defaults in **`config.ts`** point at in-cluster DNS and will fail on a laptop).
+
 ```bash
 cd apps/agent-runtime
 npm install
 
-# Terminal A
+# Terminal A — system (JetStream)
 NATS_URL=nats://localhost:4222 npm run dev:system
 
-# Terminal B
+# Terminal B — super (POST /jobs, GET /jobs/:id on port 8080 by default)
+export SYSTEM_BASE_URL='http://127.0.0.1:8081'
 NATS_URL=nats://localhost:4222 npm run dev:super
 
-# Terminal C — optional Redis for async mem parity
+# Terminal C — worker; Redis must match apps/agent-mem REDIS_URL to process mem events
 export AGENT_MEM_REDIS_URL='redis://127.0.0.1:6379'
 NATS_URL=nats://localhost:4222 npm run dev:worker
 ```
+
+Point **`AGENT_MEM_WORKFLOW_RUNTIME_BASE_URL`** (Askable / agent-mem) at **`http://127.0.0.1:8080`** (or your **`SUPER_PORT`**) so **`POST /jobs`** reaches super.
 
 Production-style run after build:
 
@@ -126,7 +134,7 @@ AGENT_MEM_REDIS_URL=... NATS_URL=... npm run start:worker
 
 1. **`agent-mem`** sends **`POST { "payload": { …MemWorkflowEvent } }`** to **`AGENT_MEM_WORKFLOW_RUNTIME_BASE_URL/jobs`** (see **`apps/agent-mem/src/lib/workflow-runtime-client.ts`**).
 2. **Super** forwards to **`system`**, worker receives **`task.payload`** as the envelope.
-3. **Worker** calls **`parseMemWorkflowEvent`** indirectly via **`MemService.processWorkflowEvent`** (see **`packages/lib/src/gentic/mem/mem-service.ts`**): successful **`mem.node.added`** for **`conversation:summary`** yields **`conversation:distilled`**, **`profile:preferences`**, and collective rollup nodes.
+3. **Worker** calls **`parseMemWorkflowEvent`** indirectly via **`MemService.processWorkflowEvent`** (see **`packages/lib/src/gentic/mem/mem-service.ts`**): successful **`mem.node.added`** for **`conversation:summary`** materializes **`mem-graph.schema`** distillations and derivations (facts, preferences, insights, rollup, derived **`summary`**, collective). Optional LLM triggers require **`workflowLlmProvider`** on **`MemService`** (see **agent-mem** **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`**).
 
 **Misconfiguration checklist**
 

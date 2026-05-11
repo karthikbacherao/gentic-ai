@@ -7,6 +7,7 @@ import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
 import type { SessionInfo } from '@/lib/websocket/protocols/types';
+import { mergeVoiceSystemPromptWithAgentMemContext } from '@/lib/voice-agent-mem';
 
 export const runtime = 'nodejs';
 
@@ -98,12 +99,18 @@ export async function POST(request: NextRequest) {
       language ||
       'en';
 
-    const enhancedSystemPrompt = buildFullSystemPrompt(
+    let enhancedSystemPrompt = buildFullSystemPrompt(
       agentConfig.systemPrompt,
       finalLanguage,
       agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
       agentConfig.leadsQualConfig ?? undefined,
       agentConfig.preSalesConfig ?? undefined
+    );
+    enhancedSystemPrompt = await mergeVoiceSystemPromptWithAgentMemContext(
+      enhancedSystemPrompt,
+      agentConfig.tenantId,
+      fingerprint,
+      { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'playground' },
     );
 
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -171,6 +178,7 @@ export async function POST(request: NextRequest) {
       sessionId,
       siteId,
       fingerprint,
+      tenantId: agentConfig.tenantId,
       systemPrompt: enhancedSystemPrompt,
       apiKey,
       model: `models/${modelSuffix}`,

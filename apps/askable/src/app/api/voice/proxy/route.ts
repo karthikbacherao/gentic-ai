@@ -8,6 +8,7 @@ import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
 import type { SessionInfo } from '@/lib/websocket/protocols/types';
 import { PERF } from '@/lib/perf/perf-instrumentation';
+import { mergeVoiceSystemPromptWithAgentMemContext } from '@/lib/voice-agent-mem';
 
 export const runtime = 'nodejs';
 
@@ -183,12 +184,18 @@ export async function POST(request: NextRequest) {
     
     // Build enhanced system prompt with language instructions, e-commerce, and LeadsQual when present
     PERF.measure('voice_proxy.l3.prompt_build.ms', 'start');
-    const enhancedSystemPrompt = buildFullSystemPrompt(
+    let enhancedSystemPrompt = buildFullSystemPrompt(
       agentConfig.systemPrompt,
       finalLanguage,
       agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
       agentConfig.leadsQualConfig ?? undefined,
       agentConfig.preSalesConfig ?? undefined
+    );
+    enhancedSystemPrompt = await mergeVoiceSystemPromptWithAgentMemContext(
+      enhancedSystemPrompt,
+      agentConfig.tenantId,
+      fingerprint,
+      { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'voice_proxy' },
     );
     PERF.measure('voice_proxy.l3.prompt_build.ms', 'end');
 
@@ -216,6 +223,7 @@ export async function POST(request: NextRequest) {
       sessionId,
       siteId,
       fingerprint,
+      tenantId: agentConfig.tenantId,
       systemPrompt: enhancedSystemPrompt,
       apiKey: apiKey,
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,

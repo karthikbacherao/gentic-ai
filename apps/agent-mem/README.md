@@ -181,12 +181,16 @@ curl -sS -X POST "$AGENT_MEM_EMBEDDING_PROVIDER_URL" \
 
 ## Async distillation paths (conversation summaries)
 
-After **`conversation:summary`** ingest, **`MemService.processWorkflowEvent`** in **`@repo/lib`** (invoked by **agent-runtime** when **`AGENT_MEM_REDIS_URL`** is set) may create:
+After **`conversation:summary`** ingest, **`MemService.processWorkflowEvent`** in **`@repo/lib`** (invoked by **agent-runtime** when **`AGENT_MEM_REDIS_URL`** is set) materializes rows from **`packages/lib/src/gentic/mem/mem-graph.schema.ts`** (**`DEFAULT_MEM_GRAPH_SCHEMA`** → space **`conversation:summary`** → **`onNodeAdded`**): each **`distillations`** / **`derivations`** entry can use **`processor`** **`heuristic`**, **`template`** (e.g. rollup with **`{{sourceText}}`**), or **`llm`**. LLM rows require **`MemServiceDeps.workflowLlmProvider`** (wired in **agent-mem** when **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`** is set; see **`src/lib/workflow-llm-provider.ts`**). The provider receives JSON **`{ tenantId, traceId, purpose, modelId, systemPrompt, userPrompt, temperature, maxOutputChars }`** and should return **`{ text: string }`**.
+
+**Askable-hosted LLM (recommended for shared deployments):** set **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`** to **`https://<askable-host>/api/agent-mem/workflow-llm`** and **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_BEARER`** to the same secret as **`AGENT_MEM_API_TOKEN`**. The Askable route gates with **`Authorization: Bearer <AGENT_MEM_API_TOKEN>`** and requires **`GOOGLE_GENERATIVE_AI_API_KEY`** or **`GEMINI_API_KEY`** on Askable. Derived summaries use at most two paragraphs plus an optional **Action items:** block.
+
+Typical created nodes:
 
 | Space | Node types | Typical source |
 |-------|-------------|----------------|
-| **`conversation:distilled`** | **`distilled_fact`** | Facts + rollup **`DISTILLED: …`** |
-| **`profile:preferences`** | **`preference`** | **`extractPreferences`** heuristics |
+| **`conversation:distilled`** | **`distilled_fact`**, **`insight`**, **`summary`** | Heuristic shards / template rollup **`DISTILLED: …`** / **`derivations`** |
+| **`profile:preferences`** | **`preference`** | Heuristic preference phrases |
 | **`workspace:general`** (user **`collective`**) | **`collective_fact`** | Anonymized rollup |
 
 Keyed queries must use **`profile:preferences`**, not **`conversation:preferences`** (that name is not written by current processors).

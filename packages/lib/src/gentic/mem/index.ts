@@ -11,6 +11,11 @@ export * from './node-mutations';
 export {
   memGraphSchema,
   memGraphAgentRoleSchema,
+  memGraphProcessorModeSchema,
+  memGraphLlmTriggerConfigSchema,
+  memGraphHeuristicDistillationSchema,
+  memGraphTemplateMaterializationSchema,
+  memGraphHeuristicDerivationSchema,
   memGraphDistillationTriggerSchema,
   memGraphDerivationTriggerSchema,
   memGraphOnAddRuleSchema,
@@ -24,7 +29,16 @@ export {
   DEFAULT_MEM_GRAPH_SCHEMA,
   type MemGraphSchema,
   type MemGraphAgentRole,
+  type MemGraphProcessorMode,
+  type MemGraphLlmTriggerConfig,
+  type MemGraphHeuristicDistillation,
+  type MemGraphTemplateMaterialization,
+  type MemGraphDistillationTrigger,
+  type MemGraphDerivationTrigger,
+  type MemGraphSpaceOnNodeAdded,
 } from './mem-graph.schema';
+
+export type { MemWorkflowLlmProvider, MemWorkflowLlmRequest } from './workflow-llm-types';
 export {
   memAddedWorkflowEventSchema,
   memNodeUpdatedWorkflowEventSchema,

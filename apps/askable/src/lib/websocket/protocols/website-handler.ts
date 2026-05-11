@@ -29,6 +29,7 @@ import {
 } from '../intent-messages';
 import { runInitiateSalesCallbackWorkflow } from '@/lib/workflow/sales-handoff';
 import { PERF } from '@/lib/perf/perf-instrumentation';
+import { ingestVoiceConversationSummaryToAgentMem, sanitizeVoiceMemUserId } from '@/lib/voice-agent-mem';
 
 const logger = createLogger('website-protocol');
 
@@ -168,6 +169,16 @@ export async function handleWebsiteConnection(
           duration: summary.duration,
           messageCount: summary.messageCount,
         });
+        const tid = session.tenantId?.trim();
+        if (tid && session.fingerprint) {
+          await ingestVoiceConversationSummaryToAgentMem({
+            tenantId: tid,
+            memUserId: sanitizeVoiceMemUserId(session.fingerprint),
+            summaryText: summary.summary,
+            siteId: session.siteId,
+            sessionId: session.sessionId,
+          });
+        }
       } else {
         logger.warn('⚠️ [Website] Conversation summary generation returned null', {
           sessionId: session.sessionId,

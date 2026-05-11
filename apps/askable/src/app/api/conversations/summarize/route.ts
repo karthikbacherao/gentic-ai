@@ -29,6 +29,7 @@ import {
 } from '@/lib/conversation-summary';
 import { getSummaryEmailOptions } from '@/lib/summary-email-options';
 import { getAgentConfigBySiteId } from '@/lib/db/agentConfig';
+import { ingestVoiceConversationSummaryToAgentMem, sanitizeVoiceMemUserId } from '@/lib/voice-agent-mem';
 
 export const runtime = 'nodejs';
 
@@ -50,6 +51,7 @@ export async function POST(request: NextRequest) {
       collectedData,
       actionsTaken,
       summaryEmailRecipient: rawSummaryEmailRecipient,
+      memUserId: rawMemUserId,
     } = body;
 
     logger.info('📝 [Conversations] Summary generation request received', {
@@ -283,6 +285,24 @@ export async function POST(request: NextRequest) {
       emailSent: shouldSendEmail && !!emailRecipient,
       emailBcc: !!emailBcc,
     });
+
+    const memTenant =
+      typeof tenantId === 'string' && tenantId.trim()
+        ? tenantId.trim()
+        : (await getAgentConfigBySiteId(effectiveAgentId ?? agentId ?? ''))?.tenantId?.trim() || '';
+    const memUser =
+      typeof rawMemUserId === 'string' && rawMemUserId.trim()
+        ? sanitizeVoiceMemUserId(rawMemUserId)
+        : '';
+    if (memTenant && memUser) {
+      await ingestVoiceConversationSummaryToAgentMem({
+        tenantId: memTenant,
+        memUserId: memUser,
+        summaryText: summary.summary,
+        siteId: effectiveAgentId ?? agentId ?? undefined,
+        sessionId,
+      });
+    }
 
     return NextResponse.json({
       success: true,

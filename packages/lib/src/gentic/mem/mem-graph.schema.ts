@@ -4,13 +4,65 @@ import { DEFAULT_RETRIEVAL_RANK_WEIGHTS } from './scoring/retrieval-rank';
 export const memGraphAgentRoleSchema = z.enum(['sales', 'support']);
 export type MemGraphAgentRole = z.infer<typeof memGraphAgentRoleSchema>;
 
+/** How **`processWorkflowEvent`** materializes derived node text per trigger row. */
+export const memGraphProcessorModeSchema = z.enum(['heuristic', 'llm', 'template']);
+export type MemGraphProcessorMode = z.infer<typeof memGraphProcessorModeSchema>;
+
+export const memGraphLlmTriggerConfigSchema = z.object({
+  modelId: z.string().min(1).optional(),
+  systemPrompt: z.string().optional(),
+  /** Use **`{{sourceText}}`** placeholder for conversation source (required for most prompts). */
+  userPromptTemplate: z.string().optional(),
+  temperature: z.number().min(0).max(2).optional(),
+  maxOutputChars: z.number().int().min(32).max(8000).optional().default(1024),
+});
+
+export type MemGraphLlmTriggerConfig = z.infer<typeof memGraphLlmTriggerConfigSchema>;
+
+export const memGraphHeuristicDistillationSchema = z.enum([
+  'facts',
+  'preferences',
+  'insights',
+  /** Single rollup line (delegates to **`template`** when **`processor`** is template). */
+  'rollup_distilled',
+  /** No heuristic shards — use **`llm`** or **`template`** only. */
+  'none',
+]);
+export type MemGraphHeuristicDistillation = z.infer<
+  typeof memGraphHeuristicDistillationSchema
+>;
+
+export const memGraphTemplateMaterializationSchema = z.object({
+  bodyTemplate: z.string().min(1).default('{{sourceText}}'),
+  truncateTo: z.number().int().min(16).max(8000).optional(),
+});
+
+export type MemGraphTemplateMaterialization = z.infer<
+  typeof memGraphTemplateMaterializationSchema
+>;
+
 export const memGraphDistillationTriggerSchema = z.object({
   enabled: z.boolean().default(true),
   strategy: z.enum(['extractive', 'abstractive', 'hybrid']).default('hybrid'),
   outputNodeType: z.string().min(1).default('distilled_fact'),
   targetSpaceName: z.string().min(1),
   minSourceChars: z.number().int().min(1).default(20),
+  processor: memGraphProcessorModeSchema.default('heuristic'),
+  /**
+   * Heuristic extractor kind; when omitted and **`processor === 'heuristic'`**, inferred
+   * from **`outputNodeType`** (`preference`, `insight`, else facts).
+   */
+  heuristicProfile: memGraphHeuristicDistillationSchema.optional(),
+  llm: memGraphLlmTriggerConfigSchema.optional(),
+  template: memGraphTemplateMaterializationSchema.optional(),
+  maxShards: z.number().int().min(1).max(40).optional().default(8),
 });
+
+export const memGraphHeuristicDerivationSchema = z.enum([
+  /** First sentences of source, capped by **`truncateTo`** in **`template`**. */
+  'short_extract',
+  'none',
+]);
 
 export const memGraphDerivationTriggerSchema = z.object({
   enabled: z.boolean().default(true),
@@ -18,7 +70,15 @@ export const memGraphDerivationTriggerSchema = z.object({
   targetSpaceName: z.string().min(1),
   relationType: z.string().min(1).default('derived_from'),
   maxDerivedPerSource: z.number().int().min(1).max(20).default(3),
+  minSourceChars: z.number().int().min(1).default(1),
+  processor: memGraphProcessorModeSchema.default('heuristic'),
+  heuristicProfile: memGraphHeuristicDerivationSchema.optional(),
+  llm: memGraphLlmTriggerConfigSchema.optional(),
+  template: memGraphTemplateMaterializationSchema.optional(),
 });
+
+export type MemGraphDistillationTrigger = z.infer<typeof memGraphDistillationTriggerSchema>;
+export type MemGraphDerivationTrigger = z.infer<typeof memGraphDerivationTriggerSchema>;
 
 export const memGraphOnAddRuleSchema = z.object({
   ruleId: z.string().min(1),
@@ -34,6 +94,10 @@ export const memGraphSpaceOnNodeAddedSchema = z.object({
   derivations: z.array(memGraphDerivationTriggerSchema).default([]),
   rules: z.array(memGraphOnAddRuleSchema).default([]),
 });
+
+export type MemGraphSpaceOnNodeAdded = z.infer<
+  typeof memGraphSpaceOnNodeAddedSchema
+>;
 
 export const memGraphSpaceBehaviorSchema = z.object({
   spaceName: z.string().min(1),
@@ -139,6 +203,9 @@ export const DEFAULT_MEM_GRAPH_SCHEMA: MemGraphSchema = memGraphSchema.parse({
             outputNodeType: 'distilled_fact',
             targetSpaceName: 'conversation:distilled',
             minSourceChars: 80,
+            processor: 'heuristic',
+            heuristicProfile: 'facts',
+            maxShards: 8,
           },
           {
             enabled: true,
@@ -146,6 +213,9 @@ export const DEFAULT_MEM_GRAPH_SCHEMA: MemGraphSchema = memGraphSchema.parse({
             outputNodeType: 'preference',
             targetSpaceName: 'profile:preferences',
             minSourceChars: 80,
+            processor: 'heuristic',
+            heuristicProfile: 'preferences',
+            maxShards: 6,
           },
           {
             enabled: true,
@@ -153,6 +223,22 @@ export const DEFAULT_MEM_GRAPH_SCHEMA: MemGraphSchema = memGraphSchema.parse({
             outputNodeType: 'insight',
             targetSpaceName: 'conversation:distilled',
             minSourceChars: 80,
+            processor: 'heuristic',
+            heuristicProfile: 'insights',
+            maxShards: 8,
+          },
+          {
+            enabled: true,
+            strategy: 'hybrid',
+            outputNodeType: 'distilled_fact',
+            targetSpaceName: 'conversation:distilled',
+            minSourceChars: 80,
+            processor: 'template',
+            heuristicProfile: 'none',
+            template: {
+              bodyTemplate: 'DISTILLED: {{sourceText}}',
+              truncateTo: 3200,
+            },
           },
         ],
         derivations: [
@@ -162,6 +248,21 @@ export const DEFAULT_MEM_GRAPH_SCHEMA: MemGraphSchema = memGraphSchema.parse({
             targetSpaceName: 'conversation:distilled',
             relationType: 'derived_from',
             maxDerivedPerSource: 1,
+            minSourceChars: 80,
+            processor: 'llm',
+            heuristicProfile: 'short_extract',
+            llm: {
+              temperature: 0.35,
+              maxOutputChars: 3200,
+              userPromptTemplate:
+                'Summarize this conversation-memory source in 2-4 concise sentences '
+                  + 'for long-term retrieval. Preserve user goals and preferences. '
+                  + 'Do not add facts beyond the source. No preamble.\n\n{{sourceText}}',
+            },
+            template: {
+              truncateTo: 3200,
+              bodyTemplate: '{{sourceText}}',
+            },
           },
         ],
         rules: [

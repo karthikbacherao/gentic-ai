@@ -8,6 +8,8 @@ describe('workflow-runtime-client', () => {
   });
 
   it('returns false when runtime base URL is unset', async () => {
+    vi.stubEnv('AGENT_MEM_WORKFLOW_RUNTIME_BASE_URL', '');
+    vi.stubEnv('AGENT_MEM_WORKFLOW_RUNTIME_BEARER', '');
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const ok = await startAgentRuntimeWorkflowEventIfConfigured({ eventType: 'mem.node.added' });

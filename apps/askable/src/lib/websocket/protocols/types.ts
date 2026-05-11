@@ -40,7 +40,10 @@ export interface HandoffData {
 export interface SessionInfo {
   sessionId: string;
   siteId: string;
+  /** Browser/widget fingerprint; used as AgentMem **`userId`** for anonymous voice users. */
   fingerprint: string;
+  /** Agent tenant id (Prisma); forwarded to AgentMem as **`X-Tenant-Id`**. */
+  tenantId?: string;
   systemPrompt: string;
   apiKey: string;
   model: string;

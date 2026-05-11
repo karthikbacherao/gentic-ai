@@ -116,6 +116,7 @@ Please provide a summary that includes:
 3. Any action items or follow-ups mentioned
 4. Overall outcome or resolution
 5. All data collected from the conversation by the agent including phone numbers, email addresses, names, preferences, etc.
+6. For downstream memory: explicitly list **concrete user facts** (who/what/when) and **user preferences** (likes, wants, needs, avoids) in short declarative phrases where the transcript supports them.
 
 Create a summary section and a call details section. The summary must be concise (2-4 sentences) and call details section must be one or two paragraphs. 
 The summary should be professional but do not omit any important details. The call details section should be more detailed and include all the

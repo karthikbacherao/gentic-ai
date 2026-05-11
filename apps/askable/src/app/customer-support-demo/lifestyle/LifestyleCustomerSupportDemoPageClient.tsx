@@ -27,6 +27,9 @@ export default function LifestyleCustomerSupportDemoPageClient() {
   }, [normalizedTab]);
 
   React.useEffect(() => {
+    const apiBaseUrl =
+      process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://askable.gentic.in";
+
     const teardownAskableWidget = () => {
       const w = (window as unknown as { askableWSWidget?: { destroy?: () => void } })
         .askableWSWidget;
@@ -67,7 +70,7 @@ export default function LifestyleCustomerSupportDemoPageClient() {
       if (typeof init === "function") {
         (window as unknown as { askableWSWidget?: unknown }).askableWSWidget = init({
           siteId,
-          apiBaseUrl: "https://askable.gentic.in",
+          apiBaseUrl,
           widgetType: "ws",
         });
       }

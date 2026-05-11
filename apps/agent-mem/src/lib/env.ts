@@ -22,6 +22,10 @@ const envSchema = z.object({
   AGENT_MEM_EMBEDDING_PROVIDER_BEARER: z.string().min(1).optional(),
   /** Embedding provider timeout in ms (clamped at callsite). */
   AGENT_MEM_EMBEDDING_TIMEOUT_MS: z.string().optional(),
+  /** Optional centralized LLM for mem workflow triggers (`processor: 'llm'`). POST JSON per `workflow-llm-provider`. */
+  AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL: z.string().url().optional(),
+  AGENT_MEM_WORKFLOW_LLM_PROVIDER_BEARER: z.string().min(1).optional(),
+  AGENT_MEM_WORKFLOW_LLM_TIMEOUT_MS: z.string().optional(),
 });
 
 export type AgentMemEnv = z.infer<typeof envSchema> & {
@@ -49,6 +53,12 @@ export function parseAgentMemEnv(): AgentMemEnv {
     AGENT_MEM_EMBEDDING_PROVIDER_URL: process.env.AGENT_MEM_EMBEDDING_PROVIDER_URL?.trim() || undefined,
     AGENT_MEM_EMBEDDING_PROVIDER_BEARER: process.env.AGENT_MEM_EMBEDDING_PROVIDER_BEARER?.trim() || undefined,
     AGENT_MEM_EMBEDDING_TIMEOUT_MS: process.env.AGENT_MEM_EMBEDDING_TIMEOUT_MS?.trim() || undefined,
+    AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL:
+      process.env.AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL?.trim() || undefined,
+    AGENT_MEM_WORKFLOW_LLM_PROVIDER_BEARER:
+      process.env.AGENT_MEM_WORKFLOW_LLM_PROVIDER_BEARER?.trim() || undefined,
+    AGENT_MEM_WORKFLOW_LLM_TIMEOUT_MS:
+      process.env.AGENT_MEM_WORKFLOW_LLM_TIMEOUT_MS?.trim() || undefined,
   });
   if (!r.success) {
     throw new Error(`agent-mem: invalid env — ${r.error.message}`);

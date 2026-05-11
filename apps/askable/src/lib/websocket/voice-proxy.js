@@ -663,6 +663,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         body: JSON.stringify({
           sessionId,
           agentId: session.siteId,
+          tenantId: session.tenantId || undefined,
           transcript: conversationTranscript,
           duration,
           conversationType: 'website',
@@ -675,6 +676,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             session.playgroundSummaryEmail && String(session.playgroundSummaryEmail).trim()
               ? String(session.playgroundSummaryEmail).trim()
               : undefined,
+          // AgentMem: same user id as connection-time context (`sanitizeVoiceMemUserId` in summarize route).
+          memUserId: session.fingerprint
+            ? String(session.fingerprint).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || undefined
+            : undefined,
         }),
       });
       
