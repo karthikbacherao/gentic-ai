@@ -9,6 +9,25 @@ const logger = createLogger('twilio-create-call');
 
 const DEFAULT_TWILIO_INCOMING_URL = 'https://askable.gentic.in/api/get-twilio-ws-url';
 
+function sanitizeEnv(value: string | undefined): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  // Some secret managers accidentally include wrapping quotes.
+  return trimmed.replace(/^['"]|['"]$/g, '');
+}
+
+function getTwilioCredentialDebugInfo(accountSid: string, authToken: string) {
+  return {
+    sidPrefix: accountSid.slice(0, 4),
+    sidLength: accountSid.length,
+    tokenLength: authToken.length,
+    sidHasWhitespace: /\s/.test(accountSid),
+    tokenHasWhitespace: /\s/.test(authToken),
+    sidLooksLikeAccountSid: /^AC[a-zA-Z0-9]+$/.test(accountSid),
+  };
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -18,10 +37,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'phoneNumber is required' }, { status: 400 });
     }
 
-    const accountSid = process.env.TWILIO_ACCOUNT_SID;
-    const authToken = process.env.TWILIO_AUTH_TOKEN;
-    const fromNumber = process.env.TWILIO_FROM_NUMBER;
-    const incomingUrl = process.env.TWILIO_INCOMING_URL || DEFAULT_TWILIO_INCOMING_URL;
+    const accountSid = sanitizeEnv(process.env.TWILIO_ACCOUNT_SID);
+    const authToken = sanitizeEnv(process.env.TWILIO_AUTH_TOKEN);
+    const fromNumber = sanitizeEnv(process.env.TWILIO_FROM_NUMBER);
+    const incomingUrl = sanitizeEnv(process.env.TWILIO_INCOMING_URL) || DEFAULT_TWILIO_INCOMING_URL;
 
     if (!accountSid || !authToken || !fromNumber) {
       const missingVars = [];
@@ -109,6 +128,10 @@ export async function POST(request: NextRequest) {
       logger.error('Twilio create call failed', {
         status: response.status,
         payload,
+        credentialDebug:
+          response.status === 401 && accountSid && authToken
+            ? getTwilioCredentialDebugInfo(accountSid, authToken)
+            : undefined,
       });
       return NextResponse.json(
         {
