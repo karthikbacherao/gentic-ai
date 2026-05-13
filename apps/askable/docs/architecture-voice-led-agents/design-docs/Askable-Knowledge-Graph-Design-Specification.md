@@ -6,7 +6,7 @@
 | **Date** | May 12, 2026 |
 | **Status** | Draft |
 | **Audience** | Architects, principal engineers, retrieval and knowledge platform engineers, security and compliance reviewers |
-| **Aligns to** | `Askable-Gentic-AI-Platform-Architecture-Spec.md` (Part **B3**, **B4**, **B8**); `Askable-Agent-Mem-Design-Specification.md`; `Askable-Agent-Mem-Phase-3-Graph-Schema-Design.md`; `B4-Organizational-Knowledge-Architecture-Design.md` |
+| **Aligns to** | `Askable-Gentic-AI-Platform-Architecture-Spec.md` (Part **B3**, **B4**, **B8**); `Askable-Knowledge-Ingestion-Design-Specification.md`; `Askable-Agent-Mem-Design-Specification.md`; `Askable-Agent-Mem-Phase-3-Graph-Schema-Design.md`; `B4-Organizational-Knowledge-Architecture-Design.md` |
 
 #### KG1. Knowledge Graph design doc
 

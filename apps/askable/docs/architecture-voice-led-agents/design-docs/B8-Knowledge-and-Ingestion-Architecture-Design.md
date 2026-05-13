@@ -1,5 +1,7 @@
 # B8 Knowledge and Ingestion Architecture — Detailed Design
 
+**Normative design (sources, ETL, loaders, chunking, privacy, KaaS):** [`Askable-Knowledge-Ingestion-Design-Specification.md`](./Askable-Knowledge-Ingestion-Design-Specification.md). This B8 document remains the **architecture bridge** (dependencies, phase plan, cross-part alignment).
+
 ## A) Introduction and scope
 
 This design document specifies implementation-level architecture for **Part B8**: preparing, ingesting, transforming, and serving enterprise data as AI-ready knowledge assets for agentic runtime consumption.
