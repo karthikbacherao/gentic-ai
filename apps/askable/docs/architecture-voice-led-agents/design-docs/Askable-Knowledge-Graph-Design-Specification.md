@@ -20,7 +20,7 @@ The knowledge graph is **schema-first**, analogous to Phase 3 **MemGraph** seman
 
 #### 1.1 Purpose
 
-This design specifies how **tenant-scoped organizational knowledge** is represented as a **typed, weighted, region-partitioned graph** optimized for **GraphRAG-style** retrieval: semantic seeds, bounded graph expansion, **knowledge regions** (topic-aligned subgraphs), **community summary** materialization, and **hybrid** retrieval that merges index-ranked slices with activation-driven subgraph assembly.
+This design specifies how **tenant-scoped organizational knowledge** is represented as a **typed, weighted, region-partitioned graph** optimized for **GraphRAG-style** retrieval: semantic seeds, bounded graph expansion, **knowledge regions** (topic-aligned subgraphs), **region-level aggregates** (**`community_summary`**, **`community_learnings`**, **`community_insights`**), and **hybrid** retrieval that merges index-ranked slices with activation-driven subgraph assembly.
 
 #### 1.2 Terminology: regions versus communities
 
@@ -33,7 +33,7 @@ A **knowledge graph** is a directed graph:
 - **Vertex** = `KnowledgeNode` (and specialized projections such as **Entity** nodes materialized from NER).
 - **Edge** = `KnowledgeEdge` (typed, weighted, optionally time-bounded, with provenance).
 
-Nodes are created by **ingestion** and **post-ingestion workflows** (summaries, facts, insights, gap analysis, link inference). **Derivations** and **distillations** are **not** embedded as ad hoc blobs on each node; they are declared in **KnowledgeGraphSchema** and realized as typed nodes linked to sources, matching the separation principle in `Askable-Agent-Mem-Phase-3-Graph-Schema-Design.md`.
+Nodes are created by **ingestion** and **post-ingestion workflows** (summaries, facts, **learnings**, **insight** nodes, gap analysis, link inference). **Derivations** and **distillations** are **not** embedded as ad hoc blobs on each node; they are declared in **KnowledgeGraphSchema** and realized as typed nodes linked to sources, matching the separation principle in `Askable-Agent-Mem-Phase-3-Graph-Schema-Design.md`.
 
 #### 1.4 In scope
 
@@ -125,9 +125,9 @@ Knowledge nodes extend the **same lineage** as memory nodes (architecture **B3.2
 4. **Relationship extraction (RE)** — allowed predicates, confidence thresholds, human-in-the-loop flags.
 5. **Derivation rules** — which workflows fire on ingest/update; output node types; link types to parent **raw** or **source** nodes.
 6. **Topical tag policy** — namespaces (`topic:*`, `product:*`, …), required vs optional, alignment to **region** assignment.
-7. **Region model** — detection method, minimum cluster size, summary refresh policy, **cross-region bridge** edge types (`related_practice`, `see_also`, `dependency`, …).
+7. **Region model** — detection method, minimum cluster size, **`community_summary`** refresh policy, materialization of **`regional_learnings`** / **`regional_insights`** from **`learnings`** and **`insight`** nodes for digest-style guidance, **cross-region bridge** edge types (`related_practice`, `see_also`, `dependency`, …).
 8. **Activation profiles** — default and role overrides: depth, breadth, max nodes, trigger budgets, **K-nearest-regions** for cross-region expansion.
-9. **Knowledge triggers** — contextual activation rules evaluated during query (section 7).
+9. **Knowledge triggers** — contextual activation rules evaluated during query (section 10).
 10. **Suppression and access** — bindings to policy packs (PII class, retention, geo).
 
 Illustrative excerpt:
@@ -161,11 +161,11 @@ knowledgeGraphSchema:
         links: [{ type: "derived_from", to: "source_chunk" }]
       - id: "derive-facts"
         outputNodeType: "fact"
+      - id: "derive-learnings"
+        outputNodeType: "learnings"
       - id: "derive-insight"
         outputNodeType: "insight"
-      - id: "derive-sme-insight"
-        outputNodeType: "sme_insight"
-        gate: "requires_sme_attribution"
+        gate: "requires_expert_attribution"
       - id: "derive-applications"
         outputNodeType: "application"
       - id: "derive-questions-answered"
@@ -177,6 +177,8 @@ knowledgeGraphSchema:
     detection: "leiden"
     minCommunitySize: 4
     refreshSummaries: "on_ingest_or_daily"
+    materializeRegionalDigests: ["regional_learnings", "regional_insights"]
+    digestSourceNodeTypes: ["learnings", "insight"]
     allowNonTopicalBridges: true
     bridgeEdgeTypes: ["see_also", "cross_region_dependency"]
 
@@ -292,15 +294,19 @@ Node types are **extensible per tenant schema**; the platform maintains a **reco
 | **Structured extraction** | `entity` | NER-minted real-world object references. |
 | **Synthesis** | `summary` | Chunk- or document-level abstractive summary node. |
 | **Factual** | `fact` | Atomic or near-atomic statements with confidence. |
-| **Analytical** | `insight` | Interpretive synthesis not reducible to single quotes. |
-| **Expert** | `sme_insight` | SME-attributed guidance; stronger provenance requirements. |
+| **Derived understanding** | `learnings` | Distillation of what the system (or agent) understood from source material; grounded in evidence; input to **regional digests** and agent guidance. |
+| **Expert interpretive** | `insight` | Attributed expert interpretive guidance (author, role, review state); stronger provenance than `learnings`; input to **regional digests** and agent guidance. |
 | **Operational** | `application` | How knowledge applies (playbooks, procedures, “when to use”). |
 | **Epistemic meta** | `questions_answered` | Explicit Q→A coverage over parent scope. |
 | **Gap / risk** | `knowledge_gap`, `unanswered_question` | Materialized gap analysis; feeds triggers. |
 | **Abstraction** | `concept` | Ontological or glossary nodes linking terminology. |
 | **Region aggregate** | `community_summary` | Summary of a **knowledge region** (parallel to GraphRAG community reports). |
+| **Region aggregate** | `regional_learnings` | Region-scoped digest of **`learnings`** nodes in the region; condensed **guidance** for planners and agents (see note below). |
+| **Region aggregate** | `regional_insights` | Region-scoped digest of **`insight`** nodes in the region; condensed **guidance** for planners and agents (see note below). |
 
-**Community summary nodes** (`community_summary`) are attached to a **`regionId`**, updated when membership or high-salience nodes change, and used for **fast region routing** before deep retrieval.
+**Region aggregate nodes** (`community_summary`, `regional_learnings`, `regional_insights`) are attached to a **`regionId`**, updated when membership or high-salience derived content changes, and used for **fast region routing** and **lightweight context** before deep retrieval.
+
+**Note — digests and agent guidance:** **`learnings`** and **`insight`** (chunk- or document-scoped) are the **canonical sources** for materializing **`regional_learnings`** and **`regional_insights`**. Those regional nodes are **digests**: bounded, policy-filtered condensations intended to be **returned to agents as guidance** (for example in reasoning or decision chains), always with **provenance links** back to contributing `learnings` / `insight` nodes and ultimately to **source** evidence. They are not a substitute for full grounding when the query requires citations from raw sources.
 
 ---
 
@@ -317,6 +323,8 @@ KnowledgeRegion {
   knowledgeCollectionId: string
   label?: string                   // human-readable
   summaryNodeId?: string           // points to community_summary
+  regionalLearningsNodeId?: string // points to regional_learnings digest (optional)
+  regionalInsightsNodeId?: string  // points to regional_insights digest (optional)
   version: string                  // definition / detection run id
   memberRuleRef?: string           // declarative rule ptr (optional)
   stats: { nodeCount: number, lastDetectionAt: timestamp }
@@ -344,10 +352,10 @@ Workflows own all **heavy** enrichment: NER, RE, derivations, region detection, 
 **Async path:**
 
 1. Run schema-bound **NER** and **RE**; mint **`entity`** nodes and typed edges.
-2. Run **derivations** (summary, fact, insight, SME insight, applications, questions answered, gaps / unanswered questions) per schema.
+2. Run **derivations** (summary, fact, learnings, insight, applications, questions answered, gaps / unanswered questions) per schema.
 3. Write **`KnowledgeEdge`** (`derived_from`, `supports`, `contradicts`, …).
 4. Update **embeddings** and **HNSW** partitions.
-5. Run or schedule **community detection**; assign / update **`regionId`**; refresh **`community_summary`**.
+5. Run or schedule **community detection**; assign / update **`regionId`**; refresh **`community_summary`** and materialize or refresh **`regional_learnings`** and **`regional_insights`** from member **`learnings`** and **`insight`** nodes per schema.
 6. Emit audit and lineage records for each new node and edge batch.
 
 #### 8.2 On update or supersession
@@ -356,12 +364,12 @@ When a source document version changes:
 
 - Mark outdated nodes **`superseded_by`** edges or policy flags per tenant mode.
 - Re-run affected derivations **incrementally** where possible (dependency graph keyed by `source.refId` + version).
-- Bump **embedding** and **region summary** if material content drift exceeds thresholds.
+- Bump **embedding** and **region aggregate** projections (`community_summary`, **`regional_learnings`**, **`regional_insights`**) if material content drift exceeds thresholds.
 
 #### 8.3 On delete or legal hold
 
 - Apply **tombstone** or **hard delete** per retention class.
-- Remove or refresh index entries; **cascade** rules defined in schema (for example delete derived nodes unless pinned by SME review).
+- Remove or refresh index entries; **cascade** rules defined in schema (for example delete derived nodes unless pinned by **expert or curator** review).
 
 #### 8.4 Schema sweeps
 
@@ -377,20 +385,62 @@ On **`KnowledgeGraphSchema`** version change:
 
 Retrieval is **hybrid** by architectural requirement (platform architecture **B3.4** / **B4.2**): **bounded top-n** from the configured **knowledge index** plus **graph activation** constrained by **depth** (trigger and traversal propagation) and **breadth** (hop distance / fan-out between included nodes).
 
-#### 9.1 Planner phases
+#### 9.1 Classification → profile resolution
+
+Before seeding and graph activation, the retrieval runtime **must** resolve an **effective activation profile** (caps, depth/breadth, enabled trigger families, optional region and `nodeType` allowlists) from the **incoming query** plus caller context. This stage is **dynamic contextual activation** at the **planner** layer: different query **classifications** activate different **sections** of the knowledge surface—collections, regions, node-type slices, and trigger packs—according to **`KnowledgeGraphSchema`** and tenant policy.
+
+**Inputs** (non-exhaustive):
+
+- Natural-language **`q`** (and optional embedding computed for classification only).
+- Structured **`context`** map (for example `issue_type`, `product_family`, `customer_tier`, `geo_market`, `channel`, `risk_class`, `language`).
+- **`agentId`**, **`role`**, and resolved **authorization** scope (permitted collections and regions).
+
+**Classification** produces a bounded label set, for example:
+
+- **Intent / task** — `how_to`, `troubleshoot`, `compare`, `policy_check`, `escalation`, …
+- **Domain / product** — tenant-defined taxonomy ids.
+- **Risk or sensitivity tier** — drives stricter caps or different allowed `nodeType`s.
+
+Implementations may use **rules**, **classifier models**, or **hybrid** stacks; the design contract is **behavioral**: classification output is **schema-consumed**, not opaque prompt text.
+
+**Profile resolution** merges layers in **fixed precedence** (later layers override earlier where keys conflict; exact merge rules are versioned in schema):
+
+1. **Tenant default** activation profile (`KnowledgeGraphSchema.activationProfiles.default`).
+2. **Role override** — profile keyed by `role` (for example `sales`, `support`).
+3. **Classification override** — profile or **delta** keyed by classification labels (for example `intent:troubleshoot` + `domain:billing` → deeper `triggerDepth`, narrower `nodeTypes`, expanded `nearestRegions`).
+4. **Explicit caller hints** — request-level knobs (where policy allows), for example `hybridTopN`, `activation.depth`, or `filters.regionIds`, capped by platform ceilings.
+
+**Effective profile** materializes concrete planner controls, including:
+
+- **`hybridTopN`**, **`maxGraphNodes`**, **`triggerDepth`**, **`minHopDistance`**, **`maxHopDistance`**, **`nearestRegions`**.
+- **Optional allowlists** — `regionIds`, `nodeTypes`, `edgeTypes` eligible for this query class (empty = no extra restriction beyond authZ).
+- **Trigger pack binding** — which **`KnowledgeTrigger`** rule groups are enabled for this classification.
+
+**Determinism and audit**: the same **`q`**, **`context`**, role, schema version, and policy snapshot **must** yield the same **effective profile** and the same **activation plan shape** modulo intentional randomness (for example A/B tests must be recorded as experiment ids). **`KnowledgeQueryTrace`** **must** record at minimum:
+
+- **`queryClassification`** — labels + confidences (or rule ids fired).
+- **`resolvedProfileId`** — id of the merged effective profile artifact.
+- **`profileMergeChain`** — ordered list of contributing profile layers and schema version.
+
+This stage runs **after** authorization (so classification never widens scope) and **before** index seeding (so seeds and subsequent traversals use the resolved caps and filters).
+
+#### 9.2 Planner phases
 
 1. **Authorize** — resolve permitted `knowledgeCollectionId`s and region ids for caller.
-2. **Seed** — ANN / lexical / structured filters → ordered **candidate node ids** (top-n).
-3. **Region context** — optionally load **`community_summary`** for seeds’ regions to bias expansion.
-4. **Activate** — apply **KnowledgeActivationPlan**: traverse `KnowledgeEdge`s, fire **triggers**, include **gap-driven** dynamic sub-queries until caps.
-5. **Merge and rank** — fuse index scores with graph features (centrality in region, edge weights, freshness, type priors).
-6. **Project for grounding** — assemble attributed snippets; for each derived hit, include **pointers to raw/source** nodes as required by explainability policy.
-7. **Trace** — persist **`KnowledgeQueryPlan`** + **`KnowledgeQueryTrace`** (seeds, expanded ids, triggers fired, suppressed counts).
+2. **Classify and resolve profile** — produce **`queryClassification`** and **effective activation profile** per §9.1.
+3. **Seed** — ANN / lexical / structured filters → ordered **candidate node ids** (top-n), respecting profile allowlists and caps.
+4. **Region context** — optionally load **`community_summary`** and, when schema enables it, **`regional_learnings`** / **`regional_insights`** digest nodes for seeds’ regions to bias expansion and inject bounded **guidance** (always subject to caps and provenance policy).
+5. **Activate** — compile and apply **KnowledgeActivationPlan** from the effective profile: traverse `KnowledgeEdge`s, fire **triggers**, include **gap-driven** dynamic sub-queries until caps.
+6. **Merge and rank** — fuse index scores with graph features (centrality in region, edge weights, freshness, type priors).
+7. **Project for grounding** — assemble attributed snippets; for each derived hit, include **pointers to raw/source** nodes as required by explainability policy.
+8. **Trace** — persist **`KnowledgeQueryPlan`** + **`KnowledgeQueryTrace`** (classification, profile resolution, seeds, expanded ids, triggers fired, suppressed counts).
 
 ```text
-Query Q
+Query Q + context
   |
-  +--> Index: top-n seeds (global and/or region-scoped HNSW)
+  +--> Authorize --> Classify --> Resolve profile
+  |
+  +--> Index: top-n seeds (global and/or region-scoped HNSW; profile-filtered)
   |
   +--> Graph: DFS/BFS within region (configurable) + cross-region via nearest-K + bridges
   |
@@ -399,7 +449,7 @@ Query Q
   +--> Policy filter --> Ranked grounding bundle (nodes + source spans)
 ```
 
-#### 9.2 Required query capabilities
+#### 9.3 Required query capabilities
 
 The retrieval API (logical contract) **must** support:
 
@@ -409,16 +459,16 @@ The retrieval API (logical contract) **must** support:
 | **List region members** | Enumerate nodes in `regionId` with pagination and optional `nodeType` filter. |
 | **Nearest across K regions** | Given `nodeId`, find the **K** **nearest other regions** (by region embedding, summary embedding, or inter-region edge graph distance—**tenant-configured**), then return nearest neighbors to the anchor within each such region, subject to per-region caps. **K** defaults to **2** but is schema-overridable (see user requirement “next 2 configured nearest communities”). |
 | **Type-filtered search** | Query “all **summary** nodes” or “all **fact** nodes” (and other types) across allowed scope; results return **matching nodes** plus **linked raw/source** nodes for citation. |
-| **Hybrid retrieval** | Always combine **top-n** index slice with **graph activation** where mode = `hybrid` or `graph_enhanced`; caps from activation profile. |
+| **Hybrid retrieval** | Always combine **top-n** index slice with **graph activation** where mode = `hybrid` or `graph_enhanced`; caps from **effective** activation profile (§9.1). |
 
-#### 9.3 Depth and breadth parameters
+#### 9.4 Depth and breadth parameters
 
 - **Depth** — maximum **trigger propagation** steps (including dynamic query result injection rounds) and/or maximum **traversal** edge hops from any seed, per profile.
 - **Breadth** — min/max **graph distance** between nodes that may appear together in a bundle, and/or max fan-out per hop, to prevent context flooding.
 
 Defaults are tenant-tuned; **hard ceilings** exist at platform level to protect SLOs.
 
-#### 9.4 Example logical queries (illustrative)
+#### 9.5 Example logical queries (illustrative)
 
 ```text
 knowledge.query({
@@ -490,7 +540,8 @@ When high-confidence **answer** nodes co-occur with **`knowledge_gap`** or **`un
 
 Every knowledge query returns (or logs, depending on sensitivity mode):
 
-- **`planId`**, schema version, activation profile id.
+- **`planId`**, schema version, **`resolvedProfileId`** (effective activation profile after §9.1 merge).
+- **`queryClassification`** and **`profileMergeChain`** (§9.1).
 - **Seed ids**, **expanded ids**, **trigger ids fired**, **dynamic query ids**.
 - **Suppression** counts and reasons (no unsafe leakage in default mode).
 - **Provenance chain** from any derived node to **source_chunk** / **source_document**.
@@ -520,7 +571,7 @@ Targets are **architecture-level** (validate per deployment); indicative classes
 | Operation class | Target envelope | Notes |
 |-----------------|-----------------|-------|
 | **Top-n knowledge index query** | Sub-second typical | Bounded n; isolated tenant partition. |
-| **Region summary consult** | Tens of ms when cached | Enables cheap routing. |
+| **Region aggregate consult** (`community_summary`, **`regional_learnings`**, **`regional_insights`**) | Tens of ms when cached | Enables cheap routing and bounded digest-style guidance. |
 | **Hybrid retrieval (top-n + bounded activation)** | Sub-second to low multi-second | Depends on depth, trigger rounds, and K nearest regions; must hard-cap. |
 | **Full community detection sweep** | Async minutes–hours | Batch; checkpointed. |
 
@@ -553,8 +604,9 @@ Mandatory hooks mirror Mem §6 at knowledge boundaries:
 - Schema version changes **do not** require rewriting every `KnowledgeNode` payload; sweeps reproject derivations and indexes.
 - **NER/RE** behavior is fully declared in **KnowledgeGraphSchema**, not hard-coded per connector.
 - Hybrid retrieval always supports **top-n + activation** with explicit **depth** and **breadth** limits and persisted **trace** artifacts.
+- **Classification → profile resolution** (§9.1) runs after authorization and before seeding; traces record **`queryClassification`**, **`resolvedProfileId`**, and **`profileMergeChain`**.
 - Queries support: **neighbors in region**, **region membership listing**, **neighbors across K nearest regions**, **type-filtered search with sources**.
-- **Regions** are operable as GraphRAG-style **communities** with **community_summary** nodes and optional **non-topical** cross-region links.
+- **Regions** are operable as GraphRAG-style **communities** with **`community_summary`**, **`regional_learnings`**, and **`regional_insights`** nodes (digests for guidance, sourced from **`learnings`** and **`insight`**) and optional **non-topical** cross-region links.
 - **Knowledge triggers** can activate additional regions and **gap-driven** expansions within configured budgets.
 
 ---
