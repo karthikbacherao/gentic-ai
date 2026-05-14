@@ -487,7 +487,7 @@ The service must expose **tenant-safe partitioning** of metadata and traces, sup
 
 Execution semantics, state machine details, and storage layout for the workflow engine are specified in repository reference material and the linked design document rather than duplicated here.
 
-**Design Doc Link:** [`Workflow Architecture - Detailed Design`](./design-docs/B5-Workflow-Architecture-Design.md)
+**Design Doc Link:** [`Workflow Architecture - Detailed Design`](./design-docs/B5-Workflow-Architecture-Design.md); [`Askable Workflow Manager — Design Specification`](./design-docs/Askable-Workflow-Manager-Design-Specification.md) (service APIs, persistence, Phase 1 checklist).
 
 ### B6. Workflow orchestration runtime architecture
 
