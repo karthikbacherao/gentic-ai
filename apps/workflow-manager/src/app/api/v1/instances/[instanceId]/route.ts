@@ -19,13 +19,18 @@ export async function GET(request: NextRequest, context: RouteContext) {
     );
   }
 
+  const transitionTake = Math.min(
+    Math.max(Number(searchParams.get('transitionLimit') ?? '500') || 500, 1),
+    500,
+  );
+
   const { instanceId } = await context.params;
 
   try {
     const instance = await prisma.askableWmInstance.findFirst({
       where: { id: instanceId, tenantId },
       include: {
-        transitions: { orderBy: { seq: 'asc' }, take: 500 },
+        transitions: { orderBy: { seq: 'asc' }, take: transitionTake },
       },
     });
 

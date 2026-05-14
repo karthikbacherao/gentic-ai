@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
@@ -24,7 +25,9 @@ export default async function EditorPage(props: { params: Promise<{ id: string }
           {id}.md
         </Typography>
       </Box>
-      <EditorForm id={id} initialContent={content} />
+      <Suspense fallback={null}>
+        <EditorForm id={id} initialContent={content} />
+      </Suspense>
     </Box>
   );
 }

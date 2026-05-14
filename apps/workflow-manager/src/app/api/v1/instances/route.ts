@@ -3,9 +3,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import type { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
+import { getFirstWorkflowStep } from '@repo/lib/gentic/wm';
 import { assertCanMutate, assertCanRead } from '@/lib/api-auth';
 import { getCorrelationId, getIdempotencyKey, requireTenantIdParam } from '@/lib/wm-http';
 import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
+import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
 
 const postStartBody = z.object({
   tenantId: z.string().min(1).max(256),
@@ -145,6 +147,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const firstStep = getFirstWorkflowStep(definition.compiledGraphJson);
+
   try {
     const instance = await prisma.$transaction(async (tx) => {
       const inst = await tx.askableWmInstance.create({
@@ -159,7 +163,8 @@ export async function POST(request: NextRequest) {
             body.inputPayloadJson === undefined
               ? undefined
               : (body.inputPayloadJson as Prisma.InputJsonValue),
-          status: 'PENDING',
+          status: firstStep ? 'RUNNING' : 'PENDING',
+          currentStepId: firstStep ? firstStep.stepId : null,
         },
       });
       await tx.askableWmTransition.create({
@@ -171,6 +176,22 @@ export async function POST(request: NextRequest) {
           payloadJson: { correlationId: effectiveCorrelation },
         },
       });
+      if (firstStep) {
+        await tx.askableWmTransition.create({
+          data: {
+            instanceId: inst.id,
+            seq: 1,
+            type: 'STEP_ENQUEUED',
+            stepId: firstStep.stepId,
+            actorType: 'system',
+            payloadJson: {
+              correlationId: effectiveCorrelation,
+              stepKind: firstStep.kind,
+              parallelMap: firstStep.parallelMap ?? undefined,
+            },
+          },
+        });
+      }
       return inst;
     });
 
@@ -180,12 +201,31 @@ export async function POST(request: NextRequest) {
       correlationId: effectiveCorrelation,
     });
 
+    let redisDispatch: { published: boolean; streamId?: string; error?: string } | undefined;
+    if (firstStep) {
+      redisDispatch = await tryPublishStepDispatch({
+        tenantId: instance.tenantId,
+        instanceId: instance.id,
+        correlationId: effectiveCorrelation,
+        definitionKey: body.definitionKey,
+        definitionVersion: body.definitionVersion,
+        stepId: firstStep.stepId,
+        stepOrder: firstStep.order,
+        stepKind: firstStep.kind,
+        parallelMap: firstStep.parallelMap,
+      });
+    }
+
     return NextResponse.json(
       {
         instance,
         deduped: false,
         correlationId: effectiveCorrelation,
         redisWake,
+        firstStepEnqueued: firstStep
+          ? { stepId: firstStep.stepId, kind: firstStep.kind }
+          : null,
+        redisDispatch,
       },
       { status: 201, headers: { 'X-Correlation-Id': effectiveCorrelation } },
     );

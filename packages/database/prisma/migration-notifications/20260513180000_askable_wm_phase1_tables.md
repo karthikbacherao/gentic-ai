@@ -35,3 +35,7 @@ cd packages/database && npx prisma migrate diff \
 ```
 
 Use output to confirm migration folder matches the datamodel before applying to shared staging.
+
+## Follow-up migration
+
+- **`20260514051350_wm_phase1_tables`** — renames FK + indexes to match Prisma defaults after the initial WM DDL landed. See `migration-notifications/20260514051350_wm_phase1_tables.md`.

@@ -15,4 +15,8 @@ export const workflowCompletionMessageSchema = z.object({
 
 export type WorkflowCompletionMessage = z.infer<typeof workflowCompletionMessageSchema>;
 
-export type WorkflowCompletionEnvelope = WorkflowCompletionMessage & { schemaVersion: 1 };
+export const workflowCompletionEnvelopeSchema = workflowCompletionMessageSchema.extend({
+  schemaVersion: z.literal(1),
+});
+
+export type WorkflowCompletionEnvelope = z.infer<typeof workflowCompletionEnvelopeSchema>;

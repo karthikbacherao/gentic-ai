@@ -8,7 +8,6 @@ datasource db {
   provider          = "postgresql"
   url               = env("DATABASE_URL")
   directUrl         = env("DIRECT_URL")
-  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
 model Account {
@@ -1352,7 +1351,7 @@ model AskableWmDefinition {
   definitionKey      String
   definitionVersion  String
   workflowClass      AskableWmWorkflowClass    @default(TENANT)
-  sourceMarkdown     String?                   @db.Text /// Inline Markdown when not using external artifact ref
+  sourceMarkdown     String?                   @db.Text /// Inline workflow: Markdown **or** plain text (LLM-compiled to `compiledGraphJson`)
   sourceArtifactRef  String? /// Optional pointer to git/blob path
   compiledGraphJson  Json? /// Cached compiled step graph (Phase 1 optional)
   policySnapshotHash String                    @default("")
@@ -1398,7 +1397,7 @@ model AskableWmTransition {
   id          String   @id @default(cuid())
   instanceId  String
   seq         Int /// Monotonic per instance; assign in application transaction
-  type        String /// e.g. STEP_STARTED, STEP_COMPLETED, STEP_SHARD_COMPLETED, JOIN_SATISFIED, HITL_REQUESTED
+  type        String /// e.g. STEP_STARTED, STEP_COMPLETED, STEP_FAILED, STEP_SHARD_COMPLETED, STEP_RETRY_SCHEDULED, JOIN_SATISFIED, HITL_REQUESTED
   stepId      String?
   shardId     String? /// Optional shard key for parallelMap joins
   payloadJson Json?

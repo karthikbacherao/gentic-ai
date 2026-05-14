@@ -36,7 +36,8 @@ export default function CreateWorkflowForm() {
         setError(r.error);
         return;
       }
-      router.push(`/dashboard/editor/${r.id}`);
+      const q = r.wmFlash ? `?wmFlash=${encodeURIComponent(r.wmFlash)}` : '';
+      router.push(`/dashboard/editor/${r.id}${q}`);
     });
   }
 
