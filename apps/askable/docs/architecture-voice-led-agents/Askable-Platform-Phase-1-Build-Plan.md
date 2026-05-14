@@ -43,7 +43,7 @@ Rows are in **recommended build order**. **Depends on** lists immediate architec
 | 1 | **Kubernetes research & options** | Decision record: distro/hosting, deployment model for services, **agent sandbox** isolation (network/identity/resource), config/secrets/GitOps pattern, baseline HA and upgrade story — **Task A complete** (see [agent-runtime README](../../../agent-runtime/README.md)) | — | B7 (runtime topology), Part C (security, observability) |
 | 2 | **Kubernetes cluster & pod classes** | Running cluster; drafted manifests/Helm (or equivalent) for **super pods** (ingress, orchestrators, schedulers API), **system pods** (privileged/system workflows), **worker pods** (tenant workload); **control plane** vs **data plane** config guidance (payload limits, reference-style messages on control path) — **Task A complete** (see [agent-runtime README](../../../agent-runtime/README.md)) | 1 | B7.1, B7.4 |
 | 3 | **Agent registry & management** | Create/version agents; attach **skills**; system-admin visibility; structured **activity** and **scheduling** logs (correlation IDs) | 2 (for runtime placement of workers—can stub locally until 2 lands) | B1, B1.5 |
-| 4 | **Workflow manager & workflow system agent** | **Workflow as a Service**: register definitions, start instances, list/query status, interrupts where Phase 1 allows; **workflow processor** / system agent for compile/bind/execute envelope; backpressure hooks; durable state evidence | 2, 3 | B5, B5.3–B5.4, B6.1 (Phase 1), B6.3 |
+| 4 | **Workflow manager & workflow system agent** | **Workflow as a Service**: register definitions, start instances, list/query status, interrupts where Phase 1 allows; **workflow processor** / system agent for compile/bind/execute envelope; backpressure hooks; durable state (**Supabase** + **Redis** completion path, **K8s** executors). **Task table:** [§D.1](#d1-workflow-engine-and-workflow-as-a-service-phase-1) (**W1–W20**). Operator UI: [`apps/workflow-manager`](../../../workflow-manager/README.md). | 2, 3 | B5, B5.3–B5.4, B6.1 (Phase 1), B6.3 |
 | 5 | **AgentMem (Redis) & retrieval interfaces** — **COMPLETE (Phase 1)** | **`apps/agent-mem`**: `POST /api/mem/query` (**keyed** / **graph** / **qna** / **graph_semantic**), **JWT or static Bearer**, **add**, **node** + **links**, **spaces**, **reinforcement** / **suppress**, **sweep** + checkpoints, **WM-first workflow egress** with webhook fallback; MemGraph on Redis per design spec. **Follow-on (non-blocking):** registry **JWKS** / managed key rotation | 3, 4 (for async mem workflows enqueue) | B3.1–B3.2, B3.6, B3.1.2 latency classes |
 | 6 | **Memory workflows** | On **mem add**, enqueue post-processing: distillation, preference/outcome tags, summaries, sanity checks, optional promotion **gates** toward knowledge (policy-bound) | 4, 5 | B3.5, B3.9, B5.2 (system vs tenant distinction) |
 | 7 | **Agent FS + dashboard (Phase 1)** | CRUD abstraction for memory/knowledge artifacts; **in-memory Redis** backing; admin/operator UI: browse namespaces (memory, learnings, knowledge refs), safe edits per policy | 5, 6 | B7.2 Phase 1, B1.4 (learnings visibility) |
@@ -146,15 +146,40 @@ flowchart TB
 
 **Phase 1 exit:** MemGraph + retrieval interfaces meet the **Phase 1** contract in the AgentMem design spec; remaining items are **hardening** (JWKS, SLO baselines, UX depth), not blocking graph semantics.
 
-### D. Workflows
+### D. Workflows (Phase 1)
 
-Normative **Workflow Manager** implementation design: [Askable-Workflow-Manager-Design-Specification.md](./design-docs/Askable-Workflow-Manager-Design-Specification.md). Platform contract: [B5-Workflow-Architecture-Design.md](./design-docs/B5-Workflow-Architecture-Design.md); runtime: [B6-Runtime-Execution-Architecture-Design.md](./design-docs/B6-Runtime-Execution-Architecture-Design.md).
+Normative **Workflow Manager** implementation design: [Askable-Workflow-Manager-Design-Specification.md](./design-docs/Askable-Workflow-Manager-Design-Specification.md). **Phase 1 operator UI (Markdown + observability stub):** [`apps/workflow-manager`](../../../workflow-manager/README.md) (`npm run dev` in that app, port **3020**). Platform contract: [B5-Workflow-Architecture-Design.md](./design-docs/B5-Workflow-Architecture-Design.md); runtime: [B6-Runtime-Execution-Architecture-Design.md](./design-docs/B6-Runtime-Execution-Architecture-Design.md).
 
-| Task | Outcome | Notes |
-|------|---------|--------|
-| Workflow definition store + versioning | Managed, diffable definitions (product packaging choice) | B5.1 |
-| Instance lifecycle API | Start, status, cancel/interrupt as allowed in Phase 1 | B5.4, B6.1 |
-| Workflow system agent | Deterministic compile/bind for policy snapshot | B5.3 |
+#### D.1 Workflow engine and Workflow as a Service (Phase 1 implementation)
+
+This table is the **Phase 1 implementation plan** for master row **4** (and cross-cuts rows **6**, **8**, **9**, **11**, **12** where shown). Persistence and messaging follow **§1.6 D7** in the WM spec (**Supabase** durable, **Redis** control).
+
+**Status legend:** **Not started** — no implementation yet. **In progress** — partial code or schema in repo; may need DB migrate, hardening, or follow-on tasks. **Done** — meets the row outcome for Phase 1 as written (subject to review).
+
+| # | Status | Task | Outcome | Depends on | Notes |
+|---|--------|------|---------|------------|--------|
+| **W1** | In progress | **Supabase durable schema** | Tables (or RPCs) for **definitions**, **instances**, append-only **transition / completion** events; **join** / shard counters for `parallelMap`; **HITL** wait markers (`awaiting_human`, resume token metadata) | 2, 3 | Core Prisma models + migration `20260513180000_askable_wm_phase1_tables`; **apply** via `packages/database` `npm run db:migrate:dev` / `deploy:*`. Join/HITL-specific columns may extend in later slices. |
+| **W2** | In progress | **Redis control channels** | Queues/streams for **`WorkflowCompletionMessage`**, retry scheduling, orchestrator wake-ups; **not** sole source of recovery truth | W1 | Stream key `askable:wm:completion:v1`; publisher in `@repo/lib/gentic/wm`; optional `WORKFLOW_MANAGER_REDIS_URL` + wake on instance start. **Consumer** (XREADGROUP → dedupe → advance) not implemented yet. |
+| **W3** | In progress | **Workflow as a Service HTTP API** | `POST/GET` definitions; `POST/GET` instances; **`Idempotency-Key`** on start; **`X-Correlation-Id`**; list/filter instances | W1 | `apps/workflow-manager` `/api/v1/definitions`, `/api/v1/instances`, `/api/v1/instances/[instanceId]`. |
+| **W4** | In progress | **WM service authentication** | **Bearer** or **JWT** on WM APIs (per deploy); tenant-scoped mutating routes | W3 | Bearer via `WORKFLOW_MANAGER_API_TOKEN` on mutating routes; JWT deferred. |
+| **W5** | Not started | **Compiler / bind (Phase 1 minimal)** | **Sequential** step graph from Markdown/YAML; **`parallelMap`** descriptor on steps that need it; **minimal** `policySnapshot` (empty default **D10**); **new `definitionVersion` per material change** (**D11**) | W3 | WM spec §7 |
+| **W6** | Not started | **K8s execution dispatch** | Step jobs run on **system** / **worker** pods with **B5.3 envelope**; payload refs only on control path | 2, W3 | B7; WM spec §2.1 |
+| **W7** | In progress | **Async completion pipeline** | Worker → **Redis** completion message → **durable consumer** appends **Supabase** → orchestrator advances / retries | W1, W2, W6 | **HTTP ingest:** `POST /api/v1/workflow-completions` appends transitions + optional instance update; optional Redis republish. **Normative Redis-first consumer** and orchestrator advance still **TBD**. |
+| **W8** | Not started | **Retries & idempotency** | Bounded retries + jitter per step; **dedupe** completion keys `(instanceId, stepId, shardId?, seq)`; non-idempotent steps use idempotency templates | W7 | WM spec §8 |
+| **W9** | Not started | **`parallelMap` join (crawl-scale)** | Fan-out **N** shard jobs (e.g. **50** URLs); **`STEP_SHARD_COMPLETED`** → **`JOIN_SATISFIED`** → **`STEP_COMPLETED`** → next sequential step | W5, W7 | WM spec §1.6 D3, §8 |
+| **W10** | Not started | **HITL definition step** | Step type **`human_approval`** (email + token); **`HITL_REQUESTED` / `HITL_RESOLVED`** events; **`awaiting_human`** instance state; timeout branches | W1, W7 | WM spec §10.1 |
+| **W11** | Not started | **Pause / interrupt / resume** | Durable **interrupt**; operator **pause** distinct from HITL; **resume** paths audited | W3, W7 | WM spec §11 |
+| **W12** | Not started | **System vs tenant class enforcement** | `workflowClass` authoring rules; stronger audit fields on **system** instances | W3 | WM spec §9 |
+| **W13** | Not started | **Owning-component definition registration** | Each **`definitionKey`** registered by owning service (`packages/lib` **AgentMem**, **`knowledge-source`**, etc.); handlers live in owner codebase (**§9.1**) | W5, W3 | WM spec §1.6 D9 |
+| **W14** | Not started | **AgentMem → durable WM** | Replace or narrow **stub** egress: definitions pre-registered; instances durable; keep **webhook** / **`POST /jobs`** fallback until parity (**completion** still flows via **W7** contract) | W3, W7, 5 | AgentMem design §workflow egress; WM §12.3 |
+| **W15** | Not started | **`workflow-manager` app + registry** | Operator Markdown in **`apps/workflow-manager`**; **publish/register** definitions into WM on save or CI (no orphan files in prod) | W3, W5 | [workflow-manager README](../../../workflow-manager/README.md) |
+| **W16** | Not started | **Observability (WM)** | Metrics (starts/sec, failures, queue depth, p95 step latency); logs with **correlationId**; **S5** redaction; trace WM→worker | W7, 3 | WM spec §14 |
+| **W17** | Not started | **Backpressure** | WM surfaces **429** / queue-depth signals when Redis or executor saturated (**B5.4**) | W2, W3 | WM spec §4 |
+| **W18** | Not started | **Replay & chaos (spike S2 / WM8)** | Redis consumer killed mid-stream → **no corrupt joins**; replay from **Supabase** + redelivered messages | W1–W9 | Build-plan **S2**; WM spec §15 WM8 |
+| **W19** | Not started | **Schedulers invoke WM** | Row **8**: cron/timer triggers call same **start/status** APIs with **dedupe** and **cancel** | 8, W3 | B6.4 |
+| **W20** | Not started | **Askable operator workflow UX** | Row **12**: instance timeline, step traces, failures/retries in product admin (may embed or link **`workflow-manager`**) | 12, W3 | B5.1, B5.4 |
+
+**Cross-stream notes:** **Memory workflows (row 6)** depend on **W14** + processors on **system** workers. **Knowledge ingestion I3–I4–I8 (row 9)** depend on **W3, W7, W9** for crawl/orchestration. **Knowledge processing (row 11)** depends on **W3** + **G2** handoff. **Global defaults** for retention/retry ceilings: WM spec **§1.6 D6** (configure in Supabase seed or WM config table).
 
 ### E. Knowledge ingestion and graph (Phase 1)
 
@@ -290,7 +315,7 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 - [ ] ADR: **GKE**, **agent sandboxes (trial)**, **three-node topology**, and **VPC / self-hosted data** posture **published** (references *Decision (Phase 1)* rows).
 - [x] Cluster live with super/system/worker separation and documented network/identity controls (**Task A** — see [agent-runtime README](../../../agent-runtime/README.md)).
 - [ ] Agents and skills manageable by admins; audit trail on definition changes.
-- [ ] Workflow service: start/status/monitor; system workflow agent executing bounded steps.
+- [ ] Workflow service (**row 4**): complete [§D.1](#d1-workflow-engine-and-workflow-as-a-service-phase-1) tasks **W1–W20**; start/status/monitor; system workflow agent executing bounded steps; [Askable-Workflow-Manager-Design-Specification.md](./design-docs/Askable-Workflow-Manager-Design-Specification.md).
 - [x] AgentMem / MemGraph meets **Phase 1** spec interfaces end-to-end: **keyed**, **graph**, **qna**, **graph_semantic**, service-managed embedding chain, WM-first egress, operator dashboards (see design spec §14). **Optional follow-on:** JWKS / registry-native token lifecycle hardening.
 - [ ] Memory writes enqueue **durable Workflow Manager** post-processing without blocking hot path; **today:** validated **webhook egress** (`mem.node.*`, links, sweep) — processors (distillation, collective) still outstanding.
 - [ ] Agent FS CRUD works over Redis; dashboard can inspect memory/learnings/knowledge refs.
@@ -310,4 +335,5 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 - [agent-runtime README](../../../agent-runtime/README.md) — deployed Autopilot manifests, secrets, data bridge, latency test runbook (**Task A implementation**).
 - [Askable-Knowledge-Ingestion-Design-Specification.md](./design-docs/Askable-Knowledge-Ingestion-Design-Specification.md) — Phase 1 ingestion ETL, loaders, chunking, privacy, KaaS (**§E.1** implementation plan).
 - [Askable-Workflow-Manager-Design-Specification.md](./design-docs/Askable-Workflow-Manager-Design-Specification.md) — Workflow Manager (Workflow as a Service), Phase 1 checklist.
+- [workflow-manager README](../../../workflow-manager/README.md) — Phase 1 operator app (Markdown definitions, observability stub).
 - Linked design docs under `./design-docs/` for B1–B9 implementation detail.

@@ -58,7 +58,7 @@ Deep engine state machines and historical engine-only narrative may remain in re
 
 - **Phase 2/3** advisory or adaptive orchestration that changes step intent without definition migration (**B6.1**).
 - Full **compensation** library and saga choreography (stub hooks allowed; normative behavior Phase 2+ per **B5** phase table).
-- Product-specific **Markdown** authoring UI (definitions may still be **Markdown artifacts** stored elsewhere; Manager stores **registered** content handles).
+- Product-specific **Markdown** authoring UI (definitions may still be **Markdown artifacts** stored elsewhere; Manager stores **registered** content handles). **Operator Markdown editing** for Phase 1 may use the **`apps/workflow-manager`** dashboard (filesystem-backed `content/workflows`) until definitions live only in Supabase.
 - Choice of specific cloud queue SKU (interface only).
 
 #### 1.6 Phase 1 engineering decisions (normative)

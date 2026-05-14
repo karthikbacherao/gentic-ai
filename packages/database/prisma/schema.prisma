@@ -1,14 +1,14 @@
 generator client {
-  provider = "prisma-client-js"
-	output = "../generated/client"
-	binaryTargets = ["native", "darwin-arm64", "linux-musl-arm64-openssl-3.0.x", "debian-openssl-3.0.x"]
+  provider      = "prisma-client-js"
+  output        = "../generated/client"
+  binaryTargets = ["native", "darwin-arm64", "linux-musl-arm64-openssl-3.0.x", "debian-openssl-3.0.x"]
 }
 
 datasource db {
   provider          = "postgresql"
   url               = env("DATABASE_URL")
-  directUrl					= env("DIRECT_URL")
-	shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+  directUrl         = env("DIRECT_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
 model Account {
@@ -41,27 +41,27 @@ model Session {
 }
 
 model User {
-  id               String    @id @default(cuid())
+  id               String           @id @default(cuid())
   name             String?
-  email            String?   @unique
+  email            String?          @unique
   emailVerified    DateTime?
   image            String?
-  stripeCustomerId String?   @unique
-  isActive         Boolean   @default(false)
-  credits          Int       @default(0)
+  stripeCustomerId String?          @unique
+  isActive         Boolean          @default(false)
+  credits          Int              @default(0)
   accounts         Account[]
   sessions         Session[]
-	tasks						 Task[]
-	configs					 Config[]
-	files						 Files[]
-  agents    			 Agent[]
-  agentTasks     	 AgentTask[]
-  apiKeys   			 ApiKey[]
+  tasks            Task[]
+  configs          Config[]
+  files            Files[]
+  agents           Agent[]
+  agentTasks       AgentTask[]
+  apiKeys          ApiKey[]
   settings         UserSettings[]
   workflows        Workflow[]
   workflowSteps    WorkflowStep[]
   workflowUpdates  WorkflowUpdate[]
-  billings    		 TaskBilling[]
+  billings         TaskBilling[]
 }
 
 model Customers {
@@ -83,42 +83,43 @@ model VerificationToken {
 }
 
 model Task {
-  id          String   @id @default(uuid())
+  id           String        @id @default(uuid())
   parentTaskId String? // For subtasks, null for parent task
-	userId			String	@default("clxwy0kqc0016m3wsnaf8lma6") // use my id for migrations
-  task        String
-  status      String
-	node				String	@default("Super")
-  model       String	
-	ctxRef			String	@default("{ctxLink: null, msgLink: null}")
-  result      String?
-  startTime   DateTime
-  endTime     DateTime?
-  user        User    @relation(fields: [userId], references: [id])
-  billings    TaskBilling[]
+  userId       String        @default("clxwy0kqc0016m3wsnaf8lma6") // use my id for migrations
+  task         String
+  status       String
+  node         String        @default("Super")
+  model        String
+  ctxRef       String        @default("{ctxLink: null, msgLink: null}")
+  result       String?
+  startTime    DateTime
+  endTime      DateTime?
+  user         User          @relation(fields: [userId], references: [id])
+  billings     TaskBilling[]
 }
 
 /// Tracks billable executions for each Task, including model/token/cost info for billing and analytics
 model TaskBilling {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   taskId      String
   userId      String
   tenantId    String
-  model       String   // Model used (e.g., gpt-4, custom-ml)
-  tokenInput  Int      // Number of input tokens
-  tokenOutput Int      // Number of output tokens
-  tokenTotal  Int      // Total tokens used
-  cost        Float    // Cost in USD (or credits)
-  parameters  Json?    // Model parameters (temperature, etc)
-  status      String   // 'pending', 'completed', 'failed'
-  error       String?  // Error message if failed
-  startTime   DateTime @default(now())
+  model       String // Model used (e.g., gpt-4, custom-ml)
+  tokenInput  Int // Number of input tokens
+  tokenOutput Int // Number of output tokens
+  tokenTotal  Int // Total tokens used
+  cost        Float // Cost in USD (or credits)
+  parameters  Json? // Model parameters (temperature, etc)
+  status      String // 'pending', 'completed', 'failed'
+  error       String? // Error message if failed
+  startTime   DateTime  @default(now())
   endTime     DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   // Relations
-  task        Task     @relation(fields: [taskId], references: [id])
-  user        User     @relation(fields: [userId], references: [id])
+  task        Task      @relation(fields: [taskId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+
   @@index([taskId])
   @@index([userId])
   @@index([tenantId])
@@ -128,26 +129,27 @@ model TaskBilling {
 /// Each setting is stored as a key-value pair, with the value being a JSON string
 /// Settings are scoped to both userId and tenantId for multi-tenancy support
 model Config {
-  tenantId  String  // same as websiteId for most configs
-  userId    String
-  key       String
-  value     String
-  user      User    @relation(fields: [userId], references: [id])
+  tenantId String // same as websiteId for most configs
+  userId   String
+  key      String
+  value    String
+  user     User   @relation(fields: [userId], references: [id])
+
   @@unique([tenantId, userId, key])
 }
 
 model Files {
-	fileId			String		@id @unique
-	fileName		String 
-	fileService	String
-	collection	String
-	createdOn		DateTime
-	updatedOn		DateTime
-	ownerId			String // apideck owner id
-	ownerName		String
-	ownerEmail	String
-	userId 			String	 // owner user id, same as apideck consumer id
-  user        User    @relation(fields: [userId], references: [id])
+  fileId      String   @id @unique
+  fileName    String
+  fileService String
+  collection  String
+  createdOn   DateTime
+  updatedOn   DateTime
+  ownerId     String // apideck owner id
+  ownerName   String
+  ownerEmail  String
+  userId      String // owner user id, same as apideck consumer id
+  user        User     @relation(fields: [userId], references: [id])
 }
 
 model ApiKey {
@@ -161,15 +163,15 @@ model ApiKey {
 }
 
 model Agent {
-  id          String      @id @default(uuid())
-  name        String
-  description String
+  id           String      @id @default(uuid())
+  name         String
+  description  String
   capabilities String[]
-  userId      String
-  user        User        @relation(fields: [userId], references: [id])
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  tasks       AgentTask[]
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  tasks        AgentTask[]
 }
 
 model AgentTask {
@@ -190,10 +192,10 @@ model AgentTask {
 /// Settings are scoped to both userId and tenantId for multi-tenancy support
 model UserSettings {
   id        String   @id @default(cuid())
-  tenantId  String   // App or website identifier
-  userId    String   // User identifier
-  key       String   // Setting key (e.g., 'theme', 'notifications')
-  value     String   // JSON string containing the setting value
+  tenantId  String // App or website identifier
+  userId    String // User identifier
+  key       String // Setting key (e.g., 'theme', 'notifications')
+  value     String // JSON string containing the setting value
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id])
@@ -206,7 +208,7 @@ model UserSettings {
 /// Stores OAuth tokens for any connected service (Google, Dropbox, Box, etc.)
 /// Multi-tenant and user-aware. Used by the generic token manager.
 model ServiceToken {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   tenantId          String
   userId            String?
   service           String
@@ -216,8 +218,8 @@ model ServiceToken {
   accessToken       String?
   accessTokenExpiry DateTime?
   scopes            String[]
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@unique([tenantId, userId, service], name: "tenantId_userId_service")
   @@index([tenantId])
@@ -226,26 +228,26 @@ model ServiceToken {
 /// Stores workflow executions with detailed tracking and status management
 /// Multi-tenant and user-aware workflow system for complex business processes
 model Workflow {
-  id          String   @id @default(cuid())
-  tenantId    String   // App or website identifier for multi-tenancy
-  userId      String   // User who initiated the workflow
-  title       String   // Human-readable workflow title
-  description String?  // Detailed description of the workflow
-  status      WorkflowStatus @default(PENDING)
-  type        String   // Type of workflow (e.g., 'customer-analysis', 'data-extraction')
-  config      Json?    // Workflow configuration and parameters
-  result      Json?    // Final workflow result
-  metadata    Json?    // Additional metadata about the workflow
-  startTime   DateTime @default(now())
-  endTime     DateTime?
-  totalDuration Int?   // Total duration in seconds
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+  id            String         @id @default(cuid())
+  tenantId      String // App or website identifier for multi-tenancy
+  userId        String // User who initiated the workflow
+  title         String // Human-readable workflow title
+  description   String? // Detailed description of the workflow
+  status        WorkflowStatus @default(PENDING)
+  type          String // Type of workflow (e.g., 'customer-analysis', 'data-extraction')
+  config        Json? // Workflow configuration and parameters
+  result        Json? // Final workflow result
+  metadata      Json? // Additional metadata about the workflow
+  startTime     DateTime       @default(now())
+  endTime       DateTime?
+  totalDuration Int? // Total duration in seconds
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
   // Relations
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  steps       WorkflowStep[]
-  updates     WorkflowUpdate[]
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steps   WorkflowStep[]
+  updates WorkflowUpdate[]
 
   @@index([tenantId])
   @@index([userId])
@@ -257,28 +259,28 @@ model Workflow {
 /// Stores individual steps within a workflow execution
 /// Each step represents a discrete operation or task within the workflow
 model WorkflowStep {
-  id          String   @id @default(cuid())
-  workflowId  String   // Reference to the parent workflow
-  userId      String   // User who owns the workflow step
-  stepId      String   // Unique identifier within the workflow
-  title       String   // Human-readable step title
-  description String?  // Detailed description of the step
+  id          String             @id @default(cuid())
+  workflowId  String // Reference to the parent workflow
+  userId      String // User who owns the workflow step
+  stepId      String // Unique identifier within the workflow
+  title       String // Human-readable step title
+  description String? // Detailed description of the step
   status      WorkflowStepStatus @default(PENDING)
   startTime   DateTime?
   endTime     DateTime?
-  duration    Int?     // Duration in seconds
-  progress    Int      @default(0) // Progress percentage (0-100)
-  result      Json?    // Step result data
-  error       String?  // Error message if step failed
-  metadata    Json?    // Additional step metadata
-  order       Int      // Step execution order
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+  duration    Int? // Duration in seconds
+  progress    Int                @default(0) // Progress percentage (0-100)
+  result      Json? // Step result data
+  error       String? // Error message if step failed
+  metadata    Json? // Additional step metadata
+  order       Int // Step execution order
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
   // Relations
-  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  updates     WorkflowUpdate[]
+  workflow Workflow         @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updates  WorkflowUpdate[]
 
   @@index([workflowId])
   @@index([stepId])
@@ -289,19 +291,19 @@ model WorkflowStep {
 /// Stores real-time updates and progress messages for workflow steps
 /// Provides detailed tracking of workflow execution with timestamps and message types
 model WorkflowUpdate {
-  id          String   @id @default(cuid())
-  workflowId  String   // Reference to the parent workflow
-  stepId      String?  // Reference to the specific step (optional for workflow-level updates)
-  userId      String   // User who generated the update
-  type        WorkflowUpdateType
-  message     String   // Human-readable update message
-  details     Json?    // Additional details or structured data
-  timestamp   DateTime @default(now())
-  
+  id         String             @id @default(cuid())
+  workflowId String // Reference to the parent workflow
+  stepId     String? // Reference to the specific step (optional for workflow-level updates)
+  userId     String // User who generated the update
+  type       WorkflowUpdateType
+  message    String // Human-readable update message
+  details    Json? // Additional details or structured data
+  timestamp  DateTime           @default(now())
+
   // Relations
-  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-  step        WorkflowStep? @relation(fields: [stepId], references: [id], onDelete: Cascade)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workflow Workflow      @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  step     WorkflowStep? @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([workflowId])
   @@index([stepId])
@@ -311,98 +313,98 @@ model WorkflowUpdate {
 
 /// Workflow status enumeration
 enum WorkflowStatus {
-  PENDING    // Workflow is queued but not started
-  RUNNING    // Workflow is currently executing
-  COMPLETED  // Workflow completed successfully
-  FAILED     // Workflow failed with an error
-  CANCELLED  // Workflow was cancelled by user
-  PAUSED     // Workflow is paused (can be resumed)
+  PENDING // Workflow is queued but not started
+  RUNNING // Workflow is currently executing
+  COMPLETED // Workflow completed successfully
+  FAILED // Workflow failed with an error
+  CANCELLED // Workflow was cancelled by user
+  PAUSED // Workflow is paused (can be resumed)
 }
 
 /// Workflow step status enumeration
 enum WorkflowStepStatus {
-  PENDING    // Step is queued but not started
-  RUNNING    // Step is currently executing
-  COMPLETED  // Step completed successfully
-  FAILED     // Step failed with an error
-  SKIPPED    // Step was skipped (conditional execution)
+  PENDING // Step is queued but not started
+  RUNNING // Step is currently executing
+  COMPLETED // Step completed successfully
+  FAILED // Step failed with an error
+  SKIPPED // Step was skipped (conditional execution)
 }
 
 /// Workflow update type enumeration
 enum WorkflowUpdateType {
-  INFO       // General information message
-  SUCCESS    // Success message
-  WARNING    // Warning message
-  ERROR      // Error message
-  PROGRESS   // Progress update
-  DEBUG      // Debug information
+  INFO // General information message
+  SUCCESS // Success message
+  WARNING // Warning message
+  ERROR // Error message
+  PROGRESS // Progress update
+  DEBUG // Debug information
 }
 
 /// TESTCustomer: Represents a customer in the test system
 model TESTCustomer {
-  id        String   @id @default(cuid())
-  tenantId  String   // Tenant identifier (app, website, etc.)
-  userId    String   // User identifier (owner/creator)
-  email     String   @unique
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String               @id @default(cuid())
+  tenantId     String // Tenant identifier (app, website, etc.)
+  userId       String // User identifier (owner/creator)
+  email        String               @unique
+  name         String
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
   transactions TESTTransaction[]
   reviews      TESTCustomerReview[]
 }
 
 /// TESTProduct: Represents a product in the test system
 model TESTProduct {
-  id        String   @id @default(cuid())
-  tenantId  String
-  userId    String
-  name      String
-  description String?
-  price     Float
-  sku       String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String               @id @default(cuid())
+  tenantId     String
+  userId       String
+  name         String
+  description  String?
+  price        Float
+  sku          String               @unique
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
   transactions TESTTransaction[]
   reviews      TESTCustomerReview[]
 }
 
 /// TESTTransaction: Represents a purchase transaction in the test system
 model TESTTransaction {
-  id          String   @id @default(cuid())
-  tenantId    String
-  userId      String
-  customerId  String
-  productId   String
-  quantity    Int      @default(1)
-  totalAmount Float
-  transactionDate DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  customer    TESTCustomer @relation(fields: [customerId], references: [id])
-  product     TESTProduct  @relation(fields: [productId], references: [id])
+  id              String       @id @default(cuid())
+  tenantId        String
+  userId          String
+  customerId      String
+  productId       String
+  quantity        Int          @default(1)
+  totalAmount     Float
+  transactionDate DateTime     @default(now())
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  customer        TESTCustomer @relation(fields: [customerId], references: [id])
+  product         TESTProduct  @relation(fields: [productId], references: [id])
 }
 
 /// TESTCustomerReview: Represents a review left by a customer for a product
 model TESTCustomerReview {
-  id         String   @id @default(cuid())
+  id         String       @id @default(cuid())
   tenantId   String
   userId     String
   customerId String
   productId  String
-  rating     Int      // 1-5
+  rating     Int // 1-5
   comment    String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
   customer   TESTCustomer @relation(fields: [customerId], references: [id])
   product    TESTProduct  @relation(fields: [productId], references: [id])
 }
 
 model BearerToken {
-  token   String @id
-  secret  String
-  hash    String
-  role    String
-  userId  String
+  token     String   @id
+  secret    String
+  hash      String
+  role      String
+  userId    String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -412,28 +414,28 @@ model BearerToken {
 
 /// Website Agent: Core agent configuration and settings
 model WAAgent {
-  id        String   @id @default(cuid())
-  tenantId  String   // Tenant identifier (app, website, etc.)
-  userId    String   // User identifier (owner/creator)
-  name      String
-  description String?
-  type      String   // customer-support, lead-generation, sales-assistant, hr-assistant, custom
-  status    String   // draft, active, inactive, archived
-  configuration Json  // Personality, tone, language, maxResponseLength, enableVoice, enableVideo
+  id                 String   @id @default(cuid())
+  tenantId           String // Tenant identifier (app, website, etc.)
+  userId             String // User identifier (owner/creator)
+  name               String
+  description        String?
+  type               String // customer-support, lead-generation, sales-assistant, hr-assistant, custom
+  status             String // draft, active, inactive, archived
+  configuration      Json // Personality, tone, language, maxResponseLength, enableVoice, enableVideo
   knowledgeSourceIds String[] // Array of knowledge source IDs
-  workflowIds String[] // Array of workflow IDs
+  workflowIds        String[] // Array of workflow IDs
   deploymentSettings Json // embedCode, hostedUrl, isPublic, allowedDomains
   performanceMetrics Json // totalConversations, averageResponseTime, satisfactionScore, lastActive
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   // Relations
-  company WACompany @relation(fields: [tenantId], references: [tenantId])
-  user WAUser @relation(fields: [tenantId, userId], references: [tenantId, userId])
-  conversations WAConversation[]
-  analytics WAAnalytics[]
+  company          WACompany           @relation(fields: [tenantId], references: [tenantId])
+  user             WAUser              @relation(fields: [tenantId, userId], references: [tenantId, userId])
+  conversations    WAConversation[]
+  analytics        WAAnalytics[]
   knowledgeSources WAKnowledgeSource[] @relation("AgentKnowledgeSources")
-  workflows WAWorkflow[] @relation("AgentWorkflows")
+  workflows        WAWorkflow[]        @relation("AgentWorkflows")
 
   @@index([tenantId])
   @@index([userId])
@@ -443,23 +445,23 @@ model WAAgent {
 
 /// Website Agent Knowledge Source: Data sources for agent training
 model WAKnowledgeSource {
-  id        String   @id @default(cuid())
-  tenantId  String
-  userId    String
-  name      String
-  type      String   // website, document, database, api, manual
-  status    String   // active, inactive, processing, error
-  source    Json     // url, filePath, apiEndpoint, databaseConnection, content
-  metadata  Json     // fileSize, fileType, lastCrawled, totalDocuments, processingStatus
-  indexing  Json     // isIndexed, indexVersion, lastIndexed, searchableFields
+  id            String   @id @default(cuid())
+  tenantId      String
+  userId        String
+  name          String
+  type          String // website, document, database, api, manual
+  status        String // active, inactive, processing, error
+  source        Json // url, filePath, apiEndpoint, databaseConnection, content
+  metadata      Json // fileSize, fileType, lastCrawled, totalDocuments, processingStatus
+  indexing      Json // isIndexed, indexVersion, lastIndexed, searchableFields
   accessControl Json // isPublic, allowedUsers, allowedRoles
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   // Relations
   company WACompany @relation(fields: [tenantId], references: [tenantId])
-  user WAUser @relation(fields: [tenantId, userId], references: [tenantId, userId])
-  agents WAAgent[] @relation("AgentKnowledgeSources")
+  user    WAUser    @relation(fields: [tenantId, userId], references: [tenantId, userId])
+  agents  WAAgent[] @relation("AgentKnowledgeSources")
 
   @@index([tenantId])
   @@index([userId])
@@ -469,26 +471,26 @@ model WAKnowledgeSource {
 
 /// Website Agent Conversation: Chat interactions between users and agents
 model WAConversation {
-  id        String   @id @default(cuid())
-  tenantId  String
-  userId    String
-  agentId   String
-  sessionId String
+  id            String   @id @default(cuid())
+  tenantId      String
+  userId        String
+  agentId       String
+  sessionId     String
   visitorUserId String? // Optional user ID if visitor is authenticated
-  visitorInfo Json // ipAddress, userAgent, location, referrer
-  status    String   // active, completed, abandoned, escalated
-  messages  Json[]   // Array of message objects
-  metadata  Json     // startTime, endTime, duration, messageCount, escalationReason, satisfactionRating
-  tags      String[] // Array of conversation tags
-  intent    String   // Detected user intent
-  sentiment String   // positive, neutral, negative
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  visitorInfo   Json // ipAddress, userAgent, location, referrer
+  status        String // active, completed, abandoned, escalated
+  messages      Json[] // Array of message objects
+  metadata      Json // startTime, endTime, duration, messageCount, escalationReason, satisfactionRating
+  tags          String[] // Array of conversation tags
+  intent        String // Detected user intent
+  sentiment     String // positive, neutral, negative
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   // Relations
-  company WACompany @relation(fields: [tenantId], references: [tenantId])
-  user WAUser @relation(fields: [tenantId, userId], references: [tenantId, userId])
-  agent WAAgent @relation(fields: [agentId], references: [id])
+  company   WACompany     @relation(fields: [tenantId], references: [tenantId])
+  user      WAUser        @relation(fields: [tenantId, userId], references: [tenantId, userId])
+  agent     WAAgent       @relation(fields: [agentId], references: [id])
   analytics WAAnalytics[]
 
   @@index([tenantId])
@@ -500,25 +502,25 @@ model WAConversation {
 
 /// Website Agent Workflow: Automated conversation flows and business logic
 model WAWorkflow {
-  id        String   @id @default(cuid())
-  tenantId  String
-  userId    String
-  name      String
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  name        String
   description String?
-  type      String   // conversation-flow, lead-qualification, support-escalation, data-collection
-  status    String   // draft, active, inactive, archived
-  triggers  Json[]   // Array of workflow trigger objects
-  steps     Json[]   // Array of workflow step objects
-  conditions Json[]  // Array of workflow condition objects
-  actions   Json[]   // Array of workflow action objects
-  metadata  Json     // version, lastExecuted, executionCount, averageExecutionTime
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  type        String // conversation-flow, lead-qualification, support-escalation, data-collection
+  status      String // draft, active, inactive, archived
+  triggers    Json[] // Array of workflow trigger objects
+  steps       Json[] // Array of workflow step objects
+  conditions  Json[] // Array of workflow condition objects
+  actions     Json[] // Array of workflow action objects
+  metadata    Json // version, lastExecuted, executionCount, averageExecutionTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   // Relations
   company WACompany @relation(fields: [tenantId], references: [tenantId])
-  user WAUser @relation(fields: [tenantId, userId], references: [tenantId, userId])
-  agents WAAgent[] @relation("AgentWorkflows")
+  user    WAUser    @relation(fields: [tenantId, userId], references: [tenantId, userId])
+  agents  WAAgent[] @relation("AgentWorkflows")
 
   @@index([tenantId])
   @@index([userId])
@@ -528,25 +530,25 @@ model WAWorkflow {
 
 /// Website Agent Analytics: Performance metrics and insights
 model WAAnalytics {
-  id        String   @id @default(cuid())
-  tenantId  String
-  userId    String
-  agentId   String?
+  id             String   @id @default(cuid())
+  tenantId       String
+  userId         String
+  agentId        String?
   conversationId String?
-  metricType String  // conversation, performance, engagement, conversion
-  metricName String
-  metricValue Float
-  metricUnit String
-  timestamp DateTime @default(now())
-  dimensions Json    // date, hour, dayOfWeek, month, year, agentType, conversationType, userSegment
-  metadata  Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  metricType     String // conversation, performance, engagement, conversion
+  metricName     String
+  metricValue    Float
+  metricUnit     String
+  timestamp      DateTime @default(now())
+  dimensions     Json // date, hour, dayOfWeek, month, year, agentType, conversationType, userSegment
+  metadata       Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   // Relations
-  company WACompany @relation(fields: [tenantId], references: [tenantId])
-  user WAUser @relation(fields: [tenantId, userId], references: [tenantId, userId])
-  agent WAAgent? @relation(fields: [agentId], references: [id])
+  company      WACompany       @relation(fields: [tenantId], references: [tenantId])
+  user         WAUser          @relation(fields: [tenantId, userId], references: [tenantId, userId])
+  agent        WAAgent?        @relation(fields: [agentId], references: [id])
   conversation WAConversation? @relation(fields: [conversationId], references: [id])
 
   @@index([tenantId])
@@ -559,21 +561,21 @@ model WAAnalytics {
 
 /// Website Agent RBAC: Role-based access control for agents
 model WARole {
-  id        String   @id @default(cuid())
-  tenantId  String
-  userId    String
-  name      String
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  name        String
   description String?
-  isSystem  Boolean  @default(false)
+  isSystem    Boolean  @default(false)
   permissions String[] // Array of permission IDs
-  userCount Int      @default(0)
-  metadata  Json     // category, level, isEditable
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  userCount   Int      @default(0)
+  metadata    Json // category, level, isEditable
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   // Relations
-  company WACompany @relation(fields: [tenantId], references: [tenantId])
-  user WAUser @relation(fields: [tenantId, userId], references: [tenantId, userId])
+  company   WACompany    @relation(fields: [tenantId], references: [tenantId])
+  user      WAUser       @relation(fields: [tenantId, userId], references: [tenantId, userId])
   userRoles WAUserRole[]
 
   @@index([tenantId])
@@ -583,22 +585,22 @@ model WARole {
 
 /// Website Agent Permission: Granular permissions for different operations
 model WAPermission {
-  id        String   @id @default(cuid())
-  tenantId  String
-  userId    String
-  name      String
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  name        String
   description String?
-  category  String   // agent, knowledge, conversation, workflow, analytics, rbac, settings
-  resource  String
-  action    String   // create, read, update, delete, manage
-  isSystem  Boolean  @default(false)
-  metadata  Json     // scope, riskLevel
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  category    String // agent, knowledge, conversation, workflow, analytics, rbac, settings
+  resource    String
+  action      String // create, read, update, delete, manage
+  isSystem    Boolean  @default(false)
+  metadata    Json // scope, riskLevel
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   // Relations
   company WACompany @relation(fields: [tenantId], references: [tenantId])
-  user WAUser @relation(fields: [tenantId, userId], references: [tenantId, userId])
+  user    WAUser    @relation(fields: [tenantId, userId], references: [tenantId, userId])
 
   @@index([tenantId])
   @@index([userId])
@@ -609,21 +611,21 @@ model WAPermission {
 
 /// Website Agent User Role: User-role assignments
 model WAUserRole {
-  id        String   @id @default(cuid())
-  tenantId  String
-  userId    String
-  roleId    String
+  id         String    @id @default(cuid())
+  tenantId   String
+  userId     String
+  roleId     String
   assignedBy String
-  assignedAt DateTime @default(now())
-  expiresAt DateTime?
-  isActive  Boolean  @default(true)
-  metadata  Json     // department, location, notes
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  assignedAt DateTime  @default(now())
+  expiresAt  DateTime?
+  isActive   Boolean   @default(true)
+  metadata   Json // department, location, notes
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
   // Relations
-  role WARole @relation(fields: [roleId], references: [id])
-  user WAUser @relation(fields: [tenantId, userId], references: [tenantId, userId])
-  company WACompany @relation(fields: [tenantId], references: [tenantId])
+  role       WARole    @relation(fields: [roleId], references: [id])
+  user       WAUser    @relation(fields: [tenantId, userId], references: [tenantId, userId])
+  company    WACompany @relation(fields: [tenantId], references: [tenantId])
 
   @@index([tenantId])
   @@index([userId])
@@ -633,29 +635,29 @@ model WAUserRole {
 
 /// Website Agent Company: Represents a tenant company
 model WACompany {
-  id        String   @id @default(cuid())
-  tenantId  String   @unique // Unique tenant identifier
-  name      String
+  id          String   @id @default(cuid())
+  tenantId    String   @unique // Unique tenant identifier
+  name        String
   description String?
-  domain    String?  // Company domain
-  logo      String?  // Logo URL
-  settings  Json     // Company-specific settings
-  status    String   @default("active") // active, inactive, suspended
-  metadata  Json     // Additional company metadata
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  updatedBy String   // User ID who last updated
+  domain      String? // Company domain
+  logo        String? // Logo URL
+  settings    Json // Company-specific settings
+  status      String   @default("active") // active, inactive, suspended
+  metadata    Json // Additional company metadata
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  updatedBy   String // User ID who last updated
 
   // Relations
-  users WAUser[]
-  agents WAAgent[]
+  users            WAUser[]
+  agents           WAAgent[]
   knowledgeSources WAKnowledgeSource[]
-  conversations WAConversation[]
-  workflows WAWorkflow[]
-  analytics WAAnalytics[]
-  roles WARole[]
-  permissions WAPermission[]
-  userRoles WAUserRole[]
+  conversations    WAConversation[]
+  workflows        WAWorkflow[]
+  analytics        WAAnalytics[]
+  roles            WARole[]
+  permissions      WAPermission[]
+  userRoles        WAUserRole[]
 
   @@index([tenantId])
   @@index([status])
@@ -663,32 +665,32 @@ model WACompany {
 
 /// Website Agent User: Company users with role assignments
 model WAUser {
-  id        String   @id @default(cuid())
-  tenantId  String
-  userId    String   // Reference to main User table
-  email     String
-  name      String
-  role      String   @default("user") // admin, manager, user, viewer
-  status    String   @default("active") // active, inactive, suspended
-  department String?
-  avatar    String?  // Avatar URL
-  preferences Json   // User preferences
-  lastLogin DateTime?
-  metadata  Json     // Additional user metadata
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  updatedBy String   // User ID who last updated
+  id          String    @id @default(cuid())
+  tenantId    String
+  userId      String // Reference to main User table
+  email       String
+  name        String
+  role        String    @default("user") // admin, manager, user, viewer
+  status      String    @default("active") // active, inactive, suspended
+  department  String?
+  avatar      String? // Avatar URL
+  preferences Json // User preferences
+  lastLogin   DateTime?
+  metadata    Json // Additional user metadata
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  updatedBy   String // User ID who last updated
 
   // Relations
-  company WACompany @relation(fields: [tenantId], references: [tenantId])
-  agents WAAgent[]
+  company          WACompany           @relation(fields: [tenantId], references: [tenantId])
+  agents           WAAgent[]
   knowledgeSources WAKnowledgeSource[]
-  conversations WAConversation[]
-  workflows WAWorkflow[]
-  analytics WAAnalytics[]
-  roles WARole[]
-  permissions WAPermission[]
-  userRoles WAUserRole[]
+  conversations    WAConversation[]
+  workflows        WAWorkflow[]
+  analytics        WAAnalytics[]
+  roles            WARole[]
+  permissions      WAPermission[]
+  userRoles        WAUserRole[]
 
   @@unique([tenantId, userId])
   @@index([tenantId])
@@ -705,7 +707,7 @@ model AskbWebsite {
   userId    String
   url       String
   status    String   @default("active") // active, inactive, processing, error
-  metadata  Json?    // Additional website metadata for knowledge-service
+  metadata  Json? // Additional website metadata for knowledge-service
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -713,25 +715,25 @@ model AskbWebsite {
   discoveredUrls AskbDiscoveredUrl[]
   documents      AskbDocument[]
 
+  @@unique([tenantId, url])
   @@index([tenantId])
   @@index([userId])
   @@index([status])
-  @@unique([tenantId, url])
 }
 
 model AskbKnowledgeSource {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   tenantId    String
   userId      String
   name        String
-  type        String   // URL | File
-  status      String   @default("Processing") // Ready | Processing | Error
+  type        String // URL | File
+  status      String    @default("Processing") // Ready | Processing | Error
   lastIndexed DateTime?
-  isEnabled   Boolean  @default(true)
+  isEnabled   Boolean   @default(true)
   source      Json?
   metadata    Json?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([tenantId])
   @@index([userId])
@@ -743,7 +745,7 @@ model AskbAgent {
   tenantId           String
   userId             String
   name               String
-  type               String   // qna | support
+  type               String // qna | support
   status             String   @default("draft") // draft | active | inactive
   knowledgeSourceIds String[]
   configuration      Json?
@@ -780,16 +782,16 @@ model AskbAgentActivityLog {
 /// Askable scheduler log entries for agent-triggered or system-triggered runs.
 /// Multi-tenant and user-aware. Tracks schedule status and execution timing.
 model AskbAgentSchedulerLog {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   tenantId     String
   userId       String
   agentId      String
-  scheduleType String?  // cron | one_time | event
-  status       String   // scheduled | running | completed | failed | cancelled
+  scheduleType String? // cron | one_time | event
+  status       String // scheduled | running | completed | failed | cancelled
   runAt        DateTime?
   payload      Json?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@index([tenantId])
   @@index([userId])
@@ -804,7 +806,7 @@ model AskbSettings {
   tenantId  String
   userId    String
   key       String
-  value     String   // JSON string
+  value     String // JSON string
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -816,9 +818,9 @@ model AskbSettings {
 /// RBAC: Role-based access control for email -> role -> tenantId mapping
 model AskbUserRole {
   id        String   @id @default(cuid())
-  email     String   // User's email address
-  role      String   // admin, user, viewer
-  tenantId  String   // Tenant identifier (app, website, etc.)
+  email     String // User's email address
+  role      String // admin, user, viewer
+  tenantId  String // Tenant identifier (app, website, etc.)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -832,24 +834,24 @@ model AskbUserRole {
 /// Discovered URLs from crawlers/sitemaps per tenant and user
 /// Updated to support knowledge-service indexing functionality
 model AskbDiscoveredUrl {
-  id            String         @id @default(cuid())
-  tenantId      String
-  userId        String
-  url           String
-  websiteId     String?        // Reference to AskbWebsite.id (renamed from sourceWebsiteId)
-  status        IndexingStatus @default(DISCOVERED) // Updated to use enum
-  isEnabled     Boolean        @default(true)
-  weight        Int            @default(1) // Number of times this URL was discovered
-  lastIndexed   DateTime?      // When this URL was last indexed
-  firstSeen     DateTime       @default(now())
-  lastSeen      DateTime       @updatedAt
-  metadata      Json?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id          String         @id @default(cuid())
+  tenantId    String
+  userId      String
+  url         String
+  websiteId   String? // Reference to AskbWebsite.id (renamed from sourceWebsiteId)
+  status      IndexingStatus @default(DISCOVERED) // Updated to use enum
+  isEnabled   Boolean        @default(true)
+  weight      Int            @default(1) // Number of times this URL was discovered
+  lastIndexed DateTime? // When this URL was last indexed
+  firstSeen   DateTime       @default(now())
+  lastSeen    DateTime       @updatedAt
+  metadata    Json?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
   // Relations for knowledge-service
-  website       AskbWebsite?   @relation(fields: [websiteId], references: [id], onDelete: Cascade)
-  documents     AskbDocument[]
+  website   AskbWebsite?   @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  documents AskbDocument[]
 
   @@unique([tenantId, url])
   @@index([tenantId])
@@ -862,20 +864,20 @@ model AskbDiscoveredUrl {
 /// Document: Vector embeddings and chunks for knowledge-service search
 /// Stores the actual content chunks with their embeddings for vector search
 model AskbDocument {
-  id          String   @id @default(cuid())
-  content     String
-  embedding   Float[] // Vector column for embeddings (OpenAI: 1536, Google: 768)
-  metadata    Json?    // Store additional metadata like chunk index, source URL, provider, etc.
-  tenantId    String   // Tenant identifier
-  urlId       String   // Reference to AskbDiscoveredUrl
-  websiteId   String   // Reference to AskbWebsite
-  provider    String?  // Track which AI provider was used for the embedding
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(cuid())
+  content   String
+  embedding Float[] // Vector column for embeddings (OpenAI: 1536, Google: 768)
+  metadata  Json? // Store additional metadata like chunk index, source URL, provider, etc.
+  tenantId  String // Tenant identifier
+  urlId     String // Reference to AskbDiscoveredUrl
+  websiteId String // Reference to AskbWebsite
+  provider  String? // Track which AI provider was used for the embedding
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
-  url         AskbDiscoveredUrl @relation(fields: [urlId], references: [id], onDelete: Cascade)
-  website     AskbWebsite       @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  url     AskbDiscoveredUrl @relation(fields: [urlId], references: [id], onDelete: Cascade)
+  website AskbWebsite       @relation(fields: [websiteId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([urlId])
@@ -887,19 +889,19 @@ model AskbDocument {
 /// Tracks per-event analytics for Askable widgets (askable-ws, embed, forms)
 /// with multi-tenant support and flexible JSON payload for context.
 model AskbWidgetAnalyticsEvent {
-  id       String   @id @default(cuid())
+  id String @id @default(cuid())
 
   /// Multi-tenancy: tenant and owner
-  tenantId String   // Tenant identifier (website/app, Askable tenant)
-  userId   String   // Owning user (e.g. main User.id)
+  tenantId String // Tenant identifier (website/app, Askable tenant)
+  userId   String // Owning user (e.g. main User.id)
 
   /// Widget + session context
   askbAgentId String? // Optional reference to an Askable agent/config (e.g. AskbAgent.id)
   sessionId   String? // Widget-side session/client identifier
-  widgetType  String  // e.g. 'askable-ws', 'askable-ws-embed', 'askable-ws-form'
+  widgetType  String // e.g. 'askable-ws', 'askable-ws-embed', 'askable-ws-form'
 
   /// Event info
-  eventType String   // 'widget_load', 'mic_click', 'session_start', 'session_end', 'connection_error', 'connection_timeout', 'audio_error', etc.
+  eventType String // 'widget_load', 'mic_click', 'session_start', 'session_end', 'connection_error', 'connection_timeout', 'audio_error', etc.
   timestamp DateTime @default(now())
 
   /// Flexible payload with event-specific properties:
@@ -923,11 +925,11 @@ model AskbWidgetAnalyticsEvent {
 
 /// IndexingStatus: Enum for URL indexing status in knowledge-service
 enum IndexingStatus {
-  DISCOVERED  // URL discovered but not yet processed
-  PROCESSING  // URL is currently being processed
-  INDEXED     // URL has been successfully indexed
-  ERROR       // URL processing failed
-  DISABLED    // URL indexing is disabled
+  DISCOVERED // URL discovered but not yet processed
+  PROCESSING // URL is currently being processed
+  INDEXED // URL has been successfully indexed
+  ERROR // URL processing failed
+  DISABLED // URL indexing is disabled
 }
 
 /// Waitlist: Simple waitlist signup for Askable app
@@ -937,7 +939,7 @@ model Waitlist {
   email     String   @unique
   tenantId  String   @default("askable") // Tenant identifier for multi-tenancy
   status    String   @default("pending") // pending, confirmed, subscribed
-  metadata  Json?    // Additional metadata like source, referrer, etc.
+  metadata  Json? // Additional metadata like source, referrer, etc.
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -949,12 +951,12 @@ model Waitlist {
 /// Askable Company Dashboard: Business leads generated from internal workflows
 /// Multi-tenant and user-aware. Stores high-level business/organization lead info.
 model AskCdBusinessLead {
-  id        String   @id @default(cuid())
-  tenantId  String   // Tenant identifier (e.g. 'askable-internal-dashboard')
-  userId    String   // User who generated/imported the lead
+  id       String @id @default(cuid())
+  tenantId String // Tenant identifier (e.g. 'askable-internal-dashboard')
+  userId   String // User who generated/imported the lead
 
   /// Original natural language criteria used to generate this lead list
-  criteria  String
+  criteria String
 
   /// Business information parsed from model output
   name          String
@@ -970,22 +972,22 @@ model AskCdBusinessLead {
   employeeCount Int?
 
   /// Company-level contact (from enrichment or manual)
-  companyEmail  String?
-  companyPhone  String?
+  companyEmail String?
+  companyPhone String?
 
   /// Free-form JSON blob with any additional fields returned by the model
-  rawData   Json?
+  rawData Json?
 
   /// Output of business enrichment step: answers to configured questions + signals (editable in business-enrichment workflow config)
   enrichmentData Json?
 
   /// Lifecycle status within the internal dashboard
   /// e.g. 'new', 'enriched', 'people-found', 'emailed', 'converted', 'disqualified'
-  status    String   @default("new")
-  source    String?  // e.g. 'leads-generation', 'manual-import'
+  status String  @default("new")
+  source String? // e.g. 'leads-generation', 'manual-import'
 
   /// Relations
-  people    AskCdPersonLead[]
+  people AskCdPersonLead[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -999,48 +1001,48 @@ model AskCdBusinessLead {
 /// Askable Company Dashboard: Contact/people leads attached to a business lead
 /// Each record represents a single person we may contact via email.
 model AskCdPersonLead {
-  id              String   @id @default(cuid())
-  tenantId        String   // Tenant identifier (e.g. 'askable-internal-dashboard')
-  userId          String   // User who generated/imported the person lead
-  businessLeadId  String   // FK to AskCdBusinessLead
+  id             String @id @default(cuid())
+  tenantId       String // Tenant identifier (e.g. 'askable-internal-dashboard')
+  userId         String // User who generated/imported the person lead
+  businessLeadId String // FK to AskCdBusinessLead
 
   /// Basic contact profile
-  fullName        String
-  firstName       String?
-  lastName        String?
-  roleTitle       String?
-  seniority       String?
-  department      String?
+  fullName   String
+  firstName  String?
+  lastName   String?
+  roleTitle  String?
+  seniority  String?
+  department String?
 
   /// Contact channels
-  email           String?
-  phoneNumber     String?
-  linkedinUrl     String?
-  twitterHandle   String?
+  email         String?
+  phoneNumber   String?
+  linkedinUrl   String?
+  twitterHandle String?
 
   /// Context for why this person is relevant (e.g. 'Head of Growth', 'VP Sales')
   relevanceReason String?
 
   /// Free-form JSON blob with any additional fields returned by the model
-  rawData         Json?
+  rawData Json?
 
   /// Lead/contact status within email workflows
   /// e.g. 'new', 'queued-for-email', 'email-sent', 'opened', 'clicked', 'unsubscribed', 'bounced'
-  status          String   @default("new")
+  status String @default("new")
 
   /// Aggregate engagement score derived from provider webhooks (email, LinkedIn, WhatsApp, API, etc.)
   /// Higher scores indicate more engaged leads. Starts at 0 and is adjusted based on events.
-  leadScore       Int      @default(0)
+  leadScore Int @default(0)
 
   /// Last outbound provider metadata
-  lastProvider     String? // e.g. 'mailerlite'
-  lastProviderId   String? // e.g. MailerLite subscriber or message id
+  lastProvider   String? // e.g. 'mailerlite'
+  lastProviderId String? // e.g. MailerLite subscriber or message id
 
-  businessLead    AskCdBusinessLead @relation(fields: [businessLeadId], references: [id])
-  emailEvents     AskCdEmailEvent[]
+  businessLead AskCdBusinessLead @relation(fields: [businessLeadId], references: [id])
+  emailEvents  AskCdEmailEvent[]
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([tenantId])
   @@index([userId])
@@ -1052,30 +1054,30 @@ model AskCdPersonLead {
 /// Askable Company Dashboard: Email engagement events per person lead
 /// Populated from MailerLite (or other provider) webhooks.
 model AskCdEmailEvent {
-  id             String   @id @default(cuid())
-  tenantId       String   // Tenant identifier (e.g. 'askable-internal-dashboard')
-  userId         String   // User who owns the workflow / campaign
-  personLeadId   String   // FK to AskCdPersonLead
+  id           String @id @default(cuid())
+  tenantId     String // Tenant identifier (e.g. 'askable-internal-dashboard')
+  userId       String // User who owns the workflow / campaign
+  personLeadId String // FK to AskCdPersonLead
 
   /// Provider context (e.g. 'mailerlite') and raw identifiers
-  provider       String
+  provider        String
   providerEventId String? // Provider-specific event id if available
-  messageId      String?  // Outbound message id
-  campaignId     String?  // Campaign / automation id
+  messageId       String? // Outbound message id
+  campaignId      String? // Campaign / automation id
 
   /// Normalized event type, e.g. 'sent', 'delivered', 'opened', 'clicked', 'unsubscribed', 'bounced'
-  eventType      String
+  eventType String
 
   /// Timestamp from provider if supplied, otherwise createdAt
-  eventAt        DateTime?
+  eventAt DateTime?
 
   /// Raw payload from provider for debugging / additional fields
-  payload        Json?
+  payload Json?
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  personLead     AskCdPersonLead @relation(fields: [personLeadId], references: [id])
+  personLead AskCdPersonLead @relation(fields: [personLeadId], references: [id])
 
   @@index([tenantId])
   @@index([userId])
@@ -1087,37 +1089,37 @@ model AskCdEmailEvent {
 /// Onboarding Agent: Core agent configuration for onboarding flows
 /// Multi-tenant system for creating AI-powered onboarding agents
 model OBAgent {
-  id          String   @id @default(cuid())
-  tenantId    String   // Tenant identifier (app, website, etc.)
-  userId      String   // User identifier (owner/creator)
-  name        String   // Agent name (e.g., "Acme Welcome Guide")
-  description String?  // Agent description
-  type        String   // onboarding, customer-support, lead-generation, hr-onboarding, etc.
-  status      String   @default("draft") // draft, active, inactive, archived
-  templateId  String?  // Reference to predefined template
-  
+  id          String  @id @default(cuid())
+  tenantId    String // Tenant identifier (app, website, etc.)
+  userId      String // User identifier (owner/creator)
+  name        String // Agent name (e.g., "Acme Welcome Guide")
+  description String? // Agent description
+  type        String // onboarding, customer-support, lead-generation, hr-onboarding, etc.
+  status      String  @default("draft") // draft, active, inactive, archived
+  templateId  String? // Reference to predefined template
+
   // Agent Configuration
-  configuration Json   // Personality, tone, language, voice settings, etc.
-  
+  configuration Json // Personality, tone, language, voice settings, etc.
+
   // Knowledge & Content
-  knowledgeSourceIds String[] // Array of knowledge source IDs
-  introductionContent Json?   // Introduction section content and visuals
-  
+  knowledgeSourceIds  String[] // Array of knowledge source IDs
+  introductionContent Json? // Introduction section content and visuals
+
   // Visual & Branding
-  avatarUrl    String?  // Agent avatar image URL
-  videoUrl     String?  // Agent video URL (for video agents)
-  brandColors  Json?    // Brand color scheme for UI
-  
+  avatarUrl   String? // Agent avatar image URL
+  videoUrl    String? // Agent video URL (for video agents)
+  brandColors Json? // Brand color scheme for UI
+
   // Deployment Settings
-  isPublic     Boolean  @default(false) // Whether agent is publicly accessible
+  isPublic       Boolean  @default(false) // Whether agent is publicly accessible
   allowedDomains String[] // Allowed domains for embedding
-  
+
   // Performance Metrics
-  totalSessions    Int @default(0)
-  completedSessions Int @default(0)
+  totalSessions         Int    @default(0)
+  completedSessions     Int    @default(0)
   averageCompletionTime Int? // in seconds
-  satisfactionScore Float? // 0-5 rating
-  
+  satisfactionScore     Float? // 0-5 rating
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1137,38 +1139,38 @@ model OBAgent {
 /// Onboarding Agent Question: Questions for the onboarding flow
 /// Supports conditional logic and dynamic display panel configuration
 model OBAgentQuestion {
-  id          String   @id @default(cuid())
-  agentId     String   // Reference to OBAgent
-  order       Int      // Question order in the flow
-  question    String   // The question text
-  type        String   // text, options, email, phone, number, date, file, etc.
-  
+  id       String @id @default(cuid())
+  agentId  String // Reference to OBAgent
+  order    Int // Question order in the flow
+  question String // The question text
+  type     String // text, options, email, phone, number, date, file, etc.
+
   // Question Configuration
-  isRequired  Boolean  @default(true)
-  placeholder String?  // Placeholder text for input fields
-  helpText    String?  // Help text shown below question
-  
+  isRequired  Boolean @default(true)
+  placeholder String? // Placeholder text for input fields
+  helpText    String? // Help text shown below question
+
   // Options for multiple choice questions
-  options     Json?    // Array of option objects with label, value, etc.
-  
+  options Json? // Array of option objects with label, value, etc.
+
   // Conditional Logic
   conditionalRules Json? // Rules for when to show this question
-  
+
   // Dynamic Display Panel Configuration
-  displayConfig Json?  // Visual configuration for the display panel
-  
+  displayConfig Json? // Visual configuration for the display panel
+
   // Validation Rules
   validationRules Json? // Input validation rules
-  
+
   // Slot Configuration
-  slotName    String?  // Name of the data slot this question fills
-  slotType    String?  // Type of data being collected
-  
+  slotName String? // Name of the data slot this question fills
+  slotType String? // Type of data being collected
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
-  agent     OBAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agent     OBAgent           @relation(fields: [agentId], references: [id], onDelete: Cascade)
   responses OBAgentResponse[]
 
   @@index([agentId])
@@ -1179,37 +1181,37 @@ model OBAgentQuestion {
 /// Onboarding Agent Session: Individual user sessions with the agent
 /// Tracks the complete onboarding flow for each user
 model OBAgentSession {
-  id          String   @id @default(cuid())
-  agentId     String   // Reference to OBAgent
-  sessionId   String   @unique // Unique session identifier
-  visitorId   String?  // Optional visitor identifier
-  
+  id        String  @id @default(cuid())
+  agentId   String // Reference to OBAgent
+  sessionId String  @unique // Unique session identifier
+  visitorId String? // Optional visitor identifier
+
   // Session Status
-  status      String   @default("active") // active, completed, abandoned, error
-  currentStep Int      @default(0) // Current question step
-  
+  status      String @default("active") // active, completed, abandoned, error
+  currentStep Int    @default(0) // Current question step
+
   // User Information
-  userInfo    Json?    // Collected user information
-  metadata    Json?    // Session metadata (IP, user agent, etc.)
-  
+  userInfo Json? // Collected user information
+  metadata Json? // Session metadata (IP, user agent, etc.)
+
   // Progress Tracking
-  startedAt   DateTime @default(now())
-  completedAt DateTime?
-  lastActivityAt DateTime @default(now())
-  
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+  lastActivityAt DateTime  @default(now())
+
   // Session Data
   conversationHistory Json? // Full conversation history
-  collectedData      Json? // All collected slot data
-  
+  collectedData       Json? // All collected slot data
+
   // Feedback
-  satisfactionRating Int?   // 1-5 rating
-  feedback          String? // User feedback text
-  
+  satisfactionRating Int? // 1-5 rating
+  feedback           String? // User feedback text
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
-  agent     OBAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agent     OBAgent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
   responses OBAgentResponse[]
   analytics OBAgentAnalytics[]
 
@@ -1222,31 +1224,31 @@ model OBAgentSession {
 /// Onboarding Agent Response: Individual responses to questions
 /// Stores each answer provided by the user during the session
 model OBAgentResponse {
-  id          String   @id @default(cuid())
-  sessionId   String   // Reference to OBAgentSession
-  questionId  String   // Reference to OBAgentQuestion
-  agentId     String   // Reference to OBAgent (for easier querying)
-  
+  id         String @id @default(cuid())
+  sessionId  String // Reference to OBAgentSession
+  questionId String // Reference to OBAgentQuestion
+  agentId    String // Reference to OBAgent (for easier querying)
+
   // Response Data
-  answer      String   // The user's answer
-  answerType  String   // text, option, file, etc.
-  metadata    Json?    // Additional response metadata
-  
+  answer     String // The user's answer
+  answerType String // text, option, file, etc.
+  metadata   Json? // Additional response metadata
+
   // Timing
-  answeredAt  DateTime @default(now())
-  timeToAnswer Int?    // Time taken to answer in seconds
-  
+  answeredAt   DateTime @default(now())
+  timeToAnswer Int? // Time taken to answer in seconds
+
   // Validation
-  isValid     Boolean  @default(true)
+  isValid          Boolean  @default(true)
   validationErrors String[] // Any validation errors
-  
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
-  session  OBAgentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session  OBAgentSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   question OBAgentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  agent    OBAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agent    OBAgent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
 
   @@index([sessionId])
   @@index([questionId])
@@ -1257,28 +1259,28 @@ model OBAgentResponse {
 /// Onboarding Agent Analytics: Performance metrics and insights
 /// Tracks detailed analytics for agent performance and user behavior
 model OBAgentAnalytics {
-  id          String   @id @default(cuid())
-  agentId     String   // Reference to OBAgent
-  sessionId   String?  // Reference to OBAgentSession (optional for aggregate metrics)
-  
+  id        String  @id @default(cuid())
+  agentId   String // Reference to OBAgent
+  sessionId String? // Reference to OBAgentSession (optional for aggregate metrics)
+
   // Metric Information
-  metricType  String   // session, question, completion, satisfaction, etc.
-  metricName  String   // specific metric name
-  metricValue Float    // metric value
-  metricUnit  String?  // unit of measurement
-  
+  metricType  String // session, question, completion, satisfaction, etc.
+  metricName  String // specific metric name
+  metricValue Float // metric value
+  metricUnit  String? // unit of measurement
+
   // Dimensions
-  dimensions  Json?    // Additional dimensions (date, hour, user segment, etc.)
-  
+  dimensions Json? // Additional dimensions (date, hour, user segment, etc.)
+
   // Metadata
-  metadata    Json?    // Additional metadata
-  
-  timestamp   DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  metadata Json? // Additional metadata
+
+  timestamp DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
-  agent   OBAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agent   OBAgent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
   session OBAgentSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([agentId])
@@ -1290,24 +1292,24 @@ model OBAgentAnalytics {
 /// Onboarding Agent Template: Predefined templates for common use cases
 /// Provides ready-to-use templates for different types of onboarding
 model OBAgentTemplate {
-  id          String   @id @default(cuid())
-  name        String   // Template name
-  description String   // Template description
-  category    String   // hr, customer-onboarding, lead-qualification, etc.
-  
+  id          String @id @default(cuid())
+  name        String // Template name
+  description String // Template description
+  category    String // hr, customer-onboarding, lead-qualification, etc.
+
   // Template Configuration
-  configuration Json   // Default agent configuration
-  questions     Json   // Default questions structure
-  displayConfig Json   // Default display panel configuration
-  
+  configuration Json // Default agent configuration
+  questions     Json // Default questions structure
+  displayConfig Json // Default display panel configuration
+
   // Template Metadata
-  isPublic     Boolean  @default(true)
-  isPremium    Boolean  @default(false)
-  tags         String[] // Template tags for categorization
-  
+  isPublic  Boolean  @default(true)
+  isPremium Boolean  @default(false)
+  tags      String[] // Template tags for categorization
+
   // Usage Statistics
-  usageCount   Int      @default(0)
-  
+  usageCount Int @default(0)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1315,4 +1317,98 @@ model OBAgentTemplate {
   @@index([isPublic])
   @@index([isPremium])
   @@index([tags])
+}
+
+// --- Askable Workflow Manager (B5/B6) — durable definitions + instances + transition log ---
+// Distinct from legacy `Workflow` / `WorkflowStep` (user-scoped execution model above).
+// See: apps/askable/docs/architecture-voice-led-agents/design-docs/Askable-Workflow-Manager-Design-Specification.md
+
+enum AskableWmWorkflowClass {
+  SYSTEM
+  TENANT
+}
+
+enum AskableWmDefinitionStatus {
+  DRAFT
+  PUBLISHED
+  DEPRECATED
+}
+
+enum AskableWmInstanceStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  INTERRUPTED
+  COMPENSATING
+  AWAITING_HUMAN
+  PAUSED
+}
+
+/// Registered managed workflow definition (versioned per tenant).
+model AskableWmDefinition {
+  id                 String                    @id @default(cuid())
+  tenantId           String /// App / org scope; use `genticPlatform` for platform-owned system definitions
+  definitionKey      String
+  definitionVersion  String
+  workflowClass      AskableWmWorkflowClass    @default(TENANT)
+  sourceMarkdown     String?                   @db.Text /// Inline Markdown when not using external artifact ref
+  sourceArtifactRef  String? /// Optional pointer to git/blob path
+  compiledGraphJson  Json? /// Cached compiled step graph (Phase 1 optional)
+  policySnapshotHash String                    @default("")
+  status             AskableWmDefinitionStatus @default(DRAFT)
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  instances AskableWmInstance[]
+
+  @@unique([tenantId, definitionKey, definitionVersion], name: "askable_wm_def_tenant_key_version")
+  @@index([tenantId, definitionKey])
+  @@map("askable_wm_definitions")
+}
+
+/// Durable workflow instance (Workflow as a Service).
+model AskableWmInstance {
+  id                String                  @id @default(cuid())
+  tenantId          String
+  userId            String? /// Optional; system jobs may use reserved ids per tenant policy
+  definitionKey     String
+  definitionVersion String
+  status            AskableWmInstanceStatus @default(PENDING)
+  currentStepId     String?
+  inputPayloadRef   String? /// Data-plane reference when payload is large
+  inputPayloadJson  Json? /// Bounded inline input for Phase 1 (control-plane only when small)
+  correlationId     String
+  idempotencyKey    String? /// Dedupe starts per tenant when provided
+  startedAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  definition  AskableWmDefinition   @relation(fields: [tenantId, definitionKey, definitionVersion], references: [tenantId, definitionKey, definitionVersion], onDelete: Restrict)
+  transitions AskableWmTransition[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, definitionKey, definitionVersion])
+  @@index([correlationId])
+  @@index([tenantId, idempotencyKey])
+  @@map("askable_wm_instances")
+}
+
+/// Append-only transition / completion events for replay and audit (Supabase source of truth).
+model AskableWmTransition {
+  id          String   @id @default(cuid())
+  instanceId  String
+  seq         Int /// Monotonic per instance; assign in application transaction
+  type        String /// e.g. STEP_STARTED, STEP_COMPLETED, STEP_SHARD_COMPLETED, JOIN_SATISFIED, HITL_REQUESTED
+  stepId      String?
+  shardId     String? /// Optional shard key for parallelMap joins
+  payloadJson Json?
+  actorType   String /// system | user | executor
+  actorId     String?
+  createdAt   DateTime @default(now())
+
+  instance AskableWmInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, seq], name: "askable_wm_transition_instance_seq")
+  @@index([instanceId, createdAt])
+  @@map("askable_wm_transitions")
 }

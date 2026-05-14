@@ -10,6 +10,7 @@
     "./loggly/server": "./src/loggly/tracker.js",
     "./gentic/": "./src/gentic/",
     "./gentic/mem": "./src/gentic/mem/index.ts",
+    "./gentic/wm": "./src/gentic/wm/index.ts",
     "./mods/": "./src/mods/",
     "./utils/": "./src/utils/",
     "./hooks/": "./src/hooks/",

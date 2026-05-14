@@ -1,0 +1,199 @@
+import { randomUUID } from 'node:crypto';
+import { NextResponse, type NextRequest } from 'next/server';
+import { z } from 'zod';
+import type { Prisma } from '@repo/database/client';
+import prisma from '@repo/database';
+import { assertCanMutate, assertCanRead } from '@/lib/api-auth';
+import { getCorrelationId, getIdempotencyKey, requireTenantIdParam } from '@/lib/wm-http';
+import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
+
+const postStartBody = z.object({
+  tenantId: z.string().min(1).max(256),
+  definitionKey: z.string().min(1).max(256),
+  definitionVersion: z.string().min(1).max(128),
+  userId: z.string().max(256).optional(),
+  inputPayloadJson: z.record(z.unknown()).optional(),
+  /** Body fallback if header omitted */
+  correlationId: z.string().max(256).optional(),
+  idempotencyKey: z.string().max(256).optional(),
+});
+
+export async function GET(request: NextRequest) {
+  const auth = assertCanRead(request);
+  if (auth) return auth;
+
+  const correlationId = getCorrelationId(request);
+  const { searchParams } = new URL(request.url);
+  const tenantId = requireTenantIdParam(searchParams);
+  if (!tenantId) {
+    return NextResponse.json(
+      { error: 'Missing tenantId query parameter', correlationId },
+      { status: 400, headers: { 'X-Correlation-Id': correlationId } },
+    );
+  }
+
+  const statusRaw = searchParams.get('status')?.trim();
+  const definitionKey = searchParams.get('definitionKey')?.trim();
+  const take = Math.min(Number(searchParams.get('limit') ?? '50') || 50, 200);
+
+  const allowedStatus = new Set<string>([
+    'PENDING',
+    'RUNNING',
+    'COMPLETED',
+    'FAILED',
+    'INTERRUPTED',
+    'COMPENSATING',
+    'AWAITING_HUMAN',
+    'PAUSED',
+  ]);
+
+  const where = {
+    tenantId,
+    ...(statusRaw && allowedStatus.has(statusRaw)
+      ? {
+          status: statusRaw as
+            | 'PENDING'
+            | 'RUNNING'
+            | 'COMPLETED'
+            | 'FAILED'
+            | 'INTERRUPTED'
+            | 'COMPENSATING'
+            | 'AWAITING_HUMAN'
+            | 'PAUSED',
+        }
+      : {}),
+    ...(definitionKey ? { definitionKey } : {}),
+  };
+
+  try {
+    const instances = await prisma.askableWmInstance.findMany({
+      where,
+      orderBy: { startedAt: 'desc' },
+      take,
+    });
+    return NextResponse.json(
+      { instances, correlationId },
+      { headers: { 'X-Correlation-Id': correlationId } },
+    );
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'List failed';
+    return NextResponse.json(
+      { error: msg, correlationId },
+      { status: 500, headers: { 'X-Correlation-Id': correlationId } },
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const auth = assertCanMutate(request);
+  if (auth) return auth;
+
+  const parseCorrelation = getCorrelationId(request);
+
+  let body: z.infer<typeof postStartBody>;
+  try {
+    body = postStartBody.parse(await request.json());
+  } catch {
+    return NextResponse.json(
+      { error: 'Invalid body', correlationId: parseCorrelation },
+      { status: 400, headers: { 'X-Correlation-Id': parseCorrelation } },
+    );
+  }
+
+  const headerCorr = request.headers.get('x-correlation-id')?.trim();
+  const effectiveCorrelation =
+    (headerCorr && headerCorr.length > 0 ? headerCorr : undefined) ??
+    body.correlationId?.trim() ??
+    randomUUID();
+
+  const headerIdem = getIdempotencyKey(request);
+  const idempotencyKey = headerIdem ?? body.idempotencyKey?.trim();
+
+  if (idempotencyKey) {
+    const existing = await prisma.askableWmInstance.findFirst({
+      where: { tenantId: body.tenantId, idempotencyKey },
+    });
+    if (existing) {
+      return NextResponse.json(
+        {
+          instance: existing,
+          deduped: true,
+          correlationId: effectiveCorrelation,
+        },
+        { status: 200, headers: { 'X-Correlation-Id': effectiveCorrelation } },
+      );
+    }
+  }
+
+  const definition = await prisma.askableWmDefinition.findUnique({
+    where: {
+      askable_wm_def_tenant_key_version: {
+        tenantId: body.tenantId,
+        definitionKey: body.definitionKey,
+        definitionVersion: body.definitionVersion,
+      },
+    },
+  });
+
+  if (!definition) {
+    return NextResponse.json(
+      {
+        error: 'Definition not found for tenantId + definitionKey + definitionVersion',
+        correlationId: effectiveCorrelation,
+      },
+      { status: 404, headers: { 'X-Correlation-Id': effectiveCorrelation } },
+    );
+  }
+
+  try {
+    const instance = await prisma.$transaction(async (tx) => {
+      const inst = await tx.askableWmInstance.create({
+        data: {
+          tenantId: body.tenantId,
+          userId: body.userId,
+          definitionKey: body.definitionKey,
+          definitionVersion: body.definitionVersion,
+          correlationId: effectiveCorrelation,
+          idempotencyKey: idempotencyKey ?? null,
+          inputPayloadJson:
+            body.inputPayloadJson === undefined
+              ? undefined
+              : (body.inputPayloadJson as Prisma.InputJsonValue),
+          status: 'PENDING',
+        },
+      });
+      await tx.askableWmTransition.create({
+        data: {
+          instanceId: inst.id,
+          seq: 0,
+          type: 'INSTANCE_CREATED',
+          actorType: 'system',
+          payloadJson: { correlationId: effectiveCorrelation },
+        },
+      });
+      return inst;
+    });
+
+    const redisWake = await tryPublishOrchestratorWake({
+      tenantId: instance.tenantId,
+      instanceId: instance.id,
+      correlationId: effectiveCorrelation,
+    });
+
+    return NextResponse.json(
+      {
+        instance,
+        deduped: false,
+        correlationId: effectiveCorrelation,
+        redisWake,
+      },
+      { status: 201, headers: { 'X-Correlation-Id': effectiveCorrelation } },
+    );
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'Start failed';
+    return NextResponse.json(
+      { error: msg, correlationId: effectiveCorrelation },
+      { status: 400, headers: { 'X-Correlation-Id': effectiveCorrelation } },
+    );
+  }
+}

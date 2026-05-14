@@ -304,6 +304,7 @@ export class InMemoryMemRepository implements MemGraphRepository {
       scope.userId,
       scope.spaceName,
     );
+
     const ids = this.spaceIndex.get(spaceKey);
 
     if (!ids || ids.size === 0) {
@@ -379,23 +380,16 @@ export class InMemoryMemRepository implements MemGraphRepository {
 
     for (const id of ids) {
       const node = this.nodes.get(this.nodeKey(scope.tenantId, id));
-
-      if (!node) {
-        continue;
-      }
-
-      if (!nodeMatchesTagFilter(node, tags)) {
+      if (!node || !nodeMatchesTagFilter(node, tags)) {
         continue;
       }
 
       const vec = readNodeEmbedding(node);
-
       if (!vec) {
         continue;
       }
 
       const score = cosineSimilarity(embedding, vec);
-
       if (!Number.isFinite(score) || score <= COSINE_MISS) {
         continue;
       }
@@ -405,7 +399,6 @@ export class InMemoryMemRepository implements MemGraphRepository {
 
     rows.sort(byScoreDescThenIdAsc);
     return rows.slice(0, limit).map((r) => r.node);
-
   }
 
   /**

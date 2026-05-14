@@ -1,0 +1,25 @@
+import Redis from 'ioredis';
+import type { WorkflowCompletionMessage, WorkflowCompletionEnvelope } from './workflow-completion-message';
+import { workflowCompletionMessageSchema } from './workflow-completion-message';
+
+/** Redis stream for at-least-once completion / wake signals (WM spec §12.3, WM4). */
+export const WM_COMPLETION_STREAM_KEY = 'askable:wm:completion:v1';
+
+export function createWmRedisClient(url: string): Redis {
+  return new Redis(url, {
+    maxRetriesPerRequest: 2,
+    enableReadyCheck: true,
+  });
+}
+
+/** XADD one JSON-encoded message; returns Redis stream id. */
+export async function publishWorkflowCompletionMessage(
+  redis: Redis,
+  raw: WorkflowCompletionMessage,
+): Promise<string> {
+  const msg = workflowCompletionMessageSchema.parse(raw);
+  const envelope: WorkflowCompletionEnvelope = { schemaVersion: 1, ...msg };
+  const id = await redis.xadd(WM_COMPLETION_STREAM_KEY, '*', 'json', JSON.stringify(envelope));
+  if (!id) throw new Error('WM_REDIS_XADD_EMPTY');
+  return id;
+}
