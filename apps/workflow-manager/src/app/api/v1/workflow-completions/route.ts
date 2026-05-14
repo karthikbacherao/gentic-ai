@@ -12,7 +12,7 @@ import { getWorkflowManagerRedisUrl, isWorkflowManagerApiAuthConfigured } from '
 import { assertCompletionStreamBackpressureOk } from '@/lib/wm-completion-backpressure';
 import { notifyHitlIfAwaitingFromAdvance } from '@/lib/wm-hitl-notify';
 import { appendCompletionAndUpdateInstance } from '@/lib/wm-apply-completion';
-import { incrementWmHttpCompletionsAccepted } from '@/lib/wm-metrics';
+import { incrementWmHttpCompletionsAccepted, observeWorkflowCompletionAcceptedDurationSeconds } from '@/lib/wm-metrics';
 import { advanceAfterStepCompleted } from '@/lib/wm-orchestrate';
 import { maybeSatisfyParallelMapJoinAfterShard } from '@/lib/wm-parallel-join';
 import { finalizeStepFailureAfterAppend } from '@/lib/wm-step-failure';
@@ -170,6 +170,7 @@ export async function POST(request: NextRequest) {
     if (saturated) return saturated;
   }
 
+  const completionIngestT0 = performance.now();
   try {
     const inst = await prisma.askableWmInstance.findFirst({
       where: { id: body.instanceId, tenantId: body.tenantId },
@@ -331,6 +332,7 @@ export async function POST(request: NextRequest) {
 
     if (!skippedDuplicate) {
       incrementWmHttpCompletionsAccepted();
+      observeWorkflowCompletionAcceptedDurationSeconds((performance.now() - completionIngestT0) / 1000);
     }
 
     return NextResponse.json(

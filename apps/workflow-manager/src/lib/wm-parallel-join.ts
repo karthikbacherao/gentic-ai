@@ -17,7 +17,12 @@ export type ParallelMapJoinResult =
  * When `distinctSuccessShards` reaches `parallelMap.maxShards` for the current `parallelMap` step,
  * append **`JOIN_SATISFIED`** + logical **`STEP_COMPLETED`**, then run the same advance as sequential completion.
  * Serialized with **`SELECT … FOR UPDATE`** on the instance row to avoid double-join under concurrent shard HTTP.
+ *
+ * Uses an extended Prisma interactive **`$transaction`** timeout: join + advance + HITL enqueue can exceed the
+ * default **~5s** on remote Postgres when **`maxShards`** is large.
  */
+const WM_PARALLEL_MAP_JOIN_TX = { maxWait: 15_000, timeout: 120_000 } as const;
+
 export async function maybeSatisfyParallelMapJoinAfterShard(params: {
   tenantId: string;
   instanceId: string;
@@ -205,7 +210,7 @@ export async function maybeSatisfyParallelMapJoinAfterShard(params: {
       joinOutcome: { action: 'joined' as const, advance: advanceResult },
       redisPayload: dispatchPayload,
     };
-  });
+  }, WM_PARALLEL_MAP_JOIN_TX);
 
   if (joinOutcome.action !== 'joined') {
     return joinOutcome;

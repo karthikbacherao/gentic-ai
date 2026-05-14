@@ -1,0 +1,82 @@
+# **W19** example — single scheduled instance start with **hourly** **`Idempotency-Key`** (UTC).
+#
+# Prefer **`npm run wm:scheduler-tick`** for multiple jobs, **`interruptInstanceId`**, and **SYSTEM** registration headers.
+#
+# Prerequisites:
+# - Create secret **`workflow-manager-scheduler-tick`** in the target namespace with:
+#     **`wm-base-url`**, **`wm-api-token`** (empty if WM has no static token),
+#     **`schedule-key`** (alphanumeric + `:_-.` recommended),
+#     **`instance-start-json`** — POST body for **`/api/v1/instances`** (no **`Idempotency-Key`** in JSON; CronJob sets header).
+#
+# Example **`instance-start-json`**:
+#   {"tenantId":"workflowManagerLocal","definitionKey":"my_workflow","definitionVersion":"1","userId":"cron"}
+#
+# Apply after editing **`metadata.namespace`** if needed:
+#   kubectl apply -f apps/workflow-manager/k8s/cronjob-wm-scheduler-tick-example.yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: workflow-manager-scheduler-tick-example
+  labels:
+    app.kubernetes.io/name: workflow-manager
+    app.kubernetes.io/component: scheduler-tick
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 600
+      template:
+        spec:
+          restartPolicy: OnFailure
+          volumes:
+            - name: start-body
+              secret:
+                secretName: workflow-manager-scheduler-tick
+                items:
+                  - key: instance-start-json
+                    path: body.json
+          containers:
+            - name: tick
+              image: curlimages/curl:8.11.0
+              imagePullPolicy: IfNotPresent
+              volumeMounts:
+                - name: start-body
+                  mountPath: /config
+                  readOnly: true
+              env:
+                - name: WM_BASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: workflow-manager-scheduler-tick
+                      key: wm-base-url
+                - name: WM_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: workflow-manager-scheduler-tick
+                      key: wm-api-token
+                - name: SCHEDULE_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: workflow-manager-scheduler-tick
+                      key: schedule-key
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  base="$(printf '%s' "$WM_BASE_URL" | sed 's:/*$::')"
+                  if [ -z "$base" ]; then echo "wm-base-url empty"; exit 1; fi
+                  bucket="$(date -u +%Y-%m-%dT%H)"
+                  safe="$(printf '%s' "$SCHEDULE_KEY" | tr -c 'A-Za-z0-9:._-' '_')"
+                  idem="wm-scheduler:${safe}:${bucket}"
+                  set -- curl -sS -f -X POST "${base}/api/v1/instances" \
+                    -H "Content-Type: application/json" \
+                    -H "Idempotency-Key: ${idem}" \
+                    -d @/config/body.json
+                  if [ -n "${WM_API_TOKEN:-}" ]; then
+                    set -- "$@" -H "Authorization: Bearer ${WM_API_TOKEN}"
+                  fi
+                  exec "$@"

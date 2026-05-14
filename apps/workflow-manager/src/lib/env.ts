@@ -134,6 +134,18 @@ export function getWorkflowManagerCompletionStreamMaxXlenBefore429(): number | u
   return Math.min(10_000_000, Math.floor(n));
 }
 
+/**
+ * When set and **`WORKFLOW_MANAGER_REDIS_URL`** is used, **`POST /api/v1/instances`** rejects with **429** if
+ * **`askable:wm:dispatch:v1`** **XLEN** ≥ this value before enqueueing the first step (**W17** dispatch path).
+ */
+export function getWorkflowManagerDispatchStreamMaxXlenBefore429(): number | undefined {
+  const raw = process.env.WORKFLOW_MANAGER_DISPATCH_STREAM_MAX_XLEN_BEFORE_429?.trim();
+  if (!raw) return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return Math.min(10_000_000, Math.floor(n));
+}
+
 /** Max **re-dispatches** after a failed `STEP_COMPLETED` per step (0 = fail on first failure). Clamped 0–50. */
 export function getWorkflowManagerMaxStepRetries(): number {
   const raw = process.env.WORKFLOW_MANAGER_MAX_STEP_RETRIES?.trim();

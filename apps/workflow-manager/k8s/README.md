@@ -7,8 +7,9 @@ Example **CronJob** manifests call the authenticated internal tick routes:
 | **`cronjob-completion-consumer-tick.yaml`** | **`POST /api/v1/internal/completion-consumer/tick`** | **`WORKFLOW_MANAGER_REDIS_URL`** |
 | **`cronjob-dispatch-consumer-tick.yaml`** | **`POST /api/v1/internal/dispatch-consumer/tick`** (stub sequential apply) | **`WORKFLOW_MANAGER_REDIS_URL`**, **`WORKFLOW_MANAGER_SEQUENTIAL_DISPATCH_STUB=1`** |
 | **`cronjob-dispatch-worker-tick.yaml`** | **`POST /api/v1/internal/dispatch-worker/tick`** | **`WORKFLOW_MANAGER_REDIS_URL`**, **`WORKFLOW_MANAGER_DISPATCH_WORKER_TICK=1`** |
+| **`cronjob-wm-scheduler-tick-example.yaml`** | **W19** — example **`POST /api/v1/instances`** with hourly **`Idempotency-Key`** (see manifest comments; multi-job / interrupt: **`npm run wm:scheduler-tick`**) | **`WORKFLOW_MANAGER_API_TOKEN`** when set on WM |
 
-Both routes accept optional query **`count`** (default 20, max 100) and **`blockMs`** (default 5000, max 30000). The manifests use defaults.
+The **completion** / **dispatch** tick routes accept optional query **`count`** (default 20, max 100) and **`blockMs`** (default 5000, max 30000). The manifests use defaults.
 
 ## Long-running dispatch executor (**W6**)
 
@@ -36,6 +37,8 @@ If **`WORKFLOW_MANAGER_API_TOKEN`** is unset on the Workflow Manager process, **
 kubectl apply -f apps/workflow-manager/k8s/cronjob-completion-consumer-tick.yaml
 kubectl apply -f apps/workflow-manager/k8s/cronjob-dispatch-consumer-tick.yaml
 kubectl apply -f apps/workflow-manager/k8s/cronjob-dispatch-worker-tick.yaml
+# optional W19 example — create secret workflow-manager-scheduler-tick first (see k8s/cronjob-wm-scheduler-tick-example.yaml):
+# kubectl apply -f apps/workflow-manager/k8s/cronjob-wm-scheduler-tick-example.yaml
 # optional — after creating workflow-manager-dispatch-executor secret and fixing image:
 # kubectl apply -f apps/workflow-manager/k8s/deployment-dispatch-executor.yaml
 ```

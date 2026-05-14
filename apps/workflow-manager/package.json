@@ -12,7 +12,8 @@
     "wm:ci-register-definitions": "tsx scripts/ci-register-definitions.ts",
     "wm:verify-definitions-registered": "tsx scripts/verify-workflow-definitions-registered.ts",
     "wm:dispatch-worker-sample": "tsx scripts/dispatch-worker-sample-once.ts",
-    "wm:dispatch-executor": "tsx scripts/dispatch-executor-loop.ts"
+    "wm:dispatch-executor": "tsx scripts/dispatch-executor-loop.ts",
+    "wm:scheduler-tick": "tsx scripts/scheduler-tick-once.ts"
   },
   "dependencies": {
     "@repo/database": "*",

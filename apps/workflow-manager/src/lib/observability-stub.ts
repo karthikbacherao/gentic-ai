@@ -35,6 +35,8 @@ export function getObservabilitySummaryStub() {
       staticBearerConfigured: Boolean(getWorkflowManagerApiToken()),
       jwtHs256Configured: Boolean(getWorkflowManagerJwtHs256Secret()),
       metricsScrapeTokenConfigured: Boolean(getWorkflowManagerMetricsScrapeToken()),
+      /** **W16** / **S5** — use **`redactSensitivePlainJson`** from **`wm-log-redaction`** before logging structured bodies that may contain **`resumeToken`**. */
+      sensitiveKeyRedactionHelper: 'wm-log-redaction',
     },
     process: {
       uptimeSeconds: Math.floor(process.uptime()),

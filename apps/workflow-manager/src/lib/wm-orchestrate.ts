@@ -224,14 +224,17 @@ export async function runAdvanceAfterStepCompletedInTx(
   return { result: { action: 'completed' }, redisPayload: null };
 }
 
+const WM_ADVANCE_AFTER_STEP_TX = { maxWait: 15_000, timeout: 60_000 } as const;
+
 export async function advanceAfterStepCompleted(params: {
   tenantId: string;
   instanceId: string;
   completedStepId: string;
   correlationId?: string;
 }): Promise<AdvanceAfterStepCompletedResult> {
-  const { result, redisPayload } = await prisma.$transaction((tx) =>
-    runAdvanceAfterStepCompletedInTx(tx, params),
+  const { result, redisPayload } = await prisma.$transaction(
+    (tx) => runAdvanceAfterStepCompletedInTx(tx, params),
+    WM_ADVANCE_AFTER_STEP_TX,
   );
 
   if (result.action !== 'enqueued_next' || !redisPayload) {

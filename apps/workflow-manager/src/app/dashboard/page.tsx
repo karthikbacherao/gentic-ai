@@ -15,6 +15,9 @@ export default function DashboardHomePage() {
       <Button component={Link} href="/dashboard/workflows" variant="contained" size="small">
         Definitions
       </Button>{' '}
+      <Button component={Link} href="/dashboard/instances" variant="outlined" size="small" sx={{ ml: 1 }}>
+        Instances
+      </Button>{' '}
       <Button component={Link} href="/dashboard/observability" variant="outlined" size="small" sx={{ ml: 1 }}>
         Observability
       </Button>

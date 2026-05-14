@@ -8,9 +8,11 @@ import { assertCanMutate, assertCanRead, assertMutatingTenantIdAllowed } from '@
 import { getCorrelationId, getIdempotencyKey, requireTenantIdParam } from '@/lib/wm-http';
 import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
 import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
-import { incrementWmHttpInstancesStarted } from '@/lib/wm-metrics';
+import { incrementWmHttpInstancesStarted, observeWorkflowInstanceStartDurationSeconds } from '@/lib/wm-metrics';
 import { notifyHitlRequestedWebhook } from '@/lib/wm-hitl-notify';
 import { assertSystemInstanceStartAllowed } from '@/lib/wm-system-class';
+import { getWorkflowManagerRedisUrl } from '@/lib/env';
+import { assertDispatchStreamBackpressureOk } from '@/lib/wm-completion-backpressure';
 
 const postStartBody = z.object({
   tenantId: z.string().min(1).max(256),
@@ -170,6 +172,13 @@ export async function POST(request: NextRequest) {
 
   const firstStep = getFirstWorkflowStep(definition.compiledGraphJson);
 
+  const redisUrl = getWorkflowManagerRedisUrl();
+  if (firstStep && redisUrl) {
+    const dispatchSat = await assertDispatchStreamBackpressureOk(redisUrl, effectiveCorrelation);
+    if (dispatchSat) return dispatchSat;
+  }
+
+  const instanceStartT0 = performance.now();
   try {
     let hitlStart: { stepId: string; resumeToken: string; expiresAt?: string } | undefined;
     let hitlNotifySha: string | undefined;
@@ -303,6 +312,7 @@ export async function POST(request: NextRequest) {
     }
 
     incrementWmHttpInstancesStarted();
+    observeWorkflowInstanceStartDurationSeconds((performance.now() - instanceStartT0) / 1000);
     return NextResponse.json(
       {
         instance,

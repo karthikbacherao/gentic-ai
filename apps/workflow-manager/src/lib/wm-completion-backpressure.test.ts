@@ -8,10 +8,11 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@repo/lib/gentic/wm', () => ({
   WM_COMPLETION_STREAM_KEY: 'askable:wm:completion:v1',
+  WM_DISPATCH_STREAM_KEY: 'askable:wm:dispatch:v1',
   createWmRedisClient: vi.fn(() => ({ xlen: h.xlen, quit: h.quit })),
 }));
 
-import { assertCompletionStreamBackpressureOk } from './wm-completion-backpressure';
+import { assertCompletionStreamBackpressureOk, assertDispatchStreamBackpressureOk } from './wm-completion-backpressure';
 
 describe('wm-completion-backpressure (W17)', () => {
   beforeEach(() => {
@@ -45,5 +46,16 @@ describe('wm-completion-backpressure (W17)', () => {
     expect(r?.status).toBe(429);
     expect(r?.headers.get('Retry-After')).toBe('5');
     expect(getWmHttpMetricsSnapshot().httpBackpressure429).toBe(1);
+  });
+
+  it('returns 429 for dispatch stream when cap exceeded', async () => {
+    vi.stubEnv('WORKFLOW_MANAGER_DISPATCH_STREAM_MAX_XLEN_BEFORE_429', '5');
+    h.xlen.mockResolvedValue(6);
+    const r = await assertDispatchStreamBackpressureOk('redis://127.0.0.1:6379', 'cid-d');
+    expect(r?.status).toBe(429);
+    const j = (await r!.json()) as { error?: string; streamKey?: string };
+    expect(j.error).toBe('dispatch_stream_backpressure');
+    expect(j.streamKey).toContain('dispatch');
+    expect(getWmHttpMetricsSnapshot().httpDispatchBackpressure429).toBe(1);
   });
 });

@@ -6,8 +6,11 @@ import {
   incrementWmHitlNotifyWebhookAttempt,
   incrementWmHttpBackpressure429,
   incrementWmHttpCompletionsAccepted,
+  incrementWmHttpDispatchBackpressure429,
   incrementWmHttpInstanceInterrupt,
   incrementWmHttpInstancesStarted,
+  observeWorkflowCompletionAcceptedDurationSeconds,
+  observeWorkflowInstanceStartDurationSeconds,
   resetWmHttpMetricsForTests,
 } from './wm-metrics';
 
@@ -19,12 +22,18 @@ describe('wm-metrics', () => {
     incrementWmHttpCompletionsAccepted();
     incrementWmHttpInstancesStarted();
     incrementWmHttpBackpressure429();
+    incrementWmHttpDispatchBackpressure429();
     incrementWmHttpInstanceInterrupt();
     incrementWmHitlNotifyWebhookAttempt();
+    observeWorkflowCompletionAcceptedDurationSeconds(0.02);
+    observeWorkflowInstanceStartDurationSeconds(0.15);
     const text = formatPrometheusMetrics();
     expect(text).toContain('wm_http_completions_accepted_total 1');
     expect(text).toContain('wm_http_instances_started_total 1');
     expect(text).toContain('wm_http_completion_backpressure_429_total 1');
+    expect(text).toContain('wm_http_dispatch_stream_backpressure_429_total 1');
+    expect(text).toContain('wm_http_workflow_completions_accepted_duration_seconds_bucket');
+    expect(text).toContain('wm_http_instance_start_duration_seconds_bucket');
     expect(text).toContain('wm_http_instance_interrupt_total 1');
     expect(text).toContain('wm_hitl_notify_webhook_attempt_total 1');
     expect(text).toContain('wm_http_instance_pause_total 0');
