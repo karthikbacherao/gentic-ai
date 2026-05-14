@@ -1,14 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
 
 const authMocks = vi.hoisted(() => ({
   assertCanMutate: vi.fn(() => null as NextResponse | null),
   assertCanRead: vi.fn(() => null as NextResponse | null),
+  assertMutatingTenantIdAllowed: vi.fn(() => null as NextResponse | null),
 }));
 
 vi.mock('@/lib/api-auth', () => ({
   assertCanMutate: authMocks.assertCanMutate,
   assertCanRead: authMocks.assertCanRead,
+  assertMutatingTenantIdAllowed: authMocks.assertMutatingTenantIdAllowed,
 }));
 
 const redisMocks = vi.hoisted(() => ({
@@ -63,6 +65,7 @@ function postRequest(body: unknown, headers?: Record<string, string>) {
 describe('GET /api/v1/instances', () => {
   beforeEach(() => {
     authMocks.assertCanRead.mockReset().mockReturnValue(null);
+    authMocks.assertMutatingTenantIdAllowed.mockReset().mockReturnValue(null);
     prismaMock.askableWmInstance.findMany.mockReset();
   });
 
@@ -78,17 +81,44 @@ describe('GET /api/v1/instances', () => {
     const json = (await res.json()) as { instances: unknown[] };
     expect(json.instances).toHaveLength(1);
   });
+
+  it('filters by definitionVersion when query param is set', async () => {
+    prismaMock.askableWmInstance.findMany.mockResolvedValue([]);
+    const res = await GET(
+      new NextRequest('http://localhost/api/v1/instances?tenantId=t1&definitionVersion=sha256-abc'),
+    );
+    expect(res.status).toBe(200);
+    expect(prismaMock.askableWmInstance.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: 't1', definitionVersion: 'sha256-abc' }),
+      }),
+    );
+  });
+
+  it('returns 403 when tenant allowlist rejects list', async () => {
+    authMocks.assertMutatingTenantIdAllowed.mockReturnValue(
+      NextResponse.json({ error: 'tenant_not_allowed' }, { status: 403 }),
+    );
+    const res = await GET(new NextRequest('http://localhost/api/v1/instances?tenantId=forbidden'));
+    expect(res.status).toBe(403);
+    expect(prismaMock.askableWmInstance.findMany).not.toHaveBeenCalled();
+  });
 });
 
 describe('POST /api/v1/instances', () => {
   beforeEach(() => {
     resetWmHttpMetricsForTests();
     authMocks.assertCanMutate.mockReset().mockReturnValue(null);
+    authMocks.assertMutatingTenantIdAllowed.mockReset().mockReturnValue(null);
     prismaMock.askableWmInstance.findFirst.mockReset();
     prismaMock.askableWmDefinition.findUnique.mockReset();
     prismaMock.$transaction.mockReset();
     redisMocks.tryPublishOrchestratorWake.mockReset().mockResolvedValue({ published: false });
     dispatchMocks.tryPublishStepDispatch.mockReset().mockResolvedValue({ published: false });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('returns 400 on invalid body', async () => {
@@ -176,5 +206,122 @@ describe('POST /api/v1/instances', () => {
     expect(json.firstStepEnqueued).toEqual({ stepId: 's1', kind: 'sequential' });
     expect(redisMocks.tryPublishOrchestratorWake).toHaveBeenCalled();
     expect(dispatchMocks.tryPublishStepDispatch).toHaveBeenCalled();
+  });
+
+  it('returns 403 when starting SYSTEM definition and secret set but system registration header missing', async () => {
+    vi.stubEnv('WORKFLOW_MANAGER_SYSTEM_DEFINITION_REGISTRATION_SECRET', 'wm-secret');
+    prismaMock.askableWmInstance.findFirst.mockResolvedValue(null);
+    prismaMock.askableWmDefinition.findUnique.mockResolvedValue({
+      tenantId: 't1',
+      definitionKey: 'k',
+      definitionVersion: 'v1',
+      policySnapshotHash: '',
+      workflowClass: 'SYSTEM',
+      compiledGraphJson: compiledSequential,
+    });
+    const res = await POST(
+      postRequest({
+        tenantId: 't1',
+        definitionKey: 'k',
+        definitionVersion: 'v1',
+        registrationSource: 'ci',
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when SYSTEM start has header but registrationSource missing', async () => {
+    vi.stubEnv('WORKFLOW_MANAGER_SYSTEM_DEFINITION_REGISTRATION_SECRET', 'wm-secret');
+    prismaMock.askableWmInstance.findFirst.mockResolvedValue(null);
+    prismaMock.askableWmDefinition.findUnique.mockResolvedValue({
+      tenantId: 't1',
+      definitionKey: 'k',
+      definitionVersion: 'v1',
+      policySnapshotHash: '',
+      workflowClass: 'SYSTEM',
+      compiledGraphJson: compiledSequential,
+    });
+    const res = await POST(
+      postRequest(
+        {
+          tenantId: 't1',
+          definitionKey: 'k',
+          definitionVersion: 'v1',
+        },
+        { 'x-wm-system-registration': 'wm-secret' },
+      ),
+    );
+    expect(res.status).toBe(400);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('returns 201 for SYSTEM when secret, header, and registrationSource are present', async () => {
+    vi.stubEnv('WORKFLOW_MANAGER_SYSTEM_DEFINITION_REGISTRATION_SECRET', 'wm-secret');
+    prismaMock.askableWmInstance.findFirst.mockResolvedValue(null);
+    prismaMock.askableWmDefinition.findUnique.mockResolvedValue({
+      tenantId: 't1',
+      definitionKey: 'k',
+      definitionVersion: 'v1',
+      policySnapshotHash: '',
+      workflowClass: 'SYSTEM',
+      compiledGraphJson: compiledSequential,
+    });
+
+    const created = {
+      id: 'new-inst',
+      tenantId: 't1',
+      definitionKey: 'k',
+      definitionVersion: 'v1',
+      correlationId: 'corr',
+      status: 'RUNNING',
+      currentStepId: 's1',
+      userId: null,
+    };
+
+    const createFn = vi.fn().mockResolvedValue(created);
+    prismaMock.$transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        askableWmInstance: {
+          create: createFn,
+        },
+        askableWmTransition: {
+          create: vi.fn().mockResolvedValue({}),
+        },
+      }),
+    );
+
+    const res = await POST(
+      postRequest(
+        {
+          tenantId: 't1',
+          definitionKey: 'k',
+          definitionVersion: 'v1',
+          registrationSource: 'agent-mem',
+        },
+        { 'X-WM-System-Registration': 'wm-secret' },
+      ),
+    );
+    expect(res.status).toBe(201);
+    expect(createFn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ registrationSource: 'agent-mem' }),
+      }),
+    );
+  });
+
+  it('returns 403 when tenant allowlist rejects start', async () => {
+    authMocks.assertMutatingTenantIdAllowed.mockReturnValue(
+      NextResponse.json({ error: 'tenant_not_allowed' }, { status: 403 }),
+    );
+    const res = await POST(
+      postRequest({
+        tenantId: 'blocked',
+        definitionKey: 'k',
+        definitionVersion: 'v1',
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(prismaMock.askableWmDefinition.findUnique).not.toHaveBeenCalled();
   });
 });

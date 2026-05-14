@@ -10,7 +10,8 @@
     "prebuild": "tsc -p tsconfig.json",
     "start:super": "node dist/super.js",
     "start:system": "node dist/system.js",
-    "start:worker": "node dist/worker.js"
+    "start:worker": "node dist/worker.js",
+    "test": "vitest run --config vitest.config.mts"
   },
   "dependencies": {
     "@repo/lib": "*",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@types/node": "^24.5.2",
     "tsup": "^8.5.1",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "vitest": "^4.0.18"
   }
 }

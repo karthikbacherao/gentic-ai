@@ -110,6 +110,30 @@ export function getWorkflowManagerDefaultTenantId(): string {
   return t && t.length > 0 ? t : 'workflowManagerLocal';
 }
 
+/**
+ * When non-empty (comma-separated **`tenantId`** values), restricts tenant-bearing **`/api/v1/*`** operations
+ * to that set: definition list, instance list/get, instance start, definition register, and workflow completions
+ * (including public **HITL** resume paths). Omit or leave empty for no extra gate (**W4** Phase 1).
+ */
+export function getWorkflowManagerMutatingTenantAllowlist(): readonly string[] | undefined {
+  const raw = process.env.WORKFLOW_MANAGER_MUTATING_TENANT_IDS?.trim();
+  if (!raw) return undefined;
+  const parts = raw.split(',').map((s) => s.trim()).filter((s) => s.length > 0);
+  return parts.length > 0 ? parts : undefined;
+}
+
+/**
+ * When set to a positive integer and **`WORKFLOW_MANAGER_REDIS_URL`** is used for completion fan-out,
+ * **`POST /api/v1/workflow-completions`** returns **429** if **`askable:wm:completion:v1`** **XLEN** ≥ this value (**W17**).
+ */
+export function getWorkflowManagerCompletionStreamMaxXlenBefore429(): number | undefined {
+  const raw = process.env.WORKFLOW_MANAGER_COMPLETION_STREAM_MAX_XLEN_BEFORE_429?.trim();
+  if (!raw) return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return Math.min(10_000_000, Math.floor(n));
+}
+
 /** Max **re-dispatches** after a failed `STEP_COMPLETED` per step (0 = fail on first failure). Clamped 0–50. */
 export function getWorkflowManagerMaxStepRetries(): number {
   const raw = process.env.WORKFLOW_MANAGER_MAX_STEP_RETRIES?.trim();
@@ -142,4 +166,19 @@ export function getWorkflowManagerMetricsScrapeToken(): string | undefined {
  */
 export function isWorkflowManagerDispatchExecutorSyntheticParallelMapEnabled(): boolean {
   return process.env.WORKFLOW_MANAGER_DISPATCH_EXECUTOR_SYNTHETIC_PARALLELMAP?.trim() === '1';
+}
+
+/**
+ * **W10** — Optional **`POST`** target when **`HITL_REQUESTED`** is written (instance start or advance into **`human_approval`**).
+ * JSON body only (no plaintext resume token); use **`resumeTokenSha256`** for correlation with operator systems.
+ */
+export function getWorkflowManagerHitlNotifyWebhookUrl(): string | undefined {
+  const u = process.env.WORKFLOW_MANAGER_HITL_NOTIFY_WEBHOOK_URL?.trim();
+  return u && u.length > 0 ? u : undefined;
+}
+
+/** Optional **`Authorization: Bearer`** for **`WORKFLOW_MANAGER_HITL_NOTIFY_WEBHOOK_URL`**. */
+export function getWorkflowManagerHitlNotifyWebhookBearer(): string | undefined {
+  const t = process.env.WORKFLOW_MANAGER_HITL_NOTIFY_WEBHOOK_BEARER?.trim();
+  return t && t.length > 0 ? t : undefined;
 }

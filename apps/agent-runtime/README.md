@@ -47,6 +47,18 @@ Schemas for accepted workflow payloads:**`packages/lib/src/gentic/mem/workflow-e
 
 ---
 
+## Unit tests
+
+```bash
+cd apps/agent-runtime
+npm install
+npm run test
+```
+
+**Vitest** covers **`wm-step-completion`** (**W14**): **`POST /api/v1/workflow-completions`** wiring when **`payload.wmStepCompletion`** is present.
+
+---
+
 ## Environment variables
 
 ### Ports and service discovery

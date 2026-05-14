@@ -5,7 +5,7 @@ import {
   workflowCompletionEnvelopeSchema,
 } from './workflow-completion-message';
 
-/** Redis stream for at-least-once completion / wake signals (WM spec §12.3, WM4). */
+/** Redis stream for at-least-once completion envelopes, orchestrator wakes, and related control signals (WM **W2** / spec §12.3). */
 export const WM_COMPLETION_STREAM_KEY = 'askable:wm:completion:v1';
 
 export function createWmRedisClient(url: string): Redis {

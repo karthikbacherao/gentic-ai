@@ -118,6 +118,12 @@ function readWorkflowManagerClientConfig(): WorkflowManagerClientConfig | null {
   };
 }
 
+/** When set, v1 **`POST /definitions`** and **`POST /instances`** send **`X-WM-System-Registration`** (must match WM **`WORKFLOW_MANAGER_SYSTEM_DEFINITION_REGISTRATION_SECRET`** — **W12**). */
+function readAgentMemWorkflowManagerSystemRegistrationSecret(): string | undefined {
+  const s = process.env.AGENT_MEM_WORKFLOW_MANAGER_SYSTEM_REGISTRATION_SECRET?.trim();
+  return s && s.length > 0 ? s : undefined;
+}
+
 /** `v1` (default): **`/api/v1/*`** on **`apps/workflow-manager`**. `legacy`: pre-WaaS shim paths under **`/v1/workflows/*`**. */
 export function readWorkflowManagerApiMode(): 'v1' | 'legacy' {
   const raw = process.env.AGENT_MEM_WORKFLOW_MANAGER_API_MODE?.trim().toLowerCase();
@@ -481,7 +487,11 @@ function mapV1DefinitionRow(row: Record<string, unknown>): WorkflowManagerDefini
 }
 
 function createV1WorkflowManagerClient(cfg: WorkflowManagerClientConfig): WorkflowManagerClient {
-  const headers = buildAuthHeaders(cfg);
+  const sysReg = readAgentMemWorkflowManagerSystemRegistrationSecret();
+  const headers: Record<string, string> = {
+    ...buildAuthHeaders(cfg),
+    ...(sysReg ? { 'X-WM-System-Registration': sysReg } : {}),
+  };
   const base = `${cfg.baseUrl}/api/v1`;
 
   return {
@@ -534,6 +544,7 @@ function createV1WorkflowManagerClient(cfg: WorkflowManagerClientConfig): Workfl
             status: 'PUBLISHED',
             inputFormat: 'markdown',
             compile: true,
+            registrationSource: 'agent-mem',
           }),
         },
         cfg.timeoutMs,
@@ -578,6 +589,7 @@ function createV1WorkflowManagerClient(cfg: WorkflowManagerClientConfig): Workfl
             definitionVersion: version,
             userId,
             inputPayloadJson,
+            registrationSource: 'agent-mem',
             ...(req.envelope?.idempotencyKey
               ? { idempotencyKey: shortenIdempotencyKey(req.envelope.idempotencyKey) }
               : {}),

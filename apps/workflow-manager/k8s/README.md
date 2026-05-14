@@ -5,6 +5,7 @@ Example **CronJob** manifests call the authenticated internal tick routes:
 | File | Route | WM env |
 |------|--------|--------|
 | **`cronjob-completion-consumer-tick.yaml`** | **`POST /api/v1/internal/completion-consumer/tick`** | **`WORKFLOW_MANAGER_REDIS_URL`** |
+| **`cronjob-dispatch-consumer-tick.yaml`** | **`POST /api/v1/internal/dispatch-consumer/tick`** (stub sequential apply) | **`WORKFLOW_MANAGER_REDIS_URL`**, **`WORKFLOW_MANAGER_SEQUENTIAL_DISPATCH_STUB=1`** |
 | **`cronjob-dispatch-worker-tick.yaml`** | **`POST /api/v1/internal/dispatch-worker/tick`** | **`WORKFLOW_MANAGER_REDIS_URL`**, **`WORKFLOW_MANAGER_DISPATCH_WORKER_TICK=1`** |
 
 Both routes accept optional query **`count`** (default 20, max 100) and **`blockMs`** (default 5000, max 30000). The manifests use defaults.
@@ -33,6 +34,7 @@ If **`WORKFLOW_MANAGER_API_TOKEN`** is unset on the Workflow Manager process, **
 
 ```bash
 kubectl apply -f apps/workflow-manager/k8s/cronjob-completion-consumer-tick.yaml
+kubectl apply -f apps/workflow-manager/k8s/cronjob-dispatch-consumer-tick.yaml
 kubectl apply -f apps/workflow-manager/k8s/cronjob-dispatch-worker-tick.yaml
 # optional — after creating workflow-manager-dispatch-executor secret and fixing image:
 # kubectl apply -f apps/workflow-manager/k8s/deployment-dispatch-executor.yaml

@@ -2,12 +2,15 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import prisma from '@repo/database';
 import {
+  assertMutatingTenantIdAllowed,
   assertWorkflowCompletionAuthorized,
   isWorkflowManagerBearerAuthorized,
 } from '@/lib/api-auth';
 import { getCorrelationId } from '@/lib/wm-http';
 import { publishWorkflowCompletionMessage, createWmRedisClient } from '@repo/lib/gentic/wm';
 import { getWorkflowManagerRedisUrl, isWorkflowManagerApiAuthConfigured } from '@/lib/env';
+import { assertCompletionStreamBackpressureOk } from '@/lib/wm-completion-backpressure';
+import { notifyHitlIfAwaitingFromAdvance } from '@/lib/wm-hitl-notify';
 import { appendCompletionAndUpdateInstance } from '@/lib/wm-apply-completion';
 import { incrementWmHttpCompletionsAccepted } from '@/lib/wm-metrics';
 import { advanceAfterStepCompleted } from '@/lib/wm-orchestrate';
@@ -134,6 +137,12 @@ export async function POST(request: NextRequest) {
     return authGate;
   }
 
+  const tenantDenied = assertMutatingTenantIdAllowed(body.tenantId, correlationId);
+  if (tenantDenied) {
+    tenantDenied.headers.set('X-Correlation-Id', correlationId);
+    return tenantDenied;
+  }
+
   if (
     isWorkflowManagerApiAuthConfigured() &&
     !isWorkflowManagerBearerAuthorized(request) &&
@@ -155,6 +164,11 @@ export async function POST(request: NextRequest) {
   }
 
   const publishToRedis = body.publishToRedis !== false;
+  const redisUrl = getWorkflowManagerRedisUrl();
+  if (publishToRedis && redisUrl) {
+    const saturated = await assertCompletionStreamBackpressureOk(redisUrl, correlationId);
+    if (saturated) return saturated;
+  }
 
   try {
     const inst = await prisma.askableWmInstance.findFirst({
@@ -223,6 +237,16 @@ export async function POST(request: NextRequest) {
         approved: body.hitlApproved,
         correlationId,
       });
+      if (hitlResolve.action === 'approved') {
+        notifyHitlIfAwaitingFromAdvance({
+          tenantId: body.tenantId,
+          instanceId: body.instanceId,
+          definitionKey: instance.definitionKey,
+          definitionVersion: instance.definitionVersion,
+          correlationId,
+          advance: hitlResolve.advance,
+        });
+      }
     }
 
     if (body.type === 'STEP_SHARD_COMPLETED' && body.stepId?.trim()) {
@@ -232,6 +256,16 @@ export async function POST(request: NextRequest) {
         stepId: body.stepId.trim(),
         correlationId,
       });
+      if (parallelMapJoin.action === 'joined') {
+        notifyHitlIfAwaitingFromAdvance({
+          tenantId: body.tenantId,
+          instanceId: body.instanceId,
+          definitionKey: instance.definitionKey,
+          definitionVersion: instance.definitionVersion,
+          correlationId,
+          advance: parallelMapJoin.advance,
+        });
+      }
     }
 
     if (body.type === 'STEP_FAILED' && body.stepId?.trim()) {
@@ -257,6 +291,14 @@ export async function POST(request: NextRequest) {
           completedStepId: body.stepId,
           correlationId,
         });
+        notifyHitlIfAwaitingFromAdvance({
+          tenantId: body.tenantId,
+          instanceId: body.instanceId,
+          definitionKey: instance.definitionKey,
+          definitionVersion: instance.definitionVersion,
+          correlationId,
+          advance,
+        });
       }
     }
 
@@ -265,9 +307,8 @@ export async function POST(request: NextRequest) {
     });
     let redisStreamId: string | undefined;
     if (publishToRedis && !skippedDuplicate) {
-      const url = getWorkflowManagerRedisUrl();
-      if (url) {
-        const redis = createWmRedisClient(url);
+      if (redisUrl) {
+        const redis = createWmRedisClient(redisUrl);
         try {
           redisStreamId = await publishWorkflowCompletionMessage(redis, {
             type: body.type,

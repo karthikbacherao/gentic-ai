@@ -10,6 +10,7 @@
  * - **`WORKFLOW_MANAGER_CI_TENANT_ID`** — default **`workflowManagerLocal`**
  * - **`WORKFLOW_MANAGER_CI_DEFINITIONS_DIR`** — absolute path to Markdown folder
  * - **`WORKFLOW_MANAGER_CI_WORKFLOW_CLASS`** — **`SYSTEM`** \| **`TENANT`** (default **TENANT**)
+ * - **`WORKFLOW_MANAGER_CI_SYSTEM_REGISTRATION_SECRET`** — when **`WORKFLOW_MANAGER_CI_WORKFLOW_CLASS=SYSTEM`**, send as header **`X-WM-System-Registration`** (must match target WM **`WORKFLOW_MANAGER_SYSTEM_DEFINITION_REGISTRATION_SECRET`**)
  *
  * New versions require WM to compile Markdown (**Gemini** on WM). Idempotent: same bytes → same **`definitionVersion`**.
  *
@@ -36,6 +37,7 @@ async function main(): Promise<void> {
   const tenantId = process.env.WORKFLOW_MANAGER_CI_TENANT_ID?.trim() || 'workflowManagerLocal';
   const workflowClassRaw = process.env.WORKFLOW_MANAGER_CI_WORKFLOW_CLASS?.trim().toUpperCase();
   const workflowClass = workflowClassRaw === 'SYSTEM' ? 'SYSTEM' : 'TENANT';
+  const systemRegistrationSecret = process.env.WORKFLOW_MANAGER_CI_SYSTEM_REGISTRATION_SECRET?.trim();
 
   if (!baseUrl || !token) {
     console.log(
@@ -72,6 +74,9 @@ async function main(): Promise<void> {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
+        ...(workflowClass === 'SYSTEM' && systemRegistrationSecret
+          ? { 'X-WM-System-Registration': systemRegistrationSecret }
+          : {}),
       },
       body: JSON.stringify({
         tenantId,
@@ -80,6 +85,7 @@ async function main(): Promise<void> {
         workflowClass,
         sourceMarkdown,
         status: 'PUBLISHED',
+        registrationSource: 'workflow-manager-ci',
       }),
     });
 

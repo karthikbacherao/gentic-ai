@@ -6,6 +6,7 @@ import {
   getWorkflowManagerJwtHs256Secret,
   getWorkflowManagerJwtIssuer,
   getWorkflowManagerMetricsScrapeToken,
+  getWorkflowManagerMutatingTenantAllowlist,
   isWorkflowManagerApiAuthConfigured,
   requireAuthForRead,
 } from '@/lib/env';
@@ -64,6 +65,19 @@ export function assertCanMutate(request: NextRequest): NextResponse | null {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   return null;
+}
+
+/**
+ * When **`WORKFLOW_MANAGER_MUTATING_TENANT_IDS`** is set, rejects **`tenantId`** values outside the allowlist (**W4**).
+ */
+export function assertMutatingTenantIdAllowed(tenantId: string, correlationId: string): NextResponse | null {
+  const allowed = getWorkflowManagerMutatingTenantAllowlist();
+  if (!allowed?.length) return null;
+  if (allowed.includes(tenantId)) return null;
+  return NextResponse.json(
+    { error: 'tenant_not_allowed', correlationId },
+    { status: 403, headers: { 'X-Correlation-Id': correlationId } },
+  );
 }
 
 /**

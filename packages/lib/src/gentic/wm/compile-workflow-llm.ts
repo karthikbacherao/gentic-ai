@@ -60,6 +60,11 @@ export const compiledWorkflowGraphSchema = z.object({
   inputFormat: z.enum(['markdown', 'text']),
   steps: z.array(compiledStepSchema),
   sourceSha256: z.string().length(64).optional(),
+  /**
+   * WM spec **D10** — Phase 1 minimal policy snapshot (default empty object).
+   * Persisted on the graph; **`policySnapshotHash`** on **`AskableWmDefinition`** is derived when registering.
+   */
+  policySnapshot: z.record(z.string(), z.unknown()).default({}),
 });
 
 export type CompiledWorkflowGraph = z.infer<typeof compiledWorkflowGraphSchema>;
@@ -81,8 +86,39 @@ export function resolveWorkflowInputFormat(
   return 'text';
 }
 
+function stableStringifyForPolicyHash(value: unknown): string {
+  if (value === null) return 'null';
+  const t = typeof value;
+  if (t === 'string' || t === 'number' || t === 'boolean') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringifyForPolicyHash).join(',')}]`;
+  if (t === 'object') {
+    const o = value as Record<string, unknown>;
+    const keys = Object.keys(o).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringifyForPolicyHash(o[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(String(value));
+}
+
 function sha256Hex(s: string): string {
   return createHash('sha256').update(s, 'utf8').digest('hex');
+}
+
+function makeEmptyCompiledGraph(resolvedFormat: 'markdown' | 'text', source: string): CompiledWorkflowGraph {
+  return compiledWorkflowGraphSchema.parse({
+    schemaVersion: 1,
+    compilerVersion: WM_LLM_COMPILER_VERSION,
+    inputFormat: resolvedFormat,
+    steps: [],
+    sourceSha256: sha256Hex(source),
+  });
+}
+
+/**
+ * SHA-256 hex of **canonical JSON** for **`policySnapshot`** (WM **D10** / **`AskableWmDefinition.policySnapshotHash`**).
+ * Empty snapshot hashes to a stable non-empty string so dispatch **`policySnapshotRefs`** can reference it.
+ */
+export function computePolicySnapshotHashFromCompiledGraph(graph: CompiledWorkflowGraph): string {
+  return sha256Hex(stableStringifyForPolicyHash(graph.policySnapshot));
 }
 
 function buildCompilerUserPrompt(source: string, resolvedFormat: 'markdown' | 'text'): string {
@@ -182,26 +218,12 @@ export async function compileWorkflowWithLlm(
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Gemini request failed';
     diagnostics.push({ level: 'error', message: msg });
-    const emptyGraph: CompiledWorkflowGraph = {
-      schemaVersion: 1,
-      compilerVersion: WM_LLM_COMPILER_VERSION,
-      inputFormat: resolvedFormat,
-      steps: [],
-      sourceSha256: sha256Hex(params.source),
-    };
-    return { graph: emptyGraph, diagnostics };
+    return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
   }
 
   if (!rawText) {
     diagnostics.push({ level: 'error', message: 'Gemini returned empty response body' });
-    const emptyGraph: CompiledWorkflowGraph = {
-      schemaVersion: 1,
-      compilerVersion: WM_LLM_COMPILER_VERSION,
-      inputFormat: resolvedFormat,
-      steps: [],
-      sourceSha256: sha256Hex(params.source),
-    };
-    return { graph: emptyGraph, diagnostics };
+    return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
   }
 
   let parsed: unknown;
@@ -210,27 +232,13 @@ export async function compileWorkflowWithLlm(
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Invalid JSON from model';
     diagnostics.push({ level: 'error', message: `LLM output not valid JSON: ${msg}` });
-    const emptyGraph: CompiledWorkflowGraph = {
-      schemaVersion: 1,
-      compilerVersion: WM_LLM_COMPILER_VERSION,
-      inputFormat: resolvedFormat,
-      steps: [],
-      sourceSha256: sha256Hex(params.source),
-    };
-    return { graph: emptyGraph, diagnostics };
+    return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
   }
 
   const stepsUnknown = (parsed as { steps?: unknown }).steps;
   if (!Array.isArray(stepsUnknown)) {
     diagnostics.push({ level: 'error', message: 'LLM JSON must include a "steps" array' });
-    const emptyGraph: CompiledWorkflowGraph = {
-      schemaVersion: 1,
-      compilerVersion: WM_LLM_COMPILER_VERSION,
-      inputFormat: resolvedFormat,
-      steps: [],
-      sourceSha256: sha256Hex(params.source),
-    };
-    return { graph: emptyGraph, diagnostics };
+    return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
   }
 
   const stepResults = z.array(compiledStepSchema).safeParse(stepsUnknown);
@@ -239,14 +247,7 @@ export async function compileWorkflowWithLlm(
       level: 'error',
       message: `Step schema validation failed: ${stepResults.error.message}`,
     });
-    const emptyGraph: CompiledWorkflowGraph = {
-      schemaVersion: 1,
-      compilerVersion: WM_LLM_COMPILER_VERSION,
-      inputFormat: resolvedFormat,
-      steps: [],
-      sourceSha256: sha256Hex(params.source),
-    };
-    return { graph: emptyGraph, diagnostics };
+    return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
   }
 
   const steps = renumberSteps(stepResults.data);
@@ -254,14 +255,7 @@ export async function compileWorkflowWithLlm(
   for (const s of steps) {
     if (seen.has(s.stepId)) {
       diagnostics.push({ level: 'error', message: `Duplicate stepId from model: ${s.stepId}` });
-      const emptyGraph: CompiledWorkflowGraph = {
-        schemaVersion: 1,
-        compilerVersion: WM_LLM_COMPILER_VERSION,
-        inputFormat: resolvedFormat,
-        steps: [],
-        sourceSha256: sha256Hex(params.source),
-      };
-      return { graph: emptyGraph, diagnostics };
+      return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
     }
     seen.add(s.stepId);
   }
@@ -273,13 +267,13 @@ export async function compileWorkflowWithLlm(
     });
   }
 
-  const graph: CompiledWorkflowGraph = {
+  const graph: CompiledWorkflowGraph = compiledWorkflowGraphSchema.parse({
     schemaVersion: 1,
     compilerVersion: WM_LLM_COMPILER_VERSION,
     inputFormat: resolvedFormat,
     steps,
     sourceSha256: sha256Hex(params.source),
-  };
+  });
 
-  return { graph: compiledWorkflowGraphSchema.parse(graph), diagnostics };
+  return { graph, diagnostics };
 }

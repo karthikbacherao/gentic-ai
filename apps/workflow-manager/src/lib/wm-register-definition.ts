@@ -3,8 +3,11 @@ import type { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
 import {
   compileWorkflowWithLlm,
+  compiledWorkflowGraphSchema,
+  computePolicySnapshotHashFromCompiledGraph,
   hasCompileErrors,
   type CompileDiagnostic,
+  type CompiledWorkflowGraph,
 } from '@repo/lib/gentic/wm';
 import { getWorkflowCompilerGeminiApiKey, getWorkflowCompilerGeminiModel } from '@/lib/env';
 
@@ -21,6 +24,13 @@ export type RegisterAskableWmDefinitionInput = {
   inputFormat?: 'markdown' | 'text' | 'auto';
   compilerModel?: string | null;
   compile?: boolean;
+  /**
+   * **W5** bind path: validated graph JSON without LLM. Use with **`compile: false`**, or send **graph-only**
+   * (no **`sourceMarkdown`** / **`sourceArtifactRef`**) to bind automatically.
+   */
+  compiledGraphJson?: unknown;
+  /** W13 — owning component id (e.g. **`workflow-manager-dashboard`**, **`agent-mem`**). */
+  registrationSource?: string | null;
 };
 
 export type RegisterAskableWmDefinitionResult =
@@ -54,8 +64,13 @@ export async function registerAskableWmDefinition(
 ): Promise<RegisterAskableWmDefinitionResult> {
   const md = input.sourceMarkdown?.trim();
   const art = input.sourceArtifactRef?.trim();
-  if (!md && !art) {
-    throw new Error('registerAskableWmDefinition: sourceMarkdown or sourceArtifactRef required');
+  const hasGraphInput = input.compiledGraphJson != null && input.compiledGraphJson !== undefined;
+  const bindGraph = hasGraphInput && (input.compile === false || (!md && !art));
+
+  if (!md && !art && !bindGraph) {
+    throw new Error(
+      'registerAskableWmDefinition: sourceMarkdown, sourceArtifactRef, or bindable compiledGraphJson required',
+    );
   }
 
   const existing = await prisma.askableWmDefinition.findUnique({
@@ -75,8 +90,26 @@ export async function registerAskableWmDefinition(
   const shouldCompile = input.compile !== false && Boolean(md);
   let compiledGraphJson: Prisma.InputJsonValue | undefined;
   let compileDiagnostics: CompileDiagnostic[] | undefined;
+  let graphForHash: CompiledWorkflowGraph | undefined;
 
-  if (shouldCompile) {
+  if (bindGraph) {
+    const parsed = compiledWorkflowGraphSchema.safeParse(input.compiledGraphJson);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: 'compile_failed',
+        graph: input.compiledGraphJson,
+        diagnostics: [
+          {
+            level: 'error',
+            message: `compiledGraphJson schema: ${parsed.error.message}`,
+          },
+        ],
+      };
+    }
+    graphForHash = parsed.data;
+    compiledGraphJson = parsed.data as Prisma.InputJsonValue;
+  } else if (shouldCompile) {
     const apiKey = getWorkflowCompilerGeminiApiKey();
     if (!apiKey) {
       return { ok: false, error: 'missing_gemini_for_compile' };
@@ -96,8 +129,11 @@ export async function registerAskableWmDefinition(
         diagnostics: out.diagnostics,
       };
     }
-    compiledGraphJson = out.graph as Prisma.InputJsonValue;
+    graphForHash = compiledWorkflowGraphSchema.parse(out.graph);
+    compiledGraphJson = graphForHash as Prisma.InputJsonValue;
   }
+
+  const policySnapshotHash = graphForHash ? computePolicySnapshotHashFromCompiledGraph(graphForHash) : '';
 
   const definition = await prisma.askableWmDefinition.create({
     data: {
@@ -109,6 +145,8 @@ export async function registerAskableWmDefinition(
       sourceArtifactRef: input.sourceArtifactRef,
       status: input.status ?? 'DRAFT',
       compiledGraphJson,
+      policySnapshotHash,
+      registrationSource: input.registrationSource?.trim() || null,
     },
   });
 

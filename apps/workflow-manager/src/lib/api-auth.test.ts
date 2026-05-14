@@ -4,6 +4,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import {
   assertCanMutate,
   assertInternalMetricsAuthorized,
+  assertMutatingTenantIdAllowed,
   assertWorkflowCompletionAuthorized,
   isWorkflowManagerBearerAuthorized,
 } from './api-auth';
@@ -26,6 +27,7 @@ describe('api-auth (W4 JWT + static Bearer)', () => {
     delete process.env.WORKFLOW_MANAGER_JWT_ISSUER;
     delete process.env.WORKFLOW_MANAGER_JWT_AUDIENCE;
     delete process.env.WORKFLOW_MANAGER_METRICS_SCRAPE_TOKEN;
+    delete process.env.WORKFLOW_MANAGER_MUTATING_TENANT_IDS;
   });
 
   afterEach(() => {
@@ -150,5 +152,30 @@ describe('api-auth (W4 JWT + static Bearer)', () => {
       headers: { Authorization: 'Bearer wm-static-secret' },
     });
     expect(assertInternalMetricsAuthorized(ok)).toBeNull();
+  });
+});
+
+describe('assertMutatingTenantIdAllowed (W4 tenant allowlist)', () => {
+  beforeEach(() => {
+    delete process.env.WORKFLOW_MANAGER_MUTATING_TENANT_IDS;
+  });
+
+  afterEach(() => {
+    delete process.env.WORKFLOW_MANAGER_MUTATING_TENANT_IDS;
+  });
+
+  it('returns null when allowlist env is unset', () => {
+    expect(assertMutatingTenantIdAllowed('any-tenant', 'cid')).toBeNull();
+  });
+
+  it('returns null when tenant is in allowlist', () => {
+    process.env.WORKFLOW_MANAGER_MUTATING_TENANT_IDS = 'a, b';
+    expect(assertMutatingTenantIdAllowed('b', 'cid')).toBeNull();
+  });
+
+  it('returns 403 when tenant is not in allowlist', () => {
+    process.env.WORKFLOW_MANAGER_MUTATING_TENANT_IDS = 'only-me';
+    const res = assertMutatingTenantIdAllowed('other', 'corr-1');
+    expect(res?.status).toBe(403);
   });
 });

@@ -47,6 +47,7 @@ export {
   compiledParallelMapSchema,
   compiledWorkflowGraphSchema,
   compiledStepSchema,
+  computePolicySnapshotHashFromCompiledGraph,
   hasCompileErrors,
   resolveWorkflowInputFormat,
   type CompiledWorkflowGraph,

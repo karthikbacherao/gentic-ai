@@ -12,6 +12,7 @@ import { applyRedisStreamCompletionEnvelope } from '@/lib/wm-apply-completion';
 
 /**
  * One blocking read + durable apply + XACK (cron / sidecar can POST periodically).
+ * **W2:** Reads **`askable:wm:completion:v1`** consumer group; completion envelopes and **`ORCHESTRATOR_WAKE`** share this stream.
  * Requires `WORKFLOW_MANAGER_REDIS_URL` and Bearer when `WORKFLOW_MANAGER_API_TOKEN` is set.
  */
 export async function POST(request: NextRequest) {

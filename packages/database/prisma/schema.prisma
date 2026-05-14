@@ -1355,6 +1355,8 @@ model AskableWmDefinition {
   sourceArtifactRef  String? /// Optional pointer to git/blob path
   compiledGraphJson  Json? /// Cached compiled step graph (Phase 1 optional)
   policySnapshotHash String                    @default("")
+  /// W13 — owning component label (e.g. **`agent-mem`**, **`workflow-manager-dashboard`**); optional for operator TENANT defs.
+  registrationSource String?                  @db.VarChar(256)
   status             AskableWmDefinitionStatus @default(DRAFT)
   createdAt          DateTime                  @default(now())
   updatedAt          DateTime                  @updatedAt
@@ -1367,6 +1369,9 @@ model AskableWmDefinition {
 }
 
 /// Durable workflow instance (Workflow as a Service).
+/// **W1:** Status, **`currentStepId`**, and **append-only `AskableWmTransition`** rows are authoritative for lifecycle,
+/// **`parallelMap`** join (via **`STEP_SHARD_COMPLETED`** / **`JOIN_SATISFIED`**), and **HITL** (**`HITL_*`** + **`AWAITING_HUMAN`**).
+/// Optional **`checkpointRef`** points at large checkpoint blobs in the data plane (crawl/checkpoint stores); not required for short workflows.
 model AskableWmInstance {
   id                String                  @id @default(cuid())
   tenantId          String
@@ -1377,8 +1382,13 @@ model AskableWmInstance {
   currentStepId     String?
   inputPayloadRef   String? /// Data-plane reference when payload is large
   inputPayloadJson  Json? /// Bounded inline input for Phase 1 (control-plane only when small)
+  /// Optional pointer to durable checkpoint payload (Supabase Storage / blob table / external ref). WM spec §12.2.
+  checkpointRef     String?                 @db.Text
+  checkpointUpdatedAt DateTime?
   correlationId     String
   idempotencyKey    String? /// Dedupe starts per tenant when provided
+  /// W12 — caller label at start; **required** (when WM **`WORKFLOW_MANAGER_SYSTEM_DEFINITION_REGISTRATION_SECRET`** is set) for instances whose definition has **`workflowClass: SYSTEM`**.
+  registrationSource String?                @db.VarChar(256)
   startedAt         DateTime                @default(now())
   updatedAt         DateTime                @updatedAt
 
@@ -1393,11 +1403,13 @@ model AskableWmInstance {
 }
 
 /// Append-only transition / completion events for replay and audit (Supabase source of truth).
+/// **W1:** Join / shard progress, retries, HITL, pause/interrupt/resume, and completions are expressed as typed rows here
+/// (see **`type`** + **`payloadJson`**); Redis mirrors at-least-once delivery only (**W2**).
 model AskableWmTransition {
   id          String   @id @default(cuid())
   instanceId  String
   seq         Int /// Monotonic per instance; assign in application transaction
-  type        String /// e.g. STEP_STARTED, STEP_COMPLETED, STEP_FAILED, STEP_SHARD_COMPLETED, STEP_RETRY_SCHEDULED, JOIN_SATISFIED, HITL_REQUESTED, HITL_RESOLVED
+  type        String /// e.g. STEP_STARTED, STEP_COMPLETED, STEP_FAILED, STEP_SHARD_COMPLETED, STEP_RETRY_SCHEDULED, JOIN_SATISFIED, HITL_REQUESTED, HITL_RESOLVED, PAUSE, INTERRUPT, RESUME
   stepId      String?
   shardId     String? /// Optional shard key for parallelMap joins
   payloadJson Json?

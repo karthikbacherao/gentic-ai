@@ -477,7 +477,7 @@ Every step dispatch **must** include at minimum:
 | WM5 | **K8s executor adapter** | Dispatch to **system/worker** pods; bounded retries per shard |
 | WM6 | **AgentMem registration** | Library-owned definitions **registered** at startup; start/status from **`agent-mem`** |
 | WM7 | **HITL step** | `awaiting_human` + email (or stub) + **`HITL_RESOLVED`** path |
-| WM8 | **Replay / chaos** | Kill Redis consumer or worker; recover from **Supabase** + redelivered messages without corrupt joins |
+| WM8 | **Replay / chaos** | Kill Redis consumer or worker; recover from **Supabase** + redelivered messages without corrupt joins (**Phase 1:** opt-in **`wm-w18-replay.integration.test.ts`** in **`apps/workflow-manager`** — **`WM_REPLAY_INTEGRATION`**, **`DATABASE_URL`**, optional **`WORKFLOW_MANAGER_REDIS_URL`**) |
 | WM9 | **Observability** | Correlation id end-to-end; redaction defaults (**S5**) |
 
 ---

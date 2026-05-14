@@ -4,11 +4,13 @@ import { z } from 'zod';
 import type { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
 import { getFirstWorkflowStep, buildHumanApprovalHitlPayload, buildWorkflowStepDispatchPayload } from '@repo/lib/gentic/wm';
-import { assertCanMutate, assertCanRead } from '@/lib/api-auth';
+import { assertCanMutate, assertCanRead, assertMutatingTenantIdAllowed } from '@/lib/api-auth';
 import { getCorrelationId, getIdempotencyKey, requireTenantIdParam } from '@/lib/wm-http';
 import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
 import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
 import { incrementWmHttpInstancesStarted } from '@/lib/wm-metrics';
+import { notifyHitlRequestedWebhook } from '@/lib/wm-hitl-notify';
+import { assertSystemInstanceStartAllowed } from '@/lib/wm-system-class';
 
 const postStartBody = z.object({
   tenantId: z.string().min(1).max(256),
@@ -16,6 +18,8 @@ const postStartBody = z.object({
   definitionVersion: z.string().min(1).max(128),
   userId: z.string().max(256).optional(),
   inputPayloadJson: z.record(z.unknown()).optional(),
+  /** W12 — caller audit when starting **SYSTEM** definitions (required with WM system registration secret). */
+  registrationSource: z.string().min(1).max(256).optional(),
   /** Body fallback if header omitted */
   correlationId: z.string().max(256).optional(),
   idempotencyKey: z.string().max(256).optional(),
@@ -35,8 +39,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const tenantDenied = assertMutatingTenantIdAllowed(tenantId, correlationId);
+  if (tenantDenied) return tenantDenied;
+
   const statusRaw = searchParams.get('status')?.trim();
   const definitionKey = searchParams.get('definitionKey')?.trim();
+  const definitionVersion = searchParams.get('definitionVersion')?.trim();
   const take = Math.min(Number(searchParams.get('limit') ?? '50') || 50, 200);
 
   const allowedStatus = new Set<string>([
@@ -66,6 +74,7 @@ export async function GET(request: NextRequest) {
         }
       : {}),
     ...(definitionKey ? { definitionKey } : {}),
+    ...(definitionVersion ? { definitionVersion } : {}),
   };
 
   try {
@@ -112,6 +121,9 @@ export async function POST(request: NextRequest) {
   const headerIdem = getIdempotencyKey(request);
   const idempotencyKey = headerIdem ?? body.idempotencyKey?.trim();
 
+  const tenantDenied = assertMutatingTenantIdAllowed(body.tenantId, effectiveCorrelation);
+  if (tenantDenied) return tenantDenied;
+
   if (idempotencyKey) {
     const existing = await prisma.askableWmInstance.findFirst({
       where: { tenantId: body.tenantId, idempotencyKey },
@@ -148,10 +160,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const systemStartGate = assertSystemInstanceStartAllowed(
+    request,
+    definition.workflowClass,
+    body.registrationSource,
+    effectiveCorrelation,
+  );
+  if (systemStartGate) return systemStartGate;
+
   const firstStep = getFirstWorkflowStep(definition.compiledGraphJson);
 
   try {
     let hitlStart: { stepId: string; resumeToken: string; expiresAt?: string } | undefined;
+    let hitlNotifySha: string | undefined;
+    let hitlNotifyExpires: string | undefined;
 
     const instance = await prisma.$transaction(async (tx) => {
       const inst = await tx.askableWmInstance.create({
@@ -162,6 +184,7 @@ export async function POST(request: NextRequest) {
           definitionVersion: body.definitionVersion,
           correlationId: effectiveCorrelation,
           idempotencyKey: idempotencyKey ?? null,
+          registrationSource: body.registrationSource?.trim() || null,
           inputPayloadJson:
             body.inputPayloadJson === undefined
               ? undefined
@@ -180,7 +203,12 @@ export async function POST(request: NextRequest) {
           seq: 0,
           type: 'INSTANCE_CREATED',
           actorType: 'system',
-          payloadJson: { correlationId: effectiveCorrelation },
+          payloadJson: {
+            correlationId: effectiveCorrelation,
+            ...(body.registrationSource?.trim()
+              ? { registrationSource: body.registrationSource.trim() }
+              : {}),
+          },
         },
       });
       if (firstStep) {
@@ -212,6 +240,14 @@ export async function POST(request: NextRequest) {
                 ? hitlPayload.payloadJson.hitlExpiresAt
                 : undefined,
           };
+          hitlNotifySha =
+            typeof hitlPayload.payloadJson.resumeTokenSha256 === 'string'
+              ? hitlPayload.payloadJson.resumeTokenSha256
+              : undefined;
+          hitlNotifyExpires =
+            typeof hitlPayload.payloadJson.hitlExpiresAt === 'string'
+              ? hitlPayload.payloadJson.hitlExpiresAt
+              : undefined;
           await tx.askableWmTransition.create({
             data: {
               instanceId: inst.id,
@@ -251,6 +287,19 @@ export async function POST(request: NextRequest) {
           parallelMap: firstStep.parallelMap,
         }),
       );
+    }
+
+    if (hitlStart && hitlNotifySha) {
+      void notifyHitlRequestedWebhook({
+        tenantId: instance.tenantId,
+        instanceId: instance.id,
+        stepId: hitlStart.stepId,
+        definitionKey: body.definitionKey,
+        definitionVersion: body.definitionVersion,
+        correlationId: effectiveCorrelation,
+        hitlExpiresAt: hitlNotifyExpires,
+        resumeTokenSha256: hitlNotifySha,
+      });
     }
 
     incrementWmHttpInstancesStarted();

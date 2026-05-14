@@ -3,7 +3,10 @@ import type { WmRedisQueueDepthSnapshot } from './wm-redis-queue-depths';
 import {
   formatPrometheusMetrics,
   getWmHttpMetricsSnapshot,
+  incrementWmHitlNotifyWebhookAttempt,
+  incrementWmHttpBackpressure429,
   incrementWmHttpCompletionsAccepted,
+  incrementWmHttpInstanceInterrupt,
   incrementWmHttpInstancesStarted,
   resetWmHttpMetricsForTests,
 } from './wm-metrics';
@@ -15,9 +18,18 @@ describe('wm-metrics', () => {
   it('formatPrometheusMetrics includes counters and process lines', () => {
     incrementWmHttpCompletionsAccepted();
     incrementWmHttpInstancesStarted();
+    incrementWmHttpBackpressure429();
+    incrementWmHttpInstanceInterrupt();
+    incrementWmHitlNotifyWebhookAttempt();
     const text = formatPrometheusMetrics();
     expect(text).toContain('wm_http_completions_accepted_total 1');
     expect(text).toContain('wm_http_instances_started_total 1');
+    expect(text).toContain('wm_http_completion_backpressure_429_total 1');
+    expect(text).toContain('wm_http_instance_interrupt_total 1');
+    expect(text).toContain('wm_hitl_notify_webhook_attempt_total 1');
+    expect(text).toContain('wm_http_instance_pause_total 0');
+    expect(text).toContain('wm_http_instance_resume_total 0');
+    expect(text).toContain('wm_hitl_notify_webhook_failure_total 0');
     expect(text).toContain('wm_process_uptime_seconds');
     expect(text).toContain('wm_process_resident_memory_bytes');
   });

@@ -109,7 +109,7 @@ Order in **`src/lib/workflow-stub.ts`**: **Workflow Manager v1** (when **`AGENT_
 | **`AGENT_MEM_WORKFLOW_SKIP_WEBHOOK_WHEN_WM_CONFIGURED`** | When **`1`** / **`true`** / **`yes`** and WM base URL is set: if WM does not accept the event and strict mode is off, **skip** **`AGENT_MEM_WORKFLOW_WEBHOOK_URL`** (**W14**). |
 | **`AGENT_MEM_WM_AUTO_COMPLETE_MEM_INGEST_STEP`** | When **`1`** / **`true`** / **`yes`** and WM returns **accepted** with **`instanceId`**: **`POST /api/v1/workflow-completions`** (**`STEP_COMPLETED`**) for the mem-ingest step so the graph advances without a separate executor (**W14**). Off by default to avoid surprising double completion if a dispatch worker also completes the same step. |
 | **`AGENT_MEM_WM_MEM_INGEST_STEP_ID`** | Step id for the auto-complete path (default **`ingest_event`**, matching bundled ingest Markdown). |
-| **`AGENT_MEM_WORKFLOW_MANAGER_*`** | Durable WM **`apps/workflow-manager`** **v1** REST under **`/api/v1/*`** (default). Set **`AGENT_MEM_WORKFLOW_MANAGER_API_MODE=legacy`** only if you still run the old **`/v1/workflows/*`** shim. **`AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID`** (or **`AGENT_MEM_FIXED_TENANT_ID`**) supplies tenant when an event omits **`tenantId`**. Bearer must match **`WORKFLOW_MANAGER_API_TOKEN`**. WM needs Gemini to compile the bundled AgentMem ingest Markdown on first register. See **`src/lib/workflow-manager-client.ts`**. |
+| **`AGENT_MEM_WORKFLOW_MANAGER_*`** | Durable WM **`apps/workflow-manager`** **v1** REST under **`/api/v1/*`** (default). Set **`AGENT_MEM_WORKFLOW_MANAGER_API_MODE=legacy`** only if you still run the old **`/v1/workflows/*`** shim. **`AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID`** (or **`AGENT_MEM_FIXED_TENANT_ID`**) supplies tenant when an event omits **`tenantId`**. Bearer must match **`WORKFLOW_MANAGER_API_TOKEN`**. When WM sets **`WORKFLOW_MANAGER_SYSTEM_DEFINITION_REGISTRATION_SECRET`**, set **`AGENT_MEM_WORKFLOW_MANAGER_SYSTEM_REGISTRATION_SECRET`** to the same value so v1 **`POST /definitions`** and **`POST /instances`** send **`X-WM-System-Registration`**; bodies include **`registrationSource: agent-mem`** (**W12**/**W13**). WM needs Gemini to compile the bundled AgentMem ingest Markdown on first register. See **`src/lib/workflow-manager-client.ts`**. |
 | **`AGENT_MEM_WORKFLOW_RUNTIME_BASE_URL`** | Base URL of agent-runtime super (**trailing slashes stripped**). **`POST`** **`{ payload: <workflow event JSON> }`** to **`/jobs`**. |
 | **`AGENT_MEM_WORKFLOW_RUNTIME_BEARER`** | Optional auth to super. |
 | **`AGENT_MEM_WORKFLOW_RUNTIME_TIMEOUT_MS`** | Submit timeout (clamped **1000–60000**, default **15000**). |
@@ -217,7 +217,7 @@ Schemas and parsers: **`packages/lib/src/gentic/mem/workflow-events.ts`** (**`pa
 npm test
 ```
 
-Integration / e2e style tests may require **`REDIS_URL`** and flags such as **`AGENT_MEM_E2E=1`** (see test files).
+Integration / e2e style tests may require **`REDIS_URL`** and flags such as **`AGENT_MEM_E2E=1`** (see test files). **`src/lib/workflow-stub.test.ts`** covers durable WM egress ordering (**W14**) with mocked HTTP clients.
 
 ```bash
 npm run load:harness

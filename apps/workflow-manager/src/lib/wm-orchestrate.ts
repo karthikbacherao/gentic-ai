@@ -13,7 +13,13 @@ export type AdvanceAfterStepCompletedResult = {
   nextStepId?: string;
   redisDispatch?: { published: boolean; streamId?: string; error?: string };
   /** Present when the enqueued step is **`human_approval`**: plaintext token is shown once (store durably only the hash on `HITL_REQUESTED`). */
-  hitlAwaiting?: { stepId: string; resumeToken: string; expiresAt?: string };
+  hitlAwaiting?: {
+    stepId: string;
+    resumeToken: string;
+    expiresAt?: string;
+    /** For optional **W10** webhook (never send plaintext token off-box). */
+    resumeTokenSha256?: string;
+  };
 };
 
 export type RunAdvanceInTxOptions = {
@@ -127,6 +133,10 @@ export async function runAdvanceAfterStepCompletedInTx(
         expiresAt:
           typeof hitlPayload.payloadJson.hitlExpiresAt === 'string'
             ? hitlPayload.payloadJson.hitlExpiresAt
+            : undefined,
+        resumeTokenSha256:
+          typeof hitlPayload.payloadJson.resumeTokenSha256 === 'string'
+            ? hitlPayload.payloadJson.resumeTokenSha256
             : undefined,
       };
       await tx.askableWmTransition.create({

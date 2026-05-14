@@ -1,0 +1,59 @@
+name: Workflow Manager — register definitions (CI)
+
+# **W15:** optional registration of **`apps/workflow-manager/content/workflows/*.md`**
+# against a deployed WM when repository secrets are configured.
+#
+# Secrets (repo Settings → Secrets):
+#   WM_CI_REGISTER_BASE_URL   — e.g. https://workflow-manager.example.com
+#   WM_CI_REGISTER_TOKEN      — Bearer matching target WM **`WORKFLOW_MANAGER_API_TOKEN`**
+# Optional secrets / variables:
+#   WM_CI_SYSTEM_REGISTRATION_SECRET — when **`WORKFLOW_MANAGER_CI_WORKFLOW_CLASS=SYSTEM`**, must match WM **`WORKFLOW_MANAGER_SYSTEM_DEFINITION_REGISTRATION_SECRET`**
+#   WM_CI_TENANT_ID (variable) — defaults to **workflowManagerLocal** in the script if unset
+#   WM_CI_WORKFLOW_CLASS (variable) — **SYSTEM** \| **TENANT** (default **TENANT**)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/workflow-manager/content/workflows/**'
+      - 'apps/workflow-manager/scripts/verify-workflow-definitions-registered.ts'
+      - '.github/workflows/workflow-manager-ci-register-definitions.yml'
+
+jobs:
+  register-definitions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Skip on forks / until secrets are added (compare to empty is unsupported for secrets; use optional job output pattern)
+    if: github.event.repository.fork == false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Register workflow Markdown to WM
+        env:
+          WORKFLOW_MANAGER_CI_REGISTER_BASE_URL: ${{ secrets.WM_CI_REGISTER_BASE_URL }}
+          WORKFLOW_MANAGER_CI_REGISTER_TOKEN: ${{ secrets.WM_CI_REGISTER_TOKEN }}
+          WORKFLOW_MANAGER_CI_TENANT_ID: ${{ vars.WM_CI_TENANT_ID }}
+          WORKFLOW_MANAGER_CI_WORKFLOW_CLASS: ${{ vars.WM_CI_WORKFLOW_CLASS }}
+          WORKFLOW_MANAGER_CI_SYSTEM_REGISTRATION_SECRET: ${{ secrets.WM_CI_SYSTEM_REGISTRATION_SECRET }}
+        run: npm run wm:ci-register-definitions --workspace workflow-manager
+
+      - name: Verify committed Markdown keys exist on WM
+        env:
+          WORKFLOW_MANAGER_VERIFY_DEFINITIONS_BASE_URL: ${{ secrets.WM_CI_REGISTER_BASE_URL }}
+          WORKFLOW_MANAGER_VERIFY_DEFINITIONS_TOKEN: ${{ secrets.WM_CI_REGISTER_TOKEN }}
+          WORKFLOW_MANAGER_VERIFY_DEFINITIONS_TENANT_ID: ${{ vars.WM_CI_TENANT_ID }}
+        run: npm run wm:verify-definitions-registered --workspace workflow-manager

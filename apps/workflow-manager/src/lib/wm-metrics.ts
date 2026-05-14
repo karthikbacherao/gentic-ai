@@ -6,11 +6,23 @@ import type { WmRedisQueueDepthSnapshot } from '@/lib/wm-redis-queue-depths';
  */
 let httpCompletionsAccepted = 0;
 let httpInstancesStarted = 0;
+let httpBackpressure429 = 0;
+let httpInstancePause = 0;
+let httpInstanceInterrupt = 0;
+let httpInstanceResume = 0;
+let hitlNotifyWebhookAttempt = 0;
+let hitlNotifyWebhookFailure = 0;
 
 /** Test-only reset (Vitest). */
 export function resetWmHttpMetricsForTests(): void {
   httpCompletionsAccepted = 0;
   httpInstancesStarted = 0;
+  httpBackpressure429 = 0;
+  httpInstancePause = 0;
+  httpInstanceInterrupt = 0;
+  httpInstanceResume = 0;
+  hitlNotifyWebhookAttempt = 0;
+  hitlNotifyWebhookFailure = 0;
 }
 
 export function incrementWmHttpCompletionsAccepted(): void {
@@ -21,13 +33,49 @@ export function incrementWmHttpInstancesStarted(): void {
   httpInstancesStarted += 1;
 }
 
+export function incrementWmHttpBackpressure429(): void {
+  httpBackpressure429 += 1;
+}
+
+export function incrementWmHttpInstancePause(): void {
+  httpInstancePause += 1;
+}
+
+export function incrementWmHttpInstanceInterrupt(): void {
+  httpInstanceInterrupt += 1;
+}
+
+export function incrementWmHttpInstanceResume(): void {
+  httpInstanceResume += 1;
+}
+
+export function incrementWmHitlNotifyWebhookAttempt(): void {
+  hitlNotifyWebhookAttempt += 1;
+}
+
+export function incrementWmHitlNotifyWebhookFailure(): void {
+  hitlNotifyWebhookFailure += 1;
+}
+
 export function getWmHttpMetricsSnapshot(): {
   httpCompletionsAccepted: number;
   httpInstancesStarted: number;
+  httpBackpressure429: number;
+  httpInstancePause: number;
+  httpInstanceInterrupt: number;
+  httpInstanceResume: number;
+  hitlNotifyWebhookAttempt: number;
+  hitlNotifyWebhookFailure: number;
 } {
   return {
     httpCompletionsAccepted,
     httpInstancesStarted,
+    httpBackpressure429,
+    httpInstancePause,
+    httpInstanceInterrupt,
+    httpInstanceResume,
+    hitlNotifyWebhookAttempt,
+    hitlNotifyWebhookFailure,
   };
 }
 
@@ -35,7 +83,16 @@ export function getWmHttpMetricsSnapshot(): {
 export function formatPrometheusMetrics(redis?: WmRedisQueueDepthSnapshot): string {
   const uptime = process.uptime();
   const rss = process.memoryUsage().rss;
-  const { httpCompletionsAccepted: c, httpInstancesStarted: i } = getWmHttpMetricsSnapshot();
+  const {
+    httpCompletionsAccepted: c,
+    httpInstancesStarted: i,
+    httpBackpressure429: b429,
+    httpInstancePause: p,
+    httpInstanceInterrupt: intr,
+    httpInstanceResume: rsum,
+    hitlNotifyWebhookAttempt: hnA,
+    hitlNotifyWebhookFailure: hnF,
+  } = getWmHttpMetricsSnapshot();
   const lines = [
     '# HELP wm_process_uptime_seconds Uptime of the Node.js process.',
     '# TYPE wm_process_uptime_seconds gauge',
@@ -49,6 +106,24 @@ export function formatPrometheusMetrics(redis?: WmRedisQueueDepthSnapshot): stri
     '# HELP wm_http_instances_started_total Instance start HTTP requests that created a new row (not idempotent dedupe).',
     '# TYPE wm_http_instances_started_total counter',
     `wm_http_instances_started_total ${i}`,
+    '# HELP wm_http_completion_backpressure_429_total Completion HTTP requests rejected with 429 (Redis completion stream XLEN cap, W17).',
+    '# TYPE wm_http_completion_backpressure_429_total counter',
+    `wm_http_completion_backpressure_429_total ${b429}`,
+    '# HELP wm_http_instance_pause_total Successful POST instance pause (W11).',
+    '# TYPE wm_http_instance_pause_total counter',
+    `wm_http_instance_pause_total ${p}`,
+    '# HELP wm_http_instance_interrupt_total Successful POST instance interrupt (W11).',
+    '# TYPE wm_http_instance_interrupt_total counter',
+    `wm_http_instance_interrupt_total ${intr}`,
+    '# HELP wm_http_instance_resume_total Successful POST instance resume (W11).',
+    '# TYPE wm_http_instance_resume_total counter',
+    `wm_http_instance_resume_total ${rsum}`,
+    '# HELP wm_hitl_notify_webhook_attempt_total HITL notify webhook POST attempts (W10).',
+    '# TYPE wm_hitl_notify_webhook_attempt_total counter',
+    `wm_hitl_notify_webhook_attempt_total ${hnA}`,
+    '# HELP wm_hitl_notify_webhook_failure_total HITL notify webhook failures (non-2xx or network, W10).',
+    '# TYPE wm_hitl_notify_webhook_failure_total counter',
+    `wm_hitl_notify_webhook_failure_total ${hnF}`,
   ];
   if (redis) {
     lines.push(

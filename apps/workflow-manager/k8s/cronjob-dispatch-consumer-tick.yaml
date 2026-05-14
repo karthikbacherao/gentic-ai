@@ -1,0 +1,48 @@
+# Periodic **POST** to **`/api/v1/internal/dispatch-consumer/tick`** (**W6** dev / sequential stub path).
+# Requires WM **`WORKFLOW_MANAGER_REDIS_URL`** and **`WORKFLOW_MANAGER_SEQUENTIAL_DISPATCH_STUB=1`** on the Workflow Manager Deployment.
+# Do not run alongside **`dispatch-worker/tick`** on the same dispatch entries without understanding dedupe (see **`k8s/README.md`** and main app README).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: workflow-manager-dispatch-consumer-tick
+  labels:
+    app.kubernetes.io/name: workflow-manager
+    app.kubernetes.io/component: internal-tick
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 600
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: tick
+              image: curlimages/curl:8.11.0
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: WM_BASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: workflow-manager-internal-tick
+                      key: wm-base-url
+                - name: WM_API_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: workflow-manager-internal-tick
+                      key: wm-api-token
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  base="$(printf '%s' "$WM_BASE_URL" | sed 's:/*$::')"
+                  if [ -z "$base" ]; then echo "wm-base-url empty"; exit 1; fi
+                  set -- curl -sS -f -X POST "${base}/api/v1/internal/dispatch-consumer/tick"
+                  if [ -n "${WM_API_TOKEN:-}" ]; then
+                    set -- "$@" -H "Authorization: Bearer ${WM_API_TOKEN}"
+                  fi
+                  exec "$@"

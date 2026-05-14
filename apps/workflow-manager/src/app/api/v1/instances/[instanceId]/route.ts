@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import prisma from '@repo/database';
-import { assertCanRead } from '@/lib/api-auth';
+import { assertCanRead, assertMutatingTenantIdAllowed } from '@/lib/api-auth';
 import { getCorrelationId, requireTenantIdParam } from '@/lib/wm-http';
 
 type RouteContext = { params: Promise<{ instanceId: string }> };
@@ -18,6 +18,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
       { status: 400, headers: { 'X-Correlation-Id': correlationId } },
     );
   }
+
+  const tenantDenied = assertMutatingTenantIdAllowed(tenantId, correlationId);
+  if (tenantDenied) return tenantDenied;
 
   const transitionTake = Math.min(
     Math.max(Number(searchParams.get('transitionLimit') ?? '500') || 500, 1),

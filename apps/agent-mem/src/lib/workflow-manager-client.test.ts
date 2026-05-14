@@ -60,9 +60,10 @@ describe('workflow-manager-client', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('/api/v1/instances');
     expect(init.method).toBe('POST');
-    const body = JSON.parse(String(init.body)) as { tenantId?: string; definitionKey?: string };
+    const body = JSON.parse(String(init.body)) as { tenantId?: string; definitionKey?: string; registrationSource?: string };
     expect(body.tenantId).toBe('t1');
     expect(body.definitionKey).toBe('agent-mem.events.ingest');
+    expect(body.registrationSource).toBe('agent-mem');
   });
 
   it('legacy API mode still calls memory-events:start', async () => {
@@ -88,6 +89,22 @@ describe('workflow-manager-client', () => {
       tenantId: 't1',
     });
     expect(ok).toBe(false);
+  });
+
+  it('sends X-WM-System-Registration on v1 when AGENT_MEM_WORKFLOW_MANAGER_SYSTEM_REGISTRATION_SECRET is set', async () => {
+    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
+    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_SYSTEM_REGISTRATION_SECRET', 'shared-secret');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(v1InstanceBody('inst-hdr'), { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await startWorkflowManagerMemoryEventIfConfigured({
+      eventType: 'mem.node.added',
+      tenantId: 't1',
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const hdrs = new Headers(init.headers as HeadersInit);
+    expect(hdrs.get('x-wm-system-registration')).toBe('shared-secret');
   });
 
   it('durable start retries and eventually succeeds (v1)', async () => {
@@ -195,6 +212,8 @@ describe('workflow-manager-client', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('/api/v1/definitions');
     expect(init.method).toBe('POST');
+    const regBody = JSON.parse(String(init.body)) as { registrationSource?: string };
+    expect(regBody.registrationSource).toBe('agent-mem');
   });
 
   it('reads instance status when WM v1 returns nested instance', async () => {

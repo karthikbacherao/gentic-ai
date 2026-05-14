@@ -33,6 +33,7 @@ export async function saveWorkflowDefinition(
         sourceMarkdown: content,
         inputFormat: 'auto',
         compile: true,
+        registrationSource: 'workflow-manager-dashboard',
       });
       if (wm.ok === false) {
         if (wm.error === 'missing_gemini_for_compile') {
@@ -94,6 +95,7 @@ export async function createWorkflowDefinition(
         sourceMarkdown: initial,
         inputFormat: 'auto',
         compile: true,
+        registrationSource: 'workflow-manager-dashboard',
       });
       if (wm.ok === false) {
         if (wm.error === 'missing_gemini_for_compile') {

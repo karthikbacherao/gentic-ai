@@ -2,8 +2,10 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import prisma from '@repo/database';
 import { registerAskableWmDefinition, type RegisterAskableWmDefinitionInput } from '@/lib/wm-register-definition';
-import { assertCanMutate, assertCanRead } from '@/lib/api-auth';
+import { assertCanMutate, assertCanRead, assertMutatingTenantIdAllowed } from '@/lib/api-auth';
 import { getCorrelationId } from '@/lib/wm-http';
+import { getWorkflowManagerMutatingTenantAllowlist } from '@/lib/env';
+import { assertSystemWorkflowClassRegistrationAllowed } from '@/lib/wm-system-class';
 
 const postBodySchema = z.object({
   tenantId: z.string().min(1),
@@ -16,6 +18,9 @@ const postBodySchema = z.object({
   inputFormat: z.enum(['markdown', 'text', 'auto']).optional(),
   compilerModel: z.string().optional().nullable(),
   compile: z.boolean().optional(),
+  compiledGraphJson: z.unknown().optional(),
+  /** W13 — owning component id (e.g. **`workflow-manager-dashboard`**, **`agent-mem`**). */
+  registrationSource: z.string().min(1).max(256).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -23,7 +28,9 @@ export async function GET(request: NextRequest) {
   if (auth) return auth;
 
   const correlationId = getCorrelationId(request);
+  const allow = getWorkflowManagerMutatingTenantAllowlist();
   const definitions = await prisma.askableWmDefinition.findMany({
+    ...(allow?.length ? { where: { tenantId: { in: [...allow] } } } : {}),
     orderBy: [{ tenantId: 'asc' }, { definitionKey: 'asc' }, { definitionVersion: 'desc' }],
     take: 200,
   });
@@ -57,6 +64,16 @@ export async function POST(request: NextRequest) {
       { status: 400, headers: { 'X-Correlation-Id': correlationId } },
     );
   }
+
+  const tenantDenied = assertMutatingTenantIdAllowed(parsed.data.tenantId, correlationId);
+  if (tenantDenied) return tenantDenied;
+
+  const sysGate = assertSystemWorkflowClassRegistrationAllowed(
+    request,
+    parsed.data.workflowClass,
+    correlationId,
+  );
+  if (sysGate) return sysGate;
 
   try {
     const result = await registerAskableWmDefinition(parsed.data as RegisterAskableWmDefinitionInput);

@@ -9,6 +9,7 @@ import {
 } from '@/lib/wm-step-failure';
 import { maybeRetryStepAfterFailedCompletion, type StepRetryResult } from '@/lib/wm-step-retry';
 import { finalizeHitlResolutionAfterAppend, type HitlResolveResult } from '@/lib/wm-hitl';
+import { notifyHitlIfAwaitingFromAdvance } from '@/lib/wm-hitl-notify';
 
 const INSTANCE_STATUSES = [
   'PENDING',
@@ -310,6 +311,16 @@ export async function applyRedisStreamCompletionEnvelope(
         stepId: envelope.stepId.trim(),
         correlationId: envelope.correlationId,
       });
+      if (parallelMapJoin.action === 'joined') {
+        notifyHitlIfAwaitingFromAdvance({
+          tenantId: envelope.tenantId,
+          instanceId: envelope.instanceId,
+          definitionKey: inst.definitionKey,
+          definitionVersion: inst.definitionVersion,
+          correlationId: envelope.correlationId,
+          advance: parallelMapJoin.advance,
+        });
+      }
     }
 
     let stepFailure: FinalizeStepFailureResult | undefined;
@@ -336,6 +347,16 @@ export async function applyRedisStreamCompletionEnvelope(
           correlationId: envelope.correlationId,
           viaTimeout,
         });
+        if (hitlResolve.action === 'approved') {
+          notifyHitlIfAwaitingFromAdvance({
+            tenantId: envelope.tenantId,
+            instanceId: envelope.instanceId,
+            definitionKey: inst.definitionKey,
+            definitionVersion: inst.definitionVersion,
+            correlationId: envelope.correlationId,
+            advance: hitlResolve.advance,
+          });
+        }
       }
     }
 
@@ -361,11 +382,19 @@ export async function applyRedisStreamCompletionEnvelope(
       envelope.status !== 'failed' &&
       envelope.status !== 'retry'
     ) {
-      await advanceAfterStepCompleted({
+      const advanceResult = await advanceAfterStepCompleted({
         tenantId: envelope.tenantId,
         instanceId: envelope.instanceId,
         completedStepId: envelope.stepId,
         correlationId: envelope.correlationId,
+      });
+      notifyHitlIfAwaitingFromAdvance({
+        tenantId: envelope.tenantId,
+        instanceId: envelope.instanceId,
+        definitionKey: inst.definitionKey,
+        definitionVersion: inst.definitionVersion,
+        correlationId: envelope.correlationId,
+        advance: advanceResult,
       });
     }
 

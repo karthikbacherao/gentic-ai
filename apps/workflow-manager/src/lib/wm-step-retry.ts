@@ -5,6 +5,7 @@ import {
   getWorkflowManagerMaxStepRetries,
   getWorkflowManagerRetryJitterMsMax,
 } from '@/lib/env';
+import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
 import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
 
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'INTERRUPTED']);
@@ -206,6 +207,11 @@ export async function maybeRetryStepAfterFailedCompletion(params: {
   if (txOut.redisPayload) {
     redisDispatch = await tryPublishStepDispatch(txOut.redisPayload);
   }
+  await tryPublishOrchestratorWake({
+    tenantId: params.tenantId,
+    instanceId: params.instanceId,
+    correlationId: params.correlationId ?? '',
+  });
 
   return {
     action: 'scheduled',
