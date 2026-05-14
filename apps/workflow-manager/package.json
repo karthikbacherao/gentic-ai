@@ -8,8 +8,10 @@
     "start": "next start -p 3020",
     "lint": "eslint",
     "test": "vitest run --config vitest.config.mts",
+    "test:replay-integration": "vitest run --config vitest.config.mts src/lib/wm-w18-replay.integration.test.ts",
     "wm:ci-register-definitions": "tsx scripts/ci-register-definitions.ts",
-    "wm:dispatch-worker-sample": "tsx scripts/dispatch-worker-sample-once.ts"
+    "wm:dispatch-worker-sample": "tsx scripts/dispatch-worker-sample-once.ts",
+    "wm:dispatch-executor": "tsx scripts/dispatch-executor-loop.ts"
   },
   "dependencies": {
     "@repo/database": "*",

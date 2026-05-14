@@ -8,6 +8,7 @@ import { assertCanMutate, assertCanRead } from '@/lib/api-auth';
 import { getCorrelationId, getIdempotencyKey, requireTenantIdParam } from '@/lib/wm-http';
 import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
 import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
+import { incrementWmHttpInstancesStarted } from '@/lib/wm-metrics';
 
 const postStartBody = z.object({
   tenantId: z.string().min(1).max(256),
@@ -252,6 +253,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    incrementWmHttpInstancesStarted();
     return NextResponse.json(
       {
         instance,

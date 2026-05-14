@@ -19,6 +19,27 @@ export function requireAuthForRead(): boolean {
   return process.env.WORKFLOW_MANAGER_REQUIRE_AUTH_FOR_READ === '1';
 }
 
+/** HS256 secret for **`Authorization: Bearer <jwt>`** on mutating routes (optional; use with or without **`WORKFLOW_MANAGER_API_TOKEN`**). */
+export function getWorkflowManagerJwtHs256Secret(): string | undefined {
+  const t = process.env.WORKFLOW_MANAGER_JWT_HS256_SECRET?.trim();
+  return t && t.length > 0 ? t : undefined;
+}
+
+export function getWorkflowManagerJwtIssuer(): string | undefined {
+  const t = process.env.WORKFLOW_MANAGER_JWT_ISSUER?.trim();
+  return t && t.length > 0 ? t : undefined;
+}
+
+export function getWorkflowManagerJwtAudience(): string | undefined {
+  const t = process.env.WORKFLOW_MANAGER_JWT_AUDIENCE?.trim();
+  return t && t.length > 0 ? t : undefined;
+}
+
+/** True when mutating routes require **`Authorization`** (static token and/or JWT secret configured). */
+export function isWorkflowManagerApiAuthConfigured(): boolean {
+  return Boolean(getWorkflowManagerApiToken() || getWorkflowManagerJwtHs256Secret());
+}
+
 /** If set, WM publishes orchestrator wake / completion envelopes to this Redis (stream `askable:wm:completion:v1`). */
 export function getWorkflowManagerRedisUrl(): string | undefined {
   const u = process.env.WORKFLOW_MANAGER_REDIS_URL?.trim();
@@ -103,4 +124,22 @@ export function getWorkflowManagerRetryJitterMsMax(): number {
   const n = raw !== undefined && raw.length > 0 ? Number(raw) : 5000;
   if (!Number.isFinite(n)) return 5000;
   return Math.min(300_000, Math.max(0, Math.floor(n)));
+}
+
+/**
+ * When set, **`GET /api/v1/internal/metrics`** also accepts header **`X-WM-Metrics-Token: <value>`** without mutating
+ * Bearer / JWT (**W16** Prometheus scrape ergonomics). Use a long random secret; do not reuse **`WORKFLOW_MANAGER_API_TOKEN`**.
+ */
+export function getWorkflowManagerMetricsScrapeToken(): string | undefined {
+  const t = process.env.WORKFLOW_MANAGER_METRICS_SCRAPE_TOKEN?.trim();
+  return t && t.length > 0 ? t : undefined;
+}
+
+/**
+ * **W6 dev only:** when **`1`**, the HTTP dispatch executor (**`wm:dispatch-executor`** / sample) posts synthetic
+ * **`STEP_SHARD_COMPLETED`** rows for **`parallelMap`** dispatch entries so join can complete without real shard workers.
+ * **Never** enable for production crawl/content workflows — use real shard executors instead.
+ */
+export function isWorkflowManagerDispatchExecutorSyntheticParallelMapEnabled(): boolean {
+  return process.env.WORKFLOW_MANAGER_DISPATCH_EXECUTOR_SYNTHETIC_PARALLELMAP?.trim() === '1';
 }

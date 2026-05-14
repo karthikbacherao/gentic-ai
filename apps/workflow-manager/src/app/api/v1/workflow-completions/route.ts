@@ -7,8 +7,9 @@ import {
 } from '@/lib/api-auth';
 import { getCorrelationId } from '@/lib/wm-http';
 import { publishWorkflowCompletionMessage, createWmRedisClient } from '@repo/lib/gentic/wm';
-import { getWorkflowManagerApiToken, getWorkflowManagerRedisUrl } from '@/lib/env';
+import { getWorkflowManagerRedisUrl, isWorkflowManagerApiAuthConfigured } from '@/lib/env';
 import { appendCompletionAndUpdateInstance } from '@/lib/wm-apply-completion';
+import { incrementWmHttpCompletionsAccepted } from '@/lib/wm-metrics';
 import { advanceAfterStepCompleted } from '@/lib/wm-orchestrate';
 import { maybeSatisfyParallelMapJoinAfterShard } from '@/lib/wm-parallel-join';
 import { finalizeStepFailureAfterAppend } from '@/lib/wm-step-failure';
@@ -133,9 +134,8 @@ export async function POST(request: NextRequest) {
     return authGate;
   }
 
-  const expectedApiToken = getWorkflowManagerApiToken();
   if (
-    expectedApiToken &&
+    isWorkflowManagerApiAuthConfigured() &&
     !isWorkflowManagerBearerAuthorized(request) &&
     body.type === 'HITL_RESOLVED' &&
     body.stepId?.trim()
@@ -286,6 +286,10 @@ export async function POST(request: NextRequest) {
           await redis.quit();
         }
       }
+    }
+
+    if (!skippedDuplicate) {
+      incrementWmHttpCompletionsAccepted();
     }
 
     return NextResponse.json(

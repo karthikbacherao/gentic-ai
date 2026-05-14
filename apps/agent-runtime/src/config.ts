@@ -26,7 +26,13 @@ export const config = {
 
   // Optional: direct mem repository wiring for async processors.
   // When unset, worker remains latency-sim only.
-  agentMemRedisUrl: process.env.AGENT_MEM_REDIS_URL?.trim()
+  agentMemRedisUrl: process.env.AGENT_MEM_REDIS_URL?.trim(),
+
+  /** Optional: WM **`POST /api/v1/workflow-completions`** after mem jobs when **`payload.wmStepCompletion`** is set (**W14**). */
+  workflowManagerBaseUrl:
+    process.env.AGENT_RUNTIME_WORKFLOW_MANAGER_BASE_URL?.trim() ?? "",
+  workflowManagerBearer:
+    process.env.AGENT_RUNTIME_WORKFLOW_MANAGER_BEARER?.trim() ?? "",
 };
 
 export const jobStatusSubject = (jobId: string): string =>

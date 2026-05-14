@@ -1,0 +1,54 @@
+# Long-running **W6** executor: **`npm run wm:dispatch-executor`** — **`XREADGROUP`** on
+# **`askable-wm-dispatch-workers`**, **`POST`** **`/api/v1/workflow-completions`** (**sequential**; optional
+# **`WORKFLOW_MANAGER_DISPATCH_EXECUTOR_SYNTHETIC_PARALLELMAP=1`** for **dev** synthetic **`parallelMap`** shards).
+#
+# Replace **`image`** with an image built from this monorepo (Node 20+, **`apps/workflow-manager`** installed,
+# **`npm run wm:dispatch-executor`** available). Do **not** run this **and** **`dispatch-worker/tick`** CronJob
+# against the same logical work without understanding dedupe (see **`apps/workflow-manager/README.md`**).
+#
+# Secret example:
+#   kubectl create secret generic workflow-manager-dispatch-executor \
+#     --from-literal=redis-url='redis://...' \
+#     --from-literal=wm-base-url='https://your-workflow-manager-host' \
+#     --from-literal=wm-api-token=''   # Bearer when WM sets WORKFLOW_MANAGER_API_TOKEN
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workflow-manager-dispatch-executor
+  labels:
+    app.kubernetes.io/name: workflow-manager
+    app.kubernetes.io/component: dispatch-executor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: workflow-manager-dispatch-executor
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: workflow-manager-dispatch-executor
+    spec:
+      containers:
+        - name: executor
+          image: REPLACE_WITH_WORKFLOW_MANAGER_NODE_IMAGE
+          imagePullPolicy: IfNotPresent
+          workingDir: /app/apps/workflow-manager
+          command: ["npm", "run", "wm:dispatch-executor"]
+          env:
+            - name: WORKFLOW_MANAGER_REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: workflow-manager-dispatch-executor
+                  key: redis-url
+            - name: WORKFLOW_MANAGER_DISPATCH_EXECUTOR_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: workflow-manager-dispatch-executor
+                  key: wm-base-url
+            - name: WORKFLOW_MANAGER_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: workflow-manager-dispatch-executor
+                  key: wm-api-token
+            - name: WORKFLOW_MANAGER_DISPATCH_WORKER_CONSUMER_NAME
+              value: "wm-dispatch-executor-k8s"

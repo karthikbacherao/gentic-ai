@@ -24,6 +24,7 @@ export {
   workflowDispatchPayloadSchema,
   buildWorkflowStepDispatchPayload,
   wmDispatchSequentialCompletionDedupeKey,
+  wmDispatchParallelMapSyntheticShardDedupeKey,
   type WorkflowDispatchPayload,
   type WorkflowDispatchEnvelope,
   type BuildWorkflowStepDispatchPayloadInput,

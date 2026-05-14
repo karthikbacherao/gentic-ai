@@ -36,6 +36,7 @@ apps/agent-runtime/
     types.ts           # JobRecord / RuntimeJob shapes
     mem-processors.ts  # Bridges payload → MemService.processWorkflowEvent
     mem-runtime.ts     # Singleton Redis + StubMemSpaceResolver wiring
+    wm-step-completion.ts  # Optional POST workflow-completions after mem jobs (**W14**)
   k8s/autopilot/       # Namespaces, super/system/worker Deployments, config, netpol
   Dockerfile           # Typical monorepo build context
   Dockerfile.pruned    # Turbo-pruned installs (CI / slimmer contexts)
@@ -85,6 +86,25 @@ Used when **`AGENT_MEM_REDIS_URL`** is missing **or** the payload does not yield
 | **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`** | Optional. **`POST`** target (e.g. Askable **`/api/agent-mem/workflow-llm`**) for **`processor: 'llm'`** derivation/distillation. Without it, summaries fall back to **short extract** (~**`template.truncateTo`** chars in schema). |
 | **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_BEARER`** | Bearer token for the LLM URL (typically same as **`AGENT_MEM_API_TOKEN`** on Askable). |
 | **`AGENT_MEM_WORKFLOW_LLM_TIMEOUT_MS`** | HTTP timeout when calling the workflow LLM provider (default 30s). |
+
+### Workflow Manager step completion (**W14**)
+
+When **`AGENT_RUNTIME_WORKFLOW_MANAGER_BASE_URL`** is set on the **worker**, a successfully handled mem job whose **`payload`** includes **`wmStepCompletion`** triggers **`POST /api/v1/workflow-completions`** (**`STEP_COMPLETED`**, **`actorType`**: **`executor`**). Use this when WM started an instance and the mem ingest step should complete after **`MemService.processWorkflowEvent`** succeeds.
+
+| Field on **`payload.wmStepCompletion`** | Required | Purpose |
+|------------------------------------------|----------|---------|
+| **`tenantId`** | yes | WM tenant. |
+| **`instanceId`** | yes | WM instance id. |
+| **`stepId`** | yes | Step to complete (e.g. **`ingest_event`**). |
+| **`completionDedupeKey`** | no | Defaults to **`agent-runtime:<instanceId>:<stepId>`**; align with **`wm-dispatch-seq:`** if a dispatch executor may also complete the same step. |
+| **`correlationId`** | no | Sets **`X-Correlation-Id`** on **`POST /workflow-completions`**; if omitted, top-level **`payload.correlationId`** is used when present (**W14**). |
+
+Set **`AGENT_RUNTIME_WORKFLOW_MANAGER_BEARER`** when **`WORKFLOW_MANAGER_API_TOKEN`** is configured on WM.
+
+| Variable | Purpose |
+|----------|---------|
+| **`AGENT_RUNTIME_WORKFLOW_MANAGER_BASE_URL`** | WM origin (**no trailing slash** required; stripped). When unset, **`wmStepCompletion`** is ignored. |
+| **`AGENT_RUNTIME_WORKFLOW_MANAGER_BEARER`** | Optional **`Authorization: Bearer`** for **`POST /api/v1/workflow-completions`**. |
 
 Operational tip: **`GET /jobs/:id`** can show **`status: done`** even when **`handled`** was **`false`** (e.g. invalid Zod-safe payload → parse returns **`null`**). Cross-check distilled spaces with keyed queries on agent-mem when debugging.
 

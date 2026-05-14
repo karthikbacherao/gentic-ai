@@ -4,6 +4,10 @@ import {
   ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured,
   getWorkflowManagerDefinitionIfConfigured,
   getWorkflowManagerInstanceStatusIfConfigured,
+  isAgentMemWorkflowManagerBaseUrlConfigured,
+  isAgentMemWorkflowSkipRuntimeWhenWmConfigured,
+  isAgentMemWorkflowSkipWebhookWhenWmConfigured,
+  isAgentMemWorkflowWmStrictEgressEnabled,
   listWorkflowManagerDefinitionsIfConfigured,
   registerWorkflowDefinitionIfConfigured,
   startWorkflowManagerMemoryEventDurableLifecycleIfConfigured,
@@ -22,6 +26,24 @@ describe('workflow-manager-client', () => {
 
   it('returns null client when base URL is unset', () => {
     expect(createWorkflowManagerClientFromEnv()).toBeNull();
+    expect(isAgentMemWorkflowManagerBaseUrlConfigured()).toBe(false);
+  });
+
+  it('reads W14 legacy egress skip flags from env', () => {
+    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
+    expect(isAgentMemWorkflowManagerBaseUrlConfigured()).toBe(true);
+    expect(isAgentMemWorkflowSkipRuntimeWhenWmConfigured()).toBe(false);
+    expect(isAgentMemWorkflowSkipWebhookWhenWmConfigured()).toBe(false);
+    vi.stubEnv('AGENT_MEM_WORKFLOW_SKIP_RUNTIME_WHEN_WM_CONFIGURED', '1');
+    vi.stubEnv('AGENT_MEM_WORKFLOW_SKIP_WEBHOOK_WHEN_WM_CONFIGURED', 'true');
+    expect(isAgentMemWorkflowSkipRuntimeWhenWmConfigured()).toBe(true);
+    expect(isAgentMemWorkflowSkipWebhookWhenWmConfigured()).toBe(true);
+  });
+
+  it('reads WM strict egress flag from env', () => {
+    expect(isAgentMemWorkflowWmStrictEgressEnabled()).toBe(false);
+    vi.stubEnv('AGENT_MEM_WORKFLOW_WM_STRICT', 'yes');
+    expect(isAgentMemWorkflowWmStrictEgressEnabled()).toBe(true);
   });
 
   it('starts memory event when WM v1 returns instance', async () => {

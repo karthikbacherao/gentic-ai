@@ -114,3 +114,14 @@ export async function publishWorkflowDispatchMessage(
 export function wmDispatchSequentialCompletionDedupeKey(redisStreamEntryId: string): string {
   return `wm-dispatch-seq:${redisStreamEntryId}`;
 }
+
+/**
+ * Dedupe key for **dev synthetic** **`STEP_SHARD_COMPLETED`** rows tied to a **`parallelMap`** dispatch stream id.
+ * Real crawlers should use their own keys (URLs, job ids); never enable synthetic mode in production crawl workflows.
+ */
+export function wmDispatchParallelMapSyntheticShardDedupeKey(
+  dispatchStreamEntryId: string,
+  shardId: string,
+): string {
+  return `wm-dispatch-pmap-synth:${dispatchStreamEntryId}:${shardId}`;
+}

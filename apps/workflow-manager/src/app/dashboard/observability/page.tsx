@@ -1,10 +1,10 @@
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import { getObservabilitySummaryStub } from '@/lib/observability-stub';
+import { getObservabilitySummaryWithRedis } from '@/lib/observability-stub';
 
-export default function ObservabilityPage() {
-  const summary = getObservabilitySummaryStub();
+export default async function ObservabilityPage() {
+  const summary = await getObservabilitySummaryWithRedis();
   return (
     <Box sx={{ p: 2, maxWidth: 720 }}>
       <Typography variant="h5" gutterBottom>

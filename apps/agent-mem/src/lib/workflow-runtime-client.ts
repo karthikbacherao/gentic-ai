@@ -18,6 +18,11 @@ function readAgentRuntimeClientConfig(): AgentRuntimeClientConfig | null {
   };
 }
 
+/** True when **`AGENT_MEM_WORKFLOW_RUNTIME_BASE_URL`** is set. */
+export function isAgentRuntimeWorkflowConfigured(): boolean {
+  return readAgentRuntimeClientConfig() !== null;
+}
+
 async function fetchJsonWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);

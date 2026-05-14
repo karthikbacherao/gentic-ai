@@ -100,11 +100,15 @@ Used by **`POST /api/mem/add`** (stores **`content.attributes.memEmbedding`**) a
 
 ### Workflow egress (after writes)
 
-Order in **`src/lib/workflow-stub.ts`**: **Workflow Manager v1** (when **`AGENT_MEM_WORKFLOW_MANAGER_BASE_URL`** set; **`POST /api/v1/instances`** + definition register on **`POST /api/v1/definitions`**) → **`apps/agent-runtime`** **`POST /jobs`** (if configured) → webhook.
+Order in **`src/lib/workflow-stub.ts`**: **Workflow Manager v1** (when **`AGENT_MEM_WORKFLOW_MANAGER_BASE_URL`** set; **`POST /api/v1/instances`** + definition register on **`POST /api/v1/definitions`**) → **`apps/agent-runtime`** **`POST /jobs`** (if configured and not skipped by **`AGENT_MEM_WORKFLOW_SKIP_RUNTIME_WHEN_WM_CONFIGURED`**) → webhook (if not skipped by **`AGENT_MEM_WORKFLOW_SKIP_WEBHOOK_WHEN_WM_CONFIGURED`**). When **`AGENT_MEM_WORKFLOW_WM_STRICT=1`**, WM failures do not reach runtime or webhook.
 
 | Prefix | Typical use |
 |--------|--------------|
 | **`AGENT_MEM_WORKFLOW_WM_STRICT`** | When **`1`** / **`true`** / **`yes`**: if WM is configured but **`POST /api/v1/instances`** does **not** accept the event (e.g. missing **`tenantId`** on v1, or retries exhausted), **do not** call agent-runtime or webhook — log and drop (**W14** single-plane egress). |
+| **`AGENT_MEM_WORKFLOW_SKIP_RUNTIME_WHEN_WM_CONFIGURED`** | When **`1`** / **`true`** / **`yes`** and **`AGENT_MEM_WORKFLOW_MANAGER_BASE_URL`** is set: if WM does not accept the event and strict mode is off, **skip** **`POST /jobs`** to agent-runtime (**W14**; use with webhook skip for WM-only legacy egress). |
+| **`AGENT_MEM_WORKFLOW_SKIP_WEBHOOK_WHEN_WM_CONFIGURED`** | When **`1`** / **`true`** / **`yes`** and WM base URL is set: if WM does not accept the event and strict mode is off, **skip** **`AGENT_MEM_WORKFLOW_WEBHOOK_URL`** (**W14**). |
+| **`AGENT_MEM_WM_AUTO_COMPLETE_MEM_INGEST_STEP`** | When **`1`** / **`true`** / **`yes`** and WM returns **accepted** with **`instanceId`**: **`POST /api/v1/workflow-completions`** (**`STEP_COMPLETED`**) for the mem-ingest step so the graph advances without a separate executor (**W14**). Off by default to avoid surprising double completion if a dispatch worker also completes the same step. |
+| **`AGENT_MEM_WM_MEM_INGEST_STEP_ID`** | Step id for the auto-complete path (default **`ingest_event`**, matching bundled ingest Markdown). |
 | **`AGENT_MEM_WORKFLOW_MANAGER_*`** | Durable WM **`apps/workflow-manager`** **v1** REST under **`/api/v1/*`** (default). Set **`AGENT_MEM_WORKFLOW_MANAGER_API_MODE=legacy`** only if you still run the old **`/v1/workflows/*`** shim. **`AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID`** (or **`AGENT_MEM_FIXED_TENANT_ID`**) supplies tenant when an event omits **`tenantId`**. Bearer must match **`WORKFLOW_MANAGER_API_TOKEN`**. WM needs Gemini to compile the bundled AgentMem ingest Markdown on first register. See **`src/lib/workflow-manager-client.ts`**. |
 | **`AGENT_MEM_WORKFLOW_RUNTIME_BASE_URL`** | Base URL of agent-runtime super (**trailing slashes stripped**). **`POST`** **`{ payload: <workflow event JSON> }`** to **`/jobs`**. |
 | **`AGENT_MEM_WORKFLOW_RUNTIME_BEARER`** | Optional auth to super. |

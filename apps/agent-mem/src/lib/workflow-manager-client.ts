@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 type WorkflowManagerClientConfig = {
   baseUrl: string;
@@ -135,6 +135,43 @@ export function isAgentMemWorkflowWmStrictEgressEnabled(): boolean {
 }
 
 /**
+ * When **`1`** and **`AGENT_MEM_WORKFLOW_MANAGER_BASE_URL`** is set: after WM egress does not accept the event
+ * (and strict mode is off), **do not** **`POST /jobs`** to agent-runtime (**W14** single-plane with WM + optional webhook).
+ */
+export function isAgentMemWorkflowSkipRuntimeWhenWmConfigured(): boolean {
+  const v = process.env.AGENT_MEM_WORKFLOW_SKIP_RUNTIME_WHEN_WM_CONFIGURED?.trim().toLowerCase();
+  return v === '1' || v === 'true' || v === 'yes';
+}
+
+/**
+ * When **`1`** and **`AGENT_MEM_WORKFLOW_MANAGER_BASE_URL`** is set: after WM egress does not accept the event
+ * (and strict mode is off), **do not** call **`AGENT_MEM_WORKFLOW_WEBHOOK_URL`** (**W14**).
+ */
+export function isAgentMemWorkflowSkipWebhookWhenWmConfigured(): boolean {
+  const v = process.env.AGENT_MEM_WORKFLOW_SKIP_WEBHOOK_WHEN_WM_CONFIGURED?.trim().toLowerCase();
+  return v === '1' || v === 'true' || v === 'yes';
+}
+
+/** True when durable WM base URL is configured (v1 or legacy). */
+export function isAgentMemWorkflowManagerBaseUrlConfigured(): boolean {
+  return Boolean(readWorkflowManagerClientConfig());
+}
+
+/**
+ * When **`1`**: after WM **`POST /api/v1/instances`** accepts, **`POST /api/v1/workflow-completions`** for the
+ * bundled mem-ingest sequential step so instances advance without a separate dispatch worker (**W14**).
+ */
+export function isAgentMemWmAutoCompleteMemIngestStepEnabled(): boolean {
+  const v = process.env.AGENT_MEM_WM_AUTO_COMPLETE_MEM_INGEST_STEP?.trim().toLowerCase();
+  return v === '1' || v === 'true' || v === 'yes';
+}
+
+/** Step id for **`AGENT_MEM_INGEST_WORKFLOW_MARKDOWN`** (compiler slug; override if Markdown changes). */
+export function getAgentMemWmMemIngestStepId(): string {
+  return process.env.AGENT_MEM_WM_MEM_INGEST_STEP_ID?.trim() || 'ingest_event';
+}
+
+/**
  * Tenant id used for **`POST /api/v1/definitions`** and **`POST /api/v1/instances`** when the caller does not pass one explicitly.
  */
 export function resolveWmTenantId(explicitTenantId?: string | null): string | null {
@@ -253,6 +290,59 @@ function buildAuthHeaders(cfg: WorkflowManagerClientConfig): Record<string, stri
   };
   if (cfg.bearer) headers.Authorization = `Bearer ${cfg.bearer}`;
   return headers;
+}
+
+/**
+ * **`POST /api/v1/workflow-completions`** (v1 + Bearer) for **`STEP_COMPLETED`** — used after async mem work
+ * or auto-complete of the ingest step (**W14**).
+ */
+export async function postWorkflowManagerStepCompletedIfConfigured(params: {
+  tenantId: string;
+  instanceId: string;
+  stepId: string;
+  executionStatus?: 'succeeded';
+  completionDedupeKey?: string;
+  actorType?: 'system' | 'executor';
+  payloadJson?: Record<string, unknown>;
+  /** Propagates to WM **`X-Correlation-Id`** for logs / metrics (**W14** / **W16**). */
+  correlationId?: string;
+}): Promise<boolean> {
+  if (readWorkflowManagerApiMode() !== 'v1') return false;
+  const cfg = readWorkflowManagerClientConfig();
+  if (!cfg) return false;
+  const dedupe =
+    params.completionDedupeKey?.trim() ||
+    `agent-mem:${params.instanceId}:${params.stepId}`;
+  const hdr = buildAuthHeaders(cfg);
+  const correlation = params.correlationId?.trim();
+  if (correlation) {
+    hdr['X-Correlation-Id'] = correlation.slice(0, 256);
+  }
+  const res = await fetchJsonWithTimeout(
+    `${cfg.baseUrl}/api/v1/workflow-completions`,
+    {
+      method: 'POST',
+      headers: hdr,
+      body: JSON.stringify({
+        tenantId: params.tenantId,
+        instanceId: params.instanceId,
+        type: 'STEP_COMPLETED',
+        stepId: params.stepId,
+        actorType: params.actorType ?? 'system',
+        executionStatus: params.executionStatus ?? 'succeeded',
+        completionDedupeKey: dedupe,
+        ...(params.payloadJson ? { payloadJson: params.payloadJson } : {}),
+      }),
+    },
+    cfg.timeoutMs,
+  );
+  if (!res.ok) {
+    console.warn(
+      `[agent-mem] workflow-completions HTTP ${res.status} for instance ${params.instanceId} step ${params.stepId}`,
+    );
+    return false;
+  }
+  return true;
 }
 
 function createLegacyWorkflowManagerClient(cfg: WorkflowManagerClientConfig): WorkflowManagerClient {
@@ -471,9 +561,11 @@ function createV1WorkflowManagerClient(cfg: WorkflowManagerClientConfig): Workfl
       if (req.envelope?.idempotencyKey) {
         extraHeaders['Idempotency-Key'] = shortenIdempotencyKey(req.envelope.idempotencyKey);
       }
-      if (req.envelope?.emittedAt) {
-        extraHeaders['X-Correlation-Id'] = req.envelope.emittedAt.slice(0, 256);
-      }
+      const trace =
+        typeof req.event.traceId === 'string' && req.event.traceId.trim()
+          ? req.event.traceId.trim()
+          : (req.envelope?.emittedAt?.trim() ? req.envelope.emittedAt.trim().slice(0, 256) : randomUUID());
+      extraHeaders['X-Correlation-Id'] = trace.slice(0, 256);
 
       const res = await fetchJsonWithTimeout(
         `${base}/instances`,

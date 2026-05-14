@@ -6,6 +6,7 @@ import { connectNats, decodeJson, encodeJson } from "./nats.js";
 import type { JobRecord, RuntimeJob } from "./types.js";
 import { processAgentMemWorkflowEvent } from "./mem-processors.js";
 import { getRuntimeMemService } from "./mem-runtime.js";
+import { maybePostWorkflowManagerStepCompletedAfterMemJob } from "./wm-step-completion.js";
 
 const workerId = process.env.WORKER_ID ?? hostname();
 
@@ -80,6 +81,11 @@ const run = async (): Promise<void> => {
               },
             );
             handledAsyncMem = result.handled;
+            if (handledAsyncMem) {
+              await maybePostWorkflowManagerStepCompletedAfterMemJob(
+                payload as Record<string, unknown>,
+              );
+            }
           }
 
           // Preserve legacy latency simulation when we did not actually process anything.

@@ -7,35 +7,22 @@
  * - **`WORKFLOW_MANAGER_SAMPLE_WORKER_BASE_URL`** — WM base URL (default **`http://127.0.0.1:3020`**)
  * - **`WORKFLOW_MANAGER_API_TOKEN`** — Bearer if WM enforces auth on completions
  * - **`WORKFLOW_MANAGER_DISPATCH_WORKER_CONSUMER_NAME`** — optional stable consumer name
+ * - **`WORKFLOW_MANAGER_DISPATCH_EXECUTOR_SYNTHETIC_PARALLELMAP=1`** — dev-only: synthetic **`STEP_SHARD_COMPLETED`** for **`parallelMap`** entries (**W6**)
  *
  * Run: **`npm run wm:dispatch-worker-sample --workspace workflow-manager`**
  */
-import {
-  WM_DISPATCH_WORKER_CONSUMER_GROUP,
-  ackWmDispatchMessages,
-  createWmRedisClient,
-  readWmDispatchWorkerGroupMessages,
-  wmDispatchSequentialCompletionDedupeKey,
-} from '@repo/lib/gentic/wm';
+import { createWmRedisClient } from '@repo/lib/gentic/wm';
+import { isWorkflowManagerDispatchExecutorSyntheticParallelMapEnabled } from '../src/lib/env';
+import { processDispatchWorkerBatch } from '../src/lib/wm-dispatch-worker-process-batch';
 
 const redisUrl = process.env.WORKFLOW_MANAGER_REDIS_URL?.trim();
 const baseUrl = (
   process.env.WORKFLOW_MANAGER_SAMPLE_WORKER_BASE_URL?.trim() || 'http://127.0.0.1:3020'
-).replace(/\/$/, '');
+).replace(/\/+$/, '');
 const token = process.env.WORKFLOW_MANAGER_API_TOKEN?.trim();
 const consumerName =
   process.env.WORKFLOW_MANAGER_DISPATCH_WORKER_CONSUMER_NAME?.trim() ||
   `wm-sample-worker-${process.pid}`;
-
-async function postCompletion(body: Record<string, unknown>): Promise<Response> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  return fetch(`${baseUrl}/api/v1/workflow-completions`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  });
-}
 
 async function main(): Promise<void> {
   if (!redisUrl) {
@@ -48,72 +35,15 @@ async function main(): Promise<void> {
   const blockMs = Math.min(Number(process.env.WORKFLOW_MANAGER_SAMPLE_WORKER_BLOCK_MS ?? '3000') || 3000, 30000);
 
   try {
-    const { streamKey, entries } = await readWmDispatchWorkerGroupMessages(redis, {
+    const { summary } = await processDispatchWorkerBatch(redis, {
       consumerName,
       count,
       blockMs,
+      baseUrl,
+      bearerToken: token,
+      completionSource: 'wm-dispatch-worker-sample-script',
+      syntheticParallelMapShards: isWorkflowManagerDispatchExecutorSyntheticParallelMapEnabled(),
     });
-
-    const summary = {
-      read: entries.length,
-      acked: 0,
-      posted: 0,
-      skipped: 0,
-      invalid: 0,
-      httpError: 0,
-      instanceMissing: 0,
-    };
-    const toAck: string[] = [];
-
-    for (const entry of entries) {
-      if (entry.kind === 'invalid') {
-        summary.invalid += 1;
-        toAck.push(entry.id);
-        continue;
-      }
-      const p = entry.payload;
-      if (p.stepKind === 'human_approval' || p.stepKind === 'parallelMap') {
-        summary.skipped += 1;
-        toAck.push(entry.id);
-        continue;
-      }
-
-      const completionDedupeKey = wmDispatchSequentialCompletionDedupeKey(entry.id);
-      const res = await postCompletion({
-        tenantId: p.tenantId,
-        instanceId: p.instanceId,
-        type: 'STEP_COMPLETED',
-        stepId: p.stepId,
-        actorType: 'executor',
-        executionStatus: 'succeeded',
-        completionDedupeKey,
-        payloadJson: {
-          source: 'wm-dispatch-worker-sample-script',
-          taskId: p.taskId,
-          correlationId: p.correlationId,
-        },
-      });
-
-      if (res.status === 404) {
-        summary.instanceMissing += 1;
-        continue;
-      }
-      if (!res.ok) {
-        summary.httpError += 1;
-        const t = await res.text();
-        console.error(`HTTP ${res.status} for ${entry.id}: ${t.slice(0, 500)}`);
-        continue;
-      }
-
-      summary.posted += 1;
-      toAck.push(entry.id);
-    }
-
-    if (toAck.length > 0) {
-      await ackWmDispatchMessages(redis, streamKey, WM_DISPATCH_WORKER_CONSUMER_GROUP, toAck);
-      summary.acked = toAck.length;
-    }
-
     console.log(JSON.stringify({ ok: true, summary }, null, 2));
   } finally {
     await redis.quit();
