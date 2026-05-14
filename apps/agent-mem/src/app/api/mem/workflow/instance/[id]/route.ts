@@ -17,7 +17,8 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     return Response.json({ error: 'instance id required' }, { status: 400 });
   }
 
-  const status = await getWorkflowManagerInstanceStatusIfConfigured(instanceId);
+  const tenantId = new URL(request.url).searchParams.get('tenantId')?.trim();
+  const status = await getWorkflowManagerInstanceStatusIfConfigured(instanceId, tenantId || undefined);
   if (!status) {
     return Response.json(
       {

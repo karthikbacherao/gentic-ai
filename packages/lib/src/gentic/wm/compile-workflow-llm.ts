@@ -8,13 +8,50 @@ export const compiledParallelMapSchema = z.object({
   joinPolicy: z.literal('all_succeeded'),
 });
 
-export const compiledStepSchema = z.object({
-  stepId: z.string().min(1).max(128),
-  order: z.number().int().nonnegative(),
-  kind: z.enum(['sequential', 'parallelMap']),
-  title: z.string().max(512).optional(),
-  parallelMap: compiledParallelMapSchema.optional(),
-});
+export const compiledStepSchema = z
+  .object({
+    stepId: z.string().min(1).max(128),
+    order: z.number().int().nonnegative(),
+    kind: z.enum(['sequential', 'parallelMap', 'human_approval']),
+    title: z.string().max(512).optional(),
+    parallelMap: compiledParallelMapSchema.optional(),
+    /** When `kind` is `human_approval`, optional wall-clock wait before timeout resolution (seconds, max 30d). */
+    timeoutSeconds: z.number().int().positive().max(2_592_000).optional(),
+    /** When `kind` is `human_approval` and `timeoutSeconds` is set: branch if deadline passes without `HITL_RESOLVED`. Default `reject`. */
+    onTimeout: z.enum(['reject', 'approve']).optional(),
+  })
+  .superRefine((s, ctx) => {
+    if (s.kind === 'human_approval' && s.parallelMap !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'parallelMap must not be set when kind is human_approval',
+        path: ['parallelMap'],
+      });
+    }
+    if (s.kind !== 'human_approval') {
+      if (s.timeoutSeconds !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'timeoutSeconds is only allowed when kind is human_approval',
+          path: ['timeoutSeconds'],
+        });
+      }
+      if (s.onTimeout !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'onTimeout is only allowed when kind is human_approval',
+          path: ['onTimeout'],
+        });
+      }
+    }
+    if (s.kind === 'human_approval' && s.onTimeout !== undefined && s.timeoutSeconds === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'onTimeout requires timeoutSeconds on human_approval steps',
+        path: ['onTimeout'],
+      });
+    }
+  });
 
 export const compiledWorkflowGraphSchema = z.object({
   schemaVersion: z.literal(1),
@@ -50,7 +87,7 @@ function sha256Hex(s: string): string {
 
 function buildCompilerUserPrompt(source: string, resolvedFormat: 'markdown' | 'text'): string {
   const formatLabel = resolvedFormat === 'markdown' ? 'Markdown' : 'plain text (not Markdown)';
-  return `The workflow definition below is written in ${formatLabel}. Infer an ordered list of execution steps (sequential workflow). Use kind "parallelMap" only when the author clearly describes fan-out over many independent items (e.g. crawl N URLs, map over a list) and provide maxShards (bounded, max 10000). Otherwise use kind "sequential".
+  return `The workflow definition below is written in ${formatLabel}. Infer an ordered list of execution steps (sequential workflow). Use kind "parallelMap" only when the author clearly describes fan-out over many independent items (e.g. crawl N URLs, map over a list) and provide maxShards (bounded, max 10000). Use kind "human_approval" when the author clearly requires human sign-off, legal review, or explicit approval before continuing (omit parallelMap on that step). Optionally on human_approval add "timeoutSeconds" (positive integer, max 2592000) when the text specifies a SLA/deadline, and "onTimeout": "reject" | "approve" only when timeoutSeconds is set (default reject if omitted). Otherwise use kind "sequential".
 
 Return ONLY a JSON object (no markdown fences, no commentary) with this exact shape:
 {
@@ -58,9 +95,11 @@ Return ONLY a JSON object (no markdown fences, no commentary) with this exact sh
     {
       "stepId": "lowercase_snake_case_id",
       "order": 0,
-      "kind": "sequential" | "parallelMap",
+      "kind": "sequential" | "parallelMap" | "human_approval",
       "title": "optional human title",
-      "parallelMap": { "maxShards": 50, "joinPolicy": "all_succeeded" }
+      "parallelMap": { "maxShards": 50, "joinPolicy": "all_succeeded" },
+      "timeoutSeconds": 86400,
+      "onTimeout": "reject"
     }
   ]
 }
@@ -68,7 +107,8 @@ Return ONLY a JSON object (no markdown fences, no commentary) with this exact sh
 Rules:
 - stepId: unique, [a-z][a-z0-9_]*, max 128 chars
 - order: 0,1,2,... in execution order
-- parallelMap.joinPolicy must be "all_succeeded" when kind is parallelMap
+- parallelMap.joinPolicy must be "all_succeeded" when kind is parallelMap; do not set parallelMap on human_approval or plain sequential steps
+- Do not set timeoutSeconds/onTimeout on sequential or parallelMap steps
 - At least one step unless the text is truly empty of workflow intent; if impossible, return {"steps":[]} and we will surface an error.
 
 ---BEGIN_WORKFLOW_SOURCE---

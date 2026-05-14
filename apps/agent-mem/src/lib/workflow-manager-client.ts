@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 type WorkflowManagerClientConfig = {
   baseUrl: string;
   bearer?: string;
@@ -29,11 +31,15 @@ export type WorkflowManagerStartMemoryEventResponse = {
 };
 
 export type WorkflowManagerRegisterDefinitionRequest = {
+  /** Required for **`POST /api/v1/definitions`** when not inferable from env (see **`resolveWmTenantId`**). */
+  tenantId?: string;
   key: string;
   version: string;
   displayName?: string;
   schema?: Record<string, unknown>;
   steps?: Array<Record<string, unknown>>;
+  /** When using WM **v1**, persisted as **`sourceMarkdown`** (defaults to **`AGENT_MEM_INGEST_WORKFLOW_MARKDOWN`**). */
+  sourceMarkdown?: string | null;
 };
 
 export type WorkflowManagerRegisterDefinitionResponse = {
@@ -73,6 +79,24 @@ const DEFAULT_MEM_EVENT_DEFINITION_KEY = 'agent-mem.events.ingest';
 const DEFAULT_MEM_EVENT_DEFINITION_VERSION = 'v1';
 const registrationCache = new Map<string, Promise<boolean>>();
 
+/** Minimal Markdown compiled by WM into a single sequential step (Gemini required on WM). */
+export const AGENT_MEM_INGEST_WORKFLOW_MARKDOWN = `# AgentMem event ingress
+
+1. **ingest_event** — Receive the AgentMem workflow envelope from instance \`inputPayloadJson\` and record it for downstream automation (Phase 1 control-plane stub).
+`;
+
+export type WorkflowManagerClient = {
+  listDefinitions: () => Promise<WorkflowManagerDefinitionSummary[] | null>;
+  getDefinition: (key: string, version: string, tenantId?: string) => Promise<WorkflowManagerDefinitionSummary | null>;
+  registerDefinition: (
+    req: WorkflowManagerRegisterDefinitionRequest,
+  ) => Promise<WorkflowManagerRegisterDefinitionResponse | null>;
+  startMemoryEvent: (
+    req: WorkflowManagerStartMemoryEventRequest,
+  ) => Promise<WorkflowManagerStartMemoryEventResponse | null>;
+  getInstanceStatus: (instanceId: string, tenantId?: string | null) => Promise<WorkflowManagerInstanceStatus | null>;
+};
+
 function getMemoryEventDefinitionKeyVersion(): { key: string; version: string; cacheKey: string } {
   const key = process.env.AGENT_MEM_WORKFLOW_MANAGER_MEM_EVENT_DEF_KEY?.trim() || DEFAULT_MEM_EVENT_DEFINITION_KEY;
   const version =
@@ -92,6 +116,35 @@ function readWorkflowManagerClientConfig(): WorkflowManagerClientConfig | null {
     bearer: process.env.AGENT_MEM_WORKFLOW_MANAGER_BEARER?.trim() || undefined,
     timeoutMs,
   };
+}
+
+/** `v1` (default): **`/api/v1/*`** on **`apps/workflow-manager`**. `legacy`: pre-WaaS shim paths under **`/v1/workflows/*`**. */
+export function readWorkflowManagerApiMode(): 'v1' | 'legacy' {
+  const raw = process.env.AGENT_MEM_WORKFLOW_MANAGER_API_MODE?.trim().toLowerCase();
+  return raw === 'legacy' ? 'legacy' : 'v1';
+}
+
+/**
+ * When **`1`**, **`true`**, or **`yes`**: after a **configured** Workflow Manager client fails to accept
+ * **`POST /api/v1/instances`** (including missing **`tenantId`** on v1), AgentMem **does not** fall back to
+ * **`POST /jobs`** or **`AGENT_MEM_WORKFLOW_WEBHOOK_URL`**. Use when WM is the sole control plane (**W14**).
+ */
+export function isAgentMemWorkflowWmStrictEgressEnabled(): boolean {
+  const v = process.env.AGENT_MEM_WORKFLOW_WM_STRICT?.trim().toLowerCase();
+  return v === '1' || v === 'true' || v === 'yes';
+}
+
+/**
+ * Tenant id used for **`POST /api/v1/definitions`** and **`POST /api/v1/instances`** when the caller does not pass one explicitly.
+ */
+export function resolveWmTenantId(explicitTenantId?: string | null): string | null {
+  const a = explicitTenantId?.trim();
+  if (a) return a;
+  const b = process.env.AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID?.trim();
+  if (b) return b;
+  const c = process.env.AGENT_MEM_FIXED_TENANT_ID?.trim();
+  if (c) return c;
+  return null;
 }
 
 function readWorkflowManagerDurableConfig(): WorkflowManagerDurableConfig {
@@ -122,6 +175,13 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function shortenIdempotencyKey(raw: string): string {
+  const max = 240;
+  if (raw.length <= max) return raw;
+  const h = createHash('sha256').update(raw, 'utf8').digest('hex');
+  return `${raw.slice(0, max - h.length - 1)}:${h}`;
+}
+
 function buildMemoryEventIdempotencyKey(event: Record<string, unknown>): string {
   const eventType = typeof event.eventType === 'string' ? event.eventType : 'event';
   const tenantId = typeof event.tenantId === 'string' ? event.tenantId : 'tenant';
@@ -129,23 +189,41 @@ function buildMemoryEventIdempotencyKey(event: Record<string, unknown>): string 
   const linkId = typeof event.linkId === 'string' ? event.linkId : '';
   const userId = typeof event.userId === 'string' ? event.userId : '';
   const ts = new Date().toISOString().slice(0, 16);
-  return ['agent-mem', eventType, tenantId, userId, nodeId || linkId, ts].filter(Boolean).join(':');
+  const raw = ['agent-mem', eventType, tenantId, userId, nodeId || linkId, ts].filter(Boolean).join(':');
+  return shortenIdempotencyKey(raw);
+}
+
+function normalizeWmInstanceStatus(status: string): string {
+  return status.trim().toLowerCase();
 }
 
 function isTerminalWorkflowStatus(status: string): boolean {
-  const s = status.trim().toLowerCase();
-  return ['completed', 'succeeded', 'success', 'failed', 'cancelled', 'canceled', 'terminated', 'timed_out'].includes(s);
+  const s = normalizeWmInstanceStatus(status);
+  return [
+    'completed',
+    'succeeded',
+    'success',
+    'failed',
+    'cancelled',
+    'canceled',
+    'terminated',
+    'timed_out',
+    'interrupted',
+    'compensating',
+    'paused',
+  ].includes(s);
 }
 
 async function reconcileWorkflowInstanceTerminalStatus(
-  client: NonNullable<ReturnType<typeof createWorkflowManagerClientFromEnv>>,
+  client: WorkflowManagerClient,
   instanceId: string,
   cfg: WorkflowManagerDurableConfig,
+  tenantId?: string | null,
 ): Promise<string | undefined> {
   for (let i = 0; i < cfg.pollMaxAttempts; i++) {
-    const status = await client.getInstanceStatus(instanceId);
+    const status = await client.getInstanceStatus(instanceId, tenantId);
     if (status?.status && isTerminalWorkflowStatus(status.status)) {
-      return status.status;
+      return normalizeWmInstanceStatus(status.status);
     }
     if (i < cfg.pollMaxAttempts - 1) await sleep(cfg.pollIntervalMs);
   }
@@ -168,29 +246,17 @@ async function fetchJsonWithTimeout(
   }
 }
 
-/**
- * Typed Workflow Manager HTTP shim used until the canonical SDK is integrated.
- * Returns **`null`** when WM env is unset.
- */
-export function createWorkflowManagerClientFromEnv(): {
-  listDefinitions: () => Promise<WorkflowManagerDefinitionSummary[] | null>;
-  getDefinition: (key: string, version: string) => Promise<WorkflowManagerDefinitionSummary | null>;
-  registerDefinition: (
-    req: WorkflowManagerRegisterDefinitionRequest,
-  ) => Promise<WorkflowManagerRegisterDefinitionResponse | null>;
-  startMemoryEvent: (
-    req: WorkflowManagerStartMemoryEventRequest,
-  ) => Promise<WorkflowManagerStartMemoryEventResponse | null>;
-  getInstanceStatus: (instanceId: string) => Promise<WorkflowManagerInstanceStatus | null>;
-} | null {
-  const cfg = readWorkflowManagerClientConfig();
-  if (!cfg) return null;
-
+function buildAuthHeaders(cfg: WorkflowManagerClientConfig): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'User-Agent': 'agent-mem/workflow-manager-client',
   };
   if (cfg.bearer) headers.Authorization = `Bearer ${cfg.bearer}`;
+  return headers;
+}
+
+function createLegacyWorkflowManagerClient(cfg: WorkflowManagerClientConfig): WorkflowManagerClient {
+  const headers = buildAuthHeaders(cfg);
 
   return {
     async listDefinitions(): Promise<WorkflowManagerDefinitionSummary[] | null> {
@@ -221,7 +287,11 @@ export function createWorkflowManagerClientFromEnv(): {
       }
       return out;
     },
-    async getDefinition(key: string, version: string): Promise<WorkflowManagerDefinitionSummary | null> {
+    async getDefinition(
+      key: string,
+      version: string,
+      _tenantId?: string,
+    ): Promise<WorkflowManagerDefinitionSummary | null> {
       const k = encodeURIComponent(key);
       const v = encodeURIComponent(version);
       const res = await fetchJsonWithTimeout(
@@ -248,9 +318,16 @@ export function createWorkflowManagerClientFromEnv(): {
     async registerDefinition(
       req: WorkflowManagerRegisterDefinitionRequest,
     ): Promise<WorkflowManagerRegisterDefinitionResponse | null> {
+      const legacyBody = {
+        key: req.key,
+        version: req.version,
+        ...(req.displayName ? { displayName: req.displayName } : {}),
+        ...(req.schema ? { schema: req.schema } : {}),
+        ...(req.steps ? { steps: req.steps } : {}),
+      };
       const res = await fetchJsonWithTimeout(
         `${cfg.baseUrl}/v1/workflows/definitions:register`,
-        { method: 'POST', headers, body: JSON.stringify(req) },
+        { method: 'POST', headers, body: JSON.stringify(legacyBody) },
         cfg.timeoutMs,
       );
       if (!res.ok || !res.body || typeof res.body !== 'object') return null;
@@ -279,7 +356,10 @@ export function createWorkflowManagerClientFromEnv(): {
       if (typeof body.instanceId !== 'string' || typeof body.accepted !== 'boolean') return null;
       return { instanceId: body.instanceId, accepted: body.accepted };
     },
-    async getInstanceStatus(instanceId: string): Promise<WorkflowManagerInstanceStatus | null> {
+    async getInstanceStatus(
+      instanceId: string,
+      _tenantId?: string | null,
+    ): Promise<WorkflowManagerInstanceStatus | null> {
       const id = encodeURIComponent(instanceId);
       const res = await fetchJsonWithTimeout(
         `${cfg.baseUrl}/v1/workflows/instances/${id}`,
@@ -292,6 +372,164 @@ export function createWorkflowManagerClientFromEnv(): {
       return { instanceId: body.instanceId, status: body.status };
     },
   };
+}
+
+function mapV1DefinitionRow(row: Record<string, unknown>): WorkflowManagerDefinitionSummary | null {
+  if (
+    typeof row.id !== 'string' ||
+    typeof row.definitionKey !== 'string' ||
+    typeof row.definitionVersion !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    definitionId: row.id,
+    key: row.definitionKey,
+    version: row.definitionVersion,
+    ...(typeof row.status === 'string' ? { status: row.status } : {}),
+  };
+}
+
+function createV1WorkflowManagerClient(cfg: WorkflowManagerClientConfig): WorkflowManagerClient {
+  const headers = buildAuthHeaders(cfg);
+  const base = `${cfg.baseUrl}/api/v1`;
+
+  return {
+    async listDefinitions(): Promise<WorkflowManagerDefinitionSummary[] | null> {
+      const res = await fetchJsonWithTimeout(`${base}/definitions`, { method: 'GET', headers }, cfg.timeoutMs);
+      if (!res.ok || !res.body || typeof res.body !== 'object') return null;
+      const raw = (res.body as { definitions?: unknown }).definitions;
+      if (!Array.isArray(raw)) return null;
+      const out: WorkflowManagerDefinitionSummary[] = [];
+      for (const item of raw) {
+        if (!item || typeof item !== 'object') continue;
+        const m = mapV1DefinitionRow(item as Record<string, unknown>);
+        if (m) out.push(m);
+      }
+      return out;
+    },
+    async getDefinition(key: string, version: string, tenantId?: string): Promise<WorkflowManagerDefinitionSummary | null> {
+      const res = await fetchJsonWithTimeout(`${base}/definitions`, { method: 'GET', headers }, cfg.timeoutMs);
+      if (!res.ok || !res.body || typeof res.body !== 'object') return null;
+      const raw = (res.body as { definitions?: unknown }).definitions;
+      if (!Array.isArray(raw)) return null;
+      const wantTenant = tenantId?.trim();
+      for (const item of raw) {
+        if (!item || typeof item !== 'object') continue;
+        const row = item as Record<string, unknown>;
+        if (row.definitionKey !== key || row.definitionVersion !== version) continue;
+        if (wantTenant && row.tenantId !== wantTenant) continue;
+        return mapV1DefinitionRow(row);
+      }
+      return null;
+    },
+    async registerDefinition(
+      req: WorkflowManagerRegisterDefinitionRequest,
+    ): Promise<WorkflowManagerRegisterDefinitionResponse | null> {
+      const tenantId = resolveWmTenantId(req.tenantId) ?? req.tenantId?.trim();
+      if (!tenantId) return null;
+
+      const sourceMarkdown = (req.sourceMarkdown ?? AGENT_MEM_INGEST_WORKFLOW_MARKDOWN).trim();
+      const res = await fetchJsonWithTimeout(
+        `${base}/definitions`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            tenantId,
+            definitionKey: req.key,
+            definitionVersion: req.version,
+            workflowClass: 'SYSTEM',
+            sourceMarkdown,
+            status: 'PUBLISHED',
+            inputFormat: 'markdown',
+            compile: true,
+          }),
+        },
+        cfg.timeoutMs,
+      );
+      if (!res.ok || !res.body || typeof res.body !== 'object') return null;
+      const body = res.body as { definition?: Record<string, unknown> };
+      const def = body.definition;
+      if (!def || typeof def !== 'object') return null;
+      const m = mapV1DefinitionRow(def);
+      if (!m) return null;
+      return { definitionId: m.definitionId, key: m.key, version: m.version };
+    },
+    async startMemoryEvent(req: WorkflowManagerStartMemoryEventRequest): Promise<WorkflowManagerStartMemoryEventResponse | null> {
+      const { key, version } = getMemoryEventDefinitionKeyVersion();
+      const tenantId = resolveWmTenantId(typeof req.event.tenantId === 'string' ? req.event.tenantId : null);
+      if (!tenantId) return null;
+
+      const userId = typeof req.event.userId === 'string' ? req.event.userId : undefined;
+      const inputPayloadJson = {
+        ...req.event,
+        ...(req.envelope ? { envelope: req.envelope } : {}),
+      };
+
+      const extraHeaders: Record<string, string> = { ...headers };
+      if (req.envelope?.idempotencyKey) {
+        extraHeaders['Idempotency-Key'] = shortenIdempotencyKey(req.envelope.idempotencyKey);
+      }
+      if (req.envelope?.emittedAt) {
+        extraHeaders['X-Correlation-Id'] = req.envelope.emittedAt.slice(0, 256);
+      }
+
+      const res = await fetchJsonWithTimeout(
+        `${base}/instances`,
+        {
+          method: 'POST',
+          headers: extraHeaders,
+          body: JSON.stringify({
+            tenantId,
+            definitionKey: key,
+            definitionVersion: version,
+            userId,
+            inputPayloadJson,
+            ...(req.envelope?.idempotencyKey
+              ? { idempotencyKey: shortenIdempotencyKey(req.envelope.idempotencyKey) }
+              : {}),
+          }),
+        },
+        cfg.timeoutMs,
+      );
+      if (!res.ok || !res.body || typeof res.body !== 'object') return null;
+      const body = res.body as { instance?: { id?: string } };
+      const id = body.instance?.id;
+      if (typeof id !== 'string' || !id) return null;
+      return { instanceId: id, accepted: true };
+    },
+    async getInstanceStatus(instanceId: string, tenantId?: string | null): Promise<WorkflowManagerInstanceStatus | null> {
+      const tid = resolveWmTenantId(tenantId);
+      if (!tid) return null;
+      const id = encodeURIComponent(instanceId);
+      const res = await fetchJsonWithTimeout(
+        `${base}/instances/${id}?tenantId=${encodeURIComponent(tid)}`,
+        { method: 'GET', headers },
+        cfg.timeoutMs,
+      );
+      if (!res.ok || !res.body || typeof res.body !== 'object') return null;
+      const body = res.body as { instance?: { id?: string; status?: string } };
+      const inst = body.instance;
+      if (!inst || typeof inst.id !== 'string' || typeof inst.status !== 'string') return null;
+      return { instanceId: inst.id, status: normalizeWmInstanceStatus(inst.status) };
+    },
+  };
+}
+
+/**
+ * Typed Workflow Manager HTTP shim used until the canonical SDK is integrated.
+ * Returns **`null`** when WM env is unset.
+ *
+ * **Default (`AGENT_MEM_WORKFLOW_MANAGER_API_MODE` unset or `v1`):** calls **`apps/workflow-manager`** **`/api/v1/*`** (WaaS).
+ * Set **`AGENT_MEM_WORKFLOW_MANAGER_API_MODE=legacy`** to use pre-v1 **`/v1/workflows/*`** shim URLs.
+ */
+export function createWorkflowManagerClientFromEnv(): WorkflowManagerClient | null {
+  const cfg = readWorkflowManagerClientConfig();
+  if (!cfg) return null;
+  return readWorkflowManagerApiMode() === 'legacy'
+    ? createLegacyWorkflowManagerClient(cfg)
+    : createV1WorkflowManagerClient(cfg);
 }
 
 /**
@@ -333,8 +571,15 @@ export async function startWorkflowManagerMemoryEventDurableLifecycleIfConfigure
   const client = createWorkflowManagerClientFromEnv();
   if (!client) return { configured: false, accepted: false, attempts: 0 };
 
+  if (readWorkflowManagerApiMode() === 'v1' && !resolveWmTenantId(typeof event.tenantId === 'string' ? event.tenantId : null)) {
+    console.warn('[agent-mem] workflow manager v1: missing tenantId on event and AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID / AGENT_MEM_FIXED_TENANT_ID');
+    return { configured: true, accepted: false, attempts: 0 };
+  }
+
   const durable = readWorkflowManagerDurableConfig();
   const idempotencyKey = buildMemoryEventIdempotencyKey(event);
+  const tenantForStatus =
+    typeof event.tenantId === 'string' ? event.tenantId : resolveWmTenantId(null) ?? undefined;
 
   for (let attempt = 1; attempt <= durable.maxAttempts; attempt++) {
     const started = await client.startMemoryEvent({
@@ -350,7 +595,12 @@ export async function startWorkflowManagerMemoryEventDurableLifecycleIfConfigure
     if (started?.accepted) {
       let terminalStatus: string | undefined;
       if (durable.reconcileStatus && started.instanceId) {
-        terminalStatus = await reconcileWorkflowInstanceTerminalStatus(client, started.instanceId, durable);
+        terminalStatus = await reconcileWorkflowInstanceTerminalStatus(
+          client,
+          started.instanceId,
+          durable,
+          tenantForStatus,
+        );
       }
       return {
         configured: true,
@@ -373,13 +623,15 @@ export async function startWorkflowManagerMemoryEventDurableLifecycleIfConfigure
 
 /**
  * Best-effort status call; returns null when WM is not configured or response shape is invalid.
+ * For **v1**, pass **`tenantId`** (or set **`AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID`** / **`AGENT_MEM_FIXED_TENANT_ID`**).
  */
 export async function getWorkflowManagerInstanceStatusIfConfigured(
   instanceId: string,
+  tenantId?: string | null,
 ): Promise<WorkflowManagerInstanceStatus | null> {
   const client = createWorkflowManagerClientFromEnv();
   if (!client) return null;
-  return client.getInstanceStatus(instanceId);
+  return client.getInstanceStatus(instanceId, tenantId);
 }
 
 export async function listWorkflowManagerDefinitionsIfConfigured(): Promise<WorkflowManagerDefinitionSummary[] | null> {
@@ -391,10 +643,11 @@ export async function listWorkflowManagerDefinitionsIfConfigured(): Promise<Work
 export async function getWorkflowManagerDefinitionIfConfigured(
   key: string,
   version: string,
+  tenantId?: string,
 ): Promise<WorkflowManagerDefinitionSummary | null> {
   const client = createWorkflowManagerClientFromEnv();
   if (!client) return null;
-  return client.getDefinition(key, version);
+  return client.getDefinition(key, version, tenantId);
 }
 
 /**
@@ -408,42 +661,60 @@ export async function registerWorkflowDefinitionIfConfigured(
   return client.registerDefinition(req);
 }
 
+function registrationCacheCompositeKey(tenantId: string, defCacheKey: string): string {
+  return `${readWorkflowManagerApiMode()}:${tenantId}:${defCacheKey}`;
+}
+
 /**
- * Registers the memory-event definition once per process + key/version pair when WM is configured.
- * Returns true when definition is ready (or WM disabled), false on register failure.
+ * Registers the memory-event definition once per process + tenant + key/version when WM is configured.
+ * Pass **`tenantId`** from the outbound event when available; otherwise **`resolveWmTenantId()`** must succeed for **v1**.
  */
-export async function ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured(): Promise<boolean> {
+export async function ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured(
+  tenantId?: string,
+): Promise<boolean> {
   if (!readWorkflowManagerClientConfig()) return true;
   const { key, version, cacheKey } = getMemoryEventDefinitionKeyVersion();
+  const tenant = resolveWmTenantId(tenantId);
+  if (readWorkflowManagerApiMode() === 'v1' && !tenant) {
+    console.warn(
+      '[agent-mem] workflow manager v1: cannot register definition without tenantId on event and without AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID / AGENT_MEM_FIXED_TENANT_ID',
+    );
+    return false;
+  }
+  const regKey = registrationCacheCompositeKey(tenant ?? '_legacy_', cacheKey);
 
-  const existing = registrationCache.get(cacheKey);
+  const existing = registrationCache.get(regKey);
   if (existing) return existing;
 
   const pending = (async () => {
     const out = await registerWorkflowDefinitionIfConfigured({
+      tenantId: tenant ?? undefined,
       key,
       version,
       displayName: 'AgentMem event ingress',
       steps: [{ id: 'ingest-event', kind: 'ingest_memory_event' }],
+      sourceMarkdown: AGENT_MEM_INGEST_WORKFLOW_MARKDOWN,
     });
     if (!out) {
-      registrationCache.delete(cacheKey);
+      registrationCache.delete(regKey);
       console.warn('[agent-mem] workflow manager definition register failed');
       return false;
     }
     return true;
   })();
-  registrationCache.set(cacheKey, pending);
+  registrationCache.set(regKey, pending);
   return pending;
 }
 
 export function getWorkflowManagerMemoryDefinitionRegistrationStatus(): WorkflowManagerMemoryDefinitionRegistrationStatus {
   const cfg = readWorkflowManagerClientConfig();
   const { key, version, cacheKey } = getMemoryEventDefinitionKeyVersion();
+  const tenant = resolveWmTenantId(undefined);
+  const regKey = cfg ? registrationCacheCompositeKey(tenant ?? '_legacy_', cacheKey) : cacheKey;
   return {
     wmConfigured: !!cfg,
     definitionKey: key,
     definitionVersion: version,
-    registrationCached: registrationCache.has(cacheKey),
+    registrationCached: Boolean(cfg && registrationCache.has(regKey)),
   };
 }

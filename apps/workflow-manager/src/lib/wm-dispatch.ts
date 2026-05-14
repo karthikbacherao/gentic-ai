@@ -17,6 +17,7 @@ function getRedis(): ReturnType<typeof createWmRedisClient> | null {
 
 /**
  * Publishes step dispatch to Redis (optional). Postgres transitions remain authoritative.
+ * Envelope **`schemaVersion` 2** with **B5.3** fields — see **`buildWorkflowStepDispatchPayload`** in **`@repo/lib/gentic/wm`**.
  */
 export async function tryPublishStepDispatch(
   payload: WorkflowDispatchPayload,

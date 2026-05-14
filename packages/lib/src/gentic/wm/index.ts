@@ -22,9 +22,22 @@ export {
   WM_DISPATCH_STREAM_KEY,
   publishWorkflowDispatchMessage,
   workflowDispatchPayloadSchema,
+  buildWorkflowStepDispatchPayload,
+  wmDispatchSequentialCompletionDedupeKey,
   type WorkflowDispatchPayload,
   type WorkflowDispatchEnvelope,
+  type BuildWorkflowStepDispatchPayloadInput,
 } from './redis-dispatch-stream';
+export {
+  WM_DISPATCH_STUB_CONSUMER_GROUP,
+  WM_DISPATCH_WORKER_CONSUMER_GROUP,
+  ackWmDispatchMessages,
+  ensureWmDispatchConsumerGroup,
+  ensureWmDispatchStubConsumerGroup,
+  readWmDispatchStubGroupMessages,
+  readWmDispatchWorkerGroupMessages,
+  type WmDispatchStreamEntry,
+} from './redis-dispatch-consumer';
 export { getFirstWorkflowStep } from './first-step';
 export { getOrderedStepsFromGraph, getNextStepAfter, getWorkflowStepById } from './graph-nav';
 export {
@@ -40,3 +53,9 @@ export {
   type CompileWorkflowWithLlmParams,
   type WorkflowInputFormat,
 } from './compile-workflow-llm';
+export {
+  buildHumanApprovalHitlPayload,
+  createHitlResumeTokenPlain,
+  sha256HexUtf8,
+  type HitlRequestedTrigger,
+} from './hitl-resume';

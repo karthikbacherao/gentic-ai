@@ -1,6 +1,6 @@
 import { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { getWorkflowStepById } from '@repo/lib/gentic/wm';
+import { getWorkflowStepById, buildWorkflowStepDispatchPayload } from '@repo/lib/gentic/wm';
 import {
   getWorkflowManagerMaxStepRetries,
   getWorkflowManagerRetryJitterMsMax,
@@ -73,7 +73,7 @@ export async function maybeRetryStepAfterFailedCompletion(params: {
     }
 
     const step = getWorkflowStepById(def.compiledGraphJson, params.stepId);
-    if (!step || step.kind === 'parallelMap') {
+    if (!step || step.kind === 'parallelMap' || step.kind === 'human_approval') {
       return { kind: 'skipped' as const, reason: 'not_sequential_step', redisPayload: null };
     }
 
@@ -171,17 +171,21 @@ export async function maybeRetryStepAfterFailedCompletion(params: {
       },
     });
 
-    const redisPayload = {
+    const redisPayload = buildWorkflowStepDispatchPayload({
       tenantId: inst.tenantId,
       instanceId: inst.id,
       correlationId: params.correlationId,
       definitionKey: inst.definitionKey,
       definitionVersion: inst.definitionVersion,
+      policySnapshotHash: def.policySnapshotHash,
+      workflowClass: def.workflowClass,
+      userId: inst.userId,
       stepId: step.stepId,
       stepOrder: step.order,
       stepKind: step.kind,
       parallelMap: step.parallelMap,
-    };
+      taskId: `${inst.id}:${step.stepId}:retry${nextAttempt}`,
+    });
 
     return {
       kind: 'scheduled' as const,

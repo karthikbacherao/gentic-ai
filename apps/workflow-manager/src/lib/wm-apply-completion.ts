@@ -8,6 +8,7 @@ import {
   type FinalizeStepFailureResult,
 } from '@/lib/wm-step-failure';
 import { maybeRetryStepAfterFailedCompletion, type StepRetryResult } from '@/lib/wm-step-retry';
+import { finalizeHitlResolutionAfterAppend, type HitlResolveResult } from '@/lib/wm-hitl';
 
 const INSTANCE_STATUSES = [
   'PENDING',
@@ -46,6 +47,7 @@ export type StreamApplyResult =
       parallelMapJoin?: ParallelMapJoinResult;
       stepFailure?: FinalizeStepFailureResult;
       stepRetry?: StepRetryResult;
+      hitlResolve?: HitlResolveResult;
     }
   | { kind: 'instance_missing' };
 
@@ -122,6 +124,27 @@ export async function appendCompletionAndUpdateInstance(
         SELECT id FROM askable_wm_transitions
         WHERE "instanceId" = ${params.instanceId}
           AND type = 'STEP_FAILED'
+          AND "stepId" = ${params.stepId.trim()}
+        LIMIT 1
+      `,
+    );
+    if (dup.length > 0) {
+      const inst = await prisma.askableWmInstance.findFirst({
+        where: { id: params.instanceId, tenantId: params.tenantId },
+      });
+      if (!inst) {
+        throw new Error('INSTANCE_NOT_FOUND');
+      }
+      return { transitionSeq: -1, instance: inst, skippedDuplicate: true };
+    }
+  }
+
+  if (params.type === 'HITL_RESOLVED' && params.stepId?.trim()) {
+    const dup = await prisma.$queryRaw<{ id: string }[]>(
+      Prisma.sql`
+        SELECT id FROM askable_wm_transitions
+        WHERE "instanceId" = ${params.instanceId}
+          AND type = 'HITL_RESOLVED'
           AND "stepId" = ${params.stepId.trim()}
         LIMIT 1
       `,
@@ -272,7 +295,9 @@ export async function applyRedisStreamCompletionEnvelope(
         envelope.type === 'STEP_COMPLETED' &&
         Boolean(envelope.stepId?.trim()) &&
         (envelope.status === 'failed' || envelope.status === 'retry');
-      if (!allowShardJoin && !allowStepFail && !allowStepRetry) {
+      const allowHitl =
+        envelope.type === 'HITL_RESOLVED' && Boolean(envelope.stepId?.trim());
+      if (!allowShardJoin && !allowStepFail && !allowStepRetry && !allowHitl) {
         return { kind: 'duplicate' };
       }
     }
@@ -294,6 +319,24 @@ export async function applyRedisStreamCompletionEnvelope(
         instanceId: envelope.instanceId,
         stepId: envelope.stepId.trim(),
       });
+    }
+
+    let hitlResolve: HitlResolveResult | undefined;
+    if (envelope.type === 'HITL_RESOLVED' && envelope.stepId?.trim() && !r.skippedDuplicate) {
+      const raw = envelope.payloadJson?.['approved'];
+      const approved = raw === true;
+      const rejected = raw === false;
+      const viaTimeout = envelope.payloadJson?.['resolution'] === 'timed_out';
+      if (approved || rejected) {
+        hitlResolve = await finalizeHitlResolutionAfterAppend({
+          tenantId: envelope.tenantId,
+          instanceId: envelope.instanceId,
+          stepId: envelope.stepId.trim(),
+          approved,
+          correlationId: envelope.correlationId,
+          viaTimeout,
+        });
+      }
     }
 
     const failedStepCompletion =
@@ -326,7 +369,7 @@ export async function applyRedisStreamCompletionEnvelope(
       });
     }
 
-    return { kind: 'applied', transitionSeq: r.transitionSeq, parallelMapJoin, stepFailure, stepRetry };
+    return { kind: 'applied', transitionSeq: r.transitionSeq, parallelMapJoin, stepFailure, stepRetry, hitlResolve };
   } catch (e) {
     if (e instanceof Error && e.message === 'INSTANCE_NOT_FOUND') {
       return { kind: 'instance_missing' };

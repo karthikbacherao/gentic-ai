@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import type { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { getFirstWorkflowStep } from '@repo/lib/gentic/wm';
+import { getFirstWorkflowStep, buildHumanApprovalHitlPayload, buildWorkflowStepDispatchPayload } from '@repo/lib/gentic/wm';
 import { assertCanMutate, assertCanRead } from '@/lib/api-auth';
 import { getCorrelationId, getIdempotencyKey, requireTenantIdParam } from '@/lib/wm-http';
 import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
@@ -150,6 +150,8 @@ export async function POST(request: NextRequest) {
   const firstStep = getFirstWorkflowStep(definition.compiledGraphJson);
 
   try {
+    let hitlStart: { stepId: string; resumeToken: string; expiresAt?: string } | undefined;
+
     const instance = await prisma.$transaction(async (tx) => {
       const inst = await tx.askableWmInstance.create({
         data: {
@@ -163,7 +165,11 @@ export async function POST(request: NextRequest) {
             body.inputPayloadJson === undefined
               ? undefined
               : (body.inputPayloadJson as Prisma.InputJsonValue),
-          status: firstStep ? 'RUNNING' : 'PENDING',
+          status: firstStep
+            ? firstStep.kind === 'human_approval'
+              ? 'AWAITING_HUMAN'
+              : 'RUNNING'
+            : 'PENDING',
           currentStepId: firstStep ? firstStep.stepId : null,
         },
       });
@@ -191,6 +197,31 @@ export async function POST(request: NextRequest) {
             },
           },
         });
+        if (firstStep.kind === 'human_approval') {
+          const hitlPayload = buildHumanApprovalHitlPayload({
+            correlationId: effectiveCorrelation,
+            triggeredBy: 'INSTANCE_START',
+            timeoutSeconds: firstStep.timeoutSeconds,
+          });
+          hitlStart = {
+            stepId: firstStep.stepId,
+            resumeToken: hitlPayload.plainResumeToken,
+            expiresAt:
+              typeof hitlPayload.payloadJson.hitlExpiresAt === 'string'
+                ? hitlPayload.payloadJson.hitlExpiresAt
+                : undefined,
+          };
+          await tx.askableWmTransition.create({
+            data: {
+              instanceId: inst.id,
+              seq: 2,
+              type: 'HITL_REQUESTED',
+              stepId: firstStep.stepId,
+              actorType: 'system',
+              payloadJson: hitlPayload.payloadJson as Prisma.InputJsonValue,
+            },
+          });
+        }
       }
       return inst;
     });
@@ -203,17 +234,22 @@ export async function POST(request: NextRequest) {
 
     let redisDispatch: { published: boolean; streamId?: string; error?: string } | undefined;
     if (firstStep) {
-      redisDispatch = await tryPublishStepDispatch({
-        tenantId: instance.tenantId,
-        instanceId: instance.id,
-        correlationId: effectiveCorrelation,
-        definitionKey: body.definitionKey,
-        definitionVersion: body.definitionVersion,
-        stepId: firstStep.stepId,
-        stepOrder: firstStep.order,
-        stepKind: firstStep.kind,
-        parallelMap: firstStep.parallelMap,
-      });
+      redisDispatch = await tryPublishStepDispatch(
+        buildWorkflowStepDispatchPayload({
+          tenantId: instance.tenantId,
+          instanceId: instance.id,
+          correlationId: effectiveCorrelation,
+          definitionKey: body.definitionKey,
+          definitionVersion: body.definitionVersion,
+          policySnapshotHash: definition.policySnapshotHash,
+          workflowClass: definition.workflowClass,
+          userId: instance.userId,
+          stepId: firstStep.stepId,
+          stepOrder: firstStep.order,
+          stepKind: firstStep.kind,
+          parallelMap: firstStep.parallelMap,
+        }),
+      );
     }
 
     return NextResponse.json(
@@ -226,6 +262,7 @@ export async function POST(request: NextRequest) {
           ? { stepId: firstStep.stepId, kind: firstStep.kind }
           : null,
         redisDispatch,
+        hitl: hitlStart,
       },
       { status: 201, headers: { 'X-Correlation-Id': effectiveCorrelation } },
     );

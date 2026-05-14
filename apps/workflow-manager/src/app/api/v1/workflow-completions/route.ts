@@ -1,15 +1,20 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import prisma from '@repo/database';
-import { assertCanMutate } from '@/lib/api-auth';
+import {
+  assertWorkflowCompletionAuthorized,
+  isWorkflowManagerBearerAuthorized,
+} from '@/lib/api-auth';
 import { getCorrelationId } from '@/lib/wm-http';
 import { publishWorkflowCompletionMessage, createWmRedisClient } from '@repo/lib/gentic/wm';
-import { getWorkflowManagerRedisUrl } from '@/lib/env';
+import { getWorkflowManagerApiToken, getWorkflowManagerRedisUrl } from '@/lib/env';
 import { appendCompletionAndUpdateInstance } from '@/lib/wm-apply-completion';
 import { advanceAfterStepCompleted } from '@/lib/wm-orchestrate';
 import { maybeSatisfyParallelMapJoinAfterShard } from '@/lib/wm-parallel-join';
 import { finalizeStepFailureAfterAppend } from '@/lib/wm-step-failure';
-import { maybeRetryStepAfterFailedCompletion, type StepRetryResult } from '@/lib/wm-step-retry';
+import { maybeRetryStepAfterFailedCompletion } from '@/lib/wm-step-retry';
+import { finalizeHitlResolutionAfterAppend } from '@/lib/wm-hitl';
+import { verifyHitlResumeTokenForStep } from '@/lib/wm-hitl-verify';
 
 const actorTypeSchema = z.enum(['system', 'user', 'executor']);
 
@@ -38,6 +43,13 @@ const postBody = z
     nextCurrentStepId: z.string().max(256).nullable().optional(),
     /** For `STEP_COMPLETED`: `failed` or `retry` triggers bounded step retry (sequential steps only). Default `succeeded`. */
     executionStatus: z.enum(['succeeded', 'failed', 'retry']).optional(),
+    /** For `HITL_RESOLVED`: operator decision (required when type is HITL_RESOLVED). */
+    hitlApproved: z.boolean().optional(),
+    /**
+     * For `HITL_RESOLVED` without valid API Bearer: must match the **`resumeTokenSha256`** from `HITL_REQUESTED`
+     * (plaintext token returned once on enqueue / instance start).
+     */
+    resumeToken: z.string().max(512).optional(),
     /** Idempotent replay: same instance + key → second call is a no-op (no duplicate transition, no duplicate advance). */
     completionDedupeKey: z.string().min(1).max(512).optional(),
     /** When true (default for STEP_COMPLETED), advance to next step or complete workflow after append. Ignored if `nextInstanceStatus` is set. */
@@ -80,12 +92,25 @@ const postBody = z
         path: ['stepId'],
       });
     }
+    if (data.type === 'HITL_RESOLVED') {
+      if (!data.stepId?.trim()) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'stepId is required when type is HITL_RESOLVED',
+          path: ['stepId'],
+        });
+      }
+      if (typeof data.hitlApproved !== 'boolean') {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'hitlApproved (boolean) is required when type is HITL_RESOLVED',
+          path: ['hitlApproved'],
+        });
+      }
+    }
   });
 
 export async function POST(request: NextRequest) {
-  const auth = assertCanMutate(request);
-  if (auth) return auth;
-
   const correlationId = getCorrelationId(request);
 
   let body: z.infer<typeof postBody>;
@@ -96,6 +121,37 @@ export async function POST(request: NextRequest) {
       { error: 'Invalid body', correlationId },
       { status: 400, headers: { 'X-Correlation-Id': correlationId } },
     );
+  }
+
+  const authGate = assertWorkflowCompletionAuthorized(request, {
+    type: body.type,
+    stepId: body.stepId,
+    resumeToken: body.resumeToken,
+  });
+  if (authGate) {
+    authGate.headers.set('X-Correlation-Id', correlationId);
+    return authGate;
+  }
+
+  const expectedApiToken = getWorkflowManagerApiToken();
+  if (
+    expectedApiToken &&
+    !isWorkflowManagerBearerAuthorized(request) &&
+    body.type === 'HITL_RESOLVED' &&
+    body.stepId?.trim()
+  ) {
+    const v = await verifyHitlResumeTokenForStep({
+      tenantId: body.tenantId,
+      instanceId: body.instanceId,
+      stepId: body.stepId.trim(),
+      resumeToken: body.resumeToken?.trim() ?? '',
+    });
+    if (v !== 'match') {
+      return NextResponse.json(
+        { error: 'Invalid or missing resume token', correlationId },
+        { status: 401, headers: { 'X-Correlation-Id': correlationId } },
+      );
+    }
   }
 
   const publishToRedis = body.publishToRedis !== false;
@@ -115,6 +171,7 @@ export async function POST(request: NextRequest) {
       ...(body.payloadJson ?? {}),
       ...(body.completionDedupeKey ? { completionDedupeKey: body.completionDedupeKey } : {}),
       ...(body.executionStatus ? { executionStatus: body.executionStatus } : {}),
+      ...(typeof body.hitlApproved === 'boolean' ? { approved: body.hitlApproved } : {}),
       ...(body.type === 'STEP_SHARD_COMPLETED'
         ? {
             shardStatus:
@@ -142,7 +199,8 @@ export async function POST(request: NextRequest) {
       | undefined;
     let parallelMapJoin: Awaited<ReturnType<typeof maybeSatisfyParallelMapJoinAfterShard>> | undefined;
     let stepFailure: Awaited<ReturnType<typeof finalizeStepFailureAfterAppend>> | undefined;
-    let stepRetry: StepRetryResult | undefined;
+    let stepRetry: Awaited<ReturnType<typeof maybeRetryStepAfterFailedCompletion>> | undefined;
+    let hitlResolve: Awaited<ReturnType<typeof finalizeHitlResolutionAfterAppend>> | undefined;
 
     const executionFailed =
       body.type === 'STEP_COMPLETED' &&
@@ -151,6 +209,21 @@ export async function POST(request: NextRequest) {
         body.executionStatus === 'retry' ||
         body.payloadJson?.['executionStatus'] === 'failed' ||
         body.payloadJson?.['executionStatus'] === 'retry');
+
+    if (
+      !skippedDuplicate &&
+      body.type === 'HITL_RESOLVED' &&
+      body.stepId?.trim() &&
+      typeof body.hitlApproved === 'boolean'
+    ) {
+      hitlResolve = await finalizeHitlResolutionAfterAppend({
+        tenantId: body.tenantId,
+        instanceId: body.instanceId,
+        stepId: body.stepId.trim(),
+        approved: body.hitlApproved,
+        correlationId,
+      });
+    }
 
     if (body.type === 'STEP_SHARD_COMPLETED' && body.stepId?.trim()) {
       parallelMapJoin = await maybeSatisfyParallelMapJoinAfterShard({
@@ -227,6 +300,7 @@ export async function POST(request: NextRequest) {
         parallelMapJoin,
         stepFailure,
         stepRetry,
+        hitlResolve,
       },
       { headers: { 'X-Correlation-Id': correlationId } },
     );

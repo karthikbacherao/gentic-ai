@@ -11,6 +11,9 @@ import {
   startWorkflowManagerMemoryEventIfConfigured,
 } from './workflow-manager-client';
 
+const v1InstanceBody = (id: string) =>
+  JSON.stringify({ instance: { id, status: 'RUNNING', tenantId: 't1' }, deduped: false });
+
 describe('workflow-manager-client', () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
@@ -21,30 +24,51 @@ describe('workflow-manager-client', () => {
     expect(createWorkflowManagerClientFromEnv()).toBeNull();
   });
 
-  it('starts memory event when WM endpoint returns accepted response', async () => {
+  it('starts memory event when WM v1 returns instance', async () => {
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(v1InstanceBody('inst-1'), { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const ok = await startWorkflowManagerMemoryEventIfConfigured({
+      eventType: 'mem.node.added',
+      tenantId: 't1',
+    });
+    expect(ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('/api/v1/instances');
+    expect(init.method).toBe('POST');
+    const body = JSON.parse(String(init.body)) as { tenantId?: string; definitionKey?: string };
+    expect(body.tenantId).toBe('t1');
+    expect(body.definitionKey).toBe('agent-mem.events.ingest');
+  });
+
+  it('legacy API mode still calls memory-events:start', async () => {
+    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
+    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_API_MODE', 'legacy');
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ instanceId: 'inst-1', accepted: true }), { status: 200 }),
+      new Response(JSON.stringify({ instanceId: 'inst-legacy', accepted: true }), { status: 200 }),
     );
     vi.stubGlobal('fetch', fetchMock);
 
     const ok = await startWorkflowManagerMemoryEventIfConfigured({ eventType: 'mem.node.added' });
     expect(ok).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url] = fetchMock.mock.calls[0] as [string];
     expect(url).toContain('/v1/workflows/memory-events:start');
-    expect(init.method).toBe('POST');
   });
 
   it('returns false when WM start is non-OK', async () => {
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
     const fetchMock = vi.fn().mockResolvedValue(new Response('nope', { status: 500 }));
     vi.stubGlobal('fetch', fetchMock);
-    const ok = await startWorkflowManagerMemoryEventIfConfigured({ eventType: 'mem.node.added' });
+    const ok = await startWorkflowManagerMemoryEventIfConfigured({
+      eventType: 'mem.node.added',
+      tenantId: 't1',
+    });
     expect(ok).toBe(false);
   });
 
-  it('durable start retries and eventually succeeds', async () => {
+  it('durable start retries and eventually succeeds (v1)', async () => {
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_MAX_ATTEMPTS', '3');
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_BACKOFF_MS', '1');
@@ -52,9 +76,7 @@ describe('workflow-manager-client', () => {
       .fn()
       .mockResolvedValueOnce(new Response('nope', { status: 500 }))
       .mockResolvedValueOnce(new Response('nope', { status: 503 }))
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ instanceId: 'inst-durable', accepted: true }), { status: 200 }),
-      );
+      .mockResolvedValueOnce(new Response(v1InstanceBody('inst-durable'), { status: 201 }));
     vi.stubGlobal('fetch', fetchMock);
 
     const ok = await startWorkflowManagerMemoryEventDurableIfConfigured({
@@ -68,14 +90,14 @@ describe('workflow-manager-client', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     const [, init] = fetchMock.mock.calls[2] as [string, RequestInit];
     const body = JSON.parse(String(init.body)) as {
-      envelope?: { idempotencyKey?: string; attempt?: number; maxAttempts?: number };
+      inputPayloadJson?: { envelope?: { idempotencyKey?: string; attempt?: number; maxAttempts?: number } };
     };
-    expect(body.envelope?.idempotencyKey).toContain('agent-mem:mem.node.added:t1:u1:n1');
-    expect(body.envelope?.attempt).toBe(3);
-    expect(body.envelope?.maxAttempts).toBe(3);
+    expect(body.inputPayloadJson?.envelope?.idempotencyKey).toContain('agent-mem:mem.node.added:t1:u1:n1');
+    expect(body.inputPayloadJson?.envelope?.attempt).toBe(3);
+    expect(body.inputPayloadJson?.envelope?.maxAttempts).toBe(3);
   });
 
-  it('durable lifecycle can reconcile terminal instance status', async () => {
+  it('durable lifecycle can reconcile terminal instance status (v1)', async () => {
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_MAX_ATTEMPTS', '1');
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_RECONCILE_STATUS', 'true');
@@ -84,14 +106,18 @@ describe('workflow-manager-client', () => {
 
     const fetchMock = vi
       .fn()
+      .mockResolvedValueOnce(new Response(v1InstanceBody('inst-42'), { status: 201 }))
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ instanceId: 'inst-42', accepted: true }), { status: 200 }),
+        new Response(
+          JSON.stringify({ instance: { id: 'inst-42', status: 'RUNNING', tenantId: 't1' } } as const),
+          { status: 200 },
+        ),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ instanceId: 'inst-42', status: 'running' }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ instanceId: 'inst-42', status: 'completed' }), { status: 200 }),
+        new Response(
+          JSON.stringify({ instance: { id: 'inst-42', status: 'COMPLETED', tenantId: 't1' } } as const),
+          { status: 200 },
+        ),
       );
     vi.stubGlobal('fetch', fetchMock);
 
@@ -107,23 +133,32 @@ describe('workflow-manager-client', () => {
       terminalStatus: 'completed',
     });
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    const [pollUrl] = fetchMock.mock.calls[1] as [string];
+    expect(pollUrl).toContain('/api/v1/instances/inst-42');
+    expect(pollUrl).toContain('tenantId=t1');
   });
 
-  it('registers definition when WM endpoint returns metadata', async () => {
+  it('registers definition when WM v1 returns definition row', async () => {
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          definitionId: 'def-1',
-          key: 'mem.reinforce.rollup',
-          version: 'v1',
+          definition: {
+            id: 'def-1',
+            tenantId: 'ten-a',
+            definitionKey: 'mem.reinforce.rollup',
+            definitionVersion: 'v1',
+            status: 'DRAFT',
+          },
+          created: true,
         }),
-        { status: 200 },
+        { status: 201 },
       ),
     );
     vi.stubGlobal('fetch', fetchMock);
 
     const out = await registerWorkflowDefinitionIfConfigured({
+      tenantId: 'ten-a',
       key: 'mem.reinforce.rollup',
       version: 'v1',
       displayName: 'Mem Reinforce Rollup',
@@ -136,31 +171,35 @@ describe('workflow-manager-client', () => {
       version: 'v1',
     });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain('/v1/workflows/definitions:register');
+    expect(url).toContain('/api/v1/definitions');
     expect(init.method).toBe('POST');
   });
 
-  it('reads instance status when WM endpoint returns shape', async () => {
+  it('reads instance status when WM v1 returns nested instance', async () => {
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ instanceId: 'inst-2', status: 'running' }), { status: 200 }),
+      new Response(
+        JSON.stringify({ instance: { id: 'inst-2', status: 'RUNNING', tenantId: 't1' } } as const),
+        { status: 200 },
+      ),
     );
     vi.stubGlobal('fetch', fetchMock);
-    const out = await getWorkflowManagerInstanceStatusIfConfigured('inst-2');
+    const out = await getWorkflowManagerInstanceStatusIfConfigured('inst-2', 't1');
     expect(out).toEqual({ instanceId: 'inst-2', status: 'running' });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain('/v1/workflows/instances/inst-2');
+    expect(url).toContain('/api/v1/instances/inst-2');
+    expect(url).toContain('tenantId=t1');
     expect(init.method).toBe('GET');
   });
 
-  it('lists definitions when WM endpoint returns items', async () => {
+  it('lists definitions when WM v1 returns definitions array', async () => {
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          items: [
-            { definitionId: 'd1', key: 'mem.a', version: 'v1', status: 'active' },
-            { definitionId: 'd2', key: 'mem.b', version: 'v2' },
+          definitions: [
+            { id: 'd1', definitionKey: 'mem.a', definitionVersion: 'v1', status: 'PUBLISHED' },
+            { id: 'd2', definitionKey: 'mem.b', definitionVersion: 'v2', status: 'DRAFT' },
           ],
         }),
         { status: 200 },
@@ -169,43 +208,55 @@ describe('workflow-manager-client', () => {
     vi.stubGlobal('fetch', fetchMock);
     const out = await listWorkflowManagerDefinitionsIfConfigured();
     expect(out).toEqual([
-      { definitionId: 'd1', key: 'mem.a', version: 'v1', status: 'active' },
-      { definitionId: 'd2', key: 'mem.b', version: 'v2' },
+      { definitionId: 'd1', key: 'mem.a', version: 'v1', status: 'PUBLISHED' },
+      { definitionId: 'd2', key: 'mem.b', version: 'v2', status: 'DRAFT' },
     ]);
   });
 
-  it('gets one definition by key/version', async () => {
+  it('gets one definition by key/version from v1 list', async () => {
     vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ definitionId: 'd1', key: 'mem.a', version: 'v1', status: 'active' }), {
-        status: 200,
-      }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-    const out = await getWorkflowManagerDefinitionIfConfigured('mem.a', 'v1');
-    expect(out).toEqual({ definitionId: 'd1', key: 'mem.a', version: 'v1', status: 'active' });
-    const [url] = fetchMock.mock.calls[0] as [string];
-    expect(url).toContain('/v1/workflows/definitions/mem.a/versions/v1');
-  });
-
-  it('registers memory-event definition once per process cache key', async () => {
-    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
-    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_MEM_EVENT_DEF_KEY', 'agent-mem.events.ingest.test');
-    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_MEM_EVENT_DEF_VERSION', 'v1-test');
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          definitionId: 'def-cache-1',
-          key: 'agent-mem.events.ingest.test',
-          version: 'v1-test',
+          definitions: [
+            { id: 'd0', definitionKey: 'mem.other', definitionVersion: 'v9', status: 'DRAFT' },
+            { id: 'd1', definitionKey: 'mem.a', definitionVersion: 'v1', status: 'PUBLISHED' },
+          ],
         }),
         { status: 200 },
       ),
     );
     vi.stubGlobal('fetch', fetchMock);
+    const out = await getWorkflowManagerDefinitionIfConfigured('mem.a', 'v1');
+    expect(out).toEqual({ definitionId: 'd1', key: 'mem.a', version: 'v1', status: 'PUBLISHED' });
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toContain('/api/v1/definitions');
+  });
 
-    const a = await ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured();
-    const b = await ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured();
+  it('registers memory-event definition once per process cache key (v1)', async () => {
+    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_BASE_URL', 'https://wm.example');
+    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID', 'wm-test-tenant');
+    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_MEM_EVENT_DEF_KEY', 'agent-mem.events.ingest.test');
+    vi.stubEnv('AGENT_MEM_WORKFLOW_MANAGER_MEM_EVENT_DEF_VERSION', 'v1-test');
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          definition: {
+            id: 'def-cache-1',
+            tenantId: 'wm-test-tenant',
+            definitionKey: 'agent-mem.events.ingest.test',
+            definitionVersion: 'v1-test',
+            status: 'PUBLISHED',
+          },
+          created: true,
+        }),
+        { status: 201 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const a = await ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured('wm-test-tenant');
+    const b = await ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured('wm-test-tenant');
     expect(a).toBe(true);
     expect(b).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);

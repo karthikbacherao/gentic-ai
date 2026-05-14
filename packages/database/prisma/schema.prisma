@@ -1397,7 +1397,7 @@ model AskableWmTransition {
   id          String   @id @default(cuid())
   instanceId  String
   seq         Int /// Monotonic per instance; assign in application transaction
-  type        String /// e.g. STEP_STARTED, STEP_COMPLETED, STEP_FAILED, STEP_SHARD_COMPLETED, STEP_RETRY_SCHEDULED, JOIN_SATISFIED, HITL_REQUESTED
+  type        String /// e.g. STEP_STARTED, STEP_COMPLETED, STEP_FAILED, STEP_SHARD_COMPLETED, STEP_RETRY_SCHEDULED, JOIN_SATISFIED, HITL_REQUESTED, HITL_RESOLVED
   stepId      String?
   shardId     String? /// Optional shard key for parallelMap joins
   payloadJson Json?

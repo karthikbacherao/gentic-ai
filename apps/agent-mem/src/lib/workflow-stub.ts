@@ -15,19 +15,27 @@ import {
 } from '@repo/lib/gentic/mem';
 import {
   ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured,
+  isAgentMemWorkflowWmStrictEgressEnabled,
   startWorkflowManagerMemoryEventDurableLifecycleIfConfigured,
 } from './workflow-manager-client';
 import { postWorkflowWebhookIfConfigured } from './workflow-webhook-client';
 import { startAgentRuntimeWorkflowEventIfConfigured } from './workflow-runtime-client';
 
 async function enqueueWorkflowEventBestEffort(payload: Record<string, unknown>, eventType: string): Promise<void> {
-  await ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured().catch(() => false);
+  const tenantId = typeof payload.tenantId === 'string' ? payload.tenantId : undefined;
+  await ensureWorkflowManagerMemoryDefinitionRegisteredIfConfigured(tenantId).catch(() => false);
   const wm = await startWorkflowManagerMemoryEventDurableLifecycleIfConfigured(payload).catch(() => ({
     configured: false,
     accepted: false,
     attempts: 0,
   }));
   if (wm.accepted) return;
+  if (wm.configured && isAgentMemWorkflowWmStrictEgressEnabled()) {
+    console.warn(
+      `[agent-mem] workflow egress: WM did not accept ${eventType} (strict mode) — skipping agent-runtime and webhook`,
+    );
+    return;
+  }
   const sentToRuntime = await startAgentRuntimeWorkflowEventIfConfigured(payload).catch(() => false);
   if (sentToRuntime) return;
   await postWorkflowWebhookIfConfigured(payload).catch(() => {

@@ -1,6 +1,6 @@
 import { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { getNextStepAfter, getWorkflowStepById } from '@repo/lib/gentic/wm';
+import { buildHumanApprovalHitlPayload, buildWorkflowStepDispatchPayload, getNextStepAfter, getWorkflowStepById } from '@repo/lib/gentic/wm';
 import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
 
 type WmPrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -12,11 +12,15 @@ export type AdvanceAfterStepCompletedResult = {
   reason?: string;
   nextStepId?: string;
   redisDispatch?: { published: boolean; streamId?: string; error?: string };
+  /** Present when the enqueued step is **`human_approval`**: plaintext token is shown once (store durably only the hash on `HITL_REQUESTED`). */
+  hitlAwaiting?: { stepId: string; resumeToken: string; expiresAt?: string };
 };
 
 export type RunAdvanceInTxOptions = {
   /** When true, allow advancing past a `parallelMap` step (caller already persisted join + logical completion). */
   fromParallelJoin?: boolean;
+  /** When true, allow advancing while status is **AWAITING_HUMAN** (after HITL approval path persisted `STEP_COMPLETED`). */
+  fromHitlResolve?: boolean;
 };
 
 /**
@@ -48,8 +52,11 @@ export async function runAdvanceAfterStepCompletedInTx(
   if (SKIP_ADVANCE_STATUS.has(inst.status)) {
     return { result: { action: 'skipped', reason: 'terminal_status' }, redisPayload: null };
   }
-  if (inst.status === 'PAUSED' || inst.status === 'AWAITING_HUMAN' || inst.status === 'COMPENSATING') {
+  if (inst.status === 'PAUSED' || inst.status === 'COMPENSATING') {
     return { result: { action: 'skipped', reason: 'non_running_status' }, redisPayload: null };
+  }
+  if (inst.status === 'AWAITING_HUMAN' && !opts?.fromHitlResolve) {
+    return { result: { action: 'skipped', reason: 'awaiting_human' }, redisPayload: null };
   }
   if (!params.completedStepId) {
     return { result: { action: 'skipped', reason: 'missing_completed_step_id' }, redisPayload: null };
@@ -105,6 +112,59 @@ export async function runAdvanceAfterStepCompletedInTx(
         } as Prisma.InputJsonValue,
       },
     });
+    let seqCursor = nextSeq;
+    if (next.kind === 'human_approval') {
+      seqCursor += 1;
+      const hitlPayload = buildHumanApprovalHitlPayload({
+        correlationId: params.correlationId,
+        triggeredBy: 'STEP_COMPLETED',
+        completedStepId: params.completedStepId,
+        timeoutSeconds: next.timeoutSeconds,
+      });
+      const hitlAwaiting = {
+        stepId: next.stepId,
+        resumeToken: hitlPayload.plainResumeToken,
+        expiresAt:
+          typeof hitlPayload.payloadJson.hitlExpiresAt === 'string'
+            ? hitlPayload.payloadJson.hitlExpiresAt
+            : undefined,
+      };
+      await tx.askableWmTransition.create({
+        data: {
+          instanceId: inst.id,
+          seq: seqCursor,
+          type: 'HITL_REQUESTED',
+          stepId: next.stepId,
+          actorType: 'system',
+          payloadJson: hitlPayload.payloadJson as Prisma.InputJsonValue,
+        },
+      });
+      await tx.askableWmInstance.update({
+        where: { id: inst.id },
+        data: {
+          currentStepId: next.stepId,
+          status: 'AWAITING_HUMAN',
+        },
+      });
+      redisPayload = buildWorkflowStepDispatchPayload({
+        tenantId: inst.tenantId,
+        instanceId: inst.id,
+        correlationId: params.correlationId,
+        definitionKey: inst.definitionKey,
+        definitionVersion: inst.definitionVersion,
+        policySnapshotHash: def.policySnapshotHash,
+        workflowClass: def.workflowClass,
+        userId: inst.userId,
+        stepId: next.stepId,
+        stepOrder: next.order,
+        stepKind: next.kind,
+        parallelMap: next.parallelMap,
+      });
+      return {
+        result: { action: 'enqueued_next', nextStepId: next.stepId, hitlAwaiting },
+        redisPayload,
+      };
+    }
     await tx.askableWmInstance.update({
       where: { id: inst.id },
       data: {
@@ -112,18 +172,24 @@ export async function runAdvanceAfterStepCompletedInTx(
         status: 'RUNNING',
       },
     });
-    redisPayload = {
+    redisPayload = buildWorkflowStepDispatchPayload({
       tenantId: inst.tenantId,
       instanceId: inst.id,
       correlationId: params.correlationId,
       definitionKey: inst.definitionKey,
       definitionVersion: inst.definitionVersion,
+      policySnapshotHash: def.policySnapshotHash,
+      workflowClass: def.workflowClass,
+      userId: inst.userId,
       stepId: next.stepId,
       stepOrder: next.order,
       stepKind: next.kind,
       parallelMap: next.parallelMap,
+    });
+    return {
+      result: { action: 'enqueued_next', nextStepId: next.stepId },
+      redisPayload,
     };
-    return { result: { action: 'enqueued_next', nextStepId: next.stepId }, redisPayload };
   }
 
   await tx.askableWmTransition.create({

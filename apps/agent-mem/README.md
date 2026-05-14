@@ -100,11 +100,12 @@ Used by **`POST /api/mem/add`** (stores **`content.attributes.memEmbedding`**) a
 
 ### Workflow egress (after writes)
 
-Order in **`src/lib/workflow-stub.ts`**: Workflow Manager lifecycle (if configured) → **`apps/agent-runtime`** **`POST /jobs`** (if configured) → webhook.
+Order in **`src/lib/workflow-stub.ts`**: **Workflow Manager v1** (when **`AGENT_MEM_WORKFLOW_MANAGER_BASE_URL`** set; **`POST /api/v1/instances`** + definition register on **`POST /api/v1/definitions`**) → **`apps/agent-runtime`** **`POST /jobs`** (if configured) → webhook.
 
 | Prefix | Typical use |
 |--------|--------------|
-| **`AGENT_MEM_WORKFLOW_MANAGER_*`** | Durable workflows (base URL, bearer, timeouts, definition key/version, backoff, status reconcile). Implemented in **`src/lib/workflow-manager-client.ts`**. |
+| **`AGENT_MEM_WORKFLOW_WM_STRICT`** | When **`1`** / **`true`** / **`yes`**: if WM is configured but **`POST /api/v1/instances`** does **not** accept the event (e.g. missing **`tenantId`** on v1, or retries exhausted), **do not** call agent-runtime or webhook — log and drop (**W14** single-plane egress). |
+| **`AGENT_MEM_WORKFLOW_MANAGER_*`** | Durable WM **`apps/workflow-manager`** **v1** REST under **`/api/v1/*`** (default). Set **`AGENT_MEM_WORKFLOW_MANAGER_API_MODE=legacy`** only if you still run the old **`/v1/workflows/*`** shim. **`AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID`** (or **`AGENT_MEM_FIXED_TENANT_ID`**) supplies tenant when an event omits **`tenantId`**. Bearer must match **`WORKFLOW_MANAGER_API_TOKEN`**. WM needs Gemini to compile the bundled AgentMem ingest Markdown on first register. See **`src/lib/workflow-manager-client.ts`**. |
 | **`AGENT_MEM_WORKFLOW_RUNTIME_BASE_URL`** | Base URL of agent-runtime super (**trailing slashes stripped**). **`POST`** **`{ payload: <workflow event JSON> }`** to **`/jobs`**. |
 | **`AGENT_MEM_WORKFLOW_RUNTIME_BEARER`** | Optional auth to super. |
 | **`AGENT_MEM_WORKFLOW_RUNTIME_TIMEOUT_MS`** | Submit timeout (clamped **1000–60000**, default **15000**). |
@@ -139,7 +140,7 @@ Unless noted, endpoints expect **`Authorization: Bearer …`**, **`X-Tenant-Id`*
 | **`/api/mem/operator/overview`** | GET | Operator dashboard payload. |
 | **`/api/mem/workflow/definitions`** | GET | WM proxy shim when **`AGENT_MEM_WORKFLOW_MANAGER_BASE_URL`** set. |
 | **`/api/mem/workflow/definition/[key]/[version]`** | GET | Single definition lookup. |
-| **`/api/mem/workflow/instance/[id]`** | GET | Instance status proxy. |
+| **`/api/mem/workflow/instance/[id]`** | GET | Instance status proxy. For WM **v1**, pass **`?tenantId=`** (or set **`AGENT_MEM_WORKFLOW_MANAGER_TENANT_ID`** / **`AGENT_MEM_FIXED_TENANT_ID`**). |
 
 Scopes are enforced per route via **`src/lib/mem-auth.ts`** and **`src/lib/mem-scopes.ts`**.
 

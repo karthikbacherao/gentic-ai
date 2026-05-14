@@ -32,6 +32,36 @@ export function getWorkflowManagerConsumerName(): string {
   return `wm-${process.pid}`;
 }
 
+/** Consumer name for dispatch-stub **`XREADGROUP`** (defaults to completion consumer name + `-dispatch`). */
+export function getWorkflowManagerDispatchConsumerName(): string {
+  const n = process.env.WORKFLOW_MANAGER_DISPATCH_CONSUMER_NAME?.trim();
+  if (n && n.length > 0) return n;
+  return `${getWorkflowManagerConsumerName()}-dispatch`;
+}
+
+/**
+ * When **`1`**, **`POST /api/v1/internal/dispatch-consumer/tick`** may apply sequential stub completions.
+ * Off by default so production does not auto-complete steps without real executors.
+ */
+export function isWorkflowManagerSequentialDispatchStubEnabled(): boolean {
+  return process.env.WORKFLOW_MANAGER_SEQUENTIAL_DISPATCH_STUB?.trim() === '1';
+}
+
+/**
+ * When **`1`**, **`POST /api/v1/internal/dispatch-worker/tick`** reads **`askable-wm-dispatch-workers`**
+ * and applies sequential completions in-process (executor actor). Off by default.
+ */
+export function isWorkflowManagerDispatchWorkerTickEnabled(): boolean {
+  return process.env.WORKFLOW_MANAGER_DISPATCH_WORKER_TICK?.trim() === '1';
+}
+
+/** Consumer name for dispatch-worker **`XREADGROUP`** (default: completion name + **`-dispatch-worker`**). */
+export function getWorkflowManagerDispatchWorkerConsumerName(): string {
+  const n = process.env.WORKFLOW_MANAGER_DISPATCH_WORKER_CONSUMER_NAME?.trim();
+  if (n && n.length > 0) return n;
+  return `${getWorkflowManagerConsumerName()}-dispatch-worker`;
+}
+
 /** Gemini API key for LLM workflow compiler (first non-empty wins). */
 export function getWorkflowCompilerGeminiApiKey(): string | undefined {
   const candidates = [

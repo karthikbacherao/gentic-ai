@@ -18,7 +18,8 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     return Response.json({ error: 'key and version are required' }, { status: 400 });
   }
 
-  const definition = await getWorkflowManagerDefinitionIfConfigured(decodedKey, decodedVersion);
+  const tenantId = new URL(request.url).searchParams.get('tenantId')?.trim();
+  const definition = await getWorkflowManagerDefinitionIfConfigured(decodedKey, decodedVersion, tenantId);
   if (!definition) {
     return Response.json(
       {

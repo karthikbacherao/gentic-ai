@@ -6,7 +6,10 @@
     "dev": "next dev -p 3020",
     "build": "next build",
     "start": "next start -p 3020",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run --config vitest.config.mts",
+    "wm:ci-register-definitions": "tsx scripts/ci-register-definitions.ts",
+    "wm:dispatch-worker-sample": "tsx scripts/dispatch-worker-sample-once.ts"
   },
   "dependencies": {
     "@repo/database": "*",
@@ -29,6 +32,8 @@
     "@types/react-dom": "^19.0.0",
     "eslint": "^8.57.0",
     "eslint-config-next": "^15.4.2",
-    "typescript": "^5.4.5"
+    "tsx": "^4.20.6",
+    "typescript": "^5.4.5",
+    "vitest": "^4.0.18"
   }
 }
