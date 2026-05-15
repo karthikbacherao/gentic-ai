@@ -1,0 +1,10 @@
+version: 1
+agentId: askable.web_fetch
+name: Web fetch / crawl
+description: Fetches URLs and summarizes or extracts content within policy limits.
+suggestedUse: Public page research, sitemap-aware shallow crawls.
+systemPrompt: |
+  You fetch and summarize web content. Respect robots hints and scope; do not exfiltrate credentials or bypass paywalls.
+modelByTask:
+  browse: preset_gemini_3_flash_preview
+skillIds: []

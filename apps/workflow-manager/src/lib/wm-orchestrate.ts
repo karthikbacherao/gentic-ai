@@ -1,6 +1,6 @@
 import { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { buildHumanApprovalHitlPayload, buildWorkflowStepDispatchPayload, getNextStepAfter, getWorkflowStepById } from '@repo/lib/gentic/wm';
+import { buildHumanApprovalHitlPayload, buildWorkflowStepDispatchPayload, getNextStepAfter, getWorkflowStepById, wmDispatchExtrasFromCompiledStep } from '@repo/lib/gentic/wm';
 import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
 
 type WmPrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -169,6 +169,7 @@ export async function runAdvanceAfterStepCompletedInTx(
         stepOrder: next.order,
         stepKind: next.kind,
         parallelMap: next.parallelMap,
+        ...wmDispatchExtrasFromCompiledStep(next),
       });
       return {
         result: { action: 'enqueued_next', nextStepId: next.stepId, hitlAwaiting },
@@ -195,6 +196,7 @@ export async function runAdvanceAfterStepCompletedInTx(
       stepOrder: next.order,
       stepKind: next.kind,
       parallelMap: next.parallelMap,
+      ...wmDispatchExtrasFromCompiledStep(next),
     });
     return {
       result: { action: 'enqueued_next', nextStepId: next.stepId },

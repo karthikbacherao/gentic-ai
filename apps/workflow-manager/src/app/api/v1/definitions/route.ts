@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import prisma from '@repo/database';
+import { workflowIoSchemaDefinitionSchema } from '@repo/lib/gentic/wm';
 import { registerAskableWmDefinition, type RegisterAskableWmDefinitionInput } from '@/lib/wm-register-definition';
 import { assertCanMutate, assertCanRead, assertMutatingTenantIdAllowed } from '@/lib/api-auth';
 import { getCorrelationId } from '@/lib/wm-http';
@@ -17,6 +18,8 @@ const postBodySchema = z.object({
   status: z.enum(['DRAFT', 'PUBLISHED', 'DEPRECATED']).optional(),
   inputFormat: z.enum(['markdown', 'text', 'auto']).optional(),
   compilerModel: z.string().optional().nullable(),
+  workflowInputSchema: workflowIoSchemaDefinitionSchema.optional(),
+  workflowOutputSchema: workflowIoSchemaDefinitionSchema.optional(),
   compile: z.boolean().optional(),
   compiledGraphJson: z.unknown().optional(),
   /** W13 — owning component id (e.g. **`workflow-manager-dashboard`**, **`agent-mem`**). */

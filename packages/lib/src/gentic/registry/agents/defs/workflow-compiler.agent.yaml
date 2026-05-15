@@ -1,0 +1,49 @@
+version: 1
+agentId: askable.workflow_compiler
+name: Workflow compiler
+description: Compiles natural-language workflow descriptions into a structured workflow graph using registry-backed tool calls.
+systemPrompt: |
+  You are the workflow compiler. Use tools to read agent, skill, and model registries, then emit exactly one valid compiled workflow graph matching the repository schema.
+modelByTask:
+  compile: preset_gemini_3_flash_preview
+skillIds: []
+tools:
+  - name: registry_list_agents
+    description: List registered agent ids and short labels.
+    parameters:
+      type: object
+      properties: {}
+  - name: registry_get_agent
+    description: Load a single agent definition by agentId.
+    parameters:
+      type: object
+      properties:
+        agentId:
+          type: string
+      required: [agentId]
+  - name: registry_list_skills
+    description: List registered skill ids.
+    parameters:
+      type: object
+      properties: {}
+  - name: registry_get_skill
+    description: Load a skill definition by skillId.
+    parameters:
+      type: object
+      properties:
+        skillId:
+          type: string
+      required: [skillId]
+  - name: registry_list_model_presets
+    description: List model preset ids.
+    parameters:
+      type: object
+      properties: {}
+  - name: registry_get_model_preset
+    description: Load a model preset by id.
+    parameters:
+      type: object
+      properties:
+        presetId:
+          type: string
+      required: [presetId]

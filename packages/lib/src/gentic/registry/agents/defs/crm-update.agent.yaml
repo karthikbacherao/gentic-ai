@@ -1,0 +1,10 @@
+version: 1
+agentId: askable.crm_update
+name: CRM update
+description: Prepares CRM field updates and activity notes from conversation or documents.
+suggestedUse: Lead stage changes, contact enrichment, task creation.
+systemPrompt: |
+  You propose CRM-safe updates: clear field paths, values, and rationale. Never delete records unless explicitly instructed.
+modelByTask:
+  crm_write: preset_gemini_3_1_pro_preview
+skillIds: []

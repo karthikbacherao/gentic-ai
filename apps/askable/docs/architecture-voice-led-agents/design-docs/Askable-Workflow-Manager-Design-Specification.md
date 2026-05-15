@@ -296,6 +296,8 @@ Every step dispatch **must** include at minimum:
 
 `tenantId`, `workflowInstanceId`, `taskId`, `agentId` (or role), `knowledgeSourceScope`, `correlationId`, `definitionVersion`, `policySnapshotRefs`, `stepId`.
 
+**Phase 1 implementation note (D1.2 / B5.3):** the Redis **`askable:wm:dispatch:v1`** JSON envelope uses **`executorAgentId`** for the infra step executor binding and may add optional catalog **`agentId`**, **`task`** (`instructions` + optional `details`), **`stepConfig`**, and **`knowledgeScope`** when the compiled graph step was authored for **AgentsRegistry**—see **`@repo/lib/gentic/wm`** **`workflowDispatchPayloadSchema`** and **`hydrateWmDispatchAgentPayload`** (consumed by **`apps/agent-runtime`** **`tryHydrateWmDispatchFromRegistries`**).
+
 ```text
   Definition (version V) + Policy snapshot (hash H)
               │

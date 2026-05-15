@@ -1,12 +1,68 @@
 import { createHash } from 'node:crypto';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { z } from 'zod';
+import {
+  compiledAgentKnowledgeScopeSchema,
+  compiledAgentTaskSchema,
+  compiledParallelMapSchema,
+} from './wm-dispatch-shared-schemas';
 
 /** Persisted on `AskableWmDefinition.compiledGraphJson` (WM spec §7). */
-export const compiledParallelMapSchema = z.object({
-  maxShards: z.number().int().positive().max(10_000),
-  joinPolicy: z.literal('all_succeeded'),
-});
+export { compiledParallelMapSchema, compiledAgentTaskSchema, compiledAgentKnowledgeScopeSchema };
+
+/** Declares how workflow instance input/output payloads are interpreted (plain text vs JSON Schema). */
+export const workflowIoSchemaDefinitionSchema = z
+  .object({
+    kind: z.enum(['text', 'json_schema']),
+    jsonSchema: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.kind === 'json_schema') {
+      if (v.jsonSchema === undefined || typeof v.jsonSchema !== 'object' || Array.isArray(v.jsonSchema)) {
+        ctx.addIssue({ code: 'custom', message: 'json_schema requires a jsonSchema object', path: ['jsonSchema'] });
+        return;
+      }
+      if (Object.keys(v.jsonSchema).length === 0) {
+        ctx.addIssue({ code: 'custom', message: 'jsonSchema must not be empty', path: ['jsonSchema'] });
+      }
+    } else if (v.jsonSchema !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'jsonSchema is only allowed when kind is json_schema',
+        path: ['jsonSchema'],
+      });
+    }
+  });
+
+export type WorkflowIoSchemaDefinition = z.infer<typeof workflowIoSchemaDefinitionSchema>;
+
+const DEFAULT_WORKFLOW_IO: WorkflowIoSchemaDefinition = { kind: 'text' };
+
+export function mergeCompilerWorkflowIo(
+  parsedRoot: unknown,
+  overrides: { workflowInputSchema?: WorkflowIoSchemaDefinition; workflowOutputSchema?: WorkflowIoSchemaDefinition },
+  diagnostics: CompileDiagnostic[],
+): { workflowInputSchema: WorkflowIoSchemaDefinition; workflowOutputSchema: WorkflowIoSchemaDefinition } {
+  const obj =
+    parsedRoot && typeof parsedRoot === 'object' && !Array.isArray(parsedRoot)
+      ? (parsedRoot as Record<string, unknown>)
+      : {};
+  const read = (key: 'inputSchema' | 'outputSchema') => {
+    const raw = obj[key];
+    if (raw === undefined) return undefined;
+    const p = workflowIoSchemaDefinitionSchema.safeParse(raw);
+    if (!p.success) {
+      diagnostics.push({ level: 'warn', message: `Ignored invalid ${key} from compiler output` });
+      return undefined;
+    }
+    return p.data;
+  };
+  return {
+    workflowInputSchema: overrides.workflowInputSchema ?? read('inputSchema') ?? DEFAULT_WORKFLOW_IO,
+    workflowOutputSchema: overrides.workflowOutputSchema ?? read('outputSchema') ?? DEFAULT_WORKFLOW_IO,
+  };
+}
 
 export const compiledStepSchema = z
   .object({
@@ -19,6 +75,15 @@ export const compiledStepSchema = z
     timeoutSeconds: z.number().int().positive().max(2_592_000).optional(),
     /** When `kind` is `human_approval` and `timeoutSeconds` is set: branch if deadline passes without `HITL_RESOLVED`. Default `reject`. */
     onTimeout: z.enum(['reject', 'approve']).optional(),
+    /**
+     * **D1.2** — catalog agent executed for this step; **AgentsRegistry** supplies system prompt, skills, and model presets at runtime.
+     * Omitted for legacy graphs compiled before agentic dispatch.
+     */
+    agentId: z.string().min(1).max(256).optional(),
+    /** Required when `agentId` is set; optional otherwise. */
+    task: compiledAgentTaskSchema.optional(),
+    stepConfig: z.record(z.string(), z.unknown()).optional(),
+    knowledgeScope: compiledAgentKnowledgeScopeSchema.optional(),
   })
   .superRefine((s, ctx) => {
     if (s.kind === 'human_approval' && s.parallelMap !== undefined) {
@@ -51,6 +116,20 @@ export const compiledStepSchema = z
         path: ['onTimeout'],
       });
     }
+    if (s.agentId !== undefined && s.agentId.length > 0 && s.task === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'task is required when agentId is set (D1.2 agent workflow step)',
+        path: ['task'],
+      });
+    }
+    if (s.task !== undefined && (s.agentId === undefined || s.agentId.length === 0)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'agentId is required when task is set',
+        path: ['agentId'],
+      });
+    }
   });
 
 export const compiledWorkflowGraphSchema = z.object({
@@ -65,12 +144,20 @@ export const compiledWorkflowGraphSchema = z.object({
    * Persisted on the graph; **`policySnapshotHash`** on **`AskableWmDefinition`** is derived when registering.
    */
   policySnapshot: z.record(z.string(), z.unknown()).default({}),
+  /** How callers should supply workflow input when starting an instance (default: opaque text). */
+  inputSchema: workflowIoSchemaDefinitionSchema.default(DEFAULT_WORKFLOW_IO),
+  /** How the engine / UI should interpret workflow completion output (default: opaque text). */
+  outputSchema: workflowIoSchemaDefinitionSchema.default(DEFAULT_WORKFLOW_IO),
 });
 
 export type CompiledWorkflowGraph = z.infer<typeof compiledWorkflowGraphSchema>;
+export type CompiledWorkflowStep = z.infer<typeof compiledStepSchema>;
 export type CompileDiagnostic = { level: 'error' | 'warn'; message: string; line?: number };
 
 export const WM_LLM_COMPILER_VERSION = 'wm-llm-v1';
+
+/** Compiler version string when **D1.2** registry tool loop is used (**`compileWorkflowWithRegistryToolLoop`**). */
+export const WM_REGISTRY_TOOL_COMPILER_VERSION = 'wm-registry-tools-v1';
 
 export type WorkflowInputFormat = 'markdown' | 'text' | 'auto';
 
@@ -103,7 +190,7 @@ function sha256Hex(s: string): string {
   return createHash('sha256').update(s, 'utf8').digest('hex');
 }
 
-function makeEmptyCompiledGraph(resolvedFormat: 'markdown' | 'text', source: string): CompiledWorkflowGraph {
+export function makeEmptyCompiledGraph(resolvedFormat: 'markdown' | 'text', source: string): CompiledWorkflowGraph {
   return compiledWorkflowGraphSchema.parse({
     schemaVersion: 1,
     compilerVersion: WM_LLM_COMPILER_VERSION,
@@ -121,9 +208,24 @@ export function computePolicySnapshotHashFromCompiledGraph(graph: CompiledWorkfl
   return sha256Hex(stableStringifyForPolicyHash(graph.policySnapshot));
 }
 
-function buildCompilerUserPrompt(source: string, resolvedFormat: 'markdown' | 'text'): string {
+export function buildCompilerUserPrompt(
+  source: string,
+  resolvedFormat: 'markdown' | 'text',
+  opts?: { includeAgenticRegistryHints?: boolean },
+): string {
   const formatLabel = resolvedFormat === 'markdown' ? 'Markdown' : 'plain text (not Markdown)';
-  return `The workflow definition below is written in ${formatLabel}. Infer an ordered list of execution steps (sequential workflow). Use kind "parallelMap" only when the author clearly describes fan-out over many independent items (e.g. crawl N URLs, map over a list) and provide maxShards (bounded, max 10000). Use kind "human_approval" when the author clearly requires human sign-off, legal review, or explicit approval before continuing (omit parallelMap on that step). Optionally on human_approval add "timeoutSeconds" (positive integer, max 2592000) when the text specifies a SLA/deadline, and "onTimeout": "reject" | "approve" only when timeoutSeconds is set (default reject if omitted). Otherwise use kind "sequential".
+  const agenticBlock = opts?.includeAgenticRegistryHints
+    ? `
+
+Optional (**D1.2** — use registry tools first to discover valid **agentId** strings): on **sequential** or **parallelMap** steps you may add:
+    "agentId": "<catalog id from AgentsRegistry>",
+    "task": { "instructions": "<what this step should do>", "details": { } },
+    "stepConfig": { },
+    "knowledgeScope": { "allowedCollections": ["optional collection id"] }
+Rules for agentic fields: **agentId** and **task** must appear together; **human_approval** steps usually omit them.`
+    : '';
+
+  return `The workflow definition below is written in ${formatLabel}. Infer an ordered list of execution steps (sequential workflow). Use kind "parallelMap" only when the author clearly describes fan-out over many independent items (e.g. crawl N URLs, map over a list) and provide maxShards (bounded, max 10000). Use kind "human_approval" when the author clearly requires human sign-off, legal review, or explicit approval before continuing (omit parallelMap on that step). Optionally on human_approval add "timeoutSeconds" (positive integer, max 2592000) when the text specifies a SLA/deadline, and "onTimeout": "reject" | "approve" only when timeoutSeconds is set (default reject if omitted). Otherwise use kind "sequential".${agenticBlock}
 
 Return ONLY a JSON object (no markdown fences, no commentary) with this exact shape:
 {
@@ -137,8 +239,12 @@ Return ONLY a JSON object (no markdown fences, no commentary) with this exact sh
       "timeoutSeconds": 86400,
       "onTimeout": "reject"
     }
-  ]
+  ],
+  "inputSchema": { "kind": "text" },
+  "outputSchema": { "kind": "text" }
 }
+
+Optional root fields **inputSchema** and **outputSchema** describe workflow-level I/O. Omit both to default to plain text (\`{ "kind": "text" }\`) for each. Use \`{ "kind": "json_schema", "jsonSchema": { ... } }\` when the workflow clearly defines structured JSON input or output (non-empty JSON Schema object).
 
 Rules:
 - stepId: unique, [a-z][a-z0-9_]*, max 128 chars
@@ -152,9 +258,11 @@ ${source}
 ---END_WORKFLOW_SOURCE---`;
 }
 
-const COMPILER_SYSTEM_INSTRUCTION = `You are a workflow compiler for a durable workflow engine. You read workflow definitions (Markdown or plain text) and output strict JSON only. Never include explanations outside JSON.`;
+export const DEFAULT_WM_COMPILER_SYSTEM_INSTRUCTION = `You are a workflow compiler for a durable workflow engine. You read workflow definitions (Markdown or plain text) and output strict JSON only. Never include explanations outside JSON.`;
 
-function extractJsonObject(raw: string): unknown {
+const COMPILER_SYSTEM_INSTRUCTION = DEFAULT_WM_COMPILER_SYSTEM_INSTRUCTION;
+
+export function extractJsonObject(raw: string): unknown {
   const t = raw.trim();
   try {
     return JSON.parse(t);
@@ -176,6 +284,61 @@ function renumberSteps(steps: CompiledWorkflowGraph['steps']): CompiledWorkflowG
   return steps.map((s, i) => ({ ...s, order: i }));
 }
 
+export function buildCompiledGraphFromStepsArray(
+  stepsUnknown: unknown,
+  params: {
+    source: string;
+    resolvedFormat: 'markdown' | 'text';
+    compilerVersion: string;
+    workflowInputSchema?: WorkflowIoSchemaDefinition;
+    workflowOutputSchema?: WorkflowIoSchemaDefinition;
+  },
+): { graph: CompiledWorkflowGraph; diagnostics: CompileDiagnostic[] } {
+  const diagnostics: CompileDiagnostic[] = [];
+  if (!Array.isArray(stepsUnknown)) {
+    diagnostics.push({ level: 'error', message: 'Compiler JSON must include a "steps" array' });
+    return { graph: makeEmptyCompiledGraph(params.resolvedFormat, params.source), diagnostics };
+  }
+
+  const stepResults = z.array(compiledStepSchema).safeParse(stepsUnknown);
+  if (!stepResults.success) {
+    diagnostics.push({
+      level: 'error',
+      message: `Step schema validation failed: ${stepResults.error.message}`,
+    });
+    return { graph: makeEmptyCompiledGraph(params.resolvedFormat, params.source), diagnostics };
+  }
+
+  const steps = renumberSteps(stepResults.data);
+  const seen = new Set<string>();
+  for (const s of steps) {
+    if (seen.has(s.stepId)) {
+      diagnostics.push({ level: 'error', message: `Duplicate stepId from model: ${s.stepId}` });
+      return { graph: makeEmptyCompiledGraph(params.resolvedFormat, params.source), diagnostics };
+    }
+    seen.add(s.stepId);
+  }
+
+  if (steps.length === 0) {
+    diagnostics.push({
+      level: 'error',
+      message: 'Compiler produced no steps; provide a clearer workflow description.',
+    });
+  }
+
+  const graph: CompiledWorkflowGraph = compiledWorkflowGraphSchema.parse({
+    schemaVersion: 1,
+    compilerVersion: params.compilerVersion,
+    inputFormat: params.resolvedFormat,
+    steps,
+    sourceSha256: sha256Hex(params.source),
+    inputSchema: params.workflowInputSchema ?? DEFAULT_WORKFLOW_IO,
+    outputSchema: params.workflowOutputSchema ?? DEFAULT_WORKFLOW_IO,
+  });
+
+  return { graph, diagnostics };
+}
+
 export function hasCompileErrors(diagnostics: CompileDiagnostic[]): boolean {
   return diagnostics.some((d) => d.level === 'error');
 }
@@ -185,8 +348,16 @@ export type CompileWorkflowWithLlmParams = {
   /** How to interpret `source`; `auto` uses light heuristics. */
   inputFormat: WorkflowInputFormat;
   geminiApiKey: string;
-  /** Gemini model id, e.g. gemini-2.0-flash */
+  /** Gemini model id, e.g. gemini-3-flash-preview */
   model?: string;
+  /**
+   * **`legacy_json`** — single JSON response (original). **`registry_tools`** — **D1.2** workflow-compiler session with registry tool calls then final JSON (**`compileWorkflowWithRegistryToolLoop`**).
+   */
+  compilerMode?: 'legacy_json' | 'registry_tools';
+  /** Overrides optional root \`inputSchema\` from the model; default \`{ kind: 'text' }\`. */
+  workflowInputSchema?: WorkflowIoSchemaDefinition;
+  /** Overrides optional root \`outputSchema\` from the model; default \`{ kind: 'text' }\`. */
+  workflowOutputSchema?: WorkflowIoSchemaDefinition;
 };
 
 /**
@@ -196,9 +367,14 @@ export type CompileWorkflowWithLlmParams = {
 export async function compileWorkflowWithLlm(
   params: CompileWorkflowWithLlmParams,
 ): Promise<{ graph: CompiledWorkflowGraph; diagnostics: CompileDiagnostic[] }> {
+  if (params.compilerMode === 'registry_tools') {
+    const { compileWorkflowWithRegistryToolLoop } = await import('./compile-workflow-registry-tools');
+    return compileWorkflowWithRegistryToolLoop(params);
+  }
+
   const diagnostics: CompileDiagnostic[] = [];
   const resolvedFormat = resolveWorkflowInputFormat(params.source, params.inputFormat);
-  const modelId = params.model?.trim() || 'gemini-2.0-flash';
+  const modelId = params.model?.trim() || 'gemini-3-flash-preview';
 
   const genAI = new GoogleGenerativeAI(params.geminiApiKey);
   const model = genAI.getGenerativeModel({
@@ -236,44 +412,13 @@ export async function compileWorkflowWithLlm(
   }
 
   const stepsUnknown = (parsed as { steps?: unknown }).steps;
-  if (!Array.isArray(stepsUnknown)) {
-    diagnostics.push({ level: 'error', message: 'LLM JSON must include a "steps" array' });
-    return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
-  }
-
-  const stepResults = z.array(compiledStepSchema).safeParse(stepsUnknown);
-  if (!stepResults.success) {
-    diagnostics.push({
-      level: 'error',
-      message: `Step schema validation failed: ${stepResults.error.message}`,
-    });
-    return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
-  }
-
-  const steps = renumberSteps(stepResults.data);
-  const seen = new Set<string>();
-  for (const s of steps) {
-    if (seen.has(s.stepId)) {
-      diagnostics.push({ level: 'error', message: `Duplicate stepId from model: ${s.stepId}` });
-      return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
-    }
-    seen.add(s.stepId);
-  }
-
-  if (steps.length === 0) {
-    diagnostics.push({
-      level: 'error',
-      message: 'Compiler produced no steps; provide a clearer workflow description.',
-    });
-  }
-
-  const graph: CompiledWorkflowGraph = compiledWorkflowGraphSchema.parse({
-    schemaVersion: 1,
+  const io = mergeCompilerWorkflowIo(parsed, params, diagnostics);
+  const out = buildCompiledGraphFromStepsArray(stepsUnknown, {
+    source: params.source,
+    resolvedFormat,
     compilerVersion: WM_LLM_COMPILER_VERSION,
-    inputFormat: resolvedFormat,
-    steps,
-    sourceSha256: sha256Hex(params.source),
+    workflowInputSchema: io.workflowInputSchema,
+    workflowOutputSchema: io.workflowOutputSchema,
   });
-
-  return { graph, diagnostics };
+  return { graph: out.graph, diagnostics: [...diagnostics, ...out.diagnostics] };
 }

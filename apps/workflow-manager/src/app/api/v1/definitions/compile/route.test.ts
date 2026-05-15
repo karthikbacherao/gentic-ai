@@ -11,12 +11,14 @@ vi.mock('@/lib/api-auth', () => ({
 
 const envMocks = vi.hoisted(() => ({
   getWorkflowCompilerGeminiApiKey: vi.fn(() => undefined as string | undefined),
-  getWorkflowCompilerGeminiModel: vi.fn(() => 'gemini-2.0-flash'),
+  getWorkflowCompilerGeminiModel: vi.fn(() => 'gemini-3-flash-preview'),
+  getWorkflowCompilerMode: vi.fn(() => 'legacy_json' as const),
 }));
 
 vi.mock('@/lib/env', () => ({
   getWorkflowCompilerGeminiApiKey: envMocks.getWorkflowCompilerGeminiApiKey,
   getWorkflowCompilerGeminiModel: envMocks.getWorkflowCompilerGeminiModel,
+  getWorkflowCompilerMode: envMocks.getWorkflowCompilerMode,
 }));
 
 const wmMocks = vi.hoisted(() => ({
@@ -43,7 +45,8 @@ describe('POST /api/v1/definitions/compile', () => {
   beforeEach(() => {
     authMocks.assertCanMutate.mockReset().mockReturnValue(null);
     envMocks.getWorkflowCompilerGeminiApiKey.mockReset().mockReturnValue(undefined);
-    envMocks.getWorkflowCompilerGeminiModel.mockReset().mockReturnValue('gemini-2.0-flash');
+    envMocks.getWorkflowCompilerGeminiModel.mockReset().mockReturnValue('gemini-3-flash-preview');
+    envMocks.getWorkflowCompilerMode.mockReset().mockReturnValue('legacy_json');
     wmMocks.compileWorkflowWithLlm.mockReset();
     wmMocks.hasCompileErrors.mockReset().mockReturnValue(false);
   });
@@ -79,7 +82,7 @@ describe('POST /api/v1/definitions/compile', () => {
     envMocks.getWorkflowCompilerGeminiApiKey.mockReturnValue('fake-key');
     wmMocks.compileWorkflowWithLlm.mockResolvedValue({
       graph: {},
-      diagnostics: [{ severity: 'error' as const, message: 'x' }],
+      diagnostics: [{ level: 'error' as const, message: 'x' }],
     });
     wmMocks.hasCompileErrors.mockReturnValue(true);
     const res = await POST(postJson({ sourceMarkdown: 'Invalid workflow.' }));

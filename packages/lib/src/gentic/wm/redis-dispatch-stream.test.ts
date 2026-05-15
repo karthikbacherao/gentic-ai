@@ -3,6 +3,7 @@ import {
   WM_DISPATCH_STREAM_KEY,
   buildWorkflowStepDispatchPayload,
   workflowDispatchPayloadSchema,
+  wmDispatchExtrasFromCompiledStep,
   wmDispatchParallelMapSyntheticShardDedupeKey,
   wmDispatchSequentialCompletionDedupeKey,
 } from './redis-dispatch-stream';
@@ -77,6 +78,42 @@ describe('buildWorkflowStepDispatchPayload', () => {
       userId: null,
     });
     expect(p.userId).toBeUndefined();
+  });
+
+  it('includes D1.2 agentId, task, knowledgeScope when provided', () => {
+    const p = buildWorkflowStepDispatchPayload({
+      ...base,
+      agentId: 'askable.generic',
+      task: { instructions: 'Run step' },
+      knowledgeScope: { allowedCollections: ['c1'] },
+    });
+    expect(p.agentId).toBe('askable.generic');
+    expect(p.task?.instructions).toBe('Run step');
+    expect(p.knowledgeScope?.allowedCollections).toEqual(['c1']);
+    expect(p.knowledgeSourceScope.allowedCollections).toEqual(['c1']);
+  });
+
+  it('rejects agentId without task', () => {
+    expect(() =>
+      buildWorkflowStepDispatchPayload({
+        ...base,
+        agentId: 'askable.generic',
+      }),
+    ).toThrow();
+  });
+
+  it('wmDispatchExtrasFromCompiledStep maps agent fields', () => {
+    const extras = wmDispatchExtrasFromCompiledStep({
+      stepId: 'x',
+      order: 0,
+      kind: 'sequential',
+      agentId: 'askable.generic',
+      task: { instructions: 'Go' },
+      knowledgeScope: { allowedCollections: ['a', 'b'] },
+    });
+    const p = buildWorkflowStepDispatchPayload({ ...base, ...extras });
+    expect(p.agentId).toBe('askable.generic');
+    expect(p.knowledgeSourceScope.allowedCollections).toEqual(['a', 'b']);
   });
 });
 

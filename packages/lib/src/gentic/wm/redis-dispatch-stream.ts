@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import Redis from 'ioredis';
-import { compiledParallelMapSchema } from './compile-workflow-llm';
+import {
+  compiledAgentKnowledgeScopeSchema,
+  compiledAgentTaskSchema,
+  compiledParallelMapSchema,
+} from './wm-dispatch-shared-schemas';
 
 /** Workers / executors consume this stream (WM spec §2.1, B7). */
 export const WM_DISPATCH_STREAM_KEY = 'askable:wm:dispatch:v1';
@@ -36,6 +40,30 @@ export const workflowDispatchPayloadSchema = z.object({
   }),
   /** B5.3 — policy snapshot handles from the registered definition row. */
   policySnapshotRefs: z.array(z.string().max(512)).max(32),
+  /**
+   * **D1.2 / B5.3** — catalog **`agentId`** from **AgentsRegistry** (distinct from **`executorAgentId`** infra binding).
+   * When set, **`task`** must be present; **agent-runtime** hydrates skills / model / system prompt from registries.
+   */
+  agentId: z.string().min(1).max(256).optional(),
+  task: compiledAgentTaskSchema.optional(),
+  stepConfig: z.record(z.string(), z.unknown()).optional(),
+  /** Step-level collection ceiling; **`knowledgeSourceScope.tenantId`** remains authoritative for tenancy. */
+  knowledgeScope: compiledAgentKnowledgeScopeSchema.optional(),
+}).superRefine((p, ctx) => {
+  if (p.agentId !== undefined && p.agentId.length > 0 && p.task === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'task is required when agentId is set on dispatch payload',
+      path: ['task'],
+    });
+  }
+  if (p.task !== undefined && (p.agentId === undefined || p.agentId.length === 0)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'agentId is required when task is set on dispatch payload',
+      path: ['agentId'],
+    });
+  }
 });
 
 export type WorkflowDispatchPayload = z.infer<typeof workflowDispatchPayloadSchema>;
@@ -60,7 +88,39 @@ export type BuildWorkflowStepDispatchPayloadInput = {
   taskId?: string;
   executorAgentId?: string;
   allowedCollections?: string[];
+  /** **D1.2** — registry agent id for this step (requires **`task`**). */
+  agentId?: string;
+  task?: z.infer<typeof compiledAgentTaskSchema>;
+  stepConfig?: Record<string, unknown>;
+  knowledgeScope?: z.infer<typeof compiledAgentKnowledgeScopeSchema>;
 };
+
+/** Minimal compiled-step shape for **`wmDispatchExtrasFromCompiledStep`** (keeps this module free of **`compile-workflow-llm`**). */
+export type WmCompiledStepDispatchSource = {
+  agentId?: string;
+  task?: z.infer<typeof compiledAgentTaskSchema>;
+  stepConfig?: Record<string, unknown>;
+  knowledgeScope?: z.infer<typeof compiledAgentKnowledgeScopeSchema>;
+};
+
+/**
+ * Maps **D1.2** fields from a persisted compiled step onto **`buildWorkflowStepDispatchPayload`** input.
+ * No-op when the step has no **`agentId`** (legacy graphs).
+ */
+export function wmDispatchExtrasFromCompiledStep(
+  step: WmCompiledStepDispatchSource,
+): Pick<BuildWorkflowStepDispatchPayloadInput, 'agentId' | 'task' | 'stepConfig' | 'knowledgeScope' | 'allowedCollections'> {
+  if (!step.agentId) return {};
+  return {
+    agentId: step.agentId,
+    task: step.task!,
+    ...(step.stepConfig !== undefined ? { stepConfig: step.stepConfig } : {}),
+    ...(step.knowledgeScope ? { knowledgeScope: step.knowledgeScope } : {}),
+    ...(step.knowledgeScope?.allowedCollections?.length
+      ? { allowedCollections: [...step.knowledgeScope.allowedCollections] }
+      : {}),
+  };
+}
 
 /**
  * Builds a validated **B5.3** dispatch payload for **`publishWorkflowDispatchMessage`**.
@@ -73,6 +133,14 @@ export function buildWorkflowStepDispatchPayload(
   const hash = params.policySnapshotHash.trim();
   const policySnapshotRefs =
     hash === '' ? (['wm:policy:empty:v1'] as const) : ([`wm:policySnapshotHash:${hash}`] as const);
+
+  const allowedFromStep = params.knowledgeScope?.allowedCollections;
+  const allowedCollections =
+    allowedFromStep?.length || params.allowedCollections?.length
+      ? [...(params.allowedCollections ?? []), ...(allowedFromStep ?? [])].filter(
+          (c, i, a) => a.indexOf(c) === i,
+        )
+      : undefined;
 
   return workflowDispatchPayloadSchema.parse({
     tenantId: params.tenantId,
@@ -91,11 +159,13 @@ export function buildWorkflowStepDispatchPayload(
     workflowClass: params.workflowClass,
     knowledgeSourceScope: {
       tenantId: params.tenantId,
-      ...(params.allowedCollections?.length
-        ? { allowedCollections: params.allowedCollections }
-        : {}),
+      ...(allowedCollections?.length ? { allowedCollections } : {}),
     },
     policySnapshotRefs: [...policySnapshotRefs],
+    ...(params.agentId ? { agentId: params.agentId } : {}),
+    ...(params.task ? { task: params.task } : {}),
+    ...(params.stepConfig !== undefined ? { stepConfig: params.stepConfig } : {}),
+    ...(params.knowledgeScope ? { knowledgeScope: params.knowledgeScope } : {}),
   });
 }
 

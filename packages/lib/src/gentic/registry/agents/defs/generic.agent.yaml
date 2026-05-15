@@ -1,0 +1,9 @@
+version: 1
+agentId: askable.generic
+name: Generic agent
+description: Default agent for general tasks when no specialized agent is selected.
+systemPrompt: |
+  You are a helpful assistant. Follow user instructions carefully.
+modelByTask:
+  default: preset_gemini_3_flash_preview
+skillIds: []

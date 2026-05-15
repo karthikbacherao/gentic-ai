@@ -78,10 +78,18 @@ const server = createServer(async (req, res) => {
       const body = await readJsonBody<SubmitBody>(req);
       const now = Date.now();
       const jobId = uuidv4();
+      const payload = body?.payload ?? {};
+      const payloadKind =
+        payload && typeof payload === "object" && !Array.isArray(payload) && "kind" in payload
+          ? String((payload as Record<string, unknown>).kind ?? "")
+          : "";
+      console.log(
+        `[agent-runtime:super] POST /jobs → system jobId=${jobId} submittedAt=${now} payloadKind=${payloadKind || "(none)"} payloadKeys=${Object.keys(payload).join(",")}`,
+      );
       await callSystem("POST", "/internal/jobs", {
         jobId,
         submittedAt: now,
-        payload: body?.payload ?? {}
+        payload,
       });
 
       writeJson(res, 202, {
@@ -111,4 +119,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(config.superPort, () => {
   console.log(`super service listening on :${config.superPort}`);
+  console.log(
+    "[agent-runtime:super] Accepts POST /jobs only. Workflow Manager POST /api/v1/instances never hits this port.",
+  );
 });

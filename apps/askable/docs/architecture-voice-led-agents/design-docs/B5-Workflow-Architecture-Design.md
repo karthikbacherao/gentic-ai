@@ -2,6 +2,8 @@
 
 **Normative Workflow Manager service design (APIs, Supabase + Redis persistence, K8s execution, parallelMap, HITL, Phase 1 checklist):** [`Askable-Workflow-Manager-Design-Specification.md`](./Askable-Workflow-Manager-Design-Specification.md). This B5 document remains the **platform workflow contract** (definitions, classes, processor, interrupts, WaaS boundaries).
 
+**D1.2 (agentic tenant workflows):** compiled steps and the Redis dispatch envelope may carry catalog **`agentId`** + **`task`** (plus optional **`stepConfig`** / **`knowledgeScope`**); workers resolve skills and model presets via **`tryHydrateWmDispatchEnvelopeWithPackagedRegistries`** in **`@repo/lib/gentic/wm`** (see WM spec **§7.2** update in the normative document).
+
 ## A) Introduction and scope
 
 This design document translates **Part B5** of the platform architecture into implementation-level choices for durable workflow execution: managed definitions, compilation to control flow, system versus tenant workflow classes, workflow processor behavior, step lifecycle (observe, explain, recover, interrupt), and the **Workflow as a Service** API and storage boundaries.

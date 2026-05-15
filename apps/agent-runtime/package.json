@@ -3,14 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev:super": "tsx src/super.ts",
-    "dev:system": "tsx src/system.ts",
-    "dev:worker": "tsx src/worker.ts",
+    "dev:super": "dotenv -e ../../.env -c development -e ../askable/.env -c development -e .env -c development -- tsx src/super.ts",
+    "dev:system": "dotenv -e ../../.env -c development -e ../askable/.env -c development -e .env -c development -- tsx src/system.ts",
+    "dev:worker": "dotenv -e ../../.env -c development -e ../askable/.env -c development -e .env -c development -- tsx src/worker.ts",
     "build": "tsup --config tsup.config.ts",
     "prebuild": "tsc -p tsconfig.json",
     "start:super": "node dist/super.js",
     "start:system": "node dist/system.js",
     "start:worker": "node dist/worker.js",
+    "start:wm-dispatch-bridge": "node dist/wm-dispatch-bridge.js",
+    "dev:wm-dispatch-bridge": "dotenv -e ../../.env -c development -e ../askable/.env -c development -e .env -c development -- tsx src/wm-dispatch-bridge.ts",
     "test": "vitest run --config vitest.config.mts"
   },
   "dependencies": {
@@ -22,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.5.2",
+    "dotenv-cli": "^11.0.0",
     "tsup": "^8.5.1",
     "typescript": "^5.9.2",
     "vitest": "^4.0.18"

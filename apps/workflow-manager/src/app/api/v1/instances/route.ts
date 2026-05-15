@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import type { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { getFirstWorkflowStep, buildHumanApprovalHitlPayload, buildWorkflowStepDispatchPayload } from '@repo/lib/gentic/wm';
+import { getFirstWorkflowStep, buildHumanApprovalHitlPayload, buildWorkflowStepDispatchPayload, wmDispatchExtrasFromCompiledStep } from '@repo/lib/gentic/wm';
 import { assertCanMutate, assertCanRead, assertMutatingTenantIdAllowed } from '@/lib/api-auth';
 import { getCorrelationId, getIdempotencyKey, requireTenantIdParam } from '@/lib/wm-http';
 import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
@@ -294,6 +294,7 @@ export async function POST(request: NextRequest) {
           stepOrder: firstStep.order,
           stepKind: firstStep.kind,
           parallelMap: firstStep.parallelMap,
+          ...wmDispatchExtrasFromCompiledStep(firstStep),
         }),
       );
     }

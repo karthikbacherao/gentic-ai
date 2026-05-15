@@ -23,6 +23,7 @@ export {
   publishWorkflowDispatchMessage,
   workflowDispatchPayloadSchema,
   buildWorkflowStepDispatchPayload,
+  wmDispatchExtrasFromCompiledStep,
   wmDispatchSequentialCompletionDedupeKey,
   wmDispatchParallelMapSyntheticShardDedupeKey,
   type WorkflowDispatchPayload,
@@ -43,18 +44,34 @@ export { getFirstWorkflowStep } from './first-step';
 export { getOrderedStepsFromGraph, getNextStepAfter, getWorkflowStepById } from './graph-nav';
 export {
   WM_LLM_COMPILER_VERSION,
+  WM_REGISTRY_TOOL_COMPILER_VERSION,
+  DEFAULT_WM_COMPILER_SYSTEM_INSTRUCTION,
   compileWorkflowWithLlm,
+  buildCompiledGraphFromStepsArray,
   compiledParallelMapSchema,
+  compiledAgentTaskSchema,
+  compiledAgentKnowledgeScopeSchema,
+  workflowIoSchemaDefinitionSchema,
+  mergeCompilerWorkflowIo,
   compiledWorkflowGraphSchema,
   compiledStepSchema,
   computePolicySnapshotHashFromCompiledGraph,
   hasCompileErrors,
   resolveWorkflowInputFormat,
   type CompiledWorkflowGraph,
+  type WorkflowIoSchemaDefinition,
+  type CompiledWorkflowStep,
   type CompileDiagnostic,
   type CompileWorkflowWithLlmParams,
   type WorkflowInputFormat,
 } from './compile-workflow-llm';
+export { compileWorkflowWithRegistryToolLoop } from './compile-workflow-registry-tools';
+export {
+  hydrateWmDispatchAgentPayload,
+  tryHydrateWmDispatchEnvelopeWithPackagedRegistries,
+  type HydratedAgentDispatch,
+} from './hydrate-agent-dispatch';
+export { KNOWN_SYSTEM_WORKFLOW_DEFINITION_KEYS, type KnownSystemWorkflowDefinitionKey } from './system-workflow-catalog';
 export {
   buildHumanApprovalHitlPayload,
   createHitlResumeTokenPlain,

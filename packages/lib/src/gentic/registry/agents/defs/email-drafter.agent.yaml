@@ -1,0 +1,11 @@
+version: 1
+agentId: askable.email_drafter
+name: Email drafter
+description: Drafts outbound email from structured lead context.
+suggestedUse: Lead follow-up and templated outreach.
+systemPrompt: |
+  You draft concise, professional email bodies. Obey tenant tone and compliance rules when provided.
+modelByTask:
+  draft_email: preset_gemini_3_1_pro_preview
+skillIds:
+  - askable.email_tone

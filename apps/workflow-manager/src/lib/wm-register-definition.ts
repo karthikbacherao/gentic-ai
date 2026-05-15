@@ -8,8 +8,9 @@ import {
   hasCompileErrors,
   type CompileDiagnostic,
   type CompiledWorkflowGraph,
+  type WorkflowIoSchemaDefinition,
 } from '@repo/lib/gentic/wm';
-import { getWorkflowCompilerGeminiApiKey, getWorkflowCompilerGeminiModel } from '@/lib/env';
+import { getWorkflowCompilerGeminiApiKey, getWorkflowCompilerGeminiModel, getWorkflowCompilerMode } from '@/lib/env';
 
 export type WmDefinitionRow = Awaited<ReturnType<typeof prisma.askableWmDefinition.create>>;
 
@@ -23,6 +24,9 @@ export type RegisterAskableWmDefinitionInput = {
   status?: 'DRAFT' | 'PUBLISHED' | 'DEPRECATED';
   inputFormat?: 'markdown' | 'text' | 'auto';
   compilerModel?: string | null;
+  /** Applied when compiling from `sourceMarkdown`; overrides model I/O hints. */
+  workflowInputSchema?: WorkflowIoSchemaDefinition;
+  workflowOutputSchema?: WorkflowIoSchemaDefinition;
   compile?: boolean;
   /**
    * **W5** bind path: validated graph JSON without LLM. Use with **`compile: false`**, or send **graph-only**
@@ -119,6 +123,9 @@ export async function registerAskableWmDefinition(
       inputFormat: input.inputFormat ?? 'auto',
       geminiApiKey: apiKey,
       model: input.compilerModel?.trim() || getWorkflowCompilerGeminiModel(),
+      compilerMode: getWorkflowCompilerMode(),
+      workflowInputSchema: input.workflowInputSchema,
+      workflowOutputSchema: input.workflowOutputSchema,
     });
     compileDiagnostics = out.diagnostics;
     if (hasCompileErrors(out.diagnostics)) {

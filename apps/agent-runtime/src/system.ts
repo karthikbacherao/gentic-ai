@@ -39,12 +39,20 @@ const start = async (): Promise<void> => {
         }
 
         const now = Date.now();
+        const payload = body.payload ?? {};
+        const payloadKind =
+          payload && typeof payload === "object" && !Array.isArray(payload) && "kind" in payload
+            ? String((payload as Record<string, unknown>).kind ?? "")
+            : "";
+        console.log(
+          `[agent-runtime:system] enqueue JetStream jobId=${body.jobId} subject=${config.taskSubject} statusSubject=${jobStatusSubject(body.jobId)} payloadKind=${payloadKind || "(none)"} payloadKeys=${Object.keys(payload).join(",")}`,
+        );
         const record: JobRecord = {
           jobId: body.jobId,
           status: "queued",
           submittedAt: body.submittedAt,
           enqueuedAt: now,
-          payload: body.payload ?? {}
+          payload,
         };
         await natsContext.js.publish(
           jobStatusSubject(body.jobId),
@@ -85,6 +93,9 @@ const start = async (): Promise<void> => {
 
   server.listen(config.systemPort, () => {
     console.log(`system service listening on :${config.systemPort}`);
+    console.log(
+      "[agent-runtime:system] Enqueues JetStream jobs for POST /internal/jobs (from super). Not used by Workflow Manager instance start.",
+    );
   });
 };
 

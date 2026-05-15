@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run --config vitest.config.mts",
     "test:replay-integration": "vitest run --config vitest.config.mts src/lib/wm-w18-replay.integration.test.ts",
+    "test:phase1-integration": "vitest run --config vitest.config.mts src/lib/wm-phase1-lifecycle.integration.test.ts",
     "wm:ci-register-definitions": "tsx scripts/ci-register-definitions.ts",
     "wm:verify-definitions-registered": "tsx scripts/verify-workflow-definitions-registered.ts",
     "wm:dispatch-worker-sample": "tsx scripts/dispatch-worker-sample-once.ts",

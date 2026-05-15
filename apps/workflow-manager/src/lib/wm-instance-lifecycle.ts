@@ -1,6 +1,6 @@
 import { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { buildWorkflowStepDispatchPayload, getWorkflowStepById } from '@repo/lib/gentic/wm';
+import { buildWorkflowStepDispatchPayload, getWorkflowStepById, wmDispatchExtrasFromCompiledStep } from '@repo/lib/gentic/wm';
 import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
 import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
 import { notifyHitlRequestedWebhook } from '@/lib/wm-hitl-notify';
@@ -269,6 +269,7 @@ export async function resumeAskableWmInstance(params: {
           stepOrder: step.order,
           stepKind: step.kind,
           parallelMap: step.parallelMap,
+          ...wmDispatchExtrasFromCompiledStep(step),
         }),
       );
     }

@@ -1,6 +1,6 @@
 import { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { getWorkflowStepById, buildWorkflowStepDispatchPayload } from '@repo/lib/gentic/wm';
+import { getWorkflowStepById, buildWorkflowStepDispatchPayload, wmDispatchExtrasFromCompiledStep } from '@repo/lib/gentic/wm';
 import {
   getWorkflowManagerMaxStepRetries,
   getWorkflowManagerRetryJitterMsMax,
@@ -186,6 +186,7 @@ export async function maybeRetryStepAfterFailedCompletion(params: {
       stepKind: step.kind,
       parallelMap: step.parallelMap,
       taskId: `${inst.id}:${step.stepId}:retry${nextAttempt}`,
+      ...wmDispatchExtrasFromCompiledStep(step),
     });
 
     return {

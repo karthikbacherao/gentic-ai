@@ -101,7 +101,17 @@ export function getWorkflowCompilerGeminiApiKey(): string | undefined {
 /** Gemini model id for workflow compilation. */
 export function getWorkflowCompilerGeminiModel(): string {
   const m = process.env.WORKFLOW_MANAGER_COMPILER_MODEL?.trim();
-  return m && m.length > 0 ? m : 'gemini-2.0-flash';
+  return m && m.length > 0 ? m : 'gemini-3-flash-preview';
+}
+
+/**
+ * **`registry_tools`** (default) — **D1.2** compile path: Gemini **function calling** + packaged **Agents/Skills/Models** registries.
+ * **`legacy_json`** — original single-shot JSON **`compileWorkflowWithLlm`** (no tool loop).
+ */
+export function getWorkflowCompilerMode(): 'legacy_json' | 'registry_tools' {
+  const v = process.env.WORKFLOW_MANAGER_WORKFLOW_COMPILER_MODE?.trim().toLowerCase();
+  if (v === 'legacy_json' || v === 'legacy') return 'legacy_json';
+  return 'registry_tools';
 }
 
 /** Default tenant for operator-authored definitions registered from this app. */

@@ -12,6 +12,8 @@
     "./gentic/mem": "./src/gentic/mem/index.ts",
     "./gentic/jwt-hs256-verify": "./src/gentic/jwt-hs256-verify.ts",
     "./gentic/wm": "./src/gentic/wm/index.ts",
+    "./gentic/wm/agent-runtime-entry": "./src/gentic/wm/agent-runtime-entry.ts",
+    "./gentic/registry": "./src/gentic/registry/index.ts",
     "./mods/": "./src/mods/",
     "./utils/": "./src/utils/",
     "./hooks/": "./src/hooks/",
@@ -62,6 +64,7 @@
     "pdf-parse": "^1.1.1",
     "react": "latest",
     "stripe": "^17.3.1",
+    "yaml": "^2.7.0",
     "zod": "^3.25.67"
   }
 }

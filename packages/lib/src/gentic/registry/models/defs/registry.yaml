@@ -1,0 +1,21 @@
+version: 1
+taskDefaults:
+  draft_email: preset_gemini_3_1_pro_preview
+  compile: preset_gemini_3_flash_preview
+  default: preset_gemini_3_flash_preview
+  extract_structured: preset_gemini_3_1_flash_lite
+  browse: preset_gemini_3_flash_preview
+  crm_write: preset_gemini_3_1_pro_preview
+presets:
+  preset_gemini_3_flash_preview:
+    provider: gemini
+    modelId: gemini-3-flash-preview
+    temperature: 0.3
+  preset_gemini_3_1_pro_preview:
+    provider: gemini
+    modelId: gemini-3.1-pro-preview
+    temperature: 0.2
+  preset_gemini_3_1_flash_lite:
+    provider: gemini
+    modelId: gemini-3.1-flash-lite
+    temperature: 0.2

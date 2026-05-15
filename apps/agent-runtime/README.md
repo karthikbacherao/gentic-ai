@@ -6,7 +6,8 @@ Minimal **three-process** dispatcher built for Phase 1 cluster wiring and latenc
 |------|----------------|----------------|
 | **`super`** | **`src/super.ts`** → **`dist/super.js`** | Public HTTP: **`POST /jobs`**, **`GET /jobs/:id`**. Proxies to **`system`**. |
 | **`system`** | **`src/system.ts`** | JetStream publish + consolidated job status (**`internal/jobs`** APIs). |
-| **`worker`** | **`src/worker.ts`** | Consumer for task stream; optional **Redis-backed memory workflows** via **`@repo/lib`**. |
+| **`worker`** | **`src/worker.ts`** | Consumer for task stream; optional **Redis-backed memory workflows** via **`@repo/lib`**; **`wm_step_dispatch`** jobs (**JetStream**) run WM sequential steps (**`workflow-completions`** + Redis **XACK**). |
+| **`wm-dispatch-bridge`** | **`src/wm-dispatch-bridge.ts`** | Reads **`askable:wm:dispatch:v1`** (consumer group **`askable-wm-dispatch-agent-runtime`**) and enqueues **`RuntimeJob`** payloads for workers. |
 
 NATS JetStream is the backbone: tasks and status streams are configurable via env (see **`src/config.ts`**).
 
@@ -17,8 +18,9 @@ NATS JetStream is the backbone: tasks and status streams are configurable via en
 1. **Durable-ish job handoff**: super accepts a job envelope, workers compete fairly, status evolves **`queued`** → **`processing`** → **`done`** / **`failed`**.
 2. **Latency instrumentation**: **`queueLatencyMs`**, **`processingLatencyMs`**, **`totalLatencyMs`** on terminal records (**`GET /jobs/:id`**).
 3. **Optional Gentic Mem sidecar**: when **`AGENT_MEM_REDIS_URL`** is set on the worker, each task payload may be interpreted as a **`MemWorkflowEvent`** (`mem.node.added`, link events, sweep telemetry, …) and **`MemService.processWorkflowEvent`** runs against the **same Redis dataset** your **`apps/agent-mem`** instance uses — enabling **conversation distillation**, preference extraction, link projections, and reinforce/suppress propagation without blocking the synchronous mem API.
+4. **Workflow Manager step execution (control plane)**: run **`npm run start:wm-dispatch-bridge`** (or **`dev:wm-dispatch-bridge`**) beside NATS + Redis. Set **`AGENT_RUNTIME_WM_REDIS_URL`** or rely on **`WORKFLOW_MANAGER_REDIS_URL`** (same Redis WM uses). Set **`AGENT_RUNTIME_WORKFLOW_MANAGER_BASE_URL`** or **`WORKFLOW_MANAGER_BASE_URL`** on the **bridge** (and on the worker for mem **`wmStepCompletion`** paths); bearer from **`AGENT_RUNTIME_WORKFLOW_MANAGER_BEARER`** or **`WORKFLOW_MANAGER_API_TOKEN`**. The bridge embeds **`redisUrl`**, **`workflowManagerBaseUrl`**, and optional **`workflowManagerBearer`** on each **`wm_step_dispatch`** job so workers need not duplicate that env for dispatch-driven steps. The bridge forwards only **`sequential`** dispatches to workers; **`human_approval`** / **`parallelMap`** entries are **XACK**d immediately. Workers validate the B5.3 dispatch payload, **`POST /api/v1/workflow-completions`** (**`STEP_COMPLETED`** with the standard **`wm-dispatch-seq:`** dedupe key), then **XACK** the Redis message. Catalog **LLM** execution can be added inside **`wm-step-handler`** later; today the worker completes the WM contract so the orchestrator advances.
 
-If **`AGENT_MEM_REDIS_URL`** is **unset**, workers keep backward-compatible behavior: simulated processing delay (**`WORKER_DEFAULT_PROCESSING_MS`** + jitter) whenever the payload is **not** handled as memory work.
+If **`AGENT_MEM_REDIS_URL`** is **unset**, workers keep backward-compatible behavior: simulated processing delay (**`WORKER_DEFAULT_PROCESSING_MS`** + jitter) whenever the payload is **not** handled as memory work or a WM step job.
 
 ---
 
@@ -36,11 +38,16 @@ apps/agent-runtime/
     types.ts           # JobRecord / RuntimeJob shapes
     mem-processors.ts  # Bridges payload → MemService.processWorkflowEvent
     mem-runtime.ts     # Singleton Redis + StubMemSpaceResolver wiring
+    wm-step-handler.ts     # WM sequential step: validate dispatch → HTTP completions → Redis XACK
+    wm-dispatch-bridge.ts  # Redis WM dispatch → JetStream RuntimeJob
+    wm-dispatch-constants.ts
+    wm-nats-publish-job.ts
+    wm-step-dispatch-types.ts
     wm-step-completion.ts  # Optional POST workflow-completions after mem jobs (**W14**)
   k8s/autopilot/       # Namespaces, super/system/worker Deployments, config, netpol
   Dockerfile           # Typical monorepo build context
   Dockerfile.pruned    # Turbo-pruned installs (CI / slimmer contexts)
-  tsup.config.ts       # Bundle `super`, `system`, `worker`
+  tsup.config.ts       # Bundle `super`, `system`, `worker`, `wm-dispatch-bridge`
 ```
 
 Schemas for accepted workflow payloads:**`packages/lib/src/gentic/mem/workflow-events.ts`** (**`parseMemWorkflowEvent`**, **`memAddedWorkflowEventSchema`**, …). **`nodeId`** must be a **UUID string** matching the node persisted by agent-mem and **`tenantId`** must equal the **`MemService` context tenant** injected from the inbound payload (**`tenantId`** field).
@@ -115,7 +122,7 @@ Set **`AGENT_RUNTIME_WORKFLOW_MANAGER_BEARER`** when **`WORKFLOW_MANAGER_API_TOK
 
 | Variable | Purpose |
 |----------|---------|
-| **`AGENT_RUNTIME_WORKFLOW_MANAGER_BASE_URL`** | WM origin (**no trailing slash** required; stripped). When unset, **`wmStepCompletion`** is ignored. |
+| **`AGENT_RUNTIME_WORKFLOW_MANAGER_BASE_URL`** | WM origin (**no trailing slash** required; stripped). When unset, **`wmStepCompletion`** is ignored. Also accepts **`WORKFLOW_MANAGER_BASE_URL`** (see **`config.ts`**). **`wm-dispatch-bridge`** embeds the resolved base URL on **`wm_step_dispatch`** jobs. |
 | **`AGENT_RUNTIME_WORKFLOW_MANAGER_BEARER`** | Optional **`Authorization: Bearer`** for **`POST /api/v1/workflow-completions`**. |
 
 Operational tip: **`GET /jobs/:id`** can show **`status: done`** even when **`handled`** was **`false`** (e.g. invalid Zod-safe payload → parse returns **`null`**). Cross-check distilled spaces with keyed queries on agent-mem when debugging.
@@ -128,6 +135,8 @@ Operational tip: **`GET /jobs/:id`** can show **`status: done`** even when **`ha
 
 - **Node.js 20+**
 - NATS server with JetStream (**`nats-server -js`**) listening on **`4222`** (or export **`NATS_URL`**).
+
+**Env files:** Unlike Next.js, plain Node does not read **`.env.development`**. The **`dev:*`** scripts use **`dotenv-cli`** with **`-c development`**, which only cascades when **`-e`** points at a **`.env` file path** (not a directory). Order: **`../../.env`** (repo root), **`../askable/.env`**, **`.env`** in **`apps/agent-runtime`** — each anchor loads **`.env`**, **`.env.development`**, **`.env.local`**, **`.env.development.local`** next to that anchor. You do **not** need a committed **`../../.env`** file; a missing anchor file is skipped and **`.env.development`** beside it still loads. Later anchors override earlier keys.
 
 ### Three terminals
 

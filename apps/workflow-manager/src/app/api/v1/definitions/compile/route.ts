@@ -1,9 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { compileWorkflowWithLlm, hasCompileErrors } from '@repo/lib/gentic/wm';
+import {
+  compileWorkflowWithLlm,
+  hasCompileErrors,
+  workflowIoSchemaDefinitionSchema,
+} from '@repo/lib/gentic/wm';
 import { assertCanMutate } from '@/lib/api-auth';
 import { getCorrelationId } from '@/lib/wm-http';
-import { getWorkflowCompilerGeminiApiKey, getWorkflowCompilerGeminiModel } from '@/lib/env';
+import { getWorkflowCompilerGeminiApiKey, getWorkflowCompilerGeminiModel, getWorkflowCompilerMode } from '@/lib/env';
 
 const postBody = z
   .object({
@@ -12,6 +16,8 @@ const postBody = z
     sourceMarkdown: z.string().min(1).optional(),
     inputFormat: z.enum(['markdown', 'text', 'auto']).optional(),
     model: z.string().max(128).optional(),
+    /** **D1.2** — override **`WORKFLOW_MANAGER_WORKFLOW_COMPILER_MODE`** for this request. */
+    compilerMode: z.enum(['legacy_json', 'registry_tools']).optional(),
   })
   .refine((d) => Boolean((d.workflowSource ?? d.sourceMarkdown)?.trim()), {
     message: 'Provide workflowSource or sourceMarkdown',
@@ -31,7 +37,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Invalid body: { workflowSource | sourceMarkdown, inputFormat?: markdown|text|auto, model? }',
+          'Invalid body: { workflowSource | sourceMarkdown, inputFormat?, model?, compilerMode?, inputSchema?, outputSchema? }',
         correlationId,
       },
       { status: 400, headers: { 'X-Correlation-Id': correlationId } },
@@ -58,6 +64,9 @@ export async function POST(request: NextRequest) {
     inputFormat: body.inputFormat ?? 'auto',
     geminiApiKey: apiKey,
     model,
+    compilerMode: body.compilerMode ?? getWorkflowCompilerMode(),
+    workflowInputSchema: body.inputSchema,
+    workflowOutputSchema: body.outputSchema,
   });
 
   const status = hasCompileErrors(diagnostics) ? 422 : 200;
