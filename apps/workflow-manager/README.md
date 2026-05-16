@@ -20,18 +20,33 @@ Default URL: **http://localhost:3020**
 
 ### Cloud Run
 
+Cloud Run sets **`PORT=8080`** and probes that port. Do **not** deploy with a start command that hard-codes **3020** (old **`npm start`** did). Use the app **`Dockerfile`** at repo root so **`next start -H 0.0.0.0 -p ${PORT}`** runs.
+
 Build from the **monorepo root** (same pattern as **`askable-mem`**):
 
 ```bash
 cp apps/workflow-manager/Dockerfile ./Dockerfile
+
 gcloud run deploy askable-wm \
   --source . \
   --project=gentic-451209 \
   --region=us-central1 \
-  --allow-unauthenticated
+  --allow-unauthenticated \
+  --set-env-vars "DATABASE_URL=...,WORKFLOW_MANAGER_REDIS_URL=...,WORKFLOW_MANAGER_API_TOKEN=...,WORKFLOW_MANAGER_WM_TENANT_ID=..."
 ```
 
-Pass **`DATABASE_URL`** (and optional **`DIRECT_URL`**, **`SHADOW_DATABASE_URL`**) at **build** time if Prisma generate needs a reachable DB, or use a dummy URL only for `prisma generate` and set real **`DATABASE_URL`** on the Cloud Run service. Configure **`WORKFLOW_MANAGER_REDIS_URL`**, **`WORKFLOW_MANAGER_API_TOKEN`**, and other runtime vars on the deployed service.
+**Build args** (if `prisma generate` needs a reachable DB during image build):
+
+```bash
+gcloud run deploy askable-wm \
+  --source . \
+  --build-arg DATABASE_URL="postgresql://..." \
+  ...
+```
+
+**Runtime env (required for API):** **`DATABASE_URL`** (Supabase/Postgres). Strongly recommended: **`WORKFLOW_MANAGER_REDIS_URL`**, **`WORKFLOW_MANAGER_API_TOKEN`**, **`WORKFLOW_MANAGER_WM_TENANT_ID`**. Optional: **`WORKFLOW_MANAGER_GEMINI_API_KEY`** (or **`GEMINI_API_KEY`**) for **`POST /api/v1/definitions/compile`**.
+
+**If the revision fails with “failed to listen on PORT=8080”:** check container logs (process crash before bind, or listening on **3020**). Redeploy after copying **`Dockerfile`** above or ensure **`npm start`** uses **`PORT`** (see **`package.json`** **`start`** script).
 
 **Local env:** Copy **`wm.development.env.sample`** → **`.env.development`** in this app (gitignored), fill **`DATABASE_URL`** and any optional vars. Next.js loads **`.env.development`** when you run **`npm run dev`**. For one-off shell commands, load explicitly from **`apps/workflow-manager`** so the path is never ambiguous:
 

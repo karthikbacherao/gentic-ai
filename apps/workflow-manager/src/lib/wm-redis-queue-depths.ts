@@ -47,6 +47,27 @@ async function safeXpending(
   }
 }
 
+const REDIS_PROBE_TIMEOUT_MS = 4_000;
+
+function withRedisProbeTimeout<T>(promise: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`redis_probe_timeout_${REDIS_PROBE_TIMEOUT_MS}ms`)),
+      REDIS_PROBE_TIMEOUT_MS,
+    );
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 /** Reads stream lengths and consumer-group pending entry counts (no side effects besides a short-lived Redis client). */
 export async function collectWmRedisQueueDepthSnapshot(redisUrl: string): Promise<WmRedisQueueDepthSnapshot> {
   const redis = createWmRedisClient(redisUrl);
@@ -57,13 +78,15 @@ export async function collectWmRedisQueueDepthSnapshot(redisUrl: string): Promis
       completionGroupPending,
       dispatchWorkerGroupPending,
       dispatchStubGroupPending,
-    ] = await Promise.all([
-      safeXlen(redis, WM_COMPLETION_STREAM_KEY),
-      safeXlen(redis, WM_DISPATCH_STREAM_KEY),
-      safeXpending(redis, WM_COMPLETION_STREAM_KEY, WM_COMPLETION_CONSUMER_GROUP),
-      safeXpending(redis, WM_DISPATCH_STREAM_KEY, WM_DISPATCH_WORKER_CONSUMER_GROUP),
-      safeXpending(redis, WM_DISPATCH_STREAM_KEY, WM_DISPATCH_STUB_CONSUMER_GROUP),
-    ]);
+    ] = await withRedisProbeTimeout(
+      Promise.all([
+        safeXlen(redis, WM_COMPLETION_STREAM_KEY),
+        safeXlen(redis, WM_DISPATCH_STREAM_KEY),
+        safeXpending(redis, WM_COMPLETION_STREAM_KEY, WM_COMPLETION_CONSUMER_GROUP),
+        safeXpending(redis, WM_DISPATCH_STREAM_KEY, WM_DISPATCH_WORKER_CONSUMER_GROUP),
+        safeXpending(redis, WM_DISPATCH_STREAM_KEY, WM_DISPATCH_STUB_CONSUMER_GROUP),
+      ]),
+    );
     return {
       probeOk: true,
       completionStreamLength,

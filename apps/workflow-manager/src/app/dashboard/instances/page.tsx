@@ -10,6 +10,8 @@ import Link from 'next/link';
 import prisma from '@repo/database';
 import { getWorkflowManagerDefaultTenantId } from '@/lib/env';
 
+export const dynamic = 'force-dynamic';
+
 export default async function InstancesDashboardPage() {
   const tenantId = getWorkflowManagerDefaultTenantId();
   const instances = await prisma.askableWmInstance.findMany({

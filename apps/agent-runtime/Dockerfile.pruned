@@ -1,3 +1,6 @@
+# Build context must be turbo prune output: `out/` (see scripts/docker-build-pruned.sh).
+# Do not COPY from repo-root `packages/...` — that path is not in the prune context.
+
 FROM node:20-alpine AS installer
 WORKDIR /repo
 COPY json/ ./
@@ -7,16 +10,25 @@ RUN npm ci
 FROM installer AS builder
 WORKDIR /repo
 COPY full/ ./
+RUN set -eux; \
+  test -d packages/lib/src/gentic/registry/agents/defs; \
+  test -d packages/lib/src/gentic/registry/skills/defs; \
+  test -f packages/lib/src/gentic/registry/models/defs/registry.yaml; \
+  ls packages/lib/src/gentic/registry/agents/defs
 RUN npm run build --workspace=agent-runtime
 
 FROM node:20-alpine AS runner
 WORKDIR /repo
 ENV NODE_ENV=production
+ENV GENTIC_REGISTRY_DEFS_ROOT=/repo/packages/lib/src/gentic/registry
 
 COPY json/ ./
 COPY package-lock.json ./package-lock.json
 RUN npm ci --omit=dev
 COPY --from=builder /repo/apps/agent-runtime/dist ./apps/agent-runtime/dist
 COPY --from=builder /repo/apps/agent-runtime/dist ./dist
+COPY --from=builder /repo/packages/lib/src/gentic/registry/agents/defs ./packages/lib/src/gentic/registry/agents/defs
+COPY --from=builder /repo/packages/lib/src/gentic/registry/skills ./packages/lib/src/gentic/registry/skills
+COPY --from=builder /repo/packages/lib/src/gentic/registry/models/defs ./packages/lib/src/gentic/registry/models/defs
 
 CMD ["node", "apps/agent-runtime/dist/super.js"]

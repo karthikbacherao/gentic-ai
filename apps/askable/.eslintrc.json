@@ -2,5 +2,28 @@
   "extends": [
     "next/core-web-vitals",
     "next/typescript"
+  ],
+  "ignorePatterns": [
+    "node_modules/**",
+    ".next/**",
+    "out/**",
+    "build/**",
+    "public/**",
+    "scripts/**",
+    "server.js",
+    "next-env.d.ts",
+    "playwright-report-current/**",
+    "playwright-report*/**",
+    "test-results/**",
+    "e2e/**",
+    "**/__tests__/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "*.config.js",
+    "*.config.mts",
+    "*.config.ts",
+    "src/widget/**"
   ]
 }

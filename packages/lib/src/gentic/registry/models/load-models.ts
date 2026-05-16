@@ -4,8 +4,13 @@ import { resolvePackagedModelsRegistryPath } from '../internal/packaged-defs-pat
 import type { RegistryLoadError, RegistryLoadResult } from '../types';
 import { modelsRegistryFileSchema, type ModelPresetSpec, type ModelsRegistryFile } from './schemas';
 
-/** Packaged single-file models registry (`registry.yaml`). */
-export const DEFAULT_MODELS_REGISTRY_PATH = resolvePackagedModelsRegistryPath();
+let defaultModelsRegistryPathCache: string | undefined;
+
+/** Packaged single-file models registry (`registry.yaml`). Lazy — safe for wm-dispatch-bridge startup. */
+export function getDefaultModelsRegistryPath(): string {
+  defaultModelsRegistryPathCache ??= resolvePackagedModelsRegistryPath();
+  return defaultModelsRegistryPathCache;
+}
 
 export type ModelsRegistry = {
   readonly file: ModelsRegistryFile;
@@ -38,7 +43,7 @@ export function loadModelsRegistryFromPath(registryYamlPath: string): RegistryLo
     };
   }
   const parsed = readYamlDocumentSync(registryYamlPath, modelsRegistryFileSchema);
-  if (!parsed.ok) {
+  if (parsed.ok === false) {
     return { ok: false, errors: [{ path: registryYamlPath, message: parsed.message }] };
   }
   const file = modelsRegistryFileSchema.parse(parsed.value);
@@ -58,5 +63,5 @@ export function loadModelsRegistryFromPath(registryYamlPath: string): RegistryLo
 }
 
 export function loadDefaultModelsRegistry(): RegistryLoadResult<ModelsRegistry> {
-  return loadModelsRegistryFromPath(DEFAULT_MODELS_REGISTRY_PATH);
+  return loadModelsRegistryFromPath(getDefaultModelsRegistryPath());
 }

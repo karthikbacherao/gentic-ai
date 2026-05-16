@@ -1,7 +1,7 @@
 export {
   loadModelsRegistryFromPath,
   loadDefaultModelsRegistry,
-  DEFAULT_MODELS_REGISTRY_PATH,
+  getDefaultModelsRegistryPath,
   type ModelsRegistry,
 } from './load-models';
 export {

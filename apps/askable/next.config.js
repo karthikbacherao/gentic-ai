@@ -3,6 +3,10 @@ const path = require('path');
 const { PrismaPlugin } = require('@prisma/nextjs-monorepo-workaround-plugin')
 
 const nextConfig = {
+  eslint: {
+    // Flat config (eslint.config.mjs) is incompatible with Next's ESLint runner; use .eslintrc.json for `npm run lint`.
+    ignoreDuringBuilds: true,
+  },
   transpilePackages: ['@repo/ui', '@repo/themes', '@repo/database'],
 	serverExternalPackages: ['@prisma/client', '@repo/lib'],
 	// This is required for monorepos in Next 15 to find the binaries (app and root node_modules)

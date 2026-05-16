@@ -329,20 +329,21 @@ export function buildCompiledGraphFromStepsArray(
     });
   }
 
-  const graph: CompiledWorkflowGraph = enrichCompiledGraphLeadEmailSendSteps(
+  const parsedGraph = compiledWorkflowGraphSchema.parse({
+    schemaVersion: 1,
+    compilerVersion: params.compilerVersion,
+    inputFormat: params.resolvedFormat,
+    steps,
+    sourceSha256: sha256Hex(params.source),
+    inputSchema: params.workflowInputSchema ?? DEFAULT_WORKFLOW_IO,
+    outputSchema: params.workflowOutputSchema ?? DEFAULT_WORKFLOW_IO,
+  });
+  const graph = enrichCompiledGraphLeadEmailSendSteps(
     enrichCompiledGraphHumanApprovalSteps(
-      compiledWorkflowGraphSchema.parse({
-        schemaVersion: 1,
-        compilerVersion: params.compilerVersion,
-        inputFormat: params.resolvedFormat,
-        steps,
-        sourceSha256: sha256Hex(params.source),
-        inputSchema: params.workflowInputSchema ?? DEFAULT_WORKFLOW_IO,
-        outputSchema: params.workflowOutputSchema ?? DEFAULT_WORKFLOW_IO,
-      }),
+      parsedGraph as Parameters<typeof enrichCompiledGraphHumanApprovalSteps>[0],
       params.source,
     ),
-  );
+  ) as CompiledWorkflowGraph;
 
   return { graph, diagnostics };
 }

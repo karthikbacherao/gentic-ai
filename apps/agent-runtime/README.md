@@ -48,7 +48,7 @@ apps/agent-runtime/
     wm-step-completion.ts  # Optional POST workflow-completions after mem jobs (**W14**)
   k8s/autopilot/       # Namespaces, super/system/worker Deployments, config, netpol
   Dockerfile           # Typical monorepo build context
-  Dockerfile.pruned    # Turbo-pruned installs (CI / slimmer contexts)
+  Dockerfile.pruned    # Turbo-pruned installs — build context is **`out/`** only (see **`scripts/docker-build-pruned.sh`**)
   tsup.config.ts       # Bundle `super`, `system`, `worker`, `wm-dispatch-bridge`
 ```
 
@@ -235,7 +235,32 @@ docker buildx build \
   --push .
 ```
 
+**Pruned build** (`Dockerfile.pruned`): Docker context is only **`out/`** from **`turbo prune`**, not the monorepo root — do not `COPY packages/...` from context root. From **`apps/agent-runtime`**:
+
+```bash
+./scripts/docker-build-pruned.sh \
+  us-central1-docker.pkg.dev/<project>/<repo>/agent-runtime:<tag>
+```
+
 Ensure worker pods receive **`AGENT_MEM_REDIS_URL`** (Secret/ConfigMap) **and** roll out after secret edits (**`kubectl rollout restart`**).
+
+### Shell aliases (zsh)
+
+Source **`scripts/kube-aliases.zsh`** for **`agent-runtime-kube-*`** and **`gentic-sync-secrets`** helpers (logs, restart, rollout, WM grep, VPC probes):
+
+```bash
+source apps/agent-runtime/scripts/kube-aliases.zsh
+
+agent-runtime-kube-status
+gentic-sync-secrets
+agent-runtime-kube-restart-all
+agent-runtime-kube-rollout-all
+agent-runtime-kube-logs-super
+agent-runtime-kube-logs-workers-f
+agent-runtime-kube-logs-wm-f
+```
+
+Add the same **`source`** line to **`~/.zshrc`** to keep aliases in every terminal.
 
 ### Apply and restart
 
@@ -280,6 +305,9 @@ Common issues:
 
 - **`no match for platform in manifest`**: push **`linux/amd64`** for Autopilot nodes.
 - **`EAI_AGAIN`** to **`.svc.cluster.local`**: DNS / netpol egress; redeploy retry-capable images.
+- **`Packaged registry defs not found for "agents"`** on worker startup: the image is missing **`packages/lib/src/gentic/registry/**/defs`** or **`GENTIC_REGISTRY_DEFS_ROOT`**. Rebuild with **`Dockerfile`** or **`./scripts/docker-build-pruned.sh`** (copies registry YAML into the prune context). Verify: `kubectl exec -n gentic-workers deploy/agent-runtime-worker -- ls /repo/packages/lib/src/gentic/registry/agents/defs`.
+- **`wm-dispatch-bridge` CrashLoopBackOff** — check **`kubectl logs -n gentic-workers deploy/agent-runtime-wm-dispatch-bridge --previous`**. Common causes: same missing registry YAML on an old image (**worker** and **bridge** share the **`agent-runtime`** image), or **`[wm-dispatch-bridge] Missing Redis URL`** → add **`WORKFLOW_MANAGER_REDIS_URL`** (or **`AGENT_RUNTIME_WM_REDIS_URL`**) to **`gentic-secrets`** in **`gentic-workers`** (same Redis URL Workflow Manager uses).
+- **`workflow-llm network error` / `UND_ERR_CONNECT_TIMEOUT` to `askable.gentic.in`** — **`gentic-workers`** NetworkPolicy allows HTTP(S) only to **`10.128.0.0/20`**. Point **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`**, **`WORKFLOW_MANAGER_BASE_URL`**, and **`AGENT_RUNTIME_ASKABLE_BASE_URL`** at **internal** ILB/VPC URLs in **`gentic-secrets`** (see **`k8s/autopilot/configmap.yaml`** comments), then **`kubectl rollout restart deploy/agent-runtime-worker -n gentic-workers`**.
 - **Jobs **`done`** but no distilled nodes**: **`AGENT_MEM_REDIS_URL`**, payload validation, or WM absorbing events — see **`apps/agent-mem/README.md`** workflow section.
 
 ---

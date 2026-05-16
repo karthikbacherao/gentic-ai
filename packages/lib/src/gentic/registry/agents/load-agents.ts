@@ -4,8 +4,13 @@ import { resolvePackagedRegistryDefsDir } from '../internal/packaged-defs-path';
 import type { RegistryLoadError, RegistryLoadResult } from '../types';
 import { agentDefinitionSchema, type AgentDefinition } from './schemas';
 
-/** Default packaged agent defs directory (this package ships `defs/*.yaml`). */
-export const DEFAULT_AGENTS_DEFS_DIR = resolvePackagedRegistryDefsDir('agents');
+let defaultAgentsDefsDirCache: string | undefined;
+
+/** Default packaged agent defs directory (this package ships `defs/*.yaml`). Lazy — safe for wm-dispatch-bridge startup. */
+export function getDefaultAgentsDefsDir(): string {
+  defaultAgentsDefsDirCache ??= resolvePackagedRegistryDefsDir('agents');
+  return defaultAgentsDefsDirCache;
+}
 
 export type AgentsRegistry = {
   readonly agents: ReadonlyMap<string, AgentDefinition>;
@@ -38,7 +43,7 @@ export function loadAgentsRegistryFromDir(defsDir: string): RegistryLoadResult<A
   const byId = new Map<string, AgentDefinition>();
   for (const filePath of paths) {
     const parsed = readYamlDocumentSync(filePath, agentDefinitionSchema);
-    if (!parsed.ok) {
+    if (parsed.ok === false) {
       errors.push({ path: filePath, message: parsed.message });
       continue;
     }
@@ -57,5 +62,5 @@ export function loadAgentsRegistryFromDir(defsDir: string): RegistryLoadResult<A
 
 /** Convenience: load packaged default agent defs. */
 export function loadDefaultAgentsRegistry(): RegistryLoadResult<AgentsRegistry> {
-  return loadAgentsRegistryFromDir(DEFAULT_AGENTS_DEFS_DIR);
+  return loadAgentsRegistryFromDir(getDefaultAgentsDefsDir());
 }

@@ -182,6 +182,8 @@ export async function runHitlAgentFromDispatch(
     | 'definitionKey'
     | 'definitionVersion'
     | 'stepConfig'
+    | 'task'
+    | 'inputPayloadJson'
     | 'hitlResumeToken'
     | 'hitlExpiresAt'
   >,

@@ -49,7 +49,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     actorId: body.actorId,
   });
 
-  if (!out.ok) {
+  if (out.ok === false) {
     return NextResponse.json(
       { error: out.error, correlationId },
       { status: out.httpStatus, headers: { 'X-Correlation-Id': correlationId } },

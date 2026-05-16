@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
   }
 
   const result = await runHitlAgentFromDispatch(parsed.data);
-  if (!result.ok) {
+  if (result.ok === false) {
     return NextResponse.json({ error: result.code, message: result.message }, { status: 502 });
   }
 

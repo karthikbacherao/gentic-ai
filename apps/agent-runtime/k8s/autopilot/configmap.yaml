@@ -33,13 +33,18 @@ data:
   NATS_WORKER_CONSUMER_DURABLE: "agent-runtime-worker"
   WORKER_DEFAULT_PROCESSING_MS: "120"
   WORKER_PROCESSING_JITTER_MS: "30"
+  # Packaged agent/skill/model YAML baked into agent-runtime image (see Dockerfile).
+  GENTIC_REGISTRY_DEFS_ROOT: "/repo/packages/lib/src/gentic/registry"
 
   # Optional: async memory processors (consumes mem.* workflow events from AgentMem).
   # When unset/empty, the worker stays in latency-simulation mode.
-  AGENT_MEM_BASE_URL: ""
-  AGENT_MEM_API_TOKEN: ""
+  #AGENT_MEM_BASE_URL: ""
+  #AGENT_MEM_API_TOKEN: ""
   AGENT_MEM_TIMEOUT_MS: "15000"
 
-  # wm-dispatch-bridge: prefer WORKFLOW_MANAGER_REDIS_URL / AGENT_RUNTIME_WM_REDIS_URL in gentic-secrets.
-  # In-cluster Redis Service from data-bridge.yaml (override in secret if using auth or external host).
-  # WORKFLOW_MANAGER_BASE_URL and WORKFLOW_MANAGER_API_TOKEN should also live in gentic-secrets.
+  # wm-dispatch-bridge / worker: Redis + HTTP(S) egress is limited to 10.128.0.0/20 (see network-policies.yaml).
+  # In gentic-secrets use **internal** base URLs only (ILB / VPC IP), not public *.gentic.in hostnames, e.g.:
+  #   WORKFLOW_MANAGER_BASE_URL=http://<wm-internal-lb-ip>
+  #   AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL=http://<askable-or-mem-internal>/api/agent-mem/workflow-llm
+  #   AGENT_RUNTIME_ASKABLE_BASE_URL=http://<askable-internal>  (HITL send-from-dispatch)
+  # WORKFLOW_MANAGER_REDIS_URL may use redis-internal:6379 (data-bridge.yaml) or 10.128.0.4:6379.

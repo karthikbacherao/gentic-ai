@@ -16,6 +16,8 @@ const TRANSITION_TAKE = 500;
 
 type PageProps = { params: Promise<{ instanceId: string }> };
 
+export const dynamic = 'force-dynamic';
+
 function payloadPreview(payload: unknown): string {
   if (payload === null || payload === undefined) return '—';
   try {

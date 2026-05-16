@@ -1,7 +1,7 @@
 export {
   loadAgentsRegistryFromDir,
   loadDefaultAgentsRegistry,
-  DEFAULT_AGENTS_DEFS_DIR,
+  getDefaultAgentsDefsDir,
   type AgentsRegistry,
 } from './load-agents';
 export {

@@ -23,10 +23,11 @@ export const hitlStepConfigSchema = z
 export type HitlStepConfig = z.infer<typeof hitlStepConfigSchema>;
 
 export type HumanApprovalEnrichableStep = {
-  kind: string;
+  stepId?: string;
+  kind?: string;
   title?: string;
   stepConfig?: Record<string, unknown>;
-  task?: { instructions?: string; details?: unknown };
+  task?: { instructions?: string; details?: Record<string, unknown> };
   agentId?: string;
 };
 
@@ -211,7 +212,7 @@ export function resolveHitlStepConfigForDispatch(params: {
     {
       kind: 'human_approval',
       stepConfig: params.stepConfig,
-      task: params.task,
+      task: params.task as HumanApprovalEnrichableStep['task'],
     },
     wmHitlFallbackTextsFromInput(params.inputPayloadJson),
   );

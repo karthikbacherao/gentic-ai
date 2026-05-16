@@ -144,21 +144,21 @@ export async function compileWorkflowWithRegistryToolLoop(
   const agentsRes = loadDefaultAgentsRegistry();
   const skillsRes = loadDefaultSkillsRegistry();
   const modelsRes = loadDefaultModelsRegistry();
-  if (!agentsRes.ok) {
+  if (agentsRes.ok === false) {
     diagnostics.push({
       level: 'error',
       message: `AgentsRegistry load failed: ${agentsRes.errors.map((e) => e.message).join('; ')}`,
     });
     return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
   }
-  if (!skillsRes.ok) {
+  if (skillsRes.ok === false) {
     diagnostics.push({
       level: 'error',
       message: `SkillsRegistry load failed: ${skillsRes.errors.map((e) => e.message).join('; ')}`,
     });
     return { graph: makeEmptyCompiledGraph(resolvedFormat, params.source), diagnostics };
   }
-  if (!modelsRes.ok) {
+  if (modelsRes.ok === false) {
     diagnostics.push({
       level: 'error',
       message: `ModelsRegistry load failed: ${modelsRes.errors.map((e) => e.message).join('; ')}`,

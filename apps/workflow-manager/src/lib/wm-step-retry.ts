@@ -5,7 +5,6 @@ import {
   buildWorkflowStepDispatchPayload,
   wmDispatchExtrasFromCompiledStep,
   normalizeWmInstanceInputPayload,
-  wmHitlDispatchFallbackTexts,
 } from '@repo/lib/gentic/wm';
 import {
   getWorkflowManagerMaxStepRetries,
@@ -179,14 +178,8 @@ export async function maybeRetryStepAfterFailedCompletion(params: {
     });
 
     const instInput = normalizeWmInstanceInputPayload(inst.inputPayloadJson);
-    const hitlFallbackTexts =
-      step.kind === 'human_approval'
-        ? wmHitlDispatchFallbackTexts({
-            sourceMarkdown: def.sourceMarkdown,
-            stepTitle: step.title,
-            inputPayloadJson: instInput,
-          })
-        : [];
+    // Sequential retries only (`human_approval` / `parallelMap` return above).
+    const hitlFallbackTexts: string[] = [];
     const redisPayload = buildWorkflowStepDispatchPayload({
       tenantId: inst.tenantId,
       instanceId: inst.id,

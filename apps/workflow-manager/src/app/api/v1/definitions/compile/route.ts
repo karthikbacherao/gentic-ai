@@ -18,6 +18,10 @@ const postBody = z
     model: z.string().max(128).optional(),
     /** **D1.2** — override **`WORKFLOW_MANAGER_WORKFLOW_COMPILER_MODE`** for this request. */
     compilerMode: z.enum(['legacy_json', 'registry_tools']).optional(),
+    /** WM spec **D10** — optional workflow instance input schema for the compiled graph. */
+    inputSchema: workflowIoSchemaDefinitionSchema.optional(),
+    /** WM spec **D10** — optional workflow instance output schema for the compiled graph. */
+    outputSchema: workflowIoSchemaDefinitionSchema.optional(),
   })
   .refine((d) => Boolean((d.workflowSource ?? d.sourceMarkdown)?.trim()), {
     message: 'Provide workflowSource or sourceMarkdown',

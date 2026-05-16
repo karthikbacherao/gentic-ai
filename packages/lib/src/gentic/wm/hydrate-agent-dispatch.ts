@@ -79,9 +79,9 @@ export function tryHydrateWmDispatchEnvelopeWithPackagedRegistries(
   const models = loadDefaultModelsRegistry();
   const formatErrors = (errors: RegistryLoadError[]) =>
     errors.map((e: RegistryLoadError) => e.message).join('; ');
-  if (!agents.ok) return { error: formatErrors(agents.errors) };
-  if (!skills.ok) return { error: formatErrors(skills.errors) };
-  if (!models.ok) return { error: formatErrors(models.errors) };
+  if (agents.ok === false) return { error: formatErrors(agents.errors) };
+  if (skills.ok === false) return { error: formatErrors(skills.errors) };
+  if (models.ok === false) return { error: formatErrors(models.errors) };
   const hydrated = hydrateWmDispatchAgentPayload(p, {
     agents: agents.value,
     skills: skills.value,

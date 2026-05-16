@@ -8,6 +8,7 @@ import {
   isWorkflowManagerSequentialDispatchStubEnabled,
 } from '@/lib/env';
 import { getWmHttpMetricsSnapshot } from '@/lib/wm-metrics';
+import { isNextProductionBuild } from '@/lib/next-build';
 import { collectWmRedisQueueDepthSnapshot, type WmRedisQueueDepthSnapshot } from '@/lib/wm-redis-queue-depths';
 
 /** Phase 1 operator summary — lightweight process + deployment flags (**W16**); instance/queue counts remain stub until Supabase/Redis wiring. Includes **`httpMetrics`** (HTTP completion / instance-start counters). */
@@ -56,8 +57,17 @@ export async function getObservabilitySummaryWithRedis(): Promise<
 > {
   const base = getObservabilitySummaryStub();
   const url = getWorkflowManagerRedisUrl();
-  if (!url) {
-    return { ...base, redisStreams: null };
+  if (!url || isNextProductionBuild()) {
+    return {
+      ...base,
+      redisStreams: null,
+      queues: {
+        ...base.queues,
+        note: isNextProductionBuild()
+          ? 'Redis probe skipped during next build.'
+          : base.queues.note,
+      },
+    };
   }
   const snap = await collectWmRedisQueueDepthSnapshot(url);
   return {

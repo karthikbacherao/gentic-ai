@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
     workflowManagerBearer: wm.bearer,
   });
 
-  if (!result.ok) {
+  if (result.ok === false) {
     return new NextResponse(
       resultHtml(
         'Could not record decision',

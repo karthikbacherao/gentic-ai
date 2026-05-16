@@ -3,6 +3,8 @@ import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import { getObservabilitySummaryWithRedis } from '@/lib/observability-stub';
 
+export const dynamic = 'force-dynamic';
+
 export default async function ObservabilityPage() {
   const summary = await getObservabilitySummaryWithRedis();
   return (

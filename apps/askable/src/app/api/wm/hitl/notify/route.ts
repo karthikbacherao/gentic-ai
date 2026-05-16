@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
     hitlExpiresAt: typeof o.hitlExpiresAt === 'string' ? o.hitlExpiresAt : undefined,
   });
 
-  if (!result.ok) {
+  if (result.ok === false) {
     return NextResponse.json({ error: result.code, message: result.message }, { status: 502 });
   }
 

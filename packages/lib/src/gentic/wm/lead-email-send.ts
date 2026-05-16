@@ -68,20 +68,21 @@ export function buildLeadEmailSendStepConfig(ctx: {
 }
 
 export function isLeadEmailSendStep(
-  step: { stepId: string; agentId?: string },
+  step: { stepId?: string; agentId?: string },
   definitionKey?: string,
 ): boolean {
+  const stepId = step.stepId?.trim() ?? '';
   if (step.agentId?.trim() === WM_LEAD_EMAIL_SEND_AGENT_ID) return true;
-  if (step.stepId === 'send_email') return true;
-  if (definitionKey === 'lead-email' && /send.*email/i.test(step.stepId)) return true;
+  if (stepId === 'send_email') return true;
+  if (definitionKey === 'lead-email' && /send.*email/i.test(stepId)) return true;
   return false;
 }
 
 export type LeadEmailSendEnrichableStep = {
-  stepId: string;
-  kind: string;
+  stepId?: string;
+  kind?: string;
   agentId?: string;
-  task?: { instructions?: string; details?: unknown };
+  task?: { instructions?: string; details?: Record<string, unknown> };
 };
 
 /** Ensure **`send_email`** (and similar) steps use the real SMTP agent, not LLM-only simulation. */

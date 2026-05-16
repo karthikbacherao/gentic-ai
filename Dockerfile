@@ -61,4 +61,4 @@ COPY --from=installer /app ./
 
 WORKDIR /app/apps/workflow-manager
 EXPOSE 8080
-CMD ["sh", "-c", "exec next start -p ${PORT:-8080}"]
+CMD ["npm", "run", "start"]

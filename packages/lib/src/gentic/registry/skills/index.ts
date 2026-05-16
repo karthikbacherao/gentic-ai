@@ -1,7 +1,7 @@
 export {
   loadSkillsRegistryFromDir,
   loadDefaultSkillsRegistry,
-  DEFAULT_SKILLS_DEFS_DIR,
+  getDefaultSkillsDefsDir,
   type SkillsRegistry,
 } from './load-skills';
 export { skillDefinitionSchema, skillToolRefSchema, type SkillDefinition, type SkillToolRef } from './schemas';

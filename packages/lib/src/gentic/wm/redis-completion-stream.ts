@@ -9,10 +9,15 @@ import {
 export const WM_COMPLETION_STREAM_KEY = 'askable:wm:completion:v1';
 
 export function createWmRedisClient(url: string): Redis {
-  return new Redis(url, {
+  const redis = new Redis(url, {
     maxRetriesPerRequest: 2,
     enableReadyCheck: true,
+    connectTimeout: 5_000,
+    retryStrategy: (attempt) => (attempt > 3 ? null : Math.min(attempt * 250, 1_500)),
   });
+  // ioredis emits connection errors asynchronously; attach so builds/runtime do not crash on ETIMEDOUT.
+  redis.on('error', () => undefined);
+  return redis;
 }
 
 /** XADD one JSON-encoded message; returns Redis stream id. */

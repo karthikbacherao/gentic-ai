@@ -4,7 +4,12 @@ import { resolvePackagedRegistryDefsDir } from '../internal/packaged-defs-path';
 import type { RegistryLoadError, RegistryLoadResult } from '../types';
 import { skillDefinitionSchema, type SkillDefinition } from './schemas';
 
-export const DEFAULT_SKILLS_DEFS_DIR = resolvePackagedRegistryDefsDir('skills');
+let defaultSkillsDefsDirCache: string | undefined;
+
+export function getDefaultSkillsDefsDir(): string {
+  defaultSkillsDefsDirCache ??= resolvePackagedRegistryDefsDir('skills');
+  return defaultSkillsDefsDirCache;
+}
 
 export type SkillsRegistry = {
   readonly skills: ReadonlyMap<string, SkillDefinition>;
@@ -33,7 +38,7 @@ export function loadSkillsRegistryFromDir(defsDir: string): RegistryLoadResult<S
   const byId = new Map<string, SkillDefinition>();
   for (const filePath of paths) {
     const parsed = readYamlDocumentSync(filePath, skillDefinitionSchema);
-    if (!parsed.ok) {
+    if (parsed.ok === false) {
       errors.push({ path: filePath, message: parsed.message });
       continue;
     }
@@ -51,5 +56,5 @@ export function loadSkillsRegistryFromDir(defsDir: string): RegistryLoadResult<S
 }
 
 export function loadDefaultSkillsRegistry(): RegistryLoadResult<SkillsRegistry> {
-  return loadSkillsRegistryFromDir(DEFAULT_SKILLS_DEFS_DIR);
+  return loadSkillsRegistryFromDir(getDefaultSkillsDefsDir());
 }
