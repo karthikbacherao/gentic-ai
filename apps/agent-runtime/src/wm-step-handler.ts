@@ -1,10 +1,15 @@
 import {
   ackWmDispatchMessages,
   createWmRedisClient,
+  WM_HITL_SYSTEM_AGENT_ID,
+  WM_LEAD_EMAIL_SEND_AGENT_ID,
   workflowDispatchPayloadSchema,
   wmDispatchSequentialCompletionDedupeKey,
 } from "@repo/lib/gentic/wm/agent-runtime-entry";
 import { config } from "./config.js";
+import { runWmStepAgent } from "./wm-agent-runner.js";
+import { runWmHitlStepAgent } from "./wm-hitl-agent-runner.js";
+import { runWmLeadEmailStepAgent } from "./wm-lead-email-agent-runner.js";
 import type { WmStepJobRedisMeta } from "./wm-step-dispatch-types.js";
 
 async function ackRedisDispatch(meta: WmStepJobRedisMeta): Promise<void> {
@@ -19,11 +24,8 @@ async function ackRedisDispatch(meta: WmStepJobRedisMeta): Promise<void> {
 }
 
 /**
- * Runs a **WM sequential** step: validates the B5.3 dispatch payload, **`POST`s `workflow-completions`**
- * (or **XACK**-only for non-sequential kinds), then **XACK**s the Redis dispatch entry on success.
- * Returns how the JetStream message should be settled (**`ack` | `nak` | `term`**).
- *
- * Agent catalog hydration / LLM execution can be layered here later; the control-plane contract is completion + **XACK**.
+ * Runs a **WM sequential** step in the worker: optional catalog agent execution, then
+ * **`POST`s `workflow-completions`** and **XACK**s the Redis dispatch entry on success.
  */
 export async function processWmStepDispatchJob(params: {
   dispatchRaw: Record<string, unknown>;
@@ -67,9 +69,90 @@ export async function processWmStepDispatchJob(params: {
     return "nak";
   }
 
-  if (p.stepKind === "human_approval" || p.stepKind === "parallelMap") {
+  if (p.stepKind === "parallelMap") {
     await ackRedisDispatch(params.redis);
     return "ack";
+  }
+
+  if (p.stepKind === "human_approval") {
+    const hitlAgentId = p.agentId?.trim() ?? WM_HITL_SYSTEM_AGENT_ID;
+    if (hitlAgentId === WM_HITL_SYSTEM_AGENT_ID) {
+      const hitlRun = await runWmHitlStepAgent(p);
+      if (!hitlRun.ok) {
+        console.error(
+          `[agent-runtime] wm hitl agent failed instanceId=${p.instanceId} stepId=${p.stepId} code=${hitlRun.code} message=${hitlRun.message}`,
+        );
+        if (hitlRun.code === "askable_url_missing" || hitlRun.code === "askable_unreachable") {
+          return "nak";
+        }
+      }
+    }
+    await ackRedisDispatch(params.redis);
+    return "ack";
+  }
+
+  let executionStatus: "succeeded" | "failed" = "succeeded";
+
+  type AgentRunPayload =
+    | {
+        kind: "ok";
+        outputText: string;
+        modelTaskKey?: string;
+        presetId?: string;
+        modelId?: string;
+        sentTo?: string[];
+      }
+    | { kind: "error"; code: string; message: string }
+    | { kind: "skipped" };
+
+  let agentRun: AgentRunPayload = { kind: "skipped" };
+
+  if (p.agentId?.trim() === WM_LEAD_EMAIL_SEND_AGENT_ID) {
+    const sendRun = await runWmLeadEmailStepAgent(p);
+    if (!sendRun.ok) {
+      console.error(
+        `[agent-runtime] wm lead email agent failed instanceId=${p.instanceId} stepId=${p.stepId} code=${sendRun.code} message=${sendRun.message}`,
+      );
+      if (sendRun.code === "askable_url_missing" || sendRun.code === "askable_unreachable") {
+        return "nak";
+      }
+      agentRun = { kind: "error", code: sendRun.code, message: sendRun.message };
+      executionStatus = "failed";
+    } else {
+      agentRun = {
+        kind: "ok",
+        outputText: sendRun.outputText,
+        modelTaskKey: "wm_lead_email_send",
+        sentTo: sendRun.sentTo,
+      };
+    }
+  } else {
+    const llmRun = await runWmStepAgent(p);
+    if (llmRun.kind === "error") {
+      console.error(
+        `[agent-runtime] wm step agent run failed instanceId=${p.instanceId} stepId=${p.stepId} code=${llmRun.code} message=${llmRun.message}`,
+      );
+      if (
+        llmRun.code === "llm_not_configured" ||
+        llmRun.code === "llm_empty" ||
+        llmRun.code === "llm_network" ||
+        llmRun.code === "llm_timeout" ||
+        llmRun.code === "llm_http_error" ||
+        llmRun.code === "llm_bad_response"
+      ) {
+        return "nak";
+      }
+      agentRun = { kind: "error", code: llmRun.code, message: llmRun.message };
+      executionStatus = "failed";
+    } else if (llmRun.kind === "ok") {
+      agentRun = {
+        kind: "ok",
+        outputText: llmRun.outputText,
+        modelTaskKey: llmRun.modelTaskKey,
+        presetId: llmRun.presetId,
+        modelId: llmRun.modelId,
+      };
+    }
   }
 
   const completionDedupeKey = wmDispatchSequentialCompletionDedupeKey(params.redis.entryId);
@@ -90,6 +173,15 @@ export async function processWmStepDispatchJob(params: {
     if (p.task.details !== undefined) {
       payloadJson.taskDetails = p.task.details;
     }
+  }
+  if (agentRun.kind === "ok") {
+    payloadJson.agentOutput = agentRun.outputText;
+    if (agentRun.modelTaskKey) payloadJson.modelTaskKey = agentRun.modelTaskKey;
+    if (agentRun.presetId) payloadJson.modelPresetId = agentRun.presetId;
+    if (agentRun.modelId) payloadJson.modelId = agentRun.modelId;
+    if (agentRun.sentTo?.length) payloadJson.emailSentTo = agentRun.sentTo;
+  } else if (agentRun.kind === "error") {
+    payloadJson.agentRunError = { code: agentRun.code, message: agentRun.message };
   }
 
   const headers: Record<string, string> = {
@@ -114,7 +206,7 @@ export async function processWmStepDispatchJob(params: {
       stepId: p.stepId,
       actorType: "executor",
       actorId: "agent-runtime",
-      executionStatus: "succeeded",
+      executionStatus,
       completionDedupeKey,
       payloadJson,
     }),

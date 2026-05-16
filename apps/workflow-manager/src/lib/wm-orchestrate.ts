@@ -1,7 +1,25 @@
 import { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { buildHumanApprovalHitlPayload, buildWorkflowStepDispatchPayload, getNextStepAfter, getWorkflowStepById, wmDispatchExtrasFromCompiledStep } from '@repo/lib/gentic/wm';
+import {
+  buildHumanApprovalHitlPayload,
+  buildWorkflowStepDispatchPayload,
+  getNextStepAfter,
+  getWorkflowStepById,
+  wmDispatchExtrasFromCompiledStep,
+  hitlNotifyFieldsFromStepConfig,
+  normalizeWmInstanceInputPayload,
+  wmHitlDispatchFallbackTexts,
+} from '@repo/lib/gentic/wm';
 import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
+import {
+  attachHitlApprovalDraftToDispatchExtras,
+  loadAgentOutputForCompletedStep,
+} from '@/lib/wm-hitl-draft';
+import {
+  enrichLeadEmailSendDispatchExtras,
+  loadLeadEmailSendContext,
+} from '@/lib/wm-lead-email-send';
+import { isLeadEmailSendStep } from '@repo/lib/gentic/wm';
 
 type WmPrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -55,6 +73,7 @@ export async function runAdvanceAfterStepCompletedInTx(
   if (!inst) {
     return { result: { action: 'skipped', reason: 'instance_not_found' }, redisPayload: null };
   }
+  const instInput = normalizeWmInstanceInputPayload(inst.inputPayloadJson);
   if (SKIP_ADVANCE_STATUS.has(inst.status)) {
     return { result: { action: 'skipped', reason: 'terminal_status' }, redisPayload: null };
   }
@@ -156,6 +175,21 @@ export async function runAdvanceAfterStepCompletedInTx(
           status: 'AWAITING_HUMAN',
         },
       });
+      const priorDraft = await loadAgentOutputForCompletedStep(
+        tx,
+        inst.id,
+        params.completedStepId,
+      );
+      const hitlExtras = attachHitlApprovalDraftToDispatchExtras(
+        wmDispatchExtrasFromCompiledStep(next, {
+          fallbackTexts: wmHitlDispatchFallbackTexts({
+            sourceMarkdown: def.sourceMarkdown,
+            stepTitle: next.title,
+            inputPayloadJson: instInput,
+          }),
+        }),
+        priorDraft,
+      );
       redisPayload = buildWorkflowStepDispatchPayload({
         tenantId: inst.tenantId,
         instanceId: inst.id,
@@ -169,7 +203,10 @@ export async function runAdvanceAfterStepCompletedInTx(
         stepOrder: next.order,
         stepKind: next.kind,
         parallelMap: next.parallelMap,
-        ...wmDispatchExtrasFromCompiledStep(next),
+        ...hitlExtras,
+        hitlResumeToken: hitlAwaiting.resumeToken,
+        hitlExpiresAt: hitlAwaiting.expiresAt,
+        ...(instInput ? { inputPayloadJson: instInput } : {}),
       });
       return {
         result: { action: 'enqueued_next', nextStepId: next.stepId, hitlAwaiting },
@@ -183,6 +220,11 @@ export async function runAdvanceAfterStepCompletedInTx(
         status: 'RUNNING',
       },
     });
+    let sequentialExtras = wmDispatchExtrasFromCompiledStep(next);
+    if (isLeadEmailSendStep(next, inst.definitionKey)) {
+      const sendCtx = await loadLeadEmailSendContext(tx, inst.id, instInput);
+      sequentialExtras = enrichLeadEmailSendDispatchExtras(sequentialExtras, sendCtx);
+    }
     redisPayload = buildWorkflowStepDispatchPayload({
       tenantId: inst.tenantId,
       instanceId: inst.id,
@@ -196,7 +238,8 @@ export async function runAdvanceAfterStepCompletedInTx(
       stepOrder: next.order,
       stepKind: next.kind,
       parallelMap: next.parallelMap,
-      ...wmDispatchExtrasFromCompiledStep(next),
+      ...sequentialExtras,
+      ...(instInput ? { inputPayloadJson: instInput } : {}),
     });
     return {
       result: { action: 'enqueued_next', nextStepId: next.stepId },
@@ -228,14 +271,17 @@ export async function runAdvanceAfterStepCompletedInTx(
 
 const WM_ADVANCE_AFTER_STEP_TX = { maxWait: 15_000, timeout: 60_000 } as const;
 
-export async function advanceAfterStepCompleted(params: {
-  tenantId: string;
-  instanceId: string;
-  completedStepId: string;
-  correlationId?: string;
-}): Promise<AdvanceAfterStepCompletedResult> {
+export async function advanceAfterStepCompleted(
+  params: {
+    tenantId: string;
+    instanceId: string;
+    completedStepId: string;
+    correlationId?: string;
+  },
+  opts?: RunAdvanceInTxOptions,
+): Promise<AdvanceAfterStepCompletedResult> {
   const { result, redisPayload } = await prisma.$transaction(
-    (tx) => runAdvanceAfterStepCompletedInTx(tx, params),
+    (tx) => runAdvanceAfterStepCompletedInTx(tx, params, opts),
     WM_ADVANCE_AFTER_STEP_TX,
   );
 

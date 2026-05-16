@@ -225,16 +225,19 @@ export async function POST(request: NextRequest) {
         body.payloadJson?.['executionStatus'] === 'failed' ||
         body.payloadJson?.['executionStatus'] === 'retry');
 
-    if (
-      !skippedDuplicate &&
+    const hitlStepId = body.stepId?.trim() ?? '';
+    const needsHitlFinalize =
       body.type === 'HITL_RESOLVED' &&
-      body.stepId?.trim() &&
-      typeof body.hitlApproved === 'boolean'
-    ) {
+      hitlStepId.length > 0 &&
+      typeof body.hitlApproved === 'boolean' &&
+      (!skippedDuplicate ||
+        (instance.status === 'AWAITING_HUMAN' && instance.currentStepId === hitlStepId));
+
+    if (needsHitlFinalize) {
       hitlResolve = await finalizeHitlResolutionAfterAppend({
         tenantId: body.tenantId,
         instanceId: body.instanceId,
-        stepId: body.stepId.trim(),
+        stepId: hitlStepId,
         approved: body.hitlApproved,
         correlationId,
       });

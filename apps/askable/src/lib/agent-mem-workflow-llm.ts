@@ -13,7 +13,7 @@ const logger = createLogger('agent-mem-workflow-llm');
 export type WorkflowLlmInboundBody = {
   tenantId: string;
   traceId?: string;
-  purpose: 'distillation' | 'derivation';
+  purpose: 'distillation' | 'derivation' | 'wm_step';
   modelId?: string;
   systemPrompt?: string;
   userPrompt: string;
@@ -49,11 +49,18 @@ function resolveGeminiModel(requested?: string): string {
 
 
 function extractOutputText(result: unknown): string {
-
   const r = result as {
+    text?: string;
     outputText?: string;
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    candidates?: Array<{
+      finishReason?: string;
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
   };
+
+  if (typeof r?.text === 'string' && r.text.trim()) {
+    return r.text.trim();
+  }
 
   if (typeof r?.outputText === 'string' && r.outputText.trim()) {
     return r.outputText.trim();
@@ -72,7 +79,6 @@ function extractOutputText(result: unknown): string {
   }
 
   return '';
-
 }
 
 /**
@@ -106,11 +112,18 @@ export async function completeAgentMemWorkflowLlm(
           '- If there are no action items, omit the Action items section entirely.',
           '- No title, no preamble like "Here is the summary".',
         ].join('\n')
-      : [
-          'Formatting:',
-          '- Be concise and memory-ready; obey any structure implied by the prompt.',
-          '- Prefer short lines or bullets when extracting facts.',
-        ].join('\n');
+      : input.purpose === 'wm_step'
+        ? [
+            'Formatting:',
+            '- Complete the workflow step task directly.',
+            '- Return only the step output (no meta commentary about being an AI).',
+            '- Use markdown or plain text as appropriate for the task.',
+          ].join('\n')
+        : [
+            'Formatting:',
+            '- Be concise and memory-ready; obey any structure implied by the prompt.',
+            '- Prefer short lines or bullets when extracting facts.',
+          ].join('\n');
 
   const composed = [
     input.systemPrompt?.trim(),
@@ -125,9 +138,11 @@ export async function completeAgentMemWorkflowLlm(
     typeof input.temperature === 'number' &&
     Number.isFinite(input.temperature)
       ? Math.min(2, Math.max(0, input.temperature))
-      : input.purpose === 'derivation'
-        ? 0.35
-        : 0.4;
+      : input.purpose === 'wm_step'
+        ? 0.3
+        : input.purpose === 'derivation'
+          ? 0.35
+          : 0.4;
 
   logger.debug('workflow_llm.request', {
     tenantId: input.tenantId,
@@ -149,6 +164,17 @@ export async function completeAgentMemWorkflowLlm(
   });
 
   let text = extractOutputText(result);
+  if (!text) {
+    const fr = (result as { candidates?: Array<{ finishReason?: string }> })?.candidates?.[0]
+      ?.finishReason;
+    logger.warn('workflow_llm.empty_output', {
+      tenantId: input.tenantId,
+      traceId: input.traceId,
+      purpose: input.purpose,
+      model,
+      finishReason: fr,
+    });
+  }
   if (text.length > cap) {
     text = `${text.slice(0, cap - 1).trim()}…`;
   }

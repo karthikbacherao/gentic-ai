@@ -80,6 +80,14 @@ describe('buildWorkflowStepDispatchPayload', () => {
     expect(p.userId).toBeUndefined();
   });
 
+  it('includes inputPayloadJson when provided', () => {
+    const p = buildWorkflowStepDispatchPayload({
+      ...base,
+      inputPayloadJson: { email: 'a@b.com', phone: '+1' },
+    });
+    expect(p.inputPayloadJson).toEqual({ email: 'a@b.com', phone: '+1' });
+  });
+
   it('includes D1.2 agentId, task, knowledgeScope when provided', () => {
     const p = buildWorkflowStepDispatchPayload({
       ...base,

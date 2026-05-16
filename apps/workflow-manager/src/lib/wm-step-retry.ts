@@ -1,6 +1,12 @@
 import { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { getWorkflowStepById, buildWorkflowStepDispatchPayload, wmDispatchExtrasFromCompiledStep } from '@repo/lib/gentic/wm';
+import {
+  getWorkflowStepById,
+  buildWorkflowStepDispatchPayload,
+  wmDispatchExtrasFromCompiledStep,
+  normalizeWmInstanceInputPayload,
+  wmHitlDispatchFallbackTexts,
+} from '@repo/lib/gentic/wm';
 import {
   getWorkflowManagerMaxStepRetries,
   getWorkflowManagerRetryJitterMsMax,
@@ -172,6 +178,15 @@ export async function maybeRetryStepAfterFailedCompletion(params: {
       },
     });
 
+    const instInput = normalizeWmInstanceInputPayload(inst.inputPayloadJson);
+    const hitlFallbackTexts =
+      step.kind === 'human_approval'
+        ? wmHitlDispatchFallbackTexts({
+            sourceMarkdown: def.sourceMarkdown,
+            stepTitle: step.title,
+            inputPayloadJson: instInput,
+          })
+        : [];
     const redisPayload = buildWorkflowStepDispatchPayload({
       tenantId: inst.tenantId,
       instanceId: inst.id,
@@ -186,7 +201,10 @@ export async function maybeRetryStepAfterFailedCompletion(params: {
       stepKind: step.kind,
       parallelMap: step.parallelMap,
       taskId: `${inst.id}:${step.stepId}:retry${nextAttempt}`,
-      ...wmDispatchExtrasFromCompiledStep(step),
+      ...wmDispatchExtrasFromCompiledStep(step, {
+        fallbackTexts: hitlFallbackTexts.length ? hitlFallbackTexts : undefined,
+      }),
+      ...(instInput ? { inputPayloadJson: instInput } : {}),
     });
 
     return {

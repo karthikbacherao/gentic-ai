@@ -5,14 +5,14 @@
   "scripts": {
     "dev:super": "dotenv -e ../../.env -c development -e ../askable/.env -c development -e .env -c development -- tsx src/super.ts",
     "dev:system": "dotenv -e ../../.env -c development -e ../askable/.env -c development -e .env -c development -- tsx src/system.ts",
-    "dev:worker": "dotenv -e ../../.env -c development -e ../askable/.env -c development -e .env -c development -- tsx src/worker.ts",
+    "dev:worker": "dotenv -e .env.development -- tsx src/worker.ts",
     "build": "tsup --config tsup.config.ts",
     "prebuild": "tsc -p tsconfig.json",
     "start:super": "node dist/super.js",
     "start:system": "node dist/system.js",
     "start:worker": "node dist/worker.js",
     "start:wm-dispatch-bridge": "node dist/wm-dispatch-bridge.js",
-    "dev:wm-dispatch-bridge": "dotenv -e ../../.env -c development -e ../askable/.env -c development -e .env -c development -- tsx src/wm-dispatch-bridge.ts",
+    "dev:wm-dispatch-bridge": "dotenv -e .env.development -- tsx src/wm-dispatch-bridge.ts",
     "test": "vitest run --config vitest.config.mts"
   },
   "dependencies": {

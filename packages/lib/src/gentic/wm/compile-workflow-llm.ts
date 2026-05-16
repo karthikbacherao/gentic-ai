@@ -6,6 +6,8 @@ import {
   compiledAgentTaskSchema,
   compiledParallelMapSchema,
 } from './wm-dispatch-shared-schemas';
+import { enrichCompiledGraphHumanApprovalSteps } from './hitl-step-config';
+import { enrichCompiledGraphLeadEmailSendSteps } from './lead-email-send';
 
 /** Persisted on `AskableWmDefinition.compiledGraphJson` (WM spec §7). */
 export { compiledParallelMapSchema, compiledAgentTaskSchema, compiledAgentKnowledgeScopeSchema };
@@ -222,7 +224,7 @@ Optional (**D1.2** — use registry tools first to discover valid **agentId** st
     "task": { "instructions": "<what this step should do>", "details": { } },
     "stepConfig": { },
     "knowledgeScope": { "allowedCollections": ["optional collection id"] }
-Rules for agentic fields: **agentId** and **task** must appear together; **human_approval** steps usually omit them.`
+Rules for agentic fields: **agentId** and **task** must appear together. For **human_approval** with email reviewers, set **agentId** to **askable.hitl** and **stepConfig.hitl** with **reviewers** (email array), optional **emailSubject**, **requestTitle**, **summary**, **detailHtml**.`
     : '';
 
   return `The workflow definition below is written in ${formatLabel}. Infer an ordered list of execution steps (sequential workflow). Use kind "parallelMap" only when the author clearly describes fan-out over many independent items (e.g. crawl N URLs, map over a list) and provide maxShards (bounded, max 10000). Use kind "human_approval" when the author clearly requires human sign-off, legal review, or explicit approval before continuing (omit parallelMap on that step). Optionally on human_approval add "timeoutSeconds" (positive integer, max 2592000) when the text specifies a SLA/deadline, and "onTimeout": "reject" | "approve" only when timeoutSeconds is set (default reject if omitted). Otherwise use kind "sequential".${agenticBlock}
@@ -251,6 +253,7 @@ Rules:
 - order: 0,1,2,... in execution order
 - parallelMap.joinPolicy must be "all_succeeded" when kind is parallelMap; do not set parallelMap on human_approval or plain sequential steps
 - Do not set timeoutSeconds/onTimeout on sequential or parallelMap steps
+- On **human_approval** steps include **agentId** **askable.hitl** and **stepConfig.hitl.reviewers** (email array parsed from the workflow text, especially approval/sign-off lines)
 - At least one step unless the text is truly empty of workflow intent; if impossible, return {"steps":[]} and we will surface an error.
 
 ---BEGIN_WORKFLOW_SOURCE---
@@ -326,15 +329,20 @@ export function buildCompiledGraphFromStepsArray(
     });
   }
 
-  const graph: CompiledWorkflowGraph = compiledWorkflowGraphSchema.parse({
-    schemaVersion: 1,
-    compilerVersion: params.compilerVersion,
-    inputFormat: params.resolvedFormat,
-    steps,
-    sourceSha256: sha256Hex(params.source),
-    inputSchema: params.workflowInputSchema ?? DEFAULT_WORKFLOW_IO,
-    outputSchema: params.workflowOutputSchema ?? DEFAULT_WORKFLOW_IO,
-  });
+  const graph: CompiledWorkflowGraph = enrichCompiledGraphLeadEmailSendSteps(
+    enrichCompiledGraphHumanApprovalSteps(
+      compiledWorkflowGraphSchema.parse({
+        schemaVersion: 1,
+        compilerVersion: params.compilerVersion,
+        inputFormat: params.resolvedFormat,
+        steps,
+        sourceSha256: sha256Hex(params.source),
+        inputSchema: params.workflowInputSchema ?? DEFAULT_WORKFLOW_IO,
+        outputSchema: params.workflowOutputSchema ?? DEFAULT_WORKFLOW_IO,
+      }),
+      params.source,
+    ),
+  );
 
   return { graph, diagnostics };
 }

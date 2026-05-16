@@ -26,6 +26,7 @@ export {
   wmDispatchExtrasFromCompiledStep,
   wmDispatchSequentialCompletionDedupeKey,
   wmDispatchParallelMapSyntheticShardDedupeKey,
+  normalizeWmInstanceInputPayload,
   type WorkflowDispatchPayload,
   type WorkflowDispatchEnvelope,
   type BuildWorkflowStepDispatchPayloadInput,
@@ -78,3 +79,47 @@ export {
   sha256HexUtf8,
   type HitlRequestedTrigger,
 } from './hitl-resume';
+export {
+  WM_HITL_SYSTEM_AGENT_ID,
+  WM_HITL_SKILL_SEND_REVIEWER_EMAIL,
+  WM_HITL_SKILL_RESOLVE_APPROVAL,
+  WM_HITL_TOOL_SEND_REVIEWER_EMAILS,
+  WM_HITL_TOOL_RESOLVE,
+} from './hitl-constants';
+export {
+  hitlStepConfigSchema,
+  parseHitlStepConfig,
+  resolveHitlStepConfigForDispatch,
+  enrichHumanApprovalStepConfig,
+  enrichCompiledGraphHumanApprovalSteps,
+  mergeHitlApprovalDraftIntoStepConfig,
+  pickAgentOutputFromTransitionPayload,
+  inferHitlReviewersFromTexts,
+  wmHitlDispatchFallbackTexts,
+  hitlNotifyFieldsFromStepConfig,
+  type HitlStepConfig,
+  type HumanApprovalEnrichableStep,
+} from './hitl-step-config';
+export {
+  buildHitlResolveUrls,
+  buildHitlApprovalEmailHtml,
+  buildHitlApprovalEmailText,
+  type HitlApprovalEmailUrls,
+  type HitlApprovalEmailContent,
+} from './hitl-email';
+export {
+  WM_LEAD_EMAIL_SEND_AGENT_ID,
+  WM_LEAD_EMAIL_DRAFT_STEP_ID,
+  WM_LEAD_EMAIL_EXTRACT_STEP_ID,
+} from './lead-email-constants';
+export {
+  leadEmailSendConfigSchema,
+  parseEmailDraftFromAgentOutput,
+  pickLeadRecipientEmail,
+  buildLeadEmailSendStepConfig,
+  isLeadEmailSendStep,
+  resolveLeadEmailSendConfig,
+  leadEmailBodyToHtml,
+  enrichCompiledGraphLeadEmailSendSteps,
+  type LeadEmailSendConfig,
+} from './lead-email-send';

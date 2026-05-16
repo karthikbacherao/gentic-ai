@@ -6,8 +6,8 @@
 export type MemWorkflowLlmRequest = {
   tenantId: string;
   traceId?: string;
-  /** Distinguishes distillation rows vs derivation rows for provider routing. */
-  purpose: 'distillation' | 'derivation';
+  /** Distinguishes mem workflow rows vs WM step execution for provider routing. */
+  purpose: 'distillation' | 'derivation' | 'wm_step';
   modelId?: string;
   systemPrompt?: string;
   userPrompt: string;

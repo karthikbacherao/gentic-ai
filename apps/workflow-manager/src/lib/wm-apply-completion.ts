@@ -333,7 +333,13 @@ export async function applyRedisStreamCompletionEnvelope(
     }
 
     let hitlResolve: HitlResolveResult | undefined;
-    if (envelope.type === 'HITL_RESOLVED' && envelope.stepId?.trim() && !r.skippedDuplicate) {
+    const hitlStepId = envelope.stepId?.trim() ?? '';
+    const needsHitlFinalize =
+      envelope.type === 'HITL_RESOLVED' &&
+      hitlStepId.length > 0 &&
+      (!r.skippedDuplicate ||
+        (inst.status === 'AWAITING_HUMAN' && inst.currentStepId === hitlStepId));
+    if (needsHitlFinalize) {
       const raw = envelope.payloadJson?.['approved'];
       const approved = raw === true;
       const rejected = raw === false;
@@ -342,7 +348,7 @@ export async function applyRedisStreamCompletionEnvelope(
         hitlResolve = await finalizeHitlResolutionAfterAppend({
           tenantId: envelope.tenantId,
           instanceId: envelope.instanceId,
-          stepId: envelope.stepId.trim(),
+          stepId: hitlStepId,
           approved,
           correlationId: envelope.correlationId,
           viaTimeout,

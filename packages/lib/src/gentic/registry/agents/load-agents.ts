@@ -1,14 +1,11 @@
 import { existsSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { listYamlPathsInDirectory, readYamlDocumentSync } from '../internal/fs-yaml';
+import { resolvePackagedRegistryDefsDir } from '../internal/packaged-defs-path';
 import type { RegistryLoadError, RegistryLoadResult } from '../types';
 import { agentDefinitionSchema, type AgentDefinition } from './schemas';
 
-const moduleDir = dirname(fileURLToPath(import.meta.url));
-
 /** Default packaged agent defs directory (this package ships `defs/*.yaml`). */
-export const DEFAULT_AGENTS_DEFS_DIR = join(moduleDir, 'defs');
+export const DEFAULT_AGENTS_DEFS_DIR = resolvePackagedRegistryDefsDir('agents');
 
 export type AgentsRegistry = {
   readonly agents: ReadonlyMap<string, AgentDefinition>;

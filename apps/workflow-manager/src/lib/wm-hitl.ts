@@ -2,10 +2,9 @@ import { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
 import { getWorkflowStepById } from '@repo/lib/gentic/wm';
 import {
-  runAdvanceAfterStepCompletedInTx,
+  advanceAfterStepCompleted,
   type AdvanceAfterStepCompletedResult,
 } from '@/lib/wm-orchestrate';
-import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
 
 export type HitlResolveResult =
   | { action: 'skipped'; reason: string }
@@ -14,6 +13,9 @@ export type HitlResolveResult =
       action: 'approved';
       advance: AdvanceAfterStepCompletedResult;
     };
+
+/** Lock + append transitions only; advance runs in a separate transaction (avoids Prisma interactive tx timeout). */
+const WM_HITL_RESOLVE_APPEND_TX = { maxWait: 15_000, timeout: 30_000 } as const;
 
 /**
  * After **`HITL_RESOLVED`** is appended for the **current** `human_approval` step: on **reject**, append
@@ -29,7 +31,7 @@ export async function finalizeHitlResolutionAfterAppend(params: {
   /** When the resolution was triggered by deadline (not operator); affects `STEP_FAILED` / `STEP_COMPLETED` payload markers. */
   viaTimeout?: boolean;
 }): Promise<HitlResolveResult> {
-  const txOut = await prisma.$transaction(async (tx) => {
+  const appendOut = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw(
       Prisma.sql`SELECT id FROM askable_wm_instances WHERE id = ${params.instanceId} FOR UPDATE`,
     );
@@ -103,39 +105,30 @@ export async function finalizeHitlResolutionAfterAppend(params: {
         actorType: 'system',
         payloadJson: {
           correlationId: params.correlationId,
-          source: params.viaTimeout
-            ? 'hitl_timeout_approved'
-            : 'hitl_approved',
+          source: params.viaTimeout ? 'hitl_timeout_approved' : 'hitl_approved',
         } as Prisma.InputJsonValue,
       },
     });
 
-    const { result: advance, redisPayload } = await runAdvanceAfterStepCompletedInTx(
-      tx,
-      {
-        tenantId: params.tenantId,
-        instanceId: params.instanceId,
-        completedStepId: params.stepId,
-        correlationId: params.correlationId,
-      },
-      { fromHitlResolve: true },
-    );
+    return { tag: 'approved' as const };
+  }, WM_HITL_RESOLVE_APPEND_TX);
 
-    return { tag: 'approved' as const, advance, redisPayload };
-  });
-
-  if (txOut.tag === 'skipped') {
-    return { action: 'skipped', reason: txOut.reason };
+  if (appendOut.tag === 'skipped') {
+    return { action: 'skipped', reason: appendOut.reason };
   }
-  if (txOut.tag === 'rejected') {
+  if (appendOut.tag === 'rejected') {
     return { action: 'rejected' };
   }
 
-  let advance = txOut.advance;
-  if (advance.action === 'enqueued_next' && txOut.redisPayload) {
-    const redisDispatch = await tryPublishStepDispatch(txOut.redisPayload);
-    advance = { ...advance, redisDispatch };
-  }
+  const advance = await advanceAfterStepCompleted(
+    {
+      tenantId: params.tenantId,
+      instanceId: params.instanceId,
+      completedStepId: params.stepId,
+      correlationId: params.correlationId,
+    },
+    { fromHitlResolve: true },
+  );
 
   return { action: 'approved', advance };
 }

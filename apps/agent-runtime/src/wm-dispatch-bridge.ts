@@ -18,8 +18,8 @@ const sleep = (ms: number): Promise<void> =>
  * Reads **`askable:wm:dispatch:v1`** for **`AGENT_RUNTIME_WM_DISPATCH_GROUP`** and publishes **`RuntimeJob`**
  * messages on the agent-runtime JetStream task subject so **`worker`** pods execute WM sequential steps.
  *
- * **Non-sequential** dispatches are **XACK**d here (same policy as WM HTTP dispatch executor for **`human_approval`** / **`parallelMap`**).
- * **Sequential** entries stay pending until the worker **XACK**s after **`workflow-completions`** succeeds.
+ * **`sequential`** and **`human_approval`** are published to NATS; the worker runs LLM steps or **`askable.hitl`** email notify, then **XACK**s Redis.
+ * **`parallelMap`** is **XACK**d here without a worker (shard executors / WM synthetic path handle those).
  */
 const run = async (): Promise<void> => {
   const redisUrl = config.agentRuntimeWmRedisUrl;
@@ -67,7 +67,7 @@ const run = async (): Promise<void> => {
 
       const ackNow: string[] = [];
       let invalid = 0;
-      let nonSequentialAck = 0;
+      let skippedAck = 0;
       for (const entry of entries) {
         if (entry.kind === "invalid") {
           invalid += 1;
@@ -75,8 +75,16 @@ const run = async (): Promise<void> => {
           continue;
         }
         const p = entry.payload;
-        if (p.stepKind !== "sequential") {
-          nonSequentialAck += 1;
+        if (p.stepKind === "parallelMap") {
+          skippedAck += 1;
+          console.log(
+            `[wm-dispatch-bridge] skip+ack redisId=${entry.id} stepKind=${p.stepKind} stepId=${p.stepId} instanceId=${p.instanceId}`,
+          );
+          ackNow.push(entry.id);
+          continue;
+        }
+        if (p.stepKind !== "sequential" && p.stepKind !== "human_approval") {
+          skippedAck += 1;
           console.log(
             `[wm-dispatch-bridge] skip+ack redisId=${entry.id} stepKind=${p.stepKind} stepId=${p.stepId} instanceId=${p.instanceId}`,
           );
@@ -111,9 +119,9 @@ const run = async (): Promise<void> => {
 
       if (ackNow.length > 0) {
         await ackWmDispatchMessages(redis, streamKey, AGENT_RUNTIME_WM_DISPATCH_GROUP, ackNow);
-        if (invalid > 0 || nonSequentialAck > 0) {
+        if (invalid > 0 || skippedAck > 0) {
           console.log(
-            `[wm-dispatch-bridge] xack count=${ackNow.length} invalid=${invalid} nonSequential=${nonSequentialAck}`,
+            `[wm-dispatch-bridge] xack count=${ackNow.length} invalid=${invalid} skipped=${skippedAck}`,
           );
         }
       }

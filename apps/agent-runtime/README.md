@@ -18,7 +18,7 @@ NATS JetStream is the backbone: tasks and status streams are configurable via en
 1. **Durable-ish job handoff**: super accepts a job envelope, workers compete fairly, status evolves **`queued`** → **`processing`** → **`done`** / **`failed`**.
 2. **Latency instrumentation**: **`queueLatencyMs`**, **`processingLatencyMs`**, **`totalLatencyMs`** on terminal records (**`GET /jobs/:id`**).
 3. **Optional Gentic Mem sidecar**: when **`AGENT_MEM_REDIS_URL`** is set on the worker, each task payload may be interpreted as a **`MemWorkflowEvent`** (`mem.node.added`, link events, sweep telemetry, …) and **`MemService.processWorkflowEvent`** runs against the **same Redis dataset** your **`apps/agent-mem`** instance uses — enabling **conversation distillation**, preference extraction, link projections, and reinforce/suppress propagation without blocking the synchronous mem API.
-4. **Workflow Manager step execution (control plane)**: run **`npm run start:wm-dispatch-bridge`** (or **`dev:wm-dispatch-bridge`**) beside NATS + Redis. Set **`AGENT_RUNTIME_WM_REDIS_URL`** or rely on **`WORKFLOW_MANAGER_REDIS_URL`** (same Redis WM uses). Set **`AGENT_RUNTIME_WORKFLOW_MANAGER_BASE_URL`** or **`WORKFLOW_MANAGER_BASE_URL`** on the **bridge** (and on the worker for mem **`wmStepCompletion`** paths); bearer from **`AGENT_RUNTIME_WORKFLOW_MANAGER_BEARER`** or **`WORKFLOW_MANAGER_API_TOKEN`**. The bridge embeds **`redisUrl`**, **`workflowManagerBaseUrl`**, and optional **`workflowManagerBearer`** on each **`wm_step_dispatch`** job so workers need not duplicate that env for dispatch-driven steps. The bridge forwards only **`sequential`** dispatches to workers; **`human_approval`** / **`parallelMap`** entries are **XACK**d immediately. Workers validate the B5.3 dispatch payload, **`POST /api/v1/workflow-completions`** (**`STEP_COMPLETED`** with the standard **`wm-dispatch-seq:`** dedupe key), then **XACK** the Redis message. Catalog **LLM** execution can be added inside **`wm-step-handler`** later; today the worker completes the WM contract so the orchestrator advances.
+4. **Workflow Manager step execution**: run **`npm run start:wm-dispatch-bridge`** (or **`dev:wm-dispatch-bridge`**) beside NATS + Redis. Set **`AGENT_RUNTIME_WM_REDIS_URL`** or **`WORKFLOW_MANAGER_REDIS_URL`**. Set **`AGENT_RUNTIME_WORKFLOW_MANAGER_BASE_URL`** or **`WORKFLOW_MANAGER_BASE_URL`** on the bridge (and on the worker for mem **`wmStepCompletion`**); bearer from **`AGENT_RUNTIME_WORKFLOW_MANAGER_BEARER`** or **`WORKFLOW_MANAGER_API_TOKEN`**. The bridge enqueues **`wm_step_dispatch`** jobs with embedded **`redisUrl`** / WM base URL. It forwards **`sequential`** and **`human_approval`**; **`parallelMap`** is **XACK**d without a worker. For **`human_approval`**, the worker calls Askable **`POST /api/wm/hitl/send-from-dispatch`** (**`ASKABLE_BASE_URL`** / **`AGENT_RUNTIME_ASKABLE_BASE_URL`**, **`ASKABLE_WM_HITL_INTERNAL_TOKEN`**) and **XACK**s Redis without posting **`STEP_COMPLETED`**. Sequential steps use **`wm-step-handler`** → **`runWmStepAgent`**, **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`**, then **`POST /api/v1/workflow-completions`** (**`STEP_COMPLETED`**, **`wm-dispatch-seq:`** dedupe). Set **`GENTIC_REGISTRY_DEFS_ROOT`** if packaged agent/skill/model YAML is not found from the monorepo layout.
 
 If **`AGENT_MEM_REDIS_URL`** is **unset**, workers keep backward-compatible behavior: simulated processing delay (**`WORKER_DEFAULT_PROCESSING_MS`** + jitter) whenever the payload is **not** handled as memory work or a WM step job.
 
@@ -38,7 +38,9 @@ apps/agent-runtime/
     types.ts           # JobRecord / RuntimeJob shapes
     mem-processors.ts  # Bridges payload → MemService.processWorkflowEvent
     mem-runtime.ts     # Singleton Redis + StubMemSpaceResolver wiring
-    wm-step-handler.ts     # WM sequential step: validate dispatch → HTTP completions → Redis XACK
+    wm-agent-runner.ts       # Hydrate catalog agent + workflow LLM for WM steps
+    workflow-llm-provider.ts # HTTP client for Askable /api/agent-mem/workflow-llm
+    wm-step-handler.ts       # WM sequential step: agent run → completions → Redis XACK
     wm-dispatch-bridge.ts  # Redis WM dispatch → JetStream RuntimeJob
     wm-dispatch-constants.ts
     wm-nats-publish-job.ts
@@ -62,7 +64,7 @@ npm install
 npm run test
 ```
 
-**Vitest** covers **`wm-step-completion`** (**W14**): **`POST /api/v1/workflow-completions`** wiring when **`payload.wmStepCompletion`** is present.
+**Vitest** covers **`wm-step-completion`** (**W14**), **`wm-agent-runner`** (hydration + LLM), and **`wm-step-handler`** (completions + NAK on missing LLM).
 
 ---
 
@@ -102,7 +104,7 @@ Used when **`AGENT_MEM_REDIS_URL`** is missing **or** the payload does not yield
 | Variable | Purpose |
 |----------|---------|
 | **`AGENT_MEM_REDIS_URL`** | When present (non-empty trimmed string), **`worker.ts`** instantiates **`getRuntimeMemService(url)`** and runs **`MemService.processWorkflowEvent`** against **`createRedisMemRepository`**. Uses **`StubMemSpaceResolver`** and **`PermissiveMemPolicyGuard`** — same shapes as **`apps/agent-mem`** in-process service; **Redis instance must align** with **`apps/agent-mem`**’s **`REDIS_URL`** so reads/writes observe the same graph. |
-| **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`** | Optional. **`POST`** target (e.g. Askable **`/api/agent-mem/workflow-llm`**) for **`processor: 'llm'`** derivation/distillation. Without it, summaries fall back to **short extract** (~**`template.truncateTo`** chars in schema). |
+| **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`** | Optional. **`POST`** target (e.g. Askable **`/api/agent-mem/workflow-llm`**) for mem **`processor: 'llm'`** rows and WM step execution (**`purpose: wm_step`**). Without it, mem summaries fall back to **short extract**; WM steps with **`agentId`** **NAK** for retry until configured. |
 | **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_BEARER`** | Bearer token for the LLM URL (typically same as **`AGENT_MEM_API_TOKEN`** on Askable). |
 | **`AGENT_MEM_WORKFLOW_LLM_TIMEOUT_MS`** | HTTP timeout when calling the workflow LLM provider (default 30s). |
 

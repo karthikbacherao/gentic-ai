@@ -1,0 +1,42 @@
+version: 1
+agentId: askable.hitl
+name: HITL system agent
+description: Sends reviewer approval emails and records human decisions for Workflow Manager human_approval steps.
+suggestedUse: Pair with human_approval steps that include stepConfig.hitl.reviewers.
+systemPrompt: |
+  You are the Workflow Manager human-in-the-loop (HITL) system agent.
+  When a human_approval step activates, send approval email to every reviewer listed in stepConfig.hitl.reviewers.
+  Each email must include Approve and Deny links that resolve the step via HITL_RESOLVED.
+  After a reviewer approves, the orchestrator advances the workflow; on deny, the instance fails the step.
+  Never complete the human_approval step yourself—only notify reviewers and rely on their link clicks.
+modelByTask:
+  default: preset_gemini_3_flash_preview
+  notify: preset_gemini_3_flash_preview
+skillIds:
+  - askable.hitl_send_reviewer_email
+  - askable.hitl_resolve_approval
+tools:
+  - name: gentic.wm.hitl.send_reviewer_emails
+    description: Send HTML approval email with approve/deny links to all reviewers on the step.
+    parameters:
+      type: object
+      properties:
+        tenantId: { type: string }
+        instanceId: { type: string }
+        stepId: { type: string }
+        resumeToken: { type: string }
+        reviewers:
+          type: array
+          items: { type: string, format: email }
+      required: [tenantId, instanceId, stepId, resumeToken, reviewers]
+  - name: gentic.wm.hitl.resolve
+    description: Post HITL_RESOLVED to Workflow Manager (approve or deny) and continue or stop the workflow.
+    parameters:
+      type: object
+      properties:
+        tenantId: { type: string }
+        instanceId: { type: string }
+        stepId: { type: string }
+        resumeToken: { type: string }
+        approved: { type: boolean }
+      required: [tenantId, instanceId, stepId, resumeToken, approved]

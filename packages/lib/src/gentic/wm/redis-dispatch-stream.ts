@@ -5,6 +5,7 @@ import {
   compiledAgentTaskSchema,
   compiledParallelMapSchema,
 } from './wm-dispatch-shared-schemas';
+import { enrichHumanApprovalStepConfig } from './hitl-step-config';
 
 /** Workers / executors consume this stream (WM spec §2.1, B7). */
 export const WM_DISPATCH_STREAM_KEY = 'askable:wm:dispatch:v1';
@@ -49,7 +50,36 @@ export const workflowDispatchPayloadSchema = z.object({
   stepConfig: z.record(z.string(), z.unknown()).optional(),
   /** Step-level collection ceiling; **`knowledgeSourceScope.tenantId`** remains authoritative for tenancy. */
   knowledgeScope: compiledAgentKnowledgeScopeSchema.optional(),
+  /**
+   * Present only for **`human_approval`** dispatches when HITL was just requested.
+   * Carries the plaintext resume token so **`askable.hitl`** can build approve/deny links (Redis stream is tenant-scoped).
+   */
+  hitlResumeToken: z.string().min(16).max(512).optional(),
+  hitlExpiresAt: z.string().max(64).optional(),
+  /**
+   * Snapshot of **`AskableWmInstance.inputPayloadJson`** at dispatch time so executors (e.g. agent-runtime)
+   * can ground catalog agents on workflow start input without a separate WM fetch.
+   */
+  inputPayloadJson: z.record(z.string(), z.unknown()).optional(),
 }).superRefine((p, ctx) => {
+  if (p.inputPayloadJson !== undefined) {
+    try {
+      const n = JSON.stringify(p.inputPayloadJson).length;
+      if (n > 120_000) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `inputPayloadJson serialised length ${n} exceeds 120000`,
+          path: ['inputPayloadJson'],
+        });
+      }
+    } catch {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'inputPayloadJson is not JSON-serialisable',
+        path: ['inputPayloadJson'],
+      });
+    }
+  }
   if (p.agentId !== undefined && p.agentId.length > 0 && p.task === undefined) {
     ctx.addIssue({
       code: 'custom',
@@ -93,14 +123,26 @@ export type BuildWorkflowStepDispatchPayloadInput = {
   task?: z.infer<typeof compiledAgentTaskSchema>;
   stepConfig?: Record<string, unknown>;
   knowledgeScope?: z.infer<typeof compiledAgentKnowledgeScopeSchema>;
+  hitlResumeToken?: string;
+  hitlExpiresAt?: string;
+  /** Instance start payload (same shape as **`POST /api/v1/instances`** **`inputPayloadJson`**). */
+  inputPayloadJson?: Record<string, unknown> | null;
 };
 
-/** Minimal compiled-step shape for **`wmDispatchExtrasFromCompiledStep`** (keeps this module free of **`compile-workflow-llm`**). */
+/** Normalises Prisma **`Json`** / API values onto a plain object for **`inputPayloadJson`** on dispatch. */
+export function normalizeWmInstanceInputPayload(
+  v: unknown,
+): Record<string, unknown> | undefined {
+  if (v === null || v === undefined) return undefined;
+  if (typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
+  return undefined;
+}
 export type WmCompiledStepDispatchSource = {
   agentId?: string;
   task?: z.infer<typeof compiledAgentTaskSchema>;
   stepConfig?: Record<string, unknown>;
   knowledgeScope?: z.infer<typeof compiledAgentKnowledgeScopeSchema>;
+  title?: string;
 };
 
 /**
@@ -108,13 +150,33 @@ export type WmCompiledStepDispatchSource = {
  * No-op when the step has no **`agentId`** (legacy graphs).
  */
 export function wmDispatchExtrasFromCompiledStep(
-  step: WmCompiledStepDispatchSource,
+  step: WmCompiledStepDispatchSource & { kind?: 'sequential' | 'parallelMap' | 'human_approval' },
+  opts?: { fallbackTexts?: string[] },
 ): Pick<BuildWorkflowStepDispatchPayloadInput, 'agentId' | 'task' | 'stepConfig' | 'knowledgeScope' | 'allowedCollections'> {
-  if (!step.agentId) return {};
+  const agentId =
+    step.agentId ??
+    (step.kind === 'human_approval' ? 'askable.hitl' : undefined);
+  if (!agentId) return {};
+  const task =
+    step.task ??
+    (step.kind === 'human_approval'
+      ? {
+          instructions:
+            'Send HITL approval email to stepConfig.hitl.reviewers with approve/deny links. Do not resolve the step.',
+        }
+      : undefined);
+  if (!task) return {};
+  const stepConfig =
+    step.kind === 'human_approval'
+      ? enrichHumanApprovalStepConfig(
+          { kind: 'human_approval', title: step.title, stepConfig: step.stepConfig, task: step.task },
+          opts?.fallbackTexts,
+        )
+      : step.stepConfig;
   return {
-    agentId: step.agentId,
-    task: step.task!,
-    ...(step.stepConfig !== undefined ? { stepConfig: step.stepConfig } : {}),
+    agentId,
+    task,
+    ...(stepConfig !== undefined ? { stepConfig } : {}),
     ...(step.knowledgeScope ? { knowledgeScope: step.knowledgeScope } : {}),
     ...(step.knowledgeScope?.allowedCollections?.length
       ? { allowedCollections: [...step.knowledgeScope.allowedCollections] }
@@ -142,6 +204,8 @@ export function buildWorkflowStepDispatchPayload(
         )
       : undefined;
 
+  const inputPayloadJson = normalizeWmInstanceInputPayload(params.inputPayloadJson);
+
   return workflowDispatchPayloadSchema.parse({
     tenantId: params.tenantId,
     instanceId: params.instanceId,
@@ -166,6 +230,9 @@ export function buildWorkflowStepDispatchPayload(
     ...(params.task ? { task: params.task } : {}),
     ...(params.stepConfig !== undefined ? { stepConfig: params.stepConfig } : {}),
     ...(params.knowledgeScope ? { knowledgeScope: params.knowledgeScope } : {}),
+    ...(params.hitlResumeToken ? { hitlResumeToken: params.hitlResumeToken } : {}),
+    ...(params.hitlExpiresAt ? { hitlExpiresAt: params.hitlExpiresAt } : {}),
+    ...(inputPayloadJson ? { inputPayloadJson } : {}),
   });
 }
 

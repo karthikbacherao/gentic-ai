@@ -69,14 +69,16 @@ export async function POST(request: NextRequest) {
   const o = body as Record<string, unknown>;
   const tenantId = typeof o.tenantId === 'string' ? o.tenantId.trim() : '';
   const userPrompt = typeof o.userPrompt === 'string' ? o.userPrompt.trim() : '';
-  const purpose = o.purpose === 'distillation' || o.purpose === 'derivation'
-    ? o.purpose
-    : null;
+  const purpose =
+    o.purpose === 'distillation' || o.purpose === 'derivation' || o.purpose === 'wm_step'
+      ? o.purpose
+      : null;
 
   if (!tenantId || !userPrompt || !purpose) {
     return NextResponse.json(
       {
-        error: 'tenantId (string), userPrompt (string), purpose (distillation|derivation) required',
+        error:
+          'tenantId (string), userPrompt (string), purpose (distillation|derivation|wm_step) required',
       },
       { status: 400 },
     );

@@ -4,6 +4,7 @@
  */
 export const PACKAGED_AGENT_IDS = [
   'askable.email_drafter',
+  'askable.hitl',
   'askable.workflow_compiler',
   'askable.generic',
   'askable.structured_extract',

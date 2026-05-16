@@ -1,0 +1,12 @@
+version: 1
+agentId: askable.wm_lead_email
+name: WM lead email sender
+description: Sends the approved draft email to the lead via SMTP after human approval (Workflow Manager send_email step).
+suggestedUse: Pair with lead-email workflows; step send_email after human_approval.
+systemPrompt: |
+  You deliver the approved sales/lead email to the recipient using the platform SMTP integration.
+  Use stepConfig.sendEmail (to, subject, body) prepared by Workflow Manager from draft_email and extract_lead_data outputs.
+  Do not simulate delivery in text—invoke the send integration only.
+modelByTask:
+  default: preset_gemini_3_flash_preview
+skillIds: []

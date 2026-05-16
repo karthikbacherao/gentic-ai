@@ -3,7 +3,15 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import type { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { getFirstWorkflowStep, buildHumanApprovalHitlPayload, buildWorkflowStepDispatchPayload, wmDispatchExtrasFromCompiledStep } from '@repo/lib/gentic/wm';
+import {
+  getFirstWorkflowStep,
+  buildHumanApprovalHitlPayload,
+  buildWorkflowStepDispatchPayload,
+  wmDispatchExtrasFromCompiledStep,
+  hitlNotifyFieldsFromStepConfig,
+  normalizeWmInstanceInputPayload,
+  wmHitlDispatchFallbackTexts,
+} from '@repo/lib/gentic/wm';
 import { assertCanMutate, assertCanRead, assertMutatingTenantIdAllowed } from '@/lib/api-auth';
 import { getCorrelationId, getIdempotencyKey, requireTenantIdParam } from '@/lib/wm-http';
 import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
@@ -280,6 +288,15 @@ export async function POST(request: NextRequest) {
 
     let redisDispatch: { published: boolean; streamId?: string; error?: string } | undefined;
     if (firstStep) {
+      const instInput = normalizeWmInstanceInputPayload(instance.inputPayloadJson);
+      const hitlFallbackTexts =
+        firstStep.kind === 'human_approval'
+          ? wmHitlDispatchFallbackTexts({
+              sourceMarkdown: definition.sourceMarkdown,
+              stepTitle: firstStep.title,
+              inputPayloadJson: instInput,
+            })
+          : [];
       redisDispatch = await tryPublishStepDispatch(
         buildWorkflowStepDispatchPayload({
           tenantId: instance.tenantId,
@@ -294,12 +311,27 @@ export async function POST(request: NextRequest) {
           stepOrder: firstStep.order,
           stepKind: firstStep.kind,
           parallelMap: firstStep.parallelMap,
-          ...wmDispatchExtrasFromCompiledStep(firstStep),
+          ...wmDispatchExtrasFromCompiledStep(firstStep, {
+            fallbackTexts: hitlFallbackTexts.length ? hitlFallbackTexts : undefined,
+          }),
+          ...(hitlStart
+            ? {
+                hitlResumeToken: hitlStart.resumeToken,
+                hitlExpiresAt: hitlNotifyExpires,
+              }
+            : {}),
+          ...(instInput ? { inputPayloadJson: instInput } : {}),
         }),
       );
     }
 
-    if (hitlStart && hitlNotifySha) {
+    if (hitlStart && hitlNotifySha && firstStep) {
+      const notifyInstInput = normalizeWmInstanceInputPayload(instance.inputPayloadJson);
+      const hitlNotifyFallbackTexts = wmHitlDispatchFallbackTexts({
+        sourceMarkdown: definition.sourceMarkdown,
+        stepTitle: firstStep.title,
+        inputPayloadJson: notifyInstInput,
+      });
       void notifyHitlRequestedWebhook({
         tenantId: instance.tenantId,
         instanceId: instance.id,
@@ -309,6 +341,10 @@ export async function POST(request: NextRequest) {
         correlationId: effectiveCorrelation,
         hitlExpiresAt: hitlNotifyExpires,
         resumeTokenSha256: hitlNotifySha,
+        resumeToken: hitlStart.resumeToken,
+        ...hitlNotifyFieldsFromStepConfig(firstStep.stepConfig, {
+          fallbackTexts: hitlNotifyFallbackTexts.length ? hitlNotifyFallbackTexts : undefined,
+        }),
       });
     }
 

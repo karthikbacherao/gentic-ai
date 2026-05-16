@@ -9,6 +9,7 @@
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev",
+    "tmux:dev": "bash scripts/tmux/gentic-dev-session.sh",
     "start": "turbo start",
     "clean": "rm -rf dist .next node_modules",
     "/*later-lint": "turbo lint",

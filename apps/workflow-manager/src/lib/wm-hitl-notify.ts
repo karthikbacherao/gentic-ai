@@ -1,4 +1,6 @@
+import { hitlNotifyFieldsFromStepConfig } from '@repo/lib/gentic/wm';
 import {
+  getWorkflowManagerHitlNotifyIncludeResumeToken,
   getWorkflowManagerHitlNotifyWebhookBearer,
   getWorkflowManagerHitlNotifyWebhookUrl,
 } from '@/lib/env';
@@ -15,6 +17,12 @@ export type HitlRequestedNotifyPayload = {
   hitlExpiresAt?: string;
   /** SHA-256 hex of resume token (durable); plaintext token is never sent here. */
   resumeTokenSha256?: string;
+  /** Plaintext token when **`WORKFLOW_MANAGER_HITL_NOTIFY_INCLUDE_RESUME_TOKEN=1`** (trusted webhook only). */
+  resumeToken?: string;
+  reviewers?: string[];
+  emailSubject?: string;
+  requestTitle?: string;
+  summary?: string;
 };
 
 /**
@@ -27,9 +35,12 @@ export async function notifyHitlRequestedWebhook(payload: HitlRequestedNotifyPay
   if (!url) return;
 
   incrementWmHitlNotifyWebhookAttempt();
+  const includePlainToken = getWorkflowManagerHitlNotifyIncludeResumeToken();
+  const { resumeToken, ...rest } = payload;
   const body = JSON.stringify({
     event: 'hitl_requested',
-    ...payload,
+    ...rest,
+    ...(includePlainToken && resumeToken ? { resumeToken } : {}),
     resumePath:
       'POST /api/v1/workflow-completions with type HITL_RESOLVED, tenantId, instanceId, stepId, hitlApproved, resumeToken (or Bearer when configured).',
   });
@@ -67,6 +78,8 @@ export function notifyHitlIfAwaitingFromAdvance(params: {
   definitionVersion: string;
   correlationId?: string;
   advance: AdvanceAfterStepCompletedResult | undefined;
+  /** Compiled **`human_approval`** step (for reviewer list on webhook). */
+  hitlStepConfig?: Record<string, unknown>;
 }): void {
   const hitl = params.advance?.hitlAwaiting;
   if (!hitl?.resumeTokenSha256) return;
@@ -79,5 +92,7 @@ export function notifyHitlIfAwaitingFromAdvance(params: {
     correlationId: params.correlationId,
     hitlExpiresAt: hitl.expiresAt,
     resumeTokenSha256: hitl.resumeTokenSha256,
+    resumeToken: hitl.resumeToken,
+    ...hitlNotifyFieldsFromStepConfig(params.hitlStepConfig),
   });
 }

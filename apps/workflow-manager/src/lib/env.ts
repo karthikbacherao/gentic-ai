@@ -204,3 +204,11 @@ export function getWorkflowManagerHitlNotifyWebhookBearer(): string | undefined 
   const t = process.env.WORKFLOW_MANAGER_HITL_NOTIFY_WEBHOOK_BEARER?.trim();
   return t && t.length > 0 ? t : undefined;
 }
+
+/**
+ * When **`1`**, HITL notify webhook JSON may include plaintext **`resumeToken`** for trusted integrators (e.g. Askable mailer).
+ * Default **off** — only **`resumeTokenSha256`** is sent.
+ */
+export function getWorkflowManagerHitlNotifyIncludeResumeToken(): boolean {
+  return process.env.WORKFLOW_MANAGER_HITL_NOTIFY_INCLUDE_RESUME_TOKEN?.trim() === '1';
+}

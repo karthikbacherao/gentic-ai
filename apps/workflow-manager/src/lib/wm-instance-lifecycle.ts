@@ -1,8 +1,18 @@
 import { Prisma } from '@repo/database/client';
 import prisma from '@repo/database';
-import { buildWorkflowStepDispatchPayload, getWorkflowStepById, wmDispatchExtrasFromCompiledStep } from '@repo/lib/gentic/wm';
+import {
+  buildWorkflowStepDispatchPayload,
+  getWorkflowStepById,
+  wmDispatchExtrasFromCompiledStep,
+  normalizeWmInstanceInputPayload,
+  wmHitlDispatchFallbackTexts,
+} from '@repo/lib/gentic/wm';
 import { tryPublishOrchestratorWake } from '@/lib/wm-redis';
 import { tryPublishStepDispatch } from '@/lib/wm-dispatch';
+import {
+  attachHitlApprovalDraftToDispatchExtras,
+  loadLatestAgentOutputBeforeHitlStep,
+} from '@/lib/wm-hitl-draft';
 import { notifyHitlRequestedWebhook } from '@/lib/wm-hitl-notify';
 import {
   incrementWmHttpInstanceInterrupt,
@@ -255,6 +265,26 @@ export async function resumeAskableWmInstance(params: {
 
     let redisDispatch: { published: boolean; streamId?: string; error?: string } | undefined;
     if (updated.status === 'RUNNING' && updated.currentStepId && step) {
+      const instInput = normalizeWmInstanceInputPayload(updated.inputPayloadJson);
+      const hitlFallbackTexts =
+        step.kind === 'human_approval'
+          ? wmHitlDispatchFallbackTexts({
+              sourceMarkdown: def.sourceMarkdown,
+              stepTitle: step.title,
+              inputPayloadJson: instInput,
+            })
+          : [];
+      let dispatchExtras = wmDispatchExtrasFromCompiledStep(step, {
+        fallbackTexts: hitlFallbackTexts.length ? hitlFallbackTexts : undefined,
+      });
+      if (step.kind === 'human_approval') {
+        const draft = await loadLatestAgentOutputBeforeHitlStep(
+          prisma,
+          updated.id,
+          step.stepId,
+        );
+        dispatchExtras = attachHitlApprovalDraftToDispatchExtras(dispatchExtras, draft);
+      }
       redisDispatch = await tryPublishStepDispatch(
         buildWorkflowStepDispatchPayload({
           tenantId: updated.tenantId,
@@ -269,7 +299,8 @@ export async function resumeAskableWmInstance(params: {
           stepOrder: step.order,
           stepKind: step.kind,
           parallelMap: step.parallelMap,
-          ...wmDispatchExtrasFromCompiledStep(step),
+          ...dispatchExtras,
+          ...(instInput ? { inputPayloadJson: instInput } : {}),
         }),
       );
     }

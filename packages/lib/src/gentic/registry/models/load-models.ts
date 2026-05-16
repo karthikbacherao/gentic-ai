@@ -1,14 +1,11 @@
 import { existsSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { readYamlDocumentSync } from '../internal/fs-yaml';
+import { resolvePackagedModelsRegistryPath } from '../internal/packaged-defs-path';
 import type { RegistryLoadError, RegistryLoadResult } from '../types';
 import { modelsRegistryFileSchema, type ModelPresetSpec, type ModelsRegistryFile } from './schemas';
 
-const moduleDir = dirname(fileURLToPath(import.meta.url));
-
 /** Packaged single-file models registry (`registry.yaml`). */
-export const DEFAULT_MODELS_REGISTRY_PATH = join(moduleDir, 'defs', 'registry.yaml');
+export const DEFAULT_MODELS_REGISTRY_PATH = resolvePackagedModelsRegistryPath();
 
 export type ModelsRegistry = {
   readonly file: ModelsRegistryFile;
