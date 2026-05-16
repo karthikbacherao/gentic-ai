@@ -13,6 +13,14 @@ describe('parseEmailDraftFromAgentOutput', () => {
     expect(r.subject).toBe('Hello there');
     expect(r.body).toContain('Hi Karthik');
   });
+
+  it('normalizes signature to Askable Sales Team', () => {
+    const r = parseEmailDraftFromAgentOutput(
+      'Subject: Intro\n\nHi,\n\nBody.\n\nBest regards,\n\n[Your Name]\nAskable Team',
+    );
+    expect(r.body).not.toContain('[Your Name]');
+    expect(r.body).toMatch(/Askable Sales Team\s*$/);
+  });
 });
 
 describe('pickLeadRecipientEmail', () => {

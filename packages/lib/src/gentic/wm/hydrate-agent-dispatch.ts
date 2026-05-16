@@ -1,6 +1,7 @@
 import type { AgentDefinition } from '../registry/agents/schemas';
 import type { AgentsRegistry } from '../registry/agents/load-agents';
 import { loadDefaultAgentsRegistry, loadDefaultModelsRegistry, loadDefaultSkillsRegistry } from '../registry';
+import type { RegistryLoadError } from '../registry/types';
 import type { ModelPresetSpec } from '../registry/models/schemas';
 import type { ModelsRegistry } from '../registry/models/load-models';
 import type { SkillDefinition } from '../registry/skills/schemas';
@@ -76,9 +77,11 @@ export function tryHydrateWmDispatchEnvelopeWithPackagedRegistries(
   const agents = loadDefaultAgentsRegistry();
   const skills = loadDefaultSkillsRegistry();
   const models = loadDefaultModelsRegistry();
-  if (!agents.ok) return { error: agents.errors.map((e) => e.message).join('; ') };
-  if (!skills.ok) return { error: skills.errors.map((e) => e.message).join('; ') };
-  if (!models.ok) return { error: models.errors.map((e) => e.message).join('; ') };
+  const formatErrors = (errors: RegistryLoadError[]) =>
+    errors.map((e: RegistryLoadError) => e.message).join('; ');
+  if (!agents.ok) return { error: formatErrors(agents.errors) };
+  if (!skills.ok) return { error: formatErrors(skills.errors) };
+  if (!models.ok) return { error: formatErrors(models.errors) };
   const hydrated = hydrateWmDispatchAgentPayload(p, {
     agents: agents.value,
     skills: skills.value,

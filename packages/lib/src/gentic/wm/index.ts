@@ -66,12 +66,6 @@ export {
   type CompileWorkflowWithLlmParams,
   type WorkflowInputFormat,
 } from './compile-workflow-llm';
-export { compileWorkflowWithRegistryToolLoop } from './compile-workflow-registry-tools';
-export {
-  hydrateWmDispatchAgentPayload,
-  tryHydrateWmDispatchEnvelopeWithPackagedRegistries,
-  type HydratedAgentDispatch,
-} from './hydrate-agent-dispatch';
 export { KNOWN_SYSTEM_WORKFLOW_DEFINITION_KEYS, type KnownSystemWorkflowDefinitionKey } from './system-workflow-catalog';
 export {
   buildHumanApprovalHitlPayload,
@@ -120,6 +114,7 @@ export {
   isLeadEmailSendStep,
   resolveLeadEmailSendConfig,
   leadEmailBodyToHtml,
+  normalizeLeadEmailPlainBody,
   enrichCompiledGraphLeadEmailSendSteps,
   type LeadEmailSendConfig,
 } from './lead-email-send';

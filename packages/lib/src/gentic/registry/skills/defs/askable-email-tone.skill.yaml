@@ -1,0 +1,6 @@
+version: 1
+skillId: askable.email_tone
+name: Email tone
+description: Instruction bundle for professional B2B email tone.
+instructions: |
+  Prefer short paragraphs, one clear CTA, no emojis unless the user asks, and avoid over-promising.

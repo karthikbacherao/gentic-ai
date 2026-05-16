@@ -245,7 +245,10 @@ kubectl apply -k apps/agent-runtime/k8s/autopilot
 kubectl rollout restart deploy/agent-runtime-super -n gentic-super
 kubectl rollout restart deploy/agent-runtime-system -n gentic-system
 kubectl rollout restart deploy/agent-runtime-worker -n gentic-workers
+kubectl rollout restart deploy/agent-runtime-wm-dispatch-bridge -n gentic-workers
 ```
+
+**`wm-dispatch-bridge.yaml`** runs **`node dist/wm-dispatch-bridge.js`** in **`gentic-workers`** (same image/secrets as workers, **not** on **super** — super has no Redis egress in **`network-policies.yaml`**). Ensure **`gentic-secrets`** includes **`WORKFLOW_MANAGER_REDIS_URL`** (or **`AGENT_RUNTIME_WM_REDIS_URL`**) and **`WORKFLOW_MANAGER_BASE_URL`** / **`WORKFLOW_MANAGER_API_TOKEN`**. Scale **`replicas`** above 1 only if you intend multiple Redis consumers in group **`askable-wm-dispatch-agent-runtime`**.
 
 **`data-bridge.yaml`** and related resources map stable in-cluster DNS to internal infra (Redis, etc.); tune for your VPC.
 
@@ -267,6 +270,7 @@ kubectl get pods -A | grep gentic
 
 kubectl logs -n gentic-super deploy/agent-runtime-super --tail=120
 kubectl logs -n gentic-system deploy/agent-runtime-system --tail=120
+kubectl logs -n gentic-workers deploy/agent-runtime-wm-dispatch-bridge --tail=120
 kubectl logs -n gentic-workers -l app=agent-runtime-worker --tail=200 --prefix=true
 
 kubectl describe deploy/agent-runtime-worker -n gentic-workers

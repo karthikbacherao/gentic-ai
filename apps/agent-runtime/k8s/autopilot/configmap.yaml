@@ -39,3 +39,7 @@ data:
   AGENT_MEM_BASE_URL: ""
   AGENT_MEM_API_TOKEN: ""
   AGENT_MEM_TIMEOUT_MS: "15000"
+
+  # wm-dispatch-bridge: prefer WORKFLOW_MANAGER_REDIS_URL / AGENT_RUNTIME_WM_REDIS_URL in gentic-secrets.
+  # In-cluster Redis Service from data-bridge.yaml (override in secret if using auth or external host).
+  # WORKFLOW_MANAGER_BASE_URL and WORKFLOW_MANAGER_API_TOKEN should also live in gentic-secrets.

@@ -1,0 +1,15 @@
+version: 1
+skillId: askable.hitl_send_reviewer_email
+name: Send HITL reviewer email
+description: Delivers approval email with approve/deny actions to stepConfig.hitl.reviewers.
+instructions: |
+  When executing a human_approval step assigned to askable.hitl:
+  1. Read reviewers from stepConfig.hitl.reviewers (required, valid email addresses).
+  2. Use the resume token from the dispatch envelope (hitlResumeToken) only inside approve/deny URLs—never log it.
+  3. Send one email per reviewer (or one email with all reviewers in To:) using the governed mail integration.
+  4. Subject defaults to stepConfig.hitl.emailSubject or "[Approval required] {requestTitle}".
+  5. Body summarizes stepConfig.hitl.summary and optional detailHtml; buttons must call the public resolve API.
+  6. Do not POST workflow-completions or HITL_RESOLVED until a human clicks Approve or Deny.
+tool:
+  toolId: gentic.wm.hitl.send_reviewer_emails
+  safetyTier: medium

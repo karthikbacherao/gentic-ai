@@ -1,0 +1,7 @@
+version: 1
+skillId: askable.registry_read_placeholder
+name: Registry read (placeholder)
+description: Placeholder tool-backed skill for registry reads until real tools are wired.
+tool:
+  toolId: gentic.registry.read
+  safetyTier: low

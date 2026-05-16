@@ -175,8 +175,12 @@ metadata:
   namespace: gentic-workers
 spec:
   podSelector:
-    matchLabels:
-      app: agent-runtime-worker
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - agent-runtime-worker
+          - agent-runtime-wm-dispatch-bridge
   policyTypes: ["Egress", "Ingress"]
   ingress:
     - from:
@@ -205,8 +209,12 @@ metadata:
   namespace: gentic-workers
 spec:
   podSelector:
-    matchLabels:
-      app: agent-runtime-worker
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - agent-runtime-worker
+          - agent-runtime-wm-dispatch-bridge
   policyTypes: ["Egress"]
   egress:
     - to:
@@ -242,8 +250,12 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: gentic-workers
           podSelector:
-            matchLabels:
-              app: agent-runtime-worker
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - agent-runtime-worker
+                  - agent-runtime-wm-dispatch-bridge
       ports:
         - protocol: TCP
           port: 4222

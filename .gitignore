@@ -63,7 +63,8 @@ antigravity.config.json
 # General agent/AI/LLM config patterns
 *.agentconfig
 *.skillconfig
-skills/
+# Packaged Gentic registry skills (do not ignore — required for WM/agent-runtime builds)
+!packages/lib/src/gentic/registry/skills/
 agent_configs/
 agent-config.json
 ai-config.json

@@ -1,0 +1,43 @@
+# Redis WM dispatch → NATS (feeds agent-runtime-worker JetStream consumers).
+# Requires WORKFLOW_MANAGER_REDIS_URL (or AGENT_RUNTIME_WM_REDIS_URL) and WM base URL in gentic-secrets.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-runtime-wm-dispatch-bridge
+  namespace: gentic-workers
+spec:
+  revisionHistoryLimit: 2
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent-runtime-wm-dispatch-bridge
+  template:
+    metadata:
+      labels:
+        app: agent-runtime-wm-dispatch-bridge
+    spec:
+      automountServiceAccountToken: false
+      runtimeClassName: gvisor
+      serviceAccountName: worker-sa
+      containers:
+        - name: wm-dispatch-bridge
+          image: us-central1-docker.pkg.dev/gentic-451209/gentic-repo/agent-runtime:latest
+          imagePullPolicy: Always
+          command: ["node", "dist/wm-dispatch-bridge.js"]
+          envFrom:
+            - secretRef:
+                name: gentic-secrets
+            - configMapRef:
+                name: runtime-config
+          env:
+            - name: AGENT_RUNTIME_WM_DISPATCH_CONSUMER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"

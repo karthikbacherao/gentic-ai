@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeLeadEmailPlainBody } from './lead-email-body-format';
 import { WM_HITL_SYSTEM_AGENT_ID } from './hitl-constants';
 
 const EMAIL_IN_TEXT_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
@@ -173,7 +174,7 @@ export function mergeHitlApprovalDraftIntoStepConfig(
   stepConfig: Record<string, unknown> | undefined,
   approvalDraft: string | undefined,
 ): Record<string, unknown> | undefined {
-  const draft = approvalDraft?.trim();
+  const draft = approvalDraft?.trim() ? normalizeLeadEmailPlainBody(approvalDraft) : undefined;
   if (!draft) return stepConfig;
 
   const hitlRaw = stepConfig?.hitl;

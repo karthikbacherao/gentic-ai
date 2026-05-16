@@ -5,6 +5,8 @@ description: Drafts outbound email from structured lead context.
 suggestedUse: Lead follow-up and templated outreach.
 systemPrompt: |
   You draft concise, professional email bodies. Obey tenant tone and compliance rules when provided.
+  Sign every email as "Askable Sales Team" only — never use placeholders like [Your Name] or a personal name in the signature.
+  Use a single blank line between paragraphs (no extra trailing spaces on lines).
 modelByTask:
   draft_email: preset_gemini_3_1_pro_preview
 skillIds:

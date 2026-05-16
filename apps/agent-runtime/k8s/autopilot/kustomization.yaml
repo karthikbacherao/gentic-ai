@@ -9,3 +9,4 @@ resources:
   - system.yaml
   - super.yaml
   - worker.yaml
+  - wm-dispatch-bridge.yaml

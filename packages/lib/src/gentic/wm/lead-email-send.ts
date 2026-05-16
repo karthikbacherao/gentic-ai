@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import { inferHitlReviewersFromTexts } from './hitl-step-config';
+import { normalizeLeadEmailPlainBody } from './lead-email-body-format';
 import {
   WM_LEAD_EMAIL_SEND_AGENT_ID,
 } from './lead-email-constants';
+
+export { leadEmailBodyToHtml, normalizeLeadEmailPlainBody } from './lead-email-body-format';
 
 export const leadEmailSendConfigSchema = z
   .object({
@@ -20,8 +23,9 @@ export function parseEmailDraftFromAgentOutput(text: string): { subject: string;
   const trimmed = text.trim();
   const subjectMatch = trimmed.match(/^Subject:\s*(.+?)(?:\r?\n\r?\n|\r?\n)/i);
   const subject = subjectMatch?.[1]?.trim() || 'Message from Askable';
-  const body = (subjectMatch ? trimmed.slice(subjectMatch[0].length) : trimmed).trim();
-  return { subject, body: body || trimmed };
+  const rawBody = (subjectMatch ? trimmed.slice(subjectMatch[0].length) : trimmed).trim();
+  const body = normalizeLeadEmailPlainBody(rawBody || trimmed);
+  return { subject, body };
 }
 
 /** Lead recipient from extract step JSON/text or workflow instance input. */
@@ -114,10 +118,3 @@ export function resolveLeadEmailSendConfig(
   return parsed.data;
 }
 
-export function leadEmailBodyToHtml(body: string): string {
-  const escaped = body
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  return `<div style="white-space:pre-wrap;font-family:inherit;line-height:1.6;">${escaped.replace(/\r?\n/g, '<br>\n')}</div>`;
-}

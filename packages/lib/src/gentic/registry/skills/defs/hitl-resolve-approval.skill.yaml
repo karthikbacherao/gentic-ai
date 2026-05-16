@@ -1,0 +1,14 @@
+version: 1
+skillId: askable.hitl_resolve_approval
+name: Resolve HITL on approval
+description: Records reviewer approve/deny via Workflow Manager HITL_RESOLVED and advances or fails the instance.
+instructions: |
+  When a reviewer uses an approve or deny link (or an operator calls resolve explicitly):
+  1. POST Workflow Manager /api/v1/workflow-completions with type HITL_RESOLVED.
+  2. Set hitlApproved true for Approve, false for Deny; include resumeToken from the link query string.
+  3. On approve, the orchestrator emits STEP_COMPLETED for the human_approval step and enqueues the next step.
+  4. On deny, the instance moves to FAILED for that step; do not send duplicate resolution requests.
+  5. Treat idempotent replays (same token + decision) as success.
+tool:
+  toolId: gentic.wm.hitl.resolve
+  safetyTier: high

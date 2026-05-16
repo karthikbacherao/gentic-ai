@@ -18,6 +18,21 @@ npm run dev
 
 Default URL: **http://localhost:3020**
 
+### Cloud Run
+
+Build from the **monorepo root** (same pattern as **`askable-mem`**):
+
+```bash
+cp apps/workflow-manager/Dockerfile ./Dockerfile
+gcloud run deploy askable-wm \
+  --source . \
+  --project=gentic-451209 \
+  --region=us-central1 \
+  --allow-unauthenticated
+```
+
+Pass **`DATABASE_URL`** (and optional **`DIRECT_URL`**, **`SHADOW_DATABASE_URL`**) at **build** time if Prisma generate needs a reachable DB, or use a dummy URL only for `prisma generate` and set real **`DATABASE_URL`** on the Cloud Run service. Configure **`WORKFLOW_MANAGER_REDIS_URL`**, **`WORKFLOW_MANAGER_API_TOKEN`**, and other runtime vars on the deployed service.
+
 **Local env:** Copy **`wm.development.env.sample`** → **`.env.development`** in this app (gitignored), fill **`DATABASE_URL`** and any optional vars. Next.js loads **`.env.development`** when you run **`npm run dev`**. For one-off shell commands, load explicitly from **`apps/workflow-manager`** so the path is never ambiguous:
 
 ```bash

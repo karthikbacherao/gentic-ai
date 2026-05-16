@@ -1,5 +1,4 @@
 import { existsSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
 export type PackagedRegistryKind = 'agents' | 'skills' | 'models';
@@ -31,14 +30,16 @@ function defsDirCandidates(kind: PackagedRegistryKind): string[] {
     paths.push(join(envRoot, rel));
   }
 
-  try {
-    const require = createRequire(join(process.cwd(), 'package.json'));
-    const pkgJson = require.resolve('@repo/lib/package.json');
-    const pkgRoot = dirname(pkgJson);
-    paths.push(join(pkgRoot, 'src', rel));
-    paths.push(join(pkgRoot, 'dist', rel));
-  } catch {
-    // @repo/lib not resolvable from cwd — try monorepo-relative paths below.
+  for (const pkgJson of [
+    join(process.cwd(), 'packages/lib/package.json'),
+    join(process.cwd(), '../../packages/lib/package.json'),
+    join(process.cwd(), '../../../packages/lib/package.json'),
+  ]) {
+    if (isExistingFile(pkgJson)) {
+      const pkgRoot = dirname(pkgJson);
+      paths.push(join(pkgRoot, 'src', rel));
+      paths.push(join(pkgRoot, 'dist', rel));
+    }
   }
 
   paths.push(join(process.cwd(), 'packages/lib/src', rel));

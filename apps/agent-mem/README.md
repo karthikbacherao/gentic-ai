@@ -19,6 +19,8 @@ npm run dev
 - App listens on **`http://localhost:3010`** (see `package.json` scripts).
 - Every mem API request needs **`Authorization: Bearer <token>`** and **`X-Tenant-Id: <tenant>`** unless you use JWT mode (below).
 
+**Cloud Run:** from repo root, `cp apps/agent-mem/Dockerfile-mem ./Dockerfile` then `gcloud run deploy askable-mem --source . --project=gentic-451209 --region=us-central1 --allow-unauthenticated` (set **`REDIS_URL`**, **`AGENT_MEM_API_TOKEN`**, etc. on the service).
+
 Smoke test:
 
 ```bash

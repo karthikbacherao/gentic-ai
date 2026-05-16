@@ -65,7 +65,7 @@ antigravity.config.json
 # General agent/AI/LLM config patterns
 *.agentconfig
 *.skillconfig
-skills/
+!packages/lib/src/gentic/registry/skills/
 agent_configs/
 agent-config.json
 ai-config.json
@@ -103,14 +103,16 @@ antigravity.config.json
 # General agent/AI/LLM config patterns
 *.agentconfig
 *.skillconfig
-skills/
+!packages/lib/src/gentic/registry/skills/
 agent_configs/
 agent-config.json
 ai-config.json
 llm-config.json
 
-# Dockerfile ignores itself for sanity (optional)
-Dockerfile
+# Ignore app-local Dockerfiles in subdirs; allow root Dockerfile (cp'd for Cloud Run deploy).
+**/Dockerfile
+!Dockerfile
+**/Dockerfile-*
 
 # Optional: ignore IDE/editor files
 .vscode

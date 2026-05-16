@@ -3,8 +3,8 @@ const path = require('path');
 const { PrismaPlugin } = require('@prisma/nextjs-monorepo-workaround-plugin')
 
 const nextConfig = {
-  transpilePackages: ['@repo/lib', '@repo/ui', '@repo/themes', '@repo/database'],
-	serverExternalPackages: ['@prisma/client'],
+  transpilePackages: ['@repo/ui', '@repo/themes', '@repo/database'],
+	serverExternalPackages: ['@prisma/client', '@repo/lib'],
 	// This is required for monorepos in Next 15 to find the binaries (app and root node_modules)
 	// This tells Next.js to look at the monorepo root for binaries
   outputFileTracingRoot: path.join(__dirname, '../../'),
