@@ -254,7 +254,14 @@ export async function handleTwilioConnection(
     sampleRate,
   });
 
-  await handleExotelConnection(clientWs, session, onSessionCreated, sampleRate, phoneNumberFromUrl);
+  await handleExotelConnection(
+    clientWs,
+    session,
+    onSessionCreated,
+    sampleRate,
+    phoneNumberFromUrl,
+    'twilio'
+  );
 }
 
 export { validateExotelWebhookMessage as validateTwilioWebhookMessage };

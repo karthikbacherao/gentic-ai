@@ -12,8 +12,6 @@
  * - Verify Exotel's requirements for 16kHz and 24kHz formats
  */
 
-import fs from 'fs';
-import path from 'path';
 import WebSocket from 'ws';
 import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
@@ -40,53 +38,15 @@ import { resample } from 'wave-resampler';
 import { normalizePhoneNumber, storeCallSidToPhoneMapping, getPhoneNumberFromCallSid } from '@/lib/phone';
 import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
 import { PERF } from '@/lib/perf/perf-instrumentation';
+import {
+  prepareAgentPreamblePcm,
+  resolveBusinessLinePhone,
+  type TelephonyProvider,
+} from './agent-preamble';
 // Note: mulaw import removed - we no longer encode to μ-law (Exotel expects 16-bit PCM)
 // Exotel sends 16-bit PCM (raw/slin), not μ-law, so we process it directly
 
 const logger = createLogger('exotel-protocol');
-
-/** Raw s16le mono 8 kHz PCM from disk; `undefined` = not loaded, `null` = missing/unreadable */
-let cachedAgentPreamblePcm8k: Buffer | null | undefined;
-
-/**
- * Load `assets/exotel/agent-preamble-8000.pcm` once (8 kHz s16le mono).
- * Regenerate from WAV: `ffmpeg -i source.wav -f s16le -acodec pcm_s16le -ac 1 -ar 8000 agent-preamble-8000.pcm`
- */
-function loadAgentPreamblePcm8kOnce(): Buffer | null {
-  if (cachedAgentPreamblePcm8k !== undefined) {
-    return cachedAgentPreamblePcm8k;
-  }
-  try {
-    const assetPath = path.join(__dirname, 'assets', 'exotel', 'agent-preamble-8000.pcm');
-    cachedAgentPreamblePcm8k = fs.readFileSync(assetPath);
-    logger.info('📢 [Exotel] Loaded agent preamble PCM', {
-      bytes: cachedAgentPreamblePcm8k.length,
-      path: assetPath,
-    });
-  } catch (err) {
-    logger.warn('⚠️ [Exotel] Agent preamble PCM not found — skipping intro audio', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    cachedAgentPreamblePcm8k = null;
-  }
-  return cachedAgentPreamblePcm8k;
-}
-
-function resamplePcm8kToExotelRate(pcm8k: Buffer, targetSampleRate: number): Buffer {
-  if (targetSampleRate === 8000) {
-    return pcm8k;
-  }
-  if (pcm8k.length < 2 || pcm8k.length % 2 !== 0) {
-    return pcm8k;
-  }
-  const samples8k = new Int16Array(pcm8k.buffer, pcm8k.byteOffset, pcm8k.length / 2);
-  const resampled = resample(samples8k, 8000, targetSampleRate) as Int16Array;
-  const buf = Buffer.allocUnsafe(resampled.length * 2);
-  for (let i = 0; i < resampled.length; i++) {
-    buf.writeInt16LE(resampled[i], i * 2);
-  }
-  return buf;
-}
 
 /** Trim to whole 100 ms Exotel chunks (and 20 ms alignment) so the pacer never stalls on a partial tail */
 function alignPcmForExotelPreamble(pcm: Buffer, sampleRate: number): Buffer {
@@ -1042,7 +1002,8 @@ export async function handleExotelConnection(
   session: SessionInfo | null,
   onSessionCreated?: (session: SessionInfo) => void,
   sampleRate: number = 8000,
-  phoneNumberFromUrl?: string | null
+  phoneNumberFromUrl?: string | null,
+  telephonyProvider: TelephonyProvider = 'exotel'
 ): Promise<void> {
   // CRITICAL FIX: Get sample rate from session first (since Exotel strips query params)
   // Fall back to provided parameter, then default to 8000
@@ -1162,6 +1123,7 @@ export async function handleExotelConnection(
   const conversationTranscript: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   let phoneNumber: string | null = extractedPhoneNumber || null; // Track phone number for summary storage (initialize from URL)
   let toPhoneNumber: string | null = null; // Track "To" phone number (called number)
+  let fromPhoneNumber: string | null = null; // Track "From" (caller or outgoing line)
   let summaryGenerated = false; // Prevent duplicate summary generation
   let sessionEndedEventSent = false; // Ensure we emit at most one session_end analytics event
   /** Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled). */
@@ -1700,10 +1662,23 @@ export async function handleExotelConnection(
     if (!streamSid || !startMessageReceived || clientWs.readyState !== WebSocket.OPEN) {
       return;
     }
-    const raw8k = loadAgentPreamblePcm8kOnce();
-    if (!raw8k || raw8k.length === 0) return;
-    let pcm = resamplePcm8kToExotelRate(raw8k, finalSampleRate);
-    pcm = alignPcmForExotelPreamble(pcm, finalSampleRate);
+    const businessPhone =
+      resolveBusinessLinePhone({
+        provider: telephonyProvider,
+        from: fromPhoneNumber || extractedPhoneNumber,
+        to: toPhoneNumber,
+      }) ||
+      currentSession?.preambleBusinessPhone ||
+      null;
+    const prepared = prepareAgentPreamblePcm({
+      provider: telephonyProvider,
+      businessPhone,
+      callerPhone: phoneNumber || extractedPhoneNumber || null,
+      sessionVariant: currentSession?.preambleVariant ?? null,
+      targetSampleRate: finalSampleRate,
+    });
+    if (!prepared || prepared.pcm.length === 0) return;
+    let pcm = alignPcmForExotelPreamble(prepared.pcm, finalSampleRate);
     if (pcm.length === 0) {
       logger.warn('⚠️ [Exotel] Agent preamble aligned to empty — skipping intro');
       return;
@@ -1715,6 +1690,10 @@ export async function handleExotelConnection(
       bytes: pcm.length,
       approxMs,
       sampleRateHz: finalSampleRate,
+      preambleVariant: prepared.variant,
+      preambleNativeRateHz: prepared.nativeSampleRate,
+      telephonyProvider,
+      businessPhone: businessPhone || undefined,
     });
     const chunkConstants = getChunkSizeConstants(finalSampleRate);
     if (!isPacing && audioQueue.length >= chunkConstants.minChunkSize) {
@@ -2460,6 +2439,7 @@ export async function handleExotelConnection(
             
             if (fromPhone) {
               phoneNumber = normalizePhoneNumber(fromPhone);
+              fromPhoneNumber = phoneNumber;
               logger.debug('📞 [Exotel] Phone number extracted for call summary', {
                 phoneNumber,
                 source: 'start event custom_parameters',

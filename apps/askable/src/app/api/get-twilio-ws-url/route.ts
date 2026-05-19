@@ -32,6 +32,7 @@ function appendTwilioProtocolMarker(wsUrl: string): string {
 
 async function resolveWsUrl(request: NextRequest, input: URLSearchParams): Promise<{ url: string; sessionId?: string }> {
   const internalUrl = new URL(`${process.env.NEXT_PUBLIC_TWILIO_API_URL || 'https://askable.gentic.in'}/api/exotel/get-vapi-url`, request.url);
+  internalUrl.searchParams.set('telephony', 'twilio');
   for (const [key, value] of input.entries()) {
     internalUrl.searchParams.set(key, value);
   }

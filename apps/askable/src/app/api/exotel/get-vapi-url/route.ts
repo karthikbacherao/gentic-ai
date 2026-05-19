@@ -6,6 +6,12 @@ import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
 import { getAgentIdFromPhoneNumber, storeCallSidToPhoneMapping, normalizePhoneNumber } from '@/lib/phone';
+import {
+  resolveBusinessLinePhone,
+  resolvePreambleVariant,
+  type PreambleVariant,
+  type TelephonyProvider,
+} from '@/lib/websocket/protocols/agent-preamble';
 import { PERF } from '@/lib/perf/perf-instrumentation';
 import crypto from 'crypto';
 
@@ -105,6 +111,25 @@ export async function GET(request: NextRequest) {
     const to = searchParams.get('To') || '';
     const callSid = searchParams.get('CallSid') || '';
     const accountSid = searchParams.get('AccountSid') || '';
+    const telephonyParam = (searchParams.get('telephony') || 'exotel').toLowerCase();
+    const telephonyProvider: TelephonyProvider =
+      telephonyParam === 'twilio' ? 'twilio' : 'exotel';
+    const preambleVariantParam = searchParams.get('preamble-variant') || searchParams.get('preambleVariant');
+    const preambleVariantOverride = preambleVariantParam as PreambleVariant | null;
+    const businessLinePhone = resolveBusinessLinePhone({
+      provider: telephonyProvider,
+      from,
+      to,
+    });
+    const preambleVariant = resolvePreambleVariant({
+      provider: telephonyProvider,
+      businessPhone: businessLinePhone,
+      callerPhone: from ? normalizePhoneNumber(from) : null,
+      sessionVariant:
+        preambleVariantOverride === 'indian-english' || preambleVariantOverride === 'us-english'
+          ? preambleVariantOverride
+          : null,
+    });
     
     logger.info('📥 [Exotel] VAPI URL request received', {
       from,
@@ -269,6 +294,8 @@ export async function GET(request: NextRequest) {
       language: language || 'en',
       voiceName,
       sampleRate: finalSampleRate, // Store sample rate so it's available even if Exotel strips query params
+      preambleVariant,
+      preambleBusinessPhone: businessLinePhone || undefined,
       collectDataEnabled: agentConfig.collectDataEnabled === true,
       enableEcommerce: agentConfig.enableEcommerce === true,
       eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce

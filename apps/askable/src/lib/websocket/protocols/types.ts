@@ -49,6 +49,10 @@ export interface SessionInfo {
   model: string;
   language: string;
   sampleRate?: number; // Optional: Sample rate for Exotel connections (8000, 16000, or 24000)
+  /** Telephony intro PCM variant (`indian-english` | `us-english`). Set in get-vapi-url when known. */
+  preambleVariant?: 'indian-english' | 'us-english';
+  /** Business / outgoing line used to pick preamble (E.164 or normalized digits). */
+  preambleBusinessPhone?: string;
   /**
    * When true, enables server-side VAD in `voice-proxy.js`.
    * This disables Gemini automatic activity detection and emits manual
