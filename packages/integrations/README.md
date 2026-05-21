@@ -79,6 +79,25 @@ const result = await runner.executeRun({
 `executeRun` enforces B7.3 tier ceilings, `profileContentHash` match, explicit
 `connectionId` when ambiguous, and emits `IntegrationAuditEvent` + run metrics.
 
+## Operations (H6)
+
+Phase 1 catalog under `src/ops/` — one module per `opId` with Zod input schemas,
+`access`, `cadenceContract` (reads), `mutatingRetryPolicy` (mutating ops), and
+`connectorVersion` pins per vendor.
+
+```ts
+import {
+  createIntegrationRunnerStack,
+  registerPhase1Operations,
+} from '@repo/integrations';
+
+const { runner } = createIntegrationRunnerStack(prisma);
+registerPhase1Operations(runner);
+```
+
+Ops delegate to `ctx.adapters.*` (wired in **H7**); until then runs throw
+`IntegrationAdapterNotReadyError`.
+
 ## Outbound HTTP (H4)
 
 `IntegrationOutboundClient` centralizes vendor HTTP with env tunables, per-tenant limits, read/mutating retry policy, and Phase 1 metrics hooks (Design Spec §8–§9.2).

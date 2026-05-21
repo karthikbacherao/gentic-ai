@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  PHASE1_OPERATION_IDS,
+  PHASE1_OPERATIONS,
+  crmContactsUpdateMutatingRetryPolicy,
+  emailSendMutatingRetryPolicy,
+  registerPhase1Operations,
+} from './index.js';
+import { IntegrationRunner } from '../runner/integration-runner.js';
+import { IntegrationAdapterNotReadyError } from './shared/errors.js';
+
+describe('Phase 1 operation catalog', () => {
+  it('lists seven stable op ids', () => {
+    expect(PHASE1_OPERATION_IDS).toHaveLength(7);
+    expect(PHASE1_OPERATIONS.map((o) => o.opId).sort()).toEqual(
+      [...PHASE1_OPERATION_IDS].sort(),
+    );
+  });
+
+  it('registers all ops on the runner', () => {
+    const runner = new IntegrationRunner({
+      prisma: {} as never,
+      connectionCredentials: {} as never,
+      outbound: { fetch: async () => new Response() } as never,
+      audit: { emitRunBoundary: async () => {} },
+      connectionResolver: {
+        resolveRunScope: async () => ({
+          connectionId: `c1`,
+          vendor: `hubspot`,
+          secretResourceName: `r`,
+          secretVersion: `1`,
+          profileContentHash: `h`,
+          connectorVersion: `hubspot-crm@1.0.0`,
+          effectiveFieldMap: {},
+        }),
+      },
+    });
+    registerPhase1Operations(runner);
+    expect(runner.registry.listOpIds()).toHaveLength(7);
+  });
+
+  it('crm update allows bounded mutating retry', () => {
+    expect(crmContactsUpdateMutatingRetryPolicy.allowRetry).toBe(true);
+    expect(emailSendMutatingRetryPolicy.allowRetry).toBe(false);
+  });
+
+  it('run fails until adapters are wired (H7)', async () => {
+    const runner = new IntegrationRunner({
+      prisma: {} as never,
+      connectionCredentials: {
+        resolveActiveConnectionSecret: async () => ({
+          secretPlaintext: `k`,
+        }),
+      } as never,
+      outbound: { fetch: async () => new Response() } as never,
+      audit: { emitRunBoundary: async () => {} },
+      connectionResolver: {
+        resolveRunScope: async () => ({
+          connectionId: `c1`,
+          vendor: `hubspot`,
+          secretResourceName: `r`,
+          secretVersion: `1`,
+          profileContentHash: `sha`,
+          connectorVersion: `hubspot-crm@1.0.0`,
+          effectiveFieldMap: {},
+        }),
+      },
+    });
+    registerPhase1Operations(runner);
+    await expect(
+      runner.executeRun({
+        tenantId: `t`,
+        opId: `crm.contacts.read`,
+        connectionId: `c1`,
+        profileContentHash: `sha`,
+        capabilityTier: 1,
+        input: {},
+      }),
+    ).rejects.toBeInstanceOf(IntegrationAdapterNotReadyError);
+  });
+});
