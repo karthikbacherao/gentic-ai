@@ -1,0 +1,25 @@
+{
+  "name": "@repo/integrations",
+  "version": "0.0.1",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./credentials": "./src/credentials/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run --config vitest.config.mts"
+  },
+  "dependencies": {
+    "@google-cloud/secret-manager": "^6.0.1",
+    "@repo/database": "*"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "*",
+    "@repo/typescript-config": "*",
+    "@types/node": "^20.11.24",
+    "eslint": "^8.57.0",
+    "typescript": "^5.3.3",
+    "vitest": "^4.0.18"
+  }
+}
