@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   PHASE1_OPERATION_IDS,
@@ -8,7 +8,7 @@ import {
   registerPhase1Operations,
 } from './index.js';
 import { IntegrationRunner } from '../runner/integration-runner.js';
-import { IntegrationAdapterNotReadyError } from './shared/errors.js';
+import { IntegrationVendorNotImplementedError } from '../adapters/errors.js';
 
 describe('Phase 1 operation catalog', () => {
   it('lists seven stable op ids', () => {
@@ -45,7 +45,10 @@ describe('Phase 1 operation catalog', () => {
     expect(emailSendMutatingRetryPolicy.allowRetry).toBe(false);
   });
 
-  it('run fails until adapters are wired (H7)', async () => {
+  it('hubspot crm read uses wired adapter (H7)', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ results: [] }), { status: 200 }),
+    );
     const runner = new IntegrationRunner({
       prisma: {} as never,
       connectionCredentials: {
@@ -53,7 +56,7 @@ describe('Phase 1 operation catalog', () => {
           secretPlaintext: `k`,
         }),
       } as never,
-      outbound: { fetch: async () => new Response() } as never,
+      outbound: { fetch: fetchImpl } as never,
       audit: { emitRunBoundary: async () => {} },
       connectionResolver: {
         resolveRunScope: async () => ({
@@ -68,6 +71,40 @@ describe('Phase 1 operation catalog', () => {
       },
     });
     registerPhase1Operations(runner);
+    const result = await runner.executeRun({
+      tenantId: `t`,
+      opId: `crm.contacts.read`,
+      connectionId: `c1`,
+      profileContentHash: `sha`,
+      capabilityTier: 1,
+      input: {},
+    });
+    expect(result).toEqual({ contacts: [], nextCursor: undefined });
+  });
+
+  it('non-hubspot CRM vendor throws not implemented', async () => {
+    const runner = new IntegrationRunner({
+      prisma: {} as never,
+      connectionCredentials: {
+        resolveActiveConnectionSecret: async () => ({
+          secretPlaintext: `k`,
+        }),
+      } as never,
+      outbound: { fetch: async () => new Response() } as never,
+      audit: { emitRunBoundary: async () => {} },
+      connectionResolver: {
+        resolveRunScope: async () => ({
+          connectionId: `c1`,
+          vendor: `salesforce`,
+          secretResourceName: `r`,
+          secretVersion: `1`,
+          profileContentHash: `sha`,
+          connectorVersion: `salesforce-rest@1.0.0`,
+          effectiveFieldMap: {},
+        }),
+      },
+    });
+    registerPhase1Operations(runner);
     await expect(
       runner.executeRun({
         tenantId: `t`,
@@ -77,6 +114,6 @@ describe('Phase 1 operation catalog', () => {
         capabilityTier: 1,
         input: {},
       }),
-    ).rejects.toBeInstanceOf(IntegrationAdapterNotReadyError);
+    ).rejects.toBeInstanceOf(IntegrationVendorNotImplementedError);
   });
 });

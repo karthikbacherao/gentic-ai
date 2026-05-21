@@ -95,8 +95,16 @@ const { runner } = createIntegrationRunnerStack(prisma);
 registerPhase1Operations(runner);
 ```
 
-Ops delegate to `ctx.adapters.*` (wired in **H7**); until then runs throw
-`IntegrationAdapterNotReadyError`.
+## Adapters (H7)
+
+L7 vendor adapters under `src/adapters/`; `resolveAdapterRecord(vendor)` wires
+`ctx.adapters` in the runner. All Phase 1 vendors are registered; **HubSpot**
+implements `crm.contacts.read` / `crm.contacts.update` as the reference path.
+Other vendors return `IntegrationVendorNotImplementedError` until expanded.
+
+```ts
+import { listRegisteredVendors, resolveAdapterRecord } from '@repo/integrations';
+```
 
 ## Outbound HTTP (H4)
 

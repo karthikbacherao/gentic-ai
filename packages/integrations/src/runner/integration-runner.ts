@@ -14,6 +14,7 @@
 
 import type { PrismaClient } from '@repo/database/client';
 
+import { resolveAdapterRecord } from '../adapters/router.js';
 import type { IntegrationConnectionCredentialsService } from '../credentials/connection-credentials.js';
 import type { IntegrationOutboundClient } from '../outbound/integration-outbound-client.js';
 import { IntegrationOutboundError } from '../outbound/errors.js';
@@ -249,7 +250,7 @@ export class IntegrationRunner {
       ),
       http: this.outbound,
       audit: this.audit,
-      adapters: {},
+      adapters: resolveAdapterRecord(scope.vendor),
     };
 
   }

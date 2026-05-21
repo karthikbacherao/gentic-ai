@@ -7,7 +7,8 @@
     "./credentials": "./src/credentials/index.ts",
     "./outbound": "./src/outbound/index.ts",
     "./runner": "./src/runner/index.ts",
-    "./ops": "./src/ops/index.ts"
+    "./ops": "./src/ops/index.ts",
+    "./adapters": "./src/adapters/index.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

@@ -3,15 +3,15 @@
 | Field | Value |
 |--------|--------|
 | **Purpose** | **Normative** implementation design for the **integrations platform** in **Phase 1**, with explicit **extension points** for **Phase 2** (tenant self-service, OAuth, webhooks) and **Phase 3** (marketplace, federation, elevation). |
-| **Status** | Draft |
+| **Status** | **Approved** |
 | **Audience** | Platform engineers (backend + Askable UI), security/compliance, DevOps |
 | **Aligns to** | Architecture **B7.3** ([`Askable-Gentic-AI-Platform-Architecture-Spec.md`](../Askable-Gentic-AI-Platform-Architecture-Spec.md)); [`Askable-Integrations-Management-Plan.md`](./Askable-Integrations-Management-Plan.md) (requirements, phased plan, Phase 1 catalog); [`Askable-Platform-Phase-1-Build-Plan.md`](../Askable-Platform-Phase-1-Build-Plan.md) row **13** / **§H**; [`B7-Agent-Execution-Runtime-Architecture-Design.md`](./B7-Agent-Execution-Runtime-Architecture-Design.md); [`Agent-Skills-Design-Doc.md`](./Agent-Skills-Design-Doc.md); [`Askable-Workflow-Manager-Design-Specification.md`](./Askable-Workflow-Manager-Design-Specification.md) |
 
 #### INT1. Integrations design doc
 
-This document is the **canonical engineering contract** for **how** Askable implements **external system connectivity**, **tool execution**, **tenant-scoped configuration**, and **operator surfaces** in Phase 1. Product requirements, vendor lists, and UX policy that are **not** code-bound remain elaborated in the [**Integrations Management Plan**](./Askable-Integrations-Management-Plan.md); this spec **must not** contradict that plan.
+This document is the **approved canonical engineering contract** for **how** Askable implements **external system connectivity**, **tool execution**, **tenant-scoped configuration**, and **operator surfaces** in Phase 1. Product requirements, vendor lists, and UX policy that are **not** code-bound remain elaborated in the [**Integrations Management Plan**](./Askable-Integrations-Management-Plan.md); this spec **must not** contradict that plan.
 
-**Normative rule:** If this spec and the Management Plan disagree, **update both** in the same change (or record an ADR).
+**Normative rule:** If this spec and the Management Plan disagree, **update both** in the same change (or record an ADR). Changes after approval require a **version bump** in **Document history** and reviewer sign-off.
 
 ---
 
@@ -24,7 +24,7 @@ Deliver a **multi-tenant**, **auditable**, **secure-by-default** integration lay
 - Exposes **stable tool / operation ids** (e.g. `crm.contacts.read`) aligned with **SkillsRegistry** `toolCall` contracts.
 - Routes each call to the correct **vendor adapter** using **`IntegrationConnection`** + **canonical DTOs**.
 - Persists **non-secret** configuration (field maps, cadence, cursors, allowlists) in the **shared database** with **`tenantId`** (and **`userId`** where applicable per repository conventions).
-- Stores **credentials** only as **opaque references** to **GCP Secret Manager** (Phase 1 standard — **§1.7**) — **never** plaintext in app tables.
+- Stores **credentials** only as **opaque references** to a **tenant secret backend** — **GCP Secret Manager** (default on GKE) or **Supabase Vault** (alternative for Supabase-hosted stacks — **§1.7**, **§4**) — **never** plaintext in app tables.
 - Integrates with **Workflow Manager** and **schedulers** for **pull-based sync** and (in Phase 2+) **webhook ingress** into the same **changelog** semantics.
 
 #### 1.2 Relationship to adjacent specifications
@@ -55,7 +55,7 @@ Deliver a **multi-tenant**, **auditable**, **secure-by-default** integration lay
 #### 1.4 In scope (Phase 1 — normative)
 
 - **Persistence models** (names illustrative until Prisma lands): `IntegrationConnection`; **normalized profile** **`IntegrationProfile`** (header per **`connectionId`**) + **`IntegrationProfileOpConfig`** child rows (**§3.1**); **`IntegrationChangelogFact`** (**§3.5**); **`IntegrationAuditEvent`**; optional **`IntegrationSyncState`** / cursor store per **`connectionId` + `opId`**.
-- **Secret reference** storage + runtime resolution (**GCP Secret Manager only** — **§1.7**, **§4**).
+- **Secret reference** storage + runtime resolution via **`IntegrationCredentialsProvider`** (**GCP Secret Manager** default; **Supabase Vault** alternative — **§1.7**, **§4**).
 - **Shared outbound HTTP layer**: timeouts, **bounded retries** for idempotent GETs and safe operations, **`429` / `Retry-After`** handling, **per-tenant baseline limits** (concurrency and/or requests-per-minute — see **§8**).
 - **Operation modules** + **vendor adapters** + **router** per Management Plan **§9**.
 - **Admin UI** in Askable (or designated admin app): add/rotate key with **§4.5.1** + **§4.5.2**; profile edit for maps + cadence (operator-assisted).
@@ -76,17 +76,19 @@ Deliver a **multi-tenant**, **auditable**, **secure-by-default** integration lay
 1. **`opId` and canonical DTOs** remain stable; vendor drift is absorbed by **`connectorVersion` / profile versioning** and adapters — not by renaming public tool ids casually.
 2. **`IntegrationConnection`** persists **`authType`** and OAuth-oriented columns (**`oauthIssuer`**, token/ref placeholders) as **first-class Prisma fields**; Phase 1 populates **`authType = api_key`** (or vendor token variant); OAuth connect flows fill them in Phase 2 without schema churn.
 3. **Changelog envelope** includes `source: pull \| webhook \| manual` even if P1 only emits `pull` \| `manual`.
-4. **Runner** resolves credentials through an **`IntegrationCredentialsProvider`** interface; Phase 1 binds to **GCP Secret Manager** (**§1.7**).
+4. **Runner** resolves credentials through an **`IntegrationCredentialsProvider`** interface; Phase 1 ships **GCP Secret Manager**; **Supabase Vault** implements the same contract (**§1.7**, build plan **H12**).
 
 #### 1.7 Phase 1 engineering decisions (normative — locked)
 
 | Decision | Resolution |
 |----------|------------|
-| **Secret store** | **GCP Secret Manager** exclusively for tenant integration secret material in Phase 1. DB stores **`secretResourceName`** / version pointer only (**§4**). |
+| **Secret store (multi-tenant keys)** | **Two Phase 1 backends** — env **`INTEGRATION_SECRET_BACKEND`**: **`gcp_secret_manager`** (default, GKE) \| **`supabase_vault`** (Supabase-hosted). DB stores **opaque refs only** (**§4**). **`IntegrationConnection.secretBackend`** (or equivalent) records which backend owns each row (**H12**). |
+| **GCP Secret Manager (default)** | Tenant material in **`projects/…/secrets/…`**; DB **`secretResourceName`** + **`secretVersion`** pointer. Worker **workload identity** / ADC (**§14**). Implemented: **`GcpSecretManagerCredentialsProvider`** (build plan **H2**). |
+| **Supabase Vault (alternative)** | Tenant material in [**Supabase Vault**](https://supabase.com/docs/guides/database/vault) (pgsodium) on shared Postgres; DB stores **Vault secret id** (and optional logical name) — **not** plaintext. Resolver uses **service role** / server-side Vault API from integration workers or trusted Admin API path. Implemented: **`SupabaseVaultCredentialsProvider`** (build plan **H12**). |
 | **Profile persistence** | **Normalized relational model**: e.g. **`IntegrationProfile`** (header row per **`connectionId`**: cadence, dedupe template, **`profileContentHash`**, pinned **`connectorVersion`**) plus **`IntegrationProfileOpConfig`** child rows keyed by **`(profileId, opId)`** for **field maps**, **filters**, **`writeAllowlist`**. Avoid a single unstructured JSON blob as the sole source of truth. |
 | **Trust field maps on run** | **`profileContentHash`** (or **`profileVersion`** as deterministic hash string) recomputed **on every profile save**. Runner passes **`binding.profileContentHash`**; **no full map re-fetch** needed if hash matches persisted value; on mismatch **reject** (stale coordinator or race). Optionally **reload** profile once and retry compare — ADR fine-tuning only. |
-| **Key rotation** | **Versioned handoff**: new secret written as **new** Secret Manager version (or sibling secret id); **`IntegrationConnection.secretRef`** updated in a short transaction **after** successful validation ping (**§4**). Old SM versions retained per GCP retention (**soft delete retains secret** policy below). |
-| **Soft delete + vault** | On connection **soft delete**: **disable new outbound usage** (`fail closed` **before** secret fetch — Management Plan §4.5.2); **do not** delete Secret Manager payloads immediately — **retain for audit/compliance**. Async lifecycle (disable/disable versions) documented in ops runbook. |
+| **Key rotation** | **Versioned handoff** after validate-on-save ping: **GCP SM** — new **`AddSecretVersion`** then DB pointer update (**§4.2**); **Supabase Vault** — new secret version / replacement id then DB pointer update (**§4.3**). Short DB transaction **after** backend write succeeds. Prior versions **retained** per backend retention policy until ops runbook **Destroy** (dual-control). |
+| **Soft delete + secret retention** | On connection **soft delete**: **disable new outbound usage** (`fail closed` **before** secret fetch — Management Plan §4.5.2); **do not** purge secret material immediately — **retain** for audit/compliance (**GCP SM** versions disabled per runbook; **Vault** secrets retained until governed delete). |
 | **Audit sink** | **Dedicated** **`IntegrationAuditEvent`** append-only store (Phase 1). Operational cross-links to B1.5 activity views are allowed; **do not** replace durable integration audit rows (**§9**). |
 | **Changelog substrate (Phase 1)** | **Postgres** append-only **`IntegrationChangelogFact`** table — **§3.5** documents alternatives (WM / Redis) and why PG is chosen for Phase 1. |
 | **Outbound defaults** | **§8** defines **recommended defaults**; all **numeric tunables** are **environment-configurable** (no hard-coded-only limits). |
@@ -119,6 +121,7 @@ flowchart TB
   subgraph data [Configuration & secrets]
     DB[(Supabase / Prisma tables)]
     SM[GCP Secret Manager]
+    Vault[Supabase Vault]
   end
   subgraph vendors [Vendor plane]
     Adapters[Adapters HubSpot SFDC ...]
@@ -127,6 +130,7 @@ flowchart TB
   Agent --> Runner
   Runner --> DB
   Runner --> SM
+  Runner --> Vault
   Runner --> Limits
   Limits --> Outbound
   Outbound --> Adapters
@@ -141,6 +145,7 @@ flowchart TB
 | Area | Location |
 |------|----------|
 | Canonical types + outbound client + runner | **`packages/integrations/`** (package root) |
+| Credentials providers | `packages/integrations/src/credentials/` — **GCP SM** (**H2**), **Supabase Vault** (**H12**); env **`INTEGRATION_SECRET_BACKEND`** |
 | Operation modules | `packages/integrations/src/ops/<opId>/` (illustrative) |
 | Vendor adapters | `packages/integrations/src/adapters/<vendor>/` |
 | Admin routes / UI | `apps/askable/src/...` (minimal) + **`packages/ui`** components |
@@ -153,7 +158,7 @@ The integration stack is intentionally **layered** so **policy**, **configuratio
 | Layer | Owns | Consumes | Must not |
 |-------|------|----------|----------|
 | **L1 — Surfaces** | Askable **Admin** connections UI, CMS-driven scoping panels; future tenant self-service | Authenticated **`tenantId`** / operator context | Resolve or render **full** API keys post-save; call vendor APIs from the browser |
-| **L2 — Connection & credential** | `IntegrationConnection`, **`secretRef`** (**GCP SM resource/version pointer**), optional key **fingerprint**, **`authType`** placeholders, soft delete (**§4**) | **GCP Secret Manager** (server-only IAM) | Store plaintext tenant secrets in application tables |
+| **L2 — Connection & credential** | `IntegrationConnection`, **opaque `secretRef`**, **`secretBackend`**, optional key **fingerprint**, **`authType`** placeholders, soft delete (**§4**) | **`IntegrationCredentialsProvider`** → **GCP SM** or **Supabase Vault** | Store plaintext tenant secrets in application tables |
 | **L3 — Policy & capability** | **B7.3** tier per **`opId`**, outbound **concurrency / RPM** caps, tenant tool allowlists | Connection + profile rows | Encode vendor endpoint trees or full JSON Schemas for every vendor |
 | **L4 — Configuration (profile)** | **Field maps**, **filters/object scope**, **cadence** (`cron` + `timeZone` + dedupe templates), CRM **`writeAllowlist`** | Op-level **`fieldMapSchema`** validation on save | Mutate external systems without **`run*`** |
 | **L5 — Integration runner** | Connection → **`AdapterBinding`** → invoke **`run(ctx)`**; correlation + tier checks | Credentials provider + outbound client | Inline vendor HTTP in arbitrary code paths |
@@ -211,7 +216,7 @@ Until Prisma names are finalized, implementations **must** preserve:
 
 | Entity | Required fields / behavior |
 |--------|----------------------------|
-| **IntegrationConnection** | `tenantId`; `vendor` enum/string; display label; **`authType`** enum/string (**`api_key`** default in P1; **`oauth`** \| **`smtp`** reserved); **`secretRef`** (**GCP SM** resource + version pointer — **never** plaintext); nullable **`oauthIssuer`**, **`oauthClientRef`** (or equivalent token-ref columns) for Phase 2 OAuth; optional **`webhookSubscriptionId`**; `status` **active \| soft_deleted**; optional `deletedAt`; timestamps. |
+| **IntegrationConnection** | `tenantId`; `vendor` enum/string; display label; **`authType`** enum/string (**`api_key`** default in P1; **`oauth`** \| **`smtp`** reserved); **`secretBackend`** **`gcp_secret_manager`** \| **`supabase_vault`** (default per deployment env when row created — **H12**); **opaque `secretRef`**: for GCP SM — **`secretResourceName`** + **`secretVersion`**; for Vault — **secret id** (+ optional name) — **never** plaintext; nullable **`oauthIssuer`**, **`oauthClientRef`** for Phase 2 OAuth; optional **`webhookSubscriptionId`**; `status` **active \| soft_deleted**; optional `deletedAt`; timestamps. |
 | **IntegrationProfile** | **Header row** per **`connectionId`**: `tenantId`; `connectionId` FK; **cadence** (**`cron`** + **`timeZone`** + **`dedupeKey` template**); **`profileContentHash`** (deterministic fingerprint of normalized config — **§3.3**); pinned **`connectorVersion`** (`{adapter}@{semver}` — **§1.7**). |
 | **IntegrationProfileOpConfig** | Child rows **`(profileId, opId)`**: merged **field maps**, **filters / object scope**, CRM **`writeAllowlist`**, op-specific knobs. Served to runners as **`effectiveFieldMap`** per op after validation. |
 | **IntegrationChangelogFact** | Append-only changelog rows (**§3.5**): dedupe-safe upsert/tombstone stream for downstream consumers. |
@@ -305,17 +310,60 @@ The **authoritative model** is relational (**§3.1**). The composite JSON below 
 
 ---
 
-### 4. Credential lifecycle
+### 4. Credential lifecycle and secret backends
 
-Normative alignment: Management Plan **§4.3.1**, **§4.5.2**.
+Normative alignment: Management Plan **§4.3.1**, **§4.5.2**; build plan **§H** **H2** (GCP SM), **H12** (Supabase Vault).
+
+#### 4.0 Tenant secret backends (multi-tenant key management)
+
+| Backend | Env value | When to use | DB pointer shape |
+|---------|-----------|-------------|------------------|
+| **GCP Secret Manager** | `gcp_secret_manager` (**default**) | GKE worker pods with workload identity; secrets colocated in GCP | **`secretResourceName`** + **`secretVersion`** |
+| **Supabase Vault** | `supabase_vault` | Deployments whose authoritative Postgres is **Supabase**; keys stay in **Vault** boundary | **Vault secret id** (uuid) + optional logical name |
+
+**Selection rules:**
+
+- Set **`INTEGRATION_SECRET_BACKEND`** once per **environment** (worker deployment + Admin save path that writes secrets).
+- Each **`IntegrationConnection`** row **`secretBackend`** must match the backend that created its ref (**H12**); resolver **rejects** cross-backend mismatch (fail closed).
+- **`createIntegrationStack`** / **`createIntegrationRunnerStack`** wire the active **`IntegrationCredentialsProvider`** implementation from env (**`packages/integrations`**).
+
+**Common invariants (both backends):**
+
+- Plaintext API keys exist **only** in TLS request bodies at save time and in **ephemeral RAM** during **`getAuthHeaders`** / outbound batch (**§6.1**).
+- Validate-on-save **read-only** vendor ping **before** persisting any backend write; **401/403** → no ref persisted (**Management Plan §4.5.2**).
+- Runners **fail closed** on **soft-deleted** connections **before** secret resolution.
+
+#### 4.1 Shared lifecycle steps
+
+| Step | Behavior (backend-agnostic) |
+|------|-----------------------------|
+| **Save key** | Plaintext over **TLS** only; **read-only** validation ping; reject on auth failure; **no** DB ref on failure. |
+| **Persist** | Write to active backend → then DB transaction for opaque ref + **`secretBackend`** + fingerprint suffix for masked UI. |
+| **Read path** | Load connection → verify **`secretBackend`** matches env provider → resolve secret → RAM only for request batch; **never** log raw bytes. |
+| **Rotate** | Stage new material in backend → validate → atomic DB pointer update → drain traffic before destructive delete of old version (**§1.7**). |
+| **Soft delete** | Mark **`soft_deleted`**; runners reject before fetch; retain secret material for compliance window per runbook. |
+
+#### 4.2 GCP Secret Manager path (default)
 
 | Step | Behavior |
 |------|----------|
-| **Save key** | Server receives plaintext **only over TLS** in request body; **immediately** run **read-only** vendor validation call; on **401/403** reject and **do not** write **GCP SM** secret versions. |
-| **Persist** | Write material to **`projects/…/secrets/…`** as **a new Secret version** (`AddSecretVersion`). Persist DB **`secretResourceName`** (plus optional **friendly label**) and **`latestVersion`** pointer **after** SM write succeeds **and** fingerprint suffix for masked UI (**Management Plan §4.5**). |
-| **Read path** | Load **`secretResourceName`** from DB → **`AccessSecretVersion`** (**worker IAM**) → ephemeral RAM only for outbound batch (**§6.1**); **never** log raw secret bytes. |
-| **Rotate — versioned handoff** (**§1.7**) | **Stage** candidate material via **`secrets.addVersion`** → ping vendor **read-only** API → short **DB transaction** moves **`IntegrationConnection`** pointer (**alias**, `version` id, **or** new resource name — ADR) to the validated version → **`DisableSecretVersion`** (or GCP **Destroy** governed by retention) **only** after traffic drain / soak — **never** strand in-flight pulls mid-rotation without blue/green semantics (runbook). |
-| **Soft delete + audit retention** | Mark connection **`soft_deleted`**; runners **fail closed before SM access**; **do not** delete historical SM versions immediately — **retain** for compliance window; optional scheduled **Destroy** is **ops-only** with dual-control (**§1.7**). |
+| **Persist** | **`AddSecretVersion`** on **`projects/…/secrets/…`**; store **`secretResourceName`** + version pointer after success. |
+| **Read path** | **`AccessSecretVersion`** via workload identity / ADC (**§14**). |
+| **Rotate** | New SM version → DB pointer update → optional **`DisableSecretVersion`** on old version after soak. |
+| **Soft delete retention** | Do not **Destroy** SM versions immediately; ops runbook governs delayed purge. |
+
+Implementation: **`GcpSecretManagerCredentialsProvider`**, env **`INTEGRATION_GCP_PROJECT_ID`** (build plan **H2**).
+
+#### 4.3 Supabase Vault path (alternative)
+
+| Step | Behavior |
+|------|----------|
+| **Persist** | Create or update secret via **Vault** API / SQL functions (`vault.create_secret`, etc. per Supabase docs); store returned **secret id** on **`IntegrationConnection`** (reusing **`secretResourceName`** column as opaque id string **or** dedicated column per **H12** migration — ADR). |
+| **Read path** | Server-side **decrypt** through Vault with **service role** credentials available only to integration workers and trusted Admin API — **not** to browsers or tenant JWTs. |
+| **Rotate** | Write new Vault secret (or version policy per Supabase) → update DB pointer after validation ping → retire old secret id per runbook after drain. |
+| **Soft delete retention** | Connection inactive in app DB; Vault secret **retained** until compliance-approved delete (same ethos as GCP SM). |
+
+Implementation: **`SupabaseVaultCredentialsProvider`**, env **`INTEGRATION_SECRET_BACKEND=supabase_vault`** (build plan **H12**). Requires Supabase project with **Vault** enabled and RLS/IAM posture documented in security ADR.
 
 ---
 
@@ -587,7 +635,8 @@ Remaining **non-locked** engineering choices (see **§1.7** for Phase 1 decision
 | Topic | Options |
 |-------|---------|
 | **Teleport read models** | Whether CRM sync lands in Postgres mirror vs virtual read-through only in P1 |
-| **Webhook secret rotation** | Per-tenant HMAC secrets in **GCP SM** vs shared signing keys |
+| **Webhook secret rotation** | Per-tenant HMAC secrets in **GCP SM** / **Supabase Vault** vs shared signing keys |
+| **Mixed backends in one org** | Single env **`INTEGRATION_SECRET_BACKEND`** vs per-tenant override — default **one backend per environment**; per-connection **`secretBackend`** supports migration windows only with explicit ADR |
 | **Profile hash algorithm** | **SHA-256** canonical JSON vs **BLAKE3** — pick one for cross-service stability |
 | **Tenant token minting** | SPIFFE / internal OAuth2 client credentials vs shared HMAC service (**telephony §7**) |
 
@@ -599,9 +648,9 @@ Remaining **non-locked** engineering choices (see **§1.7** for Phase 1 decision
 
 | Concern | Guidance |
 |---------|----------|
-| **Why** | Long-running CRM pulls, **retry storms**, and **Secret Manager** access need **stable network identity**, **higher timeouts**, and **horizontal scale** independent of web RPS. |
+| **Why** | Long-running CRM pulls, **retry storms**, and **secret backend** access need **stable network identity**, **higher timeouts**, and **horizontal scale** independent of web RPS. |
 | **Dispatch** | WM **system** definitions or scheduler tick enqueues jobs with **`tenantId`**, **`connectionId`**, **`opId`**, **`profileContentHash`** (**§10**). |
-| **Identity** | Pods use **workload identity** to **GCP SM**; **telephony** internal calls require **tenant token** validation at ingress (**§7**). |
+| **Identity** | **GCP SM path:** workload identity to Secret Manager. **Vault path:** server credentials to Supabase Vault API (no browser exposure). **Telephony** internal calls require **tenant token** validation at ingress (**§7**). |
 | **Co-location** | Prefer **same cluster** as **agent-runtime** workers to minimize cross-AZ latency; cross-cluster allowed with **mTLS** ADR. |
 
 ---
@@ -615,7 +664,7 @@ The following summarizes **design / engineering** obligations by phase. Product-
 | Area | Requirement | Deliverable |
 |------|-------------|-------------|
 | **Tenancy** | Every integration artifact scoped by **`tenantId`** | Prisma models + API guards |
-| **Secrets** | No plaintext credentials in DB; **GCP SM** refs + workload identity | Infra bindings + resolver service |
+| **Secrets** | No plaintext credentials in DB; **GCP SM** (default) or **Supabase Vault** (alternative) via **`IntegrationCredentialsProvider`**; env **`INTEGRATION_SECRET_BACKEND`** | **H2** + **H12** providers; infra bindings per backend |
 | **Admin UX** | Scoping copy, validate-on-save, write-only display, rotate, soft delete | Askable admin pages + **`/cms/*`** content |
 | **Operations** | One module per **`opId`** + adapters | **`packages/integrations`** |
 | **Metrics** | Action + API counters; granular errors; minimal run latency | **§9.2** in runner + outbound client |
@@ -671,3 +720,5 @@ The following summarizes **design / engineering** obligations by phase. Product-
 | 0.4 | 2026-05-20 | **§6.3** — illustrative **`crm.contacts.read`** naming table + sketch narrative + **Piece \| Suggestion** recommendation table (cross-ref **§6.2**) |
 | 0.5 | 2026-05-20 | **§1.7** Phase 1 locks (GCP SM, normalized profile + hash trust, rotation, soft-delete retention, dedicated audit, PG changelog w/ options, env-tunable outbound defaults, per-op **`mutatingRetryPolicy`**, explicit **`connectionId`**, **`connectorVersion`** string, telephony tenant token, minimal calendar ops, worker pods **§14**); diagram + **§3–11** propagation + appendix alignment |
 | 0.6 | 2026-05-20 | **§1.7** locks **`packages/integrations`**, **`authType`/OAuth columns** on connection; **§5.1** CMS scoping from vendor API docs aligned to P1 **`opId`**s; **§9.2** metrics (required counts, API counters, granular errors, minimal latency) |
+| 0.7 | 2026-05-20 | **§1.7** / **§4**: **Supabase Vault** as alternative multi-tenant key backend alongside **GCP SM** (default); **`INTEGRATION_SECRET_BACKEND`**, **`secretBackend`** on connection (**H12**); diagram + L2 + Appendix A alignment; build plan **§H** **H12** |
+| 0.8 | 2026-05-20 | **Status → Approved** — normative Phase 1 contract locked for implementation (**§H**); post-approval edits require version bump + review |
