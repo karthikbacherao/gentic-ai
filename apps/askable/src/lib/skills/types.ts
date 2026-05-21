@@ -15,6 +15,8 @@ export type JsonSchema = {
 export type ToolCallContract = {
   toolName: string;
   allowedTools: string[];
+  /** Phase 1 integration op id (Design Spec §11); must match tool registry. */
+  integrationOpId?: string;
   descriptionForModel?: string;
   argsSchema: JsonSchema;
   resultSchema?: JsonSchema;

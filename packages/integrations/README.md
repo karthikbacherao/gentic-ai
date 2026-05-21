@@ -106,6 +106,27 @@ Other vendors return `IntegrationVendorNotImplementedError` until expanded.
 import { listRegisteredVendors, resolveAdapterRecord } from '@repo/integrations';
 ```
 
+## Skills / tool dispatch (H10)
+
+SkillsRegistry **`toolName`** values map to Phase 1 **`opId`** via
+**`IntegrationToolDispatcher`**. Callers pass **`connectionId`** when multiple
+active connections match; the resolver **fails closed** if ambiguous (§11).
+
+```ts
+import { createIntegrationPullSyncStack } from '@repo/integrations';
+
+const { toolDispatcher } = createIntegrationPullSyncStack(prisma);
+await toolDispatcher.dispatch({
+  tenantId,
+  toolName: 'crm.update_contact',
+  connectionId: '…',
+  args: { tenantId, connectionId: '…', contactId: '…', updates: {} },
+});
+```
+
+Worker routes: **`POST /api/internal/integrations/tool-dispatch`**,
+**`GET /api/internal/integrations/eligible-connections?tenantId=&toolName=`**.
+
 ## Pull sync + cadence (H9)
 
 Worker dispatch uses a normative **`PullSyncJobEnvelope`** (`tenantId`, `connectionId`,

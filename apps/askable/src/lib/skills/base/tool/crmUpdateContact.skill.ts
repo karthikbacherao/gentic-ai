@@ -28,12 +28,18 @@ export const crmUpdateContactSkill: SkillDefinition = {
   toolCall: {
     toolName: `crm.update_contact`,
     allowedTools: [`crm.update_contact`],
+    integrationOpId: `crm.contacts.update`,
     descriptionForModel: CRM_UPDATE_DESCRIPTION_FOR_MODEL,
     argsSchema: {
       type: `object`,
-      required: [`tenantId`, `contactId`, `updates`],
+      required: [`tenantId`, `connectionId`, `contactId`, `updates`],
       properties: {
         tenantId: { type: `string` },
+        connectionId: {
+          type: `string`,
+          description:
+            `Integration connection id; required when tenant has multiple CRM connections.`,
+        },
         contactId: { type: `string` },
         updates: {
           type: `object`,

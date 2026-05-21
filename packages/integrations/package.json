@@ -11,7 +11,8 @@
     "./adapters": "./src/adapters/index.ts",
     "./profile": "./src/profile/index.ts",
     "./admin": "./src/admin/index.ts",
-    "./sync": "./src/sync/index.ts"
+    "./sync": "./src/sync/index.ts",
+    "./skills": "./src/skills/index.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

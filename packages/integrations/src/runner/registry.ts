@@ -40,6 +40,10 @@ export class IntegrationRunnerRegistry {
    *
    * @param opId - Stable operation id.
    */
+  has(opId: string): boolean {
+    return this.ops.has(opId);
+  }
+
   require(opId: string): IntegrationOperation {
     const operation = this.ops.get(opId);
     if (!operation) {

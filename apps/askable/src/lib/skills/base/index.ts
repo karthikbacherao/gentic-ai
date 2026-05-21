@@ -1,6 +1,7 @@
 import type { SkillDefinition } from '@/lib/skills/types';
 import { activityQuerySkill } from '@/lib/skills/base/system/activityQuery.skill';
 import { salesLeadEnrichmentSkill } from '@/lib/skills/base/role/salesLeadEnrichment.skill';
+import { crmReadContactsSkill } from '@/lib/skills/base/tool/crmReadContacts.skill';
 import { crmUpdateContactSkill } from '@/lib/skills/base/tool/crmUpdateContact.skill';
 import { sendCollectedDataSkill } from '@/lib/skills/base/tool/sendCollectedData.skill';
 import { getCustomerContextSkill } from '@/lib/skills/base/tool/getCustomerContext.skill';
@@ -17,6 +18,7 @@ import { navigateDashboardTabSkill } from '@/lib/skills/base/tool/navigateDashbo
 export const ALL_BASE_SKILLS: SkillDefinition[] = [
   activityQuerySkill,
   salesLeadEnrichmentSkill,
+  crmReadContactsSkill,
   crmUpdateContactSkill,
   sendCollectedDataSkill,
   getCustomerContextSkill,

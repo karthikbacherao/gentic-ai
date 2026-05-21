@@ -8,6 +8,7 @@
 import type { PrismaClient } from '@repo/database/client';
 
 import { registerPhase1Operations } from '../ops/index.js';
+import { IntegrationToolDispatcher } from '../skills/tool-dispatcher.js';
 import {
   IntegrationCadenceScheduler,
   IntegrationPullSyncExecutor,
@@ -21,6 +22,7 @@ import {
 export interface IntegrationPullSyncStack extends IntegrationRunnerStack {
   pullSyncExecutor: IntegrationPullSyncExecutor;
   cadenceScheduler: IntegrationCadenceScheduler;
+  toolDispatcher: IntegrationToolDispatcher;
 }
 
 /**
@@ -44,10 +46,12 @@ export function createIntegrationPullSyncStack(
     prisma,
     pullSyncExecutor,
   );
+  const toolDispatcher = new IntegrationToolDispatcher(prisma, base.runner);
   return {
     ...base,
     pullSyncExecutor,
     cadenceScheduler,
+    toolDispatcher,
   };
 
 }
