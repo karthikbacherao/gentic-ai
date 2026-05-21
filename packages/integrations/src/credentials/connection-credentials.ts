@@ -1,7 +1,14 @@
 import type { PrismaClient } from '@repo/database/client';
-import { IntegrationConnectionStatus } from '@repo/database/client';
+import {
+  IntegrationConnectionStatus,
+  IntegrationSecretBackend,
+} from '@repo/database/client';
 
-import { IntegrationConnectionInactiveError } from './errors.js';
+import {
+  IntegrationConnectionInactiveError,
+  IntegrationSecretBackendMismatchError,
+} from './errors.js';
+import { resolveIntegrationSecretBackendFromEnv } from './secret-backend.js';
 import { deriveKeyFingerprintSuffix } from './fingerprint.js';
 import type {
   IntegrationCredentialsProvider,
@@ -41,10 +48,18 @@ export interface PersistValidatedSecretResult {
  * Resolves tenant integration secrets with soft-delete fail-closed semantics (§4, §4.5.2).
  */
 export class IntegrationConnectionCredentialsService {
+  private readonly activeBackend: IntegrationSecretBackend;
+
   constructor(
     private readonly prisma: PrismaClient,
     private readonly credentials: IntegrationCredentialsProvider,
-  ) {}
+    activeBackend?: IntegrationSecretBackend,
+  ) {
+
+    this.activeBackend =
+      activeBackend ?? resolveIntegrationSecretBackendFromEnv();
+
+  }
 
   async loadActiveConnection(connectionId: string, tenantId: string) {
     const connection = await this.prisma.integrationConnection.findFirst({
@@ -53,7 +68,23 @@ export class IntegrationConnectionCredentialsService {
     if (!connection || connection.status === IntegrationConnectionStatus.SOFT_DELETED) {
       throw new IntegrationConnectionInactiveError(connectionId);
     }
+    this.assertBackendMatch(connectionId, connection.secretBackend);
     return connection;
+  }
+
+  private assertBackendMatch(
+    connectionId: string,
+    rowBackend: IntegrationSecretBackend,
+  ): void {
+
+    if (rowBackend !== this.activeBackend) {
+      throw new IntegrationSecretBackendMismatchError(
+        connectionId,
+        rowBackend,
+        this.activeBackend,
+      );
+    }
+
   }
 
   /**
@@ -124,6 +155,7 @@ export class IntegrationConnectionCredentialsService {
           tenantId: input.tenantId,
           vendor: input.vendor,
           displayName: input.displayName,
+          secretBackend: this.activeBackend,
           secretResourceName,
           secretVersion: versionId,
           keyFingerprintSuffix,

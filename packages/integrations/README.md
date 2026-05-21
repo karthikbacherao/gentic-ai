@@ -2,9 +2,16 @@
 
 Askable **Phase 1** integration platform code (Design Spec §2, Build Plan **§H**).
 
-## Credentials (H2)
+## Credentials (H2 + H12)
 
-GCP Secret Manager is the sole secret store. Database rows hold **`secretResourceName`** + **`secretVersion`** only.
+Tenant secrets never live in application tables. Select backend per environment:
+
+| `INTEGRATION_SECRET_BACKEND` | Provider | DB pointer |
+|------------------------------|----------|--------------|
+| `gcp_secret_manager` (**default**) | GCP Secret Manager | `secretResourceName` + `secretVersion` |
+| `supabase_vault` | Supabase Vault (SQL) | Vault secret **uuid** in `secretResourceName` |
+
+Each row stores **`secretBackend`**; resolver **fails closed** on env/row mismatch.
 
 ### Environment
 
@@ -16,14 +23,11 @@ GCP Secret Manager is the sole secret store. Database rows hold **`secretResourc
 ### Usage
 
 ```ts
-import {
-  createGcpSecretManagerCredentialsProvider,
-  IntegrationConnectionCredentialsService,
-} from '@repo/integrations';
+import { createIntegrationStack } from '@repo/integrations';
 import prisma from '@repo/database';
 
-const provider = createGcpSecretManagerCredentialsProvider();
-const credentials = new IntegrationConnectionCredentialsService(prisma, provider);
+const { connectionCredentials } = createIntegrationStack(prisma);
+// Provider resolved from INTEGRATION_SECRET_BACKEND
 
 // Read (fail-closed if soft-deleted)
 const { secretPlaintext } = await credentials.resolveActiveConnectionSecret(
@@ -126,6 +130,20 @@ await toolDispatcher.dispatch({
 
 Worker routes: **`POST /api/internal/integrations/tool-dispatch`**,
 **`GET /api/internal/integrations/eligible-connections?tenantId=&toolName=`**.
+
+## Tests and runbooks (H11)
+
+```bash
+cd packages/integrations && npm test
+```
+
+Regression suite covers `profileContentHash`, profile validation, outbound
+error classification, metrics label cardinality, Phase 1 `mutatingRetryPolicy`
+matrix, GCP SM credential lifecycle (mocked), connection resolution, and tool
+dispatch.
+
+Ops runbooks: [`docs/runbooks/README.md`](./docs/runbooks/README.md) (GCP SM,
+Supabase Vault, worker routes, metrics/alerts).
 
 ## Pull sync + cadence (H9)
 

@@ -1434,6 +1434,11 @@ enum IntegrationAuthType {
   SERVICE_ACCOUNT
 }
 
+enum IntegrationSecretBackend {
+  GCP_SECRET_MANAGER
+  SUPABASE_VAULT
+}
+
 enum IntegrationConnectionStatus {
   ACTIVE
   SOFT_DELETED
@@ -1455,14 +1460,16 @@ enum IntegrationAuditOutcome {
   FAILURE
 }
 
-/// Tenant-scoped external system connection; secrets live in GCP Secret Manager only (opaque ref here).
+/// Tenant-scoped external system connection; secret material in GCP SM or Supabase Vault (opaque ref only).
 model IntegrationConnection {
   id                    String                      @id @default(cuid())
   tenantId              String
   vendor                String /// e.g. hubspot, salesforce, sendgrid
   displayName           String?
   authType              IntegrationAuthType         @default(API_KEY)
-  /// GCP Secret Manager resource name (projects/.../secrets/...)
+  /// Backend that owns secretResourceName / secretVersion (§4.0, H12).
+  secretBackend         IntegrationSecretBackend    @default(GCP_SECRET_MANAGER)
+  /// Opaque ref: GCP SM resource name, or Supabase Vault secret uuid
   secretResourceName    String
   /// Pinned SM version id or alias (e.g. "latest" / numeric version)
   secretVersion         String                      @default("latest")

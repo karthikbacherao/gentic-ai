@@ -15,10 +15,8 @@
 
 import type { PrismaClient } from '@repo/database/client';
 
-import {
-  createGcpSecretManagerCredentialsProvider,
-  IntegrationConnectionCredentialsService,
-} from '../credentials/index.js';
+import { IntegrationConnectionCredentialsService } from '../credentials/index.js';
+import { resolveCredentialsProvider } from '../credentials/resolve-credentials-provider.js';
 import type { IntegrationCredentialsProvider } from '../credentials/types.js';
 
 export interface IntegrationStack {
@@ -35,7 +33,7 @@ export interface IntegrationStack {
  *
  * Invariants:
  *
- * - Phase 1 binds exclusively to GCP Secret Manager unless overridden.
+ * - Provider from `INTEGRATION_SECRET_BACKEND` (GCP SM default, Vault H12).
  */
 export function createIntegrationStack(
   prisma: PrismaClient,
@@ -43,7 +41,7 @@ export function createIntegrationStack(
 ): IntegrationStack {
 
   const provider =
-    credentialsProvider ?? createGcpSecretManagerCredentialsProvider();
+    credentialsProvider ?? resolveCredentialsProvider({ prisma });
   const connectionCredentials = new IntegrationConnectionCredentialsService(
     prisma,
     provider,

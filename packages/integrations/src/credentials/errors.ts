@@ -25,3 +25,17 @@ export class IntegrationSecretAccessError extends IntegrationCredentialsError {
     this.name = 'IntegrationSecretAccessError';
   }
 }
+
+/** Fail closed when connection row backend ≠ active env provider (§4.0). */
+export class IntegrationSecretBackendMismatchError
+  extends IntegrationCredentialsError
+{
+  constructor(connectionId: string, rowBackend: string, envBackend: string) {
+    super(
+      'INTEGRATION_SECRET_BACKEND_MISMATCH',
+      `Connection ${connectionId} uses backend "${rowBackend}" but ` +
+        `environment expects "${envBackend}".`,
+    );
+    this.name = 'IntegrationSecretBackendMismatchError';
+  }
+}
