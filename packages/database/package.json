@@ -27,6 +27,7 @@
     "build:staging": "dotenv -e .env.staging -- prisma generate",
     "db:seed:dev": "dotenv -e .env.development -- tsx prisma/seed.ts",
     "db:seed:staging": "dotenv -e .env.staging -- tsx prisma/seed.ts",
+    "deploy:dev": "dotenv -e .env.development -- prisma migrate deploy",
     "deploy:staging": "dotenv -e .env.staging -- prisma migrate deploy",
     "deploy:prod": "dotenv -e .env.production -- prisma migrate deploy",
     "db:seed:wa": "node prisma/seed-data/seed-simple.js",

@@ -38,6 +38,7 @@ export default defineConfig({
       '@repo/lib': path.resolve(__dirname, '../../packages/lib/src'),
       '@repo/themes': path.resolve(__dirname, '../../packages/themes/src'),
       '@cms': path.resolve(__dirname, '../../cms'),
+      '@askable-cms': path.resolve(__dirname, './cms'),
     },
   },
 });

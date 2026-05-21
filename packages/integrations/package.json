@@ -12,11 +12,13 @@
     "./profile": "./src/profile/index.ts",
     "./admin": "./src/admin/index.ts",
     "./sync": "./src/sync/index.ts",
-    "./skills": "./src/skills/index.ts"
+    "./skills": "./src/skills/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
-    "test": "vitest run --config vitest.config.mts"
+    "test": "vitest run --config vitest.config.mts",
+    "test:integration": "vitest run --config vitest.integration.config.mts"
   },
   "dependencies": {
     "@google-cloud/secret-manager": "^6.0.1",

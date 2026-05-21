@@ -11,6 +11,7 @@ import { defineConfig } from 'vitest/config';
   loadEnv({ ...base, path: path.join(root, '.env.local'), override: true });
   loadEnv({ ...base, path: path.join(root, '.env.test'), override: true });
 });
+process.env.PRISMA_REDIS_CACHE = `false`;
 
 export default defineConfig({
   test: {
@@ -18,7 +19,7 @@ export default defineConfig({
     include: ['src/__tests__/integration/**/*.integration.test.ts'],
     environment: 'node',
     globals: true,
-    testTimeout: 30000, // Longer timeout for integration tests
+    testTimeout: 60_000,
     // afterEach/afterAll run cleanupTestData() (several deleteMany); remote DB often >10s default hook limit
     hookTimeout: 180000,
     setupFiles: [
@@ -38,6 +39,7 @@ export default defineConfig({
       '@repo/lib': path.resolve(__dirname, '../../packages/lib/src'),
       '@repo/themes': path.resolve(__dirname, '../../packages/themes/src'),
       '@cms': path.resolve(__dirname, '../../cms'),
+      '@askable-cms': path.resolve(__dirname, './cms'),
     },
   },
 });

@@ -49,14 +49,13 @@ export async function resolveConnectionContext(
     },
     include: {
       profile: {
-        include: {
-          opConfigs: { where: { opId }, take: 1 },
-        },
+        include: { opConfigs: true },
       },
     },
   });
 
-  if (!connection?.profile || connection.profile.opConfigs.length === 0) {
+  const opConfig = connection?.profile?.opConfigs.find((row) => row.opId === opId);
+  if (!connection?.profile || !opConfig) {
     throw new IntegrationProfileNotFoundError(resolvedId, opId);
   }
 

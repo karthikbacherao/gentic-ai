@@ -21,3 +21,21 @@ npm test
 Covers profile hash, outbound classification, metrics label cardinality,
 `mutatingRetryPolicy` matrix, credential lifecycle (mocked GCP SM), connection
 resolution, and tool dispatch.
+
+### Opt-in integration tests (H13)
+
+Requires applied Phase 1 integration migrations and a reachable Postgres URL:
+
+```bash
+export INTEGRATIONS_PHASE1_INTEGRATION=1
+export DATABASE_URL='postgresql://...'
+export PRISMA_REDIS_CACHE=false
+
+# Package: Prisma fixtures + cadence scheduler
+cd packages/integrations && npm run test:integration
+
+# Askable: HTTP worker + admin scoping routes
+cd apps/askable && npm run test:integration -- src/__tests__/integration/integrations/
+```
+
+Skipped when `INTEGRATIONS_PHASE1_INTEGRATION` is unset (default CI).
