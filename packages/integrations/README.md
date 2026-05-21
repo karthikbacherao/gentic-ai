@@ -42,3 +42,70 @@ await credentials.persistValidatedSecret({
 ```
 
 Soft delete stops new secret access; Secret Manager payloads are retained per compliance runbook (§4).
+
+## Factory (H3)
+
+```ts
+import { createIntegrationStack } from '@repo/integrations';
+
+const { credentialsProvider, connectionCredentials } =
+  createIntegrationStack(prisma);
+```
+
+Runner registry wiring (outbound + credentials) lands in **H5**.
+
+## Outbound HTTP (H4)
+
+`IntegrationOutboundClient` centralizes vendor HTTP with env tunables, per-tenant limits, read/mutating retry policy, and Phase 1 metrics hooks (Design Spec §8–§9.2).
+
+### Environment
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `INTEGRATION_HTTP_CONNECT_TIMEOUT_MS` | `5000` | Connect timeout |
+| `INTEGRATION_HTTP_READ_TIMEOUT_MS` | `25000` | Read / total lane timeout |
+| `INTEGRATION_READ_MAX_ATTEMPTS` | `4` | Idempotent retry attempts |
+| `INTEGRATION_READ_BACKOFF_MS` | `250` | Read backoff base |
+| `INTEGRATION_READ_BACKOFF_MAX_MS` | `8000` | Read backoff cap |
+| `INTEGRATION_TENANT_MAX_CONCURRENCY` | `8` | Per-tenant in-flight cap |
+| `INTEGRATION_TENANT_MAX_RPM` | `120` | Per-tenant soft RPM window |
+| `INTEGRATION_RETRY_AFTER_MAX_MS` | `60000` | `Retry-After` ceiling |
+
+### Usage
+
+```ts
+import {
+  createIntegrationOutboundClient,
+  NO_MUTATING_RETRY,
+} from '@repo/integrations';
+
+const outbound = createIntegrationOutboundClient();
+
+const response = await outbound.fetch({
+  tenantId,
+  connectionId,
+  opId: 'google.calendar.events.list',
+  vendor: 'google',
+  method: 'GET',
+  url: calendarListUrl,
+  headers: { Authorization: `Bearer ${token}` },
+});
+
+// Mutating op with exported retry policy
+await outbound.fetch({
+  tenantId,
+  connectionId,
+  opId: 'hubspot.contacts.create',
+  vendor: 'hubspot',
+  method: 'POST',
+  url: createUrl,
+  body: JSON.stringify(payload),
+  idempotent: false,
+  mutatingRetryPolicy: {
+    allowRetry: true,
+    maxAttempts: 2,
+    retryableHttpStatuses: [502, 503],
+    backoff: { baseMs: 250, maxMs: 4000, jitterMs: 100 },
+  },
+});
+```

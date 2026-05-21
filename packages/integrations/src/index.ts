@@ -1,1 +1,4 @@
+export * from './contracts/mutating-retry-policy.js';
 export * from './credentials/index.js';
+export * from './factory/create-integration-stack.js';
+export * from './outbound/index.js';
