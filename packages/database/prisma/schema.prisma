@@ -1423,3 +1423,174 @@ model AskableWmTransition {
   @@index([instanceId, createdAt])
   @@map("askable_wm_transitions")
 }
+
+// --- Askable Integrations (Phase 1) — connections, profiles, sync, changelog, audit ---
+// See: apps/askable/docs/architecture-voice-led-agents/design-docs/Askable-Integrations-Design-Specification.md
+
+enum IntegrationAuthType {
+  API_KEY
+  OAUTH
+  SMTP
+  SERVICE_ACCOUNT
+}
+
+enum IntegrationConnectionStatus {
+  ACTIVE
+  SOFT_DELETED
+}
+
+enum IntegrationChangelogSource {
+  PULL
+  MANUAL
+  WEBHOOK
+}
+
+enum IntegrationChangelogChangeType {
+  UPSERT
+  TOMBSTONE
+}
+
+enum IntegrationAuditOutcome {
+  SUCCESS
+  FAILURE
+}
+
+/// Tenant-scoped external system connection; secrets live in GCP Secret Manager only (opaque ref here).
+model IntegrationConnection {
+  id                    String                      @id @default(cuid())
+  tenantId              String
+  vendor                String /// e.g. hubspot, salesforce, sendgrid
+  displayName           String?
+  authType              IntegrationAuthType         @default(API_KEY)
+  /// GCP Secret Manager resource name (projects/.../secrets/...)
+  secretResourceName    String
+  /// Pinned SM version id or alias (e.g. "latest" / numeric version)
+  secretVersion         String                      @default("latest")
+  /// Masked suffix for operator UI only (e.g. last 4 chars)
+  keyFingerprintSuffix  String?                     @db.VarChar(16)
+  oauthIssuer           String?
+  oauthClientRef        String? /// Token/ref pointer for Phase 2 OAuth
+  webhookSubscriptionId String?
+  status                IntegrationConnectionStatus @default(ACTIVE)
+  deletedAt             DateTime?
+  createdByUserId       String? /// Operator who created/rotated (optional)
+  createdAt             DateTime                    @default(now())
+  updatedAt             DateTime                    @updatedAt
+
+  profile        IntegrationProfile?
+  syncStates     IntegrationSyncState[]
+  changelogFacts IntegrationChangelogFact[]
+  auditEvents    IntegrationAuditEvent[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, vendor])
+  @@map("askable_integration_connections")
+}
+
+/// Profile header per connection: cadence, content hash, pinned connector package version.
+model IntegrationProfile {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  connectionId       String   @unique
+  cron               String? /// Scheduler expression; validated at save
+  timeZone           String?  @default("UTC")
+  dedupeKeyTemplate  String? /// Idempotency key template for pull jobs
+  profileContentHash String /// Deterministic hash of header + all op configs
+  connectorVersion   String /// e.g. hubspot-crm@1.0.0
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  connection IntegrationConnection        @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  opConfigs  IntegrationProfileOpConfig[]
+
+  @@index([tenantId])
+  @@map("askable_integration_profiles")
+}
+
+/// Per-op field maps, filters, and CRM write allowlists (normalized; not a single JSON blob).
+model IntegrationProfileOpConfig {
+  id             String   @id @default(cuid())
+  tenantId       String
+  connectionId   String
+  profileId      String
+  opId           String /// Stable op id, e.g. crm.contacts.read
+  fieldMap       Json /// Merged map validated against op fieldMapSchema at save
+  filters        Json?
+  writeAllowlist Json? /// CRM restricted writes — array of canonical field keys
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  profile IntegrationProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, opId], name: "integration_profile_op_config_profile_op")
+  @@index([tenantId, connectionId, opId])
+  @@map("askable_integration_profile_op_configs")
+}
+
+/// Incremental pull cursor per (connection, op).
+model IntegrationSyncState {
+  id            String    @id @default(cuid())
+  tenantId      String
+  connectionId  String
+  opId          String
+  cursor        String?   @db.Text
+  updatedSince  DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?   @db.VarChar(1024)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  connection IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, opId], name: "integration_sync_state_connection_op")
+  @@index([tenantId, connectionId])
+  @@map("askable_integration_sync_states")
+}
+
+/// Append-only changelog facts for pull/manual (webhook in Phase 2).
+model IntegrationChangelogFact {
+  id                 String                       @id @default(cuid())
+  tenantId           String
+  connectionId       String
+  opId               String
+  source             IntegrationChangelogSource
+  externalId         String
+  changeType         IntegrationChangelogChangeType
+  profileContentHash String
+  payloadFingerprint String?                      @db.VarChar(128)
+  changelogBatchId   String?
+  ingestedAt         DateTime                     @default(now())
+
+  connection IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, connectionId, externalId, changeType], name: "integration_changelog_dedupe")
+  @@index([tenantId, connectionId, opId, ingestedAt])
+  @@map("askable_integration_changelog_facts")
+}
+
+/// Dedicated integration audit trail (not a substitute for B1.5 activity log).
+model IntegrationAuditEvent {
+  id               String                  @id @default(cuid())
+  tenantId         String
+  connectionId     String
+  opId             String
+  capabilityTier   Int? /// B7.3 tier evaluated at run
+  outcome          IntegrationAuditOutcome
+  latencyMs        Int
+  correlationId    String?
+  wmInstanceId     String?
+  wmStepId         String?
+  httpStatus       Int?
+  vendorErrorCode  String?                 @db.VarChar(64)
+  recordCount      Int?
+  changelogBatchId String?
+  errorClass       String?                 @db.VarChar(64) /// Maps to Design Spec §8.1
+  createdAt        DateTime                @default(now())
+
+  connection IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, connectionId, createdAt])
+  @@index([tenantId, opId, outcome, createdAt])
+  @@index([correlationId])
+  @@map("askable_integration_audit_events")
+}

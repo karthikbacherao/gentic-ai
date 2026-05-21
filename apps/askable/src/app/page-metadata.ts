@@ -5,8 +5,8 @@ import { createAskablePageMetadata } from '@/lib/utils/seo';
  * Homepage metadata
  */
 export const homepageMetadata: Metadata = createAskablePageMetadata({
-  title: 'Convert Your Website Into a Talking AI Agent',
-  description: 'Add an intelligent AI voice channel to your website that understands your business, speaks multiple languages, and converts visitors into customers 24/7. Perfect for BFSI, E-commerce, Travel, and Real Estate industries.',
+  title: 'AI Voice Agents for Website & Phone Support | Askable',
+  description: 'Launch intelligent AI voice agents for your website and phone lines. Automate support, qualify leads, and speak multiple languages 24/7 across all industries.',
   pathName: '/',
 }, {
   faq: [
@@ -37,8 +37,8 @@ export const homepageMetadata: Metadata = createAskablePageMetadata({
  * BFSI Industry metadata
  */
 export const bfsiMetadata: Metadata = createAskablePageMetadata({
-  title: 'AI Voice Assistant for Banking, Financial Services & Insurance',
-  description: 'Transform customer service in BFSI with Askable\'s AI voice assistant. Automate compliance queries, provide secure financial guidance, reduce operational costs, and enhance customer experience 24/7.',
+  title: 'AI Voice Assistant for BFSI & Financial Services | Askable',
+  description: 'Transform BFSI customer service with Askable\'s secure AI voice assistant. Automate compliance queries, provide financial guidance, and reduce costs 24/7.',
   pathName: '/industries/bfsi',
 }, {
   faq: [
@@ -61,8 +61,8 @@ export const bfsiMetadata: Metadata = createAskablePageMetadata({
  * E-commerce Industry metadata
  */
 export const ecommerceMetadata: Metadata = createAskablePageMetadata({
-  title: 'AI Voice Assistant for E-commerce & Online Retail',
-  description: 'Boost sales with Askable\'s AI voice assistant for e-commerce. Get intelligent product recommendations, order tracking support, cart abandonment recovery, and 24/7 customer assistance.',
+  title: 'AI Voice Assistant for E-commerce & Retail | Askable',
+  description: 'Boost e-commerce sales with Askable\'s AI voice assistant. Automate product recommendations, order tracking, and cart abandonment recovery 24/7.',
   pathName: '/industries/ecommerce',
 }, {
   faq: [
@@ -85,8 +85,8 @@ export const ecommerceMetadata: Metadata = createAskablePageMetadata({
  * Travel Industry metadata
  */
 export const travelMetadata: Metadata = createAskablePageMetadata({
-  title: 'AI Voice Assistant for Travel & Tourism',
-  description: 'Provide instant travel assistance with Askable\'s AI voice agent. Get booking support, real-time updates, destination information, and multilingual customer service for your travel business.',
+  title: 'AI Voice Assistant for Travel & Tourism | Askable',
+  description: 'Provide instant travel assistance with Askable. Our AI voice agent handles booking support, real-time updates, and multilingual customer service 24/7.',
   pathName: '/industries/travel',
 }, {
   faq: [
@@ -109,8 +109,8 @@ export const travelMetadata: Metadata = createAskablePageMetadata({
  * Real Estate Industry metadata
  */
 export const realEstateMetadata: Metadata = createAskablePageMetadata({
-  title: 'AI Voice Assistant for Real Estate',
-  description: 'Qualify leads and automate property inquiries with Askable\'s AI voice assistant. Provide property information, schedule viewings, offer market insights, and convert more leads into customers.',
+  title: 'AI Voice Assistant for Real Estate | Askable',
+  description: 'Qualify real estate leads instantly with Askable\'s AI voice assistant. Automate property inquiries, schedule viewings, and convert more visitors 24/7.',
   pathName: '/industries/realestate',
 }, {
   faq: [

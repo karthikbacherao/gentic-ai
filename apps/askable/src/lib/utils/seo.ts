@@ -63,6 +63,15 @@ const ASKABLE_SEO_CONFIG = {
  * 
  * const { metadata, jsonLd } = createAskablePageMetadata(pageInfo);
  */
+const ASKABLE_TITLE_BRAND_SUFFIX = ' | Askable';
+
+function formatAskablePageTitle(title: string): string {
+  if (title.includes(ASKABLE_TITLE_BRAND_SUFFIX)) {
+    return title;
+  }
+  return `${title}${ASKABLE_TITLE_BRAND_SUFFIX}`;
+}
+
 export function createAskablePageMetadata(
   pageInfo: {
     title: string;
@@ -86,7 +95,10 @@ export function createAskablePageMetadata(
     additionalSchemas?: Array<Record<string, any>>;
   } = {}
 ): { metadata: Metadata; jsonLd: Record<string, any> } {
-  const { metadata, jsonLd } = generatePageMetaData(pageInfo, {
+  const title = formatAskablePageTitle(pageInfo.title);
+  const pageInfoWithTitle = { ...pageInfo, title };
+
+  const { metadata, jsonLd } = generatePageMetaData(pageInfoWithTitle, {
     settings: ASKABLE_SEO_CONFIG.settings,
     imageList: options.imageList || ASKABLE_SEO_CONFIG.defaultImages,
     twitterCard: ASKABLE_SEO_CONFIG.twitterCard,
@@ -96,6 +108,15 @@ export function createAskablePageMetadata(
     contactPoint: options.contactPoint,
     additionalSchemas: options.additionalSchemas || [],
   });
+
+  metadata.title = title;
+  if (metadata.openGraph) {
+    metadata.openGraph.title = title;
+  }
+  if (metadata.twitter) {
+    metadata.twitter.title = title;
+  }
+  delete metadata.titleTemplate;
 
   return { metadata, jsonLd };
 }

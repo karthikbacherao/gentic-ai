@@ -30,7 +30,7 @@ Phases 2 and 3 (advisory/adaptive orchestration, durable distributed FS, deeper 
 10. **Knowledge graph** representation (**in progress**): **KnowledgeNode** (as specialized MemNode), links/triggers aligned with B4; **retrieval** tuning (hybrid top-n + graph activation parameters). Prefer **G2 persistence** (or fixtures) before wiring **I8** handoff ([§E.2](#e2-knowledge-graph-phase-1-in-progress)).
 11. **Knowledge workflows**: knowledge system agents for doc processing, post-processing, optional merge with step 10 in implementation if shared pipeline fits.
 12. **Operator dashboards**: draft/assign **agent workflows**, trigger runs, **workflow** edit/view, **activity** and run monitoring (may share components with agent activity).
-13. **Integrations**: agentic tool runners for **CRM**, **email**, **calendar**, **phone** (and other high-value connectors) behind capability tiers (B7 guardrail levels).
+13. **Integrations**: **worker-hosted** tool runners (**Design Spec §14**) for **CRM**, **email**, **calendar (meeting create/cancel)**, **telephony**; **GCP Secret Manager**, **`IntegrationAuditEvent`** + **`IntegrationChangelogFact`**, explicit **`connectionId`**; B7 tiers ([§H](#h-integrations)).
 
 ---
 
@@ -52,7 +52,7 @@ Rows are in **recommended build order**. **Depends on** lists immediate architec
 | 10 | **Knowledge graph & KnowledgeNode** — **IN PROGRESS** | Graph-native representation: nodes, typed links, **regions**/**triggers** (B4); **KnowledgeNode** as specialized MemNode; **authorization at query time**; hybrid retrieval (top-n + graph depth/breadth). **Sequencing:** **G2** (persistence) **before** **I8** where possible, or **graph-write fixtures** until **G2** ships. See [§E.2](#e2-knowledge-graph-phase-1-in-progress). | 5, 9 | B3.2, B4.1–B4.2 |
 | 11 | **Knowledge processing workflows** | System/knowledge agents: normalization, enrichment, link inference, quality gates, post-processing; wired through workflow manager | 4, 9, 10 | B4.3, B5.2, B8.4, B8.6 |
 | 12 | **Workflow & activity dashboards** | Author/draft **agent workflows** (managed definitions), assign to agents, manual/automatic triggers, run timeline, step traces, failures/retries | 4, 3, 8 | B5.1, B5.4, B6.1 |
-| 13 | **Integrations (tool runners)** | CRM, email, calendar, telephony/voice hooks as needed; capability tiers; audit on every external call | 3, 4, 2 | B7.3, trust boundaries (system context) |
+| 13 | **Integrations (tool runners)** — **IN PROGRESS** | CRM, email, **meeting-scope calendar**, telephony (**internal tenant token**) as registered ops; **GCP Secret Manager**; **normalized profiles + changelog facts**; **dedicated audit** rows; **`run*`** on **worker pods**; explicit **`connectionId`**; B7.3 tiers ([**§H**](#h-integrations) — **H1** schema landed) | 3, 4, 2 | B7.3, Design Spec [**§1.7**](./design-docs/Askable-Integrations-Design-Specification.md), trust boundaries |
 
 ---
 
@@ -309,12 +309,35 @@ Normative design: [Askable-Knowledge-Graph-Design-Specification.md](./design-doc
 | FS API | CRUD with attribution; Phase 1 in-memory backing | B7.2 |
 | Unified operator UI | Memory / learnings / knowledge views; workflow authoring | Ties B5 + B7 |
 
-### H. Integrations
+### H. Integrations — **IN PROGRESS (implementation)**
+
+| Doc | Status | Purpose |
+|-----|--------|---------|
+| [Askable-Integrations-Management-Plan.md](./design-docs/Askable-Integrations-Management-Plan.md) | **COMPLETE** | Requirements, phased product plan, Phase 1 catalog, admin UX policy, exit criteria |
+| [Askable-Integrations-Design-Specification.md](./design-docs/Askable-Integrations-Design-Specification.md) | **COMPLETE** | **Normative Phase 1** engineering design (**§1–§14**, **Appendix A–B**) — **`packages/integrations`**, **`authType`/OAuth columns**, CMS scoping from vendor API docs, **§9.2** metrics, worker runtime (**§14**), **§1.7** locks |
+
+Implementation tasks (**Phase 1**); trace to design spec sections as noted (normative locks: **Design Spec §1.7**).
+
+| # | Status | Task | Outcome | Design / plan refs |
+|---|--------|------|---------|--------------------|
+| **H1** | **IN PROGRESS** | **Prisma + migrations** — `IntegrationConnection` (**GCP SM `secretRef`**, **`authType`** column default **`api_key`**; nullable **`oauthIssuer`** / OAuth ref columns for P2); **`IntegrationProfile`** + **`IntegrationProfileOpConfig`**; **`IntegrationChangelogFact`**; **`IntegrationSyncState`**; **`IntegrationAuditEvent`**; all **`tenantId`**-scoped | **Done:** Prisma models + migration **`20260521043340_askable_integration_phase1_tables`** applied (dev/staging); client regenerated. **Remaining:** optional seed fixtures; repo types/helpers if split from raw Prisma usage | Design **§3**, **§1.6**, **§1.7**; Appendix **A**; notification **`migration-notifications/20260521043340_askable_integration_phase1_tables.md`** |
+| **H2** | Pending | **GCP Secret Manager** — workload identity; **no** plaintext in DB; **versioned rotation** after validate ping; **soft delete** stops new traffic **before** fetch and **retains** secret versions for audit/compliance (destroy via runbook only) | Phase 1 secret store lock | Design **§1.7**, **§4**; Plan **§4.3.1**, **§4.5.2** |
+| **H3** | Pending | **`IntegrationCredentialsProvider`** (binds to GCP SM in P1) + resolution in runner | OAuth / alternate stores in Phase 2 without rewriting ops | Design **§1.6**, **§12** |
+| **H4** | Pending | **`IntegrationOutboundClient`** in **`packages/integrations`** — **env-configurable** timeouts, read retry/backoff, `429` / `Retry-After`, per-tenant **concurrency / RPM**; **`mutatingRetryPolicy`**; emit **API-layer metrics** (attempt counts, **`httpStatus`**, granular **`vendorErrorCode`** / **`errorClass`**) per **§9.2** | Centralized outbound + observability | Design **§8**, **§9.2** |
+| **H5** | Pending | **Runner registry** in **`packages/integrations`** — **worker pods** (**§14**, unchanged); **`connectionId`** + **`profileContentHash`**; B7.3; **`IntegrationAuditEvent`**; **action counters** + **minimal** `integration_run_duration_ms` per **§9.2** | Control plane Admin; data plane workers | Design **§2**, **§6**, **§9**, **§9.2**, **§11**, **§14** |
+| **H6** | Pending | **`packages/integrations/src/ops/`** — P1 **`opId`** set + **`mutatingRetryPolicy`** + **`connectorVersion`** pins (same catalog as before) | One module per **`opId`** | Design **§1.7**, **§6**, **§7**; Plan **§4.6** |
+| **H7** | Pending | **`packages/integrations/src/adapters/`** + router — vendor list per Plan **§4.6**; **L7** only | Adapters after **`connectionId`** | Design **§2**, **§7** |
+| **H8** | Pending | **Askable Admin** + **`/cms/*` scoping bundles** — permissions from **vendor official API docs**, mapped to **Phase 1 `opId`s** only (**§5.1**); **§4.5.2** validate-on-save, write-only mask, Replace key, soft delete; profile UI + **`profileContentHash`** | Least-privilege onboarding traceable to vendor docs | Plan **§4.5.1**; Design **§3**, **§5**, **§5.1** |
+| **H9** | Pending | **Pull sync + cadence** — WM / scheduler ticks on **workers**; job envelope carries **`tenantId`**, **`connectionId`**, **`opId`**, **`profileContentHash`**, **`connectorVersion`**, idempotency key; persist **cursors** + append **`IntegrationChangelogFact`** (upsert/tombstone, dedupe index) | Durable incremental sync trail | Plan **§2.1**, **§8** exit; Design **§3.5**, **§10**, **§14** |
+| **H10** | Pending | **Skills / registry** — `toolCall` → **`opId`**; tool / WM payloads require **explicit `connectionId`** when multiple connections match (**fail closed** if ambiguous); dispatch via **agent-runtime** to integration workers | Multi-connection CRM correctness | [`Agent-Skills-Design-Doc.md`](./design-docs/Agent-Skills-Design-Doc.md); Design **§1.7**, **§11**, **§10** |
+| **H11** | Pending | **Tests + runbooks** — unit (schemas, **`profileContentHash`**, outbound classifications, **metrics label cardinality**); integration (secrets, rotation, soft-delete); **`mutatingRetryPolicy`** matrix; alert notes for **error-code spike** dashboards (**§9.2**) | Regression + ops readiness | Design **§4**, **§8**, **§9.2**; Plan **§8** |
+
+**Architecture anchors:** Master row **13**; **B7.3**; integration **`run*`** placement matches **worker** pool topology (row **2** — **§A** manifests).
 
 | Task | Outcome | Notes |
 |------|---------|--------|
-| Tool runner framework | Level 1–2 default; elevation path audited | B7.3 |
-| CRM / email / calendar / phone connectors | At least one end-to-end per category for Phase 1 demo path | Map to skills |
+| Tool runner framework | Level 1–2 default; elevation path audited | B7.3; **H4–H6** (+ **H5** worker placement) |
+| CRM / email / calendar / phone connectors | At least one end-to-end per category on **Tier 1–2** demo path | **Calendar** scoped to **meeting create/cancel** only (**§7**); map to **H6–H10** |
 
 ---
 
@@ -356,7 +379,7 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 | **Collective memory** | Phase 1 scope for **anonymized collective** paths: full pipeline, read-only stub, or **deferred** | **Supported in Phase 1.** Collective / anonymized memory is **materialized by memory-system workflows**; detailed schema and governance in **AgentMem design phase**. | B3.3; privacy review still required. |
 | **Memory → knowledge promotion** | Default tenant mode: **gated approval** vs limited **auto-promotion** with audit | **Approval required** is the **default** for Phase 1. | B3.5, B3.9, B4.3. |
 | **PII / masking (ingestion)** | First pipeline stage for **masking or tokenization** (rules, vendor, manual queue) even if minimal | **All stored data must be masked** at rest in governed stores. Maintain **masking definitions** and **rules** for **transform** and **controlled unmasking** (least privilege, audit). | B8.7; integrate with S5 observability redaction. |
-| **Integrations** | First **CRM, email, calendar, telephony** vendors; OAuth vs API keys; secret storage and rotation | **CRM:** **HubSpot**, **LeadSquared**, **Salesforce**. **Mail:** **common providers** (top set TBD in integration task). **Calendar:** **top three** common calendar integrations. **Telephony:** **internal APIs** to trigger calls. **Scheduling:** **internal task scheduler** for integration-driven schedules. **Auth Phase 1:** **API keys** only. **Phase 2:** **OAuth**, **key rotation**, and a dedicated **integration platform**. | B7.3 capability tiers; document secret handling even for API keys. |
+| **Integrations** | First **CRM, email, calendar (meeting create/cancel), telephony** paths; OAuth vs API keys; secret storage and rotation | [**Design Spec §1.7**](./design-docs/Askable-Integrations-Design-Specification.md): **`packages/integrations`**, **`authType`** column (**`api_key`** in P1), GCP SM, normalized profile + changelog/audit, worker **`run*`**, metrics **§9.2**, CMS scoping from vendor docs (**§5.1**). **OAuth connect** → Phase 2. | Task [**§H**](#h-integrations) **H1–H11** |
 | **Crawl and URL ingestion** | Robots compliance, rate limits, retention of fetched web content, and whether **authenticated** crawl is in Phase 1 | Crawlers remain **robots.txt compliant** (honor **allow/disallow** and crawl-delay style limits where applicable). A crawl job runs only after **explicit action by the website owner/admin** (consent to crawl **their** property)—owner approval does **not** override robots; disallowed paths are skipped. **Public pages only** in Phase 1; apply **rate/volume limits**. **Default cadence:** **once per week**; admin may increase to **once per day**; **higher rates** require **Gentic admin** approval. **Roadmap:** introduce a **GenticBot** agent (or equivalent managed bot identity) so site operators can **explicitly allow or disallow** the Gentic crawler in policy and UI, in addition to robots—design TBD, not a Phase 1 blocker if robots + owner trigger suffice. | Document owner consent, robots behavior, and GenticBot roadmap in ADR / crawl design doc. |
 
 ### Time-boxed research spikes (suggested)
@@ -398,4 +421,6 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 - [Askable-Knowledge-Ingestion-Design-Specification.md](./design-docs/Askable-Knowledge-Ingestion-Design-Specification.md) — Phase 1 ingestion ETL, loaders, chunking, privacy, KaaS (**§E.1** implementation plan).
 - [Askable-Workflow-Manager-Design-Specification.md](./design-docs/Askable-Workflow-Manager-Design-Specification.md) — Workflow Manager (Workflow as a Service), Phase 1 checklist.
 - [workflow-manager README](../../../workflow-manager/README.md) — Phase 1 operator app (Markdown definitions, observability stub).
+- [Askable-Integrations-Management-Plan.md](./design-docs/Askable-Integrations-Management-Plan.md) — phased integrations management requirements (Task **§H** / row **13**).
+- [Askable-Integrations-Design-Specification.md](./design-docs/Askable-Integrations-Design-Specification.md) — Phase 1 **normative** integrations implementation design; **Appendix A–B** (phased requirements + references).
 - Linked design docs under `./design-docs/` for B1–B9 implementation detail.
