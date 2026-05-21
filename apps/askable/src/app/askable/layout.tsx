@@ -29,6 +29,12 @@ const menuItems: MenuItemType[] = [
     ],
   },
   { name: 'Knowledge Sources', url: '/askable/knowledge', icon: <Storage />, section: 'Askable' },
+  {
+    name: 'Integrations',
+    url: '/askable/admin/integrations',
+    icon: <Storage />,
+    section: 'Askable',
+  },
   { name: 'Settings', url: '/askable/settings', icon: <SettingsIcon />, section: 'Askable' },
 ];
 

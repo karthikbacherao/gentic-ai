@@ -15,7 +15,8 @@
       "@repo/lib/hooks/*": ["../../packages/lib/src/hooks/*"],
       "@repo/lib/utils/*": ["../../packages/lib/src/utils/*"],
       "@repo/themes/*": ["../../packages/themes/*"],
-      "@cms/*": ["../../cms/*"]
+      "@cms/*": ["../../cms/*"],
+      "@askable-cms/*": ["./cms/*"]
     },
     "types": [
       "node"
@@ -26,6 +27,7 @@
     "**/*.tsx",
     "next-env.d.ts",
     "src/**/*",
+    "cms/**/*",
     ".next/types/**/*.ts"
   ],
   "exclude": [

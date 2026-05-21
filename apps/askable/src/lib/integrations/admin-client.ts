@@ -1,0 +1,136 @@
+import type { IntegrationScopingBundle } from '@repo/integrations/admin';
+import type { ProfileSaveInput } from '@repo/integrations/profile';
+
+import type { ConnectionListItem } from './connection-dto';
+
+const base = `/api/askable/admin/integrations`;
+
+async function adminFetch<T>(
+  path: string,
+  headers: Record<string, string>,
+  init?: RequestInit,
+): Promise<T> {
+
+  const response = await fetch(`${base}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': `application/json`,
+      ...headers,
+      ...init?.headers,
+    },
+  });
+  const json = (await response.json()) as {
+    success?: boolean;
+    data?: T;
+    error?: string;
+  };
+  if (!response.ok) {
+    throw new Error(json.error ?? `Request failed (${response.status})`);
+  }
+  return json.data as T;
+
+}
+
+export async function listConnections(
+  headers: Record<string, string>,
+): Promise<ConnectionListItem[]> {
+
+  return adminFetch<ConnectionListItem[]>(`/connections`, headers);
+
+}
+
+export async function createConnection(
+  headers: Record<string, string>,
+  body: { vendor: string; displayName?: string; apiKey: string },
+): Promise<ConnectionListItem> {
+
+  return adminFetch<ConnectionListItem>(`/connections`, headers, {
+    method: `POST`,
+    body: JSON.stringify(body),
+  });
+
+}
+
+export async function getConnectionDetail(
+  headers: Record<string, string>,
+  connectionId: string,
+): Promise<{
+  profile: {
+    cron: string | null;
+    timeZone: string | null;
+    dedupeKeyTemplate: string | null;
+    profileContentHash: string;
+    connectorVersion: string;
+    opConfigs: Array<{
+      opId: string;
+      fieldMap: unknown;
+      filters: unknown;
+      writeAllowlist: unknown;
+    }>;
+  } | null;
+} & ConnectionListItem> {
+
+  return adminFetch(`/connections/${connectionId}`, headers);
+
+}
+
+export async function rotateConnectionKey(
+  headers: Record<string, string>,
+  connectionId: string,
+  apiKey: string,
+): Promise<{ keyFingerprintSuffix: string | null }> {
+
+  return adminFetch(`/connections/${connectionId}/rotate-key`, headers, {
+    method: `POST`,
+    body: JSON.stringify({ apiKey }),
+  });
+
+}
+
+export async function softDeleteConnection(
+  headers: Record<string, string>,
+  connectionId: string,
+): Promise<void> {
+
+  await fetch(`${base}/connections/${connectionId}`, {
+    method: `PATCH`,
+    headers: {
+      'Content-Type': `application/json`,
+      ...headers,
+    },
+    body: JSON.stringify({ action: `soft_delete` }),
+  });
+
+}
+
+export async function fetchScopingBundles(
+  headers: Record<string, string>,
+  vendor: string,
+): Promise<{
+  bundles: IntegrationScopingBundle[];
+  defaultConnectionKind: string;
+}> {
+
+  const data = await adminFetch<{
+    bundles: IntegrationScopingBundle[];
+    defaultConnectionKind: string;
+  }>(`/scoping/${vendor}`, headers);
+  return {
+    bundles: data.bundles,
+    defaultConnectionKind: data.defaultConnectionKind,
+  };
+
+}
+
+export async function saveProfile(
+  headers: Record<string, string>,
+  connectionId: string,
+  body: ProfileSaveInput,
+): Promise<{ profileContentHash: string; profileId: string }> {
+
+  return adminFetch(`/profiles/${connectionId}`, headers, {
+    method: `PUT`,
+    body: JSON.stringify(body),
+  });
+
+}

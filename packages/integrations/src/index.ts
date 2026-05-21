@@ -1,4 +1,6 @@
+export * from './admin/index.js';
 export * from './contracts/mutating-retry-policy.js';
+export * from './profile/index.js';
 export * from './credentials/index.js';
 export * from './factory/create-integration-stack.js';
 export * from './factory/create-integration-runner-stack.js';
