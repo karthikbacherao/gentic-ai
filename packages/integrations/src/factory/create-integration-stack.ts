@@ -10,7 +10,7 @@
  * @module integrations/factory
  *
  * Default Phase 1 wiring: GCP Secret Manager credentials + connection
- * service. Runner registry (H5) consumes this stack.
+ * service. Full worker wiring: `createIntegrationRunnerStack` (H5).
  */
 
 import type { PrismaClient } from '@repo/database/client';

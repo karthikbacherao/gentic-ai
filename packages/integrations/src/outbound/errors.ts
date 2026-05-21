@@ -38,7 +38,6 @@ export class IntegrationOutboundError extends Error {
       retryDelayMs?: number;
     },
   ) {
-
     super(message);
     this.name = `IntegrationOutboundError`;
     this.code = code;
@@ -47,12 +46,11 @@ export class IntegrationOutboundError extends Error {
     this.vendorErrorCode = options?.vendorErrorCode;
     this.retryable = options?.retryable ?? false;
     this.retryDelayMs = options?.retryDelayMs;
-
   }
-
 }
 
 export class IntegrationAuthError extends IntegrationOutboundError {
+
   constructor(
     message: string,
     httpStatus?: number,
@@ -67,17 +65,15 @@ export class IntegrationAuthError extends IntegrationOutboundError {
     this.name = `IntegrationAuthError`;
 
   }
-
 }
 
 export class TenantIntegrationLimitError extends IntegrationOutboundError {
-  constructor(message: string) {
 
+  constructor(message: string) {
     super(`TENANT_INTEGRATION_LIMIT_EXCEEDED`, `tenant_limit`, message, {
       retryable: true,
     });
     this.name = `TenantIntegrationLimitError`;
 
   }
-
 }

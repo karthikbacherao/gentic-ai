@@ -52,7 +52,32 @@ const { credentialsProvider, connectionCredentials } =
   createIntegrationStack(prisma);
 ```
 
-Runner registry wiring (outbound + credentials) lands in **H5**.
+## Runner (H5)
+
+Worker pods call `createIntegrationRunnerStack(prisma)` to wire credentials,
+outbound HTTP, audit persistence, and the operation registry.
+
+```ts
+import { createIntegrationRunnerStack } from '@repo/integrations';
+
+const { runner, audit, outbound } = createIntegrationRunnerStack(prisma);
+
+// Register ops as they land (H6+)
+runner.register(myOpModule);
+
+const result = await runner.executeRun({
+  tenantId,
+  opId: 'crm.contacts.read',
+  connectionId, // required when multiple connections match
+  profileContentHash,
+  input: { limit: 50 },
+  correlationId,
+  wmInstanceId,
+});
+```
+
+`executeRun` enforces B7.3 tier ceilings, `profileContentHash` match, explicit
+`connectionId` when ambiguous, and emits `IntegrationAuditEvent` + run metrics.
 
 ## Outbound HTTP (H4)
 

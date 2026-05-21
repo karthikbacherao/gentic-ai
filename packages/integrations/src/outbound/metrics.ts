@@ -28,11 +28,22 @@ export interface OutboundMetricLabels {
 /**
  * Collects integration counters for dashboards / log bridges.
  */
+export interface RunMetricLabels {
+  tenantId: string;
+  connectionId: string;
+  opId: string;
+  vendor: string;
+  capabilityTier: number;
+  outcome: `success` | `failure`;
+  durationMs: number;
+}
+
 export interface IntegrationMetricsCollector {
   recordApiAttempt(labels: OutboundMetricLabels): void;
   recordApiOutcome(labels: OutboundMetricLabels & { success: boolean }): void;
   recordRetry(labels: OutboundMetricLabels): void;
   recordTenantLimitRejected(tenantId: string): void;
+  recordRunComplete(labels: RunMetricLabels): void;
 }
 
 type CounterKey = string;
@@ -65,6 +76,19 @@ export class InMemoryIntegrationMetricsCollector
     this.counters.set(key, (this.counters.get(key) ?? 0) + 1);
   }
 
+  recordRunComplete(labels: RunMetricLabels): void {
+    const key = [
+      `run_complete`,
+      labels.tenantId,
+      labels.opId,
+      labels.vendor,
+      String(labels.capabilityTier),
+      labels.outcome,
+      String(labels.durationMs),
+    ].join(`|`);
+    this.counters.set(key, (this.counters.get(key) ?? 0) + 1);
+  }
+
   private bump(
     kind: string,
     labels: OutboundMetricLabels,
@@ -94,4 +118,5 @@ export const noopIntegrationMetricsCollector: IntegrationMetricsCollector = {
   recordApiOutcome() {},
   recordRetry() {},
   recordTenantLimitRejected() {},
+  recordRunComplete() {},
 };
