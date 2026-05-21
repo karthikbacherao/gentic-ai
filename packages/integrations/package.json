@@ -10,7 +10,8 @@
     "./ops": "./src/ops/index.ts",
     "./adapters": "./src/adapters/index.ts",
     "./profile": "./src/profile/index.ts",
-    "./admin": "./src/admin/index.ts"
+    "./admin": "./src/admin/index.ts",
+    "./sync": "./src/sync/index.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
@@ -19,6 +20,7 @@
   "dependencies": {
     "@google-cloud/secret-manager": "^6.0.1",
     "@repo/database": "*",
+    "cron-parser": "^5.0.4",
     "zod": "^3.25.67"
   },
   "devDependencies": {

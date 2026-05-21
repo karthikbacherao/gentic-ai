@@ -106,6 +106,29 @@ Other vendors return `IntegrationVendorNotImplementedError` until expanded.
 import { listRegisteredVendors, resolveAdapterRecord } from '@repo/integrations';
 ```
 
+## Pull sync + cadence (H9)
+
+Worker dispatch uses a normative **`PullSyncJobEnvelope`** (`tenantId`, `connectionId`,
+`opId`, `profileContentHash`, `connectorVersion`, `idempotencyKey`). Phase 1
+implements **`crm.contacts.read`** pull: cursor persistence in
+**`IntegrationSyncState`**, upsert facts in **`IntegrationChangelogFact`**, and
+**`IntegrationCadenceScheduler.runTick`** for profile cron.
+
+```ts
+import { createIntegrationPullSyncStack } from '@repo/integrations';
+
+const { pullSyncExecutor, cadenceScheduler } =
+  createIntegrationPullSyncStack(prisma);
+
+await pullSyncExecutor.execute(envelope, vendor);
+await cadenceScheduler.runTick();
+```
+
+Askable worker routes (Bearer **`INTEGRATION_WORKER_CRON_SECRET`**):
+
+- `POST /api/internal/integrations/pull-sync`
+- `POST /api/internal/integrations/scheduler-tick`
+
 ## Outbound HTTP (H4)
 
 `IntegrationOutboundClient` centralizes vendor HTTP with env tunables, per-tenant limits, read/mutating retry policy, and Phase 1 metrics hooks (Design Spec §8–§9.2).

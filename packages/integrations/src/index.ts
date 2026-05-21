@@ -4,6 +4,8 @@ export * from './profile/index.js';
 export * from './credentials/index.js';
 export * from './factory/create-integration-stack.js';
 export * from './factory/create-integration-runner-stack.js';
+export * from './factory/create-integration-pull-sync-stack.js';
+export * from './sync/index.js';
 export * from './outbound/index.js';
 export * from './adapters/index.js';
 export * from './ops/index.js';

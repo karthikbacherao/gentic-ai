@@ -96,6 +96,10 @@ export interface IntegrationRunRequest<TInput = unknown> {
   correlationId?: string;
   wmInstanceId?: string;
   wmStepId?: string;
+  /** Links audit + changelog rows for one pull batch (§3.5). */
+  changelogBatchId?: string;
+  /** When set, persisted on success audit boundary (§9). */
+  recordCount?: number;
 }
 
 export interface IntegrationOperation<

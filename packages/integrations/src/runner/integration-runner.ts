@@ -314,6 +314,11 @@ export class IntegrationRunner {
       correlationId: params.request.correlationId,
       wmInstanceId: params.request.wmInstanceId,
       wmStepId: params.request.wmStepId,
+      changelogBatchId: params.request.changelogBatchId,
+      recordCount:
+        params.outcome === `success`
+          ? params.request.recordCount
+          : undefined,
       ...outboundFields,
     });
     this.metrics.recordRunComplete({
