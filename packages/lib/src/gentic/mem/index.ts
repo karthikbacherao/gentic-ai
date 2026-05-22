@@ -38,7 +38,11 @@ export {
   type MemGraphSpaceOnNodeAdded,
 } from './mem-graph.schema';
 
-export type { MemWorkflowLlmProvider, MemWorkflowLlmRequest } from './workflow-llm-types';
+export type {
+  MemWorkflowLlmProvider,
+  MemWorkflowLlmRequest,
+  WmIntegrationToolContextPayload,
+} from './workflow-llm-types';
 export {
   memAddedWorkflowEventSchema,
   memNodeUpdatedWorkflowEventSchema,

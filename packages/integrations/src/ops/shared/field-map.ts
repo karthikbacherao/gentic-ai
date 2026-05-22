@@ -36,3 +36,90 @@ export function mergeFieldMap(
   return merged;
 
 }
+
+/**
+ * Inverts canonical → vendor map (first vendor key wins on collision).
+ */
+export function invertFieldMap(
+  fieldMap: Record<string, string>,
+): Record<string, string> {
+
+  const inverted: Record<string, string> = {};
+  for (const [canonical, vendor] of Object.entries(fieldMap)) {
+    if (!(vendor in inverted)) {
+      inverted[vendor] = canonical;
+    }
+  }
+  return inverted;
+
+}
+
+/**
+ * Maps canonical update fields to vendor property names; enforces allowlist.
+ *
+ * @param fields - Caller fields keyed by canonical names.
+ * @param fieldMap - Effective canonical → vendor map.
+ * @param writeAllowlist - Canonical keys permitted for PATCH.
+ */
+export function mapCanonicalFieldsToVendor(
+  fields: Record<string, unknown>,
+  fieldMap: Record<string, string>,
+  writeAllowlist: string[],
+): Record<string, unknown> {
+
+  const allow = new Set(writeAllowlist);
+  const properties: Record<string, unknown> = {};
+  for (const [canonicalKey, value] of Object.entries(fields)) {
+    if (!allow.has(canonicalKey)) {
+      continue;
+    }
+    const vendorKey = fieldMap[canonicalKey] ?? canonicalKey;
+    properties[vendorKey] = value;
+  }
+  return properties;
+
+}
+
+/**
+ * Maps a flat vendor record to canonical keys using inverted field map.
+ */
+export function mapVendorRecordToCanonical(
+  externalId: string | undefined,
+  record: Record<string, unknown>,
+  fieldMap: Record<string, string>,
+): Record<string, unknown> {
+
+  const inverted = invertFieldMap(fieldMap);
+  const out: Record<string, unknown> = {};
+  if (externalId) {
+    out.externalId = externalId;
+  }
+  for (const [vendorKey, value] of Object.entries(record)) {
+    const canonical = inverted[vendorKey] ?? vendorKey;
+    out[canonical] = value;
+  }
+  return out;
+
+}
+
+/**
+ * Maps a HubSpot v3 contact row to a flat canonical record.
+ */
+export function mapHubSpotContactToCanonical(
+  contact: { id?: string; properties?: Record<string, unknown> },
+  fieldMap: Record<string, string>,
+): Record<string, unknown> {
+
+  const props = contact.properties ?? {};
+  const inverted = invertFieldMap(fieldMap);
+  const out: Record<string, unknown> = {};
+  if (contact.id) {
+    out.externalId = contact.id;
+  }
+  for (const [vendorKey, value] of Object.entries(props)) {
+    const canonical = inverted[vendorKey] ?? vendorKey;
+    out[canonical] = value;
+  }
+  return out;
+
+}

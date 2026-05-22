@@ -1,0 +1,9 @@
+version: 1
+skillId: tool.phone.call.trigger
+name: Trigger phone call
+description: Outbound call via phone.call.trigger (Askable telephony).
+instructions: |
+  Use E.164 toE164. Pass tenantToken when the profile requires it.
+tool:
+  toolId: phone.call.trigger
+  safetyTier: high

@@ -6,6 +6,9 @@
 
 import { GoogleGenAI } from '@google/genai';
 
+import type { AgentToolDeclaration } from '@repo/lib/gentic/registry';
+import type { WmIntegrationToolContextPayload } from '@repo/lib/gentic/mem';
+
 import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('agent-mem-workflow-llm');
@@ -19,6 +22,8 @@ export type WorkflowLlmInboundBody = {
   userPrompt: string;
   temperature?: number;
   maxOutputChars?: number;
+  tools?: AgentToolDeclaration[];
+  toolContext?: WmIntegrationToolContextPayload;
 };
 
 function resolveGeminiApiKey(): string | null {
@@ -91,6 +96,22 @@ function extractOutputText(result: unknown): string {
 export async function completeAgentMemWorkflowLlm(
   input: WorkflowLlmInboundBody,
 ): Promise<string> {
+
+  if (
+    input.tools &&
+    input.tools.length > 0 &&
+    input.toolContext &&
+    input.purpose === `wm_step`
+  ) {
+    const { completeAgentMemWorkflowLlmWithTools } = await import(
+      `@/lib/agent-mem-workflow-llm-tools`
+    );
+    return completeAgentMemWorkflowLlmWithTools(
+      input,
+      input.tools,
+      input.toolContext,
+    );
+  }
 
   const apiKey = resolveGeminiApiKey();
   if (!apiKey) {

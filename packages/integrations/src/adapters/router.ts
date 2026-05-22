@@ -15,7 +15,17 @@
 import { handlersToAdapterRecord } from './contracts.js';
 import type { Phase1AdapterHandlers } from './contracts.js';
 import { IntegrationUnknownVendorError } from './errors.js';
+import { createAskableHandlers } from './askable.js';
+import { createCalComHandlers } from './cal-com.js';
+import { createCalendlyHandlers } from './calendly.js';
+import { createGoogleHandlers } from './google.js';
 import { createHubspotHandlers } from './hubspot.js';
+import { createLeadsquaredHandlers } from './leadsquared.js';
+import { createResendHandlers } from './resend.js';
+import { createSalesforceHandlers } from './salesforce.js';
+import { createSendgridHandlers } from './sendgrid.js';
+import { createSmtpHandlers } from './smtp.js';
+import { createZohoHandlers } from './zoho.js';
 import { createStubVendorHandlers } from './stub-vendor.js';
 
 /** Phase 1 vendors from Management Plan §4.6 (union of op allowlists). */
@@ -39,16 +49,16 @@ type VendorHandlerFactory = () => Phase1AdapterHandlers;
 
 const VENDOR_HANDLER_FACTORIES: Record<string, VendorHandlerFactory> = {
   hubspot: createHubspotHandlers,
-  salesforce: () => createStubVendorHandlers(`salesforce`),
-  leadsquared: () => createStubVendorHandlers(`leadsquared`),
-  zoho: () => createStubVendorHandlers(`zoho`),
-  google: () => createStubVendorHandlers(`google`),
-  sendgrid: () => createStubVendorHandlers(`sendgrid`),
-  resend: () => createStubVendorHandlers(`resend`),
-  smtp: () => createStubVendorHandlers(`smtp`),
-  calendly: () => createStubVendorHandlers(`calendly`),
-  cal_com: () => createStubVendorHandlers(`cal_com`),
-  askable: () => createStubVendorHandlers(`askable`),
+  salesforce: createSalesforceHandlers,
+  leadsquared: createLeadsquaredHandlers,
+  zoho: createZohoHandlers,
+  google: createGoogleHandlers,
+  sendgrid: createSendgridHandlers,
+  resend: createResendHandlers,
+  smtp: createSmtpHandlers,
+  calendly: createCalendlyHandlers,
+  cal_com: createCalComHandlers,
+  askable: createAskableHandlers,
 };
 
 /**

@@ -1,0 +1,14 @@
+version: 1
+agentId: askable.integration.email
+name: Integration email agent
+description: Sends transactional email via email.send (Phase 1 send-only).
+suggestedUse: WM notify steps after CRM or summary steps; not for drafting copy (use askable.email_drafter).
+systemPrompt: |
+  You send email through the tenant mail integration using email.send only.
+  Do not simulate delivery. Use to, subject, and bodyText or bodyHtml from the task.
+  Pass connectionId for the mail integration. Use idempotencyKey when the task is retried.
+modelByTask:
+  default: preset_gemini_3_flash_preview
+  email_send: preset_gemini_3_flash_preview
+skillIds:
+  - tool.email.send

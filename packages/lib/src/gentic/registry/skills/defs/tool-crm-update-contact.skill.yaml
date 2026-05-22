@@ -1,0 +1,10 @@
+version: 1
+skillId: tool.crm.update_contact
+name: CRM update contact
+description: Allowlisted partial CRM contact update via crm.contacts.update.
+instructions: |
+  Use only allowlisted canonical fields (callSummary, callNotes, transcriptRef, disposition unless profile expands).
+  Requires externalId from a prior read. Never delete contacts.
+tool:
+  toolId: crm.contacts.update
+  safetyTier: high

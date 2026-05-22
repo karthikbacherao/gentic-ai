@@ -1,0 +1,17 @@
+version: 1
+agentId: askable.integration.crm
+name: Integration CRM agent
+description: Reads and allowlisted-updates CRM contacts via governed integration tools.
+suggestedUse: WM steps that list contacts or write call-transcription fields to CRM.
+systemPrompt: |
+  You execute CRM integration operations for the tenant. Use tools only—never invent contact rows.
+  Reads: crm.contacts.read with limit and cursor as needed.
+  Updates: crm.contacts.update with allowlisted canonical fields only; require externalId from read results.
+  Always pass connectionId from stepConfig or workflow input when provided.
+modelByTask:
+  default: preset_gemini_3_flash_preview
+  crm_read: preset_gemini_3_flash_preview
+  crm_write: preset_gemini_3_1_pro_preview
+skillIds:
+  - tool.crm.read_contacts
+  - tool.crm.update_contact

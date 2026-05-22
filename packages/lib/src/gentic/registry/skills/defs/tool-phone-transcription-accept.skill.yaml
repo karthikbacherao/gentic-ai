@@ -1,0 +1,9 @@
+version: 1
+skillId: tool.phone.transcription.accept
+name: Accept call transcription
+description: Ingest verified transcription via phone.transcription.accept.
+instructions: |
+  Use after a call completes to record transcript metadata for audit and optional CRM follow-up.
+tool:
+  toolId: phone.transcription.accept
+  safetyTier: medium

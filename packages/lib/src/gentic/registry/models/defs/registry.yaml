@@ -6,6 +6,10 @@ taskDefaults:
   extract_structured: preset_gemini_3_1_flash_lite
   browse: preset_gemini_3_flash_preview
   crm_write: preset_gemini_3_1_pro_preview
+  crm_read: preset_gemini_3_flash_preview
+  email_send: preset_gemini_3_flash_preview
+  calendar_schedule: preset_gemini_3_flash_preview
+  telephony_ops: preset_gemini_3_flash_preview
 presets:
   preset_gemini_3_flash_preview:
     provider: gemini

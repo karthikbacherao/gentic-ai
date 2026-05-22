@@ -1,4 +1,7 @@
 import {
+  agentUsesIntegrationTools,
+  buildIntegrationToolDeclarations,
+  resolveWmIntegrationToolContext,
   tryHydrateWmDispatchEnvelopeWithPackagedRegistries,
   type HydratedAgentDispatch,
   type WorkflowDispatchPayload,
@@ -117,6 +120,10 @@ export async function runWmStepAgent(
   const systemPrompt = buildAgentSystemPrompt(hydrated);
   const userPrompt = buildStepUserPrompt(dispatch);
 
+  const integrationTools = agentUsesIntegrationTools(hydrated)
+    ? buildIntegrationToolDeclarations(hydrated)
+    : undefined;
+
   const llmResult = await callWorkflowLlmWithDiagnostics({
     tenantId: dispatch.tenantId,
     traceId: dispatch.correlationId ?? dispatch.taskId,
@@ -126,6 +133,10 @@ export async function runWmStepAgent(
     userPrompt,
     temperature: hydrated.preset?.temperature,
     maxOutputChars: maxOutputCharsForPreset(hydrated),
+    tools: integrationTools,
+    toolContext: integrationTools?.length
+      ? resolveWmIntegrationToolContext(dispatch)
+      : undefined,
   });
 
   if (!llmResult.ok) {

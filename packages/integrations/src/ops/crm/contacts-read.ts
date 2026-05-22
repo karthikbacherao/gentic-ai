@@ -44,6 +44,12 @@ export const crmContactsReadDefaultFieldMapByVendor: Record<
 > = {
   hubspot: { email: `email`, firstName: `firstname`, lastName: `lastname` },
   salesforce: { email: `Email`, firstName: `FirstName`, lastName: `LastName` },
+  leadsquared: {
+    email: `EmailAddress`,
+    firstName: `FirstName`,
+    lastName: `LastName`,
+  },
+  zoho: { email: `Email`, firstName: `First_Name`, lastName: `Last_Name` },
 };
 
 export const crmContactsReadCadenceContract: CadenceContract = {

@@ -7,7 +7,7 @@ export const PHASE1_ADMIN_VENDORS = [
   { id: `leadsquared`, label: `LeadSquared`, connectionKind: `crm` },
   { id: `zoho`, label: `Zoho`, connectionKind: `crm` },
   { id: `resend`, label: `Resend`, connectionKind: `api` },
-  { id: `smtp`, label: `SMTP`, connectionKind: `api` },
+  { id: `smtp`, label: `SMTP`, connectionKind: `smtp` },
   { id: `calendly`, label: `Calendly`, connectionKind: `api` },
   { id: `cal_com`, label: `Cal.com`, connectionKind: `api` },
   { id: `askable`, label: `Askable Telephony`, connectionKind: `telephony` },

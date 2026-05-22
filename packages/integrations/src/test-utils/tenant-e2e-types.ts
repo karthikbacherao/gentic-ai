@@ -1,0 +1,50 @@
+/**
+ * Types for opt-in tenant integration E2E (live vendor HTTP).
+ */
+
+import type { Phase1OperationId } from '../ops/phase1-operation-ids.js';
+
+export type TenantOpProbe = {
+  connectionId: string;
+  vendor: string;
+  displayName: string | null;
+  opId: Phase1OperationId;
+  toolName: string;
+  profileContentHash: string;
+  connectorVersion: string;
+};
+
+export type TenantE2eEnv = {
+  allowMutations: boolean;
+  emailTo?: string;
+  crmExternalId?: string;
+  phoneE164?: string;
+  askableTenantToken?: string;
+  meetingExternalId?: string;
+};
+
+export type TenantE2eProbeResult =
+  | {
+      probe: TenantOpProbe;
+      status: `ok`;
+      result: unknown;
+    }
+  | {
+      probe: TenantOpProbe;
+      status: `skipped`;
+      reason: string;
+    }
+  | {
+      probe: TenantOpProbe;
+      status: `failed`;
+      error: string;
+    };
+
+export type TenantE2eRunReport = {
+  tenantId: string;
+  configuredProbes: number;
+  ok: number;
+  skipped: number;
+  failed: number;
+  results: TenantE2eProbeResult[];
+};

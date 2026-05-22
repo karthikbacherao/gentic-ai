@@ -1,0 +1,9 @@
+version: 1
+skillId: tool.calendar.meeting.cancel
+name: Cancel calendar meeting
+description: Cancel a meeting via calendar.meeting.cancel.
+instructions: |
+  Requires externalMeetingId from a prior create or CRM reference.
+tool:
+  toolId: calendar.meeting.cancel
+  safetyTier: medium

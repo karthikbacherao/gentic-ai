@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { ADAPTER_KEY_LIST_CONTACTS } from './contracts.js';
+import {
+  ADAPTER_KEY_CREATE_MEETING,
+  ADAPTER_KEY_LIST_CONTACTS,
+  ADAPTER_KEY_SEND_EMAIL,
+  ADAPTER_KEY_TRIGGER_CALL,
+} from './contracts.js';
 import { IntegrationUnknownVendorError } from './errors.js';
-import { IntegrationVendorNotImplementedError } from './errors.js';
 import {
   listRegisteredVendors,
   resolveAdapterRecord,
@@ -22,15 +26,24 @@ describe('adapter router', () => {
     expect(typeof record[ADAPTER_KEY_LIST_CONTACTS]).toBe(`function`);
   });
 
-  it('stub vendor throws on CRM read', async () => {
+  it(`wires sendgrid sendEmailRaw`, () => {
+    const record = resolveAdapterRecord(`sendgrid`);
+    expect(typeof record[ADAPTER_KEY_SEND_EMAIL]).toBe(`function`);
+  });
+
+  it(`wires cal_com calendar handlers`, () => {
+    const record = resolveAdapterRecord(`cal_com`);
+    expect(typeof record[ADAPTER_KEY_CREATE_MEETING]).toBe(`function`);
+  });
+
+  it(`wires askable triggerCallRaw`, () => {
+    const record = resolveAdapterRecord(`askable`);
+    expect(typeof record[ADAPTER_KEY_TRIGGER_CALL]).toBe(`function`);
+  });
+
+  it(`wires salesforce listContactsRaw`, () => {
     const record = resolveAdapterRecord(`salesforce`);
-    const handler = record[ADAPTER_KEY_LIST_CONTACTS] as (
-      ctx: unknown,
-      input: unknown,
-    ) => Promise<unknown>;
-    await expect(handler({}, {})).rejects.toBeInstanceOf(
-      IntegrationVendorNotImplementedError,
-    );
+    expect(typeof record[ADAPTER_KEY_LIST_CONTACTS]).toBe(`function`);
   });
 
   it('rejects unknown vendor', () => {

@@ -1,0 +1,9 @@
+version: 1
+skillId: tool.calendar.meeting.create
+name: Create calendar meeting
+description: Schedule a meeting via calendar.meeting.create.
+instructions: |
+  Use provider-native scheduling. Pass ISO-8601 startAt/endAt and attendeeEmails when required by the task.
+tool:
+  toolId: calendar.meeting.create
+  safetyTier: medium

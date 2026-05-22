@@ -10,6 +10,11 @@ export const PACKAGED_AGENT_IDS = [
   'askable.structured_extract',
   'askable.web_fetch',
   'askable.crm_update',
+  'askable.integration.crm',
+  'askable.integration.email',
+  'askable.integration.calendar',
+  'askable.integration.telephony',
+  'askable.wm_lead_email',
 ] as const;
 
 export type PackagedAgentId = (typeof PACKAGED_AGENT_IDS)[number];

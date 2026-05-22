@@ -1,0 +1,10 @@
+version: 1
+skillId: tool.email.send
+name: Send email
+description: Transactional email via email.send (Phase 1 send-only).
+instructions: |
+  Send real email through the tenant mail integration—do not claim delivery without calling email.send.
+  Include idempotencyKey when retrying the same logical send.
+tool:
+  toolId: email.send
+  safetyTier: medium

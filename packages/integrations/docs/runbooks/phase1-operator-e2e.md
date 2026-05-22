@@ -2,7 +2,16 @@
 
 Step-by-step guide to configure a **tenant**, add an **integration connection** (UI), and verify **worker execution** (console / curl). Complements [secrets-gcp-sm.md](./secrets-gcp-sm.md), [worker-operations.md](./worker-operations.md), and the [Integrations Management Plan](../../../apps/askable/docs/architecture-voice-led-agents/design-docs/Askable-Integrations-Management-Plan.md).
 
-**Phase 1 reference path:** **HubSpot CRM** (`crm.contacts.read` / `crm.contacts.update`) — the only vendor with live validate-on-save and wired CRM adapter.
+**Phase 1 reference paths (H33 — one live vendor per category):**
+
+| Category | Vendor | Runbook |
+|----------|--------|---------|
+| CRM | HubSpot | [hubspot-crm-reference.md](./hubspot-crm-reference.md) |
+| Email | SendGrid | [sendgrid-email-reference.md](./sendgrid-email-reference.md) |
+| Calendar | Cal.com | [cal-com-calendar-reference.md](./cal-com-calendar-reference.md) |
+| Phone | Askable telephony | [askable-telephony-reference.md](./askable-telephony-reference.md) |
+
+Full vendor index: [runbooks README](./README.md). Sample WM: [`integration-crm-email-notify.md`](../../../workflow-manager/content/workflows/integration-crm-email-notify.md).
 
 ---
 
@@ -215,6 +224,24 @@ curl -s -X POST -H "Authorization: Bearer $SECRET" -H "Content-Type: application
 ```
 
 Stable tool names also include legacy aliases (e.g. `crm.read_contacts`); see `@repo/integrations/skills` tool registry.
+
+### 2b. Tool dispatch — update contact (allowlisted fields)
+
+Requires profile **`crm.contacts.update`** with **`writeAllowlist`** and **`fieldMap`** (see [hubspot-crm-reference.md](./hubspot-crm-reference.md)). Use a contact **`externalId`** from step 2.
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $SECRET" -H "Content-Type: application/json" \
+  "$BASE/api/internal/integrations/tool-dispatch" \
+  -d "{
+    \"tenantId\": \"$TENANT\",
+    \"toolName\": \"crm.contacts.update\",
+    \"args\": {
+      \"connectionId\": \"$CONN\",
+      \"externalId\": \"HUBSPOT_CONTACT_ID\",
+      \"fields\": { \"callSummary\": \"Test summary from Phase 1 E2E\" }
+    }
+  }" | jq
+```
 
 ### 3. Pull sync (changelog + cursor)
 

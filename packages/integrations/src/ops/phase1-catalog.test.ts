@@ -8,7 +8,6 @@ import {
   registerPhase1Operations,
 } from './index.js';
 import { IntegrationRunner } from '../runner/integration-runner.js';
-import { IntegrationVendorNotImplementedError } from '../adapters/errors.js';
 
 describe('Phase 1 operation catalog', () => {
   it('lists seven stable op ids', () => {
@@ -82,15 +81,18 @@ describe('Phase 1 operation catalog', () => {
     expect(result).toEqual({ contacts: [], nextCursor: undefined });
   });
 
-  it('non-hubspot CRM vendor throws not implemented', async () => {
+  it(`salesforce crm read uses wired adapter (H15)`, async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ records: [] }), { status: 200 }),
+    );
     const runner = new IntegrationRunner({
       prisma: {} as never,
       connectionCredentials: {
         resolveActiveConnectionSecret: async () => ({
-          secretPlaintext: `k`,
+          secretPlaintext: `sf-token`,
         }),
       } as never,
-      outbound: { fetch: async () => new Response() } as never,
+      outbound: { fetch: fetchImpl } as never,
       audit: { emitRunBoundary: async () => {} },
       connectionResolver: {
         resolveRunScope: async () => ({
@@ -100,20 +102,22 @@ describe('Phase 1 operation catalog', () => {
           secretVersion: `1`,
           profileContentHash: `sha`,
           connectorVersion: `salesforce-rest@1.0.0`,
-          effectiveFieldMap: {},
+          effectiveFieldMap: { email: `Email` },
+          effectiveFilters: {
+            instanceUrl: `https://example.my.salesforce.com`,
+          },
         }),
       },
     });
     registerPhase1Operations(runner);
-    await expect(
-      runner.executeRun({
-        tenantId: `t`,
-        opId: `crm.contacts.read`,
-        connectionId: `c1`,
-        profileContentHash: `sha`,
-        capabilityTier: 1,
-        input: {},
-      }),
-    ).rejects.toBeInstanceOf(IntegrationVendorNotImplementedError);
+    const result = await runner.executeRun({
+      tenantId: `t`,
+      opId: `crm.contacts.read`,
+      connectionId: `c1`,
+      profileContentHash: `sha`,
+      capabilityTier: 1,
+      input: {},
+    });
+    expect(result).toEqual({ contacts: [], nextCursor: undefined });
   });
 });

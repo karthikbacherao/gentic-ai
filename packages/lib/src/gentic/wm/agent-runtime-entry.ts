@@ -20,3 +20,18 @@ export {
 } from './hydrate-agent-dispatch';
 export { WM_HITL_SYSTEM_AGENT_ID } from './hitl-constants';
 export { WM_LEAD_EMAIL_SEND_AGENT_ID } from './lead-email-constants';
+export {
+  INTEGRATION_CRM_AGENT_ID,
+  INTEGRATION_EMAIL_AGENT_ID,
+  INTEGRATION_CALENDAR_AGENT_ID,
+  INTEGRATION_TELEPHONY_AGENT_ID,
+  PACKAGED_INTEGRATION_AGENT_IDS,
+  isPackagedIntegrationAgentId,
+} from './integration-agent-ids';
+export {
+  PHASE1_INTEGRATION_TOOL_BY_ID,
+  agentUsesIntegrationTools,
+  buildIntegrationToolDeclarations,
+  resolveWmIntegrationToolContext,
+  type WmIntegrationToolContext,
+} from './integration-tools';

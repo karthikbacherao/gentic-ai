@@ -60,7 +60,47 @@ describe('IntegrationConnectionResolver', () => {
       connectionId: `conn-1`,
     });
     expect(scope.connectionId).toBe(`conn-1`);
-    expect(scope.effectiveFieldMap).toEqual({ email: `email` });
+    expect(scope.effectiveFieldMap).toEqual({
+      email: `email`,
+      firstName: `firstname`,
+      lastName: `lastname`,
+    });
+  });
+
+  it('applies default write allowlist for crm.contacts.update', async () => {
+    const findFirst = vi.fn().mockResolvedValue({
+      id: `conn-1`,
+      vendor: `hubspot`,
+      secretResourceName: `r`,
+      secretVersion: `1`,
+      profile: {
+        profileContentHash: `sha256:abc`,
+        connectorVersion: `hubspot-crm@1.0.0`,
+        opConfigs: [
+          {
+            opId: `crm.contacts.update`,
+            fieldMap: {},
+            writeAllowlist: null,
+          },
+        ],
+      },
+    });
+    const prisma = {
+      integrationConnection: {
+        findMany: vi.fn(),
+        findFirst,
+      },
+    };
+    const resolver = new IntegrationConnectionResolver(prisma as never);
+    const scope = await resolver.resolveRunScope({
+      tenantId: `tenant-a`,
+      opId: `crm.contacts.update`,
+      profileContentHash: `sha256:abc`,
+      access: ACCESS,
+      connectionId: `conn-1`,
+    });
+    expect(scope.writeAllowlist).toContain(`callSummary`);
+    expect(scope.effectiveFieldMap.callSummary).toBe(`call_summary`);
   });
 
   it('fails when profile hash mismatches', async () => {

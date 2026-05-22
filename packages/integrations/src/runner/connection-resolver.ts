@@ -17,6 +17,10 @@ import { IntegrationConnectionStatus } from '@repo/database/client';
 
 import type { IntegrationOpAccess } from './contracts.js';
 import {
+  resolveEffectiveFieldMap,
+  resolveEffectiveWriteAllowlist,
+} from '../profile/resolve-effective-field-map.js';
+import {
   IntegrationConnectionAmbiguousError,
   IntegrationConnectionRequiredError,
   IntegrationConnectorVersionMismatchError,
@@ -32,7 +36,8 @@ export interface ResolvedIntegrationRunScope {
   secretVersion: string;
   profileContentHash: string;
   connectorVersion: string;
-  effectiveFieldMap: Record<string, unknown>;
+  effectiveFieldMap: Record<string, string>;
+  effectiveFilters?: Record<string, unknown>;
   writeAllowlist?: string[];
 }
 
@@ -107,6 +112,14 @@ export class IntegrationConnectionResolver {
     if (!opConfig) {
       throw new IntegrationProfileNotFoundError(connectionId, input.opId);
     }
+    const profileFieldMap =
+      opConfig.fieldMap && typeof opConfig.fieldMap === `object`
+        ? (opConfig.fieldMap as Record<string, unknown>)
+        : {};
+    const profileFilters =
+      opConfig.filters && typeof opConfig.filters === `object`
+        ? (opConfig.filters as Record<string, unknown>)
+        : undefined;
     return {
       connectionId: connection.id,
       vendor,
@@ -114,8 +127,16 @@ export class IntegrationConnectionResolver {
       secretVersion: connection.secretVersion,
       profileContentHash: profile.profileContentHash,
       connectorVersion: profile.connectorVersion,
-      effectiveFieldMap: opConfig.fieldMap as Record<string, unknown>,
-      writeAllowlist: opConfig.writeAllowlist as string[] | undefined,
+      effectiveFieldMap: resolveEffectiveFieldMap(
+        vendor,
+        input.opId,
+        profileFieldMap,
+      ),
+      effectiveFilters: profileFilters,
+      writeAllowlist: resolveEffectiveWriteAllowlist(
+        input.opId,
+        opConfig.writeAllowlist,
+      ),
     };
 
   }

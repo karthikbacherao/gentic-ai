@@ -1,0 +1,11 @@
+version: 1
+skillId: tool.crm.read_contacts
+name: CRM read contacts
+description: Pulls CRM contacts via crm.contacts.read (read-only).
+instructions: |
+  Use when the workflow step needs a contact list or single page of contacts.
+  Always pass connectionId from stepConfig or workflow input when the tenant has multiple CRM connections.
+  Do not simulate CRM data—call crm.contacts.read and summarize the tool result.
+tool:
+  toolId: crm.contacts.read
+  safetyTier: low

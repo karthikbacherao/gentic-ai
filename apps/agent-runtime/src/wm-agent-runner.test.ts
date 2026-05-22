@@ -15,7 +15,10 @@ vi.mock("./workflow-llm-provider.js", () => ({
   callWorkflowLlmWithDiagnostics: vi.fn(),
 }));
 
-import { tryHydrateWmDispatchEnvelopeWithPackagedRegistries } from "@repo/lib/gentic/wm/agent-runtime-entry";
+import {
+  INTEGRATION_CRM_AGENT_ID,
+  tryHydrateWmDispatchEnvelopeWithPackagedRegistries,
+} from "@repo/lib/gentic/wm/agent-runtime-entry";
 import {
   callWorkflowLlmWithDiagnostics,
   getWorkflowLlmProviderIfConfigured,
@@ -128,5 +131,70 @@ describe("runWmStepAgent", () => {
       agentId: "askable.generic",
       modelTaskKey: "default",
     });
+  });
+
+  it("passes integration tools to workflow LLM for integration CRM agent", async () => {
+    vi.mocked(tryHydrateWmDispatchEnvelopeWithPackagedRegistries).mockReturnValue({
+      ok: true,
+      hydrated: {
+        agentId: INTEGRATION_CRM_AGENT_ID,
+        agent: {
+          version: 1,
+          agentId: INTEGRATION_CRM_AGENT_ID,
+          systemPrompt: "CRM ops",
+          modelByTask: { default: "preset_gemini_3_flash_preview" },
+          skillIds: ["tool.crm.read_contacts", "tool.crm.update_contact"],
+          tools: [],
+        },
+        skills: [
+          {
+            version: 1,
+            skillId: "tool.crm.read_contacts",
+            tool: { toolId: "crm.contacts.read" },
+          },
+          {
+            version: 1,
+            skillId: "tool.crm.update_contact",
+            tool: { toolId: "crm.contacts.update" },
+          },
+        ],
+        modelTaskKey: "default",
+        presetId: "preset_gemini_3_flash_preview",
+        preset: {
+          provider: "gemini",
+          modelId: "gemini-3-flash-preview",
+          temperature: 0.3,
+        },
+      },
+    });
+    vi.mocked(getWorkflowLlmProviderIfConfigured).mockReturnValue(async () => "");
+    vi.mocked(callWorkflowLlmWithDiagnostics).mockResolvedValue({
+      ok: true,
+      text: "CRM step done.",
+    });
+
+    const dispatch = {
+      ...baseDispatch,
+      agentId: INTEGRATION_CRM_AGENT_ID,
+      task: { instructions: "Read 5 contacts and summarize." },
+      stepConfig: { connectionId: "conn-hubspot" },
+    };
+
+    await runWmStepAgent(dispatch);
+
+    expect(callWorkflowLlmWithDiagnostics).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tools: expect.arrayContaining([
+          expect.objectContaining({ name: "crm.contacts.read" }),
+          expect.objectContaining({ name: "crm.contacts.update" }),
+        ]),
+        toolContext: expect.objectContaining({
+          tenantId: "ten-1",
+          connectionId: "conn-hubspot",
+          wmInstanceId: "inst-1",
+          wmStepId: "step_a",
+        }),
+      }),
+    );
   });
 });

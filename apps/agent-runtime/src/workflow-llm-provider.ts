@@ -100,6 +100,8 @@ async function callWorkflowLlmHttp(req: MemWorkflowLlmRequest, url: string): Pro
     userPrompt: req.userPrompt,
     temperature: req.temperature,
     maxOutputChars: req.maxOutputChars,
+    tools: req.tools,
+    toolContext: req.toolContext,
   };
 
   try {

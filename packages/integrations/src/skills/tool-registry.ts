@@ -22,6 +22,10 @@ import {
 import { EMAIL_SEND_OP_ID, emailSendAccess } from '../ops/email/send.js';
 import { PHONE_CALL_TRIGGER_OP_ID } from '../ops/phone/call-trigger.js';
 import { phoneCallTriggerAccess } from '../ops/phone/call-trigger.js';
+import {
+  PHONE_TRANSCRIPTION_ACCEPT_OP_ID,
+  phoneTranscriptionAcceptAccess,
+} from '../ops/phone/transcription-accept.js';
 import type { IntegrationOpAccess } from '../runner/contracts.js';
 import type { IntegrationToolBinding } from './types.js';
 
@@ -121,6 +125,19 @@ const PHONE_CALL_BINDING: IntegrationToolBinding = {
   }),
 };
 
+const PHONE_TRANSCRIPTION_BINDING: IntegrationToolBinding = {
+  toolName: `phone.transcription.accept`,
+  opId: PHONE_TRANSCRIPTION_ACCEPT_OP_ID,
+  defaultCapabilityTier: 2,
+  mapArgs: (args) => ({
+    callId: args.callId,
+    tenantToken: args.tenantToken,
+    transcriptSummary: args.transcriptSummary,
+    transcriptRef: args.transcriptRef,
+    disposition: args.disposition,
+  }),
+};
+
 const BINDINGS: IntegrationToolBinding[] = [
   CRM_READ_BINDING,
   CRM_UPDATE_BINDING,
@@ -129,6 +146,7 @@ const BINDINGS: IntegrationToolBinding[] = [
   CALENDAR_CREATE_BINDING,
   CALENDAR_CANCEL_BINDING,
   PHONE_CALL_BINDING,
+  PHONE_TRANSCRIPTION_BINDING,
 ];
 
 const byToolName = new Map<string, IntegrationToolBinding>(
@@ -142,6 +160,7 @@ const accessByOpId = new Map<string, IntegrationOpAccess>([
   [CALENDAR_MEETING_CREATE_OP_ID, calendarMeetingCreateAccess],
   [CALENDAR_MEETING_CANCEL_OP_ID, calendarMeetingCancelAccess],
   [PHONE_CALL_TRIGGER_OP_ID, phoneCallTriggerAccess],
+  [PHONE_TRANSCRIPTION_ACCEPT_OP_ID, phoneTranscriptionAcceptAccess],
 ]);
 
 /**

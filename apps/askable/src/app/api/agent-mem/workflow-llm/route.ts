@@ -95,6 +95,11 @@ export async function POST(request: NextRequest) {
       temperature: typeof o.temperature === 'number' ? o.temperature : undefined,
       maxOutputChars:
         typeof o.maxOutputChars === 'number' ? o.maxOutputChars : undefined,
+      tools: Array.isArray(o.tools) ? (o.tools as never) : undefined,
+      toolContext:
+        o.toolContext && typeof o.toolContext === `object`
+          ? (o.toolContext as never)
+          : undefined,
     });
 
     return NextResponse.json({ text });

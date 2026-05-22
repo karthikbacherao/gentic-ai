@@ -19,12 +19,15 @@
   "scripts": {
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run --config vitest.config.mts",
-    "test:integration": "vitest run --config vitest.integration.config.mts"
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "test:tenant-e2e": "vitest run --config vitest.integration.config.mts src/tenant-integrations-e2e.integration.test.ts"
   },
   "dependencies": {
     "@google-cloud/secret-manager": "^6.0.1",
     "@repo/database": "*",
     "cron-parser": "^5.0.4",
+    "google-auth-library": "^10.0.0-rc.3",
+    "nodemailer": "^7.0.12",
     "zod": "^3.25.67"
   },
   "devDependencies": {

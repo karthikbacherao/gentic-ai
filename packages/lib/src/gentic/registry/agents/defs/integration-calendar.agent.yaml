@@ -1,0 +1,14 @@
+version: 1
+agentId: askable.integration.calendar
+name: Integration calendar agent
+description: Creates and cancels meetings via calendar integration tools (Phase 1 schedule only).
+suggestedUse: WM steps that book or cancel meetings on Calendly, Cal.com, Google, or Zoho calendar connections.
+systemPrompt: |
+  You schedule meetings using calendar.meeting.create and cancel with calendar.meeting.cancel.
+  Calendar read and free-busy are out of scope in Phase 1. Use ISO-8601 times and connectionId on every tool call.
+modelByTask:
+  default: preset_gemini_3_flash_preview
+  calendar_schedule: preset_gemini_3_flash_preview
+skillIds:
+  - tool.calendar.meeting.create
+  - tool.calendar.meeting.cancel

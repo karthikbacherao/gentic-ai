@@ -3,7 +3,7 @@
 | Field | Value |
 |--------|--------|
 | **Purpose** | Ordered delivery plan for Phase 1 platform capabilities aligned with [Askable-Gentic-AI-Platform-Architecture-Spec.md](./Askable-Gentic-AI-Platform-Architecture-Spec.md) |
-| **Status** | Draft |
+| **Status** | Active — integrations **COMPLETE (Phase 1)**; other streams per master table |
 | **Audience** | Engineering leads, platform squads, product |
 
 ## How to read this document
@@ -309,7 +309,7 @@ Normative design: [Askable-Knowledge-Graph-Design-Specification.md](./design-doc
 | FS API | CRUD with attribution; Phase 1 in-memory backing | B7.2 |
 | Unified operator UI | Memory / learnings / knowledge views; workflow authoring | Ties B5 + B7 |
 
-### H. Integrations — **COMPLETE (platform)** · **vendor catalog backlog (H14+)**
+### H. Integrations — **COMPLETE (Phase 1)**
 
 | Doc | Status | Purpose |
 |-----|--------|---------|
@@ -335,46 +335,46 @@ Select backend per environment via **`INTEGRATION_SECRET_BACKEND`** (`gcp_secret
 | **H4** | **COMPLETE** | **`IntegrationOutboundClient`** in **`packages/integrations`** — **env-configurable** timeouts, read retry/backoff, `429` / `Retry-After`, per-tenant **concurrency / RPM**; **`mutatingRetryPolicy`**; emit **API-layer metrics** (attempt counts, **`httpStatus`**, granular **`vendorErrorCode`** / **`errorClass`**) per **§9.2** | `src/outbound/*` + unit tests; exported via `@repo/integrations` / `./outbound` | Design **§8**, **§9.2** |
 | **H5** | **COMPLETE** | **Runner registry** in **`packages/integrations`** — **worker pods** (**§14**, unchanged); **`connectionId`** + **`profileContentHash`**; B7.3; **`IntegrationAuditEvent`**; **action counters** + **minimal** `integration_run_duration_ms` per **§9.2** | `createIntegrationRunnerStack`, `IntegrationRunner`, `IntegrationRunnerRegistry`, audit service; ops register in **H6** | Design **§2**, **§6**, **§9**, **§9.2**, **§11**, **§14** |
 | **H6** | **COMPLETE** | **`packages/integrations/src/ops/`** — P1 **`opId`** set + **`mutatingRetryPolicy`** + **`connectorVersion`** pins (same catalog as before) | Seven ops + `registerPhase1Operations`; adapters deferred to **H7** | Design **§1.7**, **§6**, **§7**; Plan **§4.6** |
-| **H7** | **COMPLETE** | **`packages/integrations/src/adapters/`** + router — vendor list per Plan **§4.6**; **L7** only | `resolveAdapterRecord`; HubSpot CRM reference; stub handlers for remaining vendors | Design **§2**, **§7** |
+| **H7** | **COMPLETE** | **`packages/integrations/src/adapters/`** + router — full Plan **§4.6** vendor list | Live L7 handlers for all Phase 1 vendors | Design **§2**, **§7** |
 | **H12** | **COMPLETE** | **Supabase Vault credentials backend** — **`SupabaseVaultCredentialsProvider`**; **`secretBackend`** on connection rows; Vault uuid in **`secretResourceName`**; env **`INTEGRATION_SECRET_BACKEND=supabase_vault`**; backend mismatch fail-closed; same validate-on-save / rotation / soft-delete semantics as **H2** | Migration **`20260521043400_askable_integration_secret_backend`** (or column from **`20260521043340`**); runbook [`packages/integrations/docs/runbooks/supabase-vault.md`](../../../../packages/integrations/docs/runbooks/supabase-vault.md) | Design **§4**, **§1.7**; Plan **§4.3.1** |
 | **H8** | **COMPLETE** | **Askable Admin** + **`/cms/*` scoping bundles** — permissions from **vendor official API docs**, mapped to **Phase 1 `opId`s** only (**§5.1**); **§4.5.2** validate-on-save, write-only mask, Replace key, soft delete; profile UI + **`profileContentHash`** | Least-privilege onboarding traceable to vendor docs | Plan **§4.5.1**; Design **§3**, **§5**, **§5.1** |
 | **H9** | **COMPLETE** | **Pull sync + cadence** — WM / scheduler ticks on **workers**; job envelope carries **`tenantId`**, **`connectionId`**, **`opId`**, **`profileContentHash`**, **`connectorVersion`**, idempotency key; persist **cursors** + append **`IntegrationChangelogFact`** (upsert/tombstone, dedupe index) | Durable incremental sync trail | Plan **§2.1**, **§8** exit; Design **§3.5**, **§10**, **§14** |
 | **H10** | **COMPLETE** | **Skills / registry** — `toolCall` → **`opId`**; tool / WM payloads require **explicit `connectionId`** when multiple connections match (**fail closed** if ambiguous); dispatch via **agent-runtime** to integration workers | Multi-connection CRM correctness | [`Agent-Skills-Design-Doc.md`](./design-docs/Agent-Skills-Design-Doc.md); Design **§1.7**, **§11**, **§10** |
-| **H11** | **COMPLETE** | **Unit tests + runbooks** — 81+ unit tests in **`@repo/integrations`** (profile hash, outbound classify, metrics cardinality, **`mutatingRetryPolicy`** matrix, GCP SM + Vault credential lifecycle, connection resolution); ops runbooks under **`packages/integrations/docs/runbooks/`** | `npm test` in **`packages/integrations`** | Design **§4**, **§8**, **§9.2**; Plan **§8** |
+| **H11** | **COMPLETE** | **Unit tests + runbooks** — **106** unit tests in **`@repo/integrations`** (incl. **`phase1-vendor-catalog.test.ts`** H31); per-vendor runbooks under **`packages/integrations/docs/runbooks/`** | `npm test` in **`packages/integrations`** | Design **§4**, **§8**, **§9.2**; Plan **§8** |
 | **H13** | **COMPLETE** | **Integration tests (Phase 1)** — opt-in DB + HTTP suites: **`INTEGRATIONS_PHASE1_INTEGRATION=1`** + **`DATABASE_URL`**; **`@repo/integrations`** Prisma fixtures (eligible connections, connection context, cadence skip); Askable worker routes (**auth**, **eligible-connections**, **scheduler-tick**, **pull-sync** 404, **tool-dispatch** 404) + admin **scoping** (mocked session); shared **`@repo/integrations/test-utils`** seed/cleanup | **`npm run test:integration`** in **`packages/integrations`** and **`apps/askable`**; CI unit job **`integrations-unit-tests.yml`** | Design **§14**; Plan **§8**; parity with WM **W21** / **W18** gating |
 
-**H1–H13** deliver the **integration platform** (schema, secrets, runner, seven **`opId`s**, Admin, workers, tests). **H14+** below completes the **Phase 1 vendor catalog** ([Management Plan §4.6](./design-docs/Askable-Integrations-Management-Plan.md#46-categories-phase-1-realism)): L7 adapter + validate-on-save ping + CMS scoping (where Admin exposes the vendor) + profile defaults + tests per slice. **Only HubSpot CRM read/update** is a full reference path today; other vendors register on the router as **stubs**.
+**H1–H13** deliver the **integration platform**. **H14–H34** deliver the **full Phase 1 vendor catalog**, WM integration agents, exit criteria (**H33**), tests (**H31**), and operator runbooks (**H32**).
 
-#### Phase 1 vendor catalog backlog (H14+)
+#### Phase 1 vendor catalog (H14+) — **COMPLETE**
 
 | # | Status | Vendor / system | Category | Phase 1 `opId`s | Depends on | Outcome |
 |---|--------|-----------------|----------|------------------|------------|---------|
-| **H14** | **Partial** | **HubSpot** | CRM | `crm.contacts.read`, `crm.contacts.update` | **H7** | **Done:** list/patch contacts, validate ping, CMS `hubspot-crm`, E2E runbook [`phase1-operator-e2e.md`](../../../../packages/integrations/docs/runbooks/phase1-operator-e2e.md) |
-| **H15** | **Pending** | **Salesforce** | CRM | `crm.contacts.read`, `crm.contacts.update` | **H7** | REST adapter; API-key / connected-app validate ping; CMS `salesforce-api`; default field maps |
-| **H16** | **Pending** | **LeadSquared** | CRM | `crm.contacts.read`, `crm.contacts.update` | **H7** | Adapter + validate ping; **CMS scoping bundle**; Admin `connectionKind` **crm** |
-| **H17** | **Pending** | **Zoho CRM** | CRM | `crm.contacts.read`, `crm.contacts.update` | **H7** | Zoho CRM API adapter; validate ping; **CMS scoping** (distinct from Zoho Mail if split) |
-| **H18** | **Pending** | **SendGrid** | Email | `email.send` | **H7** | `sendEmailRaw`; API-key validate ping; CMS `sendgrid-api`; idempotency where supported |
-| **H19** | **Pending** | **Resend** | Email | `email.send` | **H7** | Adapter + validate ping; **CMS scoping** |
-| **H20** | **Pending** | **SMTP** | Email | `email.send` | **H7** | Tenant SMTP config (host/port/TLS); connect or send probe; **CMS scoping** |
-| **H21** | **Pending** | **Google** | Email + calendar | `email.send`, `calendar.meeting.create`, `calendar.meeting.cancel` | **H7** | Workspace/Gmail send + Calendar create/cancel; validate ping; CMS `google-workspace` |
-| **H22** | **Pending** | **Zoho** (Mail + Calendar) | Email + calendar | `email.send`, `calendar.meeting.create`, `calendar.meeting.cancel` | **H7** | Zoho Mail + Calendar adapters; validate pings; **CMS scoping** |
-| **H23** | **Pending** | **Calendly** | Calendar | `calendar.meeting.create`, `calendar.meeting.cancel` | **H7** | Scheduling API adapter; validate ping; **CMS scoping** |
-| **H24** | **Pending** | **Cal.com** | Calendar | `calendar.meeting.create`, `calendar.meeting.cancel` | **H7** | Same pattern as Calendly |
-| **H25** | **Pending** | **HubSpot** (native meetings) | Calendar (optional) | `calendar.meeting.create`, `calendar.meeting.cancel` | **H14** | CRM-native calendar only if product routes via HubSpot APIs (Plan §4.6); else defer |
-| **H26** | **Pending** | **Salesforce** (Events) | Calendar (optional) | `calendar.meeting.create`, `calendar.meeting.cancel` | **H15** | Events/Activity API path; optional P1 |
-| **H27** | **Pending** | **Askable telephony** | Phone | `phone.call.trigger`, `phone.transcription.accept` | **H7**, Askable APIs | Internal call + transcription ingress; CMS `askable-telephony`; tenant bearer policy |
+| **H14** | **COMPLETE** | **HubSpot** | CRM | `crm.contacts.read`, `crm.contacts.update` | **H7** | Reference path: validate ping, canonical field maps + write allowlist, list/patch, pull-sync, tool dispatch; runbooks [`hubspot-crm-reference.md`](../../../../packages/integrations/docs/runbooks/hubspot-crm-reference.md), [`phase1-operator-e2e.md`](../../../../packages/integrations/docs/runbooks/phase1-operator-e2e.md) |
+| **H15** | **COMPLETE** | **Salesforce** | CRM | `crm.contacts.read`, `crm.contacts.update` | **H7** | SOQL list + PATCH; validate ping when secret JSON includes `instanceUrl`; profile `filters.instanceUrl` |
+| **H16** | **COMPLETE** | **LeadSquared** | CRM | `crm.contacts.read`, `crm.contacts.update` | **H7** | Leads.Get + Lead.Update; JSON secret `{ accessKey, secretKey, apiHost? }`; CMS `leadsquared-crm` |
+| **H17** | **COMPLETE** | **Zoho CRM** | CRM (+ mail/cal on same vendor) | `crm.contacts.*`, `email.send`, `calendar.meeting.*` | **H7** | Zoho CRM v3 + Mail + Calendar APIs; `Zoho-oauthtoken` auth; CMS `zoho-crm` |
+| **H18** | **COMPLETE** | **SendGrid** | Email | `email.send` | **H7** | `sendEmailRaw`; validate ping GET `/v3/scopes`; CMS `sendgrid-api`; profile `filters.fromEmail`; runbook [`sendgrid-email-reference.md`](../../../../packages/integrations/docs/runbooks/sendgrid-email-reference.md) |
+| **H19** | **COMPLETE** | **Resend** | Email | `email.send` | **H7** | POST `/emails`; GET `/domains` validate ping; CMS `resend-api` |
+| **H20** | **COMPLETE** | **SMTP** | Email | `email.send` | **H7** | JSON SMTP secret + nodemailer send/verify; CMS `smtp-config` |
+| **H21** | **COMPLETE** | **Google** | Email + calendar | `email.send`, `calendar.meeting.*` | **H7** | Service account JWT or access token; Gmail send + Calendar events; CMS `google-workspace` |
+| **H22** | **COMPLETE** | **Zoho** (Mail + Calendar) | Email + calendar | `email.send`, `calendar.meeting.*` | **H17** | Shipped in **`zoho`** adapter (same connection as CRM) |
+| **H23** | **COMPLETE** | **Calendly** | Calendar | `calendar.meeting.create`, `calendar.meeting.cancel` | **H7** | Invitee create + scheduled event cancel; GET `/users/me` ping; CMS `calendly-api` |
+| **H24** | **COMPLETE** | **Cal.com** | Calendar | `calendar.meeting.create`, `calendar.meeting.cancel` | **H7** | Cal.com v2 bookings; validate ping GET `/v2/me`; CMS `cal-com-api`; runbook [`cal-com-calendar-reference.md`](../../../../packages/integrations/docs/runbooks/cal-com-calendar-reference.md) |
+| **H25** | **COMPLETE** | **HubSpot** (native meetings) | Calendar (optional) | `calendar.meeting.create`, `calendar.meeting.cancel` | **H14** | CRM meetings v3 create + PATCH cancel; runbook [`hubspot-calendar-reference.md`](../../../../packages/integrations/docs/runbooks/hubspot-calendar-reference.md) |
+| **H26** | **COMPLETE** | **Salesforce** (Events) | Calendar (optional) | `calendar.meeting.create`, `calendar.meeting.cancel` | **H15** | Event create + DELETE cancel on same `instanceUrl` profile filter |
+| **H27** | **COMPLETE** | **Askable telephony** | Phone | `phone.call.trigger`, `phone.transcription.accept` | **H7**, Askable APIs | Exotel via internal routes; `tenantToken` ↔ connection secret; MANUAL changelog on accept; runbook [`askable-telephony-reference.md`](../../../../packages/integrations/docs/runbooks/askable-telephony-reference.md) |
 
 #### Cross-cutting integration tasks (H28+)
 
 | # | Status | Task | Outcome | Depends on |
 |---|--------|------|---------|------------|
-| **H28** | **Pending** | **WM / agent-runtime → `tool-dispatch`** | Workflow steps invoke integration **`opId`s** via Askable internal API (not LLM-only completion) | **H10** |
-| **H29** | **Pending** | **Packaged integration skills** in `packages/lib` registry | `tool.crm.read_contacts`, `tool.email.send`, … aligned with `@repo/integrations/skills`; **skillIds** for **H34** category agents | **H10** |
-| **H30** | **Pending** | **CMS scoping coverage** for all Admin vendors | Bundles for LeadSquared, Zoho, Resend, SMTP, Calendly, Cal.com (vendor docs → **`opId`s**) | **H8** |
-| **H31** | **Pending** | **Per-vendor integration tests** | HTTP mocks or sandbox credentials per **H14–H27** row (extend **H13** pattern) | **H11**, **H13** |
-| **H32** | **Pending** | **Operator runbooks per category** | CRM / email / calendar / phone E2E sections (today: HubSpot CRM only) | **H11** |
-| **H33** | **Pending** | **Phase 1 exit check** (Plan §8) | At least **one live path per category** on Tier 1–2 demo: CRM ✓ HubSpot; **email**, **calendar**, **phone** still open | **H14–H27** |
-| **H34** | **Pending** | **Integration category agents (workflow steps)** | Four packaged **AgentsRegistry** defs + matching **tool skills** for WM **`agentId`** / **`task`** dispatch; compiler hints to bind the right agent per integration step | **H29**, **H28**, **D1.2-4**, **D1.2-7** |
+| **H28** | **COMPLETE** | **WM / agent-runtime → `tool-dispatch`** | **`agent-runtime`** passes **`tools`** + **`toolContext`** on **`workflow-llm`**; Askable **`completeAgentMemWorkflowLlmWithTools`** runs Gemini tool loop → in-process **`tool-dispatch`** | **H10**, **H29**, **H34** |
+| **H29** | **COMPLETE** | **Packaged integration skills** in `packages/lib` registry | Seven **`tool.*`** skills in **`skills/defs/`**; **`PHASE1_INTEGRATION_TOOL_BY_ID`** in **`@repo/lib/gentic/wm`** | **H10** |
+| **H30** | **COMPLETE** | **CMS scoping coverage** for all Admin vendors | Bundles for all Phase 1 vendors in `apps/askable/cms/integration-scoping/` | **H8** |
+| **H31** | **COMPLETE** | **Per-vendor integration tests** | **`phase1-vendor-catalog.test.ts`** — mocked HTTP for all live vendors (H14–H27); unit suite **100+** tests in `@repo/integrations` | **H11**, **H13** |
+| **H32** | **COMPLETE** | **Operator runbooks per category** | Reference runbook per vendor under [`packages/integrations/docs/runbooks/`](../../../../packages/integrations/docs/runbooks/README.md) | **H11** |
+| **H33** | **COMPLETE** | **Phase 1 exit check** (Plan §8) | Tier 1–2 demo paths: **CRM** HubSpot (**H14**), **email** SendGrid (**H18**), **calendar** Cal.com (**H24**), **phone** Askable (**H27**) | **H14**, **H18**, **H24**, **H27** |
+| **H34** | **COMPLETE** | **Integration category agents (workflow steps)** | **`askable.integration.{crm,email,calendar,telephony}`** in **`agents/defs/`**; WM steps set **`agentId`** + **`stepConfig.connectionId`** | **H29**, **H28**, **D1.2-4**, **D1.2-7** |
 
 #### Integration category agents (H34 detail)
 
@@ -387,26 +387,62 @@ Workflow steps reference a stable **`agentId`**; **agent-runtime** hydrates syst
 | **Calendar Agent** | `askable.integration.calendar` | `calendar.meeting.create`, `calendar.meeting.cancel` | **Schedule** meetings via provider-native APIs (**create** / **cancel** only in P1). Calendar **read** / free-busy deferred P2; respect profile scopes and **`connectionId`**. | `integration-calendar.agent.yaml`; skills `tool.calendar.meeting.create`, `tool.calendar.meeting.cancel`; preset **`calendar_schedule`**. |
 | **Telephony Agent** | `askable.integration.telephony` | `phone.call.trigger`, `phone.transcription.accept` | **Outbound:** trigger Askable-internal calls (**`phone.call.trigger`**) with tenant bearer + correlation ids. **Ingress:** accept verified transcription payloads (**`phone.transcription.accept`**) for audit/changelog; optional handoff to CRM agent for allowlisted writes. | `integration-telephony.agent.yaml`; skills `tool.phone.call.trigger`, `tool.phone.transcription.accept`; preset **`telephony_ops`**. |
 
-**H34 acceptance:** each agent listed in **`PACKAGED_AGENT_IDS`**; workflow compiler / operator docs show which **`agentId`** to use per step kind; WM sample definitions (e.g. HubSpot read → email notify) bind **CRM Agent** then **Email Agent**; unit tests for YAML load + hydration with expected **skillIds**.
+**H34 acceptance:** each agent listed in **`PACKAGED_AGENT_IDS`** (incl. **`askable.wm_lead_email`**); workflow compiler / operator docs show which **`agentId`** to use per step kind; WM sample [`integration-crm-email-notify.md`](../../../workflow-manager/content/workflows/integration-crm-email-notify.md) binds **CRM Agent** then **Email Agent**; unit tests for YAML load + hydration with expected **skillIds**.
 
 #### Vendor × operation matrix (current)
 
 | Vendor | `crm.contacts.read` | `crm.contacts.update` | `email.send` | `calendar.meeting.*` | `phone.*` | Validate ping | CMS scoping |
 |--------|---------------------|------------------------|--------------|----------------------|-----------|---------------|-------------|
-| **HubSpot** | **Live** | **Live** | Stub | Stub | Stub | **Live** | Yes |
-| **Salesforce** | Stub | Stub | — | Optional | — | Length only | Yes |
-| **LeadSquared** | Stub | Stub | — | — | — | Length only | No |
-| **Zoho CRM** | Stub | Stub | — | — | — | Length only | No |
-| **SendGrid** | — | — | Stub | — | — | Length only | Yes |
-| **Resend** | — | — | Stub | — | — | Length only | No |
-| **SMTP** | — | — | Stub | — | — | Length only | No |
-| **Google** | — | — | Stub | Stub | — | Length only | Yes |
-| **Zoho** (mail/cal) | — | — | Stub | Stub | — | Length only | No |
-| **Calendly** | — | — | — | Stub | — | Length only | No |
-| **Cal.com** | — | — | — | Stub | — | Length only | No |
-| **Askable** | — | — | — | — | Stub | Length only | Yes |
+| **HubSpot** | **Live** | **Live** | Stub | **Live** | Stub | **Live** | Yes |
+| **Salesforce** | **Live** | **Live** | — | **Live** | — | **Live** (with `instanceUrl` in secret JSON) | Yes |
+| **LeadSquared** | **Live** | **Live** | — | — | — | **Live** | Yes |
+| **Zoho** | **Live** | **Live** | **Live** | **Live** | — | **Live** | Yes |
+| **SendGrid** | — | — | **Live** | — | — | **Live** | Yes |
+| **Resend** | — | — | **Live** | — | — | **Live** | Yes |
+| **SMTP** | — | — | **Live** | — | — | **Live** (VERIFY) | Yes |
+| **Google** | — | — | **Live** | **Live** | — | **Live** | Yes |
+| **Calendly** | — | — | — | **Live** | — | **Live** | Yes |
+| **Cal.com** | — | — | — | **Live** | — | **Live** | Yes |
+| **Askable** | — | — | — | — | **Live** | Token length | Yes |
 
-**Suggested build order:** **H14** (HubSpot completeness) → **H15–H17** (CRM) → **H18–H20** (email) → **H21–H24** (calendar) → **H27** (phone); **H29** → **H34** (category agents + skills) → **H28** (WM **`tool-dispatch`** wiring); **H30–H33** in parallel with vendor rows.
+**Suggested build order:** ~~**H14–H34** full integrations backlog (vendors + WM agents + H31–H32 + H25–H26)~~ **done**. Optional follow-up: sandbox credentials in CI for **H13** `INTEGRATIONS_PHASE1_INTEGRATION=1` per vendor.
+
+#### Testing Phase 1 integrations (what to set up)
+
+**You do not need every vendor** to validate the platform. Minimum path: one-time **platform** setup (below), then per-vendor **connection + profile + tool-dispatch** (or WM sample workflow). Normative walkthrough: [`packages/integrations/docs/runbooks/phase1-operator-e2e.md`](../../../../packages/integrations/docs/runbooks/phase1-operator-e2e.md). Per-vendor secrets, scopes, and curl bodies: [`packages/integrations/docs/runbooks/README.md`](../../../../packages/integrations/docs/runbooks/README.md).
+
+| Layer | Required once per environment | Notes |
+|-------|------------------------------|--------|
+| **Database** | `packages/database` — `prisma migrate deploy` (migrations **`20260521043340`**, **`20260521043400`**) | Without tables, Admin + worker routes return **503** |
+| **Secrets backend** | **GCP SM (default):** `INTEGRATION_GCP_PROJECT_ID` + ADC (`gcloud auth application-default login`) **or** **`INTEGRATION_SECRET_BACKEND=supabase_vault`** + Vault setup | API keys never stored in Postgres plaintext |
+| **Askable app** | `DATABASE_URL`, Supabase auth (`NEXT_PUBLIC_SUPABASE_*`), `INTEGRATION_WORKER_CRON_SECRET` | Worker routes: Bearer cron secret |
+| **Tenant** | Sign in → `AskbUserRole.tenantId` (default `askable-<userId>`) or SQL admin row | All connections/profiles scoped by `tenantId` |
+| **Admin UI** | `http://localhost:3000/askable/admin/integrations` (after login) | Validate & save key → profile JSON → note `connectionId` + `profileContentHash` |
+| **Live vendor call** | Real API key / token per vendor you test | **H33 demo path:** HubSpot, SendGrid, Cal.com, Askable telephony only |
+| **Automated (no vendor)** | `cd packages/integrations && npm test` (**106** unit tests, mocked HTTP) | Default CI |
+| **Automated (DB, no vendor)** | `INTEGRATIONS_PHASE1_INTEGRATION=1` + `DATABASE_URL` → `npm run test:integration` in **`packages/integrations`** and **`apps/askable`** | Opt-in; fake secret refs |
+
+**Worker verification (any live vendor):** `GET …/eligible-connections` → `POST …/tool-dispatch` → optional `POST …/pull-sync` → optional `POST …/scheduler-tick`. See [worker-operations.md](../../../../packages/integrations/docs/runbooks/worker-operations.md).
+
+**WM + category agents (H28–H34):** Registry agents `askable.integration.{crm,email,calendar,telephony}`; sample workflow [`integration-crm-email-notify.md`](../../../workflow-manager/content/workflows/integration-crm-email-notify.md). Requires WM + Gemini env on Askable/agent-runtime for full LLM tool loop (see **§D.1** **W3–W5**, **H28**).
+
+**Per-vendor live test checklist** (repeat Admin connection + profile + tool-dispatch; use runbook column):
+
+| Vendor | Category | Credential shape | Primary `toolName` / ops | Runbook |
+|--------|----------|------------------|--------------------------|---------|
+| HubSpot | CRM (+ optional calendar) | Private app token | `crm.contacts.read`, `crm.contacts.update`, `calendar.meeting.*` | [hubspot-crm](../../../../packages/integrations/docs/runbooks/hubspot-crm-reference.md), [hubspot-calendar](../../../../packages/integrations/docs/runbooks/hubspot-calendar-reference.md) |
+| Salesforce | CRM + calendar | Bearer token + `instanceUrl` in secret JSON / profile | Same CRM + Event create/cancel | [salesforce-crm](../../../../packages/integrations/docs/runbooks/salesforce-crm-reference.md) |
+| LeadSquared | CRM | JSON `{ accessKey, secretKey, apiHost? }` | `crm.contacts.*` | [leadsquared-crm](../../../../packages/integrations/docs/runbooks/leadsquared-crm-reference.md) |
+| Zoho | CRM + email + calendar | OAuth/API token (`Zoho-oauthtoken`) | `crm.*`, `email.send`, `calendar.meeting.*` | [zoho](../../../../packages/integrations/docs/runbooks/zoho-reference.md) |
+| SendGrid | Email | API key | `email.send` | [sendgrid-email](../../../../packages/integrations/docs/runbooks/sendgrid-email-reference.md) |
+| Resend | Email | API key | `email.send` | [resend-email](../../../../packages/integrations/docs/runbooks/resend-email-reference.md) |
+| SMTP | Email | JSON host/user/pass | `email.send` | [smtp-email](../../../../packages/integrations/docs/runbooks/smtp-email-reference.md) |
+| Google | Email + calendar | Service account JSON or access token | `email.send`, `calendar.meeting.*` | [google-workspace](../../../../packages/integrations/docs/runbooks/google-workspace-reference.md) |
+| Cal.com | Calendar | API key | `calendar.meeting.create`, `calendar.meeting.cancel` | [cal-com-calendar](../../../../packages/integrations/docs/runbooks/cal-com-calendar-reference.md) |
+| Calendly | Calendar | Personal access token | `calendar.meeting.*` | [calendly-calendar](../../../../packages/integrations/docs/runbooks/calendly-calendar-reference.md) |
+| Askable | Phone | Tenant token (≥16 chars) + `EXOTEL_*` on app | `phone.call.trigger`, `phone.transcription.accept` | [askable-telephony](../../../../packages/integrations/docs/runbooks/askable-telephony-reference.md) |
+
+**Integration implementation status (2026-05-20):** Platform **H1–H13** and vendor catalog **H14–H34** are **COMPLETE** in code. **Live** = adapter calls vendor APIs when credentials are valid; **Stub** = op registered but handler returns not-implemented for that vendor/op pair (see matrix below). **Production build:** `apps/askable` `npm run build` succeeds after UTF-8 fix on `integration-runner.ts` and type alignment on field maps / connection secrets.
 
 **Architecture anchors:** Master row **13**; **B7.3**; integration **`run*`** placement matches **worker** pool topology (row **2** — **§A** manifests); **tenant secrets:** **GCP Secret Manager** (default, **H2**) or **Supabase Vault** (**H12**).
 
@@ -414,7 +450,7 @@ Workflow steps reference a stable **`agentId`**; **agent-runtime** hydrates syst
 |------|---------|--------|
 | Tool runner framework | Level 1–2 default; elevation path audited | B7.3; **H4–H6** (+ **H5** worker placement) |
 | Multi-tenant key management | Opaque refs in DB; material in **GCP SM** or **Supabase Vault** | **H2** (default), **H12** (alternative); env **`INTEGRATION_SECRET_BACKEND`** |
-| CRM / email / calendar / phone connectors | At least one end-to-end per category on **Tier 1–2** demo path | **HubSpot** CRM (**H14**); vendors **H15–H27**; workflow agents **H34**; cross-cutting **H28–H33** |
+| CRM / email / calendar / phone connectors | At least one end-to-end per category on **Tier 1–2** demo path | **HubSpot** (**H14**), **SendGrid** (**H18**), **Cal.com** (**H24**), **Askable** telephony (**H27**); **H33** exit met; more vendors **H15–H23** |
 
 ---
 
@@ -487,7 +523,7 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 - [ ] **Knowledge graph (row 10) — in progress:** complete task table [§E.2](#e2-knowledge-graph-phase-1-in-progress) (G1–G8); **KnowledgeNodes** with provenance; hybrid retrieval parameters tenant-configurable ([Askable-Knowledge-Graph-Design-Specification.md](./design-docs/Askable-Knowledge-Graph-Design-Specification.md)).
 - [ ] Knowledge system workflows run post-processing on new corpora.
 - [ ] Operator can draft an agent workflow, assign it, run it, and read activity logs.
-- [ ] At least one integration per major category behind tiered tool execution.
+- [x] **Integrations (row 13 / §H):** platform **H1–H13** + full vendor catalog **H14–H34**; **H33** demo paths (HubSpot, SendGrid, Cal.com, Askable telephony); **106** unit tests; operator runbooks + [phase1-operator-e2e](../../../../packages/integrations/docs/runbooks/phase1-operator-e2e.md). **Live E2E per vendor** requires tenant credentials (checklist above)—not gated on code completion.
 
 ---
 

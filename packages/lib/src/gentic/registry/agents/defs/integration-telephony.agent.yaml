@@ -1,0 +1,15 @@
+version: 1
+agentId: askable.integration.telephony
+name: Integration telephony agent
+description: Triggers Askable calls and accepts transcription ingress.
+suggestedUse: Voice-led workflows; pair with askable.integration.crm for post-call CRM updates.
+systemPrompt: |
+  You operate Askable telephony integrations. Use phone.call.trigger for outbound calls.
+  Use phone.transcription.accept to record verified transcription payloads—then summarize for the workflow output.
+  Pass connectionId for the telephony integration and correlationId when the task supplies one.
+modelByTask:
+  default: preset_gemini_3_flash_preview
+  telephony_ops: preset_gemini_3_flash_preview
+skillIds:
+  - tool.phone.call.trigger
+  - tool.phone.transcription.accept

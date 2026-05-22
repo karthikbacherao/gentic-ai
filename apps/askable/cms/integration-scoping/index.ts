@@ -1,15 +1,27 @@
 import type { IntegrationScopingBundle } from '@repo/integrations/admin';
 
 import { askableTelephonyScoping } from './askable-telephony';
+import { calComApiScoping } from './cal-com-api';
+import { calendlyApiScoping } from './calendly-api';
 import { googleWorkspaceScoping } from './google-workspace';
 import { hubspotCrmScoping } from './hubspot-crm';
+import { leadsquaredCrmScoping } from './leadsquared-crm';
+import { resendApiScoping } from './resend-api';
 import { salesforceApiScoping } from './salesforce-api';
 import { sendgridApiScoping } from './sendgrid-api';
+import { smtpConfigScoping } from './smtp-config';
+import { zohoCrmScoping } from './zoho-crm';
 
 export const INTEGRATION_SCOPING_BUNDLES: IntegrationScopingBundle[] = [
   hubspotCrmScoping,
   salesforceApiScoping,
+  leadsquaredCrmScoping,
+  zohoCrmScoping,
   sendgridApiScoping,
+  resendApiScoping,
+  smtpConfigScoping,
+  calComApiScoping,
+  calendlyApiScoping,
   googleWorkspaceScoping,
   askableTelephonyScoping,
 ];
@@ -54,8 +66,14 @@ export function listIntegrationScopingBundlesForVendor(
 
 export {
   askableTelephonyScoping,
+  calComApiScoping,
+  calendlyApiScoping,
   googleWorkspaceScoping,
   hubspotCrmScoping,
+  leadsquaredCrmScoping,
+  resendApiScoping,
   salesforceApiScoping,
   sendgridApiScoping,
+  smtpConfigScoping,
+  zohoCrmScoping,
 };

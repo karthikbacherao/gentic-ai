@@ -52,4 +52,67 @@ describe('HubSpot adapter', () => {
       }),
     );
   });
+
+  it('maps contact properties to canonical keys on read', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          results: [
+            {
+              id: `42`,
+              properties: { email: `x@y.com`, firstname: `Pat` },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const ctx = mockContext(fetchImpl);
+    ctx.binding.effectiveFieldMap = {
+      email: `email`,
+      firstName: `firstname`,
+    };
+    const handlers = createHubspotHandlers();
+    const result = await handlers.listContactsRaw!(ctx, { limit: 5 });
+    expect(result.contacts[0]).toMatchObject({
+      externalId: `42`,
+      email: `x@y.com`,
+      firstName: `Pat`,
+    });
+  });
+
+  it('patches allowlisted fields via field map', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(``, { status: 200 }));
+    const ctx = mockContext(fetchImpl);
+    ctx.opId = `crm.contacts.update`;
+    ctx.binding.effectiveFieldMap = { callSummary: `call_summary` };
+    ctx.binding.writeAllowlist = [`callSummary`];
+    const handlers = createHubspotHandlers();
+    await handlers.patchContactRaw!(ctx, {
+      externalId: `42`,
+      fields: { callSummary: `Follow-up scheduled` },
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: `PATCH`,
+        body: JSON.stringify({
+          properties: { call_summary: `Follow-up scheduled` },
+        }),
+      }),
+    );
+  });
+
+  it('skips patch when no allowlisted fields remain', async () => {
+    const fetchImpl = vi.fn();
+    const ctx = mockContext(fetchImpl);
+    ctx.opId = `crm.contacts.update`;
+    ctx.binding.writeAllowlist = [`callSummary`];
+    const handlers = createHubspotHandlers();
+    const result = await handlers.patchContactRaw!(ctx, {
+      externalId: `42`,
+      fields: { callNotes: `ignored` },
+    });
+    expect(result.updated).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
 });

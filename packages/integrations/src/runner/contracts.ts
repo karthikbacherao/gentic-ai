@@ -34,7 +34,9 @@ export interface AdapterBinding {
   connectionId: string;
   vendor: string;
   secretRef: IntegrationSecretRef;
-  effectiveFieldMap: Record<string, unknown>;
+  effectiveFieldMap: Record<string, string>;
+  /** Per-op profile `filters` (sender email, event type id, etc.). */
+  effectiveFilters?: Record<string, unknown>;
   writeAllowlist?: string[];
   profileContentHash: string;
   connectorVersion: string;

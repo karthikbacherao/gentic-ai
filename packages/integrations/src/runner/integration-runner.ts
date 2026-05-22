@@ -9,7 +9,7 @@
  *
  * @module integrations/runner/integration-runner
  *
- * L5 runner: registry, hydration, audit, and action metrics (§6, §9, §11).
+ * L5 runner: registry, hydration, audit, and action metrics (Sec.6, Sec.9, Sec.11).
  */
 
 import type { PrismaClient } from '@repo/database/client';
@@ -67,7 +67,7 @@ export interface IntegrationRunnerDeps {
 }
 
 /**
- * Maps outbound failures to audit-safe fields (§8.1, §9.1).
+ * Maps outbound failures to audit-safe fields (Sec.8.1, Sec.9.1).
  *
  * @param err - Caught error from `run(ctx)` or L6.
  */
@@ -105,6 +105,7 @@ function buildAdapterBinding(
       secretVersion: scope.secretVersion,
     },
     effectiveFieldMap: scope.effectiveFieldMap,
+    effectiveFilters: scope.effectiveFilters,
     writeAllowlist: scope.writeAllowlist,
     profileContentHash: scope.profileContentHash,
     connectorVersion: scope.connectorVersion,
@@ -112,7 +113,7 @@ function buildAdapterBinding(
 }
 
 /**
- * Worker-hosted integration runner (Design Spec §14).
+ * Worker-hosted integration runner (Design Spec Sec.14).
  *
  * Invariants:
  *
@@ -168,8 +169,8 @@ export class IntegrationRunner {
    * Invariants:
    *
    * - Default capability tier is L2 unless caller supplies a lower tier.
-   * - Re-throws operation errors after persisting failure audit (§9).
-   * - Emits one audit row and action metrics per invocation (§9.2).
+   * - Re-throws operation errors after persisting failure audit (Sec.9).
+   * - Emits one audit row and action metrics per invocation (Sec.9.2).
    */
   async executeRun<TResult = unknown>(
     request: IntegrationRunRequest,
@@ -185,7 +186,7 @@ export class IntegrationRunner {
       );
     }
 
-    // L5 hydration: connection, profile hash, vendor allowlist (§11.1 steps 3–5).
+    // L5 hydration: connection, profile hash, vendor allowlist (Sec.11.1 steps 3-5).
     const scope = await this.connectionResolver.resolveRunScope({
       tenantId: request.tenantId,
       opId: request.opId,
@@ -256,7 +257,7 @@ export class IntegrationRunner {
   }
 
   /**
-   * Lazily resolves auth headers once per run batch (§6.1).
+   * Lazily resolves auth headers once per run batch (Sec.6.1).
    *
    * @param connectionId - Active integration connection.
    * @param tenantId - Tenant scope for credential lookup.
@@ -292,7 +293,7 @@ export class IntegrationRunner {
   }
 
   /**
-   * Persists audit + action metrics for one run boundary (§9, §9.2).
+   * Persists audit + action metrics for one run boundary (Sec.9, Sec.9.2).
    *
    * @param params - Run envelope, scope vendor, timing, and optional error.
    *
