@@ -5,6 +5,7 @@ design: [Askable Integrations Design Specification](../../../apps/askable/docs/a
 
 | Runbook | When to use |
 |---------|-------------|
+| **[phase1-operator-e2e.md](./phase1-operator-e2e.md)** | **Tenant setup, Admin UI connection + profile, curl E2E verification** |
 | [secrets-gcp-sm.md](./secrets-gcp-sm.md) | API key save, rotation, soft delete (default backend) |
 | [supabase-vault.md](./supabase-vault.md) | **H12** — Supabase Vault alternative |
 | [worker-operations.md](./worker-operations.md) | Scheduler tick, pull-sync, tool dispatch |

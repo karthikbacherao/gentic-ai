@@ -11,6 +11,15 @@ export type ConnectionListItem = {
   profileContentHash: string | null;
 };
 
+/** Prisma may return ISO strings when rows pass through the Redis cache extension. */
+function toIsoString(value: Date | string): string {
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toISOString();
+}
+
 export function toConnectionListItem(
   row: IntegrationConnection & { profile: IntegrationProfile | null },
 ): ConnectionListItem {
@@ -21,7 +30,7 @@ export function toConnectionListItem(
     displayName: row.displayName,
     status: row.status,
     keyFingerprintSuffix: row.keyFingerprintSuffix,
-    updatedAt: row.updatedAt.toISOString(),
+    updatedAt: toIsoString(row.updatedAt as Date | string),
     hasProfile: !!row.profile,
     profileContentHash: row.profile?.profileContentHash ?? null,
   };

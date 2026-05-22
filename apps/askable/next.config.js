@@ -7,8 +7,12 @@ const nextConfig = {
     // Flat config (eslint.config.mjs) is incompatible with Next's ESLint runner; use .eslintrc.json for `npm run lint`.
     ignoreDuringBuilds: true,
   },
-  transpilePackages: ['@repo/ui', '@repo/themes', '@repo/database'],
-	serverExternalPackages: ['@prisma/client', '@repo/lib'],
+  transpilePackages: ['@repo/ui', '@repo/themes', '@repo/database', '@repo/integrations'],
+	serverExternalPackages: [
+    '@prisma/client',
+    '@repo/lib',
+    '@google-cloud/secret-manager',
+  ],
 	// This is required for monorepos in Next 15 to find the binaries (app and root node_modules)
 	// This tells Next.js to look at the monorepo root for binaries
   outputFileTracingRoot: path.join(__dirname, '../../'),
@@ -23,6 +27,12 @@ const nextConfig = {
     config.resolve.alias = {
       ...config.resolve.alias,
       '@': path.resolve(__dirname, 'src'),
+    };
+    // @repo/integrations uses TypeScript ESM paths (*.js → *.ts); required with transpilePackages
+    config.resolve.extensionAlias = {
+      '.js': ['.ts', '.tsx', '.js'],
+      '.mjs': ['.mts', '.mjs'],
+      '.cjs': ['.cts', '.cjs'],
     };
     if (isServer) {
       // Prisma engine binary fix for Next.js 15 ESM

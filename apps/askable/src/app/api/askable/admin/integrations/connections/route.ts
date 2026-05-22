@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
+import { Prisma } from '@repo/database/client';
 import { IntegrationConnectionStatus } from '@repo/database/client';
 import { createIntegrationStack } from '@repo/integrations';
 import { validateConnectionSecret } from '@repo/integrations/profile';
@@ -18,19 +19,36 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: `Unauthorized` }, { status: 401 });
   }
 
-  const rows = await prisma.integrationConnection.findMany({
-    where: {
-      tenantId: session.tenantId,
-      status: IntegrationConnectionStatus.ACTIVE,
-    },
-    include: { profile: true },
-    orderBy: { updatedAt: `desc` },
-  });
+  try {
+    const rows = await prisma.integrationConnection.findMany({
+      where: {
+        tenantId: session.tenantId,
+        status: IntegrationConnectionStatus.ACTIVE,
+      },
+      include: { profile: true },
+      orderBy: { updatedAt: `desc` },
+    });
 
-  return NextResponse.json({
-    success: true,
-    data: rows.map(toConnectionListItem),
-  });
+    return NextResponse.json({
+      success: true,
+      data: rows.map(toConnectionListItem),
+    });
+  } catch (err) {
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      (err.code === `P2021` || err.code === `P2022`)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            `Integration tables are missing. Apply packages/database migrations ` +
+            `(20260521043340_askable_integration_phase1_tables) then restart the app.`,
+        },
+        { status: 503 },
+      );
+    }
+    throw err;
+  }
 
 }
 

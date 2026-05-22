@@ -8,6 +8,7 @@
     "./outbound": "./src/outbound/index.ts",
     "./runner": "./src/runner/index.ts",
     "./ops": "./src/ops/index.ts",
+    "./ops/ids": "./src/ops/phase1-operation-ids.ts",
     "./adapters": "./src/adapters/index.ts",
     "./profile": "./src/profile/index.ts",
     "./admin": "./src/admin/index.ts",

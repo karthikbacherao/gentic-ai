@@ -3,7 +3,8 @@
 ## Summary
 
 - Adds **Askable Integrations Phase 1** tables: connections (GCP SM refs + `authType`), normalized profiles + per-op configs, sync cursors, changelog facts, and dedicated audit events.
-- Introduces enums: `IntegrationAuthType`, `IntegrationConnectionStatus`, `IntegrationChangelogSource`, `IntegrationChangelogChangeType`, `IntegrationAuditOutcome`.
+- Introduces enums: `IntegrationAuthType`, `IntegrationConnectionStatus`, `IntegrationChangelogSource`, `IntegrationChangelogChangeType`, `IntegrationAuditOutcome`, `IntegrationSecretBackend`.
+- **`askable_integration_connections.secretBackend`** (H12, default `GCP_SECRET_MANAGER`) is created in this migration.
 
 ## Details
 

@@ -13,6 +13,9 @@ CREATE TYPE "IntegrationChangelogChangeType" AS ENUM ('UPSERT', 'TOMBSTONE');
 -- CreateEnum
 CREATE TYPE "IntegrationAuditOutcome" AS ENUM ('SUCCESS', 'FAILURE');
 
+-- CreateEnum
+CREATE TYPE "IntegrationSecretBackend" AS ENUM ('GCP_SECRET_MANAGER', 'SUPABASE_VAULT');
+
 -- CreateTable
 CREATE TABLE "askable_integration_connections" (
     "id" TEXT NOT NULL,
@@ -20,6 +23,7 @@ CREATE TABLE "askable_integration_connections" (
     "vendor" TEXT NOT NULL,
     "displayName" TEXT,
     "authType" "IntegrationAuthType" NOT NULL DEFAULT 'API_KEY',
+    "secretBackend" "IntegrationSecretBackend" NOT NULL DEFAULT 'GCP_SECRET_MANAGER',
     "secretResourceName" TEXT NOT NULL,
     "secretVersion" TEXT NOT NULL DEFAULT 'latest',
     "keyFingerprintSuffix" VARCHAR(16),

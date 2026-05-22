@@ -23,6 +23,11 @@ import { emailSendOperation } from './email/send.js';
 import { phoneCallTriggerOperation } from './phone/call-trigger.js';
 import { phoneTranscriptionAcceptOperation } from './phone/transcription-accept.js';
 
+import {
+  PHASE1_OPERATION_IDS,
+  type Phase1OperationId,
+} from './phase1-operation-ids.js';
+
 export * from './calendar/meeting-cancel.js';
 export * from './calendar/meeting-create.js';
 export * from './crm/contacts-read.js';
@@ -35,18 +40,7 @@ export * from './shared/connector-pins.js';
 export * from './shared/errors.js';
 export * from './shared/field-map.js';
 
-/** Stable Phase 1 `opId` list (Management Plan §4.6). */
-export const PHASE1_OPERATION_IDS = [
-  `crm.contacts.read`,
-  `crm.contacts.update`,
-  `email.send`,
-  `calendar.meeting.create`,
-  `calendar.meeting.cancel`,
-  `phone.call.trigger`,
-  `phone.transcription.accept`,
-] as const;
-
-export type Phase1OperationId = (typeof PHASE1_OPERATION_IDS)[number];
+export { PHASE1_OPERATION_IDS, type Phase1OperationId };
 
 /**
  * All Phase 1 operations for runner registration.

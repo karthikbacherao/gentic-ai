@@ -142,8 +142,9 @@ error classification, metrics label cardinality, Phase 1 `mutatingRetryPolicy`
 matrix, GCP SM credential lifecycle (mocked), connection resolution, and tool
 dispatch.
 
-Ops runbooks: [`docs/runbooks/README.md`](./docs/runbooks/README.md) (GCP SM,
-Supabase Vault, worker routes, metrics/alerts).
+Ops runbooks: [`docs/runbooks/README.md`](./docs/runbooks/README.md) — start with
+[**Phase 1 operator E2E**](./docs/runbooks/phase1-operator-e2e.md) (tenant, Admin UI,
+console verification); also GCP SM, Supabase Vault, worker routes, metrics/alerts.
 
 ## Pull sync + cadence (H9)
 

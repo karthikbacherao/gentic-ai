@@ -19,7 +19,7 @@ import {
 } from '@mui/material';
 import { PageHeader } from '@repo/ui/dashboard';
 import type { IntegrationScopingBundle } from '@repo/integrations/admin';
-import { PHASE1_OPERATION_IDS } from '@repo/integrations/ops';
+import { PHASE1_OPERATION_IDS } from '@repo/integrations/ops/ids';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   createConnection,
