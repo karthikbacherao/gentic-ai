@@ -62,6 +62,46 @@ export function classifyHttpStatus(
 }
 
 /**
+ * Extracts a short, safe vendor error message from a failed HTTP body (e.g. Salesforce).
+ */
+export async function extractVendorHttpErrorDetail(
+  response: Response,
+): Promise<string | undefined> {
+
+  try {
+    const text = (await response.clone().text()).trim();
+    if (!text) {
+      return undefined;
+    }
+    const parsed = JSON.parse(text) as unknown;
+    if (Array.isArray(parsed) && parsed[0] && typeof parsed[0] === `object`) {
+      const first = parsed[0] as { message?: string; errorCode?: string };
+      if (typeof first.message === `string` && first.message.trim()) {
+        return first.errorCode
+          ? `${first.message.trim()} (${first.errorCode})`
+          : first.message.trim();
+      }
+    }
+    if (parsed && typeof parsed === `object` && parsed !== null) {
+      const record = parsed as { message?: string; error?: string };
+      const message =
+        typeof record.message === `string`
+          ? record.message
+          : typeof record.error === `string`
+            ? record.error
+            : undefined;
+      if (message?.trim()) {
+        return message.trim().slice(0, 400);
+      }
+    }
+    return text.slice(0, 400);
+  } catch {
+    return undefined;
+  }
+
+}
+
+/**
  * Builds a thrown error for a non-success HTTP response.
  *
  * @param status - HTTP status.
@@ -69,6 +109,7 @@ export function classifyHttpStatus(
  * @param policy - Mutating policy when applicable.
  * @param vendorErrorCode - Redacted vendor code for audit/metrics.
  * @param retryDelayMs - Optional delay from `Retry-After` header.
+ * @param vendorDetail - Short vendor message (never includes secrets).
  */
 export function buildHttpResponseError(
   status: number,
@@ -76,6 +117,7 @@ export function buildHttpResponseError(
   policy: MutatingRetryPolicy | undefined,
   vendorErrorCode?: string,
   retryDelayMs?: number,
+  vendorDetail?: string,
 ): IntegrationOutboundError {
 
   const { errorClass, retryable } = classifyHttpStatus(
@@ -85,7 +127,8 @@ export function buildHttpResponseError(
   );
   const message =
     `Vendor HTTP ${status}` +
-    (vendorErrorCode ? ` (${vendorErrorCode})` : ``);
+    (vendorErrorCode ? ` (${vendorErrorCode})` : ``) +
+    (vendorDetail ? `: ${vendorDetail}` : ``);
   if (errorClass === `auth`) {
     return new IntegrationAuthError(message, status, vendorErrorCode);
   }

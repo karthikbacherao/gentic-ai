@@ -19,6 +19,15 @@ import { createStubVendorHandlers } from './stub-vendor.js';
 
 const VENDOR = `calendly`;
 const CALENDLY_API = `https://api.calendly.com`;
+const AVAILABILITY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000 - 60_000;
+
+const LOCATION_KINDS_NEEDING_DETAIL = new Set([
+  `ask_invitee`,
+  `outbound_call`,
+  `inbound_call`,
+  `custom`,
+  `physical`,
+]);
 
 export function createCalendlyHandlers(): Phase1AdapterHandlers {
 
@@ -43,18 +52,36 @@ async function createCalendlyMeetingRaw(
     requireFilterString(filters, `defaultAttendeeEmail`);
   const attendeeName =
     optionalFilterString(filters, `defaultAttendeeName`) ?? `Guest`;
+  const inviteeTimezone =
+    input.timeZone ||
+    optionalFilterString(filters, `defaultInviteeTimezone`) ||
+    `UTC`;
+
+  const eventType = await fetchCalendlyEventType(ctx, eventTypeUri);
+  const location = resolveCalendlyLocation(filters, eventType);
+  const startTime = await resolveBookableStartTime(
+    ctx,
+    eventTypeUri,
+    input.startAt,
+  );
+
+  const payload: Record<string, unknown> = {
+    event_type: eventTypeUri,
+    start_time: startTime,
+    invitee: {
+      email: attendeeEmail,
+      name: attendeeName,
+      timezone: inviteeTimezone,
+    },
+  };
+  if (location) {
+    payload.location = location;
+  }
 
   const response = await authenticatedOutboundFetch(ctx, {
     method: `POST`,
     url: `${CALENDLY_API}/invitees`,
-    body: JSON.stringify({
-      event_type: eventTypeUri,
-      start_time: input.startAt,
-      invitee: {
-        email: attendeeEmail,
-        name: attendeeName,
-      },
-    }),
+    body: JSON.stringify(payload),
   });
 
   const body = await readJsonBody(response);
@@ -78,6 +105,141 @@ async function createCalendlyMeetingRaw(
 
 }
 
+async function fetchCalendlyEventType(
+  ctx: IntegrationRunContext,
+  eventTypeUri: string,
+): Promise<Record<string, unknown>> {
+
+  const response = await authenticatedOutboundFetch(ctx, {
+    method: `GET`,
+    url: eventTypeUri,
+  });
+  const body = await readJsonBody(response);
+  if (!response.ok) {
+    throw new Error(
+      `Calendly event type fetch failed (${response.status}): ` +
+        JSON.stringify(body).slice(0, 400),
+    );
+  }
+  const resource = body.resource;
+  if (!resource || typeof resource !== `object`) {
+    return {};
+  }
+  return resource as Record<string, unknown>;
+
+}
+
+function resolveCalendlyLocation(
+  filters: Record<string, unknown>,
+  eventType: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+
+  const kindOverride = optionalFilterString(filters, `locationKind`);
+  if (kindOverride) {
+    const detail = optionalFilterString(filters, `locationDetail`);
+    if (detail) {
+      return { kind: kindOverride, location: detail };
+    }
+    return { kind: kindOverride };
+  }
+
+  const locations = Array.isArray(eventType.locations)
+    ? eventType.locations
+    : [];
+  if (locations.length === 0) {
+    return undefined;
+  }
+
+  const first = locations[0];
+  if (!first || typeof first !== `object`) {
+    return undefined;
+  }
+  const loc = first as Record<string, unknown>;
+  const kind = typeof loc.kind === `string` ? loc.kind : undefined;
+  if (!kind) {
+    return undefined;
+  }
+
+  if (LOCATION_KINDS_NEEDING_DETAIL.has(kind)) {
+    const detail = optionalFilterString(filters, `locationDetail`);
+    if (!detail) {
+      throw new Error(
+        `Calendly event type location "${kind}" needs profile filters.locationDetail ` +
+          `(e.g. phone number or address). Optionally set locationKind to override.`,
+      );
+    }
+    return { kind, location: detail };
+  }
+
+  return { kind };
+
+}
+
+async function resolveBookableStartTime(
+  ctx: IntegrationRunContext,
+  eventTypeUri: string,
+  requestedStartIso: string,
+): Promise<string> {
+
+  const requested = new Date(requestedStartIso);
+  const minStart = new Date(Date.now() + 60_000);
+  const windowStart = requested > minStart ? requested : minStart;
+
+  let slot = await queryFirstAvailableSlot(ctx, eventTypeUri, windowStart);
+  if (!slot && windowStart > minStart) {
+    slot = await queryFirstAvailableSlot(ctx, eventTypeUri, minStart);
+  }
+  if (!slot) {
+    throw new Error(
+      `No Calendly availability in the next 7 days for this event type. ` +
+        `Add host availability in Calendly or pass a startAt that has an open slot.`,
+    );
+  }
+  return slot;
+
+}
+
+async function queryFirstAvailableSlot(
+  ctx: IntegrationRunContext,
+  eventTypeUri: string,
+  windowStart: Date,
+): Promise<string | undefined> {
+
+  const windowEnd = new Date(windowStart.getTime() + AVAILABILITY_WINDOW_MS);
+  const params = new URLSearchParams({
+    event_type: eventTypeUri,
+    start_time: windowStart.toISOString(),
+    end_time: windowEnd.toISOString(),
+  });
+
+  const response = await authenticatedOutboundFetch(ctx, {
+    method: `GET`,
+    url: `${CALENDLY_API}/event_type_available_times?${params.toString()}`,
+  });
+  const body = await readJsonBody(response);
+  if (!response.ok) {
+    throw new Error(
+      `Calendly availability lookup failed (${response.status}): ` +
+        JSON.stringify(body).slice(0, 400),
+    );
+  }
+
+  const collection = Array.isArray(body.collection) ? body.collection : [];
+  const startTimes = collection
+    .map((item) => {
+      if (!item || typeof item !== `object`) {
+        return undefined;
+      }
+      const record = item as Record<string, unknown>;
+      const value = record.start_time ?? record.startTime;
+      return typeof value === `string` ? value : undefined;
+    })
+    .filter((value): value is string => Boolean(value));
+
+  return startTimes[0];
+
+}
+
 async function cancelCalendlyMeetingRaw(
   ctx: IntegrationRunContext<CalendarMeetingCancelInput>,
   input: CalendarMeetingCancelInput,
@@ -89,7 +251,8 @@ async function cancelCalendlyMeetingRaw(
 
   const response = await authenticatedOutboundFetch(ctx, {
     method: `POST`,
-    url: `${CALENDLY_API}/scheduled_events/${encodeURIComponent(eventUuid)}/cancellation`,
+    url:
+      `${CALENDLY_API}/scheduled_events/${encodeURIComponent(eventUuid)}/cancellation`,
     body: JSON.stringify({
       reason: input.reason ?? `Cancelled via Askable integration`,
     }),

@@ -81,10 +81,43 @@ describe('HubSpot adapter', () => {
     });
   });
 
-  it('patches allowlisted fields via field map', async () => {
+  it(`logs allowlisted fields as a Call on the contact timeline`, async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: `call-99` }), { status: 201 }),
+    );
+    const ctx = mockContext(fetchImpl);
+    ctx.opId = `crm.contacts.update`;
+    ctx.binding.writeAllowlist = [`callSummary`, `transcriptRef`];
+    const handlers = createHubspotHandlers();
+    await handlers.patchContactRaw!(ctx, {
+      externalId: `42`,
+      fields: {
+        callSummary: `Follow-up scheduled`,
+        transcriptRef: `Agent: Hello\nCustomer: Hi`,
+      },
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: `POST`,
+        url: `${`https://api.hubapi.com`}/crm/v3/objects/calls`,
+      }),
+    );
+    const body = JSON.parse(
+      (fetchImpl.mock.calls[0][0] as { body: string }).body,
+    ) as {
+      properties: { hs_call_body: string; hs_call_title: string };
+      associations: { to: { id: string } }[];
+    };
+    expect(body.properties.hs_call_title).toBe(`Follow-up scheduled`);
+    expect(body.properties.hs_call_body).toContain(`Transcript:`);
+    expect(body.associations[0].to.id).toBe(`42`);
+  });
+
+  it(`patches contact properties when logMode is contact`, async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response(``, { status: 200 }));
     const ctx = mockContext(fetchImpl);
     ctx.opId = `crm.contacts.update`;
+    ctx.binding.effectiveFilters = { logMode: `contact` };
     ctx.binding.effectiveFieldMap = { callSummary: `call_summary` };
     ctx.binding.writeAllowlist = [`callSummary`];
     const handlers = createHubspotHandlers();

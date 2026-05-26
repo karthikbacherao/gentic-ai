@@ -27,12 +27,20 @@ import {
   mapCanonicalFieldsToVendor,
   mapHubSpotContactToCanonical,
 } from '../ops/shared/field-map.js';
+import {
+  optionalFilterString,
+  readProfileFilters,
+} from './profile-filters.js';
 import { authenticatedOutboundFetch, readJsonBody } from './outbound-fetch.js';
 import { createStubVendorHandlers } from './stub-vendor.js';
 
 const VENDOR_HUBSPOT = `hubspot`;
 const HUBSPOT_API_BASE = `https://api.hubapi.com`;
 const DEFAULT_LIST_LIMIT = 100;
+/** HubSpot-defined association: call → contact */
+const HUBSPOT_CALL_TO_CONTACT_ASSOCIATION_TYPE_ID = 194;
+const HUBSPOT_LOG_MODE_CALL = `call`;
+const HUBSPOT_LOG_MODE_CONTACT = `contact`;
 
 /**
  * Builds HubSpot CRM handlers; non-CRM ops remain stubbed.
@@ -105,6 +113,22 @@ async function patchHubspotContactRaw(
   input: CrmContactsUpdateInput,
 ): Promise<CrmContactsUpdateResult> {
 
+  const filters = readProfileFilters(ctx.binding);
+  const logMode =
+    optionalFilterString(filters, `logMode`) ?? HUBSPOT_LOG_MODE_CALL;
+
+  if (logMode === HUBSPOT_LOG_MODE_CONTACT) {
+    return patchHubspotContactProperties(ctx, input);
+  }
+  return logHubspotCallOnContact(ctx, input, filters);
+
+}
+
+async function patchHubspotContactProperties(
+  ctx: IntegrationRunContext<CrmContactsUpdateInput>,
+  input: CrmContactsUpdateInput,
+): Promise<CrmContactsUpdateResult> {
+
   const allowlist = ctx.binding.writeAllowlist ?? [];
   const fieldMap = ctx.binding.effectiveFieldMap ?? {};
   const properties = mapCanonicalFieldsToVendor(
@@ -123,6 +147,92 @@ async function patchHubspotContactRaw(
     body: JSON.stringify({ properties }),
     mutatingRetryPolicy: crmContactsUpdateMutatingRetryPolicy,
   });
+  return { externalId: input.externalId, updated: true };
+
+}
+
+/**
+ * Logs a completed call on the contact timeline (CRM → Calls) instead of custom contact fields.
+ *
+ * @see https://developers.hubspot.com/docs/api-reference/crm-calls-v3/guide
+ */
+async function logHubspotCallOnContact(
+  ctx: IntegrationRunContext<CrmContactsUpdateInput>,
+  input: CrmContactsUpdateInput,
+  filters: Record<string, unknown>,
+): Promise<CrmContactsUpdateResult> {
+
+  const allowlist = ctx.binding.writeAllowlist ?? [];
+  const fields = input.fields as Record<string, unknown>;
+  const allowed = new Set(allowlist);
+  const sections: string[] = [];
+  let title = `Askable call`;
+
+  if (allowed.has(`callSummary`) && fields.callSummary != null) {
+    title = String(fields.callSummary).slice(0, 200);
+    sections.push(`Summary:\n${String(fields.callSummary)}`);
+  }
+  if (allowed.has(`callNotes`) && fields.callNotes != null) {
+    sections.push(`Notes:\n${String(fields.callNotes)}`);
+  }
+  if (allowed.has(`disposition`) && fields.disposition != null) {
+    sections.push(`Disposition:\n${String(fields.disposition)}`);
+  }
+
+  let recordingUrl: string | undefined;
+  if (allowed.has(`transcriptRef`) && fields.transcriptRef != null) {
+    const ref = String(fields.transcriptRef).trim();
+    if (/^https?:\/\//i.test(ref)) {
+      recordingUrl = ref;
+    } else {
+      sections.push(`Transcript:\n${ref}`);
+    }
+  }
+
+  if (sections.length === 0 && !recordingUrl) {
+    return { externalId: input.externalId, updated: false };
+  }
+
+  const properties: Record<string, string> = {
+    hs_timestamp: new Date().toISOString(),
+    hs_call_status: `COMPLETED`,
+    hs_call_direction:
+      optionalFilterString(filters, `callDirection`) ?? `OUTBOUND`,
+    hs_call_title: title,
+    hs_call_body: sections.join(`\n\n`) || title,
+  };
+  if (recordingUrl) {
+    properties.hs_call_recording_url = recordingUrl;
+  }
+
+  const response = await authenticatedOutboundFetch(ctx, {
+    method: `POST`,
+    url: `${HUBSPOT_API_BASE}/crm/v3/objects/calls`,
+    body: JSON.stringify({
+      properties,
+      associations: [
+        {
+          to: { id: input.externalId },
+          types: [
+            {
+              associationCategory: `HUBSPOT_DEFINED`,
+              associationTypeId: HUBSPOT_CALL_TO_CONTACT_ASSOCIATION_TYPE_ID,
+            },
+          ],
+        },
+      ],
+    }),
+    mutatingRetryPolicy: crmContactsUpdateMutatingRetryPolicy,
+  });
+
+  const body = await readJsonBody(response);
+  if (!response.ok) {
+    throw new Error(
+      `HubSpot call log failed (${response.status}): ` +
+        JSON.stringify(body).slice(0, 500),
+    );
+  }
+
   return { externalId: input.externalId, updated: true };
 
 }

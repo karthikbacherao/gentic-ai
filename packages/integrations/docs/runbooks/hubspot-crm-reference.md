@@ -41,12 +41,7 @@ Required scopes (see `apps/askable/cms/integration-scoping/hubspot-crm.ts`):
     },
     {
       "opId": "crm.contacts.update",
-      "fieldMap": {
-        "callSummary": "call_summary",
-        "callNotes": "call_notes",
-        "transcriptRef": "transcript_ref",
-        "disposition": "disposition"
-      },
+      "filters": { "logMode": "call" },
       "writeAllowlist": [
         "callSummary",
         "callNotes",
@@ -58,7 +53,20 @@ Required scopes (see `apps/askable/cms/integration-scoping/hubspot-crm.ts`):
 }
 ```
 
-**Note:** Map **`writeAllowlist`** keys to **canonical** names; **`fieldMap`** maps canonical → HubSpot property API names. Create matching custom properties in HubSpot if defaults are not present.
+### `crm.contacts.update` → Calls timeline (default)
+
+By default HubSpot uses **`logMode: "call"`** (or omit `logMode`): Askable creates a **Call** activity on the contact ([HubSpot Calls API](https://developers.hubspot.com/docs/api-reference/crm-calls-v3/guide)) with:
+
+| Canonical field | HubSpot Call field |
+|-----------------|-------------------|
+| `callSummary` | `hs_call_title` + body section |
+| `callNotes` | `hs_call_body` |
+| `transcriptRef` | `hs_call_body`, or `hs_call_recording_url` if value is `https://…` |
+| `disposition` | `hs_call_body` |
+
+No custom contact properties (`call_summary`, etc.) are required.
+
+Optional profile filters: `callDirection` (`OUTBOUND` default), `logMode: "contact"` to PATCH contact properties via **`fieldMap`** instead (legacy/custom-property path).
 
 ## Tool dispatch — update (allowlisted)
 

@@ -138,14 +138,34 @@ describe(`Phase 1 vendor catalog (H31)`, () => {
   });
 
   it(`calendly invitee create`, async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          resource: { event: `https://api.calendly.com/scheduled_events/evt1` },
-        }),
-        { status: 201 },
-      ),
-    );
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            resource: {
+              locations: [{ kind: `zoom_conference` }],
+            },
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            collection: [{ start_time: `2026-06-01T14:00:00.000000Z` }],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            resource: { event: `https://api.calendly.com/scheduled_events/evt1` },
+          }),
+          { status: 201 },
+        ),
+      );
     const ctx = baseCtx(`calendly`, `calendar.meeting.create`, fetchImpl, {
       effectiveFilters: {
         eventTypeUri: `https://api.calendly.com/event_types/et1`,
@@ -159,6 +179,17 @@ describe(`Phase 1 vendor catalog (H31)`, () => {
       timeZone: `UTC`,
     });
     expect(result.externalMeetingId).toBe(`evt1`);
+    const postCall = fetchImpl.mock.calls[2][0] as {
+      method: string;
+      body: string;
+    };
+    expect(postCall.method).toBe(`POST`);
+    const posted = JSON.parse(postCall.body) as {
+      start_time: string;
+      location?: { kind: string };
+    };
+    expect(posted.start_time).toBe(`2026-06-01T14:00:00.000000Z`);
+    expect(posted.location?.kind).toBe(`zoom_conference`);
   });
 
   it(`google gmail send with access token secret`, async () => {

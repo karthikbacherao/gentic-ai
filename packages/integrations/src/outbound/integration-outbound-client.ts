@@ -13,7 +13,10 @@
  */
 
 import type { MutatingRetryPolicy } from '../contracts/mutating-retry-policy.js';
-import { buildHttpResponseError } from './classify.js';
+import {
+  buildHttpResponseError,
+  extractVendorHttpErrorDetail,
+} from './classify.js';
 import type { IntegrationOutboundEnvConfig } from './env-config.js';
 import { loadIntegrationOutboundEnvConfig } from './env-config.js';
 import { IntegrationOutboundError } from './errors.js';
@@ -115,7 +118,7 @@ export class IntegrationOutboundClient {
       this.metrics.recordApiAttempt(labels);
       try {
         const response = await this.executeFetch(request);
-        this.assertSuccessResponse(request, response, idempotent);
+        await this.assertSuccessResponse(request, response, idempotent);
         this.metrics.recordApiOutcome({ ...labels, success: true });
         return response;
       } catch (err) {
@@ -161,11 +164,11 @@ export class IntegrationOutboundClient {
 
   }
 
-  private assertSuccessResponse(
+  private async assertSuccessResponse(
     request: IntegrationOutboundRequest,
     response: Response,
     idempotent: boolean,
-  ): void {
+  ): Promise<void> {
 
     if (response.ok) {
       return;
@@ -181,12 +184,14 @@ export class IntegrationOutboundClient {
       response,
       this.config.retryAfterMaxMs,
     );
+    const vendorDetail = await extractVendorHttpErrorDetail(response);
     throw buildHttpResponseError(
       status,
       idempotent,
       policy,
       request.vendorErrorCode,
       retryable ? retryDelayMs : undefined,
+      vendorDetail,
     );
 
   }

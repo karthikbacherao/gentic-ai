@@ -16,6 +16,7 @@ import type { PrismaClient } from '@repo/database/client';
 
 import { resolveAdapterRecord } from '../adapters/router.js';
 import type { IntegrationConnectionCredentialsService } from '../credentials/connection-credentials.js';
+import { resolveIntegrationAuthHeaders } from '../credentials/resolve-auth-headers.js';
 import type { IntegrationOutboundClient } from '../outbound/integration-outbound-client.js';
 import { IntegrationOutboundError } from '../outbound/errors.js';
 import type { IntegrationErrorClass } from '../outbound/errors.js';
@@ -37,7 +38,6 @@ import { DEFAULT_RUN_CAPABILITY_TIER } from './contracts.js';
 import { IntegrationCapabilityTierExceededError } from './errors.js';
 import { IntegrationRunnerRegistry } from './registry.js';
 
-const AUTH_BEARER_PREFIX = `Bearer `;
 
 type RunOutcome = `success` | `failure`;
 
@@ -265,7 +265,7 @@ export class IntegrationRunner {
    * Invariants:
    *
    * - Plaintext secret material exists only inside `getAuthHeaders` closure RAM.
-   * - Phase 1 uses Bearer token shape; vendor-specific headers land in H7.
+   * - Phase 1 Bearer shape; JSON secrets (e.g. Salesforce) are parsed per vendor.
    */
   private buildRunCredentials(
     connectionId: string,
@@ -281,10 +281,10 @@ export class IntegrationRunner {
               connectionId,
               tenantId,
             );
-          headers = {
-            Authorization:
-              `${AUTH_BEARER_PREFIX}${secret.secretPlaintext}`,
-          };
+          headers = resolveIntegrationAuthHeaders(
+            secret.vendor,
+            secret.secretPlaintext,
+          );
         }
         return headers;
       },

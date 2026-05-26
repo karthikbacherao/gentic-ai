@@ -5,15 +5,13 @@
 import type { PrismaClient } from '@repo/database/client';
 
 import { createIntegrationStack } from '../factory/create-integration-stack.js';
-import {
-  CALENDAR_MEETING_CANCEL_OP_ID,
-  CALENDAR_MEETING_CREATE_OP_ID,
-  CRM_CONTACTS_READ_OP_ID,
-  CRM_CONTACTS_UPDATE_OP_ID,
-  EMAIL_SEND_OP_ID,
-  PHONE_CALL_TRIGGER_OP_ID,
-  PHONE_TRANSCRIPTION_ACCEPT_OP_ID,
-} from '../ops/phase1-operation-ids.js';
+import { CALENDAR_MEETING_CANCEL_OP_ID } from '../ops/calendar/meeting-cancel.js';
+import { CALENDAR_MEETING_CREATE_OP_ID } from '../ops/calendar/meeting-create.js';
+import { CRM_CONTACTS_READ_OP_ID } from '../ops/crm/contacts-read.js';
+import { CRM_CONTACTS_UPDATE_OP_ID } from '../ops/crm/contacts-update.js';
+import { EMAIL_SEND_OP_ID } from '../ops/email/send.js';
+import { PHONE_CALL_TRIGGER_OP_ID } from '../ops/phone/call-trigger.js';
+import { PHONE_TRANSCRIPTION_ACCEPT_OP_ID } from '../ops/phone/transcription-accept.js';
 import type { IntegrationToolDispatchRequest } from '../skills/types.js';
 import type { TenantE2eEnv, TenantOpProbe } from './tenant-e2e-types.js';
 

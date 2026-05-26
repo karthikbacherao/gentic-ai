@@ -12,6 +12,7 @@
     },
     {
       "opId": "crm.contacts.update",
+      "filters": { "instanceUrl": "https://YOUR_INSTANCE.my.salesforce.com" },
       "fieldMap": {
         "callSummary": "Call_Summary__c",
         "callNotes": "Call_Notes__c"
@@ -31,6 +32,14 @@
 
 - **Runtime:** Salesforce **access token** (Bearer).
 - **Validate ping:** JSON `{ "accessToken": "...", "instanceUrl": "https://..." }` recommended on save.
+
+## Custom fields (update)
+
+`crm.contacts.update` PATCHes only fields in your profile **`fieldMap`**. Defaults map `callSummary` → **`Call_Summary__c`** and `callNotes` → **`Call_Notes__c`**. Those columns must exist on **Contact** in your org, or Salesforce returns HTTP **400** (`No such column 'Call_Summary__c'…`).
+
+**Option A — production:** Setup → Object Manager → Contact → create Long Text Area fields `Call_Summary` and `Call_Notes` (API names `Call_Summary__c`, `Call_Notes__c`).
+
+**Option B — quick E2E:** Point `fieldMap.callSummary` at a standard field, e.g. `"Description"`, and keep it in `writeAllowlist`.
 
 ## Calendar (H26)
 

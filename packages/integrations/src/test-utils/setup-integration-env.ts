@@ -7,10 +7,13 @@ import { config as loadEnv } from 'dotenv';
 process.env.PRISMA_REDIS_CACHE = `false`;
 
 const askableRoot = path.resolve(__dirname, `../../../apps/askable`);
-[path.resolve(__dirname, `../../..`), askableRoot].forEach((root) => {
-  loadEnv({ path: path.join(root, `packages/database/.env.development`), quiet: true });
-  loadEnv({ path: path.join(askableRoot, `.env.test`), override: true });
-});
+const databaseRoot = path.resolve(__dirname, `../../../packages/database`);
+
+loadEnv({ path: path.join(databaseRoot, `.env`), quiet: true });
+loadEnv({ path: path.join(databaseRoot, `.env.development`), quiet: true, override: true });
+loadEnv({ path: path.join(askableRoot, `.env`), quiet: true });
+loadEnv({ path: path.join(askableRoot, `.env.local`), quiet: true, override: true });
+loadEnv({ path: path.join(askableRoot, `.env.test`), quiet: true, override: true });
 
 if (process.env.TEST_DATABASE_URL?.trim()) {
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;

@@ -22,7 +22,7 @@ Live path for **`calendar.meeting.create`** and **`calendar.meeting.cancel`**. P
     {
       "opId": "calendar.meeting.create",
       "filters": {
-        "eventTypeId": 123456,
+        "eventTypeId": 0,
         "defaultAttendeeEmail": "guest@example.com",
         "defaultAttendeeName": "Guest"
       }
@@ -35,7 +35,23 @@ Live path for **`calendar.meeting.create`** and **`calendar.meeting.cancel`**. P
 }
 ```
 
-Replace **`eventTypeId`** with the numeric id from Cal.com → Event Types.
+Set **`eventTypeId`** to your real numeric id (not a placeholder). A 404 `Event type with id … not found` means the profile still has a dummy id.
+
+### Find `eventTypeId`
+
+**UI:** Cal.com → **Event Types** → open an event → the id is in the URL or event settings (numeric).
+
+**API** (use the same API key as Askable):
+
+```bash
+curl -s "https://api.cal.com/v2/event-types" \
+  -H "Authorization: Bearer cal_live_YOUR_KEY" \
+  -H "cal-api-version: 2024-06-14" | jq '.data[] | {id, title, slug}'
+```
+
+If that returns 404, retry with `cal-api-version: 2024-08-13`. Bookings use **`2024-08-13`** (Askable adapter); listing event types may require **`2024-06-14`** per Cal.com routing.
+
+Pick the **`id`** for the event type you want Askable to book, then update the profile in Admin and save.
 
 ## Tool dispatch — create
 

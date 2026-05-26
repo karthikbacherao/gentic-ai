@@ -31,7 +31,10 @@ import {
   softDeleteConnection,
 } from '@/lib/integrations/admin-client';
 import type { ConnectionListItem } from '@/lib/integrations/connection-dto';
-import { PHASE1_ADMIN_VENDORS } from '@/lib/integrations/vendor-meta';
+import {
+  connectionSecretFieldMeta,
+  PHASE1_ADMIN_VENDORS,
+} from '@/lib/integrations/vendor-meta';
 
 const DEFAULT_PROFILE_JSON = JSON.stringify(
   {
@@ -131,6 +134,16 @@ export default function AskableAdminIntegrationsPage() {
     [connections, selectedId],
   );
 
+  const newSecretField = React.useMemo(
+    () => connectionSecretFieldMeta(newVendor),
+    [newVendor],
+  );
+
+  const rotateSecretField = React.useMemo(
+    () => connectionSecretFieldMeta(selected?.vendor ?? `hubspot`),
+    [selected?.vendor],
+  );
+
   const loadSelectedDetail = React.useCallback(async () => {
     if (!hasAuth || !selectedId) {
       return;
@@ -164,7 +177,7 @@ export default function AskableAdminIntegrationsPage() {
 
   const handleCreate = async () => {
     if (!newApiKey.trim()) {
-      setError(`API key is required`);
+      setError(connectionSecretFieldMeta(newVendor).requiredError);
       return;
     }
     setCreating(true);
@@ -316,12 +329,21 @@ export default function AskableAdminIntegrationsPage() {
                 size="small"
               />
               <TextField
-                label="API key (write-only)"
-                type="password"
+                label={newSecretField.label}
+                placeholder={newSecretField.placeholder}
+                helperText={newSecretField.helperText}
+                type={newVendor === `smtp` ? `text` : `password`}
                 value={newApiKey}
                 onChange={(e) => setNewApiKey(e.target.value)}
                 size="small"
+                multiline={newVendor === `smtp`}
+                minRows={newVendor === `smtp` ? 4 : undefined}
                 autoComplete="new-password"
+                sx={
+                  newVendor === `smtp`
+                    ? { '& textarea': { fontFamily: `monospace`, fontSize: `0.85rem` } }
+                    : undefined
+                }
               />
               {scopingBundles.map((bundle) => (
                 <ScopingPanel key={bundle.key} bundle={bundle} />
@@ -352,13 +374,22 @@ export default function AskableAdminIntegrationsPage() {
               </Typography>
               <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
                 <TextField
-                  type="password"
+                  type={selected?.vendor === `smtp` ? `text` : `password`}
                   size="small"
                   fullWidth
                   value={rotateKey}
                   onChange={(e) => setRotateKey(e.target.value)}
-                  placeholder="New API key"
+                  label={rotateSecretField.rotateLabel}
+                  placeholder={rotateSecretField.placeholder}
+                  helperText={rotateSecretField.helperText}
+                  multiline={selected?.vendor === `smtp`}
+                  minRows={selected?.vendor === `smtp` ? 4 : undefined}
                   autoComplete="new-password"
+                  sx={
+                    selected?.vendor === `smtp`
+                      ? { '& textarea': { fontFamily: `monospace`, fontSize: `0.85rem` } }
+                      : undefined
+                  }
                 />
                 <Button variant="outlined" onClick={handleRotate} disabled={!hasAuth}>
                   Replace key

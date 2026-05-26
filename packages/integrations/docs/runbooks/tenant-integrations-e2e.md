@@ -12,7 +12,109 @@ Runs **live** `tool-dispatch` against every **(connection, opId)** in the tenant
 
 For **Askable telephony** probes, set `INTEGRATION_WORKER_CRON_SECRET` (same as Askable app) so `phone.transcription.accept` can call internal routes.
 
-## Run (read-only default)
+## CLI script (recommended for read / update)
+
+Loads **`apps/askable/.env.test`** (same as integration tests; overrides base `.env` files). Uses in-process tool-dispatch (Askable dev server **not** required).
+
+```bash
+cd packages/integrations
+
+# Add to apps/askable/.env.test:
+# INTEGRATIONS_DISPATCH_TENANT_ID=askable-YOUR_USER_ID
+# DATABASE_URL=...
+# INTEGRATION_GCP_PROJECT_ID=...
+
+# One connection on the tenant — no --connection-id needed
+npm run dispatch:tenant -- --read --limit 5
+
+# Update (set external id in .env.test or flag)
+npm run dispatch:tenant -- --update --external-id 003XXXXXXXXXXXXXXX
+
+# Read then update
+npm run dispatch:tenant -- --read --update --external-id 003XXXXXXXXXXXXXXX
+
+# Only if you have multiple CRM connections for the same op:
+# npm run dispatch:tenant -- --read --connection-id clxxxxxxxx
+
+# All configured ops (same rules as test:tenant-e2e)
+npm run dispatch:tenant -- --all --tenant-id askable-YOUR_USER_ID
+```
+
+`INTEGRATION_WORKER_CRON_SECRET` is **not** needed for this script (only for HTTP curl / telephony internal routes).
+
+## CRM read + update loop (Salesforce example)
+
+Phase 1 does **not** create contacts—seed one in the CRM, then read and patch via Askable.
+
+### 1. Prerequisites
+
+- Active Salesforce connection + profile with **both** `crm.contacts.read` and `crm.contacts.update`.
+- **Each** opConfig that calls Salesforce REST must include the same `filters.instanceUrl` (update fails without it even when read works).
+- Update `fieldMap` / `writeAllowlist` must match **existing** Salesforce columns. If you see `Vendor HTTP 400: No such column 'Call_Summary__c'`, create that custom field or map `callSummary` to `Description` for a quick test. See [salesforce-crm-reference.md](./salesforce-crm-reference.md).
+
+```bash
+cd packages/integrations
+npm run dispatch:tenant -- --list --tenant-id askable-YOUR_USER_ID
+```
+
+Expect two runnable probes for Salesforce.
+
+### 2. Create a dummy Contact (Salesforce CLI)
+
+```bash
+# Authenticate once: sf org login web --alias askable-dev
+TIMESTAMP=$(date +%s)
+sf data create record --sobject Contact \
+  --values "LastName=AskableE2E LastName=${TIMESTAMP} Email=askable-e2e-${TIMESTAMP}@example.com" \
+  --target-org askable-dev --json
+# Note the "id" in result (15/18-char Contact Id, e.g. 003dN00000NT6pZQAT)
+```
+
+Or create a Contact in Salesforce Setup UI and copy its Id.
+
+### 3. Read (discover `externalId`)
+
+```bash
+npm run dispatch:tenant -- --read --limit 5 --tenant-id askable-YOUR_USER_ID
+```
+
+Use `contacts[].externalId` from the JSON output.
+
+### 4. Update (mutating)
+
+```bash
+export INTEGRATIONS_E2E_CRM_EXTERNAL_ID='003dN00000NT6pZQAT'   # or pass --external-id
+
+npm run dispatch:tenant -- \
+  --read --update \
+  --external-id "$INTEGRATIONS_E2E_CRM_EXTERNAL_ID" \
+  --tenant-id askable-YOUR_USER_ID
+```
+
+`--update` sets `allowMutations` automatically. It patches `callSummary` with a probe string (mapped via your profile `fieldMap`).
+
+### 5. Verify in Salesforce
+
+```bash
+sf data get record --sobject Contact --record-id 003dN00000NT6pZQAT \
+  --target-org askable-dev
+```
+
+Or run `--read` again and confirm mapped canonical fields changed.
+
+### 6. Vitest harness (optional)
+
+Same tenant DB + secrets; read always runs; update only with mutations env:
+
+```bash
+export INTEGRATIONS_TENANT_E2E=1
+export INTEGRATIONS_E2E_TENANT_ID='askable-YOUR_USER_ID'
+export INTEGRATIONS_E2E_ALLOW_MUTATIONS=1
+export INTEGRATIONS_E2E_CRM_EXTERNAL_ID='003dN00000NT6pZQAT'
+npm run test:tenant-e2e
+```
+
+## Vitest tenant E2E (read-only default)
 
 Probes **`crm.contacts.read`** (limit 1) and **`phone.transcription.accept`** (synthetic call id) when configured. Skips mutating ops unless env flags are set.
 
@@ -24,7 +126,6 @@ export INTEGRATIONS_E2E_TENANT_ID='askable-YOUR_USER_ID'
 export DATABASE_URL='postgresql://...'
 export PRISMA_REDIS_CACHE=false
 export INTEGRATION_GCP_PROJECT_ID='your-gcp-project'
-export INTEGRATION_WORKER_CRON_SECRET='your-worker-secret'
 
 npm run test:tenant-e2e
 ```

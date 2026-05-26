@@ -7,6 +7,7 @@
  * Validate-on-save vendor ping (Plan §4.5.2).
  */
 
+import { parseSalesforceSecret } from '../credentials/resolve-auth-headers.js';
 import { IntegrationAuthValidationError } from './errors.js';
 
 const MIN_KEY_LENGTH = 8;
@@ -152,23 +153,12 @@ async function pingAskableTelephonyToken(token: string): Promise<void> {
 
 async function pingSalesforceSecret(secret: string): Promise<void> {
 
-  let accessToken = secret;
-  let instanceUrl: string | undefined;
-  try {
-    const parsed = JSON.parse(secret) as {
-      accessToken?: string;
-      instanceUrl?: string;
-    };
-    if (parsed.accessToken) {
-      accessToken = parsed.accessToken;
-    }
-    instanceUrl = parsed.instanceUrl?.replace(/\/$/, ``);
-  } catch {
-    /* plain access token */
-  }
-
+  const { accessToken, instanceUrl } = parseSalesforceSecret(secret);
   if (!instanceUrl) {
-    return;
+    throw new IntegrationAuthValidationError(
+      `Salesforce secret must be JSON with accessToken and instanceUrl ` +
+        `(from "sf org display" or your OAuth token response).`,
+    );
   }
 
   const url =
@@ -264,7 +254,47 @@ async function pingZohoToken(token: string): Promise<void> {
 
 }
 
+type ResendErrorBody = {
+  name?: string;
+  message?: string;
+};
+
+async function readResendErrorBody(response: Response): Promise<ResendErrorBody> {
+
+  try {
+    const text = await response.text();
+    if (!text.trim()) {
+      return {};
+    }
+    return JSON.parse(text) as ResendErrorBody;
+  } catch {
+    return {};
+  }
+
+}
+
+function isResendSendingOnlyKey(
+  status: number,
+  error: ResendErrorBody,
+): boolean {
+
+  if (status !== 401) {
+    return false;
+  }
+  if (error.name === `restricted_api_key`) {
+    return true;
+  }
+  return /restricted to only send emails/i.test(error.message ?? ``);
+
+}
+
 async function pingResendApiKey(apiKey: string): Promise<void> {
+
+  if (!apiKey.startsWith(`re_`)) {
+    throw new IntegrationAuthValidationError(
+      `Resend API keys start with "re_". Copy the full key from Resend → API Keys.`,
+    );
+  }
 
   const response = await fetch(`https://api.resend.com/domains`, {
     method: `GET`,
@@ -274,8 +304,22 @@ async function pingResendApiKey(apiKey: string): Promise<void> {
     },
   });
 
+  if (response.ok) {
+    return;
+  }
+
+  const error = await readResendErrorBody(response);
+  if (isResendSendingOnlyKey(response.status, error)) {
+    return;
+  }
+
   if (response.status === 401 || response.status === 403) {
-    throw new IntegrationAuthValidationError(`Resend API key rejected`);
+    const detail = error.message?.trim();
+    throw new IntegrationAuthValidationError(
+      detail
+        ? `Resend API key rejected: ${detail}`
+        : `Resend API key rejected (${response.status})`,
+    );
   }
   if (!response.ok) {
     throw new IntegrationAuthValidationError(

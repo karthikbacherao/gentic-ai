@@ -10,7 +10,7 @@ export const hubspotCrmScoping: IntegrationScopingBundle = {
     `Settings → Integrations → Private Apps → Create private app`,
     `Scopes → CRM → crm.objects.contacts.read`,
     `Scopes → CRM → crm.objects.contacts.write`,
-    `Scopes → CRM → crm.schemas.contacts.read (if using custom properties)`,
+    `crm.contacts.update logs to the contact Calls timeline (no custom properties required)`,
     `Create app → copy the access token once (write-only in Askable after save)`,
   ],
   requiredForOps: [
