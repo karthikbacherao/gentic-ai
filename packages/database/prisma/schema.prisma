@@ -758,10 +758,35 @@ model AskbKnowledgeCollection {
 
   sourceBindings AskbSourceBinding[]
   ingestArtifacts AskbIngestArtifact[]
+  publication     AskbKnowledgePublication?
 
   @@unique([tenantId, key])
   @@index([tenantId, status])
   @@index([tenantId, isDefault])
+}
+
+/// Publication manifest + freshness status for a collection (I10).
+model AskbKnowledgePublication {
+  id                   String   @id @default(cuid())
+  tenantId             String
+  userId               String
+  knowledgeCollectionId String  @unique
+  manifestJson         Json
+  sourceDocumentCount  Int      @default(0)
+  sourceChunkCount     Int      @default(0)
+  latestHandedOffAt    DateTime?
+  latestProcessedAt    DateTime?
+  lagSeconds           Int?
+  isDegradedRead       Boolean  @default(false)
+  degradedReason       String?
+  publishedAt          DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  knowledgeCollection AskbKnowledgeCollection @relation(fields: [knowledgeCollectionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, publishedAt])
+  @@index([tenantId, isDegradedRead])
 }
 
 /// Canonical source contract for ingestion (`SourceBinding` in docs).
@@ -820,6 +845,8 @@ model AskbIngestArtifact {
   ingestJobs          AskbIngestJob[]
   extractions         AskbIngestExtraction[]
   transforms          AskbIngestTransform[]
+  chunks              AskbIngestChunk[]
+  sourceDocument      AskbSourceDocument?
 
   @@unique([tenantId, contentHash, version], name: "askb_ingest_artifact_tenant_hash_version")
   @@index([tenantId, contentHash])
@@ -852,6 +879,8 @@ model AskbIngestJob {
   ingestArtifact AskbIngestArtifact? @relation(fields: [ingestArtifactId], references: [id], onDelete: SetNull)
   extractions    AskbIngestExtraction[]
   transforms     AskbIngestTransform[]
+  chunks         AskbIngestChunk[]
+  sourceDocument AskbSourceDocument?
 
   @@unique([tenantId, idempotencyKey], name: "askb_ingest_job_tenant_idempotency")
   @@index([tenantId, status])
@@ -903,6 +932,8 @@ model AskbIngestTransform {
   ingestArtifact   AskbIngestArtifact   @relation(fields: [ingestArtifactId], references: [id], onDelete: Cascade)
   ingestJob        AskbIngestJob?       @relation(fields: [ingestJobId], references: [id], onDelete: SetNull)
   mappings         AskbIngestDeidMapping[]
+  chunks           AskbIngestChunk[]
+  sourceDocument   AskbSourceDocument?
 
   @@unique([ingestExtractionId], name: "askb_ingest_transform_extraction")
   @@index([tenantId, ingestArtifactId])
@@ -926,6 +957,130 @@ model AskbIngestDeidMapping {
 
   @@unique([ingestTransformId, token], name: "askb_ingest_deid_mapping_token")
   @@index([tenantId, kind])
+}
+
+/// Chunk + embedding row produced by I7 load (pgvector via `embedding` column).
+model AskbIngestChunk {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  userId                String
+  ingestTransformId     String
+  ingestArtifactId      String
+  ingestJobId           String?
+  knowledgeCollectionId String?
+  chunkIndex            Int
+  content               String   @db.Text
+  embedding             Float[]
+  tokenEstimate         Int?
+  startOffset           Int?
+  endOffset             Int?
+  provider              String?
+  metadata              Json?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  ingestTransform AskbIngestTransform @relation(fields: [ingestTransformId], references: [id], onDelete: Cascade)
+  ingestArtifact  AskbIngestArtifact  @relation(fields: [ingestArtifactId], references: [id], onDelete: Cascade)
+  ingestJob       AskbIngestJob?      @relation(fields: [ingestJobId], references: [id], onDelete: SetNull)
+  sourceChunk     AskbSourceChunk?
+
+  @@unique([ingestTransformId, chunkIndex], name: "askb_ingest_chunk_transform_index")
+  @@index([tenantId, ingestArtifactId])
+  @@index([ingestJobId])
+}
+
+/// Canonical source document for graph projection (I8 handoff).
+model AskbSourceDocument {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  userId                String
+  ingestArtifactId      String
+  ingestTransformId     String
+  ingestJobId           String?  @unique
+  knowledgeCollectionId String?
+  documentClass         String
+  fileName              String
+  contentHash           String
+  artifactVersion       Int
+  metadata              Json?
+  handedOffAt           DateTime @default(now())
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  ingestArtifact  AskbIngestArtifact  @relation(fields: [ingestArtifactId], references: [id], onDelete: Cascade)
+  ingestTransform AskbIngestTransform @relation(fields: [ingestTransformId], references: [id], onDelete: Cascade)
+  ingestJob       AskbIngestJob?      @relation(fields: [ingestJobId], references: [id], onDelete: SetNull)
+  sourceChunks       AskbSourceChunk[]
+  ingestProcessorRuns AskbIngestProcessorRun[]
+
+  @@unique([ingestArtifactId], name: "askb_source_document_artifact")
+  @@unique([ingestTransformId], name: "askb_source_document_transform")
+  @@index([tenantId, knowledgeCollectionId])
+}
+
+/// Canonical source chunk for hybrid retrieval and Redis projection (I8).
+model AskbSourceChunk {
+  id                String   @id @default(cuid())
+  tenantId          String
+  userId            String
+  sourceDocumentId  String
+  ingestChunkId     String
+  chunkIndex        Int
+  content           String   @db.Text
+  embedding         Float[]
+  tokenEstimate     Int?
+  startOffset       Int?
+  endOffset         Int?
+  provider          String?
+  metadata          Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  sourceDocument AskbSourceDocument @relation(fields: [sourceDocumentId], references: [id], onDelete: Cascade)
+  ingestChunk    AskbIngestChunk    @relation(fields: [ingestChunkId], references: [id], onDelete: Cascade)
+
+  @@unique([ingestChunkId], name: "askb_source_chunk_ingest_chunk")
+  @@unique([sourceDocumentId, chunkIndex], name: "askb_source_chunk_doc_index")
+  @@index([tenantId, sourceDocumentId])
+}
+
+/// Idempotent post-ingest processor run (I9 K1–K4).
+model AskbIngestProcessorRun {
+  id               String    @id @default(cuid())
+  tenantId         String
+  userId           String
+  sourceDocumentId String
+  processorKey     String
+  status           String
+  resultSummary    Json?
+  completedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  sourceDocument AskbSourceDocument @relation(fields: [sourceDocumentId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceDocumentId, processorKey], name: "askb_ingest_processor_run_doc_key")
+  @@index([tenantId, sourceDocumentId])
+}
+
+/// KaaS query trace row for observability, explainability, and replay hooks (I10).
+model AskbKnowledgeQueryTrace {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  userId                String
+  knowledgeCollectionId String?
+  queryText             String
+  queryHash             String
+  topK                  Int      @default(8)
+  resultCount           Int      @default(0)
+  latencyMs             Int?
+  degradedRead          Boolean  @default(false)
+  traceJson             Json?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([tenantId, knowledgeCollectionId, createdAt])
+  @@index([tenantId, createdAt])
 }
 
 model AskbAgent {

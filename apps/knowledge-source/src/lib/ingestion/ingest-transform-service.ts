@@ -18,6 +18,11 @@ import {
   reidentifyText,
   type DeidMapping,
 } from '@/lib/ingestion/deid-transform'
+import {
+  isLlmDeidAssistEnabled,
+  mergeLlmDeidCandidates,
+  proposeLlmDeidMappingCandidates,
+} from '@/lib/ingestion/deid-llm-assist'
 import { loadIngestTransformPolicy } from '@/lib/ingestion/ingest-transform-policy'
 import type { z } from 'zod'
 import type {
@@ -70,8 +75,39 @@ export async function runIngestTransform(input: RunIngestTransformInput) {
 
   try {
     const deid = deidentifyMarkdown(extraction.markdown, policy.deidPatterns)
-    const llmAssistApplied = policy.enableLlmAssist &&
-      process.env.KNOWLEDGE_INGEST_DEID_ENABLE_LLM_ASSIST === `true`
+    let finalMarkdown = deid.transformedMarkdown
+    let finalMappings = deid.mappings
+    let llmAssistMode: `disabled` | `enabled_applied` | `enabled_no_candidates` |
+      `enabled_failed` = `disabled`
+    let llmAssistModel: string | null = null
+    let llmAddedCount = 0
+
+    if (isLlmDeidAssistEnabled(policy)) {
+      const llmResult = await proposeLlmDeidMappingCandidates(
+        extraction.markdown,
+        deid.mappings,
+      )
+      llmAssistModel = llmResult.model
+
+      if (llmResult.error) {
+        llmAssistMode = `enabled_failed`
+      } else if (llmResult.candidates.length === 0) {
+        llmAssistMode = `enabled_no_candidates`
+      } else {
+        const merged = mergeLlmDeidCandidates(
+          finalMarkdown,
+          finalMappings,
+          llmResult.candidates,
+        )
+        finalMarkdown = merged.transformedMarkdown
+        finalMappings = merged.mappings
+        llmAddedCount = merged.llmAddedCount
+        llmAssistMode = llmAddedCount > 0
+          ? `enabled_applied`
+          : `enabled_no_candidates`
+      }
+    }
+
     const transform = await db.$transaction(async (tx: any) => {
       const createdTransform = await tx.askbIngestTransform.create({
         data: {
@@ -80,28 +116,33 @@ export async function runIngestTransform(input: RunIngestTransformInput) {
           ingestExtractionId: extraction.id,
           ingestArtifactId: extraction.ingestArtifactId,
           ingestJobId: job?.id,
-          transformedMarkdown: deid.transformedMarkdown,
-          redactionCount: deid.redactionCount,
-          mappingCount: deid.mappings.length,
+          transformedMarkdown: finalMarkdown,
+          redactionCount: finalMappings.length,
+          mappingCount: finalMappings.length,
           metadata: {
             mode: `regex-pack-v1`,
             policySource: policy.source,
-            llmAssistMode: llmAssistApplied
-              ? `enabled_unimplemented`
-              : `disabled`,
+            llmAssistMode,
+            llmAssistModel,
+            llmAddedCount,
           },
         },
       })
 
-      if (deid.mappings.length > 0) {
+      if (finalMappings.length > 0) {
         await tx.askbIngestDeidMapping.createMany({
-          data: deid.mappings.map((mapping) => ({
+          data: finalMappings.map((mapping) => ({
             tenantId: input.tenantId,
             userId: input.userId,
             ingestTransformId: createdTransform.id,
             token: mapping.token,
             kind: mapping.kind,
             originalValue: mapping.originalValue,
+            metadata: {
+              source: mapping.token.startsWith(`<PII_LLM_`)
+                ? `llm_assist`
+                : `regex`,
+            },
           })),
         })
       }

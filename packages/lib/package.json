@@ -10,6 +10,7 @@
     "./loggly/server": "./src/loggly/tracker.js",
     "./gentic/": "./src/gentic/",
     "./gentic/mem": "./src/gentic/mem/index.ts",
+    "./gentic/kg": "./src/gentic/kg/index.ts",
     "./gentic/jwt-hs256-verify": "./src/gentic/jwt-hs256-verify.ts",
     "./gentic/wm": "./src/gentic/wm/index.ts",
     "./gentic/wm/compile": "./src/gentic/wm/compile.ts",
