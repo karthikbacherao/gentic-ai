@@ -5,6 +5,7 @@
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai'
+import { createGoogleGenAIClient } from '@/lib/services/google-genai-client'
 
 export interface EmbeddingResult {
   embedding: number[]
@@ -13,6 +14,8 @@ export interface EmbeddingResult {
 }
 
 export type EmbeddingProvider = 'openai' | 'google'
+const GOOGLE_EMBEDDING_MODEL =
+  process.env.GOOGLE_EMBEDDING_MODEL || 'gemini-embedding-001'
 
 // Get the configured embedding provider
 function getEmbeddingProvider(): EmbeddingProvider {
@@ -80,10 +83,27 @@ async function createOpenAIEmbedding(text: string): Promise<EmbeddingResult> {
  */
 async function createGoogleEmbedding(text: string): Promise<EmbeddingResult> {
   try {
+    if (process.env.GOOGLE_GENAI_USE_VERTEXAI?.toLowerCase() === 'true') {
+      const ai = createGoogleGenAIClient()
+      const result = await ai.models.embedContent({
+        model: GOOGLE_EMBEDDING_MODEL,
+        contents: text,
+      } as never)
+      const embedding = extractEmbeddingValues(result)
+
+      if (!embedding || embedding.length === 0) {
+        throw new Error('Invalid response from Google AI API')
+      }
+
+      return {
+        embedding,
+        tokenCount: 0,
+        provider: 'google',
+      }
+    }
+
     const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!)
-    // Use a Gemini text embeddings model that is supported by the API.
-    // `gemini-embedding-001` is the current text-only embedding model.
-    const model = genAI.getGenerativeModel({ model: 'gemini-embedding-001' })
+    const model = genAI.getGenerativeModel({ model: GOOGLE_EMBEDDING_MODEL })
 
     const result = await model.embedContent(text)
     const embedding = result.embedding.values
@@ -180,16 +200,27 @@ async function createOpenAIEmbeddingsBatch(texts: string[]): Promise<EmbeddingRe
  */
 async function createGoogleEmbeddingsBatch(texts: string[]): Promise<EmbeddingResult[]> {
   try {
-    const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!)
-    const model = genAI.getGenerativeModel({ model: 'gemini-embedding-001' })
+    const useVertex = process.env.GOOGLE_GENAI_USE_VERTEXAI?.toLowerCase() === 'true'
+    const ai = useVertex ? createGoogleGenAIClient() : null
+    const model = useVertex
+      ? null
+      : new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!).getGenerativeModel({
+          model: GOOGLE_EMBEDDING_MODEL,
+        })
 
     // Google AI processes one text at a time, so we'll process them sequentially
     // to avoid rate limits
     const results: EmbeddingResult[] = []
 
     for (const text of texts) {
-      const result = await model.embedContent(text)
-      const embedding = result.embedding.values
+      const embedding = useVertex
+        ? extractEmbeddingValues(
+            await ai!.models.embedContent({
+              model: GOOGLE_EMBEDDING_MODEL,
+              contents: text,
+            } as never)
+          )
+        : (await model!.embedContent(text)).embedding.values
 
       if (!embedding || embedding.length === 0) {
         throw new Error('Invalid response from Google AI API')
@@ -210,6 +241,22 @@ async function createGoogleEmbeddingsBatch(texts: string[]): Promise<EmbeddingRe
     console.error('Error creating Google AI embeddings batch:', error)
     throw new Error(`Failed to create Google AI embeddings batch: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
+}
+
+function extractEmbeddingValues(result: unknown): number[] {
+  const asAny = result as Record<string, unknown>
+
+  const direct = asAny?.embedding as { values?: number[] } | undefined
+  if (Array.isArray(direct?.values)) {
+    return direct.values
+  }
+
+  const list = asAny?.embeddings as Array<{ values?: number[] }> | undefined
+  if (Array.isArray(list) && Array.isArray(list[0]?.values)) {
+    return list[0].values!
+  }
+
+  return []
 }
 
 /**

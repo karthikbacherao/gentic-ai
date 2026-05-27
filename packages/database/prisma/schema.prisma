@@ -739,6 +739,123 @@ model AskbKnowledgeSource {
   @@index([status])
 }
 
+/// Askable knowledge collection for ingestion grouping.
+/// Multi-tenant via `tenantId` and creator `userId`; used by SourceBinding.
+model AskbKnowledgeCollection {
+  id          String         @id @default(cuid())
+  tenantId    String
+  userId      String
+  key         String
+  name        String
+  description String?
+  status      String         @default("active")
+  isDefault   Boolean        @default(false)
+  crawlMode   AskbCrawlMode  @default(BASIC)
+  maxPages    Int?
+  metadata    Json?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  sourceBindings AskbSourceBinding[]
+  ingestArtifacts AskbIngestArtifact[]
+
+  @@unique([tenantId, key])
+  @@index([tenantId, status])
+  @@index([tenantId, isDefault])
+}
+
+/// Canonical source contract for ingestion (`SourceBinding` in docs).
+/// Phase 1 supports `FILE_UPLOAD` and `WEBSITE_URL`.
+model AskbSourceBinding {
+  id                   String                @id @default(cuid())
+  tenantId             String
+  userId               String
+  knowledgeCollectionId String?
+  sourceType           AskbSourceType
+  syncMode             String                @default("manual")
+  sourceId             String?
+  recordId             String
+  canonicalUrl         String?
+  status               String                @default("active")
+  crawlMode            AskbCrawlMode?
+  maxPages             Int?
+  metadata             Json?
+  lastSyncedAt         DateTime?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  knowledgeCollection AskbKnowledgeCollection? @relation(fields: [knowledgeCollectionId], references: [id], onDelete: SetNull)
+  ingestArtifacts     AskbIngestArtifact[]
+  ingestJobs          AskbIngestJob[]
+
+  @@unique([tenantId, sourceType, recordId], name: "askb_source_binding_tenant_source_record")
+  @@index([tenantId, status])
+  @@index([tenantId, sourceType])
+  @@index([knowledgeCollectionId])
+}
+
+/// Durable ingest blob metadata (bytes live in Supabase Storage; `contentRef` is the object path).
+model AskbIngestArtifact {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  userId                String
+  knowledgeCollectionId String?
+  sourceBindingId       String?
+  contentRef            String
+  contentHash           String
+  fileName              String
+  mimeType              String?
+  sizeBytes             Int
+  version               Int      @default(1)
+  supersedesId          String?
+  status                String   @default("stored")
+  metadata              Json?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  knowledgeCollection AskbKnowledgeCollection? @relation(fields: [knowledgeCollectionId], references: [id], onDelete: SetNull)
+  sourceBinding       AskbSourceBinding?       @relation(fields: [sourceBindingId], references: [id], onDelete: SetNull)
+  supersedes          AskbIngestArtifact?      @relation("IngestArtifactSupersedes", fields: [supersedesId], references: [id], onDelete: SetNull)
+  supersededBy        AskbIngestArtifact[]     @relation("IngestArtifactSupersedes")
+  ingestJobs          AskbIngestJob[]
+
+  @@unique([tenantId, contentHash, version], name: "askb_ingest_artifact_tenant_hash_version")
+  @@index([tenantId, contentHash])
+  @@index([sourceBindingId])
+  @@index([knowledgeCollectionId])
+}
+
+/// Durable ingest job row (one per file/page/crawl parent); WM orchestration attaches in I4b.
+model AskbIngestJob {
+  id              String            @id @default(cuid())
+  tenantId        String
+  userId          String
+  jobType         AskbIngestJobType
+  status          AskbIngestJobStatus @default(PENDING)
+  parentJobId     String?
+  correlationId   String
+  idempotencyKey  String?
+  sourceBindingId String?
+  ingestArtifactId String?
+  payload         Json?
+  errorMessage    String?           @db.VarChar(2048)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  parent         AskbIngestJob?  @relation("IngestJobParent", fields: [parentJobId], references: [id], onDelete: SetNull)
+  childJobs      AskbIngestJob[] @relation("IngestJobParent")
+  sourceBinding  AskbSourceBinding? @relation(fields: [sourceBindingId], references: [id], onDelete: SetNull)
+  ingestArtifact AskbIngestArtifact? @relation(fields: [ingestArtifactId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, idempotencyKey], name: "askb_ingest_job_tenant_idempotency")
+  @@index([tenantId, status])
+  @@index([tenantId, jobType])
+  @@index([parentJobId])
+  @@index([correlationId])
+}
+
 model AskbAgent {
   id                 String   @id @default(cuid())
   tenantId           String
@@ -929,6 +1046,31 @@ enum IndexingStatus {
   INDEXED // URL has been successfully indexed
   ERROR // URL processing failed
   DISABLED // URL indexing is disabled
+}
+
+enum AskbSourceType {
+  FILE_UPLOAD
+  WEBSITE_URL
+}
+
+enum AskbCrawlMode {
+  BASIC
+  SITEMAP
+  FULL_SITE
+}
+
+enum AskbIngestJobType {
+  INGEST_FILE
+  INGEST_PAGE
+  INGEST_SITE_CRAWL
+}
+
+enum AskbIngestJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
 }
 
 /// Waitlist: Simple waitlist signup for Askable app

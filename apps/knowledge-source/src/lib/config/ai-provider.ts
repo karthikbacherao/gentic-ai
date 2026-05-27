@@ -4,6 +4,7 @@
  */
 
 import { EmbeddingProvider } from '@/lib/services/embeddings'
+import { isVertexAIModeEnabled, validateVertexEnv } from '@/lib/services/google-genai-client'
 
 export interface AIProviderConfig {
   provider: EmbeddingProvider
@@ -61,7 +62,7 @@ export function getAIProviderConfig(): AIProviderConfig {
  */
 function detectProvider(): EmbeddingProvider {
   const hasOpenAI = !!process.env.OPENAI_API_KEY
-  const hasGoogle = !!process.env.GOOGLE_AI_API_KEY
+  const hasGoogle = !!process.env.GOOGLE_AI_API_KEY || isVertexAIModeEnabled()
 
   if (hasOpenAI && hasGoogle) {
     // Default to OpenAI when both are available
@@ -93,8 +94,13 @@ export function validateAIProviderConfig(): { valid: boolean; errors: string[] }
       errors.push('OPENAI_API_KEY environment variable is required for OpenAI provider')
     }
     
-    if (config.provider === 'google' && !process.env.GOOGLE_AI_API_KEY) {
-      errors.push('GOOGLE_AI_API_KEY environment variable is required for Google AI provider')
+    if (config.provider === 'google') {
+      if (isVertexAIModeEnabled()) {
+        const vertexValidation = validateVertexEnv()
+        errors.push(...vertexValidation.errors)
+      } else if (!process.env.GOOGLE_AI_API_KEY) {
+        errors.push('GOOGLE_AI_API_KEY environment variable is required for Google AI provider')
+      }
     }
     
   } catch (error) {
@@ -118,7 +124,7 @@ export function getAvailableProviders(): EmbeddingProvider[] {
     providers.push('openai')
   }
   
-  if (process.env.GOOGLE_AI_API_KEY) {
+  if (process.env.GOOGLE_AI_API_KEY || isVertexAIModeEnabled()) {
     providers.push('google')
   }
   

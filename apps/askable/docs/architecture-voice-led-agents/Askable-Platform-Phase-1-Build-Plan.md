@@ -314,6 +314,16 @@ Implementation plan for master row **9**. Handoff: **I8** → **`knowledge.graph
 
 Normative VPC / Vertex / `@google/genai` setup: [Askable-Knowledge-Ingestion-Design-Specification.md](./design-docs/Askable-Knowledge-Ingestion-Design-Specification.md) (**Phase 1 — VPC, Vertex AI, and Gemini client requirements**).
 
+**Execution tracker (started):**
+
+| Task | Status | Notes |
+|------|--------|-------|
+| **I0** | **COMPLETE** | `google-genai-client.ts` + Vertex env validation; embeddings path uses `@google/genai` when `GOOGLE_GENAI_USE_VERTEXAI=true`; unit tests in `google-genai-client.test.ts`. |
+| **I1** | **COMPLETE** | Prisma `AskbKnowledgeCollection` + `AskbSourceBinding` (+ enums); migration `20260527100500_add_askb_source_binding_and_collection`; API `POST/GET /api/source-bindings`; crawl caps helper (`BASIC` 25, `SITEMAP` 500). Apply migration SQL when staging DB is ready (diff check skipped). |
+| **I2** | **COMPLETE** | `POST /api/ingest/uploads` (multipart); `AskbIngestArtifact` + migration `20260527120000_add_askb_ingest_artifact`; Supabase Storage upload via `blob-storage.ts`; version chain + `supersedesId` on re-upload (same `contentHash`). Bucket: `KNOWLEDGE_INGEST_STORAGE_BUCKET` (default `knowledge-ingest`). |
+| **I4** | **COMPLETE** | `AskbIngestJob` + migration `20260527121500_add_askb_ingest_job`; `POST/GET /api/ingest/jobs`, `GET/PATCH /api/ingest/jobs/[jobId]`; idempotent create via `ingest:file:{tenantId}:{contentHash}`; upload path auto-creates `INGEST_FILE` job row. |
+| **I5** | **IN PROGRESS** | Classifier + quick-extract → markdown (Vertex Gemini). |
+
 ##### E.1.1 Ordering review
 
 The **ETL spine** (**I5 → I6 → I7 → I8**) matches the design spec and is correct: classify/extract, then privacy transform, then chunk/embed, then graph handoff.
