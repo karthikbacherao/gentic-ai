@@ -46,3 +46,20 @@ export async function uploadIngestBlob(input: {
 
   return { bucket, contentRef: input.contentRef }
 }
+
+export async function downloadIngestBlob(contentRef: string): Promise<Buffer> {
+  const client = getStorageClient()
+  const bucket = getIngestStorageBucket()
+
+  const { data, error } = await client.storage
+    .from(bucket)
+    .download(contentRef)
+
+  if (error || !data) {
+    throw new Error(
+      `Failed to download ingest blob at ${contentRef}: ${error?.message ?? 'no data'}`,
+    )
+  }
+
+  return Buffer.from(await data.arrayBuffer())
+}
