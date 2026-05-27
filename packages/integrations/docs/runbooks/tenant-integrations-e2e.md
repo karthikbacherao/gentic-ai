@@ -134,23 +134,53 @@ npm run test:tenant-e2e
 
 ```bash
 export INTEGRATIONS_E2E_ALLOW_MUTATIONS=1
-export INTEGRATIONS_E2E_EMAIL_TO='you@example.com'          # email.send
-export INTEGRATIONS_E2E_CRM_EXTERNAL_ID='HUBSPOT_CONTACT_ID' # crm.contacts.update
-export INTEGRATIONS_E2E_PHONE_E164='+919876543210'         # phone.call.trigger (real call if Exotel configured)
-export INTEGRATIONS_E2E_MEETING_EXTERNAL_ID='event-id'      # calendar.meeting.cancel only
-# Optional override instead of reading Askable connection secret:
-export INTEGRATIONS_E2E_ASKABLE_TENANT_TOKEN='your-tenant-token'
+export INTEGRATIONS_E2E_EMAIL_TO='you@example.com'
+
+# CRM update — per vendor (recommended when HubSpot + Salesforce both configured)
+export INTEGRATIONS_E2E_HUBSPOT_CRM_EXTERNAL_ID='491782268639'
+export INTEGRATIONS_E2E_SALESFORCE_CRM_EXTERNAL_ID='003dN00000NT6pZQAT'
+# Or one id for all CRM vendors:
+# export INTEGRATIONS_E2E_CRM_EXTERNAL_ID='...'
+
+# Calendar create + cancel on same run (Cal.com and Calendly each)
+export INTEGRATIONS_E2E_CALENDAR_AUTO_CANCEL=1
+# Or set booking ids manually per vendor (skip auto-cancel):
+# export INTEGRATIONS_E2E_CAL_COM_MEETING_EXTERNAL_ID='booking-uid'
+# export INTEGRATIONS_E2E_CALENDLY_MEETING_EXTERNAL_ID='event-uuid'
+
+export INTEGRATIONS_E2E_PHONE_E164='+919876543210'   # phone.call.trigger
+export INTEGRATIONS_E2E_ASKABLE_TENANT_TOKEN='...'  # telephony optional
+```
+
+Example `apps/askable/.env.test` block for your 10-probe tenant:
+
+```bash
+INTEGRATIONS_DISPATCH_TENANT_ID=askable-cmg7xkmul0002s60day3v73bz
+INTEGRATIONS_E2E_ALLOW_MUTATIONS=1
+INTEGRATIONS_E2E_EMAIL_TO=you@example.com
+INTEGRATIONS_E2E_HUBSPOT_CRM_EXTERNAL_ID=491782268639
+INTEGRATIONS_E2E_SALESFORCE_CRM_EXTERNAL_ID=003dN00000NT6pZQAT
+INTEGRATIONS_E2E_CALENDAR_AUTO_CANCEL=1
+```
+
+Then:
+
+```bash
+cd packages/integrations
+npm run dispatch:tenant -- --all --tenant-id askable-cmg7xkmul0002s60day3v73bz
 ```
 
 | Op | Default | With mutations + env |
 |----|---------|----------------------|
 | `crm.contacts.read` | Runs | Runs |
-| `crm.contacts.update` | Skip | Needs `CRM_EXTERNAL_ID` |
+| `crm.contacts.update` | Skip | Per-vendor `*_CRM_EXTERNAL_ID` or global `CRM_EXTERNAL_ID` |
 | `email.send` | Skip | Needs `EMAIL_TO` |
-| `calendar.meeting.create` | Skip | Runs (creates real meeting) |
-| `calendar.meeting.cancel` | Skip | Needs `MEETING_EXTERNAL_ID` |
-| `phone.call.trigger` | Skip | Needs `PHONE_E164` (may place call) |
+| `calendar.meeting.create` | Skip | Runs (creates real booking) |
+| `calendar.meeting.cancel` | Skip | `CALENDAR_AUTO_CANCEL=1` after create, or per-vendor `*_MEETING_EXTERNAL_ID` |
+| `phone.call.trigger` | Skip | Needs `PHONE_E164` |
 | `phone.transcription.accept` | Runs | Runs (changelog only) |
+
+**Probe order:** `calendar.meeting.create` must run before `cancel` on the same connection (profile `opConfigs` order + vendor sort). With `CALENDAR_AUTO_CANCEL=1`, cancel uses the id returned by the preceding create on that connection.
 
 ## HTTP route variant (Askable)
 

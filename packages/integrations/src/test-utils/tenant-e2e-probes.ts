@@ -38,13 +38,18 @@ export function resolveTenantE2eProbeDecision(
       if (!env.allowMutations) {
         return {
           run: false,
-          reason: `Set INTEGRATIONS_E2E_ALLOW_MUTATIONS=1 and INTEGRATIONS_E2E_CRM_EXTERNAL_ID`,
+          reason:
+            `Set INTEGRATIONS_E2E_ALLOW_MUTATIONS=1 and ` +
+            `INTEGRATIONS_E2E_CRM_EXTERNAL_ID or INTEGRATIONS_E2E_<VENDOR>_CRM_EXTERNAL_ID`,
         };
       }
-      if (!env.crmExternalId?.trim()) {
+      if (!resolveCrmExternalIdForVendor(env, probe.vendor)) {
         return {
           run: false,
-          reason: `Missing INTEGRATIONS_E2E_CRM_EXTERNAL_ID for crm.contacts.update`,
+          reason:
+            `Missing CRM external id for ${probe.vendor} ` +
+            `(INTEGRATIONS_E2E_${probe.vendor.toUpperCase()}_CRM_EXTERNAL_ID or ` +
+            `INTEGRATIONS_E2E_CRM_EXTERNAL_ID)`,
         };
       }
       return { run: true };
@@ -74,10 +79,16 @@ export function resolveTenantE2eProbeDecision(
       return { run: true };
 
     case CALENDAR_MEETING_CANCEL_OP_ID:
-      if (!env.meetingExternalId?.trim()) {
+      if (
+        !resolveMeetingExternalIdForVendor(env, probe.vendor) &&
+        !env.calendarAutoCancelFromCreate
+      ) {
         return {
           run: false,
-          reason: `Set INTEGRATIONS_E2E_MEETING_EXTERNAL_ID or run create probe first`,
+          reason:
+            `Set INTEGRATIONS_E2E_MEETING_EXTERNAL_ID, ` +
+            `INTEGRATIONS_E2E_${probe.vendor.toUpperCase()}_MEETING_EXTERNAL_ID, ` +
+            `or INTEGRATIONS_E2E_CALENDAR_AUTO_CANCEL=1 after create`,
         };
       }
       return { run: true };
@@ -144,15 +155,49 @@ function calendarProbeWindow(): { startAt: string; endAt: string } {
 /**
  * Builds a tool-dispatch request for one configured op probe.
  */
+export function resolveCrmExternalIdForVendor(
+  env: TenantE2eEnv,
+  vendor: string,
+): string | undefined {
+
+  const vendorKey = vendor as keyof NonNullable<
+    TenantE2eEnv[`crmExternalIdByVendor`]
+  >;
+  const fromVendor = env.crmExternalIdByVendor?.[vendorKey]?.trim();
+  if (fromVendor) {
+    return fromVendor;
+  }
+  return env.crmExternalId?.trim() || undefined;
+
+}
+
+export function resolveMeetingExternalIdForVendor(
+  env: TenantE2eEnv,
+  vendor: string,
+): string | undefined {
+
+  const vendorKey = vendor as keyof NonNullable<
+    TenantE2eEnv[`meetingExternalIdByVendor`]
+  >;
+  const fromVendor = env.meetingExternalIdByVendor?.[vendorKey]?.trim();
+  if (fromVendor) {
+    return fromVendor;
+  }
+  return env.meetingExternalId?.trim() || undefined;
+
+}
+
 export async function buildTenantE2eDispatchRequest(input: {
   tenantId: string;
   probe: TenantOpProbe;
   env: TenantE2eEnv;
   correlationId: string;
   prisma: PrismaClient;
+  meetingExternalIdOverride?: string;
 }): Promise<IntegrationToolDispatchRequest> {
 
-  const { tenantId, probe, env, correlationId, prisma } = input;
+  const { tenantId, probe, env, correlationId, prisma, meetingExternalIdOverride } =
+    input;
   const base = {
     tenantId,
     toolName: probe.toolName,
@@ -166,12 +211,17 @@ export async function buildTenantE2eDispatchRequest(input: {
       base.args.limit = 1;
       break;
 
-    case CRM_CONTACTS_UPDATE_OP_ID:
-      base.args.externalId = env.crmExternalId;
+    case CRM_CONTACTS_UPDATE_OP_ID: {
+      const externalId = resolveCrmExternalIdForVendor(env, probe.vendor);
+      if (!externalId) {
+        throw new Error(`CRM external id missing for vendor ${probe.vendor}`);
+      }
+      base.args.externalId = externalId;
       base.args.fields = {
         callSummary: `Askable tenant E2E probe ${correlationId}`,
       };
       break;
+    }
 
     case EMAIL_SEND_OP_ID:
       base.args.to = [env.emailTo];
@@ -190,10 +240,19 @@ export async function buildTenantE2eDispatchRequest(input: {
       break;
     }
 
-    case CALENDAR_MEETING_CANCEL_OP_ID:
-      base.args.externalMeetingId = env.meetingExternalId;
+    case CALENDAR_MEETING_CANCEL_OP_ID: {
+      const meetingId =
+        input.meetingExternalIdOverride ??
+        resolveMeetingExternalIdForVendor(env, probe.vendor);
+      if (!meetingId) {
+        throw new Error(
+          `Meeting external id missing for vendor ${probe.vendor}`,
+        );
+      }
+      base.args.externalMeetingId = meetingId;
       base.args.reason = `tenant-e2e cleanup`;
       break;
+    }
 
     case PHONE_CALL_TRIGGER_OP_ID: {
       const tenantToken = await resolveAskableTenantToken(
@@ -241,9 +300,21 @@ export function readTenantE2eEnvFromProcess(
     allowMutations: env.INTEGRATIONS_E2E_ALLOW_MUTATIONS === `1`,
     emailTo: env.INTEGRATIONS_E2E_EMAIL_TO?.trim(),
     crmExternalId: env.INTEGRATIONS_E2E_CRM_EXTERNAL_ID?.trim(),
+    crmExternalIdByVendor: {
+      hubspot: env.INTEGRATIONS_E2E_HUBSPOT_CRM_EXTERNAL_ID?.trim(),
+      salesforce: env.INTEGRATIONS_E2E_SALESFORCE_CRM_EXTERNAL_ID?.trim(),
+      leadsquared: env.INTEGRATIONS_E2E_LEADSQUARED_CRM_EXTERNAL_ID?.trim(),
+      zoho: env.INTEGRATIONS_E2E_ZOHO_CRM_EXTERNAL_ID?.trim(),
+    },
     phoneE164: env.INTEGRATIONS_E2E_PHONE_E164?.trim(),
     askableTenantToken: env.INTEGRATIONS_E2E_ASKABLE_TENANT_TOKEN?.trim(),
     meetingExternalId: env.INTEGRATIONS_E2E_MEETING_EXTERNAL_ID?.trim(),
+    meetingExternalIdByVendor: {
+      cal_com: env.INTEGRATIONS_E2E_CAL_COM_MEETING_EXTERNAL_ID?.trim(),
+      calendly: env.INTEGRATIONS_E2E_CALENDLY_MEETING_EXTERNAL_ID?.trim(),
+    },
+    calendarAutoCancelFromCreate:
+      env.INTEGRATIONS_E2E_CALENDAR_AUTO_CANCEL === `1`,
   };
 
 }

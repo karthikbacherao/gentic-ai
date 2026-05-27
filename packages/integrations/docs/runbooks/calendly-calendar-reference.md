@@ -44,4 +44,14 @@ Scheduling API (`POST /invitees`) requires a **paid** Calendly plan.
 
 Validate-on-save: `GET /users/me`.
 
+### Rate limits (429)
+
+Each `calendar.meeting.create` performs **three** Calendly API calls (event type, available times, create invitee). A full `dispatch:tenant --all` run plus repeated retries can hit **HTTP 429**. Wait a minute and re-run Calendly only:
+
+```bash
+npm run dispatch:tenant -- --all --vendor calendly --tenant-id askable-YOUR_USER_ID
+```
+
+Paid Scheduling API plans have higher limits than heavy free-tier testing.
+
 Agent: `askable.integration.calendar`.

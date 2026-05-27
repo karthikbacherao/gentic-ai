@@ -17,10 +17,18 @@ export type TenantOpProbe = {
 export type TenantE2eEnv = {
   allowMutations: boolean;
   emailTo?: string;
+  /** Fallback when no vendor-specific CRM id is set. */
   crmExternalId?: string;
+  crmExternalIdByVendor?: Partial<
+    Record<`hubspot` | `salesforce` | `leadsquared` | `zoho`, string>
+  >;
   phoneE164?: string;
   askableTenantToken?: string;
+  /** Fallback when no vendor-specific meeting id is set. */
   meetingExternalId?: string;
+  meetingExternalIdByVendor?: Partial<Record<`cal_com` | `calendly`, string>>;
+  /** After each calendar.meeting.create, run cancel on the same connection with returned id. */
+  calendarAutoCancelFromCreate?: boolean;
 };
 
 export type TenantE2eProbeResult =

@@ -480,15 +480,104 @@ After **Load**, **node processors** enrich the **knowledge graph** and indexes a
 
 | Layer | Phase 1 default |
 |-------|-----------------|
-| **File understanding** | **Gemini Files API** for **quick-extract** |
+| **File understanding** | **Gemini Files API** for **quick-extract** (via **Vertex AI** in VPC — see **Phase 1 — VPC** at end of doc) |
 | **Embeddings** | **`gemini-embedding-2`** (or current platform standard successor) |
 | **Optional LLM chunking / classification** | **Gemini** `modelRef` from tenant-allowed list |
 | **Web** | Fetch/crawl → store → **Files API** or URL-capable extraction path per implementation |
+| **Client SDK** | **`@google/genai`** with **`GOOGLE_GENAI_USE_VERTEXAI=true`** and **ADC** (no public API keys) |
 
-ADR **must** record any deviation (e.g. regional data residency constraints forcing non-Gemini extractors while keeping the same **logical interfaces**).
+ADR **must** record any deviation (e.g. regional data residency constraints forcing non-Gemini extractors while keeping the same **logical interfaces**). **VPC, PSC, DNS, and env vars** are normative in the closing **Phase 1 — VPC, Vertex AI, and Gemini client requirements** section.
 
 ---
 
 ### 12. Summary
 
 This specification defines a **layered**, **model-independent** ingestion architecture with a **CDC-ready** source plane, strict **ETL** boundaries, **extensible loaders** (Phase 1 **quick-extract** default), **configurable chunking** (including **late** and **LLM-based** strategies), **node processors**, a **privacy-preserving** **mask / DE-Id / Re-Id** model, and **Knowledge as a Service** publication—with **Phase 1** scoped to **uploads** and **URLs** and **Gemini** as the concrete provider profile.
+
+---
+
+## Phase 1 — VPC, Vertex AI, and Gemini client requirements
+
+**Tag:** `phase-1` · **Normative for:** all Phase 1 **Extract** (quick-extract, classifier), **Load** (embeddings), and optional **LLM-assisted** chunking/classification paths.
+
+Phase 1 pins concrete Gemini usage to **Vertex AI** inside the tenant **VPC Service Controls (VPC-SC)** perimeter. Ingestion workers run on **system pods** (or equivalent) in the same isolated network as **Supabase Storage**, **Postgres/pgvector**, and **Private Service Connect (PSC)** to Google APIs. Traffic **must not** use the public **Google AI Studio** endpoint (`generativelanguage.googleapis.com`) or API-key–based consumer auth for tenant content.
+
+### Why Vertex mode for `@google/genai`
+
+The **`@google/genai`** library bridges Google AI Studio and Vertex AI. With **Vertex AI mode** enabled, the SDK uses the enterprise **Google Cloud** endpoint. When code runs inside the VPC, requests resolve to the **PSC** endpoint via private DNS instead of the open internet—required for VPC-SC compliance and data-residency ADRs (see platform build plan decision **#7**).
+
+### Environment variables (execution environment)
+
+Set on **system** ingestion workers (Cloud Run, GKE, VM, etc.)—**not** in client browsers:
+
+```bash
+# Route SDK traffic through Vertex AI enterprise infrastructure
+export GOOGLE_GENAI_USE_VERTEXAI=true
+
+# Project and region inside the VPC-SC perimeter
+export GOOGLE_CLOUD_PROJECT="your-gcp-project-id"
+export GOOGLE_CLOUD_LOCATION="us-central1"
+```
+
+**Authorization:** use **Application Default Credentials (ADC)** from the attached **service account** (GKE workload identity, Cloud Run SA, etc.). **Do not** pass a public **API key** for ingest-time file understanding or embeddings.
+
+### TypeScript client initialization (normative pattern)
+
+```typescript
+import { GoogleGenAI } from '@google/genai';
+
+// Auto-detects GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION
+const ai = new GoogleGenAI();
+
+async function quickExtractFromArtifact(invoiceText: string) {
+  const response = await ai.models.generateContent({
+    model: 'gemini-1.5-pro', // or platform-approved successor on Vertex
+    contents: `Extract structured line items, dates, and totals:\n\n${invoiceText}`,
+    config: {
+      responseMimeType: 'application/json', // optional: structured pipeline output
+    },
+  });
+  return response.text;
+}
+```
+
+**Phase 1 models (illustrative; pin in ADR / model registry):**
+
+| Use | Vertex model id (example) |
+|-----|---------------------------|
+| File understanding / quick-extract | `gemini-1.5-pro` or successor on Vertex Files API path |
+| Embeddings | `gemini-embedding-2` (or platform standard successor) |
+| Light classifier / optional LLM chunking | Tenant-allowed Gemini `modelRef` from model registry |
+
+### DNS and Private Service Connect (required)
+
+When `GOOGLE_GENAI_USE_VERTEXAI=true`, the SDK **does not** call `generativelanguage.googleapis.com`. It uses regional Vertex endpoints:
+
+```text
+https://${GOOGLE_CLOUD_LOCATION}-aiplatform.googleapis.com
+```
+
+**Operators must verify:**
+
+1. A **Cloud DNS private zone** for `*.googleapis.com` (or the specific Vertex hostnames your deployment uses) resolves to the **PSC internal IP** for the perimeter.
+2. **VPC-SC** ingress/egress policies allow the ingestion service account to reach **Vertex AI** and **Files API** surfaces in the approved region.
+3. Misconfigured DNS or perimeter rules surface as **IAM/VPC-SC rejections** at call time—ingestion **must** fail closed (no silent fallback to AI Studio).
+
+### Blob and embedding call boundaries
+
+| Path | Phase 1 rule |
+|------|----------------|
+| **Upload / crawl blobs** | **Supabase Storage** (or equivalent) inside VPC; `contentRef` only on control plane |
+| **Quick-extract** | Stage or reference blob → **Gemini Files API** via Vertex from **system** workers only |
+| **Embeddings** | Same Vertex client / ADC; write vectors to **pgvector** in Supabase Postgres |
+| **Forbidden** | Egressing tenant blobs or extracted text to public Gemini API keys or out-of-perimeter regions |
+
+### Failure modes and observability
+
+- Log **correlation ids** and **modelRef** on extract/embed failures; **redact** document bodies per §10 / S5.
+- Distinguish **network/perimeter** errors (DNS, VPC-SC, 403 from Google frontends) from **model** errors (quota, safety) in metrics for operator runbooks.
+- ADR **must** record region, PSC attachment, and service account roles before production ingest (**build plan task I0**).
+
+### Build-plan cross-reference
+
+Implementation sequencing and dependency waves: [Askable-Platform-Phase-1-Build-Plan.md](../Askable-Platform-Phase-1-Build-Plan.md) **§E.1.1–E.1.2** (task **I0**, ingestion start table).

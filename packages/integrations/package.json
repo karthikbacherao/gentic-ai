@@ -21,7 +21,8 @@
     "test": "vitest run --config vitest.config.mts",
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "test:tenant-e2e": "vitest run --config vitest.integration.config.mts src/tenant-integrations-e2e.integration.test.ts",
-    "dispatch:tenant": "tsx scripts/run-tenant-integration-dispatch.ts"
+    "dispatch:tenant": "tsx scripts/run-tenant-integration-dispatch.ts",
+		"dispatch:e2e:test": "npm run dispatch:tenant -- --all --tenant-id askable-cmg7xkmul0002s60day3v73bz"
   },
   "dependencies": {
     "@google-cloud/secret-manager": "^6.0.1",
