@@ -35,7 +35,7 @@ tmux new-window -t "${SESSION_NAME}" -n wf-mgr -c "${REPO_ROOT}/apps/workflow-ma
 send_cmd wf-mgr "cd \"${REPO_ROOT}/apps/workflow-manager\" && npm run dev"
 
 # agent-runtime: 2x2 — super | system / worker | wm-bridge
-tmux new-window -t "${SESSION_NAME}" -n agent-rt -c "${REPO_ROOT}/apps/agent-runtime"
+tmux new-session -d -s "${SESSION_NAME}" -n agent-rt -c "${REPO_ROOT}/apps/agent-runtime"
 send_cmd agent-rt "cd \"${REPO_ROOT}/apps/agent-runtime\" && npm run dev:super"
 tmux split-window -t "${SESSION_NAME}:agent-rt" -h -c "${REPO_ROOT}/apps/agent-runtime"
 send_cmd agent-rt.1 "cd \"${REPO_ROOT}/apps/agent-runtime\" && npm run dev:system"

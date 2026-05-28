@@ -68,4 +68,46 @@ describe(`page-discovery`, () => {
     expect(pages).toHaveLength(1)
     expect(pages[0]?.canonicalUrl).toBe(`https://example.com/page`)
   })
+
+  it(`includes auth header while polling firecrawl crawl job`, async () => {
+    process.env.FIRECRAWL_API_KEY = `test-firecrawl-token`
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes(`robots.txt`)) {
+        return { ok: true, text: async () => `` }
+      }
+      if (url.endsWith(`/v1/crawl`) && init?.method === `POST`) {
+        return {
+          ok: true,
+          json: async () => ({
+            id: `crawl-job-123`,
+            status: `processing`,
+          }),
+        }
+      }
+      if (url.endsWith(`/v1/crawl/crawl-job-123`)) {
+        expect((init?.headers as Record<string, string>)?.Authorization).toBe(
+          `Bearer test-firecrawl-token`,
+        )
+        return {
+          ok: true,
+          json: async () => ({
+            status: `completed`,
+            data: [{ metadata: { sourceURL: `https://example.com/a` } }],
+          }),
+        }
+      }
+      throw new Error(`unexpected fetch ${url}`)
+    })
+    vi.stubGlobal(`fetch`, fetchMock)
+
+    const pages = await discoverPageUrls({
+      siteRootUrl: `https://example.com/`,
+      crawlMode: `BASIC`,
+      maxPages: 10,
+    })
+
+    expect(pages).toHaveLength(1)
+    expect(pages[0]?.canonicalUrl).toBe(`https://example.com/a`)
+  })
 })
