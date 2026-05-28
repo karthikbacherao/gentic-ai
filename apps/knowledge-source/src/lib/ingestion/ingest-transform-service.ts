@@ -54,8 +54,11 @@ export async function runIngestTransform(input: RunIngestTransformInput) {
     throw new Error(`Ingest extraction not found for tenant ${input.tenantId}`)
   }
 
-  const existing = await client.askbIngestTransform.findUnique({
-    where: { ingestExtractionId: extraction.id },
+  const existing = await client.askbIngestTransform.findFirst({
+    where: {
+      tenantId: input.tenantId,
+      ingestExtractionId: extraction.id,
+    },
     include: { mappings: true },
   })
   if (existing) {

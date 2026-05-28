@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../../../../../../trigger.config.ts"],
+  "sourcesContent": ["import { defineConfig } from \"@trigger.dev/sdk/v3\";\nimport { prismaExtension } from \"@trigger.dev/build/extensions/prisma\"; // 👈 Import the extension\n\nexport default defineConfig({\n  project: \"proj_ohcumatmjsgftdakyidv\",\n  runtime: \"node\",\n  logLevel: \"log\",\n  // The max compute seconds a task is allowed to run. If the task run exceeds this duration, it will be stopped.\n  // You can override this on an individual task.\n  // See https://trigger.dev/docs/runs/max-duration\n  maxDuration: 3600,\n  retries: {\n    enabledInDev: true,\n    default: {\n      maxAttempts: 3,\n      minTimeoutInMs: 1000,\n      maxTimeoutInMs: 10000,\n      factor: 2,\n      randomize: true,\n    },\n  },\n  dirs: [\"./src/jobs\"],\n    // Add the extensions array\n    build: {},\n  // Next.js App Router endpoint config\n  // next: {\n  //   appDir: \"./src/app\",\n  //   endpoint: \"/api/trigger\",\n  // },\n\n  // Optional: include additional files or globs your jobs need\n  // includeFiles: [\"./src/lib/**/*\"],\n});\nexport const resolveEnvVars = undefined;"],
+  "mappings": ";;;;;;;;AAAA;AAGA,IAAO,yBAAQ,aAAa;AAAA,EAC1B,SAAS;AAAA,EACT,SAAS;AAAA,EACT,UAAU;AAAA;AAAA;AAAA;AAAA,EAIV,aAAa;AAAA,EACb,SAAS;AAAA,IACP,cAAc;AAAA,IACd,SAAS;AAAA,MACP,aAAa;AAAA,MACb,gBAAgB;AAAA,MAChB,gBAAgB;AAAA,MAChB,QAAQ;AAAA,MACR,WAAW;AAAA,IACb;AAAA,EACF;AAAA,EACA,MAAM,CAAC,YAAY;AAAA;AAAA,EAEjB,OAAO,CAAC;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AASZ,CAAC;AACM,IAAM,iBAAiB;",
+  "names": []
+}

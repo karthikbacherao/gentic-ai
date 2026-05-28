@@ -86,7 +86,10 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     sourceDocumentWhere.knowledgeCollectionId = input.knowledgeCollectionId
   }
 
-  const queryEmbedding = await createEmbedding(input.query)
+  const queryEmbedding = await createEmbedding(input.query, {
+    role: `query`,
+    queryTask: `search result`,
+  })
   const sourceChunks = await client.askbSourceChunk.findMany({
     where: {
       tenantId: input.tenantId,

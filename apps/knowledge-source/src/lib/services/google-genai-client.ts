@@ -1,6 +1,19 @@
+/**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ *
+ * @module knowledge-source/services/google-genai-client
+ *
+ * Shared `@google/genai` client for Vertex and API-key modes.
+ */
+
 import { GoogleGenAI } from '@google/genai'
 
 const VERTEX_TRUE = 'true'
+
+export type GoogleGenAIEmbedConfig = {
+  outputDimensionality?: number
+}
 
 export interface VertexEnvValidationResult {
   valid: boolean
@@ -42,7 +55,7 @@ export function createGoogleGenAIClient(): GoogleGenAI {
     }
 
     // In Vertex mode, SDK picks up ADC + project/location from env.
-    return new GoogleGenAI()
+    return new GoogleGenAI({})
   }
 
   if (!process.env.GOOGLE_AI_API_KEY) {
@@ -52,5 +65,66 @@ export function createGoogleGenAIClient(): GoogleGenAI {
   }
 
   return new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY })
+}
+
+/**
+ * Parses the first embedding vector from an `embedContent` response.
+ *
+ * @param result - Raw `@google/genai` SDK response.
+ * @returns Numeric values or an empty array when missing.
+ */
+export function extractGenAIEmbeddingValues(result: unknown): number[] {
+
+  const asRecord = result as Record<string, unknown>
+  const direct = asRecord?.embedding as { values?: number[] } | undefined
+  if (Array.isArray(direct?.values)) {
+    return direct.values
+  }
+
+  const list = asRecord?.embeddings as Array<{ values?: number[] }> | undefined
+  if (Array.isArray(list) && Array.isArray(list[0]?.values)) {
+    return list[0].values!
+  }
+
+  return []
+}
+
+/**
+ * Embeds text via `ai.models.embedContent` (`@google/genai` only).
+ *
+ * @param contents - Prompt or raw text passed to the API.
+ * @param model - Embedding model id (e.g. `gemini-embedding-2`).
+ * @param config - Optional `outputDimensionality` for Embedding 2.
+ * @returns Embedding vector values.
+ *
+ * Invariants:
+ *
+ * - Uses `createGoogleGenAIClient()` (Vertex or `GOOGLE_AI_API_KEY`).
+ * - Throws when the API returns an empty vector.
+ */
+export async function embedTextWithGoogleGenAI(
+  contents: string,
+  model: string,
+  config?: GoogleGenAIEmbedConfig,
+): Promise<number[]> {
+
+  const ai = createGoogleGenAIClient()
+  const embedConfig =
+    config?.outputDimensionality !== undefined
+      ? { outputDimensionality: config.outputDimensionality }
+      : undefined
+
+  const result = await ai.models.embedContent({
+    model,
+    contents,
+    ...(embedConfig ? { config: embedConfig } : {}),
+  } as never)
+
+  const embedding = extractGenAIEmbeddingValues(result)
+  if (embedding.length === 0) {
+    throw new Error(`Invalid empty embedding from Google GenAI (${model})`)
+  }
+
+  return embedding
 }
 

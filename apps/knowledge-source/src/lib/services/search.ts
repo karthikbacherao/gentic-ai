@@ -103,7 +103,10 @@ export async function searchDocuments(config: SearchConfig): Promise<SearchRespo
     }
     
     // Create embedding for the query
-    const queryEmbedding = await createEmbedding(config.query)
+    const queryEmbedding = await createEmbedding(config.query, {
+      role: `query`,
+      queryTask: `search result`,
+    })
     
     // Build the search query
     if (!supabase) {

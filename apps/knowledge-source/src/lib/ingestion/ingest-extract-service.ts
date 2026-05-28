@@ -47,8 +47,11 @@ export async function runIngestExtract(input: RunIngestExtractInput) {
     throw new Error(`Ingest artifact not found for tenant ${input.tenantId}`)
   }
 
-  const existing = await db.askbIngestExtraction.findUnique({
-    where: { ingestArtifactId: artifact.id },
+  const existing = await db.askbIngestExtraction.findFirst({
+    where: {
+      tenantId: input.tenantId,
+      ingestArtifactId: artifact.id,
+    },
   })
   if (existing) {
     return { extraction: existing, created: false as const, reused: true as const }

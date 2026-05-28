@@ -45,14 +45,15 @@ async function discoverViaFirecrawl(
     /\/+$/,
     ``,
   )
+  const authHeaders = process.env.FIRECRAWL_API_KEY
+    ? { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}` }
+    : {}
 
   const res = await fetch(`${base}/v1/crawl`, {
     method: `POST`,
     headers: {
       'Content-Type': `application/json`,
-      ...(process.env.FIRECRAWL_API_KEY
-        ? { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}` }
-        : {}),
+      ...authHeaders,
     },
     body: JSON.stringify({
       url: siteRoot,
@@ -76,7 +77,9 @@ async function discoverViaFirecrawl(
     const jobId = json.id
     const start = Date.now()
     while (Date.now() - start < 120_000) {
-      const poll = await fetch(`${base}/v1/crawl/${jobId}`)
+      const poll = await fetch(`${base}/v1/crawl/${jobId}`, {
+        headers: authHeaders,
+      })
       if (!poll.ok) {
         break
       }

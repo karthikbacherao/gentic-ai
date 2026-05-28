@@ -38,8 +38,11 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
     throw new Error(`Ingest transform not found for tenant ${input.tenantId}`)
   }
 
-  const existing = await client.askbSourceDocument.findUnique({
-    where: { ingestArtifactId: transform.ingestArtifactId },
+  const existing = await client.askbSourceDocument.findFirst({
+    where: {
+      tenantId: input.tenantId,
+      ingestArtifactId: transform.ingestArtifactId,
+    },
     include: { sourceChunks: { orderBy: { chunkIndex: `asc` } } },
   })
   if (existing) {
@@ -75,8 +78,11 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
     throw new Error(`Ingest artifact not found for tenant ${input.tenantId}`)
   }
 
-  const extraction = await db.askbIngestExtraction.findUnique({
-    where: { ingestArtifactId: artifact.id },
+  const extraction = await db.askbIngestExtraction.findFirst({
+    where: {
+      tenantId: input.tenantId,
+      ingestArtifactId: artifact.id,
+    },
   })
 
   const job = await resolveJob(input, transform.ingestArtifactId)

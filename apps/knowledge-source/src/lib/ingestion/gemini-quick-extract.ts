@@ -19,7 +19,7 @@ import {
 } from '@google/genai'
 import { createGoogleGenAIClient } from '@/lib/services/google-genai-client'
 
-const DEFAULT_EXTRACT_MODEL = `gemini-3.0-flash`
+const DEFAULT_EXTRACT_MODEL = `gemini-3.5-flash`
 
 const QUICK_EXTRACT_PROMPT = `
 Extract all readable content from this file as clean markdown.

@@ -87,6 +87,8 @@ GOOGLE_AI_API_KEY="your_google_ai_api_key_here"
 
 # Embedding Provider Selection (optional - auto-detected if not set)
 # EMBEDDING_PROVIDER="openai"  # or "google"
+# GOOGLE_EMBEDDING_MODEL="gemini-embedding-2"  # default when unset
+# GOOGLE_EMBEDDING_OUTPUT_DIMENSIONALITY="3072"  # optional: 128-3072
 
 # Gentic Scraper API
 GENTIC_SCRAPER_URL="https://gentic.in/scrape-page"

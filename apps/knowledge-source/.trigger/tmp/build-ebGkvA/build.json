@@ -1,0 +1,88 @@
+{
+  "contentHash": "f16a7f41af2cc09d14ceb0a92481fd41",
+  "runtime": "node",
+  "cliPackageVersion": "3.3.12",
+  "packageVersion": "3.3.12",
+  "environment": "dev",
+  "target": "dev",
+  "files": [
+    {
+      "entry": "src/jobs/index.ts",
+      "out": "/Users/karthikabacherao/work/gentic-app-base-2/apps/knowledge-source/.trigger/tmp/build-ebGkvA/work/gentic-app-base-2/apps/knowledge-source/src/jobs/index.mjs"
+    },
+    {
+      "entry": "src/jobs/polyfills.ts",
+      "out": "/Users/karthikabacherao/work/gentic-app-base-2/apps/knowledge-source/.trigger/tmp/build-ebGkvA/work/gentic-app-base-2/apps/knowledge-source/src/jobs/polyfills.mjs"
+    },
+    {
+      "entry": "src/jobs/workflows/indexWebsite.ts",
+      "out": "/Users/karthikabacherao/work/gentic-app-base-2/apps/knowledge-source/.trigger/tmp/build-ebGkvA/work/gentic-app-base-2/apps/knowledge-source/src/jobs/workflows/indexWebsite.mjs"
+    },
+    {
+      "entry": "src/jobs/workflows/processSingleUrl.ts",
+      "out": "/Users/karthikabacherao/work/gentic-app-base-2/apps/knowledge-source/.trigger/tmp/build-ebGkvA/work/gentic-app-base-2/apps/knowledge-source/src/jobs/workflows/processSingleUrl.mjs"
+    },
+    {
+      "entry": "src/jobs/workflows/weeklyRescan.ts",
+      "out": "/Users/karthikabacherao/work/gentic-app-base-2/apps/knowledge-source/.trigger/tmp/build-ebGkvA/work/gentic-app-base-2/apps/knowledge-source/src/jobs/workflows/weeklyRescan.mjs"
+    }
+  ],
+  "sources": {
+    "src/jobs/index.ts": {
+      "contents": "eJx9j0FuwkAMRfc5xd9lVeYc7CqgYh0ST2rijCN7REAVd0fQggJE3dr/2e+HgE+VU2QRR2TzXHA/qGWUizDcN2URApa/80oEe92hociJM2tyZIVRy57JkL+pn9wY1booOnrg1NBxSzvnTOVsYjCtyX3NqRX6MplPjUSdnFbkdZXK4mq2og863oK58s7herXAxrhtyRYNHXB7Toa6SmjYaz3cVf/IH0z9cEY07f8r8OBerWfZ92oPftpnln0ufAHvqp2h",
+      "contentHash": "72107f59adf2f690ff565d95ab3ed037"
+    },
+    "src/jobs/polyfills.ts": {
+      "contents": "eJx9Uk1vm0AQvfMrXi4xRDF7t0TVqOohUg9WnaqHqqowDHiV9QzaHTulkf97tWBiYlXlAKt5H/NmFnMHCs6yLmsbyq0jfNS+o1B52+lyhAzLkn53zlZWlyX3uDOJMViL6xvrHB624nVjWy5dHuFGPIiP1gvviTVAd6WiFl4owqHrxCusRosN0Qo71S6sjKnpSE468vle/ljnylx8a4iX3zamliqY77Q1D+tHM+tnSu6j0ZO3bUs+r+mIF/HP5LEve3hyPYShOxvwsH7MkzTNUHzAawKo74cvUAkHRbtCTF+gdbIt3VPUlCHWZqRZ76/UvCnyWX1g2wbpey5ubxFXK82VybCzm6LAojlwpVZ4kZ2D4V/UAhMvdk/DAIbVnPrj58VhSl4JqxfnyKMA08vI//RWTbMrgfDAQIFxZxeDvIzATBBvPB1VYxxIcz6FeZJxLzcjkg2Olg90hYfzrxSbUP1ej//FiM/WU/k8q5xm58m4rj8fifWLDUpMPl0MRov7aeR7vEK4ohXUHwinS4eLmyc9eJ6nCZfbn4jxfUJVarVD+muaxBjYlsXHuU/JKUuzJEn+AqyPF+U=",
+      "contentHash": "46f9ee90f5afc0bae535d30e7b129642"
+    },
+    "src/jobs/workflows/indexWebsite.ts": {
+      "contents": "eJx1VFFP2zAQfs+vuCGkJFJIOqG9pAONQTWxIYpaEI/UJE7j1bUj+0Iblfz3KXaaet3I0/l8/u677+7C1pVUCDvgcrmkKgIkegUtFEqu4eQbKta545y+JTpfJW/nJ2PPy6TQCL/up893k5sfk5f59Gl2PXn5fjWfvDzN7uACKiUzqnVMxVv8cdz7O/glYpUmCZcZ4aXUmJ6PRp/9sefRrWFmczGR0+0zfdUMKVwYksHOA2B5Cr65PNvYWz/yANZke1MrgkyKFM5HowiSBL7AmokaqfYAVC1SILoRGQQVabgkeQodIECPc5unoFExsTRepIIIPHLWijvnNoIdZLiFNoSLyx6toy85jblcBos5EoVMLG05nVFItU+YwumupxLXirfOcZ+8XYSeZaOaHh96gRTVlRS6E4dsCEMoKGZlsDjdfSh/m5CKJX2Hk79EXEQDPMCaYik7nR+m80cjr/1KSnKqdOqEAvjXUiAVePbYVNRPwSdVxVlmWpH81lI4AO3BfJV5k8LP+fQ+tnqyoglcXKcre1UGV+TEHfp0LJ4bZRrniO1wCvd2G4693mQFBJ/2CsdyFTolW/mpUlI90i0O+g/hSLcYhOPhAZZKbkDQDUy6R8Hi6uEWMsI5FIRxmndzMDzWSLDW3SwMGdrFANZ6xzNQ8/8w6GQ/MDiqqeYY6zrrttUt65hlH2lYmL09Yu3/S8r+UfrJtxmKmvPGTj/N3cHv4ddUa7KkTomKYq1EX5p1tpARzEoIDJkD6T6f8Qa+oQ1M7LMcdm4j1argcpP6ke0bEA0zmkmVf7XDF0EtVkJuxGXouXKYaMvB7LvXhn8A6FqgNA==",
+      "contentHash": "cdd2d8b2ef9af50ef37f8f265672b543"
+    },
+    "src/jobs/workflows/processSingleUrl.ts": {
+      "contents": "eJx1U1FvmzAQfudX3KRIgJRCp75RZVrXRVO3qomaRHsMHlzAi2Mj+2iLUv57BQZKopYX7NPd93333ZkfCqUJjkDM7KGGnVYHcL+T5lmGOkjxKTTpPny6ch0nUdIQ/HlY/L2f//w1364Wm8fb+fbHzWq+3TzewwwKrRI0JkD5FHye9/oKbk5URGEoVMJErgxFV5eXX91rx8GXVpDl6vBWXGYCN1rArNXpHR0AnkbgdgkXps24KLVwpw6ALmUEzFQyAa9glVAsjaApAii1uEsjMKS5zPrIyZ1QMkknSbUPs28dgFV2tEDT5jcdSqBuTLCEzpCtBAZCZV68tGq5zGDzeB/B5FhqUcPk2NfXsW/LSFcdXU+o0RRKGoQZsGfGCXZISe7Fk+OnRtchK3jYjTLsrVKy9SmeDgQAB6RcNX4uF6t166D9cmQpahONUgHcWyUJJV2sqwLdCFxWFIInjLiS4X+j5Aigfj/+U2kVwe/V4iGwvvJd5Y1xraGngfG1N2mE7vfn2r92uiPfgfeldytQe38k3lqJWiu9xhcavBzSCV/I86+HAsq1egaJzzBvirz4ZnkHCRMCdowLTJsZDsWGGJWmmefAUMcDWO2cz7MUHyhoDHxXcNZTKSgwZdLMcdzWucous1XRvrYz1e7HooY9XVmKXSlE1b9BTPud7dAPaAzLcNShRiq17DqzwRoSRkkOXqvFP9nphg6tq63snql7Ht3riOKpHdhAY7ttYx2J0y5a7TtvG8d1NQ==",
+      "contentHash": "9f9f1b05770059b34dd6fc624642b739"
+    },
+    "src/jobs/workflows/weeklyRescan.ts": {
+      "contents": "eJx1kt2O2jAQhe/zFFMJyYkEyVZ7F0TV7RZVVVdlBaz2ElxnIC7GjuwJP2Lz7lWckALazZVlz5w53+TIbWEswQmIuw1UsLJmC+wrWbleo40z3CUu2yS7exYEwmhH8Ov35PVp/P3HeDGbvEwfx4tvD7Px4mX6BCMorBHoXIx6F39c9/YGLCcq0iRRRnCVG0fp/d3dZzYMAjx4Q82sPeJGHafoBNcw8h7DUwAgsxRY8ziw/pX1AwBb6hS4O2oBYQSjL1DXgtcyCmNl1iGbEbck9brVhqYdzAq4UrDHP04SOhYFvpXssRWB1pJFVxjtEEbA91wSrJBEHi57pw+Bq4QXMmlXmjQDB+2kZb/TB9gi5aZGe57M5p6o+XLkGVqXXpQCsEejCTUN5scCWQqMF4WSgpM0OvnrjL4QqM7HKhoG7VGuIPx0ponNJrpQb1DRWmPneKCOtSsnPFAYDbsGyq3Zg8Y9jOumcPnw/BNEvdEVlwqzFHqnrtkRp9JV0Dt1E6plJ1YFt/su1TsOasL/Dm6YSkWxK0WdxUusW5dtpXfhU3njmr1v6pyl5etVhITZFgqpg62lt+gcX+MFnkUqrW6xmssKBCeRQ+iNRFeBq2f565B5zyD1dXJT1m9+VDehofR3rX7gE1BFwT+Y3jWz",
+      "contentHash": "8cc5c81647321d5c6845665103ca2635"
+    },
+    "trigger.config.ts": {
+      "contents": "eJxtU01v1DAQPZNf8ZRTWy1xoaKH9EJFQVqJDwnKAVUV8saT7HQd29jOdpdq71z5BfxFfgKKk2xb4LLrvJk3bzx+w62zPuIOimo29MqamhvsUHvbIn8ZPTcN+ULRWgS1EuuT/CzjieM8h1a+3kQyga35P23RsVaCpqQgBlZ+BiHw+9fPH5gP9eKSsE/LMtokVFEtOx0f9XdwlwHO2xuqYom8P321y6prZWxvQlNHJVdbVut8lgG+M5FbKpEbqyhB2jZvaU26RK5tkyAhcLkktHKDyraui4RAlTUqQCLKsAIHSK3tLSlE21ctMK9T0ynsOwPaVEQqIC45QHVeRrZmBo64Za2xIIRonSNVDIpfbIdKGtg1ec+KBqI1kAZsFK9ZdVKn+iPjExGWMbpQCvFwyMpWQfjOBNHKzdNJOkN/oYvxq8TJ6fFxGglFzxRK9HMEyMiFJjU3F7QuEX1Hs4SPo5/SUrHzGKl1MZQ4mU0om0tuyXZxbt6FEs+OB5WR8U9sH6xlFa0v8XwCvDTKtvydHnax6//Sj2IfSlzlhQi+Ejd2EfLrWfZECJwr9dg+AdJ7uc2eJPftL7oPl7gaNf/y8MF0V6C1qneNpkZW23y2x4XA50BJL8iWsCaf3C9DwpSMciEDwclqJRuaDa/KAZ6+dexJobY+pQ7a9231xrq1frWXGkuXyE+LF8XxgyZCtaRWlsiLQhSFGLWCmNTHLRNDXjHu3MTfHQ6n6/1shcB72sTiJuDcOXy0XSQPMspZNhFV2rshz9Bm9IQQAKRzF+z7TtKzSOemhcKeXyIX0vFk2SlhN8uGwwfXG1TqEmwq3SmCVIoHDDVrCrAejbaLgK3tPPrHhyFSA39kvekz7x2ieSGOjsRR75Ld4Vn2B187juI=",
+      "contentHash": "62537dcaac49ec429ad9f5770666a1ff"
+    },
+    "tsconfig.json": {
+      "contents": "eJxdUT1rwzAU3P0rhEaT2lOXTIXQQkPTQqFTCEW2r4kafRi959Ql5L8XyTaNM0m6O53u6c6ZELL2ttUG4a1l7R3JpThnQgghWYU9WC6FBN3LxQAaXcml2MrGW7kQcSk0I6jKIJ5BDj3L3ahWxvifdfTk0GEE6ajbF12tDqiPNwwHXfMc+/Khxso70sRwvFKk3f7ZPWmDV2Vx4+38o9U3DqCNbzqDZ8cIvp2TNlHDkCn6DH8HedPFf4mKqnONQZgkIZInrMm7zeRy5azJG8VoBu4m5zf10bENIIQTJkvt6gALx8rM9a3p9jqVs02AGEsahlY2TZDyj/AlrVMPlSJ8hOgpi+mtVvHhv20h5EOZp2qLkkJd5nKXTUaXeCWGM12DpIlP3cGdiqZgisXneZnPt33cF1FY8m8LKidJCiXRX7n5Bp92/Kdddsn+AHKWvII=",
+      "contentHash": "20f981fa18e38e6a77609d03a1822971"
+    },
+    "package.json": {
+      "contents": "eJyVVV1v2zYUffevIPxQxe1IWXactBq6NUU0I8AWF0n2tC4DTd7IrChSICmlXtv/PlCSZSa1h+3J5D3nHt8P3qsvI4TGipYwTtG4UPpRAs8BW10bBuMfPNqAsUIrT5iShEw7a2VEQ513c6aG1mSZEZWz4xR9GSGE0JhD472YVqw2BpSTW4SxoY8I40JIibXbgLFIVWXKoUlfttKdY+qMyHMwXkBVn1F/JRyad3MyJ8kMcWgQxrYQFa4rTh1gtgFWhCIWTNNrwGfnPXbouhaSD0B36yHrqHED1N16SArVImDb084BXF15M4n7GsStidjNEMw6zUGB6Uo2ZhwREhMSV5QVNAcbc+romlpAL16gyghbUjQ47DVKkf8viZ4fJs7XqXU1F/o/i/T03h9Uk3Z19hXSHBAG9NE32WoJROr8JMpUI4xWJSiHGmoEXUuwaTT5Ea3Wn4A5UsDWnlRGM7CWgGom5EFIB+akQG9/QgURismagz2JLi/uLt5f3GbRBH39+gS5u7laLrOb74Ffrm4O0G9//3BEaPUhu764+t6+XK2Wv2Z/HYKy395nl5dX18toMiEP2mSUbbrYwzoU6BWK3kboFQpz/aP4E/2MotvsLkIpiq5Xd8ifJ5PJx/F4hNC3dpg4VKA4KCYgmKh3UGontIoZZZv2GdwnCUl2UxkyDFDm/pVh3VYCDyjJQMm1ziXEOSgqWsKMnAUKkqqcbahQcUfEe+KUzEjy+gBTVwHnjCTzgVPWIha+brikDoygsmWdkzmZPSE9g2dBRCGM/dx+sgdY3YOOmRTQzfG9DyQgGKj0MAKe8PIpJMX6iVVoA1x0f7Ugp0G8tq5akXh3wH1EM7I4J6cDL9hr8bCT7k/J9Ahnn1u3BQ+SLC8GxvmOwTYAphv7+4Qk+1jD/dyib3wPd+iDMMAMfZR9YHOyGLbhrrl9V+dkPgRdSsyFdVQxGDIaNH0SXRwLsiDJIFhJun00It/0KFks9s0JHvQbMn1mx1yXB7C/dVfPOZktyNl5OF7N5ZEJa1d73P0Y1rnvZ6dDK1nnQuFCuP2D3ncCrBMqx1KsDTXbeAhtSk5D2rYCG/sN6lFJvdsz8FjKIXwk8/4L5YHX/sU9AzDT6kHkOOxE8Hxb/fZTFsTmizf6NvoHs3xN1A==",
+      "contentHash": "d3d731140079e2eb712c76fa9427b65d"
+    }
+  },
+  "externals": [
+    {
+      "name": "import-in-the-middle",
+      "version": "1.11.0"
+    }
+  ],
+  "config": {
+    "project": "proj_ohcumatmjsgftdakyidv",
+    "dirs": [
+      "./src/jobs"
+    ]
+  },
+  "outputPath": "/Users/karthikabacherao/work/gentic-app-base-2/apps/knowledge-source/.trigger/tmp/build-ebGkvA",
+  "runWorkerEntryPoint": "/Users/karthikabacherao/work/gentic-app-base-2/apps/knowledge-source/.trigger/tmp/build-ebGkvA/.npm/_npx/cee63f26088db229/node_modules/trigger.dev/dist/esm/entryPoints/dev-run-worker.mjs",
+  "indexWorkerEntryPoint": "/Users/karthikabacherao/work/gentic-app-base-2/apps/knowledge-source/.trigger/tmp/build-ebGkvA/.npm/_npx/cee63f26088db229/node_modules/trigger.dev/dist/esm/entryPoints/dev-index-worker.mjs",
+  "configPath": "/Users/karthikabacherao/work/gentic-app-base-2/apps/knowledge-source/.trigger/tmp/build-ebGkvA/work/gentic-app-base-2/apps/knowledge-source/trigger.config.mjs",
+  "customConditions": [],
+  "deploy": {
+    "env": {}
+  },
+  "build": {},
+  "otelImportHook": {
+    "include": []
+  }
+}

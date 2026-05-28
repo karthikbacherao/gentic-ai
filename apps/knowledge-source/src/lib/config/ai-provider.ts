@@ -3,7 +3,11 @@
  * Manages configuration for different AI providers used in the knowledge service
  */
 
-import { EmbeddingProvider } from '@/lib/services/embeddings'
+import {
+  EmbeddingProvider,
+  resolveGoogleEmbeddingModel,
+} from '@/lib/services/embeddings'
+import { isGeminiEmbedding2Model } from '@/lib/services/gemini-embedding-2'
 import { isVertexAIModeEnabled, validateVertexEnv } from '@/lib/services/google-genai-client'
 
 export interface AIProviderConfig {
@@ -38,18 +42,17 @@ export function getAIProviderConfig(): AIProviderConfig {
         supportsBatch: true
       }
     
-    case 'google':
+    case 'google': {
+      const model = resolveGoogleEmbeddingModel()
       return {
         provider: 'google',
         apiKey: process.env.GOOGLE_AI_API_KEY!,
-        // Use a Google embeddings model that is supported by the
-        // Gemini / Generative Language API.
-        // `gemini-embedding-001` is the current text embedding model.
-        model: 'gemini-embedding-001',
-        dimensions: 768,
+        model,
+        dimensions: isGeminiEmbedding2Model(model) ? 3072 : 768,
         maxTokens: 8192,
-        supportsBatch: false
+        supportsBatch: false,
       }
+    }
     
     default:
       throw new Error(`Unsupported AI provider: ${detectedProvider}`)

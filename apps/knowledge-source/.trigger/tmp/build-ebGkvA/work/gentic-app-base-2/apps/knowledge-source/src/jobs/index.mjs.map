@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../../../../../../../../src/jobs/index.ts"],
+  "sourcesContent": ["// Polyfills first\nimport './polyfills'\n// Import all job definitions to register them\nimport './workflows/indexWebsite'\nimport './workflows/processSingleUrl'\nimport './workflows/weeklyRescan'\n\n// Re-export tasks so the Trigger.dev indexer can discover them\nexport { indexWebsite } from './workflows/indexWebsite'\nexport { processSingleUrl } from './workflows/processSingleUrl'\nexport { weeklyRescan } from './workflows/weeklyRescan'\n"],
+  "mappings": ";;;;;;;;;;;;;;;;AAAA;",
+  "names": []
+}

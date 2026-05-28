@@ -50,13 +50,15 @@ export async function scrapePageToMarkdown(targetUrl: string): Promise<string> {
   }
 
   const startJson = (await start.json()) as {
-    data?: Array<{ markdown?: string }>
+    data?:
+      | { markdown?: string }
+      | Array<{ markdown?: string }>
     id?: string
     status?: string
   }
-
-  if (Array.isArray(startJson?.data) && startJson.data[0]?.markdown) {
-    return startJson.data[0].markdown
+  const immediateMarkdown = extractMarkdownFromFirecrawlData(startJson?.data)
+  if (immediateMarkdown) {
+    return immediateMarkdown
   }
 
   const jobId = startJson?.id
@@ -75,10 +77,13 @@ export async function scrapePageToMarkdown(targetUrl: string): Promise<string> {
     }
     const j = (await r.json()) as {
       status?: string
-      data?: Array<{ markdown?: string }>
+      data?:
+        | { markdown?: string }
+        | Array<{ markdown?: string }>
     }
-    if (j?.status === `completed` && j.data?.[0]?.markdown) {
-      return j.data[0].markdown
+    const polledMarkdown = extractMarkdownFromFirecrawlData(j?.data)
+    if (j?.status === `completed` && polledMarkdown) {
+      return polledMarkdown
     }
     if (j?.status === `failed`) {
       throw new Error(`Firecrawl scrape job failed`)
@@ -87,4 +92,19 @@ export async function scrapePageToMarkdown(targetUrl: string): Promise<string> {
   }
 
   throw new Error(`Firecrawl scrape timed out`)
+}
+
+function extractMarkdownFromFirecrawlData(
+  data:
+    | { markdown?: string }
+    | Array<{ markdown?: string }>
+    | undefined,
+): string | null {
+  if (!data) {
+    return null
+  }
+  if (Array.isArray(data)) {
+    return data[0]?.markdown?.trim() || null
+  }
+  return data.markdown?.trim() || null
 }

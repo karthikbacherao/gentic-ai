@@ -97,6 +97,10 @@ export async function runIngestLoad(input: RunIngestLoadInput) {
   try {
     const embeddings = await createEmbeddingsBatch(
       chunkDrafts.map((row) => row.content),
+      {
+        role: `document`,
+        title: artifact.fileName ?? null,
+      },
     )
     const provider = getCurrentEmbeddingProvider()
 
