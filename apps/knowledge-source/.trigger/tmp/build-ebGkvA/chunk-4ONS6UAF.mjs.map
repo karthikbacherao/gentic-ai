@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": ["../../../src/jobs/polyfills.ts"],
-  "sourcesContent": ["/* eslint-disable @typescript-eslint/no-explicit-any */\n// Polyfill AbortSignal.any for environments that don't support it\n// See: https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any\n// Trigger.dev worker may rely on this API.\n(() => {\n  try {\n    const g: any = globalThis as any\n    const AbortSignalRef: any = g.AbortSignal\n    if (AbortSignalRef && typeof AbortSignalRef.any !== 'function') {\n      AbortSignalRef.any = function any(signals: AbortSignal[]) {\n        const controller = new AbortController()\n        const onAbort = () => controller.abort()\n        for (const signal of signals) {\n          if (!signal) continue\n          if (signal.aborted) {\n            controller.abort()\n            break\n          }\n          signal.addEventListener('abort', onAbort, { once: true })\n        }\n        return controller.signal\n      }\n    }\n  } catch (_) {\n    // ignore\n  }\n})()\n\n\n"],
-  "mappings": ";;;;;AAAA;AAAA,CAIC,MAAM;AACL,MAAI;AACF,UAAM,IAAS;AACf,UAAM,iBAAsB,EAAE;AAC9B,QAAI,kBAAkB,OAAO,eAAe,QAAQ,YAAY;AAC9D,qBAAe,MAAM,SAAS,IAAI,SAAwB;AACxD,cAAM,aAAa,IAAI,gBAAgB;AACvC,cAAM,UAAU,MAAM,WAAW,MAAM;AACvC,mBAAW,UAAU,SAAS;AAC5B,cAAI,CAAC,OAAQ;AACb,cAAI,OAAO,SAAS;AAClB,uBAAW,MAAM;AACjB;AAAA,UACF;AACA,iBAAO,iBAAiB,SAAS,SAAS,EAAE,MAAM,KAAK,CAAC;AAAA,QAC1D;AACA,eAAO,WAAW;AAAA,MACpB;AAAA,IACF;AAAA,EACF,SAAS,GAAG;AAAA,EAEZ;AACF,GAAG;",
-  "names": []
-}
