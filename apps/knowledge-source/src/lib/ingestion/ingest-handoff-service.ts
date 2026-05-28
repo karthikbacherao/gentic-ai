@@ -152,6 +152,9 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
           ingestTransformId: transform.id,
           ingestJobId: job?.id,
           documentClass,
+          knowledgeCollectionId:
+            handoff.sourceDocument.knowledgeCollectionId ??
+            artifact.knowledgeCollectionId,
         })
       : { configured: false, enqueued: [] }
 

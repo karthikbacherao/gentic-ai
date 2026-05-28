@@ -49,4 +49,11 @@ export type ProcessorResultSummary = {
   regionId?: string
   skipped?: boolean
   detail?: string
+  gatesPassed?: boolean
+  gateFailures?: string[]
+  gateChecks?: Array<{
+    gateId: string
+    passed: boolean
+    message: string
+  }>
 }

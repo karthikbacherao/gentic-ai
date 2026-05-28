@@ -21,6 +21,7 @@ export const POST_HANDOFF_WORKFLOW_KEYS = [
   `knowledge.post.ner_re`,
   `knowledge.post.regions`,
   `knowledge.post.link_inference`,
+  `knowledge.post.quality_gate`,
 ] as const
 
 export type WorkflowEnqueueResult = {
@@ -58,6 +59,7 @@ export async function enqueuePostHandoffWorkflows(input: {
   ingestTransformId: string
   ingestJobId?: string | null
   documentClass: string
+  knowledgeCollectionId?: string | null
 }): Promise<WorkflowEnqueueResult> {
 
   const cfg = readWmClientConfig()
@@ -86,6 +88,7 @@ export async function enqueuePostHandoffWorkflows(input: {
         ingestTransformId: input.ingestTransformId,
         ingestJobId: input.ingestJobId ?? undefined,
         documentClass: input.documentClass,
+        knowledgeCollectionId: input.knowledgeCollectionId ?? undefined,
       },
     })
 

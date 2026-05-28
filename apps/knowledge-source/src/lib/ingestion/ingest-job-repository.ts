@@ -9,6 +9,21 @@ export function buildFileIngestIdempotencyKey(tenantId: string, contentHash: str
   return `ingest:file:${tenantId}:${contentHash}`
 }
 
+export function buildPageIngestIdempotencyKey(
+  tenantId: string,
+  canonicalUrl: string,
+) {
+  return `ingest:page:${tenantId}:${canonicalUrl}`
+}
+
+export function buildCrawlIngestIdempotencyKey(
+  tenantId: string,
+  siteRootUrl: string,
+  crawlMode: string,
+) {
+  return `ingest:crawl:${tenantId}:${siteRootUrl}:${crawlMode}`
+}
+
 export async function createIngestJob(
   input: z.infer<typeof createIngestJobSchema>
 ) {

@@ -10,6 +10,32 @@ describe(`kaas-query-schema`, () => {
       topK: 5,
     })
     expect(parsed.topK).toBe(5)
+    expect(parsed.retrievalMode).toBe(`hybrid`)
+  })
+
+  it(`accepts vector-only mode and activation overrides`, () => {
+    const parsed = runKaasQuerySchema.parse({
+      tenantId: `t1`,
+      userId: `u1`,
+      query: `policy`,
+      retrievalMode: `vector`,
+      activation: { triggerDepth: 1, nearestRegions: 0 },
+    })
+    expect(parsed.retrievalMode).toBe(`vector`)
+    expect(parsed.activation?.triggerDepth).toBe(1)
+  })
+
+  it(`accepts G5 context and agentId`, () => {
+    const parsed = runKaasQuerySchema.parse({
+      tenantId: `t1`,
+      userId: `u1`,
+      query: `billing refund policy`,
+      role: `support`,
+      agentId: `agent-1`,
+      context: { domain: `billing`, risk_class: `low` },
+    })
+    expect(parsed.agentId).toBe(`agent-1`)
+    expect(parsed.context?.domain).toBe(`billing`)
   })
 
   it(`rejects empty query`, () => {

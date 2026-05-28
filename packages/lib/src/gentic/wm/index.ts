@@ -68,6 +68,19 @@ export {
 } from './compile-workflow-llm';
 export { KNOWN_SYSTEM_WORKFLOW_DEFINITION_KEYS, type KnownSystemWorkflowDefinitionKey } from './system-workflow-catalog';
 export {
+  WM_KNOWLEDGE_INGEST_AGENT_ID,
+  KNOWLEDGE_WM_DEFINITION_KEYS,
+  KNOWLEDGE_WM_DEFINITION_VERSION,
+  KNOWLEDGE_INGEST_FILE_DEFINITION_KEY,
+  KNOWLEDGE_GRAPH_PROJECT_DEFINITION_KEY,
+  KNOWLEDGE_POST_TAG_DEFINITION_KEY,
+  KNOWLEDGE_POST_NER_RE_DEFINITION_KEY,
+  KNOWLEDGE_POST_REGIONS_DEFINITION_KEY,
+  KNOWLEDGE_POST_LINK_INFERENCE_DEFINITION_KEY,
+  type KnowledgeWmDefinitionKey,
+} from './knowledge-workflow-constants';
+export { KNOWLEDGE_WM_MARKDOWN_BY_KEY } from './knowledge-workflow-markdown';
+export {
   buildHumanApprovalHitlPayload,
   createHitlResumeTokenPlain,
   sha256HexUtf8,

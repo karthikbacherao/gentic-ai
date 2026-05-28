@@ -14,6 +14,7 @@
 
 import { db } from '@/lib/db'
 import { downloadIngestBlob } from '@/lib/ingestion/blob-storage'
+import { preparePageJobArtifact } from '@/lib/ingestion/page-pipeline'
 import { classifyDocument } from '@/lib/ingestion/document-classifier'
 import { getExtractionProfile } from '@/lib/ingestion/extraction-profiles'
 import { quickExtractToMarkdown } from '@/lib/ingestion/gemini-quick-extract'
@@ -161,10 +162,24 @@ async function resolveArtifact(input: RunIngestExtractInput) {
 
   const job = await db.askbIngestJob.findFirst({
     where: { id: input.ingestJobId, tenantId: input.tenantId },
-    select: { ingestArtifactId: true },
+    select: { ingestArtifactId: true, jobType: true },
   })
 
-  if (!job?.ingestArtifactId) {
+  if (!job) {
+    return null
+  }
+
+  if (!job.ingestArtifactId && job.jobType === `INGEST_PAGE`) {
+    const prepared = await preparePageJobArtifact({
+      tenantId: input.tenantId,
+      ingestJobId: input.ingestJobId,
+    })
+    return db.askbIngestArtifact.findFirst({
+      where: { id: prepared.artifactId, tenantId: input.tenantId },
+    })
+  }
+
+  if (!job.ingestArtifactId) {
     return null
   }
 
@@ -185,7 +200,7 @@ async function resolveJob(
       where: {
         id: input.ingestJobId,
         tenantId: input.tenantId,
-        ingestArtifactId: artifactId,
+        OR: [{ ingestArtifactId: artifactId }, { jobType: `INGEST_PAGE` }],
       },
     })
   }
@@ -194,7 +209,7 @@ async function resolveJob(
     where: {
       tenantId: input.tenantId,
       ingestArtifactId: artifactId,
-      jobType: `INGEST_FILE`,
+      jobType: { in: [`INGEST_FILE`, `INGEST_PAGE`] },
     },
     orderBy: { createdAt: `desc` },
   })

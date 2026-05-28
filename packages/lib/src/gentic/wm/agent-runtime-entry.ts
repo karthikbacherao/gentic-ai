@@ -21,6 +21,11 @@ export {
 export { WM_HITL_SYSTEM_AGENT_ID } from './hitl-constants';
 export { WM_LEAD_EMAIL_SEND_AGENT_ID } from './lead-email-constants';
 export {
+  WM_KNOWLEDGE_INGEST_AGENT_ID,
+  KNOWLEDGE_WM_DEFINITION_KEYS,
+  KNOWLEDGE_WM_DEFINITION_VERSION,
+} from './knowledge-workflow-constants';
+export {
   INTEGRATION_CRM_AGENT_ID,
   INTEGRATION_EMAIL_AGENT_ID,
   INTEGRATION_CALENDAR_AGENT_ID,

@@ -12,7 +12,7 @@
  * I9 post-ingest processors (K1–K4) with idempotent run records.
  */
 
-import { DEFAULT_KNOWLEDGE_GRAPH_SCHEMA } from '@repo/lib/gentic/kg'
+import { resolveKnowledgeGraphConfig } from '@repo/lib/gentic/kg'
 import { db } from '@/lib/db'
 import { getKnowledgeGraphRepository } from '@/lib/kg/kg-repository'
 import type { ProcessorResultSummary } from '@/lib/kg/processor-types'
@@ -20,6 +20,7 @@ import { runGraphProjectProcessor } from '@/lib/kg/processors/graph-project'
 import { runLinkInferenceProcessor } from '@/lib/kg/processors/link-inference'
 import { runNerReProcessor } from '@/lib/kg/processors/ner-re'
 import { runRegionsProcessor } from '@/lib/kg/processors/regions'
+import { runQualityGateProcessor } from '@/lib/kg/processors/quality-gate'
 import { runTagProcessor } from '@/lib/kg/processors/tag'
 import {
   PROCESSOR_RUN_ORDER,
@@ -53,6 +54,7 @@ const PROCESSOR_HANDLERS: Record<
   'ner-re': runNerReProcessor,
   regions: runRegionsProcessor,
   'link-inference': runLinkInferenceProcessor,
+  'quality-gate': runQualityGateProcessor,
 }
 
 /**
@@ -103,7 +105,7 @@ export async function runIngestProcessor(
     }
   }
 
-  const ctx = buildProcessorContext(document)
+  const ctx = buildProcessorContext(document, input.tenantId)
   const handler = PROCESSOR_HANDLERS[processorKey]
   const resultSummary = await handler(ctx)
 
@@ -162,28 +164,32 @@ export async function runIngestProcessorPipeline(
   return { runs }
 }
 
-function buildProcessorContext(document: {
-  id: string
-  tenantId: string
-  userId: string
-  knowledgeCollectionId: string | null
-  documentClass: string
-  fileName: string
-  contentHash: string
-  artifactVersion: number
-  ingestArtifactId: string
-  ingestTransformId: string
-  sourceChunks: Array<{
+function buildProcessorContext(
+  document: {
     id: string
-    chunkIndex: number
-    content: string
-    embedding: number[]
-    tokenEstimate: number | null
-  }>
-}) {
+    tenantId: string
+    userId: string
+    knowledgeCollectionId: string | null
+    documentClass: string
+    fileName: string
+    contentHash: string
+    artifactVersion: number
+    ingestArtifactId: string
+    ingestTransformId: string
+    sourceChunks: Array<{
+      id: string
+      chunkIndex: number
+      content: string
+      embedding: number[]
+      tokenEstimate: number | null
+    }>
+  },
+  tenantId: string,
+) {
+  const { schema } = resolveKnowledgeGraphConfig(tenantId)
   return {
     repo: getKnowledgeGraphRepository(),
-    schema: DEFAULT_KNOWLEDGE_GRAPH_SCHEMA,
+    schema,
     document: {
       id: document.id,
       tenantId: document.tenantId,

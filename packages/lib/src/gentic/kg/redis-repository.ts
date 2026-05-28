@@ -5,7 +5,11 @@ import {
   type KnowledgeEdge,
   type KnowledgeNode,
 } from './schema';
-import type { KnowledgeGraphRepository } from './repository';
+import type {
+  KnowledgeGraphRepository,
+  ListKnowledgeNodesOptions,
+  TenantGraphStats,
+} from './repository';
 
 const PREFIX = `knowledge:v1`;
 const nk = (tenantId: string, id: string): string =>
@@ -78,6 +82,140 @@ export function createRedisKnowledgeGraphRepository(
           return p.success ? p.data : null;
         })
         .filter((e): e is KnowledgeEdge => Boolean(e));
+    },
+
+    async clearTenantGraph(tenantId: string) {
+      const patterns = [
+        `${PREFIX}:n:${tenantId}:*`,
+        `${PREFIX}:e:${tenantId}:*`,
+        `${PREFIX}:ef:${tenantId}:*`,
+        `${PREFIX}:zspace:${tenantId}:*`,
+      ];
+      let nodesDeleted = 0;
+      let edgesDeleted = 0;
+
+      for (const pattern of patterns) {
+        let cursor = `0`;
+        do {
+          const [next, keys] = await redis.scan(
+            cursor,
+            `MATCH`,
+            pattern,
+            `COUNT`,
+            200,
+          );
+          cursor = next;
+          if (keys.length > 0) {
+            await redis.del(...keys);
+            if (pattern.includes(`:n:`)) {
+              nodesDeleted += keys.length;
+            } else if (pattern.includes(`:e:`)) {
+              edgesDeleted += keys.length;
+            }
+          }
+        } while (cursor !== `0`);
+      }
+
+      return { nodesDeleted, edgesDeleted };
+    },
+
+    async listNodesInSpace(
+      tenantId: string,
+      userId: string,
+      spaceName: string,
+      options?: ListKnowledgeNodesOptions,
+    ): Promise<KnowledgeNode[]> {
+      const limit = Math.min(2000, Math.max(1, options?.limit ?? 500));
+      const types = options?.nodeTypes;
+      const collectionId = options?.knowledgeCollectionId;
+      const ids = await redis.zrange(sk(tenantId, userId, spaceName), 0, -1);
+      if (ids.length === 0) {
+        return [];
+      }
+      const raw = await redis.mget(ids.map((id) => nk(tenantId, id)));
+      const out: KnowledgeNode[] = [];
+      for (const r of raw) {
+        const n = parseNode(r ?? null);
+        if (!n) {
+          continue;
+        }
+        if (types && types.length > 0 && !types.includes(n.nodeType)) {
+          continue;
+        }
+        if (
+          collectionId &&
+          n.knowledgeCollectionId &&
+          n.knowledgeCollectionId !== collectionId
+        ) {
+          continue;
+        }
+        out.push(n);
+        if (out.length >= limit) {
+          break;
+        }
+      }
+      return out;
+    },
+
+    async getTenantGraphStats(tenantId: string): Promise<TenantGraphStats> {
+      const stats: TenantGraphStats = {
+        sourceDocumentNodes: 0,
+        sourceChunkNodes: 0,
+        regionNodes: 0,
+        entityNodes: 0,
+        otherNodes: 0,
+        edgeCount: 0,
+      };
+
+      const nodePattern = `${PREFIX}:n:${tenantId}:*`;
+      let cursor = `0`;
+      do {
+        const [next, keys] = await redis.scan(
+          cursor,
+          `MATCH`,
+          nodePattern,
+          `COUNT`,
+          200,
+        );
+        cursor = next;
+        if (keys.length === 0) {
+          continue;
+        }
+        const raw = await redis.mget(keys);
+        for (const r of raw) {
+          const n = parseNode(r ?? null);
+          if (!n) {
+            continue;
+          }
+          if (n.nodeType === `source_document`) {
+            stats.sourceDocumentNodes += 1;
+          } else if (n.nodeType === `source_chunk`) {
+            stats.sourceChunkNodes += 1;
+          } else if (n.nodeType === `knowledge_region`) {
+            stats.regionNodes += 1;
+          } else if (n.nodeType === `entity`) {
+            stats.entityNodes += 1;
+          } else {
+            stats.otherNodes += 1;
+          }
+        }
+      } while (cursor !== `0`);
+
+      const edgePattern = `${PREFIX}:e:${tenantId}:*`;
+      cursor = `0`;
+      do {
+        const [next, keys] = await redis.scan(
+          cursor,
+          `MATCH`,
+          edgePattern,
+          `COUNT`,
+          200,
+        );
+        cursor = next;
+        stats.edgeCount += keys.length;
+      } while (cursor !== `0`);
+
+      return stats;
     },
   };
 }

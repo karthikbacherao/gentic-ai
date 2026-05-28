@@ -16,6 +16,7 @@ export const INGEST_PROCESSOR_KEYS = [
   `ner-re`,
   `regions`,
   `link-inference`,
+  `quality-gate`,
 ] as const
 
 export type IngestProcessorKey = (typeof INGEST_PROCESSOR_KEYS)[number]
@@ -27,6 +28,7 @@ export const WM_DEFINITION_TO_PROCESSOR: Record<string, IngestProcessorKey> = {
   'knowledge.post.ner_re': `ner-re`,
   'knowledge.post.regions': `regions`,
   'knowledge.post.link_inference': `link-inference`,
+  'knowledge.post.quality_gate': `quality-gate`,
 }
 
 export const PROCESSOR_RUN_ORDER: IngestProcessorKey[] = [

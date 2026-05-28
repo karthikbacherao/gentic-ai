@@ -41,10 +41,13 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const payload = refreshKnowledgePublicationSchema.parse(await request.json())
-    const publication = await refreshKnowledgePublication(payload)
+    const result = await refreshKnowledgePublication(payload)
     return NextResponse.json({
       success: true,
-      publication,
+      publication: result.publication,
+      qualityGates: result.qualityGates,
+      publicationBlocked: result.publicationBlocked,
+      shouldPublish: result.shouldPublish,
     })
   } catch (error) {
     if (error instanceof z.ZodError) {

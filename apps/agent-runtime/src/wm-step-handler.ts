@@ -9,6 +9,10 @@ import {
 import { config } from "./config.js";
 import { runWmStepAgent } from "./wm-agent-runner.js";
 import { runWmHitlStepAgent } from "./wm-hitl-agent-runner.js";
+import {
+  runWmKnowledgeIngestStepAgent,
+  shouldRunKnowledgeWmStep,
+} from "./wm-knowledge-ingest-runner.js";
 import { runWmLeadEmailStepAgent } from "./wm-lead-email-agent-runner.js";
 import type { WmStepJobRedisMeta } from "./wm-step-dispatch-types.js";
 
@@ -124,6 +128,27 @@ export async function processWmStepDispatchJob(params: {
         outputText: sendRun.outputText,
         modelTaskKey: "wm_lead_email_send",
         sentTo: sendRun.sentTo,
+      };
+    }
+  } else if (shouldRunKnowledgeWmStep(p)) {
+    const knowledgeRun = await runWmKnowledgeIngestStepAgent(p);
+    if (!knowledgeRun.ok) {
+      console.error(
+        `[agent-runtime] wm knowledge step failed instanceId=${p.instanceId} stepId=${p.stepId} code=${knowledgeRun.code} message=${knowledgeRun.message}`,
+      );
+      if (
+        knowledgeRun.code === "knowledge_source_url_missing" ||
+        knowledgeRun.code === "knowledge_source_unreachable"
+      ) {
+        return "nak";
+      }
+      agentRun = { kind: "error", code: knowledgeRun.code, message: knowledgeRun.message };
+      executionStatus = "failed";
+    } else {
+      agentRun = {
+        kind: "ok",
+        outputText: knowledgeRun.outputText,
+        modelTaskKey: "wm_knowledge_ingest",
       };
     }
   } else {

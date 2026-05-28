@@ -303,8 +303,9 @@ Stable **idempotency keys** (examples): `ingest:file:{tenantId}:{contentHash}`, 
 | **`knowledge.post.ner_re`** | NER + relationship extraction per schema | Parallel with tag where safe |
 | **`knowledge.post.regions`** | Region detection / assignment | After chunks + graph seed |
 | **`knowledge.post.link_inference`** | Typed link proposals | After NER/RE |
+| **`knowledge.post.quality_gate`** | Per-document gates + publication refresh (K5) | After K1–K4 |
 | **`knowledge.graph.project`** | Project Supabase corpus → **Redis** nodes/edges | Idempotent upsert |
-| **`knowledge.graph.reconstruct`** | Full rebuild from Supabase + tenant schema | Admin / disaster recovery |
+| **`knowledge.graph.reconstruct`** | Full rebuild from Supabase + processor replay (G3) | Admin / disaster recovery |
 
 Post-ingest rows map to master row **11**; implement as WM definitions above (not ad-hoc cron).
 
@@ -356,8 +357,8 @@ Use this table to **start** row **9** implementation. **Wave** = recommended sta
 | **1** | **I4** | Ingest job store (**DDL + repository**; status, parent/child, correlation id) | **I2** (minimal: job row without blob optional for DDL-only) | **I3**, **I5** |
 | **2** | **I2** | Upload + blob durability (Supabase Storage, VPC) | **I1**, **2** | **I4** (full paths), **I5** |
 | **2** | **G2** | **COMPLETE (P1)** — Redis + in-memory **`KnowledgeGraphRepository`**; projection via **`POST /api/ingest/process`** | **G1**, **5** | **I8** (production), **K*** |
-| **3** | **I4b** | WM definitions **`knowledge.ingest.*`** + start/status hooks | **I4**, **4** (**W3**, **W7**, **W9** for crawl fan-out) | **I3**, **I8** |
-| **3** | **I3** | Crawl worker + page discovery (three modes, checkpoints) | **I1**, **I4**, **I4b** | End-to-end URL ingest |
+| **3** | **I4b** | **COMPLETE (P1)** — WM defs + register API + agent-runtime step runner + job workflow hooks | **I4**, **4** (**W3**, **W7**, **W9** for crawl fan-out) | **I3**, **I8** |
+| **3** | **I3** | **COMPLETE (P1)** — Crawl worker + page discovery (BASIC / SITEMAP / FULL_SITE), checkpoints, parallel page fan-out | **I1**, **I4**, **I4b** | End-to-end URL ingest |
 | **3** | **I5** | Classifier + quick-extract → markdown | **I2**, **I4**, **I0** | **I6** |
 | **4** | **I6** | Transform — regex privacy + mapping store | **I5** | **I7** |
 | **4** | **I7** | Load — fixed chunking + **pgvector** embeddings | **I6**, **I0** | **I8** |
@@ -374,7 +375,7 @@ Use this table to **start** row **9** implementation. **Wave** = recommended sta
 | **I0** | **COMPLETE** | **VPC + Vertex Gemini client (`@google/genai`)** | Shared **`packages/lib`** (or **`knowledge-source`**) client: **`GOOGLE_GENAI_USE_VERTEXAI=true`**, **`GOOGLE_CLOUD_PROJECT`**, **`GOOGLE_CLOUD_LOCATION`**, **ADC** only (no API keys); PSC/DNS runbook check; unit test with mocked SDK | **2**, ADR **#7** | Ingestion spec **Phase 1 — VPC** |
 | **I1** | **COMPLETE** | **Sources, collections, crawl config** | **`SourceBinding`**: **file upload** + **website** only; **`tenantId`** + **`knowledgeCollectionId`**; **`CrawlMode`**: `basic` (max **25** pages), `sitemap` (max **500**), `full_site`; cadence / manual refresh; robots + allowlist hooks | 2, 3 | §3, §1.6 |
 | **I2** | **COMPLETE** | **Upload + blob durability (VPC)** | **`contentRef`** → **Supabase Storage** inside VPC boundary; versioning, **`supersedes`**, idempotent re-upload | I1, 2 | §3.3, §10 |
-| **I3** | **Not started** | **Crawl worker + page discovery** | Implements three crawl modes; checkpoints in Supabase; parent **`knowledge.ingest.site.crawl`** emits **parallel** child page jobs with stable keys | I1, **I4**, **4** | §3, §10 |
+| **I3** | **COMPLETE (P1)** | **Crawl worker + page discovery** | **`AskbIngestCrawlCheckpoint`**; Firecrawl + sitemap discovery; robots filter; **`POST /api/ingest/crawl`** + status GET; WM **`discover_pages`** / **`fan_out_pages`**; child **`knowledge.ingest.page`** with **`scrape`** → I5–I8 | I1, **I4**, **I4b** | §3, §10 |
 | **I4** | **COMPLETE** | **Ingest job store + orchestration** | **`knowledge_ingest_job`** (name TBD): type, status, parent/child links, correlation IDs, replay; every **file** and **page** is its **own** job row; WM registration in **I4b** (start table) | I2, **4** (WM fan-out only) | §3.2, §4, §10 |
 | **I5** | **COMPLETE** | **Classifier + extraction profiles** | Rules classifier → **`documentClass`**; **`POST /api/ingest/extract`**; Gemini **Files API** quick-extract + inline text path; **`AskbIngestExtraction`**; loader registry stub | I2, I4, **I0** | §4.1, §5, §11; VPC **Phase 1** |
 | **I6** | **COMPLETE** | **Transform — privacy lane** | Regex pack + mapping store + re-id API; tenant policy overrides; LLM-assist mapping hook (`deid-llm-assist`, policy + env gated, fail-safe) | I5 | §4.2, §8 |
@@ -393,13 +394,13 @@ Implementation plan for master row **10** + post-ingest (**row 11**). **KaaS** =
 |---|------|---------|------------|-------------|
 | **G1** | **COMPLETE (P1)** | **`@repo/lib/gentic/kg`**: node/edge zod schemas, **`DEFAULT_KNOWLEDGE_GRAPH_SCHEMA`**, tag rules per **`documentClass`**, NER/regions/link policies; CMS overrides deferred | 4, 5 | §5–§6; mirror **`mem-graph.schema.ts`** |
 | **G2** | **COMPLETE (P1)** | **`createRedisKnowledgeGraphRepository`** / in-memory repo; stable ids; projection via I9 **`graph-project`** processor; sweep/HNSW deferred | 5, G1 | B3.2 |
-| **G3** | **Graph reconstruction** | **`knowledge.graph.reconstruct`**: rebuild tenant graph from **Supabase** docs + **pgvector** + **G1** schema + tenant overrides; verification job compares counts / sample edges | G2, I8 | §10 durability |
-| **G4** | **Hybrid retrieval engine** | **pgvector** top-n + **Redis** activation (depth, breadth, caps); **K-nearest regions** hybrid and **configurable** per profile | G2, G1, I7 | B4.2, §9 |
-| **G5** | **Query classification → profile** | Light LLM/rules → activation profile; **platform default** + **tenant override** merge; trace fields on plan | G1, G4 | §9.1 |
-| **G6** | **AuthZ (reuse tenant RBAC)** | Collection/region/node-class filters at query; denial audit; same shapes as existing tenant admin | 3, G2 | B4 |
-| **G7** | **Query traces (Supabase)** | Persist **`KnowledgeQueryPlan`** + trace rows (classification, profile chain, activated nodes, chunk attributions) | G4 | §9, **#16** |
-| **G8** | **KaaS API** | HTTP facade: **query + retrieval** over **G4**; **same auth** as graph (**G6**); corpus manifest / freshness from **I10** publication | G4, G6, I10 | §9 |
-| **G9** | **Integration test path** | Fixture corpus → ingest → Redis graph → hybrid query + trace row; **reconstruct** smoke | G2–G8, I8 | Exit criteria P1 |
+| **G3** | **COMPLETE (P1)** | **`knowledge.graph.reconstruct`** (clear / rebuild / verify WM steps); `getTenantGraphStats` + `verifyReconstructedGraph`; tenant schema overrides via env JSON; `POST /api/ingest/graph/reconstruct` | G2, I8 | §10 durability |
+| **G4** | **COMPLETE (P1)** | **`runHybridKnowledgeRetrieval`** in `@repo/lib/gentic/kg`; pgvector seeds + graph BFS + nearest regions; KaaS query `retrievalMode: hybrid` + activation profile overrides | G2, G1, I7 | B4.2, §9 |
+| **G5** | **COMPLETE (P1)** | Rules classifier (`classifyKnowledgeQuery`); profile merge chain (default → role → classification → hints); `buildKnowledgeQueryPlan`; KaaS trace fields | G1, G4 | §9.1 |
+| **G6** | **COMPLETE (P1)** | `AskbUserRole` scope; collection + document-class filters at query + post-filter; `authzJson` denials; 403 on hard deny | 3, G2 | B4 |
+| **G7** | **COMPLETE (P1)** | `planJson` on `AskbKnowledgeQueryTrace` with classification, profile chain, hybrid metrics, chunk attributions | G4, G5 | §9, **#16** |
+| **G8** | **COMPLETE (P1)** | `/api/kaas/query` + `/api/kaas/publication`; hybrid retrieval + G5–G7 traces; AuthZ enforced on query | G4, G6, I10 | §9 |
+| **G9** | **COMPLETE (P1)** | `kaas-pipeline-smoke.test.ts`: fixture chunks + in-memory graph → hybrid query + `planJson` trace; reconstruct processor replay smoke | G2–G8, I8 | Exit criteria P1 |
 
 **Post-ingest processors (row 11)** — implement via WM; schema contracts in **G1**:
 
@@ -409,7 +410,7 @@ Implementation plan for master row **10** + post-ingest (**row 11**). **KaaS** =
 | **K2** | **COMPLETE (via I9)** | Heuristic NER; **`mentions`** edges to **`entity`** nodes | K1, G2 | **`knowledge.post.ner_re`** → **`ner-re`** |
 | **K3** | **COMPLETE (via I9)** | Per-document **`knowledge_region`** + **`membership_of`** | K2, G2 | **`knowledge.post.regions`** → **`regions`** |
 | **K4** | **COMPLETE (via I9)** | Sequential **`next_chunk`** links between source chunks | K2, G1 | **`knowledge.post.link_inference`** → **`link-inference`** |
-| **K5** | **Quality gates (minimal)** | Block publication on policy failure; metrics only (no HITL queue in P1) | K1–K4 | HITL → **Phase 2** |
+| **K5** | **COMPLETE (P1)** | **`knowledge.post.quality_gate`** + `quality-gate` processor; collection gates block `publishedAt`; metrics in manifest | K1–K4 | HITL → **Phase 2** |
 
 **Deferred to Phase 2/3 (explicit):** HITL for low-confidence extractions; multimodal (audio/video) ingest and graph extraction; full connector marketplace UI.
 
@@ -640,7 +641,7 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 - [ ] Agent FS CRUD works over Redis; dashboard can inspect memory/learnings/knowledge refs.
 - [ ] Schedulers trigger workflows with dedupe and cancellation.
 - [ ] **Ingestion (row 9):** complete **§E.1** (**I0**, **I1–I10**): **I0** Vertex/`@google/genai` + PSC; crawl modes, parallel ingest jobs, markdown quick-extract, fixed chunking, regex privacy + mapping store, VPC blobs, **pgvector**; WM-bound **I3**, **I4b**, **I8** after row **4**; **G2** before production **I8**. Spec: [Askable-Knowledge-Ingestion-Design-Specification.md](./design-docs/Askable-Knowledge-Ingestion-Design-Specification.md) (**Phase 1 — VPC**).
-- [ ] **Knowledge graph (row 10):** complete **§E.2** (**G1–G9**): checked-in schema, **Redis** graph, **reconstruct**, hybrid retrieval, RBAC, **Supabase** query traces, **KaaS** (**G8**). Spec: [Askable-Knowledge-Graph-Design-Specification.md](./design-docs/Askable-Knowledge-Graph-Design-Specification.md).
+- [x] **Knowledge graph (row 10):** **§E.2** (**G1–G9** P1): checked-in schema, **Redis** graph, **reconstruct**, hybrid retrieval, RBAC, **Supabase** query traces, **KaaS** facade, G9 smoke tests. Spec: [Askable-Knowledge-Graph-Design-Specification.md](./design-docs/Askable-Knowledge-Graph-Design-Specification.md).
 - [ ] **Knowledge post-ingest (row 11):** **K1–K5** WM processors (tag, NER/RE, regions, links) per [§E.2](#e2-knowledge-graph-phase-1).
 - [ ] Operator can draft an agent workflow, assign it, run it, and read activity logs.
 - [x] **Integrations (row 13 / §H):** platform **H1–H13** + full vendor catalog **H14–H34**; **H33** demo paths (HubSpot, SendGrid, Cal.com, Askable telephony); **106** unit tests; operator runbooks + [phase1-operator-e2e](../../../../packages/integrations/docs/runbooks/phase1-operator-e2e.md). **Live E2E per vendor** requires tenant credentials (checklist above)—not gated on code completion.

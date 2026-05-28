@@ -11,6 +11,7 @@
  */
 
 import { db } from '@/lib/db'
+import { evaluateCollectionQualityGates } from '@/lib/kaas/kaas-quality-gates'
 
 const DEFAULT_DEGRADED_LAG_SECONDS = 6 * 60 * 60
 
@@ -68,11 +69,23 @@ export async function refreshKnowledgePublication(input: {
         select: { id: true, createdAt: true },
       },
       ingestProcessorRuns: {
-        where: { status: `completed` },
-        select: { completedAt: true, processorKey: true },
+        select: {
+          completedAt: true,
+          processorKey: true,
+          status: true,
+        },
       },
     },
   })
+
+  const qualityGates = evaluateCollectionQualityGates({ sourceDocuments })
+  const publicationBlocked = !qualityGates.passed
+  const blockedReason = publicationBlocked
+    ? qualityGates.checks
+        .filter((c) => !c.passed)
+        .map((c) => c.gateId)
+        .join(`,`) || `quality_gate_failed`
+    : null
 
   const sourceDocumentCount = sourceDocuments.length
   const sourceChunkCount = sourceDocuments.reduce(
@@ -88,6 +101,7 @@ export async function refreshKnowledgePublication(input: {
     }
     for (const run of doc.ingestProcessorRuns) {
       if (
+        run.status === `completed` &&
         run.completedAt &&
         (!latestProcessedAt || run.completedAt > latestProcessedAt)
       ) {
@@ -105,6 +119,16 @@ export async function refreshKnowledgePublication(input: {
       : `lag_exceeds_threshold`
     : null
 
+  const shouldPublish =
+    input.markPublished !== false && !publicationBlocked && !isDegradedRead
+
+  const publishedAt =
+    input.markPublished === false
+      ? null
+      : shouldPublish
+        ? now
+        : null
+
   const manifestJson = {
     version: `v1`,
     tenantId: input.tenantId,
@@ -115,6 +139,9 @@ export async function refreshKnowledgePublication(input: {
     latestProcessedAt: latestProcessedAt?.toISOString() ?? null,
     lagSeconds,
     isDegradedRead,
+    publicationBlocked,
+    blockedReason,
+    qualityGates,
     generatedAt: now.toISOString(),
   }
 
@@ -131,8 +158,8 @@ export async function refreshKnowledgePublication(input: {
       latestProcessedAt,
       lagSeconds,
       isDegradedRead,
-      degradedReason,
-      publishedAt: input.markPublished === false ? null : now,
+      degradedReason: publicationBlocked ? blockedReason : degradedReason,
+      publishedAt,
     },
     update: {
       userId: input.userId,
@@ -143,12 +170,12 @@ export async function refreshKnowledgePublication(input: {
       latestProcessedAt,
       lagSeconds,
       isDegradedRead,
-      degradedReason,
-      publishedAt: input.markPublished === false ? undefined : now,
+      degradedReason: publicationBlocked ? blockedReason : degradedReason,
+      publishedAt,
     },
   })
 
-  return publication
+  return { publication, qualityGates, publicationBlocked, shouldPublish }
 }
 
 export async function getKnowledgePublication(input: {

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { runKaasQuerySchema } from '@/lib/kaas/kaas-query-schema'
-import { runKaasQuery } from '@/lib/kaas/kaas-query-service'
+import {
+  KaasQueryAuthzError,
+  runKaasQuery,
+} from '@/lib/kaas/kaas-query-service'
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,6 +15,17 @@ export async function POST(request: NextRequest) {
       ...result,
     })
   } catch (error) {
+    if (error instanceof KaasQueryAuthzError) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: error.message,
+          code: error.code,
+          denials: error.denials,
+        },
+        { status: 403 },
+      )
+    }
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { success: false, error: `Validation failed`, details: error.issues },

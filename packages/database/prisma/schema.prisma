@@ -880,13 +880,37 @@ model AskbIngestJob {
   extractions    AskbIngestExtraction[]
   transforms     AskbIngestTransform[]
   chunks         AskbIngestChunk[]
-  sourceDocument AskbSourceDocument?
+  sourceDocument   AskbSourceDocument?
+  crawlCheckpoint  AskbIngestCrawlCheckpoint?
 
   @@unique([tenantId, idempotencyKey], name: "askb_ingest_job_tenant_idempotency")
   @@index([tenantId, status])
   @@index([tenantId, jobType])
   @@index([parentJobId])
   @@index([correlationId])
+}
+
+/// Crawl discovery checkpoint for I3 site crawl jobs (Supabase durability).
+model AskbIngestCrawlCheckpoint {
+  id              String   @id @default(cuid())
+  tenantId        String
+  userId          String
+  parentJobId     String   @unique
+  sourceBindingId String?
+  siteRootUrl     String
+  crawlMode       String
+  maxPages        Int?
+  discoveredUrls  Json     @default("[]")
+  pagesQueued     Int      @default(0)
+  pagesCompleted  Int      @default(0)
+  status          String   @default("discovering")
+  lastError       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  parentJob AskbIngestJob @relation(fields: [parentJobId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
 }
 
 /// Markdown extraction output from quick-extract (Phase 1 default profile).
@@ -1063,7 +1087,7 @@ model AskbIngestProcessorRun {
   @@index([tenantId, sourceDocumentId])
 }
 
-/// KaaS query trace row for observability, explainability, and replay hooks (I10).
+/// KaaS query trace row for observability, explainability, and replay hooks (I10 / G7).
 model AskbKnowledgeQueryTrace {
   id                    String   @id @default(cuid())
   tenantId              String
@@ -1075,12 +1099,16 @@ model AskbKnowledgeQueryTrace {
   resultCount           Int      @default(0)
   latencyMs             Int?
   degradedRead          Boolean  @default(false)
+  deniedRead            Boolean  @default(false)
+  planJson              Json?
+  authzJson             Json?
   traceJson             Json?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
   @@index([tenantId, knowledgeCollectionId, createdAt])
   @@index([tenantId, createdAt])
+  @@index([tenantId, deniedRead, createdAt])
 }
 
 model AskbAgent {
