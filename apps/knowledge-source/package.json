@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "concurrently --raw --kill-others npm:dev:*",
     "dev:trigger": "npx trigger.dev@3.3.12 dev --skip-update-check",
-    "dev:server": "next dev",
+    "dev:server": "next dev -p 3050",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

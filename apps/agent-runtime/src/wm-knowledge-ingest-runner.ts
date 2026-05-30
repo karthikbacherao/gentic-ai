@@ -37,7 +37,7 @@ export async function runWmKnowledgeIngestStepAgent(
   const base = (
     process.env.AGENT_RUNTIME_KNOWLEDGE_SOURCE_BASE_URL?.trim() ||
     process.env.KNOWLEDGE_SOURCE_BASE_URL?.trim() ||
-    ""
+    (process.env.NODE_ENV === "development" ? "http://localhost:3050" : "")
   ).replace(/\/+$/, "");
 
   if (!base) {
@@ -79,13 +79,14 @@ export async function runWmKnowledgeIngestStepAgent(
     const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
 
     if (!res.ok) {
+      const detail =
+        typeof json?.error === "string"
+          ? json.error
+          : `Knowledge step HTTP ${res.status}`;
       return {
         ok: false,
         code: typeof json?.code === "string" ? json.code : "knowledge_step_failed",
-        message:
-          typeof json?.error === "string"
-            ? json.error
-            : `Knowledge step HTTP ${res.status}`,
+        message: `${detail} (POST ${base}/api/wm/ingest/run-step)`,
       };
     }
 

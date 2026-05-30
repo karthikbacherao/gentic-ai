@@ -65,9 +65,12 @@ vi.mock("@/lib/kaas/kaas-publication-service", () => ({
 vi.mock("@/lib/db", () => ({
   db: {
     askbIngestJob: {
-      findFirst: vi.fn(async ({ where }: any) => {
+      findFirst: vi.fn(async ({ where, select }: any) => {
         if (where?.id !== state.job.id || where?.tenantId !== state.job.tenantId) {
           return null
+        }
+        if (select?.ingestArtifactId) {
+          return { ingestArtifactId: state.job.ingestArtifactId ?? null }
         }
         return state.job
       }),
@@ -81,6 +84,18 @@ vi.mock("@/lib/db", () => ({
               : state.job.payload,
         }
         return state.job
+      }),
+    },
+    askbIngestTransform: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        const transformId = (state.job.payload as Record<string, unknown>).ingestTransformId
+        if (typeof transformId !== "string") {
+          return null
+        }
+        if (where?.id === transformId || where?.ingestJobId === state.job.id) {
+          return { id: transformId }
+        }
+        return null
       }),
     },
   },
@@ -192,6 +207,7 @@ describe("integration: knowledge ingestion file wm step chain", () => {
       tenantId: "tenant-f",
       userId: "user-f",
       ingestJobId: "file-job-1",
+      ingestTransformId: "tr-1",
     })
     expect(mocks.runIngestHandoff).toHaveBeenCalledWith({
       tenantId: "tenant-f",

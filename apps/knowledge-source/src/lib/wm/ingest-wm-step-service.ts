@@ -91,6 +91,121 @@ function parsePayload(
   }
 }
 
+function readPayloadTransformId(payload: unknown): string | undefined {
+  const record =
+    payload && typeof payload === `object` && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>)
+      : {}
+  if (typeof record.ingestTransformId === `string`) {
+    return record.ingestTransformId
+  }
+  if (typeof record.transformId === `string`) {
+    return record.transformId
+  }
+  return undefined
+}
+
+async function resolveOrCreateTransformForJob(scope: PayloadScope): Promise<string> {
+  if (!scope.ingestJobId) {
+    throw new Error(`ingestJobId required for load`)
+  }
+
+  const client = db as any
+
+  if (scope.ingestTransformId) {
+    const byScope = await client.askbIngestTransform.findFirst({
+      where: {
+        id: scope.ingestTransformId,
+        tenantId: scope.tenantId,
+      },
+    })
+    if (byScope) {
+      return byScope.id
+    }
+  }
+
+  const existing = await client.askbIngestTransform.findFirst({
+    where: {
+      tenantId: scope.tenantId,
+      ingestJobId: scope.ingestJobId,
+    },
+    orderBy: { createdAt: `desc` },
+  })
+  if (existing) {
+    return existing.id
+  }
+
+  const job = await client.askbIngestJob.findFirst({
+    where: { id: scope.ingestJobId, tenantId: scope.tenantId },
+    select: { ingestArtifactId: true, payload: true },
+  })
+  const payloadTransformId = readPayloadTransformId(job?.payload)
+  if (payloadTransformId) {
+    const byPayload = await client.askbIngestTransform.findFirst({
+      where: {
+        id: payloadTransformId,
+        tenantId: scope.tenantId,
+      },
+    })
+    if (byPayload) {
+      return byPayload.id
+    }
+  }
+
+  if (job?.ingestArtifactId) {
+    const byArtifact = await client.askbIngestTransform.findFirst({
+      where: {
+        tenantId: scope.tenantId,
+        ingestArtifactId: job.ingestArtifactId,
+      },
+      orderBy: { createdAt: `desc` },
+    })
+    if (byArtifact) {
+      return byArtifact.id
+    }
+  }
+
+  // WM may reach load after earlier extract/transform failures (e.g. prior 404 to run-step).
+  console.warn(
+    `[ingest-wm] transform missing for job ${scope.ingestJobId}; running transform inline before load`,
+  )
+  const healed = await runTransformWithExtractHeal(scope)
+  await syncJobStage(scope, `transformed`, {
+    stepId: `load`,
+    ingestTransformId: healed.transform.id,
+  })
+  return healed.transform.id
+}
+
+async function runTransformWithExtractHeal(scope: PayloadScope) {
+  try {
+    return await runIngestTransform({
+      tenantId: scope.tenantId,
+      userId: scope.userId,
+      ingestJobId: scope.ingestJobId,
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ``
+    if (!message.includes(`Ingest extraction not found`) || !scope.ingestJobId) {
+      throw error
+    }
+    console.warn(
+      `[ingest-wm] extraction missing for job ${scope.ingestJobId}; running extract inline before transform`,
+    )
+    await runIngestExtract({
+      tenantId: scope.tenantId,
+      userId: scope.userId,
+      ingestJobId: scope.ingestJobId,
+      ingestArtifactId: scope.ingestArtifactId,
+    })
+    return runIngestTransform({
+      tenantId: scope.tenantId,
+      userId: scope.userId,
+      ingestJobId: scope.ingestJobId,
+    })
+  }
+}
+
 async function syncJobStage(
   scope: PayloadScope,
   stage: string,
@@ -285,7 +400,10 @@ async function runIngestPipelineStep(
         ingestJobId: scope.ingestJobId,
         ingestArtifactId: scope.ingestArtifactId,
       })
-      await syncJobStage(scope, `extracted`, { stepId })
+      await syncJobStage(scope, `extracted`, {
+        stepId,
+        extractionId: result.extraction.id,
+      })
       return {
         ok: true,
         stepId,
@@ -315,10 +433,12 @@ async function runIngestPipelineStep(
       }
     }
     case `load`: {
+      const ingestTransformId = await resolveOrCreateTransformForJob(scope)
       const result = await runIngestLoad({
         tenantId: scope.tenantId,
         userId: scope.userId,
         ingestJobId: scope.ingestJobId,
+        ingestTransformId,
       })
       await syncJobStage(scope, `loaded`, { stepId, chunkCount: result.chunkCount })
       return {

@@ -248,7 +248,39 @@ curl "http://localhost:3000/api/ingest/jobs/<JOB_ID>?tenantId=tenant-dev"
 curl "http://localhost:3000/api/ingest/jobs/<JOB_ID>/workflow?tenantId=tenant-dev"
 ```
 
-## 10) Common Failure Modes
+## 10) Agent-runtime must reach knowledge-source (not askable)
+
+WM file/page steps are executed by **agent-runtime worker**, which POSTs to:
+
+```text
+{AGENT_RUNTIME_KNOWLEDGE_SOURCE_BASE_URL}/api/wm/ingest/run-step
+```
+
+In tmux dev, **knowledge-source** runs on **`http://localhost:3050`**. **Askable** often runs on **`http://localhost:3000`**.
+
+If agent-runtime points at the wrong host/port, you will see:
+
+```text
+wm knowledge step failed ... message=Knowledge step HTTP 404
+```
+
+Fix (worker pane / shell where agent-runtime runs):
+
+```env
+AGENT_RUNTIME_KNOWLEDGE_SOURCE_BASE_URL=http://localhost:3050
+```
+
+Verify:
+
+```bash
+curl -sS -X POST http://localhost:3050/api/wm/ingest/run-step \
+  -H "Content-Type: application/json" \
+  -d '{"tenantId":"dev-tenant","userId":"dev-user","definitionKey":"knowledge.ingest.file","stepId":"extract","instanceId":"probe-1","inputPayloadJson":{"tenantId":"dev-tenant","userId":"dev-user","ingestJobId":"REPLACE"}}'
+```
+
+Expect **422** (validation/step error) or **200**, not **404**. Then restart agent-runtime worker after changing env.
+
+## 11) Common Failure Modes
 
 - `Bucket not found`
   - Create the bucket or fix `KNOWLEDGE_INGEST_STORAGE_BUCKET`.
@@ -262,7 +294,7 @@ curl "http://localhost:3000/api/ingest/jobs/<JOB_ID>/workflow?tenantId=tenant-de
 - Wrong enum for source binding
   - `sourceType` must be `FILE_UPLOAD` or `WEBSITE_URL`; `crawlMode` must be uppercase enum.
 
-## 11) Useful Test Commands
+## 12) Useful Test Commands
 
 ```bash
 # Crawl + page wm integration tests

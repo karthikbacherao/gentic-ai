@@ -30,6 +30,12 @@ const DEFAULT_CHUNK_TOKENS = 512
 const DEFAULT_OVERLAP_TOKENS = 64
 const DEFAULT_CHARS_PER_TOKEN = 4
 
+export {
+  DEFAULT_CHARS_PER_TOKEN,
+  DEFAULT_CHUNK_TOKENS,
+  DEFAULT_OVERLAP_TOKENS,
+}
+
 /**
  * Returns Phase 1 default chunking settings (env-overridable).
  */

@@ -19,6 +19,11 @@ import type { z } from 'zod'
 
 export type RunIngestHandoffInput = z.infer<typeof runIngestHandoffSchema>
 
+const INGEST_WRITE_TRANSACTION_OPTIONS = {
+  maxWait: 10_000,
+  timeout: 120_000,
+} as const
+
 /**
  * Materializes source_document/source_chunk rows and enqueues WM jobs.
  *
@@ -120,33 +125,37 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
         },
       })
 
-      const sourceChunks = []
-      for (const chunk of ingestChunks) {
-        const row = await tx.askbSourceChunk.create({
-          data: {
-            tenantId: input.tenantId,
-            userId: input.userId,
-            sourceDocumentId: sourceDocument.id,
+      await tx.askbSourceChunk.createMany({
+        data: ingestChunks.map((chunk) => ({
+          tenantId: input.tenantId,
+          userId: input.userId,
+          sourceDocumentId: sourceDocument.id,
+          ingestChunkId: chunk.id,
+          chunkIndex: chunk.chunkIndex,
+          content: chunk.content,
+          embedding: chunk.embedding,
+          tokenEstimate: chunk.tokenEstimate,
+          startOffset: chunk.startOffset,
+          endOffset: chunk.endOffset,
+          provider: chunk.provider,
+          metadata: {
+            parentTransformId: transform.id,
+            parentArtifactId: artifact.id,
             ingestChunkId: chunk.id,
-            chunkIndex: chunk.chunkIndex,
-            content: chunk.content,
-            embedding: chunk.embedding,
-            tokenEstimate: chunk.tokenEstimate,
-            startOffset: chunk.startOffset,
-            endOffset: chunk.endOffset,
-            provider: chunk.provider,
-            metadata: {
-              parentTransformId: transform.id,
-              parentArtifactId: artifact.id,
-              ingestChunkId: chunk.id,
-            },
           },
-        })
-        sourceChunks.push(row)
-      }
+        })),
+      })
+
+      const sourceChunks = await tx.askbSourceChunk.findMany({
+        where: {
+          tenantId: input.tenantId,
+          sourceDocumentId: sourceDocument.id,
+        },
+        orderBy: { chunkIndex: `asc` },
+      })
 
       return { sourceDocument, sourceChunks }
-    })
+    }, INGEST_WRITE_TRANSACTION_OPTIONS)
 
     const shouldEnqueue = input.enqueueWorkflows !== false
     const workflowEnqueue = shouldEnqueue

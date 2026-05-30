@@ -36,15 +36,16 @@ send_cmd wf-mgr "cd \"${REPO_ROOT}/apps/workflow-manager\" && npm run dev"
 
 # agent-runtime: 2x2 — super | system / worker | wm-bridge
 tmux new-session -d -s "${SESSION_NAME}" -n agent-rt -c "${REPO_ROOT}/apps/agent-runtime"
-send_cmd agent-rt "cd \"${REPO_ROOT}/apps/agent-runtime\" && npm run dev:super"
+KNOWLEDGE_SOURCE_DEV_URL="${AGENT_RUNTIME_KNOWLEDGE_SOURCE_BASE_URL:-http://localhost:3050}"
+send_cmd agent-rt "cd \"${REPO_ROOT}/apps/agent-runtime\" && AGENT_RUNTIME_KNOWLEDGE_SOURCE_BASE_URL=\"${KNOWLEDGE_SOURCE_DEV_URL}\" npm run dev:super"
 tmux split-window -t "${SESSION_NAME}:agent-rt" -h -c "${REPO_ROOT}/apps/agent-runtime"
-send_cmd agent-rt.1 "cd \"${REPO_ROOT}/apps/agent-runtime\" && npm run dev:system"
+send_cmd agent-rt.1 "cd \"${REPO_ROOT}/apps/agent-runtime\" && AGENT_RUNTIME_KNOWLEDGE_SOURCE_BASE_URL=\"${KNOWLEDGE_SOURCE_DEV_URL}\" npm run dev:system"
 tmux select-pane -t "${SESSION_NAME}:agent-rt.0"
 tmux split-window -t "${SESSION_NAME}:agent-rt" -v -c "${REPO_ROOT}/apps/agent-runtime"
-send_cmd agent-rt.2 "cd \"${REPO_ROOT}/apps/agent-runtime\" && npm run dev:worker"
+send_cmd agent-rt.2 "cd \"${REPO_ROOT}/apps/agent-runtime\" && AGENT_RUNTIME_KNOWLEDGE_SOURCE_BASE_URL=\"${KNOWLEDGE_SOURCE_DEV_URL}\" npm run dev:worker"
 tmux select-pane -t "${SESSION_NAME}:agent-rt.1"
 tmux split-window -t "${SESSION_NAME}:agent-rt" -v -c "${REPO_ROOT}/apps/agent-runtime"
-send_cmd agent-rt.3 "cd \"${REPO_ROOT}/apps/agent-runtime\" && npm run dev:wm-dispatch-bridge"
+send_cmd agent-rt.3 "cd \"${REPO_ROOT}/apps/agent-runtime\" && AGENT_RUNTIME_KNOWLEDGE_SOURCE_BASE_URL=\"${KNOWLEDGE_SOURCE_DEV_URL}\" npm run dev:wm-dispatch-bridge"
 tmux select-layout -t "${SESSION_NAME}:agent-rt" tiled
 tmux select-pane -t "${SESSION_NAME}:agent-rt.0"
 

@@ -15,8 +15,8 @@
 import { db } from '@/lib/db'
 import {
   fixedTokenChunk,
-  getDefaultFixedTokenChunkConfig,
 } from '@/lib/ingestion/fixed-token-chunker'
+import { loadIngestChunkConfig } from '@/lib/ingestion/ingest-chunk-config'
 import type { runIngestLoadSchema } from '@/lib/ingestion/ingest-load-schema'
 import {
   createEmbeddingsBatch,
@@ -26,6 +26,12 @@ import {
 import type { z } from 'zod'
 
 export type RunIngestLoadInput = z.infer<typeof runIngestLoadSchema>
+
+/** pgvector chunk writes can exceed Prisma's default 5s interactive transaction limit. */
+const INGEST_WRITE_TRANSACTION_OPTIONS = {
+  maxWait: 10_000,
+  timeout: 120_000,
+} as const
 
 /**
  * Runs I7 load for one transform (idempotent per `ingestTransformId`).
@@ -84,7 +90,7 @@ export async function runIngestLoad(input: RunIngestLoadInput) {
     })
   }
 
-  const chunkConfig = getDefaultFixedTokenChunkConfig()
+  const chunkConfig = await loadIngestChunkConfig(input.tenantId, input.userId)
   const chunkDrafts = fixedTokenChunk(
     transform.transformedMarkdown,
     chunkConfig,
@@ -105,16 +111,13 @@ export async function runIngestLoad(input: RunIngestLoadInput) {
     const provider = getCurrentEmbeddingProvider()
 
     const chunks = await db.$transaction(async (tx: any) => {
-      const rows = []
-      for (let index = 0; index < chunkDrafts.length; index += 1) {
-        const draft = chunkDrafts[index]
-        const embedding = embeddings[index]?.embedding
-        if (!embedding || embedding.length === 0) {
-          throw new Error(`Missing embedding for chunk index ${index}`)
-        }
-
-        const created = await tx.askbIngestChunk.create({
-          data: {
+      await tx.askbIngestChunk.createMany({
+        data: chunkDrafts.map((draft, index) => {
+          const embedding = embeddings[index]?.embedding
+          if (!embedding || embedding.length === 0) {
+            throw new Error(`Missing embedding for chunk index ${index}`)
+          }
+          return {
             tenantId: input.tenantId,
             userId: input.userId,
             ingestTransformId: transform.id,
@@ -135,12 +138,18 @@ export async function runIngestLoad(input: RunIngestLoadInput) {
               parentTransformId: transform.id,
               parentArtifactId: transform.ingestArtifactId,
             },
-          },
-        })
-        rows.push(created)
-      }
-      return rows
-    })
+          }
+        }),
+      })
+
+      return tx.askbIngestChunk.findMany({
+        where: {
+          tenantId: input.tenantId,
+          ingestTransformId: transform.id,
+        },
+        orderBy: { chunkIndex: `asc` },
+      })
+    }, INGEST_WRITE_TRANSACTION_OPTIONS)
 
     if (job) {
       const priorPayload = readJobPayload(job.payload)
@@ -198,6 +207,17 @@ async function resolveTransform(input: RunIngestLoadInput) {
     return null
   }
 
+  const byJob = await client.askbIngestTransform.findFirst({
+    where: {
+      tenantId: input.tenantId,
+      ingestJobId: input.ingestJobId,
+    },
+    orderBy: { createdAt: `desc` },
+  })
+  if (byJob) {
+    return byJob
+  }
+
   const job = await db.askbIngestJob.findFirst({
     where: { id: input.ingestJobId, tenantId: input.tenantId },
     select: { payload: true, ingestArtifactId: true },
@@ -207,12 +227,17 @@ async function resolveTransform(input: RunIngestLoadInput) {
   }
 
   const payload = readJobPayload(job.payload)
-  if (typeof payload.transformId === `string`) {
+  const payloadTransformId =
+    typeof payload.ingestTransformId === `string`
+      ? payload.ingestTransformId
+      : typeof payload.transformId === `string`
+        ? payload.transformId
+        : undefined
+  if (payloadTransformId) {
     const byPayload = await client.askbIngestTransform.findFirst({
       where: {
-        id: payload.transformId,
+        id: payloadTransformId,
         tenantId: input.tenantId,
-        ingestArtifactId: job.ingestArtifactId,
       },
     })
     if (byPayload) {

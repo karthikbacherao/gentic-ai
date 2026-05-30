@@ -31,6 +31,14 @@ export type WmInstanceStatus = {
   currentStepId?: string | null
 }
 
+export type StartKnowledgeWorkflowInstanceResult = {
+  accepted: boolean
+  instanceId?: string
+  deduped?: boolean
+  reason?: `http_error` | `network_error` | `missing_instance`
+  httpStatus?: number
+}
+
 function readWmClientConfig(): WmClientConfig | null {
   const baseUrl =
     process.env.KNOWLEDGE_INGEST_WM_BASE_URL?.trim() ||
@@ -43,8 +51,8 @@ function readWmClientConfig(): WmClientConfig | null {
     60_000,
     Math.max(
       1000,
-      Number.parseInt(process.env.KNOWLEDGE_INGEST_WM_TIMEOUT_MS ?? `10000`, 10) ||
-        10_000,
+      Number.parseInt(process.env.KNOWLEDGE_INGEST_WM_TIMEOUT_MS ?? `60000`, 10) ||
+        60_000,
     ),
   )
 
@@ -148,7 +156,7 @@ export async function startKnowledgeWorkflowInstance(input: {
   definitionKey: KnowledgeWmDefinitionKey
   idempotencyKey: string
   inputPayloadJson: Record<string, unknown>
-}): Promise<{ instanceId?: string; accepted: boolean } | null> {
+}): Promise<StartKnowledgeWorkflowInstanceResult | null> {
   const cfg = readWmClientConfig()
   if (!cfg) {
     return null
@@ -174,17 +182,34 @@ export async function startKnowledgeWorkflowInstance(input: {
     })
 
     if (!res.ok) {
-      return { accepted: false }
+      return {
+        accepted: false,
+        reason: `http_error`,
+        httpStatus: res.status,
+      }
     }
 
-    const body = (await res.json()) as { instance?: { id?: string } }
-    const instanceId = body.instance?.id
-    return {
-      instanceId: typeof instanceId === `string` ? instanceId : undefined,
-      accepted: Boolean(instanceId),
+    const body = (await res.json()) as {
+      instance?: { id?: string }
+      deduped?: boolean
     }
-  } catch {
-    return { accepted: false }
+    const instanceId = body.instance?.id
+    if (typeof instanceId !== `string`) {
+      return { accepted: false, reason: `missing_instance` }
+    }
+    return {
+      instanceId,
+      accepted: true,
+      deduped: body.deduped === true,
+    }
+  } catch (error) {
+    const aborted =
+      error instanceof Error &&
+      (error.name === `AbortError` || error.message.includes(`aborted`))
+    return {
+      accepted: false,
+      reason: aborted ? `network_error` : `network_error`,
+    }
   } finally {
     clearTimeout(timeout)
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import {
+  reconcileIngestHandoffForJob,
   startFileIngestWorkflowForJob,
   syncIngestJobFromWmInstance,
 } from '@/lib/wm/ingest-wm-orchestration'
@@ -58,7 +59,23 @@ export async function GET(
     })
 
     const result = await syncIngestJobFromWmInstance({ tenantId, jobId })
-    return NextResponse.json({ success: true, ...result })
+    const handoff = await reconcileIngestHandoffForJob({
+      tenantId,
+      jobId,
+      enqueueWorkflows: true,
+    })
+    return NextResponse.json({
+      success: true,
+      ...result,
+      handoffReconcile: handoff.reconciled
+        ? {
+            reconciled: true,
+            sourceDocumentId: handoff.sourceDocumentId,
+            chunkCount: handoff.chunkCount,
+            reused: handoff.reused,
+          }
+        : { reconciled: false, reason: handoff.reason },
+    })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(

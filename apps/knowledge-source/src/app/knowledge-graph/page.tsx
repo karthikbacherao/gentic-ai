@@ -70,6 +70,12 @@ export default function KnowledgeGraphDashboardPage() {
   const [configBusy, setConfigBusy] = useState(false)
   const [reconstructMsg, setReconstructMsg] = useState<string | null>(null)
 
+  const [chunkTokens, setChunkTokens] = useState(512)
+  const [overlapTokens, setOverlapTokens] = useState(64)
+  const [chunkConfigSource, setChunkConfigSource] = useState<'defaults' | 'env' | 'settings'>('defaults')
+  const [chunkConfigBusy, setChunkConfigBusy] = useState(false)
+  const [chunkConfigMsg, setChunkConfigMsg] = useState<string | null>(null)
+
   useEffect(() => {
     void (async () => {
       try {
@@ -156,12 +162,31 @@ export default function KnowledgeGraphDashboardPage() {
       setIngestionBusy(true)
       setError(null)
       setIngestionMsg(null)
-      let ok = 0
+      let uploaded = 0
+      let workflowsStarted = 0
+      const workflowWarnings: string[] = []
+      const workflowNotes: string[] = []
+
+      const workflowStartFailureReason = (wfJson: Record<string, unknown>): string => {
+        switch (wfJson.reason) {
+          case 'wm_not_configured':
+            return 'set WORKFLOW_MANAGER_BASE_URL (or KNOWLEDGE_INGEST_WM_BASE_URL) on knowledge-source'
+          case 'wm_start_timeout':
+            return 'workflow manager start timed out — check WM is running on :3020'
+          case 'wm_start_failed':
+            return typeof wfJson.error === 'string'
+              ? wfJson.error
+              : 'workflow manager did not return an instance id'
+          default:
+            return typeof wfJson.error === 'string' ? wfJson.error : 'workflow start failed'
+        }
+      }
+
       for (const file of selectedFiles) {
         const form = new FormData()
         form.append('file', file)
         form.append('tenantId', tenantId)
-        form.append('userId', fileUserId || 'admin')
+        form.append('userId', fileUserId || 'dev-user')
         form.append('collectionKey', collectionKey || 'uploads')
         form.append('collectionName', collectionName || 'File Uploads')
         const res = await fetch('/api/ingest/uploads', { method: 'POST', body: form })
@@ -169,9 +194,49 @@ export default function KnowledgeGraphDashboardPage() {
         if (!json.success) {
           throw new Error(`${file.name}: ${json.error || 'upload failed'}`)
         }
-        ok += 1
+        uploaded += 1
+
+        const ingestJobId = json.ingestJob?.id as string | undefined
+        if (!ingestJobId) {
+          workflowWarnings.push(`${file.name}: upload ok but no ingest job id returned`)
+          continue
+        }
+
+        const wfRes = await fetch(
+          `/api/ingest/jobs/${encodeURIComponent(ingestJobId)}/workflow?tenantId=${encodeURIComponent(tenantId)}`,
+          { method: 'POST' },
+        )
+        const wfJson = await wfRes.json()
+        if (wfJson.success && wfJson.started) {
+          workflowsStarted += 1
+          if (wfJson.recovered) {
+            workflowNotes.push(
+              `${file.name}: workflow linked after WM response delay (instance ${wfJson.wmInstanceId ?? 'ok'})`,
+            )
+          } else if (wfJson.deduped) {
+            workflowNotes.push(`${file.name}: reused existing workflow instance for this file hash`)
+          }
+        } else {
+          workflowWarnings.push(
+            `${file.name}: stored in Supabase but ingest workflow did not start (${workflowStartFailureReason(wfJson)})`,
+          )
+        }
       }
-      setIngestionMsg(`Uploaded ${ok} file(s) successfully.`)
+
+      if (workflowWarnings.length > 0) {
+        setError(workflowWarnings.join(' | '))
+      }
+
+      const noteSuffix =
+        workflowNotes.length > 0 ? ` ${workflowNotes.join(' | ')}` : ''
+
+      setIngestionMsg(
+        `Uploaded ${uploaded} file(s). Started ingest workflow for ${workflowsStarted}. ` +
+          (workflowsStarted < uploaded
+            ? 'Run agent-runtime (or POST /api/ingest/jobs/:id/workflow) to create chunks/embeddings.'
+            : 'Chunks/embeddings are created as WM steps complete.') +
+          noteSuffix,
+      )
       setSelectedFiles([])
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to upload files')
@@ -229,6 +294,59 @@ export default function KnowledgeGraphDashboardPage() {
     }
   }
 
+  async function loadChunkConfig(): Promise<void> {
+    if (!canUseTenant) return
+    try {
+      setChunkConfigBusy(true)
+      setError(null)
+      setChunkConfigMsg(null)
+      const res = await fetch(
+        `/api/knowledge-graph/chunk-config?tenantId=${encodeURIComponent(tenantId)}`,
+      )
+      const json = await res.json()
+      if (!json.success) {
+        throw new Error(json.error || 'Failed to load chunk config')
+      }
+      setChunkTokens(json.config.chunkTokens)
+      setOverlapTokens(json.config.overlapTokens)
+      setChunkConfigSource(json.config.source)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load chunk config')
+    } finally {
+      setChunkConfigBusy(false)
+    }
+  }
+
+  async function handleSaveChunkConfig(): Promise<void> {
+    if (!canUseTenant) return
+    try {
+      setChunkConfigBusy(true)
+      setError(null)
+      setChunkConfigMsg(null)
+      const res = await fetch('/api/knowledge-graph/chunk-config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tenantId,
+          chunkTokens,
+          overlapTokens,
+        }),
+      })
+      const json = await res.json()
+      if (!json.success) {
+        throw new Error(json.error || 'Failed to save chunk config')
+      }
+      setChunkTokens(json.config.chunkTokens)
+      setOverlapTokens(json.config.overlapTokens)
+      setChunkConfigSource(json.config.source)
+      setChunkConfigMsg('Chunk configuration saved. Applies to new ingest load steps.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to save chunk config')
+    } finally {
+      setChunkConfigBusy(false)
+    }
+  }
+
   async function handleReconstruct(): Promise<void> {
     if (!canUseTenant) return
     try {
@@ -261,6 +379,12 @@ export default function KnowledgeGraphDashboardPage() {
   useEffect(() => {
     if (tab === 2 && canUseTenant) {
       void loadOverview()
+    }
+  }, [tab, canUseTenant, tenantId])
+
+  useEffect(() => {
+    if (tab === 3 && canUseTenant) {
+      void loadChunkConfig()
     }
   }, [tab, canUseTenant, tenantId])
 
@@ -610,7 +734,59 @@ export default function KnowledgeGraphDashboardPage() {
               Tenant Configuration
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Run operational graph tasks for the selected tenant.
+              Configure ingestion chunking and run operational graph tasks for the selected tenant.
+            </Typography>
+
+            <Typography variant="subtitle1" gutterBottom sx={{ mt: 1 }}>
+              Chunking
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Fixed-token windows used during ingest load. Effective source:{' '}
+              <Chip size="small" label={chunkConfigSource} />
+            </Typography>
+            <Grid container spacing={2} sx={{ mb: 2, maxWidth: 640 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  fullWidth
+                  label="Chunk size (tokens)"
+                  type="number"
+                  value={chunkTokens}
+                  onChange={(e) => setChunkTokens(Number(e.target.value))}
+                  inputProps={{ min: 64, max: 8192, step: 64 }}
+                  helperText={`~${chunkTokens * 4} characters per chunk`}
+                  disabled={chunkConfigBusy}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  fullWidth
+                  label="Overlap (tokens)"
+                  type="number"
+                  value={overlapTokens}
+                  onChange={(e) => setOverlapTokens(Number(e.target.value))}
+                  inputProps={{ min: 0, max: Math.max(0, chunkTokens - 1), step: 8 }}
+                  helperText={`~${overlapTokens * 4} character overlap`}
+                  disabled={chunkConfigBusy}
+                />
+              </Grid>
+            </Grid>
+            <Button
+              variant="outlined"
+              onClick={() => void handleSaveChunkConfig()}
+              disabled={!canUseTenant || chunkConfigBusy || overlapTokens >= chunkTokens}
+              sx={{ mb: 3 }}
+            >
+              {chunkConfigBusy ? 'Saving...' : 'Save Chunk Configuration'}
+            </Button>
+            {chunkConfigMsg && <Alert severity="success" sx={{ mb: 3 }}>{chunkConfigMsg}</Alert>}
+
+            <Divider sx={{ my: 2 }} />
+
+            <Typography variant="subtitle1" gutterBottom>
+              Graph Operations
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Rebuild tenant graph structures from indexed source documents.
             </Typography>
             <Button
               variant="contained"
