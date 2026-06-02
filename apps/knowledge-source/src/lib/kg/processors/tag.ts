@@ -26,7 +26,7 @@ function mergeTags(existing: string[], extra: string[]): string[] {
   for (const t of extra) {
     set.add(t)
   }
-  return [...set]
+  return Array.from(set)
 }
 
 /**

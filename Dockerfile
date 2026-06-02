@@ -1,106 +1,38 @@
-# Step 1: Base image
-FROM node:20-alpine AS base
-WORKDIR /app
+# Use a Node.js base image
+FROM node:20-alpine
 
-# Install turbo globally
-RUN npm install -g turbo
-
-# Copy manifests needed for pruning
-COPY package.json turbo.json ./
-COPY apps/askable/package.json apps/askable/
-COPY packages/lib/package.json packages/lib/
-COPY packages/ui/package.json packages/ui/
-COPY packages/themes/package.json packages/themes/
-COPY packages/database/package.json packages/database/
-
-# Step 2: Prune monorepo for only askable and deps
-FROM base AS pruner
-COPY . .
-RUN turbo prune --scope=askable --docker
-
-# Step 3: Install dependencies & build
-FROM node:20-alpine AS installer
-WORKDIR /app
-
-# These args replace the previously checked-in `apps/askable/.env.production` file.
-# Cloud builds can inject the values via `docker build --build-arg ...` / CI secrets.
+# Use ARG to accept a build argument for the DB URL
+ARG DATABASE_URL
 ARG SUPABASE_URL
 ARG SUPABASE_ANON_KEY
-ARG APP_URL
+ARG SUPABASE_SERVICE_KEY
 
-# Prisma needs DB connection strings during `prisma generate` (schema uses env()).
-ARG DATABASE_URL
-ARG DIRECT_URL
-ARG SHADOW_DATABASE_URL
+# Set the environment variable for the build stage
+ENV DATABASE_URL=${DATABASE_URL:-postgres://postgres.ghhdcwtankrxyyiqvcot:QJDr6b*B8nU!mcJ@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true}
+ENV SUPABASE_URL=${SUPABASE_URL}
+ENV SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
+ENV SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
 
-# Redis connection for build-time prerender/runtime APIs that reference Redis client
-ARG REDIS_HOST
-ARG REDIS_PORT
-ARG REDIS_PASSWORD
+#RUN npx turbo prune --scope=knowledge-source --docker
 
-# Expose to Next.js build/runtime
-ENV SUPABASE_URL=$SUPABASE_URL
-ENV SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-ENV NEXT_PUBLIC_SUPABASE_URL=$SUPABASE_URL
-ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-ENV APP_URL=$APP_URL
-ENV NEXT_PUBLIC_APP_URL=$APP_URL
+# The above line provides a default dummy URL if none is passed via --build-arg
 
-# Expose to Prisma generate
-ENV DATABASE_URL=$DATABASE_URL
-ENV DIRECT_URL=$DIRECT_URL
-ENV SHADOW_DATABASE_URL=$SHADOW_DATABASE_URL
-
-# Expose Redis envs to build/runtime
-ENV REDIS_HOST=$REDIS_HOST
-ENV REDIS_PORT=$REDIS_PORT
-ENV REDIS_PASSWORD=$REDIS_PASSWORD
-
-# Copy pruned lockfile + manifests
-COPY --from=pruner /app/out/json/ ./
-COPY --from=pruner /app/out/package-lock.json ./package-lock.json
-
-# Install all deps (include dev) so Next.js build has typescript + @types/* for type-check
-RUN npm ci --legacy-peer-deps 
-
-# Copy full source to build
-COPY --from=pruner /app/out/full/ ./
-# Ensure askable src is present (turbo prune can omit files when .git is not in context)
-COPY --from=pruner /app/apps/askable/src ./apps/askable/src
-COPY packages/database/prisma ./packages/database/prisma
-RUN ls -la /app/packages/database/prisma
-
-# Generate Prisma client (from packages/database so schema path is default)
-WORKDIR /app/packages/database
-ENV PRISMA_CLIENT_ENGINE_TYPE=library
-RUN npx prisma generate --schema=./prisma/schema.prisma
-
-# Verify Prisma client was generated successfully in the new location
-RUN test -d /app/packages/database/generated/client && echo "Prisma client generated successfully" || (echo "ERROR: Prisma client not found in generated/client" && exit 1)
-RUN ls -la /app/packages/database/generated/client/ | head -20 || echo "Cannot list Prisma client directory"
-
-# Test that Prisma client can be imported from the generated location
-WORKDIR /app/packages/database
-RUN node -e "try { const { PrismaClient } = require('./generated/client'); console.log('PrismaClient imported from generated/client successfully'); } catch(e) { console.error('PrismaClient import error:', e.message); process.exit(1); }"
+# Set the working directory in the container
 WORKDIR /app
 
-# Build Next.js app from app dir so path aliases (@/*) resolve correctly
-# Set NODE_PATH to ensure module resolution includes root node_modules
-WORKDIR /app/apps/askable
-ENV NODE_PATH=/app/node_modules
-RUN npm run build
-WORKDIR /app
+# Copy the entire monorepo to the container
+COPY . .
 
-# Step 4: Runner
-FROM node:20-alpine AS runner
-WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=8080
+# Install dependencies using the package manager of your choice (e.g., npm, yarn, pnpm)
+# This command installs all dependencies for the entire monorepo
+RUN npm install
 
-# Copy production deps + built app
-COPY --from=installer /app ./
+# Build the specific app you want to deploy
+# The `turbo run build` command uses Turborepo's caching to only build what's necessary
+RUN npm run build --workspace=apps/knowledge-source
 
-# Start Next.js
-ENV NODE_PATH=/app/node_modules
-CMD ["npm", "run", "start:ws", "--workspace=askable"]
+# Set the command to run the production server for the specific app
+# Cloud Run will use this command as the entrypoint
+#CMD npx turbo run start --filter=dashboard
+CMD npm start --workspace=apps/knowledge-source
 

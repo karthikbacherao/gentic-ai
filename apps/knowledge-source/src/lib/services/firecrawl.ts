@@ -2,23 +2,46 @@
 import FirecrawlApp from 'firecrawl'
 import { db } from '@/lib/db'
 
-const firecrawl = new FirecrawlApp({
-  // Point to self-hosted Firecrawl server
-  // Supports overriding via env; defaults to http://localhost:3002
-  // Note: library may accept either baseUrl or baseURL, include both for compatibility
-  // @ts-ignore - allow optional vendor-specific field
-  baseUrl: process.env.FIRECRAWL_BASE_URL || 'http://localhost:3002',
-  // @ts-ignore
-  baseURL: process.env.FIRECRAWL_BASE_URL || 'http://localhost:3002',
-})
-
 const FIRECRAWL_BASE = (process.env.FIRECRAWL_BASE_URL || 'http://localhost:3002').replace(/\/$/, '')
 const FIRECRAWL_INSECURE_SSL = (process.env.FIRECRAWL_INSECURE_SSL || '').toLowerCase() === 'true'
+
+let firecrawlClient: FirecrawlApp | undefined
+
+function resolveFirecrawlApiKey(): string {
+  const fromEnv = process.env.FIRECRAWL_API_KEY?.trim()
+  if (fromEnv) {
+    return fromEnv
+  }
+  const isSelfHosted =
+    FIRECRAWL_BASE.includes('localhost') ||
+    FIRECRAWL_BASE.includes('127.0.0.1') ||
+    (process.env.FIRECRAWL_SELF_HOSTED || '').toLowerCase() === 'true'
+  if (isSelfHosted) {
+    return `self-hosted`
+  }
+  throw new Error(
+    `API key is required for the cloud API. Set FIRECRAWL_API_KEY env or pass apiKey.`,
+  )
+}
+
+/** Lazy client — avoids Firecrawl SDK init during `next build`. */
+function getFirecrawlClient(): FirecrawlApp {
+  if (!firecrawlClient) {
+    firecrawlClient = new FirecrawlApp({
+      apiKey: resolveFirecrawlApiKey(),
+      // @ts-ignore - vendor accepts baseUrl or baseURL
+      baseUrl: FIRECRAWL_BASE,
+      // @ts-ignore
+      baseURL: FIRECRAWL_BASE,
+    })
+  }
+  return firecrawlClient
+}
 
 async function crawlWithFallback(targetUrl: string): Promise<any> {
   // First try SDK
   try {
-    const result = await firecrawl.crawl(targetUrl, {
+    const result = await getFirecrawlClient().crawl(targetUrl, {
       limit: 100,
       scrapeOptions: { formats: ['links'] },
     })

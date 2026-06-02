@@ -48,6 +48,10 @@ vi.mock("@/lib/wm/knowledge-workflow-manager-client", () => ({
   startKnowledgeWorkflowInstance: vi.fn(),
 }))
 
+vi.mock("@/lib/wm/site-crawl-wm-reconcile", () => ({
+  reconcileSiteCrawlWmAfterFanOut: vi.fn().mockResolvedValue({ reconciled: false }),
+}))
+
 vi.mock("@/lib/db", () => ({
   db: {
     askbIngestJob: {
@@ -70,6 +74,14 @@ vi.mock("@/lib/db", () => ({
       }),
     },
     askbIngestCrawlCheckpoint: {
+      upsert: vi.fn(async ({ create, update }: any) => {
+        state.checkpoint = {
+          ...state.checkpoint,
+          ...(state.checkpoint.parentJobId ? update : create),
+          parentJobId: state.parentJob.id,
+        }
+        return state.checkpoint
+      }),
       findUnique: vi.fn(async ({ where }: any) =>
         where?.parentJobId === state.checkpoint.parentJobId ? state.checkpoint : null),
       update: vi.fn(async ({ data }: any) => {
@@ -81,9 +93,11 @@ vi.mock("@/lib/db", () => ({
 }))
 
 import {
+  advanceSiteCrawlPipelineForJob,
   discoverPagesForCrawlJob,
   fanOutPageIngestJobs,
   getCrawlStatus,
+  startSiteCrawl,
 } from "@/lib/ingestion/crawl-service"
 
 describe("integration: knowledge ingestion crawl", () => {
@@ -159,5 +173,72 @@ describe("integration: knowledge ingestion crawl", () => {
 
     expect(status.childJobs).toHaveLength(2)
     expect(status.crawlCheckpoint.discoveredUrls[0]?.status).toBe("queued")
+  })
+
+  it("startSiteCrawl creates parent job and discovering checkpoint", async () => {
+    mocks.createIngestJob.mockResolvedValueOnce({
+      created: true,
+      job: {
+        id: "crawl-job-1",
+        tenantId: "tenant-i",
+        userId: "user-i",
+        jobType: "INGEST_SITE_CRAWL",
+        correlationId: "corr-1",
+        payload: { stage: "crawl_created" },
+      },
+    })
+
+    const started = await startSiteCrawl({
+      tenantId: "tenant-i",
+      userId: "user-i",
+      siteRootUrl: "https://example.com",
+      crawlMode: "SITEMAP",
+      startWm: false,
+    })
+
+    expect(started.created).toBe(true)
+    expect(started.job.jobType).toBe("INGEST_SITE_CRAWL")
+    expect(started.checkpoint.status).toBe("discovering")
+    expect(started.wmInstanceId).toBeUndefined()
+    expect(mocks.createIngestJob).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: "tenant-i",
+        userId: "user-i",
+        jobType: "INGEST_SITE_CRAWL",
+      }),
+    )
+  })
+
+  it("advanceSiteCrawlPipelineForJob runs discover then fan_out", async () => {
+    const advanced = await advanceSiteCrawlPipelineForJob({
+      tenantId: "tenant-i",
+      parentJobId: "crawl-job-1",
+    })
+
+    expect(advanced.ranDiscover).toBe(true)
+    expect(advanced.ranFanOut).toBe(true)
+    expect(advanced.discoveredCount).toBe(2)
+    expect(advanced.pagesQueued).toBe(2)
+    expect(advanced.stage).toBe("fan_out_complete")
+    expect(state.parentJob.status).toBe("COMPLETED")
+  })
+
+  it("advanceSiteCrawlPipelineForJob is idempotent after fan_out", async () => {
+    state.checkpoint.status = "fan_out_complete"
+    state.checkpoint.pagesQueued = 2
+    state.checkpoint.discoveredUrls = [
+      { url: "https://example.com", canonicalUrl: "https://example.com/", status: "queued" },
+    ]
+
+    const advanced = await advanceSiteCrawlPipelineForJob({
+      tenantId: "tenant-i",
+      parentJobId: "crawl-job-1",
+    })
+
+    expect(advanced.ranDiscover).toBe(false)
+    expect(advanced.ranFanOut).toBe(false)
+    expect(advanced.stage).toBe("fan_out_complete")
+    expect(mocks.discoverPageUrls).not.toHaveBeenCalled()
+    expect(mocks.createIngestJob).not.toHaveBeenCalled()
   })
 })

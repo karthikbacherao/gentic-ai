@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import prisma from '@repo/database';
-import { createIntegrationPullSyncStack } from '@repo/integrations';
 import type { IntegrationToolDispatchRequest } from '@repo/integrations/skills';
 import { IntegrationUnknownToolError } from '@repo/integrations/skills';
 import {
@@ -8,12 +6,11 @@ import {
   IntegrationConnectionRequiredError,
 } from '@repo/integrations/runner';
 
+import { getIntegrationPullSyncStack } from '@/lib/integrations/pull-sync-stack';
 import { authorizeIntegrationWorker } from '@/lib/integrations/worker-auth';
 
 export const runtime = `nodejs`;
 export const dynamic = `force-dynamic`;
-
-const stack = createIntegrationPullSyncStack(prisma);
 
 /**
  * POST: Agent-runtime tool dispatch → integration runner (H10, §11).
@@ -40,6 +37,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
+    const stack = getIntegrationPullSyncStack();
     const data = await stack.toolDispatcher.dispatch(body);
     return NextResponse.json({ success: true, data });
   } catch (err) {

@@ -1,0 +1,33 @@
+# Internal LoadBalancer for self-hosted Firecrawl (namespace: firecrawl).
+#
+# Cloud Run knowledge-source cannot reach ClusterIP or *.svc.cluster.local.
+# Apply this alongside the existing ClusterIP service (firecrawl-firecrawl-api).
+#
+#   kubectl apply -f apps/knowledge-source/k8s/firecrawl-internal-lb.yaml
+#   kubectl get svc -n firecrawl firecrawl-api-internal -w
+#
+# Use the INTERNAL-IP (10.128.x.x) on knowledge-source Cloud Run:
+#   FIRECRAWL_BASE_URL=http://<INTERNAL-IP>:3002
+#   FIRECRAWL_SELF_HOSTED=true
+#
+# Cloud Run must use a VPC connector on the same VPC/subnet (private-ranges-only
+# or all-traffic egress as needed).
+apiVersion: v1
+kind: Service
+metadata:
+  name: firecrawl-api-internal
+  namespace: firecrawl
+  labels:
+    app.kubernetes.io/name: firecrawl-api
+    app.kubernetes.io/component: internal-lb
+  annotations:
+    networking.gke.io/load-balancer-type: "Internal"
+spec:
+  type: LoadBalancer
+  selector:
+    app: firecrawl-api
+  ports:
+    - name: http
+      protocol: TCP
+      port: 3002
+      targetPort: 3002

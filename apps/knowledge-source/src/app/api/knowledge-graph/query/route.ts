@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
+import { stableKnowledgeId } from "@repo/lib/gentic/kg"
 import { runKaasQuery } from "@/lib/kaas/kaas-query-service"
 import { db } from "@/lib/db"
 import { getKnowledgeGraphRepository } from "@/lib/kg/kg-repository"
@@ -11,11 +12,6 @@ const querySchema = z.object({
   knowledgeCollectionId: z.string().optional(),
   topK: z.number().int().min(1).max(25).optional(),
 })
-
-type GraphNode = {
-  id: string
-  sourceChunkId?: string | null
-}
 
 type KaasResult = {
   sourceChunkId: string
@@ -38,20 +34,6 @@ export async function POST(request: NextRequest) {
     })
 
     const repo = getKnowledgeGraphRepository()
-    const graphNodes = (await repo.listNodesInSpace(
-      payload.tenantId,
-      payload.userId,
-      `knowledge:org`,
-      { limit: 800 },
-    )) as unknown as GraphNode[]
-
-    const chunkToNodeId = new Map<string, string>()
-    for (const node of graphNodes) {
-      if (node.sourceChunkId) {
-        chunkToNodeId.set(node.sourceChunkId, node.id)
-      }
-    }
-
     const typedResults = response.results as KaasResult[]
     const resultChunkIds = typedResults.map((r: KaasResult) => r.sourceChunkId)
     const sourceDocs = await db.askbSourceDocument.findMany({
@@ -66,12 +48,23 @@ export async function POST(request: NextRequest) {
     })
     const docCollectionMap = new Map(sourceDocs.map((d) => [d.id, d.knowledgeCollectionId ?? null]))
 
-    const results = typedResults.map((result: KaasResult) => ({
-      ...result,
-      nodeId: chunkToNodeId.get(result.sourceChunkId) ?? null,
-      knowledgeCollectionId: docCollectionMap.get(result.sourceDocumentId) ?? null,
-      hasGraphNode: chunkToNodeId.has(result.sourceChunkId),
-    }))
+    // Same deterministic id as graph-project / hybrid retrieval (not listNodesInSpace cap).
+    const results = await Promise.all(
+      typedResults.map(async (result: KaasResult) => {
+        const nodeId = stableKnowledgeId(
+          payload.tenantId,
+          `source_chunk`,
+          result.sourceChunkId,
+        )
+        const node = await repo.getNode(payload.tenantId, nodeId)
+        return {
+          ...result,
+          nodeId: node ? nodeId : null,
+          knowledgeCollectionId: docCollectionMap.get(result.sourceDocumentId) ?? null,
+          hasGraphNode: Boolean(node),
+        }
+      }),
+    )
 
     return NextResponse.json({
       success: true,

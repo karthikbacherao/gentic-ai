@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
 import { IntegrationConnectionStatus } from '@repo/database/client';
-import { createIntegrationPullSyncStack } from '@repo/integrations';
 import type { PullSyncJobEnvelope } from '@repo/integrations/sync';
 
+import { getIntegrationPullSyncStack } from '@/lib/integrations/pull-sync-stack';
 import { authorizeIntegrationWorker } from '@/lib/integrations/worker-auth';
 
 export const runtime = `nodejs`;
 export const dynamic = `force-dynamic`;
-
-const stack = createIntegrationPullSyncStack(prisma);
 
 /**
  * POST: Execute one pull-sync job envelope on the worker (Design §14).
@@ -55,6 +53,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
+    const stack = getIntegrationPullSyncStack();
     const result = await stack.pullSyncExecutor.execute(
       body,
       connection.vendor,

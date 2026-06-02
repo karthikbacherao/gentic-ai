@@ -120,9 +120,9 @@ async function buildScopeForRole(
   })
 
   const grantIds = parseCollectionGrants(input.tenantId, input.userId)
-  const mergedIds = [
-    ...new Set([...collections.map((c: { id: string }) => c.id), ...grantIds]),
-  ]
+  const mergedIds = Array.from(
+    new Set([...collections.map((c: { id: string }) => c.id), ...grantIds]),
+  )
 
   return {
     tenantId: input.tenantId,

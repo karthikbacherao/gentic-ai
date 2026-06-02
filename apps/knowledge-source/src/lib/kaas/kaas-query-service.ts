@@ -154,7 +154,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
       }
     }
     for (const row of vectorRanked) {
-      if (!expanded.some((e) => e.chunk.id === row.chunk.id)) {
+      if (!expanded.some((e: any) => e.chunk.id === row.chunk.id)) {
         expanded.push(row)
       }
     }
@@ -223,7 +223,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
           activatedChunkNodeIds,
         }
       : null,
-    chunkAttributions: results.map((r, index) => ({
+    chunkAttributions: results.map((r: any, index: number) => ({
       sourceChunkId: r.sourceChunkId,
       sourceDocumentId: r.sourceDocumentId,
       rank: index,

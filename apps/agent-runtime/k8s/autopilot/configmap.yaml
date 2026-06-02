@@ -12,6 +12,7 @@ metadata:
   name: runtime-config
   namespace: gentic-system
 data:
+  # NATS StatefulSet is replicas: 1 (see system.yaml). ClusterIP is stable with one pod.
   NATS_URL: "nats://agent-runtime-nats.gentic-system.svc.cluster.local:4222"
   NATS_TASK_STREAM: "AGENT_RUNTIME_TASKS"
   NATS_TASK_SUBJECT: "agent_runtime.jobs.submit"
@@ -25,6 +26,7 @@ metadata:
   name: runtime-config
   namespace: gentic-workers
 data:
+  # NATS StatefulSet is replicas: 1 (see system.yaml). ClusterIP is stable with one pod.
   NATS_URL: "nats://agent-runtime-nats.gentic-system.svc.cluster.local:4222"
   NATS_TASK_STREAM: "AGENT_RUNTIME_TASKS"
   NATS_TASK_SUBJECT: "agent_runtime.jobs.submit"

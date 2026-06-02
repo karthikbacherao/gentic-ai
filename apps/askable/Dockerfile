@@ -1,3 +1,19 @@
+# Askable — Cloud Run (build from repo root):
+#   cp apps/askable/Dockerfile ./Dockerfile
+#   gcloud run deploy askable-app \
+#     --source . \
+#     --project=gentic-451209 \
+#     --region=us-central1 \
+#     --timeout=3600 \
+#     --allow-unauthenticated \
+#     --set-build-env-vars=GCP_PROJECT_ID=gentic-451209,INTEGRATION_GCP_PROJECT_ID=gentic-451209,GOOGLE_CLOUD_PROJECT=gentic-451209,REDIS_HOST=<redis-host>,REDIS_PORT=6379 \
+#     --update-env-vars=GCP_PROJECT_ID=gentic-451209,INTEGRATION_GCP_PROJECT_ID=gentic-451209,GOOGLE_CLOUD_PROJECT=gentic-451209,REDIS_HOST=<redis-host>,REDIS_PORT=6379
+#
+# Or: ./scripts/deploy/askable-cloud-run.sh
+#
+# `gcloud run deploy --source` maps --set-build-env-vars → Dockerfile ARG names.
+# Runtime secrets (DATABASE_URL, SUPABASE_*, etc.) stay on the Cloud Run service.
+
 # Step 1: Base image
 FROM node:20-alpine AS base
 WORKDIR /app
@@ -33,10 +49,17 @@ ARG DATABASE_URL
 ARG DIRECT_URL
 ARG SHADOW_DATABASE_URL
 
-# Redis connection for build-time prerender/runtime APIs that reference Redis client
+# Redis connection for build-time route evaluation and runtime APIs
 ARG REDIS_HOST
 ARG REDIS_PORT
 ARG REDIS_PASSWORD
+
+# GCP / integrations — required when Next.js imports integration worker routes at build time
+# Cloud Build example: --build-arg GCP_PROJECT_ID=$PROJECT_ID --build-arg INTEGRATION_GCP_PROJECT_ID=$PROJECT_ID
+ARG GCP_PROJECT_ID
+ARG INTEGRATION_GCP_PROJECT_ID
+ARG GOOGLE_CLOUD_PROJECT
+ARG INTEGRATION_SECRET_BACKEND
 
 # Expose to Next.js build/runtime
 ENV SUPABASE_URL=$SUPABASE_URL
@@ -55,6 +78,12 @@ ENV SHADOW_DATABASE_URL=$SHADOW_DATABASE_URL
 ENV REDIS_HOST=$REDIS_HOST
 ENV REDIS_PORT=$REDIS_PORT
 ENV REDIS_PASSWORD=$REDIS_PASSWORD
+
+# Expose GCP / integration envs to build/runtime
+ENV GCP_PROJECT_ID=$GCP_PROJECT_ID
+ENV INTEGRATION_GCP_PROJECT_ID=$INTEGRATION_GCP_PROJECT_ID
+ENV GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT
+ENV INTEGRATION_SECRET_BACKEND=$INTEGRATION_SECRET_BACKEND
 
 # Optional: build RNNoise native addon during image build (ship rnnoise.node in the image).
 # Cloud Run typically runs linux/amd64, so this must happen in the container build environment.
@@ -146,8 +175,38 @@ WORKDIR /app
 # Step 4: Runner
 FROM node:20-alpine AS runner
 WORKDIR /app
+
+# Re-declare build args so runtime env can inherit Cloud Build substitutions
+ARG SUPABASE_URL
+ARG SUPABASE_ANON_KEY
+ARG APP_URL
+ARG DATABASE_URL
+ARG DIRECT_URL
+ARG REDIS_HOST
+ARG REDIS_PORT
+ARG REDIS_PASSWORD
+ARG GCP_PROJECT_ID
+ARG INTEGRATION_GCP_PROJECT_ID
+ARG GOOGLE_CLOUD_PROJECT
+ARG INTEGRATION_SECRET_BACKEND
+
 ENV NODE_ENV=production
 ENV PORT=8080
+ENV SUPABASE_URL=$SUPABASE_URL
+ENV SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
+ENV NEXT_PUBLIC_SUPABASE_URL=$SUPABASE_URL
+ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
+ENV APP_URL=$APP_URL
+ENV NEXT_PUBLIC_APP_URL=$APP_URL
+ENV DATABASE_URL=$DATABASE_URL
+ENV DIRECT_URL=$DIRECT_URL
+ENV REDIS_HOST=$REDIS_HOST
+ENV REDIS_PORT=$REDIS_PORT
+ENV REDIS_PASSWORD=$REDIS_PASSWORD
+ENV GCP_PROJECT_ID=$GCP_PROJECT_ID
+ENV INTEGRATION_GCP_PROJECT_ID=$INTEGRATION_GCP_PROJECT_ID
+ENV GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT
+ENV INTEGRATION_SECRET_BACKEND=$INTEGRATION_SECRET_BACKEND
 
 # Copy production deps + built app
 COPY --from=installer /app ./

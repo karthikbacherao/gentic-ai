@@ -1,24 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import prisma from '@repo/database';
+import {
+  MISSING_SUPABASE_MESSAGE,
+  resolveSupabaseServerConfig,
+} from '@/lib/supabase-server-config';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    // Supabase client is created per-request so `next build` doesn't crash
-    // when NEXT_PUBLIC_* env vars are not injected until runtime.
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!supabaseUrl || !supabaseKey) {
+    const supabaseConfig = resolveSupabaseServerConfig();
+    if (`error` in supabaseConfig) {
       return NextResponse.json(
-        { error: 'Supabase env vars are not configured' },
+        { error: MISSING_SUPABASE_MESSAGE },
         { status: 500 },
       );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseKey);
+    const supabase = createClient(supabaseConfig.url, supabaseConfig.anonKey);
 
     console.log('Session endpoint called');
     const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');

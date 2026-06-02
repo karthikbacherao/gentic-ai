@@ -20,8 +20,10 @@ import { startKnowledgeWorkflowInstance } from '@/lib/wm/knowledge-workflow-mana
 import {
   KNOWLEDGE_INGEST_PAGE_DEFINITION_KEY,
   KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY,
+  KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_VERSION,
 } from '@repo/lib/gentic/wm'
 import { startPageIngestWorkflowForJob } from '@/lib/wm/ingest-wm-orchestration'
+import { reconcileSiteCrawlWmAfterFanOut } from '@/lib/wm/site-crawl-wm-reconcile'
 
 export type StartSiteCrawlInput = {
   tenantId: string
@@ -32,6 +34,15 @@ export type StartSiteCrawlInput = {
   sourceBindingId?: string | null
   knowledgeCollectionId?: string | null
   startWm?: boolean
+  autoAdvance?: boolean
+}
+
+export type AdvanceSiteCrawlPipelineResult = {
+  stage: string
+  discoveredCount: number
+  pagesQueued: number
+  ranDiscover: boolean
+  ranFanOut: boolean
 }
 
 /**
@@ -89,6 +100,7 @@ export async function startSiteCrawl(input: StartSiteCrawlInput) {
       tenantId: input.tenantId,
       userId: input.userId,
       definitionKey: KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY,
+      definitionVersion: KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_VERSION,
       idempotencyKey: `ingest:wm:crawl:${input.tenantId}:${job.id}`,
       inputPayloadJson: {
         tenantId: input.tenantId,
@@ -218,43 +230,47 @@ export async function fanOutPageIngestJobs(input: {
   const updatedUrls = []
 
   for (const page of discovered) {
-    if (page.pageJobId) {
-      updatedUrls.push(page)
-      continue
+    let pageJobId = page.pageJobId
+
+    if (!pageJobId) {
+      const idempotencyKey = buildPageIngestIdempotencyKey(
+        input.tenantId,
+        page.canonicalUrl,
+      )
+
+      const { job: pageJob } = await createIngestJob({
+        tenantId: input.tenantId,
+        userId: parent.userId,
+        jobType: `INGEST_PAGE`,
+        correlationId: parent.correlationId,
+        idempotencyKey,
+        parentJobId: parent.id,
+        sourceBindingId: checkpoint.sourceBindingId ?? undefined,
+        payload: {
+          pageUrl: page.url,
+          canonicalUrl: page.canonicalUrl,
+          knowledgeCollectionId,
+          siteRootUrl: checkpoint.siteRootUrl,
+        },
+      })
+      pageJobId = pageJob.id
     }
-
-    const idempotencyKey = buildPageIngestIdempotencyKey(
-      input.tenantId,
-      page.canonicalUrl,
-    )
-
-    const { job: pageJob } = await createIngestJob({
-      tenantId: input.tenantId,
-      userId: parent.userId,
-      jobType: `INGEST_PAGE`,
-      correlationId: parent.correlationId,
-      idempotencyKey,
-      parentJobId: parent.id,
-      sourceBindingId: checkpoint.sourceBindingId ?? undefined,
-      payload: {
-        pageUrl: page.url,
-        canonicalUrl: page.canonicalUrl,
-        knowledgeCollectionId,
-        siteRootUrl: checkpoint.siteRootUrl,
-      },
-    })
 
     const pageStart = await startPageIngestWorkflowForJob({
       tenantId: input.tenantId,
-      jobId: pageJob.id,
+      jobId: pageJobId,
     })
+
+    if (pageStart.started) {
+      pagesQueued += 1
+    }
 
     updatedUrls.push({
       ...page,
-      pageJobId: pageJob.id,
+      pageJobId,
       status: pageStart.started ? `queued` : `pending`,
+      ...(pageStart.hollowRecovery ? { wmHollowRecovery: true } : {}),
     })
-    pagesQueued += 1
   }
 
   await client.askbIngestCrawlCheckpoint.update({
@@ -279,7 +295,113 @@ export async function fanOutPageIngestJobs(input: {
     },
   })
 
+  const wmInstanceId =
+    typeof payload.wmInstanceId === `string` ? payload.wmInstanceId : null
+  await reconcileSiteCrawlWmAfterFanOut({
+    tenantId: input.tenantId,
+    parentJobId: parent.id,
+    wmInstanceId,
+    correlationId: parent.correlationId,
+    pagesQueued,
+  })
+
   return { pagesQueued, pageJobs: updatedUrls }
+}
+
+/**
+ * Runs discover and fan_out directly on knowledge-source so the admin crawl UX
+ * does not depend on WM dispatch completing before child page workflows start.
+ * After fan-out, reconciles WM via STEP_COMPLETED when the instance is still on fan_out_pages.
+ */
+export async function advanceSiteCrawlPipelineForJob(input: {
+  tenantId: string
+  parentJobId: string
+}): Promise<AdvanceSiteCrawlPipelineResult> {
+  const client = db as any
+  const parent = await client.askbIngestJob.findFirst({
+    where: { id: input.parentJobId, tenantId: input.tenantId },
+  })
+  if (!parent || parent.jobType !== `INGEST_SITE_CRAWL`) {
+    throw new Error(`Site crawl job not found`)
+  }
+
+  let checkpoint = await client.askbIngestCrawlCheckpoint.findUnique({
+    where: { parentJobId: parent.id },
+  })
+  if (!checkpoint) {
+    throw new Error(`Crawl checkpoint not found`)
+  }
+
+  if (checkpoint.status === `fan_out_complete`) {
+    const urls = Array.isArray(checkpoint.discoveredUrls) ? checkpoint.discoveredUrls : []
+    const parentPayload =
+      typeof parent.payload === `object` && parent.payload
+        ? (parent.payload as Record<string, unknown>)
+        : {}
+    await reconcileSiteCrawlWmAfterFanOut({
+      tenantId: input.tenantId,
+      parentJobId: parent.id,
+      wmInstanceId:
+        typeof parentPayload.wmInstanceId === `string`
+          ? parentPayload.wmInstanceId
+          : null,
+      correlationId: parent.correlationId,
+      pagesQueued: checkpoint.pagesQueued ?? 0,
+    })
+    return {
+      stage: `fan_out_complete`,
+      discoveredCount: urls.length,
+      pagesQueued: checkpoint.pagesQueued ?? 0,
+      ranDiscover: false,
+      ranFanOut: false,
+    }
+  }
+
+  let ranDiscover = false
+  let ranFanOut = false
+  let discoveredCount = Array.isArray(checkpoint.discoveredUrls)
+    ? checkpoint.discoveredUrls.length
+    : 0
+
+  if (checkpoint.status === `discovering`) {
+    const discovered = await discoverPagesForCrawlJob(input)
+    ranDiscover = true
+    discoveredCount = discovered.discoveredCount
+    checkpoint = await client.askbIngestCrawlCheckpoint.findUnique({
+      where: { parentJobId: parent.id },
+    })
+  }
+
+  let pagesQueued = checkpoint?.pagesQueued ?? 0
+
+  if (checkpoint?.status === `discovered`) {
+    const fanOut = await fanOutPageIngestJobs(input)
+    ranFanOut = true
+    pagesQueued = fanOut.pagesQueued
+    checkpoint = await client.askbIngestCrawlCheckpoint.findUnique({
+      where: { parentJobId: parent.id },
+    })
+  }
+
+  if (ranDiscover || ranFanOut) {
+    await client.askbIngestJob.update({
+      where: { id: parent.id },
+      data: {
+        errorMessage: null,
+        ...(checkpoint?.status === `fan_out_complete`
+          ? { status: `COMPLETED`, completedAt: new Date() }
+          : { status: `RUNNING` }),
+      },
+    })
+  }
+
+  return {
+    stage: checkpoint?.status ?? `unknown`,
+    discoveredCount,
+    pagesQueued,
+    ranDiscover,
+    ranFanOut,
+  }
 }
 
 export async function getCrawlStatus(input: {

@@ -82,6 +82,8 @@ npm run test
 
 ### NATS topology
 
+**Production:** NATS runs as a **single StatefulSet replica** (`k8s/autopilot/system.yaml`). Each pod runs independent JetStream; do **not** scale the NATS StatefulSet above 1 without NATS cluster routes and JetStream replication.
+
 | Variable | Default |
 |----------|---------|
 | **`NATS_TASK_STREAM`** | **`AGENT_RUNTIME_TASKS`** |
@@ -156,7 +158,7 @@ export SYSTEM_BASE_URL='http://127.0.0.1:8081'
 NATS_URL=nats://localhost:4222 npm run dev:super
 
 # Terminal C — worker; Redis must match apps/agent-mem REDIS_URL to process mem events
-export AGENT_MEM_REDIS_URL='redis://127.0.0.1:6379'
+export AGENT_MEM_REDIS_URL='redis://127.0.0.1:6380'
 NATS_URL=nats://localhost:4222 npm run dev:worker
 ```
 

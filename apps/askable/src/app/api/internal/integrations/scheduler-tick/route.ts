@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import prisma from '@repo/database';
-import { createIntegrationPullSyncStack } from '@repo/integrations';
 
+import { getIntegrationPullSyncStack } from '@/lib/integrations/pull-sync-stack';
 import { authorizeIntegrationWorker } from '@/lib/integrations/worker-auth';
 
 export const runtime = `nodejs`;
 export const dynamic = `force-dynamic`;
-
-const stack = createIntegrationPullSyncStack(prisma);
 
 /**
  * POST: WM / CronJob scheduler tick — run all due profile pull jobs (H9).
@@ -29,6 +26,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // empty body is fine — use now
   }
 
+  const stack = getIntegrationPullSyncStack();
   const result = await stack.cadenceScheduler.runTick(tickAt);
   return NextResponse.json({ success: true, data: result });
 

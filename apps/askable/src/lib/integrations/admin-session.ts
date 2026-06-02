@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { NextRequest } from 'next/server';
 import prisma from '@repo/database';
+import { resolveSupabaseServerConfig } from '@/lib/supabase-server-config';
 
 export type AdminSession = {
   userId: string;
@@ -16,9 +17,8 @@ export async function resolveAdminSession(
   request: NextRequest,
 ): Promise<AdminSession | null> {
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !supabaseKey) {
+  const supabaseConfig = resolveSupabaseServerConfig();
+  if (`error` in supabaseConfig) {
     return null;
   }
 
@@ -34,7 +34,7 @@ export async function resolveAdminSession(
     return null;
   }
 
-  const supabase = createClient(supabaseUrl, supabaseKey);
+  const supabase = createClient(supabaseConfig.url, supabaseConfig.anonKey);
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data?.user?.email) {
     return null;

@@ -1,9 +1,33 @@
 import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 import { config, jobStatusSubject } from "./config.js";
 import { readJsonBody, writeJson } from "./http.js";
 import { connectNats, decodeJson, encodeJson } from "./nats.js";
 import type { JobRecord, RuntimeJob } from "./types.js";
 import type { NatsContext } from "./nats.js";
+
+export async function enqueueRuntimeJob(
+  natsContext: Pick<NatsContext, "js">,
+  body: RuntimeJob,
+  now: number = Date.now(),
+): Promise<number> {
+  const record: JobRecord = {
+    jobId: body.jobId,
+    status: "queued",
+    submittedAt: body.submittedAt,
+    enqueuedAt: now,
+    payload: body.payload ?? {},
+  };
+  await natsContext.js.publish(
+    jobStatusSubject(body.jobId),
+    encodeJson(record as unknown as Record<string, unknown>)
+  );
+  await natsContext.js.publish(
+    config.taskSubject,
+    encodeJson(body as unknown as Record<string, unknown>)
+  );
+  return now;
+}
 
 const start = async (): Promise<void> => {
   let natsContext: NatsContext | null = null;
@@ -38,7 +62,6 @@ const start = async (): Promise<void> => {
           return;
         }
 
-        const now = Date.now();
         const payload = body.payload ?? {};
         const payloadKind =
           payload && typeof payload === "object" && !Array.isArray(payload) && "kind" in payload
@@ -47,21 +70,7 @@ const start = async (): Promise<void> => {
         console.log(
           `[agent-runtime:system] enqueue JetStream jobId=${body.jobId} subject=${config.taskSubject} statusSubject=${jobStatusSubject(body.jobId)} payloadKind=${payloadKind || "(none)"} payloadKeys=${Object.keys(payload).join(",")}`,
         );
-        const record: JobRecord = {
-          jobId: body.jobId,
-          status: "queued",
-          submittedAt: body.submittedAt,
-          enqueuedAt: now,
-          payload,
-        };
-        await natsContext.js.publish(
-          jobStatusSubject(body.jobId),
-          encodeJson(record as unknown as Record<string, unknown>)
-        );
-        await natsContext.js.publish(
-          config.taskSubject,
-          encodeJson(body as unknown as Record<string, unknown>)
-        );
+        const now = await enqueueRuntimeJob(natsContext, body);
 
         writeJson(res, 202, { accepted: true, jobId: body.jobId, enqueuedAt: now });
         return;
@@ -99,7 +108,13 @@ const start = async (): Promise<void> => {
   });
 };
 
-start().catch((error) => {
-  console.error("system crashed", error);
-  process.exit(1);
-});
+const isEntrypoint = process.argv[1]
+  ? fileURLToPath(import.meta.url) === process.argv[1]
+  : false;
+
+if (isEntrypoint) {
+  start().catch((error) => {
+    console.error("system crashed", error);
+    process.exit(1);
+  });
+}

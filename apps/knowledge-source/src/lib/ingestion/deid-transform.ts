@@ -98,7 +98,7 @@ function toPatternRules(configs?: DeidPatternConfig[]): PatternRule[] {
 function normalizeFlags(rawFlags?: string): string {
   const seed = rawFlags ?? `g`
   const withGlobal = seed.includes(`g`) ? seed : `${seed}g`
-  return [...new Set(withGlobal.split(``))].join(``)
+  return Array.from(new Set(withGlobal.split(``))).join(``)
 }
 
 /**

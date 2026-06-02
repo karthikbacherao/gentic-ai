@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import {
+  autoAdvanceFileIngestForJob,
   reconcileIngestHandoffForJob,
   startFileIngestWorkflowForJob,
   syncIngestJobFromWmInstance,
@@ -26,7 +27,11 @@ export async function POST(
     })
 
     const result = await startFileIngestWorkflowForJob({ tenantId, jobId })
-    return NextResponse.json({ success: true, ...result })
+    const advance =
+      result.started && result.wmConfigured
+        ? await autoAdvanceFileIngestForJob({ tenantId, jobId })
+        : null
+    return NextResponse.json({ success: true, ...result, autoAdvance: advance })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(

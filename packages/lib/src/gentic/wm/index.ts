@@ -74,6 +74,7 @@ export {
   KNOWLEDGE_INGEST_FILE_DEFINITION_KEY,
   KNOWLEDGE_INGEST_PAGE_DEFINITION_KEY,
   KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY,
+  KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_VERSION,
   KNOWLEDGE_GRAPH_PROJECT_DEFINITION_KEY,
   KNOWLEDGE_POST_TAG_DEFINITION_KEY,
   KNOWLEDGE_POST_NER_RE_DEFINITION_KEY,
@@ -84,6 +85,10 @@ export {
   type KnowledgeWmDefinitionKey,
 } from './knowledge-workflow-constants';
 export { KNOWLEDGE_WM_MARKDOWN_BY_KEY } from './knowledge-workflow-markdown';
+export {
+  KNOWLEDGE_SITE_CRAWL_COMPILED_GRAPH,
+  KNOWLEDGE_SITE_CRAWL_DEFINITION_KEY,
+} from './knowledge-site-crawl-compiled-graph';
 export {
   buildHumanApprovalHitlPayload,
   createHitlResumeTokenPlain,

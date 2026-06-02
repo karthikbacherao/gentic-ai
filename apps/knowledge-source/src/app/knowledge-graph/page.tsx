@@ -147,7 +147,33 @@ export default function KnowledgeGraphDashboardPage() {
         throw new Error(crawlJson.error || 'Failed to start crawl')
       }
 
-      setIngestionMsg(`Website added and crawl started (job: ${crawlJson.job.id}).`)
+      const advance = crawlJson.advance as
+        | {
+            stage?: string
+            discoveredCount?: number
+            pagesQueued?: number
+          }
+        | null
+        | undefined
+
+      if (advance?.stage === 'fan_out_complete') {
+        setIngestionMsg(
+          `Website added. Discovered ${advance.discoveredCount ?? 0} page(s), ` +
+            `queued ${advance.pagesQueued ?? 0} ingest job(s) (crawl: ${crawlJson.job.id}).`,
+        )
+      } else if (advance?.discoveredCount != null && advance.discoveredCount > 0) {
+        setIngestionMsg(
+          `Website added. Discovered ${advance.discoveredCount} page(s); ` +
+            `fan-out stage: ${advance.stage ?? 'pending'} (crawl: ${crawlJson.job.id}).`,
+        )
+      } else {
+        setIngestionMsg(
+          `Website crawl started (job: ${crawlJson.job.id}). ` +
+            (advance?.stage
+              ? `Pipeline stage: ${advance.stage}.`
+              : 'Discovery and page fan-out will run on knowledge-source.'),
+        )
+      }
       setWebsiteUrl('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to add website')
@@ -213,8 +239,12 @@ export default function KnowledgeGraphDashboardPage() {
             workflowNotes.push(
               `${file.name}: workflow linked after WM response delay (instance ${wfJson.wmInstanceId ?? 'ok'})`,
             )
+          } else if (wfJson.hollowRecovery) {
+            workflowNotes.push(
+              `${file.name}: restarted workflow because prior WM completion had no corpus rows`,
+            )
           } else if (wfJson.deduped) {
-            workflowNotes.push(`${file.name}: reused existing workflow instance for this file hash`)
+            workflowNotes.push(`${file.name}: reused existing workflow instance for this job`)
           }
         } else {
           workflowWarnings.push(
@@ -740,10 +770,12 @@ export default function KnowledgeGraphDashboardPage() {
             <Typography variant="subtitle1" gutterBottom sx={{ mt: 1 }}>
               Chunking
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Fixed-token windows used during ingest load. Effective source:{' '}
+            <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              <Typography variant="body2" color="text.secondary">
+                Fixed-token windows used during ingest load. Effective source:
+              </Typography>
               <Chip size="small" label={chunkConfigSource} />
-            </Typography>
+            </Box>
             <Grid container spacing={2} sx={{ mb: 2, maxWidth: 640 }}>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField

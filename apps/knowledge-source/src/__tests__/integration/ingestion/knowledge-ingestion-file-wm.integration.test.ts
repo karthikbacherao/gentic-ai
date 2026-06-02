@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { KNOWLEDGE_INGEST_FILE_DEFINITION_KEY } from "@repo/lib/gentic/wm"
+import {
+  KNOWLEDGE_GRAPH_PROJECT_DEFINITION_KEY,
+  KNOWLEDGE_INGEST_FILE_DEFINITION_KEY,
+} from "@repo/lib/gentic/wm"
 
 const state = vi.hoisted(() => ({
   job: {
     id: "file-job-1",
     tenantId: "tenant-f",
     userId: "user-f",
+    ingestArtifactId: null as string | null,
     payload: { stage: "queued" } as Record<string, unknown>,
     startedAt: null as Date | null,
     status: "PENDING",
@@ -17,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   runIngestTransform: vi.fn(),
   runIngestLoad: vi.fn(),
   runIngestHandoff: vi.fn(),
+  runIngestProcessor: vi.fn(),
   updateIngestJobStatus: vi.fn(),
 }))
 
@@ -50,7 +55,7 @@ vi.mock("@/lib/ingestion/page-pipeline", () => ({
 }))
 
 vi.mock("@/lib/ingestion/ingest-processor-service", () => ({
-  runIngestProcessor: vi.fn(),
+  runIngestProcessor: mocks.runIngestProcessor,
 }))
 
 vi.mock("@/lib/kg/graph-reconstruct-service", () => ({
@@ -110,6 +115,7 @@ describe("integration: knowledge ingestion file wm step chain", () => {
       id: "file-job-1",
       tenantId: "tenant-f",
       userId: "user-f",
+      ingestArtifactId: null,
       payload: { stage: "queued" },
       startedAt: null,
       status: "PENDING",
@@ -134,6 +140,11 @@ describe("integration: knowledge ingestion file wm step chain", () => {
         configured: true,
         enqueued: [{ definitionKey: "knowledge.post.tag" }],
       },
+    })
+    mocks.runIngestProcessor.mockResolvedValue({
+      status: "SUCCEEDED",
+      reused: false,
+      resultSummary: { projectedNodes: 3, projectedEdges: 2 },
     })
     mocks.updateIngestJobStatus.mockResolvedValue(undefined)
   })
@@ -221,5 +232,53 @@ describe("integration: knowledge ingestion file wm step chain", () => {
     })
     expect((state.job.payload as Record<string, unknown>).stage).toBe("handed_off")
     expect((state.job.payload as Record<string, unknown>).sourceDocumentId).toBe("src-doc-1")
+  })
+
+  it("continues from handoff to graph projection", async () => {
+    const baseDispatch = {
+      tenantId: "tenant-f",
+      userId: "user-f",
+      definitionKey: KNOWLEDGE_INGEST_FILE_DEFINITION_KEY,
+      instanceId: "inst-file-1",
+      inputPayloadJson: {
+        tenantId: "tenant-f",
+        userId: "user-f",
+        ingestJobId: "file-job-1",
+      },
+    }
+
+    await runKnowledgeWmStep({ ...baseDispatch, stepId: "extract" })
+    await runKnowledgeWmStep({ ...baseDispatch, stepId: "transform" })
+    await runKnowledgeWmStep({ ...baseDispatch, stepId: "load" })
+    const handoff = await runKnowledgeWmStep({
+      ...baseDispatch,
+      stepId: "handoff",
+    })
+    expect(handoff.ok).toBe(true)
+
+    const project = await runKnowledgeWmStep({
+      tenantId: "tenant-f",
+      userId: "user-f",
+      definitionKey: KNOWLEDGE_GRAPH_PROJECT_DEFINITION_KEY,
+      stepId: "graph_project",
+      instanceId: "inst-graph-1",
+      inputPayloadJson: {
+        tenantId: "tenant-f",
+        userId: "user-f",
+        sourceDocumentId: "src-doc-1",
+      },
+    })
+
+    expect(project.ok).toBe(true)
+    if (project.ok) {
+      expect(project.summary.processorKey).toBe("graph-project")
+      expect(project.summary.status).toBe("SUCCEEDED")
+    }
+    expect(mocks.runIngestProcessor).toHaveBeenCalledWith({
+      tenantId: "tenant-f",
+      userId: "user-f",
+      sourceDocumentId: "src-doc-1",
+      processorKey: "graph-project",
+    })
   })
 })

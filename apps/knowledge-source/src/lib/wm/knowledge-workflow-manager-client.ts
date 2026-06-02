@@ -8,6 +8,9 @@
  */
 
 import {
+  KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY,
+  KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_VERSION,
+  KNOWLEDGE_SITE_CRAWL_COMPILED_GRAPH,
   KNOWLEDGE_WM_DEFINITION_KEYS,
   KNOWLEDGE_WM_DEFINITION_VERSION,
   KNOWLEDGE_WM_MARKDOWN_BY_KEY,
@@ -67,7 +70,13 @@ function readWmClientConfig(): WmClientConfig | null {
   }
 }
 
-function resolveDefinitionVersion(): string {
+function resolveDefinitionVersion(definitionKey?: KnowledgeWmDefinitionKey): string {
+  if (definitionKey === KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY) {
+    return (
+      process.env.KNOWLEDGE_INGEST_SITE_CRAWL_WM_DEFINITION_VERSION?.trim() ||
+      KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_VERSION
+    )
+  }
   return (
     process.env.KNOWLEDGE_INGEST_WM_DEFINITION_VERSION?.trim() ||
     KNOWLEDGE_WM_DEFINITION_VERSION
@@ -106,7 +115,7 @@ export async function registerKnowledgeWorkflowDefinitions(input: {
     return { configured: false, registered: [] }
   }
 
-  const definitionVersion = resolveDefinitionVersion()
+  const definitionVersion = resolveDefinitionVersion(undefined)
   const registered: Array<{ key: string; ok: boolean }> = []
 
   for (const definitionKey of KNOWLEDGE_WM_DEFINITION_KEYS) {
@@ -115,6 +124,11 @@ export async function registerKnowledgeWorkflowDefinitions(input: {
       registered.push({ key: definitionKey, ok: false })
       continue
     }
+
+    const isSiteCrawl = definitionKey === KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY
+    const version = isSiteCrawl
+      ? KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_VERSION
+      : definitionVersion
 
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), cfg.timeoutMs)
@@ -126,12 +140,17 @@ export async function registerKnowledgeWorkflowDefinitions(input: {
         body: JSON.stringify({
           tenantId: input.tenantId,
           definitionKey,
-          definitionVersion,
+          definitionVersion: version,
           workflowClass: `SYSTEM`,
           sourceMarkdown,
           status: `PUBLISHED`,
           inputFormat: `markdown`,
-          compile: true,
+          ...(isSiteCrawl
+            ? {
+                compile: false,
+                compiledGraphJson: KNOWLEDGE_SITE_CRAWL_COMPILED_GRAPH,
+              }
+            : { compile: true }),
           registrationSource: REGISTRATION_SOURCE,
         }),
         signal: controller.signal,
@@ -154,6 +173,7 @@ export async function startKnowledgeWorkflowInstance(input: {
   tenantId: string
   userId: string
   definitionKey: KnowledgeWmDefinitionKey
+  definitionVersion?: string
   idempotencyKey: string
   inputPayloadJson: Record<string, unknown>
 }): Promise<StartKnowledgeWorkflowInstanceResult | null> {
@@ -173,7 +193,8 @@ export async function startKnowledgeWorkflowInstance(input: {
         tenantId: input.tenantId,
         userId: input.userId,
         definitionKey: input.definitionKey,
-        definitionVersion: resolveDefinitionVersion(),
+        definitionVersion:
+          input.definitionVersion?.trim() || resolveDefinitionVersion(input.definitionKey),
         inputPayloadJson: input.inputPayloadJson,
         idempotencyKey: input.idempotencyKey.slice(0, 256),
         registrationSource: REGISTRATION_SOURCE,
@@ -267,6 +288,68 @@ export async function getKnowledgeWorkflowInstanceStatus(input: {
     }
   } catch {
     return null
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+export type CompleteKnowledgeWorkflowStepResult = {
+  ok: boolean
+  reason?: `not_configured` | `http_error` | `network_error`
+  httpStatus?: number
+}
+
+/**
+ * Posts STEP_COMPLETED so WM can advance past a sequential site-crawl step after KS auto-advance.
+ */
+export async function completeKnowledgeWorkflowStep(input: {
+  tenantId: string
+  instanceId: string
+  stepId: string
+  completionDedupeKey: string
+  correlationId?: string
+  payloadJson?: Record<string, unknown>
+}): Promise<CompleteKnowledgeWorkflowStepResult> {
+  const cfg = readWmClientConfig()
+  if (!cfg) {
+    return { ok: false, reason: `not_configured` }
+  }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), cfg.timeoutMs)
+
+  try {
+    const headers = buildHeaders(cfg, input.completionDedupeKey)
+    if (input.correlationId?.trim()) {
+      headers[`X-Correlation-Id`] = input.correlationId.trim().slice(0, 256)
+    }
+
+    const res = await fetch(`${cfg.baseUrl}/api/v1/workflow-completions`, {
+      method: `POST`,
+      headers,
+      body: JSON.stringify({
+        tenantId: input.tenantId,
+        instanceId: input.instanceId,
+        type: `STEP_COMPLETED`,
+        stepId: input.stepId,
+        actorType: `executor`,
+        actorId: `knowledge-source`,
+        executionStatus: `succeeded`,
+        completionDedupeKey: input.completionDedupeKey.slice(0, 256),
+        payloadJson: {
+          source: `knowledge-source-site-crawl-reconcile`,
+          ...(input.payloadJson ?? {}),
+        },
+      }),
+      signal: controller.signal,
+    })
+
+    if (!res.ok) {
+      return { ok: false, reason: `http_error`, httpStatus: res.status }
+    }
+    return { ok: true }
+  } catch {
+    return { ok: false, reason: `network_error` }
   } finally {
     clearTimeout(timeout)
   }

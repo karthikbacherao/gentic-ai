@@ -7,7 +7,7 @@ import {
   readWmDispatchStubGroupMessages,
 } from "@repo/lib/gentic/wm/agent-runtime-entry";
 import { config } from "./config.js";
-import { connectNats } from "./nats.js";
+import { connectNats, type NatsContext } from "./nats.js";
 import { AGENT_RUNTIME_WM_DISPATCH_GROUP, WM_STEP_DISPATCH_JOB_KIND } from "./wm-dispatch-constants.js";
 import { newWmStepDispatchJobId, publishRuntimeJob } from "./wm-nats-publish-job.js";
 
@@ -50,9 +50,18 @@ const run = async (): Promise<void> => {
     );
   }
 
+  let natsContext: NatsContext | null = null;
+  const getNatsJs = async () => {
+    if (!natsContext) {
+      natsContext = await connectNats();
+      console.log("[wm-dispatch-bridge] NATS connected");
+    }
+    return natsContext.js;
+  };
+
   while (true) {
     try {
-      const { js } = await connectNats();
+      const js = await getNatsJs();
       const { streamKey, entries } = await readWmDispatchStubGroupMessages(redis, {
         streamKey: WM_DISPATCH_STREAM_KEY,
         groupName: AGENT_RUNTIME_WM_DISPATCH_GROUP,
@@ -127,6 +136,7 @@ const run = async (): Promise<void> => {
       }
     } catch (e) {
       console.error("[wm-dispatch-bridge] loop error; backing off", e);
+      natsContext = null;
       await sleep(2000);
     }
   }

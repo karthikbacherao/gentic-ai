@@ -10,6 +10,12 @@ export const startSiteCrawlSchema = z.object({
   sourceBindingId: z.string().optional().nullable(),
   knowledgeCollectionId: z.string().optional().nullable(),
   startWm: z.boolean().optional(),
+  /** When true (default), run discover + fan_out on knowledge-source after WM start. */
+  autoAdvance: z.boolean().optional(),
+})
+
+export const advanceSiteCrawlSchema = z.object({
+  tenantId: z.string().min(1),
 })
 
 export const crawlStatusQuerySchema = z.object({

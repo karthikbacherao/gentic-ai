@@ -180,7 +180,12 @@ describe(`G9 kaas pipeline smoke`, () => {
     expect(result.resolvedProfileId).toBeTruthy()
 
     const traceCall = mockTraceCreate.mock.calls[0]?.[0] as {
-      data: { planJson: { hybrid?: { activatedChunkNodeIds?: string[] } } }
+      data: {
+        planJson: {
+          hybrid?: { activatedChunkNodeIds?: string[] }
+          chunkAttributions?: unknown[]
+        }
+      }
     }
     expect(traceCall.data.planJson.hybrid?.activatedChunkNodeIds).toEqual(
       expect.arrayContaining([C1, C2]),

@@ -33,7 +33,7 @@ export const KNOWLEDGE_WM_MARKDOWN_BY_KEY: Record<string, string> = {
   [KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY]: `# ${KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY}
 
 1. **discover_pages** — Discover URLs (BASIC / SITEMAP / FULL_SITE) and persist checkpoint.
-2. **fan_out_pages** — Create child page jobs and start \`knowledge.ingest.page\` workflows.
+2. **fan_out_pages** — Coordinator step: create one child page job per URL and start each \`knowledge.ingest.page\` workflow (child workflows run concurrently; this step completes once all are enqueued).
 `,
 
   [KNOWLEDGE_GRAPH_PROJECT_DEFINITION_KEY]: `# ${KNOWLEDGE_GRAPH_PROJECT_DEFINITION_KEY}

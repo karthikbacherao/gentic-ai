@@ -4,20 +4,20 @@
 
 import { GoogleGenAI } from '@google/genai';
 import prisma from '@repo/database';
-import { createIntegrationPullSyncStack } from '@repo/integrations';
 import type { IntegrationToolDispatchRequest } from '@repo/integrations/skills';
 import type { AgentToolDeclaration } from '@repo/lib/gentic/registry';
 import type { WmIntegrationToolContextPayload } from '@repo/lib/gentic/mem';
 import type { WorkflowLlmInboundBody } from '@/lib/agent-mem-workflow-llm';
 
 import { createLogger } from '@/lib/utils/logger';
+import { getIntegrationPullSyncStack } from '@/lib/integrations/pull-sync-stack';
 
 const logger = createLogger('agent-mem-workflow-llm-tools');
 
 const MAX_TOOL_ROUNDS = 8;
 
 function getIntegrationStack() {
-  return createIntegrationPullSyncStack(prisma);
+  return getIntegrationPullSyncStack();
 }
 
 type GeminiFunctionCallPart = {

@@ -45,7 +45,7 @@ async function discoverViaFirecrawl(
     /\/+$/,
     ``,
   )
-  const authHeaders = process.env.FIRECRAWL_API_KEY
+  const authHeaders: Record<string, string> = process.env.FIRECRAWL_API_KEY
     ? { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}` }
     : {}
 
@@ -120,7 +120,9 @@ async function discoverViaSitemap(siteRoot: string, limit: number): Promise<stri
         continue
       }
       const xml = await res.text()
-      const locs = [...xml.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)].map((m) => m[1] ?? ``)
+      const locs = Array.from(xml.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)).map(
+        (m) => m[1] ?? ``,
+      )
       found.push(...locs)
       if (found.length >= limit) {
         break

@@ -45,7 +45,9 @@ metadata:
   namespace: gentic-system
 spec:
   serviceName: agent-runtime-nats-headless
-  replicas: 3
+  # Single replica: each pod runs independent JetStream (-js). LB across >1 pod splits
+  # publishers/consumers onto different stream state. Scale only with NATS cluster routes.
+  replicas: 1
   selector:
     matchLabels:
       app: agent-runtime-nats

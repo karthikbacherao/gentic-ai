@@ -54,8 +54,11 @@ export function registerSlowQueryListener(client: PrismaClient): void {
 
   const thresholdMs = getSlowQueryThresholdMs();
   const sampleRate = getQueryLogSampleRate();
+  type QueryEventClient = PrismaClient<{
+    log: [{ emit: 'event'; level: 'query' }];
+  }>;
 
-  client.$on('query', (e) => {
+  (client as QueryEventClient).$on('query', (e: Prisma.QueryEvent) => {
     const slow = e.duration >= thresholdMs;
     const sampled = !slow && sampleRate > 0 && Math.random() < sampleRate;
     if (!slow && !sampled) {

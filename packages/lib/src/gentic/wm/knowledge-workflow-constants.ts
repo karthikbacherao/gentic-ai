@@ -24,6 +24,9 @@ export const KNOWLEDGE_GRAPH_RECONSTRUCT_DEFINITION_KEY =
 
 export const KNOWLEDGE_WM_DEFINITION_VERSION = `v1` as const;
 
+/** Site crawl uses a pinned sequential graph (v2); LLM compile must not emit parallelMap for fan_out. */
+export const KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_VERSION = `v2` as const;
+
 export const KNOWLEDGE_INGEST_FILE_STEP_IDS = [
   `extract`,
   `transform`,

@@ -126,7 +126,7 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
       })
 
       await tx.askbSourceChunk.createMany({
-        data: ingestChunks.map((chunk) => ({
+        data: ingestChunks.map((chunk: any) => ({
           tenantId: input.tenantId,
           userId: input.userId,
           sourceDocumentId: sourceDocument.id,
