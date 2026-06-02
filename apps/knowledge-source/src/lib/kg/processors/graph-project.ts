@@ -116,5 +116,88 @@ export async function runGraphProjectProcessor(
     edgesUpserted += 1
   }
 
+  const derivations = schema.derivations.filter(
+    (d) => d.enabled && d.trigger === `onDocumentIngest`,
+  )
+  for (const derivation of derivations) {
+    const outputNodeId = stableKnowledgeId(
+      document.tenantId,
+      derivation.outputNodeType,
+      `${document.id}:${derivation.id}`,
+    )
+    const derivedSummary = buildDerivedSummary(
+      derivation.outputNodeType,
+      chunks.map((c) => c.content),
+    )
+    const derivedNode = mintKnowledgeNode(document.tenantId, {
+      id: outputNodeId,
+      userId: document.userId,
+      spaceName,
+      nodeType: derivation.outputNodeType,
+      content: {
+        summary: derivedSummary,
+        attributes: {
+          derivationId: derivation.id,
+          trigger: derivation.trigger,
+          executorType: derivation.executor.executorType,
+          extractorProvider: derivation.executor.model?.provider ?? null,
+          extractorModelId: derivation.executor.model?.modelId ?? null,
+        },
+      },
+      tags: [`derived:${derivation.outputNodeType}`],
+      source: {
+        type: `derivation`,
+        refId: document.id,
+        provenance: [`ingest:graph-project:${derivation.id}`],
+      },
+      sourceDocumentId: document.id,
+      knowledgeCollectionId: document.knowledgeCollectionId,
+    })
+    await repo.upsertNode(derivedNode)
+    nodesUpserted += 1
+
+    for (const link of derivation.links) {
+      const targetNodeId =
+        link.toNodeType === `source_chunk`
+          ? stableKnowledgeId(document.tenantId, `source_chunk`, chunks[0]?.id ?? document.id)
+          : link.toNodeType === `source_document`
+            ? docNodeId
+            : link.toNodeType === `knowledge_region`
+              ? stableKnowledgeId(document.tenantId, `region`, document.id)
+              : docNodeId
+      const edge = mintKnowledgeEdge(document.tenantId, {
+        id: stableKnowledgeId(
+          document.tenantId,
+          link.type,
+          `${outputNodeId}:${targetNodeId}`,
+        ),
+        fromNodeId: outputNodeId,
+        toNodeId: targetNodeId,
+        relationType: link.type,
+        weight: 1,
+        sourceDocumentId: document.id,
+      })
+      await repo.upsertEdge(edge)
+      edgesUpserted += 1
+    }
+  }
+
   return { nodesUpserted, edgesUpserted }
+}
+
+function buildDerivedSummary(nodeType: string, contents: string[]): string {
+  const body = contents.join(` `).replace(/\s+/g, ` `).trim().slice(0, 1200)
+  if (!body) return `${nodeType} derivation unavailable.`
+  switch (nodeType) {
+    case `summary`:
+      return `Derived summary: ${body}`
+    case `fact`:
+      return `Derived facts candidate from source content: ${body}`
+    case `insight`:
+      return `Derived insight candidate: ${body}`
+    case `community_summary`:
+      return `Regional summary candidate: ${body}`
+    default:
+      return `Derived ${nodeType} content: ${body}`
+  }
 }

@@ -145,6 +145,7 @@ export async function runIngestTransform(input: RunIngestTransformInput) {
               source: mapping.token.startsWith(`<PII_LLM_`)
                 ? `llm_assist`
                 : `regex`,
+              entityUuid: mapping.entityUuid ?? null,
             },
           })),
         })
@@ -226,6 +227,11 @@ export async function reidentifyIngestText(input: ReidentifyIngestTextInput): Pr
     token: row.token,
     kind: row.kind as DeidMapping[`kind`],
     originalValue: row.originalValue,
+    entityUuid:
+      row.metadata && typeof row.metadata === `object` &&
+      typeof row.metadata.entityUuid === `string`
+        ? row.metadata.entityUuid
+        : undefined,
   }))
 
   return {

@@ -24,6 +24,7 @@ type RegionResponse = {
     id: string
     title: string
     summary: string | null
+    regionalSummary: string | null
     tags: string[]
   }
   stats: {
@@ -38,6 +39,11 @@ type RegionResponse = {
     summary: string | null
     tags: string[]
     score: number
+  }>
+  topNodesList: Array<{
+    id: string
+    nodeType: string
+    summarySnippet: string
   }>
   nearbyRegions: Array<{ id: string; title: string; tags: string[] }>
 }
@@ -88,9 +94,11 @@ export default function RegionDetailPage() {
           <Grid size={{ xs: 12, md: 8 }}>
             <Card sx={{ mb: 2 }}>
               <CardContent>
-                <Typography variant="h6">{data.region.title}</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                  {data.region.summary ?? 'No region summary yet.'}
+                <Typography variant="h6" sx={{ mb: 1 }}>
+                  Regional Summary
+                </Typography>
+                <Typography variant="body1" color="text.secondary" sx={{ mb: 1 }}>
+                  {data.region.regionalSummary ?? data.region.summary ?? 'No regional summary yet.'}
                 </Typography>
                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                   {data.region.tags.map((tag) => (
@@ -114,15 +122,15 @@ export default function RegionDetailPage() {
                 <Typography variant="subtitle1">Top Nodes In Region</Typography>
                 <Divider sx={{ my: 1 }} />
                 <List dense>
-                  {data.topNodes.map((node) => (
+                  {data.topNodesList.map((node) => (
                     <ListItem
                       key={node.id}
                       component={Link}
                       href={`/node/${node.id}?tenantId=${encodeURIComponent(tenantId)}`}
                     >
                       <ListItemText
-                        primary={`${node.title} (${node.nodeType})`}
-                        secondary={`score=${node.score.toFixed(2)} ${node.summary ?? ''}`}
+                        primary={`${node.id} (${node.nodeType})`}
+                        secondary={node.summarySnippet}
                       />
                     </ListItem>
                   ))}
@@ -138,7 +146,14 @@ export default function RegionDetailPage() {
                 <Divider sx={{ my: 1 }} />
                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                   {data.topics.map((topic) => (
-                    <Chip key={topic.tag} label={`${topic.tag} (${topic.count})`} size="small" />
+                    <Chip
+                      key={topic.tag}
+                      label={`${topic.tag} (${topic.count})`}
+                      size="small"
+                      clickable
+                      component={Link}
+                      href={`/knowledge-graph?tenantId=${encodeURIComponent(tenantId)}`}
+                    />
                   ))}
                 </Box>
               </CardContent>

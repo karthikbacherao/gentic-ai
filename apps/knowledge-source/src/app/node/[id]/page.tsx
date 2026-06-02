@@ -3,40 +3,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
-import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Alert,
-  Box,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Container,
-  Divider,
-  Grid,
-  List,
-  ListItem,
-  ListItemText,
-  Paper,
-  Typography,
-} from '@mui/material'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import { Alert, Box, Card, CardContent, Chip, CircularProgress, Container, Divider, Grid, List, ListItem, ListItemText, Paper, Typography } from '@mui/material'
 
 type DetailResponse = {
   summary: {
     title: string
+    summaryText: string | null
     nodeType: string
+    nodeId: string
     regionId: string | null
     tagCount: number
     relatedCount: number
+    sourceType: string | null
+    sourceRefId: string | null
+    piiClass: string | null
   }
   node: Record<string, unknown>
-  groupedRelated: Record<string, Array<{ id: string; nodeType: string; title: string; tags: string[] }>>
+  groupedRelated: Record<string, Array<{ id: string; nodeType: string; title: string; tags: string[]; summarySnippet: string }>>
   rightColumn: {
-    sameRegionNodes: Array<{ id: string; nodeType: string; title: string; tags: string[] }>
-    nearbyRegions: Array<{ id: string; title: string; tags: string[] }>
+    sameRegionNodes: Array<{ id: string; nodeType: string; title: string; tags: string[]; summarySnippet: string }>
+    nearbyRegions: Array<{ id: string; title: string; tags: string[]; summarySnippet: string }>
   }
 }
 
@@ -91,11 +77,13 @@ export default function NodeDetailPage() {
             <Paper elevation={0} sx={{ mb: 2, bgcolor: '#eef1f4', border: '1px solid #dde3ea', borderRadius: 2 }}>
             <Card sx={{ bgcolor: 'transparent', boxShadow: 'none' }}>
               <CardContent>
-                <Typography variant="h6">{data.summary.title}</Typography>
+                <Typography variant="h6">{data.summary.nodeId}</Typography>
                 <Box sx={{ mt: 1, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                   <Chip label={`type=${data.summary.nodeType}`} />
                   <Chip label={`related=${data.summary.relatedCount}`} />
                   <Chip label={`tags=${data.summary.tagCount}`} />
+                  {data.summary.sourceType && <Chip label={`source=${data.summary.sourceType}`} />}
+                  {data.summary.piiClass && <Chip label={`pii=${data.summary.piiClass}`} />}
                   {data.summary.regionId && (
                     <Chip
                       label={`region=${data.summary.regionId.slice(0, 8)}`}
@@ -109,6 +97,23 @@ export default function NodeDetailPage() {
             </Card>
             </Paper>
 
+            <Paper elevation={0} sx={{ mb: 2, bgcolor: '#eef1f4', border: '1px solid #dde3ea', borderRadius: 2 }}>
+              <Card sx={{ bgcolor: 'transparent', boxShadow: 'none' }}>
+                <CardContent>
+                  <Typography variant="subtitle1">Node Summary</Typography>
+                  <Divider sx={{ my: 1 }} />
+                  <Typography variant="body2" color="text.secondary">
+                    {data.summary.summaryText ?? 'No LLM summary available yet.'}
+                  </Typography>
+                  {data.summary.sourceRefId && (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                      sourceRefId: {data.summary.sourceRefId}
+                    </Typography>
+                  )}
+                </CardContent>
+              </Card>
+            </Paper>
+
             {Object.entries(data.groupedRelated).map(([group, rows]) => (
               <Paper key={group} elevation={0} sx={{ mb: 2, bgcolor: '#eef1f4', border: '1px solid #dde3ea', borderRadius: 2 }}>
               <Card sx={{ bgcolor: 'transparent', boxShadow: 'none' }}>
@@ -116,36 +121,40 @@ export default function NodeDetailPage() {
                   <Typography variant="subtitle1" sx={{ textTransform: 'capitalize' }}>
                     {group}
                   </Typography>
-                  <List dense>
-                    {rows.length === 0 && <ListItem><ListItemText primary="No derived nodes." /></ListItem>}
+                  <Grid container spacing={1}>
+                    {rows.length === 0 && (
+                      <Grid size={{ xs: 12 }}>
+                        <Typography variant="body2" color="text.secondary">
+                          No derived nodes.
+                        </Typography>
+                      </Grid>
+                    )}
                     {rows.map((row) => (
-                      <ListItem
-                        key={row.id}
-                        component={Link}
-                        href={`/node/${row.id}?tenantId=${encodeURIComponent(tenantId)}`}
-                      >
-                        <ListItemText
-                          primary={`${row.title} (${row.nodeType})`}
-                          secondary={row.tags.slice(0, 4).join(', ')}
-                        />
-                      </ListItem>
+                      <Grid key={row.id} size={{ xs: 12, md: 6 }}>
+                        <Card variant="outlined" sx={{ bgcolor: '#fafbfc', borderColor: '#dfe4ea' }}>
+                          <CardContent sx={{ py: 1.5 }}>
+                            <Typography
+                              component={Link}
+                              href={`/node/${row.id}?tenantId=${encodeURIComponent(tenantId)}`}
+                              variant="subtitle2"
+                            >
+                              {row.id}
+                            </Typography>
+                            <Typography variant="caption" sx={{ display: 'block', mb: 0.5 }}>
+                              {row.nodeType}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {row.summarySnippet}
+                            </Typography>
+                          </CardContent>
+                        </Card>
+                      </Grid>
                     ))}
-                  </List>
+                  </Grid>
                 </CardContent>
               </Card>
               </Paper>
             ))}
-
-            <Accordion sx={{ bgcolor: '#eef1f4', border: '1px solid #dde3ea', borderRadius: 2 }}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography>Raw Node Data</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                  {JSON.stringify(data.node, null, 2)}
-                </pre>
-              </AccordionDetails>
-            </Accordion>
           </Grid>
 
           <Grid size={{ xs: 12, md: 4 }}>
@@ -164,7 +173,7 @@ export default function NodeDetailPage() {
                       component={Link}
                       href={`/node/${node.id}?tenantId=${encodeURIComponent(tenantId)}`}
                     >
-                      <ListItemText primary={node.title} secondary={node.nodeType} />
+                      <ListItemText primary={node.id} secondary={node.summarySnippet} />
                     </ListItem>
                   ))}
                 </List>
@@ -187,7 +196,7 @@ export default function NodeDetailPage() {
                       component={Link}
                       href={`/region/${region.id}?tenantId=${encodeURIComponent(tenantId)}`}
                     >
-                      <ListItemText primary={region.title} secondary={region.tags.slice(0, 3).join(', ')} />
+                      <ListItemText primary={region.id} secondary={region.summarySnippet} />
                     </ListItem>
                   ))}
                 </List>

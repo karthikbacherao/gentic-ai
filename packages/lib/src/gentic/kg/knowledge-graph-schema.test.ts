@@ -18,4 +18,27 @@ describe('resolveTagRulesForDocumentClass', () => {
     );
     expect(rules.documentTags).toContain('topic:unknown');
   });
+
+  it('defaults NER/RE extractors to llm', () => {
+    expect(DEFAULT_KNOWLEDGE_GRAPH_SCHEMA.ner.extractor).toBe('llm');
+    expect(DEFAULT_KNOWLEDGE_GRAPH_SCHEMA.relationshipExtraction.extractor).toBe(
+      'llm',
+    );
+  });
+
+  it('defines derivation steps with executor config', () => {
+    expect(DEFAULT_KNOWLEDGE_GRAPH_SCHEMA.derivations.length).toBeGreaterThan(0);
+    expect(DEFAULT_KNOWLEDGE_GRAPH_SCHEMA.derivations[0]?.executor.executorType).toBe(
+      'llm',
+    );
+  });
+
+  it('uses uuid strategy for deid and reid', () => {
+    expect(DEFAULT_KNOWLEDGE_GRAPH_SCHEMA.piiMasking.deidTokenStrategy).toBe(
+      'uuid',
+    );
+    expect(DEFAULT_KNOWLEDGE_GRAPH_SCHEMA.piiMasking.reidTokenStrategy).toBe(
+      'uuid',
+    );
+  });
 });

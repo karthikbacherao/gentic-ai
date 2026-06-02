@@ -30,6 +30,12 @@ export async function runRegionsProcessor(
 ): Promise<ProcessorResultSummary> {
   const { repo, schema, document, chunks } = ctx
   const policy = schema.regions
+  const regionalSummaryText = buildRegionalSummary(chunks)
+  const regionalSummaryNodeId = stableKnowledgeId(
+    document.tenantId,
+    `community_summary`,
+    document.id,
+  )
   const regionId = stableKnowledgeId(
     document.tenantId,
     `region`,
@@ -46,6 +52,8 @@ export async function runRegionsProcessor(
       attributes: {
         documentClass: document.documentClass,
         sourceDocumentId: document.id,
+        regionalSummaryNodeId,
+        regionalSummary: regionalSummaryText,
       },
     },
     tags: [`region:document`],
@@ -59,6 +67,35 @@ export async function runRegionsProcessor(
     knowledgeCollectionId: document.knowledgeCollectionId,
   })
   await repo.upsertNode(regionNode)
+
+  if (policy.regionalSummary.enabled) {
+    const regionalSummaryNode = mintKnowledgeNode(document.tenantId, {
+      id: regionalSummaryNodeId,
+      userId: document.userId,
+      spaceName: schema.orgSpaceName,
+      nodeType: policy.regionalSummaryNodeType,
+      content: {
+        summary: regionalSummaryText,
+        attributes: {
+          regionId,
+          extractionMode: policy.regionalSummary.extractor,
+          extractorProvider: policy.regionalSummary.provider,
+          extractorModelId: policy.regionalSummary.modelId,
+          refreshPolicy: policy.regionalSummary.refreshPolicy,
+        },
+      },
+      tags: [`region:summary`],
+      source: {
+        type: `region_summary`,
+        refId: document.id,
+        provenance: [`ingest:regions`],
+      },
+      regionId,
+      sourceDocumentId: document.id,
+      knowledgeCollectionId: document.knowledgeCollectionId,
+    })
+    await repo.upsertNode(regionalSummaryNode)
+  }
 
   let edgesUpserted = 0
   for (const chunk of chunks) {
@@ -93,8 +130,22 @@ export async function runRegionsProcessor(
   }
 
   return {
-    nodesUpserted: 1,
+    nodesUpserted: policy.regionalSummary.enabled ? 2 : 1,
     edgesUpserted,
     regionId,
   }
+}
+
+function buildRegionalSummary(
+  chunks: Array<{ content: string }>,
+): string {
+  const joined = chunks
+    .slice(0, 8)
+    .map((c) => c.content.replace(/\s+/g, ` `).trim())
+    .join(` `)
+  if (!joined) {
+    return `Region summary unavailable.`
+  }
+  const truncated = joined.slice(0, 900)
+  return `This region covers the document's primary themes and entities. ${truncated}`
 }

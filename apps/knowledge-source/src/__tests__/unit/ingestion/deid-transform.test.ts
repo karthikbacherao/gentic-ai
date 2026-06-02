@@ -6,13 +6,14 @@ import {
 } from '@/lib/ingestion/deid-transform'
 
 describe(`deid-transform`, () => {
-  it(`replaces email and phone with deterministic tokens`, () => {
+  it(`replaces email and phone with uuid tokens`, () => {
     const input = `Reach me at a@example.com or +1 (212) 555-0100.`
     const result = deidentifyMarkdown(input)
 
-    expect(result.transformedMarkdown).toContain(`<PII_EMAIL_1>`)
-    expect(result.transformedMarkdown).toContain(`<PII_PHONE_1>`)
+    expect(result.transformedMarkdown).toMatch(/<PII_EMAIL_[0-9a-f-]{36}>/)
+    expect(result.transformedMarkdown).toMatch(/<PII_PHONE_[0-9a-f-]{36}>/)
     expect(result.mappings.length).toBe(2)
+    expect(result.mappings[0]?.entityUuid).toBeDefined()
   })
 
   it(`reidentifies text from mappings`, () => {
@@ -36,6 +37,6 @@ describe(`deid-transform`, () => {
       ],
     )
 
-    expect(result.transformedMarkdown).toContain(`<PII_API_KEY_1>`)
+    expect(result.transformedMarkdown).toMatch(/<PII_API_KEY_[0-9a-f-]{36}>/)
   })
 })

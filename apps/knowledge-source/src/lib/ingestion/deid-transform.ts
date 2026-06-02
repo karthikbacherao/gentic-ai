@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 /**
  * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
  * All rights reserved.
@@ -18,6 +20,7 @@ export type DeidMapping = {
   token: string
   kind: DeidKind
   originalValue: string
+  entityUuid?: string
 }
 
 type PatternRule = {
@@ -110,7 +113,8 @@ function normalizeFlags(rawFlags?: string): string {
  * Invariants:
  *
  * - The same original value for one kind maps to one token per invocation.
- * - Token format is `<PII_<KIND>_<N>>` with 1-based counters.
+ * - Token format is `<PII_<KIND>_<UUID>>`.
+ * - Same PII value in a run reuses the same UUID token (stable map for de-id/re-id).
  */
 export function deidentifyMarkdown(
   markdown: string,
@@ -127,18 +131,22 @@ export function deidentifyMarkdown(
 
   for (const rule of rules) {
     const seen = new Map<string, string>()
+    const seenUuids = new Map<string, string>()
     transformedMarkdown = transformedMarkdown.replace(rule.regex, (match) => {
       const normalized = match.trim()
       const existingToken = seen.get(normalized)
       if (existingToken) {
         return existingToken
       }
-      const token = `<PII_${rule.kind.toUpperCase()}_${seen.size + 1}>`
+      const entityUuid = randomUUID()
+      const token = `<PII_${rule.kind.toUpperCase()}_${entityUuid}>`
       seen.set(normalized, token)
+      seenUuids.set(normalized, entityUuid)
       mappings.push({
         token,
         kind: rule.kind,
         originalValue: normalized,
+        entityUuid,
       })
       return token
     })

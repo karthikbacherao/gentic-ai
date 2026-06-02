@@ -31,6 +31,13 @@ export async function runNerReProcessor(
 ): Promise<ProcessorResultSummary> {
   const { repo, schema, document, chunks } = ctx
   const ner = schema.ner
+  const relationshipCfg = schema.relationshipExtraction
+  const entityGeneration = schema.nodeTypeGeneration.find(
+    (n) => n.nodeType === `entity`,
+  )
+  const relationshipGeneration = schema.nodeTypeGeneration.find(
+    (n) => n.nodeType === `relationship`,
+  )
   let nodesUpserted = 0
   let edgesUpserted = 0
   let entitiesMinted = 0
@@ -41,7 +48,11 @@ export async function runNerReProcessor(
       `source_chunk`,
       chunk.id,
     )
-    const entities = extractHeuristicEntities(chunk.content, ner)
+    const entities = extractHeuristicEntities(chunk.content, ner).slice(
+      0,
+      ner.maxEntitiesPerChunk,
+    )
+    const mintedEntityIds: string[] = []
 
     for (const entity of entities) {
       const entityNodeId = stableKnowledgeId(
@@ -57,8 +68,12 @@ export async function runNerReProcessor(
         nodeType: `entity`,
         content: {
           text: entity.surface,
+          summary: entity.surface,
           attributes: {
             entityType: entity.entityType,
+            extractionMode: entityGeneration?.extractionMode ?? ner.extractor,
+            extractorProvider: ner.model.provider,
+            extractorModelId: ner.model.modelId,
           },
         },
         tags: [`entity:${entity.entityType.toLowerCase()}`],
@@ -74,6 +89,7 @@ export async function runNerReProcessor(
       await repo.upsertNode(entityNode)
       nodesUpserted += 1
       entitiesMinted += 1
+      mintedEntityIds.push(entityNodeId)
 
       const mentionEdge = mintKnowledgeEdge(document.tenantId, {
         id: stableKnowledgeId(
@@ -89,6 +105,63 @@ export async function runNerReProcessor(
       })
       await repo.upsertEdge(mentionEdge)
       edgesUpserted += 1
+    }
+
+    if (relationshipCfg.enabled && mintedEntityIds.length > 1) {
+      for (let i = 0; i < mintedEntityIds.length - 1; i += 1) {
+        const fromNodeId = mintedEntityIds[i]
+        const toNodeId = mintedEntityIds[i + 1]
+        if (!fromNodeId || !toNodeId) continue
+        const relType = relationshipCfg.allowedPredicates[0] ?? `related_to`
+        const relEdge = mintKnowledgeEdge(document.tenantId, {
+          id: stableKnowledgeId(
+            document.tenantId,
+            `relationship`,
+            `${chunk.id}:${fromNodeId}:${toNodeId}:${relType}`,
+          ),
+          fromNodeId,
+          toNodeId,
+          relationType: relType,
+          weight: relationshipCfg.minConfidence,
+          sourceDocumentId: document.id,
+        })
+        await repo.upsertEdge(relEdge)
+        edgesUpserted += 1
+      }
+
+      if (relationshipGeneration) {
+        const relationshipNodeId = stableKnowledgeId(
+          document.tenantId,
+          `relationship_node`,
+          `${chunk.id}:${mintedEntityIds.join(`:`)}`,
+        )
+        const relationshipNode = mintKnowledgeNode(document.tenantId, {
+          id: relationshipNodeId,
+          userId: document.userId,
+          spaceName: schema.orgSpaceName,
+          nodeType: `relationship`,
+          content: {
+            summary: `Extracted relationships from chunk ${chunk.chunkIndex}`,
+            attributes: {
+              extractionMode: relationshipGeneration.extractionMode,
+              extractorProvider: relationshipCfg.model.provider,
+              extractorModelId: relationshipCfg.model.modelId,
+              minConfidence: relationshipCfg.minConfidence,
+            },
+          },
+          tags: [`entity:relationship`],
+          source: {
+            type: `relationship_extraction`,
+            refId: chunk.id,
+            provenance: [`ingest:ner-re`],
+          },
+          sourceDocumentId: document.id,
+          sourceChunkId: chunk.id,
+          knowledgeCollectionId: document.knowledgeCollectionId,
+        })
+        await repo.upsertNode(relationshipNode)
+        nodesUpserted += 1
+      }
     }
   }
 

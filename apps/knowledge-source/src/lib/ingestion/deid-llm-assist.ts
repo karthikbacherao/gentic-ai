@@ -13,6 +13,7 @@
  */
 
 import { createUserContent, type GoogleGenAI } from '@google/genai'
+import { randomUUID } from 'node:crypto'
 import { createGoogleGenAIClient } from '@/lib/services/google-genai-client'
 import type { DeidMapping } from '@/lib/ingestion/deid-transform'
 import type { IngestTransformPolicy } from '@/lib/ingestion/ingest-transform-policy'
@@ -188,10 +189,11 @@ export function mergeLlmDeidCandidates(
     const kind = sanitizeKind(candidate.kind)
     const next = (perKindCount.get(kind) ?? 0) + 1
     perKindCount.set(kind, next)
-    const token = `<PII_LLM_${kind.toUpperCase()}_${next}>`
+    const entityUuid = randomUUID()
+    const token = `<PII_LLM_${kind.toUpperCase()}_${entityUuid}>`
 
     output = output.split(value).join(token)
-    mappings.push({ token, kind, originalValue: value })
+    mappings.push({ token, kind, originalValue: value, entityUuid })
     knownValues.add(normalized)
     llmAddedCount += 1
   }

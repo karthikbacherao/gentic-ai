@@ -15,7 +15,7 @@ export const kgNerConfigSchema = z.object({
   model: z
     .object({
       provider: z.string().default(`google`),
-      modelId: z.string().default(`gemini-2.5-flash`),
+      modelId: z.string().default(`gemini-3.5-flash`),
       temperature: z.number().min(0).max(2).default(0),
     })
     .default({}),
@@ -36,7 +36,7 @@ export const kgRelationshipExtractionSchema = z.object({
   model: z
     .object({
       provider: z.string().default(`google`),
-      modelId: z.string().default(`gemini-2.5-flash`),
+      modelId: z.string().default(`gemini-3.5-flash`),
       temperature: z.number().min(0).max(2).default(0),
     })
     .default({}),
@@ -56,7 +56,7 @@ export const kgDerivationExecutorSchema = z.object({
   model: z
     .object({
       provider: z.string().default(`google`),
-      modelId: z.string().default(`gemini-2.5-flash`),
+      modelId: z.string().default(`gemini-3.5-flash`),
       temperature: z.number().min(0).max(2).default(0.2),
     })
     .optional(),
@@ -96,7 +96,7 @@ export const kgNodeTypeGenerationSchema = z.object({
   llm: z
     .object({
       provider: z.string().default(`google`),
-      modelId: z.string().default(`gemini-2.5-flash`),
+      modelId: z.string().default(`gemini-3.5-flash`),
       temperature: z.number().min(0).max(2).default(0.2),
       maxOutputTokens: z.number().int().min(64).max(32768).default(2048),
     })
@@ -126,7 +126,7 @@ export const kgRegionPolicySchema = z.object({
       enabled: z.boolean().default(true),
       extractor: z.enum([`llm`, `heuristic`, `hybrid`]).default(`llm`),
       provider: z.string().default(`google`),
-      modelId: z.string().default(`gemini-2.5-flash`),
+      modelId: z.string().default(`gemini-3.5-flash`),
       temperature: z.number().min(0).max(2).default(0.2),
       maxOutputTokens: z.number().int().min(128).max(32768).default(2048),
       refreshPolicy: z
@@ -202,7 +202,7 @@ export const DEFAULT_KNOWLEDGE_GRAPH_SCHEMA: KnowledgeGraphSchemaConfig =
           executorType: `llm`,
           model: {
             provider: `google`,
-            modelId: `gemini-2.5-flash`,
+            modelId: `gemini-3.5-flash`,
             temperature: 0.2,
           },
           maxOutputTokens: 2048,
@@ -218,7 +218,7 @@ export const DEFAULT_KNOWLEDGE_GRAPH_SCHEMA: KnowledgeGraphSchemaConfig =
           executorType: `llm`,
           model: {
             provider: `google`,
-            modelId: `gemini-2.5-flash`,
+            modelId: `gemini-3.5-flash`,
             temperature: 0.1,
           },
           maxOutputTokens: 2048,
@@ -234,7 +234,7 @@ export const DEFAULT_KNOWLEDGE_GRAPH_SCHEMA: KnowledgeGraphSchemaConfig =
           executorType: `llm`,
           model: {
             provider: `google`,
-            modelId: `gemini-2.5-flash`,
+            modelId: `gemini-3.5-flash`,
             temperature: 0.3,
           },
           maxOutputTokens: 2048,
@@ -250,7 +250,7 @@ export const DEFAULT_KNOWLEDGE_GRAPH_SCHEMA: KnowledgeGraphSchemaConfig =
           executorType: `llm`,
           model: {
             provider: `google`,
-            modelId: `gemini-2.5-flash`,
+            modelId: `gemini-3.5-flash`,
             temperature: 0.2,
           },
           maxOutputTokens: 4096,

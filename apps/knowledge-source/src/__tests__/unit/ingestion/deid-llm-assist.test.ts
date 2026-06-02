@@ -23,8 +23,11 @@ describe(`deid-llm-assist`, () => {
       [{ kind: `person_name`, originalValue: `John Doe` }],
     )
 
-    expect(merged.transformedMarkdown).toContain(`<PII_LLM_PERSON_NAME_1>`)
+    expect(merged.transformedMarkdown).toMatch(
+      /<PII_LLM_PERSON_NAME_[0-9a-f-]{36}>/,
+    )
     expect(merged.llmAddedCount).toBe(1)
+    expect(merged.mappings[0]?.entityUuid).toBeDefined()
   })
 
   it(`parses model json and dedupes existing mappings`, async () => {

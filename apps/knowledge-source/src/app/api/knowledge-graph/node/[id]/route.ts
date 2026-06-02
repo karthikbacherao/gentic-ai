@@ -34,6 +34,12 @@ function titleForNode(node: GraphNode): string {
   return `${node.nodeType}:${node.id.slice(0, 8)}`
 }
 
+function summarySnippet(node: GraphNode): string {
+  const text = node.content?.summary ?? node.content?.text ?? ``
+  if (!text) return `No summary available`
+  return text.length > 160 ? `${text.slice(0, 160)}...` : text
+}
+
 export async function GET(request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params
@@ -66,6 +72,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         title: titleForNode(n),
         regionId: n.regionId ?? null,
         tags: n.tags ?? [],
+        summarySnippet: summarySnippet(n),
       }))
 
     const sameRegionNodes = allTyped
@@ -76,6 +83,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         nodeType: n.nodeType,
         title: titleForNode(n),
         tags: n.tags ?? [],
+        summarySnippet: summarySnippet(n),
       }))
 
     const nearbyRegionNodes = allTyped
@@ -91,6 +99,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         id: n.id,
         title: titleForNode(n),
         tags: n.tags ?? [],
+        summarySnippet: summarySnippet(n),
       }))
 
     const groupedRelated = {
@@ -115,10 +124,18 @@ export async function GET(request: NextRequest, context: RouteContext) {
       node,
       summary: {
         title: titleForNode(node),
+        summaryText: node.content?.summary ?? node.content?.text ?? null,
         nodeType: node.nodeType,
+        nodeId: node.id,
         regionId: node.regionId ?? null,
         tagCount: node.tags?.length ?? 0,
         relatedCount: relatedNodes.length,
+        sourceType: node.source?.type ?? null,
+        sourceRefId: node.source?.refId ?? null,
+        piiClass:
+          typeof node.policy?.[`piiClass`] === `string`
+            ? (node.policy?.[`piiClass`] as string)
+            : null,
       },
       edgesFrom: edgeRows,
       relatedNodes,

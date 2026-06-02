@@ -19,6 +19,18 @@ type GraphNode = {
   scores?: { quality?: number; relevanceBase?: number; recency?: number; reinforcement?: number }
 }
 
+function snippetFromText(text?: string | null): string {
+  const safe = text ?? ``
+  if (!safe) return `No summary available`
+  return safe.length > 140 ? `${safe.slice(0, 140)}...` : safe
+}
+
+function nodeSnippet(node: GraphNode): string {
+  const text = node.content?.summary ?? node.content?.text ?? ``
+  if (!text) return `No summary available`
+  return text.length > 140 ? `${text.slice(0, 140)}...` : text
+}
+
 function nodeTitle(node: GraphNode): string {
   if (node.content?.summary) return node.content.summary
   if (node.content?.text) return node.content.text.slice(0, 90)
@@ -90,6 +102,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
         id: regionNode.id,
         title: nodeTitle(regionNode),
         summary: regionNode.content?.summary ?? null,
+        regionalSummary:
+          (regionNode.content?.attributes?.regionalSummary as string | undefined) ??
+          regionNode.content?.summary ??
+          null,
         nodeType: regionNode.nodeType,
         tags: regionNode.tags ?? [],
       },
@@ -99,6 +115,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
       },
       topics,
       topNodes,
+      topNodesList: topNodes.map((n) => ({
+        id: n.id,
+        nodeType: n.nodeType,
+        summarySnippet: snippetFromText(n.summary),
+      })),
       nearbyRegions,
     })
   } catch (error) {
