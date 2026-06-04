@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { runKnowledgeWmStep } from '@/lib/wm/ingest-wm-step-service'
+import { logFirecrawlBaseUrlResolution } from '@/lib/ingestion/firecrawl-base-url'
+import {
+  logWmStepFailure,
+  wmStepDispatchContext,
+} from '@/lib/wm/ingest-wm-log'
+
+let loggedFirecrawlResolution = false
 
 const dispatchSchema = z.object({
   tenantId: z.string().min(1),
@@ -17,9 +24,18 @@ const dispatchSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const body = dispatchSchema.parse(await request.json())
+    if (!loggedFirecrawlResolution) {
+      logFirecrawlBaseUrlResolution()
+      loggedFirecrawlResolution = true
+    }
+    const logCtx = wmStepDispatchContext(body)
     const result = await runKnowledgeWmStep(body)
 
     if (!result.ok) {
+      logWmStepFailure(`run-step 422`, logCtx, {
+        code: result.code,
+        message: result.message,
+      })
       return NextResponse.json(
         { success: false, code: result.code, error: result.message },
         { status: 422 },
@@ -35,7 +51,17 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.error(`Failed to run knowledge WM step`, error)
+    const logCtx = wmStepDispatchContext({
+      tenantId: `unknown`,
+      definitionKey: `unknown`,
+      stepId: `unknown`,
+      instanceId: `unknown`,
+    })
+    logWmStepFailure(`run-step 500`, logCtx, {
+      code: `unhandled`,
+      message: error instanceof Error ? error.message : `Step failed`,
+      error,
+    })
     return NextResponse.json(
       {
         success: false,

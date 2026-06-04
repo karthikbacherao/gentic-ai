@@ -40,6 +40,13 @@ import { normalizeProcessorKey } from '@/lib/ingestion/ingest-processor-keys'
 import { runIngestTransform } from '@/lib/ingestion/ingest-transform-service'
 import { db } from '@/lib/db'
 import { updateIngestJobStatus } from '@/lib/ingestion/ingest-job-repository'
+import {
+  formatErrorChain,
+  logWmStepFailure,
+  logWmStepHeal,
+  wmStepDispatchContext,
+  type WmStepDispatchLogContext,
+} from '@/lib/wm/ingest-wm-log'
 
 export type WmKnowledgeStepInput = {
   tenantId: string
@@ -105,7 +112,10 @@ function readPayloadTransformId(payload: unknown): string | undefined {
   return undefined
 }
 
-async function resolveOrCreateTransformForJob(scope: PayloadScope): Promise<string> {
+async function resolveOrCreateTransformForJob(
+  scope: PayloadScope,
+  logCtx: WmStepDispatchLogContext,
+): Promise<string> {
   if (!scope.ingestJobId) {
     throw new Error(`ingestJobId required for load`)
   }
@@ -166,10 +176,16 @@ async function resolveOrCreateTransformForJob(scope: PayloadScope): Promise<stri
   }
 
   // WM may reach load after earlier extract/transform failures (e.g. prior 404 to run-step).
-  console.warn(
-    `[ingest-wm] transform missing for job ${scope.ingestJobId}; running transform inline before load`,
+  logWmStepHeal(
+    `transform missing before load; running inline transform (+ extract heal if needed)`,
+    logCtx,
+    {
+      stepId: `load`,
+      jobIngestArtifactId: job?.ingestArtifactId ?? null,
+      scopeIngestArtifactId: scope.ingestArtifactId ?? null,
+    },
   )
-  const healed = await runTransformWithExtractHeal(scope)
+  const healed = await runTransformWithExtractHeal(scope, logCtx)
   await syncJobStage(scope, `transformed`, {
     stepId: `load`,
     ingestTransformId: healed.transform.id,
@@ -177,7 +193,23 @@ async function resolveOrCreateTransformForJob(scope: PayloadScope): Promise<stri
   return healed.transform.id
 }
 
-async function runTransformWithExtractHeal(scope: PayloadScope) {
+function wmScopeLogContext(scope: PayloadScope): WmStepDispatchLogContext {
+  return {
+    tenantId: scope.tenantId,
+    userId: scope.userId,
+    definitionKey: ``,
+    stepId: ``,
+    instanceId: ``,
+    ingestJobId: scope.ingestJobId,
+    ingestArtifactId: scope.ingestArtifactId,
+  }
+}
+
+async function runTransformWithExtractHeal(
+  scope: PayloadScope,
+  logCtx?: WmStepDispatchLogContext,
+) {
+  const ctx = logCtx ?? wmScopeLogContext(scope)
   try {
     return await runIngestTransform({
       tenantId: scope.tenantId,
@@ -187,22 +219,52 @@ async function runTransformWithExtractHeal(scope: PayloadScope) {
   } catch (error) {
     const message = error instanceof Error ? error.message : ``
     if (!message.includes(`Ingest extraction not found`) || !scope.ingestJobId) {
+      logWmStepFailure(`inline transform failed`, ctx, {
+        code: `transform_failed`,
+        message,
+        error,
+      })
       throw error
     }
-    console.warn(
-      `[ingest-wm] extraction missing for job ${scope.ingestJobId}; running extract inline before transform`,
+    logWmStepHeal(
+      `extraction missing before transform; running inline extract then transform`,
+      ctx,
     )
-    await runIngestExtract({
-      tenantId: scope.tenantId,
-      userId: scope.userId,
-      ingestJobId: scope.ingestJobId,
-      ingestArtifactId: scope.ingestArtifactId,
-    })
-    return runIngestTransform({
-      tenantId: scope.tenantId,
-      userId: scope.userId,
-      ingestJobId: scope.ingestJobId,
-    })
+    try {
+      await runIngestExtract({
+        tenantId: scope.tenantId,
+        userId: scope.userId,
+        ingestJobId: scope.ingestJobId,
+        ingestArtifactId: scope.ingestArtifactId,
+      })
+    } catch (extractError) {
+      logWmStepFailure(`inline extract heal failed`, ctx, {
+        code: `extract_heal_failed`,
+        message:
+          extractError instanceof Error
+            ? extractError.message
+            : String(extractError),
+        error: extractError,
+      })
+      throw extractError
+    }
+    try {
+      return await runIngestTransform({
+        tenantId: scope.tenantId,
+        userId: scope.userId,
+        ingestJobId: scope.ingestJobId,
+      })
+    } catch (transformError) {
+      logWmStepFailure(`inline transform after extract heal failed`, ctx, {
+        code: `transform_heal_failed`,
+        message:
+          transformError instanceof Error
+            ? transformError.message
+            : String(transformError),
+        error: transformError,
+      })
+      throw transformError
+    }
   }
 }
 
@@ -243,12 +305,22 @@ async function syncJobStage(
 export async function runKnowledgeWmStep(
   dispatch: WmKnowledgeStepInput,
 ): Promise<WmKnowledgeStepResult> {
+  const logCtx = wmStepDispatchContext(dispatch)
   const scope = parsePayload(dispatch)
   if (`error` in scope) {
+    logWmStepFailure(`invalid_payload`, logCtx, {
+      code: `invalid_payload`,
+      message: scope.error,
+    })
     return { ok: false, code: `invalid_payload`, message: scope.error }
   }
 
   const stepId = dispatch.stepId.trim()
+  const stepLogCtx: WmStepDispatchLogContext = {
+    ...logCtx,
+    ingestJobId: scope.ingestJobId ?? logCtx.ingestJobId,
+    ingestArtifactId: scope.ingestArtifactId ?? logCtx.ingestArtifactId,
+  }
 
   try {
     if (dispatch.definitionKey === KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY) {
@@ -259,7 +331,12 @@ export async function runKnowledgeWmStep(
       dispatch.definitionKey === KNOWLEDGE_INGEST_FILE_DEFINITION_KEY ||
       dispatch.definitionKey === KNOWLEDGE_INGEST_PAGE_DEFINITION_KEY
     ) {
-      return await runIngestPipelineStep(scope, stepId, dispatch.definitionKey)
+      return await runIngestPipelineStep(
+        scope,
+        stepId,
+        dispatch.definitionKey,
+        stepLogCtx,
+      )
     }
 
     if (dispatch.definitionKey === KNOWLEDGE_GRAPH_PROJECT_DEFINITION_KEY) {
@@ -291,17 +368,27 @@ export async function runKnowledgeWmStep(
       message: `Unsupported definitionKey ${dispatch.definitionKey}`,
     }
   } catch (error) {
+    const message =
+      error instanceof Error ? error.message : `Step failed`
+    const chain = formatErrorChain(error)
+    logWmStepFailure(`step threw`, stepLogCtx, {
+      code: `step_failed`,
+      message,
+      error,
+    })
+    if (chain !== message) {
+      console.error(`[ingest-wm] step_failed cause chain: ${chain}`)
+    }
     if (scope.ingestJobId) {
       await updateIngestJobStatus(scope.ingestJobId, scope.tenantId, {
         status: `FAILED`,
-        errorMessage:
-          error instanceof Error ? error.message.slice(0, 2048) : `step_failed`,
+        errorMessage: message.slice(0, 2048),
       })
     }
     return {
       ok: false,
       code: `step_failed`,
-      message: error instanceof Error ? error.message : `Step failed`,
+      message,
     }
   }
 }
@@ -358,7 +445,10 @@ async function runIngestPipelineStep(
   scope: PayloadScope,
   stepId: string,
   definitionKey: string,
+  logCtx: WmStepDispatchLogContext,
 ): Promise<WmKnowledgeStepResult> {
+  const pipelineLogCtx: WmStepDispatchLogContext = { ...logCtx, stepId }
+
   switch (stepId) {
     case `scrape`: {
       if (!scope.ingestJobId) {
@@ -433,7 +523,10 @@ async function runIngestPipelineStep(
       }
     }
     case `load`: {
-      const ingestTransformId = await resolveOrCreateTransformForJob(scope)
+      const ingestTransformId = await resolveOrCreateTransformForJob(
+        scope,
+        pipelineLogCtx,
+      )
       const result = await runIngestLoad({
         tenantId: scope.tenantId,
         userId: scope.userId,

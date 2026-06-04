@@ -7,17 +7,22 @@
  * Scrape a single page URL to markdown (I3 / Firecrawl).
  */
 
-const FIRECRAWL_BASE = (process.env.FIRECRAWL_BASE_URL || `http://localhost:3002`).replace(
-  /\/+$/,
-  ``,
-)
+import {
+  FIRECRAWL_CLUSTER_DNS_PATTERN,
+  resolveFirecrawlBaseUrl,
+} from '@/lib/ingestion/firecrawl-base-url'
 
-function allowInsecureTls(): void {
+function firecrawlBase(): string {
+  return resolveFirecrawlBaseUrl()
+}
+
+function allowInsecureTls(base: string): void {
   if (
-    FIRECRAWL_BASE.startsWith(`https://`) &&
+    base.startsWith(`https://`) &&
     ((process.env.FIRECRAWL_INSECURE_SSL || ``).toLowerCase() === `true` ||
-      FIRECRAWL_BASE.includes(`localhost`) ||
-      FIRECRAWL_BASE.includes(`ngrok`))
+      base.includes(`localhost`) ||
+      base.includes(`127.0.0.1`) ||
+      base.includes(`ngrok`))
   ) {
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = `0`
   }
@@ -27,12 +32,15 @@ function allowInsecureTls(): void {
  * Scrapes one URL via Firecrawl and returns markdown text.
  */
 export async function scrapePageToMarkdown(targetUrl: string): Promise<string> {
-  allowInsecureTls()
+  const base = firecrawlBase()
+  allowInsecureTls(base)
 
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 60_000)
 
-  const start = await fetch(`${FIRECRAWL_BASE}/v1/scrape`, {
+  let start: Response
+  try {
+    start = await fetch(`${base}/v1/scrape`, {
     method: `POST`,
     headers: {
       'Content-Type': `application/json`,
@@ -42,7 +50,12 @@ export async function scrapePageToMarkdown(targetUrl: string): Promise<string> {
     },
     body: JSON.stringify({ url: targetUrl, formats: [`markdown`] }),
     signal: controller.signal,
-  }).finally(() => clearTimeout(timeoutId))
+    })
+  } catch (error) {
+    throw wrapFirecrawlFetchError(error, `POST /v1/scrape`, base)
+  } finally {
+    clearTimeout(timeoutId)
+  }
 
   if (!start.ok) {
     const t = await start.text()
@@ -71,7 +84,7 @@ export async function scrapePageToMarkdown(targetUrl: string): Promise<string> {
   const intervalMs = 1500
 
   while (Date.now() - begin < maxMs) {
-    const r = await fetch(`${FIRECRAWL_BASE}/v1/scrape/${jobId}`)
+    const r = await fetch(`${base}/v1/scrape/${jobId}`)
     if (!r.ok) {
       throw new Error(`Firecrawl scrape poll failed: ${r.status}`)
     }
@@ -92,6 +105,27 @@ export async function scrapePageToMarkdown(targetUrl: string): Promise<string> {
   }
 
   throw new Error(`Firecrawl scrape timed out`)
+}
+
+function wrapFirecrawlFetchError(
+  error: unknown,
+  op: string,
+  resolvedBase: string,
+): Error {
+  const chain =
+    error instanceof Error ? error.message : String(error)
+  const cause =
+    error instanceof Error && error.cause instanceof Error
+      ? error.cause.message
+      : ``
+  const rawEnv = process.env[`FIRECRAWL_BASE_URL`] ?? `(unset)`
+  const hint = FIRECRAWL_CLUSTER_DNS_PATTERN.test(rawEnv)
+    ? ` process.env.FIRECRAWL_BASE_URL=${rawEnv} overrides .env — run: unset FIRECRAWL_BASE_URL; rm -rf .next; restart dev:server.`
+    : ` Check Firecrawl is up at ${resolvedBase} (Firecrawl tunnel on :3002).`
+  return new Error(
+    `Firecrawl ${op} failed (${chain}${cause ? `; ${cause}` : ``}).${hint}`,
+    { cause: error instanceof Error ? error : undefined },
+  )
 }
 
 function extractMarkdownFromFirecrawlData(

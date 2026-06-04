@@ -62,6 +62,119 @@ function pickCompletionDedupeKey(
   return typeof v === 'string' && v.trim().length > 0 ? v.trim() : undefined;
 }
 
+type CompletionDuplicateProbe = {
+  instanceId: string;
+  type: string;
+  dedupeKey?: string;
+  redisStreamId?: string | null;
+  stepId?: string | null;
+  shardId?: string | null;
+};
+
+/** True when Prisma reports `(instanceId, seq)` unique violation on `askable_wm_transitions`. */
+export function isWmTransitionSeqUniqueViolation(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  ) {
+    return false;
+  }
+  const target = error.meta?.target;
+  if (Array.isArray(target)) {
+    return target.includes('instanceId') && target.includes('seq');
+  }
+  const msg = error.message;
+  return msg.includes('instanceId') && msg.includes('seq');
+}
+
+async function hasExistingCompletionTransition(
+  db: Pick<typeof prisma, '$queryRaw'>,
+  probe: CompletionDuplicateProbe,
+): Promise<boolean> {
+  const redisStreamId = probe.redisStreamId?.trim();
+  if (redisStreamId) {
+    const dup = await db.$queryRaw<{ id: string }[]>(
+      Prisma.sql`
+        SELECT id FROM askable_wm_transitions
+        WHERE "instanceId" = ${probe.instanceId}
+        AND COALESCE("payloadJson"->>'redisStreamId', '') = ${redisStreamId}
+        LIMIT 1
+      `,
+    );
+    if (dup.length > 0) return true;
+  }
+
+  const dedupeKey = probe.dedupeKey?.trim();
+  if (dedupeKey) {
+    const dup = await db.$queryRaw<{ id: string }[]>(
+      Prisma.sql`
+        SELECT id FROM askable_wm_transitions
+        WHERE "instanceId" = ${probe.instanceId}
+        AND COALESCE("payloadJson"->>'completionDedupeKey', '') = ${dedupeKey}
+        LIMIT 1
+      `,
+    );
+    if (dup.length > 0) return true;
+  }
+
+  const stepId = probe.stepId?.trim();
+  if (probe.type === 'STEP_FAILED' && stepId) {
+    const dup = await db.$queryRaw<{ id: string }[]>(
+      Prisma.sql`
+        SELECT id FROM askable_wm_transitions
+        WHERE "instanceId" = ${probe.instanceId}
+          AND type = 'STEP_FAILED'
+          AND "stepId" = ${stepId}
+        LIMIT 1
+      `,
+    );
+    if (dup.length > 0) return true;
+  }
+
+  if (probe.type === 'HITL_RESOLVED' && stepId) {
+    const dup = await db.$queryRaw<{ id: string }[]>(
+      Prisma.sql`
+        SELECT id FROM askable_wm_transitions
+        WHERE "instanceId" = ${probe.instanceId}
+          AND type = 'HITL_RESOLVED'
+          AND "stepId" = ${stepId}
+        LIMIT 1
+      `,
+    );
+    if (dup.length > 0) return true;
+  }
+
+  const shardId = probe.shardId?.trim();
+  if (probe.type === 'STEP_SHARD_COMPLETED' && stepId && shardId) {
+    const dup = await db.$queryRaw<{ id: string }[]>(
+      Prisma.sql`
+        SELECT id FROM askable_wm_transitions
+        WHERE "instanceId" = ${probe.instanceId}
+          AND type = 'STEP_SHARD_COMPLETED'
+          AND "stepId" = ${stepId}
+          AND "shardId" = ${shardId}
+        LIMIT 1
+      `,
+    );
+    if (dup.length > 0) return true;
+  }
+
+  return false;
+}
+
+async function loadInstanceForCompletion(
+  instanceId: string,
+  tenantId: string,
+): Promise<NonNullable<Awaited<ReturnType<typeof prisma.askableWmInstance.findFirst>>>> {
+  const inst = await prisma.askableWmInstance.findFirst({
+    where: { id: instanceId, tenantId },
+  });
+  if (!inst) {
+    throw new Error('INSTANCE_NOT_FOUND');
+  }
+  return inst;
+}
+
 export function classifyRedisCompletionEnvelope(
   envelope: WorkflowCompletionEnvelope,
 ): 'persist' | 'skip_wake' | 'skip_http_echo' {
@@ -78,165 +191,92 @@ export async function appendCompletionAndUpdateInstance(
   instance: NonNullable<Awaited<ReturnType<typeof prisma.askableWmInstance.findFirst>>>;
   skippedDuplicate: boolean;
 }> {
-  if (params.redisStreamId) {
-    const dup = await prisma.$queryRaw<{ id: string }[]>(
-      Prisma.sql`
-        SELECT id FROM askable_wm_transitions
-        WHERE "instanceId" = ${params.instanceId}
-        AND COALESCE("payloadJson"->>'redisStreamId', '') = ${params.redisStreamId}
-        LIMIT 1
-      `,
-    );
-    if (dup.length > 0) {
-      const inst = await prisma.askableWmInstance.findFirst({
-        where: { id: params.instanceId, tenantId: params.tenantId },
-      });
-      if (!inst) {
-        throw new Error('INSTANCE_NOT_FOUND');
-      }
-      return { transitionSeq: -1, instance: inst, skippedDuplicate: true };
-    }
-  }
-
   const dedupeKey = pickCompletionDedupeKey(params.payloadJson, params.completionDedupeKey);
-  if (dedupeKey) {
-    const dup = await prisma.$queryRaw<{ id: string }[]>(
-      Prisma.sql`
-        SELECT id FROM askable_wm_transitions
-        WHERE "instanceId" = ${params.instanceId}
-        AND COALESCE("payloadJson"->>'completionDedupeKey', '') = ${dedupeKey}
-        LIMIT 1
-      `,
-    );
-    if (dup.length > 0) {
-      const inst = await prisma.askableWmInstance.findFirst({
+  const probe: CompletionDuplicateProbe = {
+    instanceId: params.instanceId,
+    type: params.type,
+    dedupeKey,
+    redisStreamId: params.redisStreamId,
+    stepId: params.stepId,
+    shardId: params.shardId,
+  };
+
+  if (await hasExistingCompletionTransition(prisma, probe)) {
+    const inst = await loadInstanceForCompletion(params.instanceId, params.tenantId);
+    return { transitionSeq: -1, instance: inst, skippedDuplicate: true };
+  }
+
+  try {
+    const { transitionSeq, instance } = await prisma.$transaction(async (tx) => {
+      const inst = await tx.askableWmInstance.findFirst({
         where: { id: params.instanceId, tenantId: params.tenantId },
       });
       if (!inst) {
         throw new Error('INSTANCE_NOT_FOUND');
       }
-      return { transitionSeq: -1, instance: inst, skippedDuplicate: true };
-    }
-  }
 
-  if (params.type === 'STEP_FAILED' && params.stepId?.trim()) {
-    const dup = await prisma.$queryRaw<{ id: string }[]>(
-      Prisma.sql`
-        SELECT id FROM askable_wm_transitions
-        WHERE "instanceId" = ${params.instanceId}
-          AND type = 'STEP_FAILED'
-          AND "stepId" = ${params.stepId.trim()}
-        LIMIT 1
-      `,
-    );
-    if (dup.length > 0) {
-      const inst = await prisma.askableWmInstance.findFirst({
-        where: { id: params.instanceId, tenantId: params.tenantId },
-      });
-      if (!inst) {
-        throw new Error('INSTANCE_NOT_FOUND');
+      if (await hasExistingCompletionTransition(tx, probe)) {
+        return { transitionSeq: -1, instance: inst, skippedDuplicate: true as const };
       }
-      return { transitionSeq: -1, instance: inst, skippedDuplicate: true };
-    }
-  }
 
-  if (params.type === 'HITL_RESOLVED' && params.stepId?.trim()) {
-    const dup = await prisma.$queryRaw<{ id: string }[]>(
-      Prisma.sql`
-        SELECT id FROM askable_wm_transitions
-        WHERE "instanceId" = ${params.instanceId}
-          AND type = 'HITL_RESOLVED'
-          AND "stepId" = ${params.stepId.trim()}
-        LIMIT 1
-      `,
-    );
-    if (dup.length > 0) {
-      const inst = await prisma.askableWmInstance.findFirst({
-        where: { id: params.instanceId, tenantId: params.tenantId },
+      const agg = await tx.askableWmTransition.aggregate({
+        where: { instanceId: params.instanceId },
+        _max: { seq: true },
       });
-      if (!inst) {
-        throw new Error('INSTANCE_NOT_FOUND');
-      }
-      return { transitionSeq: -1, instance: inst, skippedDuplicate: true };
-    }
-  }
+      const nextSeq = (agg._max.seq ?? -1) + 1;
 
-  if (
-    params.type === 'STEP_SHARD_COMPLETED' &&
-    params.stepId?.trim() &&
-    params.shardId?.trim()
-  ) {
-    const dup = await prisma.$queryRaw<{ id: string }[]>(
-      Prisma.sql`
-        SELECT id FROM askable_wm_transitions
-        WHERE "instanceId" = ${params.instanceId}
-          AND type = 'STEP_SHARD_COMPLETED'
-          AND "stepId" = ${params.stepId.trim()}
-          AND "shardId" = ${params.shardId.trim()}
-        LIMIT 1
-      `,
-    );
-    if (dup.length > 0) {
-      const inst = await prisma.askableWmInstance.findFirst({
-        where: { id: params.instanceId, tenantId: params.tenantId },
+      await tx.askableWmTransition.create({
+        data: {
+          instanceId: params.instanceId,
+          seq: nextSeq,
+          type: params.type,
+          stepId: params.stepId ?? undefined,
+          shardId: params.shardId ?? undefined,
+          payloadJson:
+            params.payloadJson === undefined || params.payloadJson === null
+              ? undefined
+              : (params.payloadJson as Prisma.InputJsonValue),
+          actorType: params.actorType,
+          actorId: params.actorId ?? undefined,
+        },
       });
-      if (!inst) {
-        throw new Error('INSTANCE_NOT_FOUND');
+
+      const data: Prisma.AskableWmInstanceUpdateInput = {};
+      if (params.nextInstanceStatus) {
+        data.status = params.nextInstanceStatus;
       }
-      return { transitionSeq: -1, instance: inst, skippedDuplicate: true };
-    }
-  }
+      if (params.nextCurrentStepId !== undefined) {
+        data.currentStepId = params.nextCurrentStepId;
+      }
 
-  const { transitionSeq, instance } = await prisma.$transaction(async (tx) => {
-    const inst = await tx.askableWmInstance.findFirst({
-      where: { id: params.instanceId, tenantId: params.tenantId },
-    });
-    if (!inst) {
-      throw new Error('INSTANCE_NOT_FOUND');
-    }
+      const updated =
+        Object.keys(data).length > 0
+          ? await tx.askableWmInstance.update({
+              where: { id: inst.id },
+              data,
+            })
+          : inst;
 
-    const agg = await tx.askableWmTransition.aggregate({
-      where: { instanceId: params.instanceId },
-      _max: { seq: true },
-    });
-    const nextSeq = (agg._max.seq ?? -1) + 1;
-
-    await tx.askableWmTransition.create({
-      data: {
-        instanceId: params.instanceId,
-        seq: nextSeq,
-        type: params.type,
-        stepId: params.stepId ?? undefined,
-        shardId: params.shardId ?? undefined,
-        payloadJson:
-          params.payloadJson === undefined || params.payloadJson === null
-            ? undefined
-            : (params.payloadJson as Prisma.InputJsonValue),
-        actorType: params.actorType,
-        actorId: params.actorId ?? undefined,
-      },
+      return { transitionSeq: nextSeq, instance: updated, skippedDuplicate: false as const };
     });
 
-    const data: Prisma.AskableWmInstanceUpdateInput = {};
-    if (params.nextInstanceStatus) {
-      data.status = params.nextInstanceStatus;
+    if (transitionSeq === -1) {
+      return { transitionSeq, instance, skippedDuplicate: true };
     }
-    if (params.nextCurrentStepId !== undefined) {
-      data.currentStepId = params.nextCurrentStepId;
+    return { transitionSeq, instance, skippedDuplicate: false };
+  } catch (error) {
+    if (
+      isWmTransitionSeqUniqueViolation(error) &&
+      (await hasExistingCompletionTransition(prisma, probe))
+    ) {
+      const inst = await loadInstanceForCompletion(
+        params.instanceId,
+        params.tenantId,
+      );
+      return { transitionSeq: -1, instance: inst, skippedDuplicate: true };
     }
-
-    const updated =
-      Object.keys(data).length > 0
-        ? await tx.askableWmInstance.update({
-            where: { id: inst.id },
-            data,
-          })
-        : inst;
-
-    return { transitionSeq: nextSeq, instance: updated };
-  });
-
-  return { transitionSeq, instance, skippedDuplicate: false };
+    throw error;
+  }
 }
 
 export async function applyRedisStreamCompletionEnvelope(

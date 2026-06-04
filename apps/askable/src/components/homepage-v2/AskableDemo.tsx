@@ -15,9 +15,15 @@ type AskableDemoProps = {
   autoStart?: boolean;
 };
 
-const AGENT_ID_INDIA = 'askable-homepage';
+const AGENT_ID_INDIA = 'askable-homepage-hi';
 const AGENT_ID_GLOBAL = 'askable-homepage';
 const AB_STORAGE_KEY = 'askable-homepage-demo-variant';
+
+function isForcedIndiaAgent(forcedAgentId?: string): boolean {
+  if (!forcedAgentId) return false;
+  const normalized = forcedAgentId.trim().toLowerCase();
+  return normalized.endsWith('-hi') || normalized.includes('india');
+}
 
 function hashString(input: string): string {
   let h = 0;
@@ -92,6 +98,7 @@ function emitMetric(name: string, payload: Record<string, unknown>) {
 
 export default function AskableDemo({ forcedAgentId, autoStart = false }: AskableDemoProps) {
   const [agentId, setAgentId] = React.useState(forcedAgentId || AGENT_ID_GLOBAL);
+  const [isIndiaExperience, setIsIndiaExperience] = React.useState(isForcedIndiaAgent(forcedAgentId));
   const [variant, setVariant] = React.useState<DemoVariant>('gradient');
 
   const [sessionError, setSessionError] = React.useState<string | null>(null);
@@ -115,6 +122,8 @@ export default function AskableDemo({ forcedAgentId, autoStart = false }: Askabl
     mountedRef.current = true;
     setVariant(pickVariant());
     if (forcedAgentId) {
+      const forcedIndia = isForcedIndiaAgent(forcedAgentId);
+      setIsIndiaExperience(forcedIndia);
       emitMetric('demo_view', { variant: pickVariant(), agentId: forcedAgentId, forced: true });
       return () => {
         mountedRef.current = false;
@@ -125,6 +134,7 @@ export default function AskableDemo({ forcedAgentId, autoStart = false }: Askabl
       if (!mountedRef.current) return;
       const resolved = inIndia ? AGENT_ID_INDIA : AGENT_ID_GLOBAL;
       setAgentId(resolved);
+      setIsIndiaExperience(inIndia);
       emitMetric('demo_view', { variant: pickVariant(), agentId: resolved, inIndia });
     })();
     return () => {
@@ -189,7 +199,7 @@ export default function AskableDemo({ forcedAgentId, autoStart = false }: Askabl
     sessionStartRef.current = Date.now();
     try {
       const fingerprint = await buildFingerprint();
-      const language = agentId === AGENT_ID_INDIA || agentId.endsWith('-hi') ? 'hi' : 'en';
+      const language = isIndiaExperience || agentId.endsWith('-hi') ? 'hi' : 'en';
       const res = await fetch('/api/playground/ws-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -199,7 +209,7 @@ export default function AskableDemo({ forcedAgentId, autoStart = false }: Askabl
           language,
           playground: {
             language,
-            voiceName: agentId === AGENT_ID_INDIA ? 'Kore' : 'Orus',
+            voiceName: isIndiaExperience ? 'Kore' : 'Orus',
             agentKind: 'Homepage demo',
             agentVersionLabel: 'homepage-v2-demo',
             agentIdLabel: agentId,
@@ -230,7 +240,7 @@ export default function AskableDemo({ forcedAgentId, autoStart = false }: Askabl
     } finally {
       setApplying(false);
     }
-  }, [agentId, variant]);
+  }, [agentId, isIndiaExperience, variant]);
 
   const handleMicPress = React.useCallback(async () => {
     emitMetric('click_to_talk', { agentId, variant, uiState });
@@ -296,7 +306,7 @@ export default function AskableDemo({ forcedAgentId, autoStart = false }: Askabl
         <Stack spacing={0.75} alignItems="flex-start">
           <Chip
             icon={<GraphicEqRoundedIcon sx={{ fontSize: 16 }} />}
-            label={agentId === AGENT_ID_INDIA ? 'Agent: Askable India (Hindi)' : 'Agent: Askable Global (English)'}
+            label={isIndiaExperience ? 'Agent: Askable India (Hindi)' : 'Agent: Askable Global (English)'}
             size="small"
             sx={{
               bgcolor: alpha('#ffffff', 0.72),
@@ -400,7 +410,7 @@ export default function AskableDemo({ forcedAgentId, autoStart = false }: Askabl
       {wsUrl && sessionId ? (
         <AskableWSWidgetComponent
           key={sessionId}
-          language={agentId === AGENT_ID_INDIA || agentId.endsWith('-hi') ? 'hi' : 'en'}
+          language={isIndiaExperience || agentId.endsWith('-hi') ? 'hi' : 'en'}
           wsUrl={wsUrl}
           sessionId={sessionId}
           initialConnected={false}

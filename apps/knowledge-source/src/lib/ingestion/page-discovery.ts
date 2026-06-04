@@ -9,6 +9,7 @@
 
 import type { CrawlMode } from '@/lib/ingestion/crawl-config'
 import { resolveMaxPages } from '@/lib/ingestion/crawl-config'
+import { resolveFirecrawlBaseUrl } from '@/lib/ingestion/firecrawl-base-url'
 import { isUrlAllowedByRobots } from '@/lib/ingestion/robots-policy'
 
 export type DiscoveredPageUrl = {
@@ -41,10 +42,7 @@ async function discoverViaFirecrawl(
   siteRoot: string,
   limit: number,
 ): Promise<string[]> {
-  const base = (process.env.FIRECRAWL_BASE_URL || `http://localhost:3002`).replace(
-    /\/+$/,
-    ``,
-  )
+  const base = resolveFirecrawlBaseUrl()
   const authHeaders: Record<string, string> = process.env.FIRECRAWL_API_KEY
     ? { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}` }
     : {}

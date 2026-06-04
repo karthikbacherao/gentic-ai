@@ -26,6 +26,10 @@ describe('resolveTagRulesForDocumentClass', () => {
     );
   });
 
+  it('includes PERSON in default NER entity types', () => {
+    expect(DEFAULT_KNOWLEDGE_GRAPH_SCHEMA.ner.entityTypes).toContain('PERSON');
+  });
+
   it('defines derivation steps with executor config', () => {
     expect(DEFAULT_KNOWLEDGE_GRAPH_SCHEMA.derivations.length).toBeGreaterThan(0);
     expect(DEFAULT_KNOWLEDGE_GRAPH_SCHEMA.derivations[0]?.executor.executorType).toBe(

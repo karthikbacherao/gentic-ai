@@ -17,10 +17,12 @@ import {
   mintKnowledgeNode,
   stableKnowledgeId,
 } from '@repo/lib/gentic/kg'
+import { createUserContent } from '@google/genai'
 import type {
   ProcessorContext,
   ProcessorResultSummary,
 } from '@/lib/kg/processor-types'
+import { createGoogleGenAIClient } from '@/lib/services/google-genai-client'
 
 const MEM_EMBEDDING_ATTR = `memEmbedding`
 
@@ -125,10 +127,17 @@ export async function runGraphProjectProcessor(
       derivation.outputNodeType,
       `${document.id}:${derivation.id}`,
     )
-    const derivedSummary = buildDerivedSummary(
-      derivation.outputNodeType,
-      chunks.map((c) => c.content),
-    )
+    const derivedSummary = await deriveSummaryWithLlm({
+      outputNodeType: derivation.outputNodeType,
+      chunks: chunks.map((c) => c.content),
+      provider: derivation.executor.model?.provider,
+      modelId: derivation.executor.model?.modelId,
+      maxOutputTokens: derivation.executor.maxOutputTokens,
+      fallback: buildDerivedSummary(
+        derivation.outputNodeType,
+        chunks.map((c) => c.content),
+      ),
+    })
     const derivedNode = mintKnowledgeNode(document.tenantId, {
       id: outputNodeId,
       userId: document.userId,
@@ -200,4 +209,74 @@ function buildDerivedSummary(nodeType: string, contents: string[]): string {
     default:
       return `Derived ${nodeType} content: ${body}`
   }
+}
+
+async function deriveSummaryWithLlm(input: {
+  outputNodeType: string
+  chunks: string[]
+  provider?: string
+  modelId?: string
+  maxOutputTokens?: number
+  fallback: string
+}): Promise<string> {
+  const provider = (input.provider ?? `google`).toLowerCase()
+  const modelId = input.modelId?.trim() || process.env.KNOWLEDGE_EXTRACT_MODEL?.trim()
+  if (provider !== `google` || !modelId) {
+    return input.fallback
+  }
+
+  const joined = input.chunks
+    .join(`\n\n`)
+    .replace(/\s+/g, ` `)
+    .trim()
+    .slice(0, 12_000)
+  if (!joined) {
+    return input.fallback
+  }
+
+  const prompt =
+    `Create a concise ${input.outputNodeType} from the source text.\n` +
+    `Return ONLY JSON: {"summary":"..."} with plain text summary.\n` +
+    `Keep it factual and avoid markdown.\n\n` +
+    `SOURCE:\n${joined}`
+
+  try {
+    const ai = createGoogleGenAIClient()
+    const response = await ai.models.generateContent({
+      model: modelId,
+      contents: createUserContent([prompt]),
+      config: {
+        maxOutputTokens: Math.min(input.maxOutputTokens ?? 1024, 2048),
+        temperature: 0.2,
+      },
+    })
+    const raw = response.text?.trim()
+    if (!raw) {
+      return input.fallback
+    }
+    const parsed = JSON.parse(stripJsonFence(raw)) as { summary?: unknown }
+    if (typeof parsed.summary !== `string`) {
+      return input.fallback
+    }
+    const summary = parsed.summary.trim()
+    return summary.length > 0 ? summary.slice(0, 4000) : input.fallback
+  } catch (error) {
+    console.error(`KG derivation LLM summary failed`, {
+      outputNodeType: input.outputNodeType,
+      modelId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return input.fallback
+  }
+}
+
+function stripJsonFence(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('```')) {
+    return trimmed
+  }
+  return trimmed
+    .replace(/^```(?:json)?\s*/i, ``)
+    .replace(/\s*```$/, ``)
+    .trim()
 }

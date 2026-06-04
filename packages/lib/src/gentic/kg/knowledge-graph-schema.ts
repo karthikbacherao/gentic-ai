@@ -21,6 +21,7 @@ export const kgNerConfigSchema = z.object({
     .default({}),
   entityTypes: z.array(z.string().min(1)).default([
     `ORG`,
+    `PERSON`,
     `PRODUCT`,
     `EMAIL`,
   ]),

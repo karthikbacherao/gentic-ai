@@ -62,8 +62,10 @@ export async function processWmStepDispatchJob(params: {
   }
 
   const p = parsed.data;
+  // Prefer live worker env over per-job embedded values so stale queued
+  // dispatch jobs cannot keep retrying with old WM credentials/base URL.
   const base = (
-    (params.workflowManagerBaseUrl ?? config.workflowManagerBaseUrl) ||
+    (config.workflowManagerBaseUrl ?? params.workflowManagerBaseUrl) ||
     ""
   ).replace(/\/+$/, "");
   if (!base) {
@@ -188,6 +190,8 @@ export async function processWmStepDispatchJob(params: {
     correlationId: p.correlationId,
     executorAgentId: p.executorAgentId,
     stepKind: p.stepKind,
+    completionDedupeKey,
+    redisStreamId: params.redis.entryId,
   };
 
   if (p.agentId) {
@@ -214,7 +218,7 @@ export async function processWmStepDispatchJob(params: {
     "User-Agent": "agent-runtime/worker",
   };
   const bearer =
-    (params.workflowManagerBearer ?? config.workflowManagerBearer)?.trim() ??
+    (config.workflowManagerBearer ?? params.workflowManagerBearer)?.trim() ??
     "";
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
   if (p.correlationId?.trim()) {
@@ -243,6 +247,16 @@ export async function processWmStepDispatchJob(params: {
     if (res.status === 404) {
       await ackRedisDispatch(params.redis);
       return "term";
+    }
+    if (
+      res.status === 400 &&
+      /Unique constraint failed on the fields: \(`instanceId`,`seq`\)/.test(t)
+    ) {
+      console.warn(
+        `[agent-runtime] workflow-completions duplicate transition race for instanceId=${p.instanceId} stepId=${p.stepId}; treating as ack`,
+      );
+      await ackRedisDispatch(params.redis);
+      return "ack";
     }
     if (res.status >= 500) return "nak";
     return "nak";
