@@ -15,7 +15,8 @@
     "wm:dispatch-worker-sample": "dotenv -e .env.development tsx scripts/dispatch-worker-sample-once.ts",
     "wm:dispatch-executor": "dotenv -e .env.development tsx scripts/dispatch-executor-loop.ts",
     "wm:scheduler-tick": "tsx scripts/scheduler-tick-once.ts",
-    "wm:republish-stuck": "dotenv -e .env.development -- tsx scripts/republish-stuck-dispatch.ts"
+    "wm:republish-stuck": "dotenv -e .env.development -- tsx scripts/republish-stuck-dispatch.ts",
+    "env:audit": "node scripts/env-audit.mjs"
   },
   "dependencies": {
     "@repo/database": "*",

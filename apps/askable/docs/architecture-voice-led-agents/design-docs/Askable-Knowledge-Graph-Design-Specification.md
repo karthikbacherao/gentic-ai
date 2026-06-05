@@ -85,6 +85,7 @@ The platform maintains **approximate nearest neighbor** structures (architectura
 - **Tenant isolation**: separate logical index partitions per tenant (physical co-location is an implementation detail).
 - **Region-scoped indexes** (optional): when enabled, ANN queries default to “within this `regionId`” for latency and precision; cross-region fallbacks are explicit query modes.
 - **Community detection artifacts**: algorithms (for example Leiden / Louvain / label propagation) may emit **`regionId` assignments** or **soft membership scores** stored as attributes or edges (`membership_of`, weight = confidence). Detection runs as **async workflows** after batch ingest or on schedule, not on the synchronous ingest hot path unless a tenant opts into stricter inline mode with SLO trade-offs.
+- **Latency targets**: numeric p95 envelopes per operation class are defined in **§13** (for example **10 ms** / **≤ 50 ms** for unclassified top-n HNSW; **300–500 ms** for classified and depth-3 hybrid paths).
 
 ASCII index view:
 
@@ -566,16 +567,21 @@ Tenant configuration controls:
 
 ### 13. Performance and SLO classes
 
-Targets are **architecture-level** (validate per deployment); indicative classes:
+Targets are **architecture-level** (validate per deployment with load tests and production SLO dashboards). Unless noted, envelopes are **p95 end-to-end** latency for the retrieval plane (embedding provider time for query vectors is measured separately and **must** be budgeted in hybrid and classified paths).
 
-| Operation class | Target envelope | Notes |
-|-----------------|-----------------|-------|
-| **Top-n knowledge index query** | Sub-second typical | Bounded n; isolated tenant partition. |
-| **Region aggregate consult** (`community_summary`, **`regional_learnings`**, **`regional_insights`**) | Tens of ms when cached | Enables cheap routing and bounded digest-style guidance. |
-| **Hybrid retrieval (top-n + bounded activation)** | Sub-second to low multi-second | Depends on depth, trigger rounds, and K nearest regions; must hard-cap. |
-| **Full community detection sweep** | Async minutes–hours | Batch; checkpointed. |
+| Operation class | Target envelope (p95) | Index / runtime requirements | Notes |
+|-----------------|----------------------|------------------------------|-------|
+| **Top-n knowledge index query** (no query classification) | **10 ms** typical; **≤ 50 ms** for large tenant corpora | **HNSW** (or equivalent ANN) over chunk/node embeddings; **tenant-isolated** partitions; bounded `ef` / `M` per schema | Pure ANN + authZ filter + result hydration. Does **not** include §9.1 classification, trigger evaluation, or graph activation. |
+| **Top-n with classification** (§9.1 profile resolution) | **300–500 ms** | Same HNSW index as above plus lightweight classifier (rules and/or low-latency LLM) | Classification runs **after** authZ and **before** seeding; traces record `queryClassification` and `resolvedProfileId`. Budget includes query embedding when required by the classifier path. |
+| **Region aggregate consult** (`community_summary`, **`regional_learnings`**, **`regional_insights`**) | **≤ 50 ms** | Redis (or equivalent) node fetch with optional in-process / edge cache of digest payloads | Enables cheap routing and bounded digest-style guidance before deep retrieval. Cold reads **may** exceed 50 ms; product surfaces **degraded-read** when aggregates are stale. |
+| **Hybrid retrieval** (top-n + bounded activation + classification profiles) | **300–500 ms** at default **depth 3** (`triggerDepth` ≤ 3, typical `hybridTopN` ≤ 24, `nearestRegions` ≤ 3) | HNSW seeds + bounded BFS on Redis graph + optional nearest-region expansion per §9.3 | **Sub-second to low multi-second** when activation bounds are raised (for example `triggerDepth` 4–6, `maxGraphNodes` > 100, multiple trigger rounds, or large `nearestRegions`). Platform **hard ceilings** on depth, fan-out, and trigger rounds **must** protect worst-case latency. |
+| **Full community detection / schema sweep** | Async **minutes–hours** | Batch workflow; checkpointed | Unchanged from prior spec: not on synchronous ingest or query hot paths unless tenant opts into inline mode with explicit SLO trade-offs (§2.3). |
 
-When async enrichment lags, responses **must** surface **degraded-read** semantics (for example “partial graph freshness”) rather than silently omitting mandatory provenance.
+**Measurement and enforcement:**
+
+- SLO dashboards **must** break out: index-only, classified top-n, region consult, and full hybrid paths.
+- Implementations **must not** substitute unbounded `findMany` + in-memory cosine over a capped row window for the **top-n index** path once HNSW is enabled; ANN **must** query the full authorized corpus partition.
+- When async enrichment or index build lags ingestion, responses **must** surface **degraded-read** semantics (for example “partial graph freshness”) rather than silently omitting mandatory provenance.
 
 ---
 
@@ -615,6 +621,7 @@ Mandatory hooks mirror Mem §6 at knowledge boundaries:
 
 | Document | Relationship |
 |----------|----------------|
+| `Askable-Knowledge-Graph-Implementation-Status.md` | Living implementation status matrix (section, scope, status) against this spec. |
 | `Askable-Gentic-AI-Platform-Architecture-Spec.md` | Platform normative: **B3**, **B4**, hybrid retrieval requirement. |
 | `Askable-Agent-Mem-Design-Specification.md` | Parallel graph + schema + activation patterns for **MemGraph**. |
 | `Askable-Agent-Mem-Phase-3-Graph-Schema-Design.md` | Schema-first precedent for memory; knowledge follows same separation. |

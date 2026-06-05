@@ -1,5 +1,4 @@
 import { createServer } from "node:http";
-import { fileURLToPath } from "node:url";
 import { config, jobStatusSubject } from "./config.js";
 import { readJsonBody, writeJson } from "./http.js";
 import { connectNats, decodeJson, encodeJson } from "./nats.js";
@@ -108,11 +107,12 @@ const start = async (): Promise<void> => {
   });
 };
 
-const isEntrypoint = process.argv[1]
-  ? fileURLToPath(import.meta.url) === process.argv[1]
-  : false;
+/** tsup CJS bundles have no `import.meta.url`; match the process entry script instead. */
+function isSystemEntrypoint(): boolean {
+  return /[/\\]system\.(js|cjs|mjs|ts)$/.test(process.argv[1] ?? "");
+}
 
-if (isEntrypoint) {
+if (isSystemEntrypoint()) {
   start().catch((error) => {
     console.error("system crashed", error);
     process.exit(1);

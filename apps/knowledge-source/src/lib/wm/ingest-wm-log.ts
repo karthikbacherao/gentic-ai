@@ -48,7 +48,7 @@ export function formatErrorChain(error: unknown): string {
   while (cur && depth < 6) {
     const name = cur.name && cur.name !== `Error` ? `${cur.name}: ` : ``
     parts.push(`${name}${cur.message}`)
-    const next = cur.cause
+    const next: unknown = cur.cause
     cur = next instanceof Error ? next : undefined
     depth += 1
   }

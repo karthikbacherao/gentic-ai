@@ -34,6 +34,35 @@ export class KaasQueryAuthzError extends Error {
   }
 }
 
+const SOURCE_CHUNK_INCLUDE = {
+  sourceDocument: {
+    select: {
+      id: true,
+      fileName: true,
+      knowledgeCollectionId: true,
+      documentClass: true,
+    },
+  },
+} as const
+
+type RankedChunkRow = {
+  chunk: {
+    id: string
+    sourceDocumentId: string
+    chunkIndex: number
+    content: string
+    metadata?: unknown
+    embedding: number[]
+    sourceDocument: {
+      id: string
+      fileName: string
+      knowledgeCollectionId: string | null
+      documentClass: string
+    }
+  }
+  score: number
+}
+
 function cosineSimilarity(a: number[], b: number[]): number {
   if (a.length !== b.length || a.length < 2) {
     return -1
@@ -50,6 +79,101 @@ function cosineSimilarity(a: number[], b: number[]): number {
   }
   const d = Math.sqrt(na) * Math.sqrt(nb)
   return d > 1e-12 ? dot / d : -1
+}
+
+function rankChunksByEmbedding(
+  chunks: RankedChunkRow[`chunk`][],
+  queryEmbedding: number[],
+  options?: { minScore?: number },
+): RankedChunkRow[] {
+  const minScore = options?.minScore ?? 0
+  return chunks
+    .map((chunk) => ({
+      chunk,
+      score: cosineSimilarity(queryEmbedding, chunk.embedding),
+    }))
+    .filter((row) => Number.isFinite(row.score) && row.score > minScore)
+    .sort((a, b) => b.score - a.score)
+}
+
+async function fetchAuthorizedSourceChunks(
+  client: any,
+  input: {
+    tenantId: string
+    sourceDocumentWhere: Record<string, unknown>
+    chunkIds?: string[]
+  },
+): Promise<RankedChunkRow[`chunk`][]> {
+  const where: Record<string, unknown> = {
+    tenantId: input.tenantId,
+    sourceDocument: input.sourceDocumentWhere,
+  }
+  if (input.chunkIds && input.chunkIds.length > 0) {
+    where.id = { in: input.chunkIds }
+  }
+
+  return client.askbSourceChunk.findMany({
+    where,
+    include: SOURCE_CHUNK_INCLUDE,
+  })
+}
+
+async function hydrateHybridChunkRows(
+  client: any,
+  input: {
+    tenantId: string
+    sourceDocumentWhere: Record<string, unknown>
+    chunkIds: string[]
+    queryEmbedding: number[]
+    existingById: Map<string, RankedChunkRow>
+  },
+): Promise<Map<string, RankedChunkRow>> {
+  const missingIds = input.chunkIds.filter((id) => !input.existingById.has(id))
+  if (missingIds.length === 0) {
+    return input.existingById
+  }
+
+  const hydratedChunks = await fetchAuthorizedSourceChunks(client, {
+    tenantId: input.tenantId,
+    sourceDocumentWhere: input.sourceDocumentWhere,
+    chunkIds: missingIds,
+  })
+
+  const merged = new Map(input.existingById)
+  for (const chunk of hydratedChunks) {
+    const score = cosineSimilarity(input.queryEmbedding, chunk.embedding)
+    if (!Number.isFinite(score)) {
+      continue
+    }
+    merged.set(chunk.id, { chunk, score })
+  }
+  return merged
+}
+
+function mergeHybridChunkRows(
+  hybridChunkIds: string[],
+  byId: Map<string, RankedChunkRow>,
+  vectorRanked: RankedChunkRow[],
+): RankedChunkRow[] {
+  const expanded: RankedChunkRow[] = []
+  const seen = new Set<string>()
+
+  for (const chunkId of hybridChunkIds) {
+    const row = byId.get(chunkId)
+    if (row && !seen.has(chunkId)) {
+      expanded.push(row)
+      seen.add(chunkId)
+    }
+  }
+
+  for (const row of vectorRanked) {
+    if (!seen.has(row.chunk.id)) {
+      expanded.push(row)
+      seen.add(row.chunk.id)
+    }
+  }
+
+  return expanded
 }
 
 export async function runKaasQuery(input: RunKaasQueryInput) {
@@ -90,34 +214,21 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     role: `query`,
     queryTask: `search result`,
   })
-  const sourceChunks = await client.askbSourceChunk.findMany({
-    where: {
-      tenantId: input.tenantId,
-      sourceDocument: sourceDocumentWhere,
-    },
-    include: {
-      sourceDocument: {
-        select: {
-          id: true,
-          fileName: true,
-          knowledgeCollectionId: true,
-          documentClass: true,
-        },
-      },
-    },
-    take: Math.max(100, topK * 20),
+
+  // P0: score the full authorized corpus — no take cap tied to topK.
+  const sourceChunks = await fetchAuthorizedSourceChunks(client, {
+    tenantId: input.tenantId,
+    sourceDocumentWhere,
   })
 
-  const vectorRanked = sourceChunks
-    .map((chunk: any) => ({
-      chunk,
-      score: cosineSimilarity(queryEmbedding.embedding, chunk.embedding),
-    }))
-    .filter((row: any) => Number.isFinite(row.score) && row.score > 0)
-    .sort((a: any, b: any) => b.score - a.score)
+  const vectorRanked = rankChunksByEmbedding(
+    sourceChunks,
+    queryEmbedding.embedding,
+  )
 
   let hybridExplainability: Record<string, unknown> | null = null
   let activatedChunkNodeIds: string[] = []
+  let hydratedChunkCount = 0
   let selectedChunkRows = vectorRanked
 
   if (retrievalMode === `hybrid` && vectorRanked.length > 0) {
@@ -131,7 +242,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
       profileOverrides: input.activation,
       explicitProfileId: input.profileId,
       knowledgeCollectionId: input.knowledgeCollectionId,
-      vectorCandidates: vectorRanked.map((row: any) => ({
+      vectorCandidates: vectorRanked.map((row) => ({
         id: row.chunk.id,
         sourceDocumentId: row.chunk.sourceDocumentId,
         score: row.score,
@@ -143,22 +254,22 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     hybridExplainability = hybrid.explainability
     activatedChunkNodeIds = hybrid.chunkIds
 
-    const byId = new Map(
-      vectorRanked.map((row: any) => [row.chunk.id, row]),
+    const beforeHydration = new Map(
+      vectorRanked.map((row) => [row.chunk.id, row]),
     )
-    const expanded: typeof vectorRanked = []
-    for (const chunkId of hybrid.chunkIds) {
-      const row = byId.get(chunkId)
-      if (row) {
-        expanded.push(row)
-      }
-    }
-    for (const row of vectorRanked) {
-      if (!expanded.some((e: any) => e.chunk.id === row.chunk.id)) {
-        expanded.push(row)
-      }
-    }
-    selectedChunkRows = expanded
+    const byId = await hydrateHybridChunkRows(client, {
+      tenantId: input.tenantId,
+      sourceDocumentWhere,
+      chunkIds: hybrid.chunkIds,
+      queryEmbedding: queryEmbedding.embedding,
+      existingById: beforeHydration,
+    })
+    hydratedChunkCount = byId.size - beforeHydration.size
+    selectedChunkRows = mergeHybridChunkRows(
+      hybrid.chunkIds,
+      byId,
+      vectorRanked,
+    )
   }
 
   const authzRows = selectedChunkRows.map((row: any) => ({
@@ -235,6 +346,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     metrics: {
       candidateCount: sourceChunks.length,
       vectorRankedCount: vectorRanked.length,
+      hydratedChunkCount,
       resultCount: results.length,
       postAuthzFilteredCount: postAuthz.filteredCount,
       latencyMs,

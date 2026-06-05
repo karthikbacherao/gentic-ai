@@ -57,7 +57,7 @@ Separates durable topology from ephemeral query activation, simplifying audit an
 Planner phase: (1) ranked top-n from index; (2) seed activation; (3) depth-limited expansion; (4) breadth-constrained fan-out; (5) policy filter; (6) merge and rank for grounding context.
 
 #### Rationale
-Balances latency with recall; bounds worst-case traversal cost.
+Balances latency with recall; bounds worst-case traversal cost. Numeric retrieval SLO envelopes (top-n HNSW, classified top-n, region consult, hybrid at depth 3, async community sweeps) are normative in **`Askable-Knowledge-Graph-Design-Specification.md` §13**.
 
 ### C4. Schema evolution via resumable graph jobs
 

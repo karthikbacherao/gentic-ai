@@ -15,6 +15,7 @@
     "dev:queues": "dotenv -e .env.development -e ../knowledge-source/.env.development -- node scripts/runtime-queue-status.mjs all",
     "dev:queues:once": "dotenv -e .env.development -e ../knowledge-source/.env.development -- node scripts/runtime-queue-status.mjs all --once",
     "dev:queues:summary": "dotenv -e .env.development -e ../knowledge-source/.env.development -- node scripts/runtime-queue-status.mjs summary --once",
+    "prod:queues:summary": "dotenv -e .env.production -e ../knowledge-source/.env.production -- node scripts/runtime-queue-status.mjs summary --once",
     "dev:queues:status": "dotenv -e .env.development -e ../knowledge-source/.env.development -- node scripts/runtime-queue-status.mjs queues",
     "dev:queues:status:once": "dotenv -e .env.development -e ../knowledge-source/.env.development -- node scripts/runtime-queue-status.mjs queues --once",
     "dev:jobs:status": "dotenv -e .env.development -e ../knowledge-source/.env.development -- node scripts/runtime-queue-status.mjs jobs",
@@ -25,6 +26,7 @@
     "dev:workers:activity": "dotenv -e .env.development -e ../knowledge-source/.env.development -- node scripts/runtime-queue-status.mjs workers",
     "dev:workers:activity:once": "dotenv -e .env.development -e ../knowledge-source/.env.development -- node scripts/runtime-queue-status.mjs workers --once",
     "dev:workers:post": "dotenv -e .env.development -e ../knowledge-source/.env.development -- node scripts/runtime-queue-status.mjs workers --post --once",
+    "env:audit": "node scripts/env-audit.mjs",
     "test": "vitest run --config vitest.config.mts"
   },
   "dependencies": {
