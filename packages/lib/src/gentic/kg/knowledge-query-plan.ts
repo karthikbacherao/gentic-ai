@@ -56,6 +56,8 @@ export const knowledgeQueryPlanSchema = z.object({
       candidateCount: z.number().int().optional(),
       vectorRankedCount: z.number().int().optional(),
       hydratedChunkCount: z.number().int().optional(),
+      retrievalBackend: z.enum([`ann`, `scan`]).optional(),
+      annCandidateLimit: z.number().int().optional(),
       resultCount: z.number().int().optional(),
       postAuthzFilteredCount: z.number().int().optional(),
       latencyMs: z.number().int().optional(),

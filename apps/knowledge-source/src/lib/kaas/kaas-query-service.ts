@@ -10,14 +10,22 @@ import { db } from '@/lib/db'
 import { createEmbedding } from '@/lib/services/embeddings'
 import { getKnowledgePublication } from '@/lib/kaas/kaas-publication-service'
 import { resolveKnowledgeQueryAuthz } from '@/lib/kaas/kaas-query-authz-service'
-import { persistKnowledgeQueryTrace } from '@/lib/kaas/kaas-query-trace-service'
+import {
+  isKnowledgeQueryTracePersistEnabled,
+  persistKnowledgeQueryTrace,
+} from '@/lib/kaas/kaas-query-trace-service'
 import { buildKnowledgeQueryPlan } from '@/lib/retrieval/query-plan-service'
 import { runHybridRetrievalForChunks } from '@/lib/retrieval/hybrid-retrieval-service'
+import {
+  searchSourceChunksByAnn,
+  type RankedSourceChunkRow,
+} from '@/lib/retrieval/source-chunk-ann-search'
 import {
   buildSourceDocumentAuthzFilter,
   filterChunksByAuthzScope,
   knowledgeQueryPlanSchema,
 } from '@repo/lib/gentic/kg'
+import { createQueryPerfTrace } from '@/lib/kaas/kaas-query-perf'
 import type { runKaasQuerySchema } from '@/lib/kaas/kaas-query-schema'
 import type { z } from 'zod'
 
@@ -45,23 +53,7 @@ const SOURCE_CHUNK_INCLUDE = {
   },
 } as const
 
-type RankedChunkRow = {
-  chunk: {
-    id: string
-    sourceDocumentId: string
-    chunkIndex: number
-    content: string
-    metadata?: unknown
-    embedding: number[]
-    sourceDocument: {
-      id: string
-      fileName: string
-      knowledgeCollectionId: string | null
-      documentClass: string
-    }
-  }
-  score: number
-}
+type RankedChunkRow = RankedSourceChunkRow
 
 function cosineSimilarity(a: number[], b: number[]): number {
   if (a.length !== b.length || a.length < 2) {
@@ -176,8 +168,61 @@ function mergeHybridChunkRows(
   return expanded
 }
 
+function resolveAnnCandidateLimit(topK: number, hybridTopN: number): number {
+  return Math.min(200, Math.max(topK * 4, hybridTopN * 2, 32))
+}
+
+async function rankAuthorizedSourceChunks(
+  client: any,
+  input: {
+    tenantId: string
+    sourceDocumentWhere: Record<string, unknown>
+    queryEmbedding: number[]
+    topK: number
+    hybridTopN: number
+  },
+): Promise<{
+  vectorRanked: RankedChunkRow[]
+  candidateCount: number
+  retrievalBackend: `ann` | `scan`
+  annCandidateLimit?: number
+}> {
+  const annCandidateLimit = resolveAnnCandidateLimit(input.topK, input.hybridTopN)
+
+  try {
+    const annRanked = await searchSourceChunksByAnn(client, {
+      tenantId: input.tenantId,
+      queryEmbedding: input.queryEmbedding,
+      sourceDocumentWhere: input.sourceDocumentWhere,
+      limit: annCandidateLimit,
+    })
+    if (annRanked.length > 0) {
+      return {
+        vectorRanked: annRanked,
+        candidateCount: annRanked.length,
+        retrievalBackend: `ann`,
+        annCandidateLimit,
+      }
+    }
+  } catch (error) {
+    console.warn(`KaaS ANN retrieval failed; falling back to corpus scan`, error)
+  }
+
+  const sourceChunks = await fetchAuthorizedSourceChunks(client, {
+    tenantId: input.tenantId,
+    sourceDocumentWhere: input.sourceDocumentWhere,
+  })
+
+  return {
+    vectorRanked: rankChunksByEmbedding(sourceChunks, input.queryEmbedding),
+    candidateCount: sourceChunks.length,
+    retrievalBackend: `scan`,
+  }
+}
+
 export async function runKaasQuery(input: RunKaasQueryInput) {
   const started = Date.now()
+  const perf = createQueryPerfTrace()
   const client = db as any
   const retrievalMode = input.retrievalMode ?? `hybrid`
   const topK = input.topK ?? 8
@@ -187,6 +232,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     userId: input.userId,
     knowledgeCollectionId: input.knowledgeCollectionId,
   })
+  perf.mark(`authz`)
 
   if (!authz.allowed) {
     throw new KaasQueryAuthzError(authz.denials)
@@ -201,6 +247,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     profileOverrides: input.activation,
     explicitProfileId: input.profileId,
   })
+  perf.mark(`query_plan`)
 
   const docAuthzFilter = buildSourceDocumentAuthzFilter(authz.scope)
   const sourceDocumentWhere: Record<string, unknown> = {
@@ -210,21 +257,26 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     sourceDocumentWhere.knowledgeCollectionId = input.knowledgeCollectionId
   }
 
+  perf.mark(`query_authz_filter`)
   const queryEmbedding = await createEmbedding(input.query, {
     role: `query`,
     queryTask: `search result`,
   })
+  perf.mark(`query_embedding`)
 
-  // P0: score the full authorized corpus — no take cap tied to topK.
-  const sourceChunks = await fetchAuthorizedSourceChunks(client, {
+  const {
+    vectorRanked,
+    candidateCount,
+    retrievalBackend,
+    annCandidateLimit,
+  } = await rankAuthorizedSourceChunks(client, {
     tenantId: input.tenantId,
     sourceDocumentWhere,
+    queryEmbedding: queryEmbedding.embedding,
+    topK,
+    hybridTopN: queryPlan.profile.hybridTopN,
   })
-
-  const vectorRanked = rankChunksByEmbedding(
-    sourceChunks,
-    queryEmbedding.embedding,
-  )
+  perf.mark(`vector_retrieval:${retrievalBackend}`)
 
   let hybridExplainability: Record<string, unknown> | null = null
   let activatedChunkNodeIds: string[] = []
@@ -253,6 +305,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
 
     hybridExplainability = hybrid.explainability
     activatedChunkNodeIds = hybrid.chunkIds
+    perf.mark(`hybrid_activation`)
 
     const beforeHydration = new Map(
       vectorRanked.map((row) => [row.chunk.id, row]),
@@ -270,6 +323,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
       byId,
       vectorRanked,
     )
+    perf.mark(`hybrid_hydration:chunks=${hydratedChunkCount}`)
   }
 
   const authzRows = selectedChunkRows.map((row: any) => ({
@@ -283,6 +337,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
   const ranked = selectedChunkRows
     .filter((row: any) => allowedIds.has(row.chunk.id))
     .slice(0, topK)
+  perf.mark(`post_authz:results=${ranked.length}`)
 
   const publication = input.knowledgeCollectionId
     ? await getKnowledgePublication({
@@ -290,6 +345,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
         knowledgeCollectionId: input.knowledgeCollectionId,
       })
     : null
+  perf.mark(`publication`)
 
   const manifest =
     publication?.manifestJson &&
@@ -344,9 +400,11 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
       chunkIndex: r.chunkIndex,
     })),
     metrics: {
-      candidateCount: sourceChunks.length,
+      candidateCount,
       vectorRankedCount: vectorRanked.length,
       hydratedChunkCount,
+      retrievalBackend,
+      annCandidateLimit,
       resultCount: results.length,
       postAuthzFilteredCount: postAuthz.filteredCount,
       latencyMs,
@@ -358,21 +416,44 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     publicationId: publication?.id ?? null,
     degradedRead,
     publicationBlocked,
+    perfStages: perf.stages(),
   }
 
-  const trace = await persistKnowledgeQueryTrace({
+  let traceId: string | null = null
+  if (isKnowledgeQueryTracePersistEnabled()) {
+    const trace = await persistKnowledgeQueryTrace({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      knowledgeCollectionId: input.knowledgeCollectionId,
+      queryText: input.query,
+      queryHash,
+      topK,
+      latencyMs,
+      degradedRead,
+      deniedRead: false,
+      plan: planRecord,
+      authzDenials: [...authz.denials, ...postAuthz.denials],
+      traceJson,
+    })
+    traceId = trace.id
+    perf.mark(`trace_persist`)
+  } else {
+    perf.mark(`trace_persist:skipped`)
+  }
+
+  perf.flush({
+    path: `runKaasQuery`,
     tenantId: input.tenantId,
-    userId: input.userId,
-    knowledgeCollectionId: input.knowledgeCollectionId,
-    queryText: input.query,
-    queryHash,
+    retrievalMode,
+    retrievalBackend,
     topK,
-    latencyMs,
-    degradedRead,
-    deniedRead: false,
-    plan: planRecord,
-    authzDenials: [...authz.denials, ...postAuthz.denials],
-    traceJson,
+    candidateCount,
+    vectorRankedCount: vectorRanked.length,
+    hydratedChunkCount,
+    resultCount: results.length,
+    embeddingProvider: queryEmbedding.provider,
+    traceId,
+    tracePersist: isKnowledgeQueryTracePersistEnabled(),
   })
 
   return {
@@ -383,7 +464,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     publicationBlocked,
     deniedRead: false,
     publication,
-    traceId: trace.id,
+    traceId,
     latencyMs,
     queryClassification: queryPlan.queryClassification,
     resolvedProfileId: queryPlan.resolvedProfileId,

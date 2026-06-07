@@ -1,64 +1,38 @@
-# Workflow Manager — Cloud Run (build from repo root after copy):
-#   cp apps/workflow-manager/Dockerfile ./Dockerfile
-#   gcloud run deploy askable-wm --source . --project=gentic-451209 --region=us-central1 --allow-unauthenticated
-#
-# Set runtime env on the service: DATABASE_URL, WORKFLOW_MANAGER_REDIS_URL,
-# WORKFLOW_MANAGER_API_TOKEN, WORKFLOW_MANAGER_WM_TENANT_ID, etc. (see README).
+# Use a Node.js base image
+FROM node:20-alpine
 
-FROM node:20-alpine AS base
-WORKDIR /app
-RUN npm install -g turbo
-
-COPY package.json turbo.json ./
-COPY apps/workflow-manager/package.json apps/workflow-manager/
-COPY packages/database/package.json packages/database/
-COPY packages/lib/package.json packages/lib/
-COPY packages/typescript-config/package.json packages/typescript-config/
-
-FROM base AS pruner
-COPY . .
-RUN turbo prune --scope=workflow-manager --docker
-
-FROM node:20-alpine AS installer
-WORKDIR /app
-
+# Use ARG to accept a build argument for the DB URL
 ARG DATABASE_URL
-ARG DIRECT_URL
-ARG SHADOW_DATABASE_URL
+ARG SUPABASE_URL
+ARG SUPABASE_ANON_KEY
+ARG SUPABASE_SERVICE_KEY
 
-ENV DATABASE_URL=$DATABASE_URL
-ENV DIRECT_URL=$DIRECT_URL
-ENV SHADOW_DATABASE_URL=$SHADOW_DATABASE_URL
-ENV PRISMA_CLIENT_ENGINE_TYPE=library
+# Set the environment variable for the build stage
+ENV DATABASE_URL=${DATABASE_URL:-postgres://postgres.ghhdcwtankrxyyiqvcot:QJDr6b*B8nU!mcJ@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true}
+ENV SUPABASE_URL=${SUPABASE_URL}
+ENV SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
+ENV SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
 
-COPY --from=pruner /app/out/json/ ./
-COPY --from=pruner /app/out/package-lock.json ./package-lock.json
-RUN npm ci --legacy-peer-deps
+#RUN npx turbo prune --scope=knowledge-source --docker
 
-COPY --from=pruner /app/out/full/ ./
-COPY --from=pruner /app/apps/workflow-manager/src ./apps/workflow-manager/src
-COPY --from=pruner /app/apps/workflow-manager/content ./apps/workflow-manager/content
-COPY packages/database/prisma ./packages/database/prisma
+# The above line provides a default dummy URL if none is passed via --build-arg
 
-WORKDIR /app/packages/database
-RUN npx prisma generate --schema=./prisma/schema.prisma
-RUN test -d /app/packages/database/generated/client
-
-WORKDIR /app/apps/workflow-manager
-ENV NODE_PATH=/app/node_modules
-ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
-
-FROM node:20-alpine AS runner
+# Set the working directory in the container
 WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=8080
-ENV HOSTNAME=0.0.0.0
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV NODE_PATH=/app/node_modules
 
-COPY --from=installer /app ./
+# Copy the entire monorepo to the container
+COPY . .
 
-WORKDIR /app/apps/workflow-manager
-EXPOSE 8080
-CMD ["npm", "run", "start"]
+# Install dependencies using the package manager of your choice (e.g., npm, yarn, pnpm)
+# This command installs all dependencies for the entire monorepo
+RUN npm install
+
+# Build the specific app you want to deploy
+# The `turbo run build` command uses Turborepo's caching to only build what's necessary
+RUN npm run build --workspace=apps/knowledge-source
+
+# Set the command to run the production server for the specific app
+# Cloud Run will use this command as the entrypoint
+#CMD npx turbo run start --filter=dashboard
+CMD npm start --workspace=apps/knowledge-source
+

@@ -61,7 +61,12 @@ vi.mock(`@/lib/kg/kg-repository`, () => ({
   getKnowledgeGraphRepository: vi.fn(),
 }))
 
+vi.mock(`@/lib/retrieval/source-chunk-ann-search`, () => ({
+  searchSourceChunksByAnn: vi.fn().mockResolvedValue([]),
+}))
+
 import { getKnowledgeGraphRepository } from '@/lib/kg/kg-repository'
+import { searchSourceChunksByAnn } from '@/lib/retrieval/source-chunk-ann-search'
 import { runKaasQuery } from '@/lib/kaas/kaas-query-service'
 
 function chunkFixture(
@@ -155,6 +160,32 @@ describe(`kaas-query-service P0 retrieval`, () => {
     }
     expect(firstCall?.take).toBeUndefined()
     expect(firstCall?.where.tenantId).toBe(TENANT)
+  })
+
+  it(`uses ANN retrieval backend when vector search returns hits`, async () => {
+    vi.mocked(searchSourceChunksByAnn).mockResolvedValueOnce([
+      {
+        chunk: chunkFixture(C1, [1, 0], 0),
+        score: 0.95,
+      },
+    ])
+
+    const result = await runKaasQuery({
+      tenantId: TENANT,
+      userId: USER,
+      knowledgeCollectionId: COL,
+      query: `fixture query`,
+      retrievalMode: `vector`,
+      topK: 4,
+    })
+
+    expect(result.results[0]?.sourceChunkId).toBe(C1)
+    expect(mockFindChunks).not.toHaveBeenCalled()
+
+    const traceCall = mockTraceCreate.mock.calls[0]?.[0] as {
+      data: { planJson: { metrics?: { retrievalBackend?: string } } }
+    }
+    expect(traceCall?.data?.planJson?.metrics?.retrievalBackend).toBe(`ann`)
   })
 
   it(`hydrates graph-activated chunks missing from the vector-ranked pool`, async () => {

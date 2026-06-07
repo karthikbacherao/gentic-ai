@@ -30,6 +30,13 @@ export type PersistQueryTraceInput = {
 }
 
 /**
+ * Set KNOWLEDGE_QUERY_TRACE_PERSIST=false to skip Supabase writes (dev / perf runs).
+ */
+export function isKnowledgeQueryTracePersistEnabled(): boolean {
+  return process.env.KNOWLEDGE_QUERY_TRACE_PERSIST?.trim() !== `false`
+}
+
+/**
  * Persists query trace with first-class planJson / authzJson (G7).
  */
 export async function persistKnowledgeQueryTrace(input: PersistQueryTraceInput) {

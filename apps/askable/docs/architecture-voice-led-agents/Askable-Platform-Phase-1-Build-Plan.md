@@ -3,7 +3,7 @@
 | Field | Value |
 |--------|--------|
 | **Purpose** | Ordered delivery plan for Phase 1 platform capabilities aligned with [Askable-Gentic-AI-Platform-Architecture-Spec.md](./Askable-Gentic-AI-Platform-Architecture-Spec.md) |
-| **Status** | Active — integrations **COMPLETE (Phase 1)**; other streams per master table |
+| **Status** | Active — integrations **COMPLETE (Phase 1)**; platform spine largely **COMPLETE**; **§P1X** product/runtime exit tasks **IN PROGRESS** |
 | **Audience** | Engineering leads, platform squads, product |
 
 ## How to read this document
@@ -31,6 +31,7 @@ Phases 2 and 3 (advisory/adaptive orchestration, durable distributed FS, deeper 
 11. **Knowledge post-ingest workflows**: WM definitions for tagging, NER/RE, regions, graph projection, and reconstruction—wired through row **4** ([§E.1](#e1-knowledge-ingestion-phase-1) job catalog, [§E.2](#e2-knowledge-graph-phase-1)).
 12. **Operator dashboards**: draft/assign **agent workflows**, trigger runs, **workflow** edit/view, **activity** and run monitoring (may share components with agent activity).
 13. **Integrations** — **COMPLETE (Phase 1)**: **worker-hosted** tool runners (**Design Spec §14**) for **CRM**, **email**, **calendar (meeting create/cancel)**, **telephony**; tenant secrets via **GCP Secret Manager** (default) or **Supabase Vault** (`INTEGRATION_SECRET_BACKEND`); **`IntegrationAuditEvent`** + **`IntegrationChangelogFact`**, explicit **`connectionId`**; B7 tiers ([§H](#h-integrations), **H1–H13**).
+14. **Phase 1 exit — product completeness** ([§P1X](#p1x-phase-1-exit--product-completeness-and-session-runtime)): tenant **dashboard** surfaces (agents, knowledge, workflows, integrations UX), **context builder** backend, **session-init retrieval** (KG + AgentMem), **schedulers** (programmatic + conversational), and **workflow agent** tool for voice runtime.
 
 ---
 
@@ -43,7 +44,7 @@ Rows are in **recommended build order**. **Depends on** lists immediate architec
 | 1 | **Kubernetes research & options** | Decision record: distro/hosting, deployment model for services, **agent sandbox** isolation (network/identity/resource), config/secrets/GitOps pattern, baseline HA and upgrade story — **Task A complete** (see [agent-runtime README](../../../agent-runtime/README.md)) | — | B7 (runtime topology), Part C (security, observability) |
 | 2 | **Kubernetes cluster & pod classes** | Running cluster; drafted manifests/Helm (or equivalent) for **super pods** (ingress, orchestrators, schedulers API), **system pods** (privileged/system workflows), **worker pods** (tenant workload); **control plane** vs **data plane** config guidance (payload limits, reference-style messages on control path) — **Task A complete** (see [agent-runtime README](../../../agent-runtime/README.md)) | 1 | B7.1, B7.4 |
 | 3 | **Agent registry & management** | Create/version agents; attach **skills**; system-admin visibility; structured **activity** and **scheduling** logs (correlation IDs) | 2 (for runtime placement of workers—can stub locally until 2 lands) | B1, B1.5 |
-| 4 | **Workflow manager & workflow system agent** | **Workflow as a Service**: register definitions, start instances, list/query status, interrupts where Phase 1 allows; **workflow processor** / system agent for compile/bind/execute envelope; backpressure hooks; durable state (**Supabase** + **Redis** completion path, **K8s** executors). **Task table:** [§D.1](#d1-workflow-engine-and-workflow-as-a-service-phase-1) (**W1–W21**). Operator UI: [`apps/workflow-manager`](../../../workflow-manager/README.md). | 2, 3 | B5, B5.3–B5.4, B6.1 (Phase 1), B6.3 |
+| 4 | **Workflow manager & workflow system agent** | **Workflow as a Service**: register definitions, start instances, list/query status, interrupts where Phase 1 allows; **workflow processor** / system agent for compile/bind/execute envelope; backpressure hooks; durable state (**Supabase** + **Redis** completion path, **K8s** executors). **Task table:** [§D.1](#d1-workflow-engine-and-workflow-as-a-service-phase-1) (**W1–W22**). Operator UI: [`apps/workflow-manager`](../../../workflow-manager/README.md). | 2, 3 | B5, B5.3–B5.4, B6.1 (Phase 1), B6.3 |
 | 5 | **AgentMem (Redis) & retrieval interfaces** — **COMPLETE (Phase 1)** | **`apps/agent-mem`**: `POST /api/mem/query` (**keyed** / **graph** / **qna** / **graph_semantic**), **JWT or static Bearer**, **add**, **node** + **links**, **spaces**, **reinforcement** / **suppress**, **sweep** + checkpoints, **WM-first workflow egress** with webhook fallback; MemGraph on Redis per design spec. **Follow-on (non-blocking):** registry **JWKS** / managed key rotation | 3, 4 (for async mem workflows enqueue) | B3.1–B3.2, B3.6, B3.1.2 latency classes |
 | 6 | **Memory workflows** | On **mem add**, enqueue post-processing: distillation, preference/outcome tags, summaries, sanity checks, optional promotion **gates** toward knowledge (policy-bound) | 4, 5 | B3.5, B3.9, B5.2 (system vs tenant distinction) |
 | 7 | **Agent FS + dashboard (Phase 1)** | CRUD abstraction for memory/knowledge artifacts; **in-memory Redis** backing; admin/operator UI: browse namespaces (memory, learnings, knowledge refs), safe edits per policy | 5, 6 | B7.2 Phase 1, B1.4 (learnings visibility) |
@@ -179,12 +180,13 @@ This table is the **Phase 1 implementation plan** for master row **4** (and cros
 | **W19** | **Phase 1 complete** | **Schedulers invoke WM** | Row **8**: cron/timer triggers call same **start/status** APIs with **dedupe** and **cancel** | 8, W3 | **`npm run wm:scheduler-tick`** (**`WORKFLOW_MANAGER_SCHEDULER_JOBS_JSON`**, **`Idempotency-Key`** via **`wm-scheduler.ts`**); optional per-job **`interruptInstanceId`** → **`POST …/interrupt`** before start; **`WORKFLOW_MANAGER_SCHEDULER_X_WM_SYSTEM_REGISTRATION`** for **SYSTEM** starts. **`k8s/cronjob-wm-scheduler-tick-example.yaml`** (single-job curl). B6.4 |
 | **W20** | **Phase 1 complete** | **Askable operator workflow UX** | Row **12**: instance timeline, step traces, failures/retries in product admin (may embed or link **`workflow-manager`**) | 12, W3 | **WM dashboard:** **`/dashboard/instances`** (tenant-scoped list) + **`/dashboard/instances/[instanceId]`** (transition table: seq, type, step, shard, actor, payload preview). **`GET /api/v1/instances/[instanceId]`** remains the machine timeline API. Askable product may deep-link to WM (same port **3020** in dev). B5.1, B5.4 |
 | **W21** | **Phase 1 complete** | **Workflow Manager automated tests** | **`apps/workflow-manager`** and **`@repo/lib/gentic/wm`** covered by **unit** tests (pure helpers, Zod schemas, orchestration guards) and **integration** tests (HTTP **`/api/v1/*`**, internal ticks, Redis streams when URL set); CI runs unit suite every PR; integration gated on env / testcontainers or shared dev DB + Redis as chosen | W3 | **PR CI:** **`.github/workflows/wm-and-lib-wm-unit-tests.yml`** + **`packages/lib`** **`gentic/wm`**. **Route / tick tests (mocked):** **`/api/v1/instances`**, **`/api/v1/instances/[instanceId]`** (get + **pause** / **interrupt** / **resume**), **`/api/v1/definitions`**, **`/api/v1/definitions/[definitionKey]/[definitionVersion]`**, **`/api/v1/definitions/compile`**, **`/api/v1/workflow-completions`** (incl. **W17** backpressure, **W8**/**W9** retry + shard join wiring mocks); **`wm-step-retry.unit`**, **`wm-parallel-join.unit`**, **`wm-scheduler.unit`**; internal **`dispatch-consumer`**, **`dispatch-worker`**, **`completion-consumer`**, **`hitl-expiry`**, **`metrics`** ticks; **`wm-completion-backpressure`**, **`wm-hitl-notify`**, **`wm-log-redaction.unit`**. Opt-in **`WM_REPLAY_INTEGRATION`** (**W18**). **Deferred:** run **W18** replay suite in CI with **Testcontainers** Redis/Postgres (optional). |
+| **W22** | **Not started** | **Workflow triggers (time + event)** | Extend **`compiledWorkflowGraph`** with a **`triggers[]`** block compiled from natural-language **trigger clauses** in workflow text. Two kinds: **(a) time-based** (`cron`, `runAt`, `timeZone`) and **(b) event-based** (canonical **`eventId`** from an allowlisted catalog). Compiler maps prose → typed trigger (e.g. *"When a new customer is created…"* → **`crm.customer.added`**). Runtime: time triggers register with scheduler (**W19** / **P1X-1**); event triggers subscribe via **`IntegrationChangelogFact`** + **system event bus** and start WM instances with **`triggerPayload`**. | **W5**, **W3**, **W19**, **13**, **D1.2-6** | Backend only in P1; see [§D.1.3](#d13-workflow-triggers-phase-1-exit). B5.1, B6.4; Integrations Design **§3.5** (changelog as event source). |
 
 ##### D.1.1 WM progress snapshot and next steps
 
 **In repo (control plane + operator, 2026):** Shared **Supabase** models **`AskableWmDefinition`**, **`AskableWmInstance`**, **`AskableWmTransition`** with migrations (**W1**: optional **`checkpointRef`** / **`checkpointUpdatedAt`** via **`20260514120000_wm_w1_instance_checkpoint_fields`**); **Redis** completion stream + **XREADGROUP** consumer tick (**W2**: **`ORCHESTRATOR_WAKE`** after bounded **retry** re-dispatch); **LLM** workflow compile in **`@repo/lib/gentic/wm`** (includes **`human_approval`** + optional **`timeoutSeconds`** / **`onTimeout`**); **W5** **`policySnapshot`** on compiled graph + **`policySnapshotHash`** on definition register; **`computePolicySnapshotHashFromCompiledGraph`** exported from **`@repo/lib/gentic/wm`**. **`apps/workflow-manager`** **v1** REST (`/api/v1/*`) for definitions (**W3**: list, **GET by key/version**, register on save via **`wm-register-definition`**, **`compiledGraphJson`** bind on **POST**), instances (list with optional **`definitionVersion`**, start with idempotency, **GET** includes transition timeline), workflow completions (**`STEP_COMPLETED`** with optional **`executionStatus`** / bounded **`stepRetry`**, **`STEP_SHARD_COMPLETED`**, **`STEP_FAILED`**, **`HITL_RESOLVED`** + **`hitlApproved`** + optional **`resumeToken`**, dedupe keys); **`advanceAfterStepCompleted`** + Redis **dispatch** with **B5.3** **`schemaVersion` 2** envelope (**W6**); **`applyRedisStreamCompletionEnvelope`** (**W7**) matches HTTP orchestration and **W10** **`hitl_requested`** webhook after advance from Redis; **W8** **`maybeRetryStepAfterFailedCompletion`** + dedupe keys; **W9** **`maybeSatisfyParallelMapJoinAfterShard`** + **`parallelMapJoin`** responses; **`parallelMap`** join (**`JOIN_SATISFIED`**) and **shard / sequential failure → instance `FAILED`**; **HITL** approve/reject / timeout (**`finalizeHitlResolutionAfterAppend`**, **`hitl-expiry/tick`**); optional **`WORKFLOW_MANAGER_HITL_NOTIFY_WEBHOOK_URL`** stub for **`hitl_requested`** (**W10** Phase 1). **W11:** **`POST …/instances/[id]/pause|interrupt|resume`** (durable **`PAUSE`**, **`INTERRUPT`**, **`RESUME`** transitions). **W12/W13:** optional **`WORKFLOW_MANAGER_SYSTEM_DEFINITION_REGISTRATION_SECRET`** gates **`workflowClass: SYSTEM`** on **`POST /definitions`** and SYSTEM instance **`POST /instances`** (**`X-WM-System-Registration`**, **`registrationSource`**); Prisma **`registrationSource`** on definitions/instances; migration **`20260515120000_wm_w12_w13_registration_source`**. correlation headers on mutating routes. **`apps/agent-mem`** **`workflow-manager-client`** (default **v1** WM base URL + Bearer) registers the memory-ingest definition and starts instances on workflow egress (**W14** Phase 1); optional skip-runtime/webhook flags when WM URL is set; **`traceId`** on events maps to WM **`X-Correlation-Id`** where passed through payloads. **`apps/agent-runtime`** can **`POST /api/v1/workflow-completions`** after mem jobs when **`payload.wmStepCompletion`** is set (**W14**). WM mutating auth: static **`WORKFLOW_MANAGER_API_TOKEN`** and/or HS256 JWT (**`WORKFLOW_MANAGER_JWT_HS256_SECRET`**, optional **`iss`/`aud`**); optional **`WORKFLOW_MANAGER_MUTATING_TENANT_IDS`** tenant allowlist on v1 tenant-bearing routes (**W4** Phase 1). Observability: summary + Redis stream snapshot, **`httpMetrics`** (counters + latency observation totals), Prometheus **`GET /api/v1/internal/metrics`** with scrape token, **W16** latency **histograms** (**`wm_http_workflow_completions_accepted_duration_seconds`**, **`wm_http_instance_start_duration_seconds`**), Redis gauges, and **`wm-log-redaction`** (**S5**). **W17:** completion **XLEN** cap (**`WORKFLOW_MANAGER_COMPLETION_STREAM_MAX_XLEN_BEFORE_429`**) and instance-start dispatch **XLEN** cap (**`WORKFLOW_MANAGER_DISPATCH_STREAM_MAX_XLEN_BEFORE_429`**) → **429** + **`Retry-After`**; **`publishToRedis: false`** bypasses completion cap path. **W18:** opt-in integration tests (**`parallelMap`**, **`STEP_COMPLETED`**/**`STEP_FAILED`** **`redisStreamId`** dedupe; isolated Redis **XREADGROUP**/**XACK**/**PEL** when **`WORKFLOW_MANAGER_REDIS_URL`** is set). **W19:** **`wm-scheduler`** helpers + **`npm run wm:scheduler-tick`** + example **`k8s/cronjob-wm-scheduler-tick-example.yaml`**. **W20:** WM dashboard **`/dashboard/instances`** + per-instance transition timeline. **W21:** **`/api/v1/instances`**, **`/api/v1/instances/[instanceId]`** (get + **pause** / **interrupt** / **resume**), **`/api/v1/definitions`**, **`/api/v1/definitions/[definitionKey]/[definitionVersion]`**, **`/api/v1/definitions/compile`**, **`/workflow-completions`** route tests (incl. **W17** backpressure, **W8**/**W9** wiring); **`wm-completion-backpressure`**, **`wm-hitl-notify`**; **`wm-step-retry.unit`**, **`wm-parallel-join.unit`**, **`wm-scheduler.unit`**; internal **`dispatch-consumer`**, **`dispatch-worker`**, **`completion-consumer`**, **`hitl-expiry`**, **`metrics`** ticks; CI **`wm-and-lib-wm-unit-tests.yml`**; **`wm-http`**, envelope classification, definition version helper, **`@repo/lib/gentic/wm`** (**`first-step`**, **`graph-nav`**, **`hitl-resume`**, **`policy-snapshot-hash`**).
 
-**Next (recommended order):** **(1)** **W4** — **Phase 1** tenant allowlist (**`WORKFLOW_MANAGER_MUTATING_TENANT_IDS`**) landed; **deferred:** JWT tenant claim vs body **`tenantId`**. **(2)** **W18 / S2** — **Phase 1 spike complete** (opt-in integration suite). **Deferred:** long-running **`completion-consumer/tick`** soak; CI **Testcontainers** Redis. **(3)** **W8** follow-on — per-definition **retryPolicy** / idempotency templates (not only global max). **(4)** **W10** follow-on — native **SMTP** / product email templates (use **`HITL_NOTIFY_WEBHOOK`** until then). **(5)** **W21** — keep CI green; extend mocked routes as new WM surfaces ship. **Deferred:** CI **Testcontainers** for opt-in **W18** replay.
+**Next (recommended order):** **(1)** **W22** — workflow **triggers** (time + event compile + runtime dispatch; [§D.1.3](#d13-workflow-triggers-phase-1-exit)). **(2)** **W4** — **Phase 1** tenant allowlist (**`WORKFLOW_MANAGER_MUTATING_TENANT_IDS`**) landed; **deferred:** JWT tenant claim vs body **`tenantId`**. **(3)** **W18 / S2** — **Phase 1 spike complete** (opt-in integration suite). **Deferred:** long-running **`completion-consumer/tick`** soak; CI **Testcontainers** Redis. **(4)** **W8** follow-on — per-definition **retryPolicy** / idempotency templates (not only global max). **(5)** **W10** follow-on — native **SMTP** / product email templates (use **`HITL_NOTIFY_WEBHOOK`** until then). **(6)** **W21** — keep CI green; extend mocked routes as new WM surfaces ship. **Deferred:** CI **Testcontainers** for opt-in **W18** replay.
 
 **Cross-stream notes:** **Memory workflows (row 6)** depend on **W14** + processors on **system** workers. **Knowledge ingestion I3–I4–I8 (row 9)** depend on **W3, W7, W9** for crawl/orchestration and parallel page fan-out. **Knowledge post-ingest (row 11)** = **K1–K5** WM defs after **G2** projection. **Global defaults** for retention/retry ceilings: WM spec **§1.6 D6** (configure in Supabase seed or WM config table).
 
@@ -242,6 +244,60 @@ This table is the **Phase 1 implementation plan** for master row **4** (and cros
 **D1.2 implementation progress (in-repo, rolling):** Registry (**D1.2-1–5**) under **`packages/lib/src/gentic/registry/`**. **D1.2-6:** **`compileWorkflowWithRegistryToolLoop`** + env **`WORKFLOW_MANAGER_WORKFLOW_COMPILER_MODE`** (**`registry_tools`** default). **D1.2-7:** **`hydrateWmDispatchAgentPayload`**, **agent-runtime** **`wm-dispatch-hydrate.ts`**. **D1.2-8:** WM spec **§7.2** cross-reference, **README** env, Vitest coverage. **D1.2-9:** catalog constant for SYSTEM definition keys; **SYSTEM WM instance** creation for mem events remains **Phase 2** (see table).
 
 **References:** [Askable-Workflow-Manager-Design-Specification.md](./design-docs/Askable-Workflow-Manager-Design-Specification.md); [B5-Workflow-Architecture-Design.md](./design-docs/B5-Workflow-Architecture-Design.md); [B6-Runtime-Execution-Architecture-Design.md](./design-docs/B6-Runtime-Execution-Architecture-Design.md); [B7-Tooling-Design.md](./design-docs/B7-Tooling-Design.md) (tool tiers); [agent-runtime README](../../../agent-runtime/README.md).
+
+#### D.1.3 Workflow triggers (Phase 1 exit) {#d13-workflow-triggers-phase-1-exit}
+
+**Goal:** workflows authored in **natural language** or Markdown may declare **when** they run—not only **what** steps execute. Triggers are **compiled** alongside step graphs (**W5** / **D1.2-6**) and persisted on **`AskableWmDefinition.compiledGraphJson`**. This is a **backend** capability; tenant workflow UI surfaces compiled triggers in **P1X-4** (read-only display + validation errors).
+
+**Trigger kinds (Phase 1):**
+
+| Kind | Authoring (text in workflow) | Compiled shape (normative) | Runtime |
+|------|------------------------------|----------------------------|---------|
+| **Time-based** | *"Every Monday at 9am IST"*, *"Run once on 2026-06-15T09:00+05:30"* | `{ type: "time", cron?, runAt?, timeZone, idempotencyKeyTemplate? }` | Register with **P1X-1** / **W19** scheduler; same dedupe/cancel path as interactive starts |
+| **Event-based** | *"When a new customer is created/added…"*, *"When a meeting is booked…"* | `{ type: "event", eventId, source: "system" \| "integration", connectionId?, filter? }` | **Event dispatcher** matches inbound events → **`POST /api/v1/instances`** with **`triggerPayload`** |
+
+**Event catalog (allowlist):** the compiler **must not invent** arbitrary **`eventId`** strings. Resolution uses:
+
+1. **System events** — platform **`MemWorkflowEvent`** types, knowledge ingest completion, WM lifecycle signals, etc., registered in **`packages/lib/src/gentic/wm/workflow-event-catalog.ts`** (new; extends **`system-workflow-catalog.ts`** naming discipline).
+2. **Integration events** — normalized ids derived from **`IntegrationChangelogFact`** + connector semantics (e.g. **`crm.customer.added`**, **`crm.customer.updated`**, **`calendar.meeting.created`**) declared per **`opId`** / vendor in **`packages/integrations`** (extend changelog writer or a **`integration-event-catalog.ts`**).
+
+**Compilation example (normative intent):**
+
+```text
+Trigger: When a new customer is created/added, send an email to sales-group@gentic.in
+Steps:
+  1. …
+```
+
+→ compiled graph includes:
+
+```json
+{
+  "triggers": [{
+    "type": "event",
+    "eventId": "crm.customer.added",
+    "source": "integration",
+    "sourceText": "When a new customer is created/added",
+    "requiredConnectionCategory": "crm"
+  }],
+  "steps": [ … ]
+}
+```
+
+Compiler **fail-closed** when prose implies an event **not** in the allowlist (compile error with suggested nearest **`eventId`**). **P1X-4c** dependency validation ensures tenant has a **CRM connection** when **`requiredConnectionCategory: crm`** is set.
+
+**Task list (implement in order):**
+
+| # | Status | Task | Outcome | Depends on | Notes |
+|---|--------|------|---------|------------|--------|
+| **W22-1** | **Not started** | **Trigger schema + graph extension** | Zod **`workflowTriggerSchema`**; **`compiledWorkflowGraphSchema.triggers[]`**; **`triggerPayload`** on instance start body; transition type **`TRIGGER_FIRED`** | **W5**, **W1** | Version bump **`definitionVersion`** when triggers change (**D11**) |
+| **W22-2** | **Not started** | **Event allowlist catalogs** | **`workflow-event-catalog.ts`**: system events; **`integration-event-catalog.ts`**: CRM/email/calendar/phone event ids mapped from **`IntegrationChangelogFact`** shapes | **W13**, **H9** | Initial P1 set: **`crm.customer.added`**, **`crm.customer.updated`**, **`calendar.meeting.created`**, **`mem.node.added`**, ingest **`knowledge.document.indexed`** (names TBD in catalog) |
+| **W22-3** | **Not started** | **Trigger compile in workflow compiler** | Extend **`compileWorkflowWithLlm`** / **`compileWorkflowWithRegistryToolLoop`**: parse leading **Trigger:** / **When …** clauses; LLM tool **`resolve_workflow_event`** reads allowlist; emit **`triggers[]`** + retain **`sourceText`** for audit | **W22-1**, **W22-2**, **D1.2-6** | Example above must compile to **`crm.customer.added`** |
+| **W22-4** | **Not started** | **Time trigger registration** | On definition register, upsert **P1X-1a** schedule rows (or WM-native **`AskableWmTriggerRegistration`**) per time trigger; **W19** tick starts instances | **W22-1**, **P1X-1**, **W19** | Replaces ad-hoc cron JSON for trigger-bound defs |
+| **W22-5** | **Not started** | **Event trigger dispatcher** | Super/system pod consumer: match **`IntegrationChangelogFact`** (+ future webhooks) → tenant defs with matching **`eventId`** → start instance (**idempotency** on **`tenantId+eventId+externalId+definitionKey`**) | **W22-1**, **W22-2**, **W3**, **H9** | Same policy/observability path as interactive (**B6.4**) |
+| **W22-6** | **Not started** | **Tests + docs** | Unit: compile examples (CRM customer add → **`crm.customer.added`**); integration: synthetic changelog row fires workflow; WM README + WM spec cross-ref | **W22-3**, **W22-5** | Add to **W21** CI suite |
+
+**Cross-stream:** **P1X-4** displays compiled **`triggers[]`** and runs **P1X-4c** against **`requiredConnectionCategory`**. **P1X-9** **`start_workflow`** remains manual/ad-hoc; **W22** covers **automatic** starts from time/events.
 
 ### E. Knowledge ingestion and graph (Phase 1)
 
@@ -898,22 +954,201 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 
 ---
 
+## P1X. Phase 1 exit — product completeness and session runtime {#p1x-phase-1-exit--product-completeness-and-session-runtime}
+
+This section extends the master plan with **demonstrable exit criteria** for Phase 1: a tenant admin can configure agents, knowledge, workflows, and integrations; a **voice or website agent session** receives a **sized initial context** built from **AgentMem**, **regional knowledge summaries**, and the **hierarchical prompt builder**; and runtime agents can **schedule or run workflows** through a dedicated **workflow agent** tool.
+
+**Normative references:**
+
+| Doc | Role in exit |
+|-----|----------------|
+| [Askable-Gentic-AI-Platform-Architecture-Spec.md](./Askable-Gentic-AI-Platform-Architecture-Spec.md) | B1 agents, B3 memory, B4 knowledge, B5/B6 workflows + schedulers, B7 runtime |
+| [Askable-Agent-Mem-Design-Specification.md](./design-docs/Askable-Agent-Mem-Design-Specification.md) | Session memory query contract, spaces, latency classes |
+| [Askable-Knowledge-Graph-Design-Specification.md](./design-docs/Askable-Knowledge-Graph-Design-Specification.md) | Regional summaries, session-init KG consult, §13 SLOs |
+| [feature-as-ws-system-prompts-design.md](../../../../rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md) | Hierarchical System/User sections, **§10 Context builder pipeline** |
+| Master rows **4**, **8**, **9–12**, **§H** | WM spine, schedulers, ingestion/KaaS, dashboards, integrations platform |
+
+**Status legend:** **Complete** — meets exit criterion as written · **Partial** — backend or stub exists; product/runtime gap remains · **Not started** — no implementation aligned to exit criterion
+
+### P1X master table — remaining Phase 1 exit work
+
+Rows are ordered by **dependency** (runtime substrate first, then retrieval APIs, then dashboard surfaces, then voice wiring). **Exit criterion** maps to the nine product requirements for Phase 1 completion.
+
+| # | Exit criterion | Primary deliverables | Current state | Depends on | Architecture / design anchors |
+|---|----------------|---------------------|---------------|------------|-------------------------------|
+| **P1X-1** | **Agent & task scheduler** — programmatic and conversational scheduling | Durable **`AskbTaskSchedule`** (or equivalent) + REST; **`schedule_task`** / **`run_scheduled_workflow`** tools; admin schedule list; WM **`wm:scheduler-tick`** fed from DB (not env JSON only) | **Partial** — **W19** cron helper + **`WORKFLOW_MANAGER_SCHEDULER_JOBS_JSON`**; integration **H9** cadence tick; activity logs UI with stub schedules ([§B](#b-agents--creation-and-governance-phase-1-depth--complete)) | **4**, **3** | B6.4; WM **W19** |
+| **P1X-2** | **Askable dashboard — agent creation** | Redesigned **`/askable/admin/agents`** (or tenant dashboard route): **role → industry → category** hierarchy; **Website / Telephony / Both** channel matrix; role-specific + agent-specific UX inputs (persona, values, compliance, tool bindings); persists to **`askbAgent.configuration`** per [system prompts design §3–§5](../../../../rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md) | **Partial** — agent CRUD + skills ([§B](#b-agents--creation-and-governance-phase-1-depth--complete)); marketing **`/agents`** catalog only; no hierarchy/category editor | **3**, **P1X-6** | B1.1, B1.3; FEAT-0.2-AS-WS-SYSTEM-PROMPTS |
+| **P1X-3** | **Knowledge addition page** | Tenant UI: add **website crawl** (Basic/Sitemap/Full), **multi-file upload**, **single URL/page**; live **`AskbIngestJob`** status; **Re-ingest** action (force pipeline even when **`contentHash`** unchanged) wired to **`knowledge-source`** **I3–I8** | **Partial** — backend **I1–I10** **COMPLETE**; **`/askable/knowledge`** uses legacy **`askbKnowledgeSources`** list, not ingest job graph | **9**, **4** | B8.1; [§E.1](#e1-knowledge-ingestion-phase-1) |
+| **P1X-4** | **Workflow page** | Tenant workflow editor (natural language / Markdown); show **`definitionVersion`** + revision history; **save-time validation** — resolve integration connections + knowledge collections/sources required by compiled steps; surface errors (e.g. *“Find top 10 customers who purchased above 1000”* requires **CRM** connection + customer entity source); display compiled **triggers** from **W22** | **Partial** — **`apps/workflow-manager`** compile/register + instances ([§D.1](#d1-workflow-engine-and-workflow-as-a-service-phase-1)); no Askable tenant page; no dependency validator; **W22** triggers **not started** | **4**, **13**, **9**, **D1.2-6**, **W22** | B5.1; WM **W5**, **W15**, [§D.1.3](#d13-workflow-triggers-phase-1-exit) |
+| **P1X-5** | **Integrations page (optional UX refresh)** | Tile grid per supported integration; click-through to vendor-specific connection + profile fields from **`cms/integration-scoping/*`** and integration spec | **Partial** — functional list/detail at **`/askable/admin/integrations`** ([§H](#h-integrations)); not tile-first per-vendor pages | **13** (optional) | Design Spec §5; **H8**, **H30** |
+| **P1X-6** | **Context builder — backend** | **`packages/lib`** (or **`apps/askable`**) **conversation + query context builder**: normalize blocks, **`PromptSizingConfig`**, trim per §10.4; compose **User Section** inputs for WS/Exotel; wire **`buildSystemSection`** / hierarchical prompts (**AS-WS-3-6**, **AS-WS-3-7**) | **Not started** — legacy **`buildFullSystemPrompt`**; design doc **§10** specified; tracker marks **❌ Not Started** in **`askable-ws-server.md`** | **P1X-7**, **P1X-8**, **5**, **10** | FEAT-0.2 §10; B7.2 |
+| **P1X-7** | **Knowledge graph — session-init queries** | Two **cacheable** KaaS/query modes: **`initial_prompt_context`** (tenant/agent aggregated **regional summaries** + top region digests, token-budgeted) and **`regional_summary`** (single region consult); Redis digest cache (§13 **≤ 50 ms** target); used only at **session create** | **Partial** — **`/api/kaas/query`** hybrid + **`community_summary`** on ingest ([§E.2.1](#e2-knowledge-graph-implementation-status)); no dedicated session-init API, no digest cache, **`regional_learnings`/`regional_insights`** pending | **10**, **11** | KG spec §7, §9.2 step 4, §13 |
+| **P1X-8** | **AgentMem — session-init query** | Single **`POST /api/mem/query`** (or Askable facade) profile for **`tenantId` + `userId` (+ optional `agentId`)** returning sized blocks for context builder (**profile:preferences**, **conversation:distilled**, **outcomes:history** per AgentMem §2.1) | **Partial** — **`apps/agent-mem`** modes **COMPLETE** ([§C](#c-agentmem-and-memgraph-phase-1--complete)); voice uses ad hoc **`mergeVoiceSystemPromptWithAgentMemContext`** — not context-builder-shaped or budgeted | **5**, **P1X-6** | AgentMem §8, §13; B3.6 |
+| **P1X-9** | **Workflow agent — runtime tool** | Registry agent (e.g. **`askable.workflow_executor`**) + voice/WS **`run_workflow`** tool: match task to tenant workflow definition, **schedule** (P1X-1) or **start WM instance**; return **instanceId** + status to sales/support agent | **Partial** — **`askable.workflow_compiler`**, integration agents **H34**, WM start API **W3**; no single runtime-facing workflow executor tool | **4**, **P1X-1**, **P1X-4**, **D1.2-7** | B1.3 system agents; B6.1 |
+
+### P1X detailed task tables
+
+#### P1X-1 — Agent and task scheduler
+
+| Task | Status | Outcome | Depends on | Notes |
+|------|--------|---------|------------|--------|
+| **P1X-1a** | **Not started** | Prisma **`AskbTaskSchedule`**: `tenantId`, `agentId?`, `userId?`, `workflowDefinitionKey`, `workflowDefinitionVersion?`, `cron` / `runAt`, `timeZone`, `payloadJson`, `idempotencyKeyTemplate`, `status`, `nextRunAt`, `lastRunInstanceId`; optional link to **W22** time trigger registration | **4**, **3**, **W22** | Replaces env-only **`WORKFLOW_MANAGER_SCHEDULER_JOBS_JSON`** for product schedules |
+| **P1X-1b** | **Partial** | **`POST /api/schedules`**, **`GET /api/schedules`**, **`PATCH …/cancel`**, **`POST …/run-now`** — tenant-scoped; starts WM with **`Idempotency-Key`** per **W19** | P1X-1a, **W3** | Same observability path as interactive starts (B6.4) |
+| **P1X-1c** | **Partial** | Super-pod **CronJob** or **`wm:scheduler-tick`** reads **due rows** from DB (not static JSON) | P1X-1b, **W19** | Dedupe + cancel; timezone-aware **`nextRunAt`** |
+| **P1X-1d** | **Not started** | Voice/WS tools **`schedule_task`** and **`list_scheduled_tasks`** on application agents; persist schedule via **P1X-1b** | P1X-1b, **P1X-6**, **P1X-9** | Conversational scheduling without guardrail side channel |
+| **P1X-1e** | **Not started** | Admin UI: agent **Scheduled activity** tab backed by real **`AskbTaskSchedule`** + WM instance links (replace stub in **`/admin/logs/[agent-id]`**) | P1X-1b, **P1X-2** | Correlates with **B1.5** activity logs |
+
+#### P1X-2 — Askable dashboard — agent creation page
+
+| Task | Status | Outcome | Depends on | Notes |
+|------|--------|---------|------------|--------|
+| **P1X-2a** | **Not started** | CMS **`cms/agent-taxonomy.ts`**: authoritative **roles**, **industries**, **categories** (per system prompts design **§3** lists) | — | Single source for admin UI + prompt builder |
+| **P1X-2b** | **Not started** | Create/edit wizard: **Step 1** base role · **Step 2** industry + category · **Step 3** **agent type** (`website` \| `phone` \| `both`) · **Step 4** values/persona/compliance · **Step 5** skills + knowledge collections | P1X-2a, **3** | Maps to **`AgentPromptContext`** fields |
+| **P1X-2c** | **Not started** | **Role-specific UX panels** — dynamic fields from CMS (e.g. real-estate disclosure flags, BFSI KYC hints) stored in **`configuration.roleUx`** | P1X-2b | Distinct from freeform system prompt |
+| **P1X-2d** | **Not started** | **Agent-specific UX** — tenant brand, languages, e-commerce blocks, handoff rules in **`configuration.agentUx`**; preview **System Section** snippet | P1X-2b, **P1X-6** | Feeds User Section tenant blocks |
+| **P1X-2e** | **Not started** | Validation + versioning: immutable **`configurationVersion`** bump on material change; audit **`actorUserId`** | P1X-2b | B1.1 portability |
+
+#### P1X-3 — Knowledge addition page
+
+| Task | Status | Outcome | Depends on | Notes |
+|------|--------|---------|------------|--------|
+| **P1X-3a** | **Not started** | **Add website** form → **`POST /api/ingest/crawl`** on **`knowledge-source`** with **`CrawlMode`** + **`knowledgeCollectionId`** | **I3**, **I1** | Show crawl mode caps (25 / 500 / full) |
+| **P1X-3b** | **Not started** | **Multi-document upload** → **`POST /api/ingest/uploads`** (batch); **single page/URL** → **`knowledge.ingest.page`** job | **I2**, **I4** | Progress per file |
+| **P1X-3c** | **Not started** | **Ingestion status** table from **`AskbIngestJob`** + processor runs (**`AskbIngestProcessorRun`**): queued / running / succeeded / failed + last error | **I4**, **I9** | Replace legacy **`askbKnowledgeSources`**-only view |
+| **P1X-3d** | **Not started** | **Re-ingest** action: `force=true` bypasses **`contentHash`** idempotency; emits **`supersedes`** / new job row; enqueues **I5–I8** + post-ingest **K1–K5** | **I8**, B8 design re-ingest semantics | Operator-visible "force reprocess" |
+| **P1X-3e** | **Not started** | Link to **knowledge-source** graph dashboard for debug (region/node) when job succeeds | **G8**, **§E.2.1** | Optional deep-link |
+
+#### P1X-4 — Workflow page
+
+| Task | Status | Outcome | Depends on | Notes |
+|------|--------|---------|------------|--------|
+| **P1X-4a** | **Not started** | Tenant **`/askable/workflows`** list + editor (Markdown/text); embed or proxy **`POST /api/v1/definitions/compile`** | **W5**, **W15** | Show **`definitionKey`**, **`definitionVersion`**, **`policySnapshotHash`** |
+| **P1X-4b** | **Not started** | **Revision history** panel: all registered versions for a **`definitionKey`** (immutable versions per **D11**) | **W3** | "Revision ids" = **`definitionVersion`** + content hash |
+| **P1X-4c** | **Not started** | **`validateWorkflowDependencies`** on save: parse compiled steps → required **`opId`** / **`connectionId`** (integrations) + **`knowledgeScope`** / collection ids | **H10**, **G6**, **D1.2-6** | Example: CRM query step without **`crm.contacts.read`** connection → blocking error |
+| **P1X-4d** | **Not started** | **Knowledge source validation**: steps referencing customer/product docs verify **`AskbKnowledgePublication`** / collection non-empty | **I10**, **K5** | Example: *top 10 customers* requires CRM **or** ingested customer corpus tag |
+| **P1X-4e** | **Not started** | Register on successful validation; manual **Run** → **`POST /api/v1/instances`**; timeline deep-link to WM **`/dashboard/instances/[id]`** | **W3**, **W20** | Assign workflow to agent in **P1X-2** |
+| **P1X-4f** | **Not started** | Display compiled **`triggers[]`** (time + event **`eventId`**, **`sourceText`**) from **W22**; block save when trigger references unknown event or missing connection category | **W22**, P1X-4c | UI read-only for triggers in P1; authoring stays in text |
+
+#### P1X-5 — Integrations page (optional)
+
+| Task | Status | Outcome | Depends on | Notes |
+|------|--------|---------|------------|--------|
+| **P1X-5a** | **Partial** | **Tile grid** of **`PHASE1_ADMIN_VENDORS`** with category chips (CRM / Email / Calendar / Phone) | **H8** | Current page is list-first |
+| **P1X-5b** | **Not started** | Per-vendor **detail route** **`/askable/admin/integrations/[vendor]`** with spec-driven fields from **`cms/integration-scoping/[vendor].ts`** | **H30** | Optional for exit; functional list UI sufficient for demo |
+| **P1X-5c** | **Not started** | Connection test + scoping checklist on detail page before save | **H8** | Validate-on-save already in API |
+
+#### P1X-6 — Context builder (backend)
+
+| Task | Status | Outcome | Depends on | Notes |
+|------|--------|---------|------------|--------|
+| **P1X-6a** | **Not started** | **`packages/lib/src/gentic/context/`** (or **`apps/askable/src/lib/context/`**): **`ContextTransformer`**, **`PromptSizingConfig`**, normalized block schema per design **§10.3–10.4** | — | Pure, deterministic; Node-only |
+| **P1X-6b** | **Not started** | **`buildConversationContext`** + **`buildQueryContext`** pipelines (diagrams **§10.1–10.2**) | P1X-6a | Returns trimmed text blocks + trim metadata |
+| **P1X-6c** | **Not started** | **`buildSystemSection`** + **`buildUserSection`** using **`apps/askable/src/prompts/**`** hierarchy files (**AS-WS-3-6**) | P1X-6b, **P1X-2a** | Replace **`buildFullSystemPrompt`** |
+| **P1X-6d** | **Not started** | Session-init orchestrator **`buildAgentSessionContext`**: parallel fetch **P1X-7** + **P1X-8** → transform → size → attach to **`AgentPromptContext`** | P1X-6b, **P1X-7**, **P1X-8** | Target: fit voice session token budget |
+| **P1X-6e** | **Not started** | Wire into **WS server**, **Exotel/voice proxy**, widget session routes; extend integration tests for **`[SYSTEM_SECTION]`** / **`[USER_SECTION]`** + context blocks | P1X-6c, P1X-6d | Preserve existing guardrail assertions |
+
+#### P1X-7 — Knowledge graph session-init queries
+
+| Task | Status | Outcome | Depends on | Notes |
+|------|--------|---------|------------|--------|
+| **P1X-7a** | **Not started** | **`queryMode: initial_prompt_context`** on **`/api/kaas/query`** (or dedicated route): top **N** regions by tenant/agent profile → fetch **`community_summary`** (+ **`regional_learnings`** when **P1** materialized) → merge to token cap | **G4**, **G8** | KG spec §9.2 step 4; not full hybrid per turn |
+| **P1X-7b** | **Not started** | **`queryMode: regional_summary`**: **`regionId`** (+ optional **`agentId`**) → single region digest bundle | **G4**, K3 regions | For targeted doc-set context |
+| **P1X-7c** | **Not started** | **Redis digest cache** keyed **`kg:digest:{tenantId}:{regionId}:{schemaVersion}`** with TTL; stale-while-revalidate; **≤ 50 ms** p95 warm path (§13) | P1X-7a, P1X-7b | Degraded-read flag when stale |
+| **P1X-7d** | **Partial** | Complete **`regional_learnings`** / **`regional_insights`** materialization (or P1 shortcut: **`community_summary`** only with documented gap) | **K3**, [§E.2.1 P1 backlog](#e2-knowledge-graph-implementation-status) | Full digests preferred for exit demo |
+| **P1X-7e** | **Not started** | Unit + smoke tests: session-init query returns bounded payload + **`planJson`** trace; authZ enforced | P1X-7a–c, **G6** | Add to **G9**-style harness |
+
+#### P1X-8 — AgentMem session-init query
+
+| Task | Status | Outcome | Depends on | Notes |
+|------|--------|---------|------------|--------|
+| **P1X-8a** | **Not started** | **`sessionInitProfile`** on mem query (or **`GET /api/mem/session-context`**): fixed space list + caps per AgentMem §2.1.1 agent binding | **5**, **P1X-2** | Single round-trip for session create |
+| **P1X-8b** | **Not started** | Map mem nodes → context builder blocks (**long-term**, **short-term**, **preferences**, **recommendations** with rationale stripped) | P1X-8a, **P1X-6a** | No raw **`raw_turn`** dump in prompt |
+| **P1X-8c** | **Partial** | Replace ad hoc **`mergeVoiceSystemPromptWithAgentMemContext`** with **P1X-6d** pipeline | P1X-6d, P1X-8b | Log **`voice_agent_mem.setup.context_ms`** retained |
+| **P1X-8d** | **Not started** | Tests: tenant/user isolation; empty mem → explicit "no data" stubs (no hallucination) | P1X-8a | AgentMem §10.4 non-hallucination rules |
+
+#### P1X-9 — Workflow agent (runtime)
+
+| Task | Status | Outcome | Depends on | Notes |
+|------|--------|---------|------------|--------|
+| **P1X-9a** | **Not started** | Registry **`askable.workflow_executor.agent.yaml`**: system prompt + tools **`list_tenant_workflows`**, **`start_workflow`**, **`schedule_workflow`**, **`get_workflow_status`** | **D1.2-4**, **P1X-4** | System agent subcategory B1.3 |
+| **P1X-9b** | **Not started** | Tool impl: resolve **`definitionKey`** from natural-language task (LLM or fuzzy match against tenant registered defs) | P1X-9a, **W3** | Fail closed if ambiguous |
+| **P1X-9c** | **Not started** | **`start_workflow`** → **`POST /api/v1/instances`** with **`task`** payload + correlation to voice **`sessionId`** | **W3**, **H28** | Worker pod execution per **D1.2-7** |
+| **P1X-9d** | **Not started** | **`schedule_workflow`** → **P1X-1b** when defer requested | P1X-9c, **P1X-1** | |
+| **P1X-9e** | **Not started** | Expose as **application agent tool** on sales/support agents (**tool-call-behaviors** prompt section); E2E: voice utterance triggers WM instance | P1X-9a–d, **P1X-6** | Primary runtime exit demo |
+
+### P1X dependency diagram
+
+```mermaid
+flowchart TB
+  subgraph retrieval [Session-init retrieval]
+    KG[P1X-7 KG session queries]
+    MEM[P1X-8 AgentMem session query]
+  end
+  subgraph builder [Context assembly]
+    CB[P1X-6 Context builder backend]
+  end
+  subgraph operator [Tenant dashboard]
+    AG[P1X-2 Agent creation]
+    KN[P1X-3 Knowledge page]
+    WF[P1X-4 Workflow page]
+    INT[P1X-5 Integrations tiles optional]
+  end
+  subgraph runtime [Runtime orchestration]
+    SCH[P1X-1 Schedulers]
+    WFA[P1X-9 Workflow agent tool]
+  end
+  KN --> KG
+  AG --> CB
+  KG --> CB
+  MEM --> CB
+  WF --> WFA
+  SCH --> WFA
+  CB --> WFA
+  INT --> WF
+```
+
+### P1X suggested delivery waves
+
+| Wave | Tasks | Exit demo |
+|------|-------|-----------|
+| **1 — Session context spine** | **P1X-7a–c**, **P1X-8a–b**, **P1X-6a–d** | Voice session starts with sized KG + mem context in User Section |
+| **2 — Operator surfaces** | **P1X-2**, **P1X-3**, **P1X-4a–e** | Admin configures agent, ingests site, authors validated workflow |
+| **3 — Runtime workflow + schedule** | **P1X-1**, **P1X-9**, **P1X-6e**, **P1X-8c** | Support agent tool-call runs or schedules workflow; schedules visible in admin |
+| **4 — Polish (optional)** | **P1X-5**, **P1X-7d**, **P1X-2c–d** depth | Tile integrations UX; full regional digests |
+
+### P1X Phase 1 exit checklist (product)
+
+- [ ] **P1X-1** — Schedules durable in DB; cron + conversational **`schedule_task`**; dedupe/cancel verified.
+- [ ] **P1X-2** — Agent wizard: role/industry/category, website/phone/both, role + agent UX fields persisted.
+- [ ] **P1X-3** — Knowledge page: crawl, multi-upload, single page, job status, force re-ingest.
+- [ ] **P1X-4** — Workflow page: text authoring, revision ids, integration + knowledge validation on save; compiled triggers visible (**W22** + **P1X-4f**).
+- [ ] **P1X-5** *(optional)* — Integration tiles + per-vendor detail pages.
+- [ ] **P1X-6** — Context builder backend wired to WS/voice; replaces monolithic prompt string.
+- [ ] **P1X-7** — **`initial_prompt_context`** + **`regional_summary`** queries cacheable and within token/SLO budget.
+- [ ] **P1X-8** — AgentMem session-init query aligned to context builder; no ad hoc merge path.
+- [ ] **P1X-9** — Workflow agent tool: voice agent triggers schedule or WM run; status observable.
+
+---
+
 ## Phase 1 “done” checklist (suggested)
+
+**Platform spine (master rows 1–13):** largely **COMPLETE** in repo as of 2026-06. **Product/runtime exit** is tracked in [§P1X](#p1x-phase-1-exit--product-completeness-and-session-runtime).
 
 - [ ] **Open decisions**: **Decision (Phase 1)** column kept current; each topic has a **linked ADR or design doc** where “finalize in task” remains, or an explicit **deferral to Phase 2+**; research spikes S1–S5 **closed or superseded** with measured outcomes where applicable.
 - [ ] ADR: **GKE**, **agent sandboxes (trial)**, **three-node topology**, and **VPC / self-hosted data** posture **published** (references *Decision (Phase 1)* rows).
 - [x] Cluster live with super/system/worker separation and documented network/identity controls (**Task A** — see [agent-runtime README](../../../agent-runtime/README.md)).
-- [ ] Agents and skills manageable by admins; audit trail on definition changes.
-- [ ] Workflow service (**row 4**): complete [§D.1](#d1-workflow-engine-and-workflow-as-a-service-phase-1) tasks **W1–W21**; **agentic compilation track** [§D.1.2](#d12-agentic-workflow-compilation-and-registries-phase-1) (registries, compiler agent, agent vs system workflow classes, runtime dispatch); start/status/monitor; system workflow agent executing bounded steps; [Askable-Workflow-Manager-Design-Specification.md](./design-docs/Askable-Workflow-Manager-Design-Specification.md).
-- [x] AgentMem / MemGraph meets **Phase 1** spec interfaces end-to-end: **keyed**, **graph**, **qna**, **graph_semantic**, service-managed embedding chain, WM-first egress, operator dashboards (see design spec §14). **Optional follow-on:** JWKS / registry-native token lifecycle hardening.
-- [ ] Memory writes enqueue **durable Workflow Manager** post-processing without blocking hot path; **today:** validated **webhook egress** (`mem.node.*`, links, sweep) — processors (distillation, collective) still outstanding.
-- [ ] Agent FS CRUD works over Redis; dashboard can inspect memory/learnings/knowledge refs.
-- [ ] Schedulers trigger workflows with dedupe and cancellation.
-- [ ] **Ingestion (row 9):** complete **§E.1** (**I0**, **I1–I10**): **I0** Vertex/`@google/genai` + PSC; crawl modes, parallel ingest jobs, markdown quick-extract, fixed chunking, regex privacy + mapping store, VPC blobs, **pgvector**; WM-bound **I3**, **I4b**, **I8** after row **4**; **G2** before production **I8**. Spec: [Askable-Knowledge-Ingestion-Design-Specification.md](./design-docs/Askable-Knowledge-Ingestion-Design-Specification.md) (**Phase 1 — VPC**).
-- [x] **Knowledge graph (row 10):** **§E.2** (**G1–G9** P1): checked-in schema, **Redis** graph, **reconstruct**, hybrid retrieval, RBAC, **Supabase** query traces, **KaaS** facade, G9 smoke tests. Spec: [Askable-Knowledge-Graph-Design-Specification.md](./design-docs/Askable-Knowledge-Graph-Design-Specification.md).
-- [ ] **Knowledge post-ingest (row 11):** **K1–K5** WM processors (tag, NER/RE, regions, links) per [§E.2](#e2-knowledge-graph-phase-1).
-- [ ] Operator can draft an agent workflow, assign it, run it, and read activity logs.
-- [x] **Integrations (row 13 / §H):** platform **H1–H13** + full vendor catalog **H14–H34**; **H33** demo paths (HubSpot, SendGrid, Cal.com, Askable telephony); **106** unit tests; operator runbooks + [phase1-operator-e2e](../../../../packages/integrations/docs/runbooks/phase1-operator-e2e.md). **Live E2E per vendor** requires tenant credentials (checklist above)—not gated on code completion.
+- [x] Agents and skills manageable by admins; audit trail on definition changes ([§B](#b-agents--creation-and-governance-phase-1-depth--complete)).
+- [x] Workflow service (**row 4**): [§D.1](#d1-workflow-engine-and-workflow-as-a-service-phase-1) **W1–W21** + [§D.1.2](#d12-agentic-workflow-compilation-and-registries-phase-1) registries **COMPLETE**; **W22** workflow triggers (time + event) **not started**; tenant workflow UX → **P1X-4**.
+- [x] AgentMem / MemGraph meets **Phase 1** spec interfaces end-to-end ([§C](#c-agentmem-and-memgraph-phase-1--complete)). Session-init alignment → **P1X-8**.
+- [ ] Memory writes enqueue **durable Workflow Manager** post-processing without blocking hot path; **W14** landed; distillation/collective processors on **system** workers — verify end-to-end in prod.
+- [ ] Agent FS CRUD works over Redis; dashboard can inspect memory/learnings/knowledge refs ([§G](#g-agent-file-system-and-dashboards)).
+- [ ] Schedulers trigger workflows with dedupe and cancellation — **W19** helper **COMPLETE**; product schedules + conversational path → **P1X-1**.
+- [x] **Ingestion (row 9):** **§E.1** **I0–I10** **COMPLETE**; tenant knowledge UI → **P1X-3**.
+- [x] **Knowledge graph (row 10):** **§E.2** **G1–G9** **COMPLETE**; session-init queries → **P1X-7**.
+- [x] **Knowledge post-ingest (row 11):** **K1–K5** **COMPLETE** (via **I9** processors).
+- [ ] Operator can draft an agent workflow, assign it, run it, and read activity logs — WM app **COMPLETE**; Askable tenant surfaces → **P1X-2**, **P1X-4**, **P1X-1e**.
+- [x] **Integrations (row 13 / §H):** **H1–H34** **COMPLETE**; optional tile UX → **P1X-5**.
+- [ ] **Context builder + voice session runtime** ([§P1X-6](#p1x-6--context-builder-backend), **P1X-7**, **P1X-8**, **P1X-9**): hierarchical prompts, sized initial context, workflow agent tool — **required for Phase 1 product exit**.
 
 ---
 
@@ -929,4 +1164,4 @@ Original questions remain in **Decision needed** (or **What to decide**) for tra
 - [workflow-manager README](../../../workflow-manager/README.md) — Phase 1 operator app (Markdown definitions, observability stub).
 - [Askable-Integrations-Management-Plan.md](./design-docs/Askable-Integrations-Management-Plan.md) — phased integrations management requirements (Task **§H** / row **13**).
 - [Askable-Integrations-Design-Specification.md](./design-docs/Askable-Integrations-Design-Specification.md) — Phase 1 **normative** integrations implementation design; **Appendix A–B** (phased requirements + references).
-- Linked design docs under `./design-docs/` for B1–B9 implementation detail.
+- [feature-as-ws-system-prompts-design.md](../../../../rlse/v0.3.0/design-docs/feature-as-ws-system-prompts-design.md) — hierarchical prompts and **§10 Context builder** (**§P1X-6**).

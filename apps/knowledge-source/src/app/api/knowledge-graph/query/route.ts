@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { stableKnowledgeId } from "@repo/lib/gentic/kg"
 import { runKaasQuery } from "@/lib/kaas/kaas-query-service"
+import { createQueryPerfTrace } from "@/lib/kaas/kaas-query-perf"
 import { db } from "@/lib/db"
 import { getKnowledgeGraphRepository } from "@/lib/kg/kg-repository"
 
@@ -26,12 +27,14 @@ type KaasResult = {
 
 export async function POST(request: NextRequest) {
   try {
+    const perf = createQueryPerfTrace()
     const payload = querySchema.parse(await request.json())
     const response = await runKaasQuery({
       ...payload,
       retrievalMode: `hybrid`,
       topK: payload.topK ?? 8,
     })
+    perf.mark(`kaas_query`)
 
     const repo = getKnowledgeGraphRepository()
     const typedResults = response.results as KaasResult[]
@@ -47,6 +50,7 @@ export async function POST(request: NextRequest) {
       },
     })
     const docCollectionMap = new Map(sourceDocs.map((d) => [d.id, d.knowledgeCollectionId ?? null]))
+    perf.mark(`source_doc_lookup`)
 
     // Same deterministic id as graph-project / hybrid retrieval (not listNodesInSpace cap).
     const results = await Promise.all(
@@ -65,6 +69,16 @@ export async function POST(request: NextRequest) {
         }
       }),
     )
+    perf.mark(`graph_node_mapping:hits=${results.length}`)
+
+    perf.flush({
+      path: `knowledge-graph/query`,
+      tenantId: payload.tenantId,
+      topK: payload.topK ?? 8,
+      kaasLatencyMs: response.latencyMs,
+      traceId: response.traceId,
+      graphNodesFound: results.filter((r) => r.hasGraphNode).length,
+    })
 
     return NextResponse.json({
       success: true,

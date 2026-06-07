@@ -29,12 +29,70 @@ export type ResolveKnowledgeQueryAuthzInput = {
   requestedDocumentClasses?: string[] | null
 }
 
+function isAuthzDevBypassEnabled(): boolean {
+  const flag = process.env.KAAS_AUTHZ_DEV_BYPASS?.trim().toLowerCase()
+  return flag === `true` || flag === `1`
+}
+
+function isDevAdminUser(userId: string): boolean {
+  return process.env.KAAS_AUTHZ_DEV_ADMIN_USER_IDS?.split(`,`)
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .includes(userId) ?? false
+}
+
+function buildDevBypassScope(
+  input: ResolveKnowledgeQueryAuthzInput,
+  role: string,
+): KnowledgeQueryAuthzScope {
+  const documentClasses = resolveDocumentClassesForRole(role)
+  if (role === `admin`) {
+    return {
+      tenantId: input.tenantId,
+      userId: input.userId,
+      role,
+      knowledgeCollectionIds: `all`,
+      allowedDocumentClasses: documentClasses,
+    }
+  }
+
+  const grantIds = parseCollectionGrants(input.tenantId, input.userId)
+  return {
+    tenantId: input.tenantId,
+    userId: input.userId,
+    role,
+    knowledgeCollectionIds: grantIds,
+    allowedDocumentClasses: documentClasses,
+  }
+}
+
 /**
  * Resolves collection + document-class scope from AskbUserRole (G6).
  */
 export async function resolveKnowledgeQueryAuthz(
   input: ResolveKnowledgeQueryAuthzInput,
 ): Promise<{ scope: KnowledgeQueryAuthzScope; denials: AuthzDenial[]; allowed: boolean }> {
+  if (isAuthzDevBypassEnabled() || isDevAdminUser(input.userId)) {
+    const role = isAuthzDevBypassEnabled()
+      ? process.env.KAAS_AUTHZ_DEFAULT_ROLE?.trim() || `admin`
+      : `admin`
+    const scope = buildDevBypassScope(input, role)
+    const authz = authorizeKnowledgeQuery({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      knowledgeCollectionId: input.knowledgeCollectionId,
+      requestedDocumentClasses: input.requestedDocumentClasses,
+      resolvedScope: scope,
+    })
+    return {
+      ...authz,
+      scope: {
+        ...authz.scope,
+        role,
+      },
+    }
+  }
+
   const client = db as any
   const roleRecord = await resolveActiveUserRole(
     client,
@@ -88,7 +146,7 @@ async function resolveActiveUserRole(
 }
 
 function inferDevRole(userId: string): string {
-  if (process.env.KAAS_AUTHZ_DEV_ADMIN_USER_IDS?.split(`,`).includes(userId)) {
+  if (isDevAdminUser(userId)) {
     return `admin`
   }
   return process.env.KAAS_AUTHZ_DEFAULT_ROLE?.trim() || `user`

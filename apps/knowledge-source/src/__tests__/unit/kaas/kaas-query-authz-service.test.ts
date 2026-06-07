@@ -15,6 +15,8 @@ describe(`kaas-query-authz-service`, () => {
   beforeEach(() => {
     vi.clearAllMocks()
     delete process.env.KAAS_AUTHZ_DEV_ADMIN_USER_IDS
+    delete process.env.KAAS_AUTHZ_DEV_BYPASS
+    delete process.env.KAAS_AUTHZ_DEFAULT_ROLE
   })
 
   it(`grants admin all collections`, async () => {
@@ -59,5 +61,35 @@ describe(`kaas-query-authz-service`, () => {
       knowledgeCollectionId: `col-other`,
     })
     expect(denied.allowed).toBe(false)
+  })
+
+  it(`skips DB for dev admin user ids`, async () => {
+    process.env.KAAS_AUTHZ_DEV_ADMIN_USER_IDS = `u-dev-admin`
+
+    const authz = await resolveKnowledgeQueryAuthz({
+      tenantId: `t1`,
+      userId: `u-dev-admin`,
+      knowledgeCollectionId: `any-col`,
+    })
+
+    expect(authz.allowed).toBe(true)
+    expect(authz.scope.role).toBe(`admin`)
+    expect(authz.scope.knowledgeCollectionIds).toBe(`all`)
+    expect(db.user.findUnique).not.toHaveBeenCalled()
+    expect(db.askbUserRole.findFirst).not.toHaveBeenCalled()
+  })
+
+  it(`skips DB when KAAS_AUTHZ_DEV_BYPASS is enabled`, async () => {
+    process.env.KAAS_AUTHZ_DEV_BYPASS = `true`
+
+    const authz = await resolveKnowledgeQueryAuthz({
+      tenantId: `t1`,
+      userId: `any-user`,
+      knowledgeCollectionId: `any-col`,
+    })
+
+    expect(authz.allowed).toBe(true)
+    expect(authz.scope.role).toBe(`admin`)
+    expect(db.user.findUnique).not.toHaveBeenCalled()
   })
 })

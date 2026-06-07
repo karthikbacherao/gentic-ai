@@ -13,6 +13,7 @@
  */
 
 import { db } from '@/lib/db'
+import { syncEmbeddingVectorsForChunkIds } from '@/lib/retrieval/sync-embedding-vector'
 import type { runIngestHandoffSchema } from '@/lib/ingestion/ingest-handoff-schema'
 import { enqueuePostHandoffWorkflows } from '@/lib/ingestion/ingest-workflow-enqueue'
 import type { z } from 'zod'
@@ -153,6 +154,11 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
         },
         orderBy: { chunkIndex: `asc` },
       })
+
+      await syncEmbeddingVectorsForChunkIds(
+        tx,
+        sourceChunks.map((chunk: { id: string }) => chunk.id),
+      )
 
       return { sourceDocument, sourceChunks }
     }, INGEST_WRITE_TRANSACTION_OPTIONS)
