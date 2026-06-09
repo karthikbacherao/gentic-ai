@@ -47,4 +47,38 @@ describe(`kaas-query-schema`, () => {
       }),
     ).toThrow()
   })
+
+  it(`accepts initial_prompt_context without query text`, () => {
+    const parsed = runKaasQuerySchema.parse({
+      queryMode: `initial_prompt_context`,
+      tenantId: `t1`,
+      userId: `u1`,
+      agentId: `agent-1`,
+      maxTokens: 2000,
+      maxRegions: 8,
+    })
+    expect(parsed.queryMode).toBe(`initial_prompt_context`)
+    expect(parsed.maxTokens).toBe(2000)
+  })
+
+  it(`requires regionId for regional_summary`, () => {
+    expect(() =>
+      runKaasQuerySchema.parse({
+        queryMode: `regional_summary`,
+        tenantId: `t1`,
+        userId: `u1`,
+      }),
+    ).toThrow()
+  })
+
+  it(`accepts regional_summary with regionId`, () => {
+    const parsed = runKaasQuerySchema.parse({
+      queryMode: `regional_summary`,
+      tenantId: `t1`,
+      userId: `u1`,
+      regionId: `region-policy`,
+    })
+    expect(parsed.queryMode).toBe(`regional_summary`)
+    expect(parsed.regionId).toBe(`region-policy`)
+  })
 })

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import prisma from '@repo/database';
+import { resolveActiveTenantForEmail } from '@/lib/admin/tenant-context';
 import {
   MISSING_SUPABASE_MESSAGE,
   resolveSupabaseServerConfig,
@@ -115,27 +116,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           );
         }
 
-        // Get user's role and tenantId
-        let userRole = await prisma.askbUserRole.findFirst({
-          where: { 
-            email,
-            isActive: true,
-          },
-          orderBy: { createdAt: 'desc' }, // Get most recent role
-        });
-
-        // If user doesn't have a tenantId, create one
-        if (!userRole) {
-          const tenantId = `askable-${user.id}`;
-          userRole = await prisma.askbUserRole.create({
-            data: {
-              email,
-              role: 'admin', // User is admin of their own tenant
-              tenantId,
-              isActive: true,
-            },
-          });
-        }
+        const { tenantId, role } = await resolveActiveTenantForEmail(email, user.id);
 
         return NextResponse.json({
           success: true,
@@ -143,8 +124,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             id: user.id,
             email: user.email,
             name: user.name,
-            tenantId: userRole.tenantId,
-            role: userRole.role,
+            tenantId,
+            role,
           },
           session: authData.session,
         });

@@ -123,3 +123,15 @@ export {
   type MemReinforceInput,
   type MemSuppressInput,
 } from './mem-service';
+
+export {
+  memSessionInitInputSchema,
+  runMemSessionInitQuery,
+  DEFAULT_SESSION_INIT_PROFILE,
+  SESSION_INIT_KEYED_RANK_WEIGHTS,
+  type MemSessionInitInput,
+  type MemSessionInitResult,
+  type MemSessionInitPlan,
+  type MemSessionInitLongTermBlock,
+  type MemSessionInitShortTermBlock,
+} from './session-init-query';

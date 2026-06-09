@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { POST, OPTIONS, __testExports } from '../../../app/api/askable/widget-session/route';
 import { checkQuota, incrementQuota } from '../../../lib/redis';
 import { getAgentConfigBySiteId, validateOrigin } from '../../../lib/db/agentConfig';
-import { buildFullSystemPrompt } from '../../../lib/utils/system-prompt';
+import { buildVoiceSessionSystemPrompt } from '../../../lib/user-section/build-voice-session-prompt';
 
 vi.mock('@/lib/redis', () => ({
   checkQuota: vi.fn(),
@@ -18,8 +18,8 @@ vi.mock('@/lib/db/agentConfig', () => ({
   validateOrigin: vi.fn(),
 }));
 
-vi.mock('@/lib/utils/system-prompt', () => ({
-  buildFullSystemPrompt: vi.fn(() => 'ENHANCED_PROMPT'),
+vi.mock('@/lib/user-section/build-voice-session-prompt', () => ({
+  buildVoiceSessionSystemPrompt: vi.fn(() => Promise.resolve('ENHANCED_PROMPT')),
 }));
 
 function buildRequest(body: unknown, origin: string | null = 'http://localhost:3000') {
@@ -45,7 +45,7 @@ describe('POST /api/askable/widget-session', () => {
   const incrementQuotaMock = incrementQuota as unknown as ReturnType<typeof vi.fn>;
   const getAgentConfigMock = getAgentConfigBySiteId as unknown as ReturnType<typeof vi.fn>;
   const validateOriginMock = validateOrigin as unknown as ReturnType<typeof vi.fn>;
-  const buildFullSystemPromptMock = buildFullSystemPrompt as unknown as ReturnType<
+  const buildVoiceSessionSystemPromptMock = buildVoiceSessionSystemPrompt as unknown as ReturnType<
     typeof vi.fn
   >;
 
@@ -72,7 +72,7 @@ describe('POST /api/askable/widget-session', () => {
     validateOriginMock.mockReturnValue(true);
     checkQuotaMock.mockResolvedValue(true);
     incrementQuotaMock.mockResolvedValue(undefined);
-    buildFullSystemPromptMock.mockReturnValue('ENHANCED_PROMPT');
+    buildVoiceSessionSystemPromptMock.mockResolvedValue('ENHANCED_PROMPT');
 
     global.fetch = originalFetch!;
   });
@@ -245,13 +245,11 @@ describe('POST /api/askable/widget-session', () => {
 
     await POST(req);
 
-    expect(buildFullSystemPromptMock).toHaveBeenCalledWith(
-      expect.any(String),
-      'en',
-      undefined,
-      undefined,
-      undefined,
-      'PRESALES_CONTEXT',
+    expect(buildVoiceSessionSystemPromptMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        siteId: 'site-1',
+        presalesContext: 'PRESALES_CONTEXT',
+      }),
     );
   });
 
@@ -266,13 +264,11 @@ describe('POST /api/askable/widget-session', () => {
 
     await POST(req);
 
-    expect(buildFullSystemPromptMock).toHaveBeenCalledWith(
-      expect.any(String),
-      'en',
-      undefined,
-      undefined,
-      undefined,
-      'ONLY_SQL_CONTEXT',
+    expect(buildVoiceSessionSystemPromptMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        siteId: 'site-1',
+        presalesContext: 'ONLY_SQL_CONTEXT',
+      }),
     );
   });
 
@@ -288,7 +284,7 @@ describe('POST /api/askable/widget-session', () => {
     const data = await res.json();
 
     expect(res.status).toBe(200);
-    expect(buildFullSystemPromptMock).toHaveBeenCalled();
+    expect(buildVoiceSessionSystemPromptMock).toHaveBeenCalled();
     expect(data).toHaveProperty('token');
   });
 });

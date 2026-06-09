@@ -8,7 +8,7 @@
 const WebSocket = require('ws');
 
 // Dynamic imports for TypeScript modules (ES modules can't be require'd)
-let createLogger, getAgentConfigBySiteId, storeSession, buildFullSystemPrompt, createGeminiConnection;
+let createLogger, getAgentConfigBySiteId, storeSession, buildVoiceSessionSystemPrompt, createGeminiConnection;
 let modulesLoaded = false;
 
 // Simple logger placeholder (will be replaced after modules load)
@@ -29,11 +29,11 @@ async function loadTypeScriptModules() {
     logger.info('📦 Loading TypeScript modules...');
     
     // Load all TypeScript modules in parallel
-    const [loggerModule, agentConfigModule, sessionStorageModule, systemPromptModule, geminiModule, exotelTsModule] = await Promise.all([
+    const [loggerModule, agentConfigModule, sessionStorageModule, voiceSessionPromptModule, geminiModule, exotelTsModule] = await Promise.all([
       import('../../utils/logger.ts'),
       import('../../db/agentConfig.ts'),
       import('../session-storage.ts'),
-      import('../../utils/system-prompt.ts'),
+      import('../../user-section/build-voice-session-prompt.ts'),
       import('./gemini-connection.ts'),
       import('./exotel-handler.ts'),
     ]);
@@ -41,7 +41,7 @@ async function loadTypeScriptModules() {
     createLogger = loggerModule.createLogger || loggerModule.default?.createLogger;
     getAgentConfigBySiteId = agentConfigModule.getAgentConfigBySiteId || agentConfigModule.default?.getAgentConfigBySiteId;
     storeSession = sessionStorageModule.storeSession || sessionStorageModule.default?.storeSession;
-    buildFullSystemPrompt = systemPromptModule.buildFullSystemPrompt || systemPromptModule.default?.buildFullSystemPrompt;
+    buildVoiceSessionSystemPrompt = voiceSessionPromptModule.buildVoiceSessionSystemPrompt || voiceSessionPromptModule.default?.buildVoiceSessionSystemPrompt;
     createGeminiConnection = geminiModule.createGeminiConnection || geminiModule.default?.createGeminiConnection;
     
     // Re-export selected pure helpers from the TypeScript module so tests can import from JS entrypoint
@@ -49,12 +49,12 @@ async function loadTypeScriptModules() {
     module.exports.mapExotelToInternalEvent = exotelTsModule.mapExotelToInternalEvent;
     module.exports.isConversationClosureMessage = exotelTsModule.isConversationClosureMessage;
     
-    if (!createLogger || !getAgentConfigBySiteId || !storeSession || !buildFullSystemPrompt || !createGeminiConnection) {
+    if (!createLogger || !getAgentConfigBySiteId || !storeSession || !buildVoiceSessionSystemPrompt || !createGeminiConnection) {
       const missing = [];
       if (!createLogger) missing.push('createLogger');
       if (!getAgentConfigBySiteId) missing.push('getAgentConfigBySiteId');
       if (!storeSession) missing.push('storeSession');
-      if (!buildFullSystemPrompt) missing.push('buildFullSystemPrompt');
+      if (!buildVoiceSessionSystemPrompt) missing.push('buildVoiceSessionSystemPrompt');
       if (!createGeminiConnection) missing.push('createGeminiConnection');
       throw new Error(`Failed to load required functions: ${missing.join(', ')}`);
     }
@@ -242,6 +242,8 @@ function resampleAudio16kTo8k(base64Audio) {
  * Create session from Exotel custom parameters
  */
 async function createSessionFromExotelParams(customParams) {
+  await loadTypeScriptModules();
+
   const siteId = customParams?.siteId || customParams?.agentId;
   if (!siteId) {
     logger.error('❌ [Exotel] No siteId in custom parameters');
@@ -256,13 +258,17 @@ async function createSessionFromExotelParams(customParams) {
   }
 
   const language = customParams?.language || 'en';
-  const enhancedSystemPrompt = buildFullSystemPrompt(
-    agentConfig.systemPrompt,
-    language,
-    agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
-    agentConfig.leadsQualConfig ?? undefined,
-    agentConfig.preSalesConfig ?? undefined
-  );
+  const exotelFingerprint = `exotel_${customParams?.callSid || 'unknown'}`;
+  const sessionId = `exotel_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+
+  const enhancedSystemPrompt = await buildVoiceSessionSystemPrompt({
+    siteId,
+    sessionId,
+    userId: exotelFingerprint,
+    leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
+    preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+    mergeCtx: { siteId, source: 'voice_proxy' },
+  });
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   
   if (!apiKey) {
@@ -270,11 +276,10 @@ async function createSessionFromExotelParams(customParams) {
     return null;
   }
 
-  const sessionId = `exotel_${Date.now()}_${Math.random().toString(36).substring(7)}`;
   const session = {
     sessionId,
     siteId,
-    fingerprint: `exotel_${customParams?.callSid || 'unknown'}`,
+    fingerprint: exotelFingerprint,
     systemPrompt: enhancedSystemPrompt,
     apiKey,
     model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',

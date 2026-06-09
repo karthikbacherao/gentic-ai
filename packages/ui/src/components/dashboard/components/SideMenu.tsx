@@ -35,6 +35,9 @@ export interface SideMenuProps {
   selectedWebsiteId?: string;
   onSelectWebsite?: (id: string) => void;
   onAddWebsite?: () => void;
+  tenants?: { id: string; label: string; subtitle?: string }[];
+  selectedTenantId?: string;
+  onSelectTenant?: (id: string) => void;
   // New optional sections
   showSelectSection?: boolean; // default true
   selectSectionContent?: React.ReactNode; // override SelectContent
@@ -58,6 +61,9 @@ export default function SideMenu({
   selectedWebsiteId,
   onSelectWebsite,
   onAddWebsite,
+  tenants = [],
+  selectedTenantId,
+  onSelectTenant,
   showSelectSection = true,
   selectSectionContent,
   showOfferSection = true,
@@ -93,6 +99,9 @@ export default function SideMenu({
               selectedWebsiteId={selectedWebsiteId}
               onSelectWebsite={onSelectWebsite}
               onAddWebsite={onAddWebsite}
+              tenants={tenants}
+              selectedTenantId={selectedTenantId}
+              onSelectTenant={onSelectTenant}
             />
           )}
         </Box>

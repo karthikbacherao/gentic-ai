@@ -144,7 +144,7 @@ export default function AskableAdminSkillsPage() {
   return (
     <Box sx={{ px: { xs: 2, md: 3 }, pb: 2 }}>
       <PageHeader
-        title="Skills Registry Admin"
+        title="Agent Skills"
         subtitle="Base skills are code-defined and read-only. Add tenant enhancement
 markdown for prompt-level customization."
       />

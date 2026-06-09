@@ -29,10 +29,138 @@ const ListItemAvatar = styled(MuiListItemAvatar)({
   marginRight: 12,
 });
 
-export default function SelectContent() {
+export type TenantSelectOption = {
+  id: string;
+  label: string;
+  subtitle?: string;
+};
+
+export type SelectContentProps = {
+  websites?: { id: string; url: string; subtitle?: string }[];
+  selectedWebsiteId?: string;
+  onSelectWebsite?: (id: string) => void;
+  onAddWebsite?: () => void;
+  tenants?: TenantSelectOption[];
+  selectedTenantId?: string;
+  onSelectTenant?: (id: string) => void;
+};
+
+export default function SelectContent({
+  websites = [],
+  selectedWebsiteId,
+  onSelectWebsite,
+  onAddWebsite,
+  tenants = [],
+  selectedTenantId,
+  onSelectTenant,
+}: SelectContentProps) {
+  const tenantMode = tenants.length > 0;
+
   const [company, setCompany] = React.useState('');
 
+  React.useEffect(() => {
+    if (tenantMode && selectedTenantId) {
+      setCompany(selectedTenantId);
+    }
+  }, [tenantMode, selectedTenantId]);
+
   const handleChange = (event: SelectChangeEvent) => {
+    const value = event.target.value as string;
+    if (value === '__add__') {
+      onAddWebsite?.();
+      return;
+    }
+    setCompany(value);
+    if (tenantMode) {
+      onSelectTenant?.(value);
+    } else {
+      onSelectWebsite?.(value);
+    }
+  };
+
+  if (tenantMode) {
+    return (
+      <Select
+        labelId="tenant-select"
+        id="tenant-simple-select"
+        value={company || selectedTenantId || ''}
+        onChange={handleChange}
+        displayEmpty
+        inputProps={{ 'aria-label': 'Select tenant' }}
+        fullWidth
+        sx={{
+          maxHeight: 56,
+          width: 215,
+          '&.MuiList-root': { p: '8px' },
+          [`& .${selectClasses.select}`]: {
+            display: 'flex',
+            alignItems: 'center',
+            gap: '2px',
+            pl: 1,
+          },
+        }}
+      >
+        <ListSubheader sx={{ pt: 0 }}>Tenants</ListSubheader>
+        {tenants.map((tenant) => (
+          <MenuItem key={tenant.id} value={tenant.id}>
+            <ListItemAvatar>
+              <Avatar alt={tenant.label}>
+                <DevicesRoundedIcon sx={{ fontSize: '1rem' }} />
+              </Avatar>
+            </ListItemAvatar>
+            <ListItemText primary={tenant.label} secondary={tenant.subtitle ?? 'Workspace'} />
+          </MenuItem>
+        ))}
+      </Select>
+    );
+  }
+
+  if (websites.length > 0) {
+    return (
+      <Select
+        labelId="website-select"
+        id="website-simple-select"
+        value={selectedWebsiteId || company}
+        onChange={handleChange}
+        displayEmpty
+        inputProps={{ 'aria-label': 'Select website' }}
+        fullWidth
+        sx={{
+          maxHeight: 56,
+          width: 215,
+          [`& .${selectClasses.select}`]: {
+            display: 'flex',
+            alignItems: 'center',
+            gap: '2px',
+            pl: 1,
+          },
+        }}
+      >
+        <ListSubheader sx={{ pt: 0 }}>Websites</ListSubheader>
+        {websites.map((site) => (
+          <MenuItem key={site.id} value={site.id}>
+            <ListItemAvatar>
+              <Avatar alt={site.url}>
+                <DevicesRoundedIcon sx={{ fontSize: '1rem' }} />
+              </Avatar>
+            </ListItemAvatar>
+            <ListItemText primary={site.url} secondary={site.subtitle ?? 'Website'} />
+          </MenuItem>
+        ))}
+        {onAddWebsite && <Divider sx={{ mx: -1 }} />}
+        {onAddWebsite && (
+          <MenuItem value="__add__">
+            <ListItemIcon>
+              <AddRoundedIcon />
+            </ListItemIcon>
+            <ListItemText primary="Add website" />
+          </MenuItem>
+        )}
+      </Select>
+    );
+  }
+
+  const handleLegacyChange = (event: SelectChangeEvent) => {
     setCompany(event.target.value as string);
   };
 
@@ -41,7 +169,7 @@ export default function SelectContent() {
       labelId="company-select"
       id="company-simple-select"
       value={company}
-      onChange={handleChange}
+      onChange={handleLegacyChange}
       displayEmpty
       inputProps={{ 'aria-label': 'Select company' }}
       fullWidth

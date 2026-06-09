@@ -7,7 +7,7 @@ import {
   getResolvedVoiceName,
   validateOrigin,
 } from '../../../lib/db/agentConfig';
-import { buildFullSystemPrompt } from '../../../lib/utils/system-prompt';
+import { buildVoiceSessionSystemPrompt } from '../../../lib/user-section/build-voice-session-prompt';
 import { generateWebSocketToken } from '../../../lib/jwt';
 import { storeSession } from '../../../lib/websocket/session-storage';
 
@@ -25,8 +25,8 @@ vi.mock('@/lib/db/agentConfig', () => ({
   validateOrigin: vi.fn(),
 }));
 
-vi.mock('@/lib/utils/system-prompt', () => ({
-  buildFullSystemPrompt: vi.fn(() => 'ENHANCED_PROMPT'),
+vi.mock('@/lib/user-section/build-voice-session-prompt', () => ({
+  buildVoiceSessionSystemPrompt: vi.fn(() => Promise.resolve('ENHANCED_PROMPT')),
 }));
 
 vi.mock('@/lib/jwt', () => ({
@@ -61,7 +61,7 @@ describe('POST /api/voice/proxy', () => {
   const getAgentConfigMock = getAgentConfigBySiteId as unknown as ReturnType<typeof vi.fn>;
   const validateOriginMock = validateOrigin as unknown as ReturnType<typeof vi.fn>;
   const getResolvedVoiceNameMock = getResolvedVoiceName as unknown as ReturnType<typeof vi.fn>;
-  const buildFullSystemPromptMock = buildFullSystemPrompt as unknown as ReturnType<
+  const buildVoiceSessionSystemPromptMock = buildVoiceSessionSystemPrompt as unknown as ReturnType<
     typeof vi.fn
   >;
   const generateWebSocketTokenMock = generateWebSocketToken as unknown as ReturnType<
@@ -93,6 +93,7 @@ describe('POST /api/voice/proxy', () => {
     validateOriginMock.mockReturnValue(true);
     checkQuotaMock.mockResolvedValue(true);
     incrementQuotaMock.mockResolvedValue(undefined);
+    buildVoiceSessionSystemPromptMock.mockResolvedValue('ENHANCED_PROMPT');
   });
 
   afterEach(() => {
@@ -173,7 +174,7 @@ describe('POST /api/voice/proxy', () => {
     const data = await res.json();
 
     expect(res.status).toBe(200);
-    expect(buildFullSystemPromptMock).toHaveBeenCalled();
+    expect(buildVoiceSessionSystemPromptMock).toHaveBeenCalled();
     expect(getResolvedVoiceNameMock).toHaveBeenCalled();
     expect(generateWebSocketTokenMock).toHaveBeenCalled();
     expect(storeSessionMock).toHaveBeenCalled();

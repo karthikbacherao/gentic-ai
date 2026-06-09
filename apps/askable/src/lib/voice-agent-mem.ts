@@ -80,12 +80,18 @@ function fetchFailureFields(e: unknown): Record<string, unknown> {
 function resolveAgentMemRedisUrl(): string | null {
   const dedicated = process.env.ASKABLE_AGENT_MEM_REDIS_URL?.trim();
   if (dedicated) return dedicated;
+  const agentMem = process.env.AGENT_MEM_REDIS_URL?.trim();
+  if (agentMem) return agentMem;
   const shared = process.env.REDIS_URL?.trim();
   return shared || null;
 }
 
 let cachedRedis: Redis | undefined;
 let cachedService: MemService | undefined;
+
+export function getAskableMemService(): MemService | null {
+  return getVoiceMemService();
+}
 
 function getVoiceMemService(): MemService | null {
   const url = resolveAgentMemRedisUrl();
@@ -362,6 +368,7 @@ export type VoiceAgentMemMergeContext = {
 };
 
 /**
+ * @deprecated Use {@link buildVoiceSessionSystemPrompt} from `@/lib/user-section/build-voice-session-prompt`.
  * Merge base system prompt with optional AgentMem appendix; logs the appendix at info for ops.
  * Logs wall-clock time for the AgentMem fetch as **`voice_agent_mem.setup.context_ms`**.
  */

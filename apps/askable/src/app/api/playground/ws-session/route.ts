@@ -4,10 +4,9 @@ import { getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
 import { getConnectionPathAgentConfig } from '@/lib/db/connection-path-agent-config';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
-import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
+import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
 import type { SessionInfo } from '@/lib/websocket/protocols/types';
-import { mergeVoiceSystemPromptWithAgentMemContext } from '@/lib/voice-agent-mem';
 
 export const runtime = 'nodejs';
 
@@ -99,19 +98,16 @@ export async function POST(request: NextRequest) {
       language ||
       'en';
 
-    let enhancedSystemPrompt = buildFullSystemPrompt(
-      agentConfig.systemPrompt,
-      finalLanguage,
-      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
-      agentConfig.leadsQualConfig ?? undefined,
-      agentConfig.preSalesConfig ?? undefined
-    );
-    enhancedSystemPrompt = await mergeVoiceSystemPromptWithAgentMemContext(
-      enhancedSystemPrompt,
-      agentConfig.tenantId,
-      fingerprint,
-      { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'playground' },
-    );
+    const sessionId = `session_${Date.now()}_${fingerprint.substring(0, 8)}`;
+
+    const enhancedSystemPrompt = await buildVoiceSessionSystemPrompt({
+      siteId,
+      sessionId,
+      userId: fingerprint,
+      leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
+      preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+      mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'playground' },
+    });
 
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     if (!apiKey) {
@@ -121,7 +117,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const sessionId = `session_${Date.now()}_${fingerprint.substring(0, 8)}`;
     const token = generateWebSocketToken(sessionId, siteId, fingerprint);
 
     let voiceName = getResolvedVoiceName(agentConfig, finalLanguage);

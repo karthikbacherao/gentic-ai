@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { NextRequest } from 'next/server';
 import prisma from '@repo/database';
+import { resolveActiveTenantForEmail } from '@/lib/admin/tenant-context';
 import { resolveSupabaseServerConfig } from '@/lib/supabase-server-config';
 
 export type AdminSession = {
@@ -46,16 +47,13 @@ export async function resolveAdminSession(
     return null;
   }
 
-  const userRole = await prisma.askbUserRole.findFirst({
-    where: { email, isActive: true },
-    orderBy: { createdAt: `desc` },
-  });
+  const { tenantId, role } = await resolveActiveTenantForEmail(email, user.id);
 
   return {
     userId: user.id,
     email,
-    tenantId: userRole?.tenantId ?? `askable-${user.id}`,
-    role: userRole?.role ?? `admin`,
+    tenantId,
+    role,
   };
 
 }

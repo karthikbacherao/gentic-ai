@@ -166,6 +166,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       ...(typeof configuration.summaryEmailRecipients === 'string' && configuration.summaryEmailRecipients.trim() && {
         summaryEmailRecipients: configuration.summaryEmailRecipients.trim(),
       }),
+      ...(typeof configuration.businessContext === 'string' && configuration.businessContext.trim() && {
+        businessContext: configuration.businessContext.trim(),
+      }),
+      ...(typeof configuration.agentContext === 'string' && configuration.agentContext.trim() && {
+        agentContext: configuration.agentContext.trim(),
+      }),
     };
 
     if (hasPromptBuilderFields) {

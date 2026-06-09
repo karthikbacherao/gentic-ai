@@ -121,9 +121,11 @@ async function generatePlaygroundFingerprint(): Promise<string> {
 
 type PlaygroundPageClientProps = {
   routeAgentId: string;
+  /** When true, hides the standalone AppBar for use inside the dashboard shell. */
+  embedded?: boolean;
 };
 
-export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps) {
+export function PlaygroundPageClient({ routeAgentId, embedded = false }: PlaygroundPageClientProps) {
   const [connectionAgentId, setConnectionAgentId] = React.useState(routeAgentId);
   const [agentKind, setAgentKind] = React.useState<string>(AGENT_KINDS[0]);
   const [agentVersionLabel, setAgentVersionLabel] = React.useState('website / askable-ws');
@@ -346,10 +348,13 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
   return (
     <Box
       sx={{
-        minHeight: '100vh',
-        bgcolor: (theme) => (theme.palette.mode === 'light' ? theme.palette.grey[200] : theme.palette.grey[900]),
+        minHeight: embedded ? 'auto' : '100vh',
+        bgcolor: embedded
+          ? 'transparent'
+          : (theme) => (theme.palette.mode === 'light' ? theme.palette.grey[200] : theme.palette.grey[900]),
       }}
     >
+      {!embedded && (
       <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Toolbar sx={{ gap: 2 }}>
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
@@ -358,16 +363,17 @@ export function PlaygroundPageClient({ routeAgentId }: PlaygroundPageClientProps
           <Chip label={stateLabelMap[uiState]} color={stateColorMap[uiState]} variant={uiState === 'disconnected' ? 'outlined' : 'filled'} />
         </Toolbar>
       </AppBar>
+      )}
 
       <Stack
         direction={{ xs: 'column', lg: 'row' }}
         spacing={3}
         alignItems="stretch"
         sx={{
-          py: 2,
-          px: { xs: 2, md: 3 },
-          maxHeight: { xs: 'none', lg: 'calc(100vh - 64px)' },
-          overflow: { xs: 'visible', lg: 'hidden' },
+          py: embedded ? 0 : 2,
+          px: embedded ? 0 : { xs: 2, md: 3 },
+          maxHeight: embedded ? 'none' : { xs: 'none', lg: 'calc(100vh - 64px)' },
+          overflow: { xs: 'visible', lg: embedded ? 'visible' : 'hidden' },
         }}
       >
         <Box sx={{ flex: 1, minWidth: 0, overflow: { xs: 'visible', lg: 'auto' }, pr: { lg: 0.5 } }}>

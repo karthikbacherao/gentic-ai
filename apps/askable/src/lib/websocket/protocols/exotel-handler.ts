@@ -33,7 +33,7 @@ import {
 import { getTelephonySetupAgentConfig } from '@/lib/db/telephony-agent-config';
 import { storeSession, updateSession } from '../session-storage';
 import { runInitiateSalesCallbackWorkflow } from '@/lib/workflow/sales-handoff';
-import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
+import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
 import { resample } from 'wave-resampler';
 import { normalizePhoneNumber, storeCallSidToPhoneMapping, getPhoneNumberFromCallSid } from '@/lib/phone';
 import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
@@ -934,13 +934,17 @@ async function createSessionFromExotelParams(
     hasSystemPrompt: !!agentConfig.systemPrompt,
   });
   
-  const enhancedSystemPrompt = buildFullSystemPrompt(
-    agentConfig.systemPrompt,
-    language,
-    agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
-    agentConfig.leadsQualConfig ?? undefined,
-    agentConfig.preSalesConfig ?? undefined
-  );
+  const sessionId = `exotel_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  const exotelFingerprint = `exotel_${customParams?.callSid || 'unknown'}`;
+
+  const enhancedSystemPrompt = await buildVoiceSessionSystemPrompt({
+    siteId,
+    sessionId,
+    userId: exotelFingerprint,
+    leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
+    preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+    mergeCtx: { siteId, source: 'voice_proxy' },
+  });
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   
   if (!apiKey) {
@@ -955,11 +959,10 @@ async function createSessionFromExotelParams(
     hasApiKey: !!apiKey,
   });
 
-  const sessionId = `exotel_${Date.now()}_${Math.random().toString(36).substring(7)}`;
   const session: SessionInfo = {
     sessionId,
     siteId,
-    fingerprint: `exotel_${customParams?.callSid || 'unknown'}`,
+    fingerprint: exotelFingerprint,
     systemPrompt: enhancedSystemPrompt,
     apiKey,
     model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',

@@ -18,6 +18,47 @@ export interface PromptBuilderConfig {
 }
 
 /**
+ * Parse prompt-builder fields from raw agent configuration JSON.
+ */
+export function parsePromptBuilderConfig(
+  configuration: Record<string, unknown>,
+): PromptBuilderConfig {
+  return {
+    role: typeof configuration.role === 'string' ? configuration.role : undefined,
+    industry: typeof configuration.industry === 'string' ? configuration.industry : undefined,
+    category: typeof configuration.category === 'string' ? configuration.category : undefined,
+    agentType:
+      configuration.agentType === 'website' || configuration.agentType === 'phone_call'
+        ? configuration.agentType
+        : undefined,
+    valueSettings: Array.isArray(configuration.valueSettings)
+      ? configuration.valueSettings.filter((v): v is string => typeof v === 'string')
+      : undefined,
+    persona: Array.isArray(configuration.persona)
+      ? configuration.persona.filter((p): p is string => typeof p === 'string')
+      : undefined,
+    complianceEnabled: configuration.complianceEnabled === true,
+    enabledComplianceStandards: Array.isArray(configuration.enabledComplianceStandards)
+      ? configuration.enabledComplianceStandards.filter((s): s is string => typeof s === 'string')
+      : undefined,
+  };
+}
+
+/** True when configuration has hierarchical prompt-builder fields set. */
+export function hasPromptBuilderFields(configuration: Record<string, unknown>): boolean {
+  const parsed = parsePromptBuilderConfig(configuration);
+  return (
+    parsed.role != null ||
+    parsed.industry != null ||
+    parsed.category != null ||
+    (parsed.valueSettings?.length ?? 0) > 0 ||
+    parsed.complianceEnabled === true ||
+    Array.isArray(configuration.persona) ||
+    parsed.agentType != null
+  );
+}
+
+/**
  * Build AgentPromptContext from agent configuration (e.g. from create-agent form).
  */
 export function getAgentPromptContext(config: PromptBuilderConfig): AgentPromptContext {

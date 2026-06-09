@@ -499,16 +499,12 @@ function resolveRetrievalSpaces(spaceName: string): string[] {
     return [spaceName];
   }
 
-  const out = new Set<string>();
+  const out = new Set<string>([spaceName]);
   for (const d of s.onNodeAdded.distillations) {
     out.add(d.targetSpaceName);
   }
   for (const d of s.onNodeAdded.derivations) {
     out.add(d.targetSpaceName);
-  }
-
-  if (out.size === 0) {
-    out.add(spaceName);
   }
 
   return [...out];

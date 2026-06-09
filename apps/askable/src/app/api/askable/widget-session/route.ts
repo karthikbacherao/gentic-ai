@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
 import { validateOrigin } from '@/lib/db/agentConfig';
 import { getWidgetSessionAgentConfig } from '@/lib/db/widget-session-agent-config';
-import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
+import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
 import { ASKABLE_AGENT_SYSTEM_PROMPT, ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 
 export const runtime = 'nodejs';
@@ -473,14 +473,16 @@ export async function POST(request: NextRequest) {
       originalPromptLength: agentConfig.systemPrompt?.length || 0,
       enableEcommerce: agentConfig.enableEcommerce || false,
     });
-    const enhancedSystemPrompt = buildFullSystemPrompt(
-      agentConfig.systemPrompt,
-      language,
-      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
-      agentConfig.leadsQualConfig ?? undefined,
-      agentConfig.preSalesConfig ?? undefined,
-      presalesContextValue ?? undefined
-    );
+    const sessionId = `widget_${Date.now()}_${fingerprint.substring(0, 8)}`;
+    const enhancedSystemPrompt = await buildVoiceSessionSystemPrompt({
+      siteId,
+      sessionId,
+      userId: fingerprint,
+      leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
+      preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+      presalesContext: presalesContextValue ?? undefined,
+      mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'voice_proxy' },
+    });
     console.log('[widget-session] ✅ Enhanced prompt created:', {
       enhancedPromptLength: enhancedSystemPrompt.length,
       languageInstructionsAdded: true,

@@ -122,6 +122,61 @@ const createLogger = (prefix) => {
 
 const logger = createLogger('voice-proxy');
 
+/**
+ * Assemble the final system instruction text sent to Gemini (session prompt + form/playground supplements).
+ */
+function buildGeminiSystemInstructionText(session, isPlaygroundSession) {
+  let text = session.systemPrompt || '';
+  if (session.formFields && session.formFields.length > 0) {
+    const fieldList = session.formFields
+      .map((f) => `- ${f.name}${f.label ? ` (${f.label})` : ''}${f.required ? ' [required]' : ''}`)
+      .join('\n');
+    text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. Once you've introduced yourself, say you can help the user sign up for a demo and start by asking questions to fill the form. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form. Do not ask the user to confirm — submit once all data is collected.`;
+  }
+  if (isPlaygroundSession) {
+    const lines = [];
+    lines.push(
+      '[Playground mode] You are running in the Askable website voice playground (askable-ws / voice-proxy.js). Telephony agents (Exotel/Twilio) are not in scope here; the same controls may be extended to phone sessions later.'
+    );
+    if (session.playgroundAgentKind) {
+      lines.push(
+        `Agent use case: ${session.playgroundAgentKind}. Adopt tone and priorities that fit this scenario.`
+      );
+    }
+    if (session.playgroundAgentVersionLabel) {
+      lines.push(`Build / version label: ${session.playgroundAgentVersionLabel}.`);
+    }
+    if (session.playgroundAgentIdLabel) {
+      lines.push(`Session agent id label: ${session.playgroundAgentIdLabel}.`);
+    }
+    if (session.playgroundVoiceGender) {
+      lines.push(
+        `Voice gender persona: ${session.playgroundVoiceGender}. Keep self-reference consistent with this persona.`
+      );
+    }
+    if (session.playgroundVoiceStyle) {
+      lines.push(`Delivery style: ${session.playgroundVoiceStyle}.`);
+    }
+    if (session.playgroundMultilingual) {
+      lines.push(
+        'Multilingual: the user may switch languages; respond in their language and code-switch naturally when helpful.'
+      );
+    }
+    const td = session.playgroundThinkingDepth || 'balanced';
+    if (td === 'brief') {
+      lines.push('Thinking: keep responses concise with minimal preamble.');
+    } else if (td === 'thorough') {
+      lines.push(
+        'Thinking: consider edge cases and accuracy before answering; keep speech natural and avoid overly long monologues.'
+      );
+    } else {
+      lines.push('Thinking: balance correctness with conversational pace.');
+    }
+    text += `\n\n${lines.join('\n')}`;
+  }
+  return text;
+}
+
 const MAX_LOG_STRING_LENGTH = 300;
 function formatToolCallArgsForLog(args) {
   if (!args || typeof args !== 'object') return args;
@@ -1574,54 +1629,30 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           },
           */
           systemInstruction: (() => {
-            let text = session.systemPrompt || '';
-            if (session.formFields && session.formFields.length > 0) {
-              const fieldList = session.formFields
-                .map((f) => `- ${f.name}${f.label ? ` (${f.label})` : ''}${f.required ? ' [required]' : ''}`)
-                .join('\n');
-              text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. Once you've introduced yourself, say you can help the user sign up for a demo and start by asking questions to fill the form. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form. Do not ask the user to confirm — submit once all data is collected.`;
-            }
-            if (PLAYGROUND_SESSION) {
-              const lines = [];
-              lines.push(
-                '[Playground mode] You are running in the Askable website voice playground (askable-ws / voice-proxy.js). Telephony agents (Exotel/Twilio) are not in scope here; the same controls may be extended to phone sessions later.'
-              );
-              if (session.playgroundAgentKind) {
-                lines.push(
-                  `Agent use case: ${session.playgroundAgentKind}. Adopt tone and priorities that fit this scenario.`
-                );
-              }
-              if (session.playgroundAgentVersionLabel) {
-                lines.push(`Build / version label: ${session.playgroundAgentVersionLabel}.`);
-              }
-              if (session.playgroundAgentIdLabel) {
-                lines.push(`Session agent id label: ${session.playgroundAgentIdLabel}.`);
-              }
-              if (session.playgroundVoiceGender) {
-                lines.push(
-                  `Voice gender persona: ${session.playgroundVoiceGender}. Keep self-reference consistent with this persona.`
-                );
-              }
-              if (session.playgroundVoiceStyle) {
-                lines.push(`Delivery style: ${session.playgroundVoiceStyle}.`);
-              }
-              if (session.playgroundMultilingual) {
-                lines.push(
-                  'Multilingual: the user may switch languages; respond in their language and code-switch naturally when helpful.'
-                );
-              }
-              const td = session.playgroundThinkingDepth || 'balanced';
-              if (td === 'brief') {
-                lines.push('Thinking: keep responses concise with minimal preamble.');
-              } else if (td === 'thorough') {
-                lines.push(
-                  'Thinking: consider edge cases and accuracy before answering; keep speech natural and avoid overly long monologues.'
-                );
-              } else {
-                lines.push('Thinking: balance correctness with conversational pace.');
-              }
-              text += `\n\n${lines.join('\n')}`;
-            }
+            const text = buildGeminiSystemInstructionText(session, PLAYGROUND_SESSION);
+            const boundary = '\n\n\n[USER_SECTION]';
+            const splitAt = text.indexOf(boundary);
+            const systemSection = splitAt >= 0 ? text.slice(0, splitAt) : text;
+            const userSection =
+              splitAt >= 0 ? text.slice(splitAt + boundary.length - '[USER_SECTION]'.length) : '';
+            const logContext = {
+              source: 'voice_proxy',
+              phase: 'gemini_setup',
+              sessionId: session.sessionId,
+              siteId: session.siteId,
+              userId: session.fingerprint,
+              systemSectionLength: systemSection.length,
+              userSectionLength: userSection.length,
+              promptLength: text.length,
+            };
+            logger.debug('voice_session.init.system_section', {
+              ...logContext,
+              systemSection,
+            });
+            logger.debug('voice_session.init.user_section', {
+              ...logContext,
+              userSection,
+            });
             return { parts: [{ text }] };
           })(),
         }

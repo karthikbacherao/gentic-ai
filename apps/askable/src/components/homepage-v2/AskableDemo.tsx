@@ -15,7 +15,7 @@ type AskableDemoProps = {
   autoStart?: boolean;
 };
 
-const AGENT_ID_INDIA = 'askable-homepage-hi';
+const AGENT_ID_INDIA = 'askable-homepage';
 const AGENT_ID_GLOBAL = 'askable-homepage';
 const AB_STORAGE_KEY = 'askable-homepage-demo-variant';
 

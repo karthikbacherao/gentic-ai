@@ -1,5 +1,5 @@
 import prisma from '@repo/database';
-import { buildSystemPromptFromConfig } from '@/lib/prompts/build-from-config';
+import { buildSystemPromptFromConfig, hasPromptBuilderFields, parsePromptBuilderConfig } from '@/lib/prompts/build-from-config';
 
 /** Status text keys for askable-ws widget; values are shown in the status area. */
 export interface WidgetStatusTexts {
@@ -164,6 +164,22 @@ export interface AgentConfig {
   leadsQualCrmConfig?: LeadsQualCrmConfig;
   /** AS-WS-2-9: PreSales config (workflows, outcomes). Present when type is presales. */
   preSalesConfig?: PreSalesConfig;
+  /** KaaS tenant for session-init KG reads (defaults to {@link tenantId}). */
+  knowledgeGraphTenantId?: string;
+  /** Knowledge collection scoped for `initial_prompt_context` (P1X-7). */
+  knowledgeCollectionId?: string;
+  /** KaaS authz principal for KG reads (defaults to {@link userId}); not the widget visitor id. */
+  knowledgeGraphUserId?: string;
+}
+
+function readOptionalConfigString(
+  config: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const value = config[key];
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 /** Gemini prebuilt voice names used for resolution from voiceParameters. */
@@ -249,39 +265,14 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       return null;
     }
 
-    const config = agent.configuration as any;
-    
-    // Build effective system prompt:
-    // 1) Prefer stored full prompt for legacy agents.
-    // 2) Otherwise compile from prompt-builder fields for new agents.
-    const hasPromptBuilderFields =
-      config?.role != null ||
-      config?.industry != null ||
-      config?.category != null ||
-      (Array.isArray(config?.valueSettings) && config.valueSettings.length > 0) ||
-      config?.complianceEnabled === true ||
-      Array.isArray(config?.persona) ||
-      config?.agentType != null;
+    const config = agent.configuration as Record<string, unknown>;
 
-    const builtSystemPrompt = hasPromptBuilderFields
+    const hasPromptBuilderFieldsSet = hasPromptBuilderFields(config);
+
+    const builtSystemPrompt = hasPromptBuilderFieldsSet
       ? buildSystemPromptFromConfig(
-          {
-            role: typeof config?.role === 'string' ? config.role : undefined,
-            industry: typeof config?.industry === 'string' ? config.industry : undefined,
-            category: typeof config?.category === 'string' ? config.category : undefined,
-            agentType: config?.agentType === 'website' || config?.agentType === 'phone_call' ? config.agentType : undefined,
-            valueSettings: Array.isArray(config?.valueSettings)
-              ? config.valueSettings.filter((v: unknown): v is string => typeof v === 'string')
-              : undefined,
-            persona: Array.isArray(config?.persona)
-              ? config.persona.filter((p: unknown): p is string => typeof p === 'string')
-              : undefined,
-            complianceEnabled: config?.complianceEnabled === true,
-            enabledComplianceStandards: Array.isArray(config?.enabledComplianceStandards)
-              ? config.enabledComplianceStandards.filter((s: unknown): s is string => typeof s === 'string')
-              : undefined,
-          },
-          typeof config?.systemPromptOverride === 'string' ? config.systemPromptOverride : undefined
+          parsePromptBuilderConfig(config),
+          typeof config?.systemPromptOverride === 'string' ? config.systemPromptOverride : undefined,
         )
       : undefined;
 
@@ -473,12 +464,19 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         })()
       : undefined;
 
+    const knowledgeGraphTenantId = readOptionalConfigString(config, 'knowledgeGraphTenantId');
+    const knowledgeCollectionId = readOptionalConfigString(config, 'knowledgeCollectionId');
+    const knowledgeGraphUserId = readOptionalConfigString(config, 'knowledgeGraphUserId');
+
     return {
       systemPrompt,
       languageCode,
       allowedDomains: Array.isArray(allowedDomains) ? allowedDomains : [],
       tenantId: agent.tenantId,
       userId: agent.userId,
+      knowledgeGraphTenantId,
+      knowledgeCollectionId,
+      knowledgeGraphUserId,
       serverVadEnabled: serverVadEnabled === true,
       serverNREnabled: serverNREnabled === true,
       widgetUi,

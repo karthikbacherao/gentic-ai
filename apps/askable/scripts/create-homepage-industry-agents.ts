@@ -21,6 +21,9 @@ import { buildBFSIAgentContext } from '../src/components/industries/bfsi/demoDat
 
 const DEFAULT_LANGUAGE = 'en-IN';
 
+/** Website crawl collection for askable.gentic.in (tenant `askable`). */
+const HOMEPAGE_KNOWLEDGE_COLLECTION_ID = 'cmq51qrd200005ruhlg8wuao1';
+
 /** Same orange as FloatingVoiceButton / demo CTA */
 const WIDGET_BUTTON_COLOR = '#FF6B35';
 
@@ -72,9 +75,9 @@ async function main() {
   console.log('Creating/updating askable-ws agents for homepage and industries...\n');
 
   for (const agent of AGENTS) {
-    const systemPrompt = agent.buildContext(DEFAULT_LANGUAGE);
-    const configuration = {
-      systemPrompt: systemPrompt.trim(),
+    const businessContext = agent.buildContext(DEFAULT_LANGUAGE);
+    const configuration: Record<string, unknown> = {
+      businessContext: businessContext.trim(),
       languageCode: DEFAULT_LANGUAGE,
       allowedDomains: [] as string[],
       dataCollection: true,
@@ -82,6 +85,12 @@ async function main() {
         color: WIDGET_BUTTON_COLOR,
       },
     };
+
+    if (agent.id === 'askable-homepage') {
+      configuration.knowledgeCollectionId = HOMEPAGE_KNOWLEDGE_COLLECTION_ID;
+      configuration.knowledgeGraphTenantId = agent.tenantId;
+      configuration.knowledgeGraphUserId = agent.userId;
+    }
 
     await prisma.askbAgent.upsert({
       where: { id: agent.id },

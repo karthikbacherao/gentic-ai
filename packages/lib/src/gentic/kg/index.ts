@@ -19,3 +19,4 @@ export * from './graph-reconstruct-verify';
 export * from './retrieval/graph-activation';
 export * from './retrieval/nearest-regions';
 export * from './retrieval/hybrid-retrieval';
+export * from './session-init-query';

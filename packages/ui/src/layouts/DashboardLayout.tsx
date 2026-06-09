@@ -39,6 +39,9 @@ export type DashboardLayoutProps = {
   selectedWebsiteId?: string;
   onSelectWebsite?: (id: string) => void;
   onAddWebsite?: () => void;
+  tenants?: { id: string; label: string; subtitle?: string }[];
+  selectedTenantId?: string;
+  onSelectTenant?: (id: string) => void;
   userProfile?: {
     name: string;
     email: string;
@@ -146,7 +149,7 @@ function ThemeSelector({ value, onChange }: { value: string; onChange: (value: s
   );
 }
 
-export default function DashboardLayout({ children, menuItems, logoHref = '/', websites = [], selectedWebsiteId, onSelectWebsite, onAddWebsite, userProfile, onLogout, debug = true }: DashboardLayoutProps) {
+export default function DashboardLayout({ children, menuItems, logoHref = '/', websites = [], selectedWebsiteId, onSelectWebsite, onAddWebsite, tenants = [], selectedTenantId, onSelectTenant, userProfile, onLogout, debug = true }: DashboardLayoutProps) {
   const [sizing, setSizing] = React.useState<'dense' | 'compact' | 'comfortable'>('compact');
   const [primaryColor, setPrimaryColor] = React.useState('#1976d2');
   const [secondaryColor, setSecondaryColor] = React.useState('#9c27b0');
@@ -227,6 +230,9 @@ export default function DashboardLayout({ children, menuItems, logoHref = '/', w
             selectedWebsiteId={selectedWebsiteId}
             onSelectWebsite={onSelectWebsite}
             onAddWebsite={onAddWebsite}
+            tenants={tenants}
+            selectedTenantId={selectedTenantId}
+            onSelectTenant={onSelectTenant}
             userProfile={userProfile}
             onLogout={onLogout}
           />

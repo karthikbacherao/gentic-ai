@@ -16,6 +16,7 @@
     "./gentic/wm/compile": "./src/gentic/wm/compile.ts",
     "./gentic/wm/agent-runtime-entry": "./src/gentic/wm/agent-runtime-entry.ts",
     "./gentic/registry": "./src/gentic/registry/index.ts",
+    "./gentic/user-section": "./src/gentic/user-section/index.ts",
     "./mods/": "./src/mods/",
     "./utils/": "./src/utils/",
     "./hooks/": "./src/hooks/",

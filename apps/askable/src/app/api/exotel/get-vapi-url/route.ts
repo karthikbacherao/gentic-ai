@@ -4,7 +4,7 @@ import { getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
 import { getConnectionPathAgentConfig } from '@/lib/db/connection-path-agent-config';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
-import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
+import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
 import { getAgentIdFromPhoneNumber, storeCallSidToPhoneMapping, normalizePhoneNumber } from '@/lib/phone';
 import {
   resolveBusinessLinePhone,
@@ -257,17 +257,17 @@ export async function GET(request: NextRequest) {
       sampleRateSource: sampleRateParam ? 'query-param' : 'default',
     });
 
-    // Directly create session (skip HTTP call to avoid fetch failures)
-    // Build enhanced system prompt with language instructions and e-commerce capabilities
-    const enhancedSystemPrompt = buildFullSystemPrompt(
-      agentConfig.systemPrompt,
-      language,
-      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
-      agentConfig.leadsQualConfig ?? undefined,
-      agentConfig.preSalesConfig ?? undefined
-    );
+    const sessionId = `session_${Date.now()}_${fingerprint.substring(0, 8)}`;
 
-    // Get API key
+    const enhancedSystemPrompt = await buildVoiceSessionSystemPrompt({
+      siteId,
+      sessionId,
+      userId: fingerprint,
+      leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
+      preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+      mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'voice_proxy' },
+    });
+
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     if (!apiKey) {
       logger.error('❌ [Exotel] GOOGLE_GENERATIVE_AI_API_KEY not set');
@@ -276,9 +276,6 @@ export async function GET(request: NextRequest) {
         { status: 500 }
       );
     }
-
-    // Generate session ID
-    const sessionId = `session_${Date.now()}_${fingerprint.substring(0, 8)}`;
 
     // Store session info for WebSocket handler
     // CRITICAL: Store sample rate in session since Exotel strips query parameters from WebSocket URL

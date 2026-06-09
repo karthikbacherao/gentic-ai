@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import prisma from '@repo/database';
+import { resolveActiveTenantForEmail } from '@/lib/admin/tenant-context';
 import {
   MISSING_SUPABASE_MESSAGE,
   resolveSupabaseServerConfig,
@@ -55,15 +56,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Resolve most recent active role/tenant
-    const userRole = await prisma.askbUserRole.findFirst({
-      where: { email, isActive: true },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    // If none exists, default to per-user tenant with admin role
-    const tenantId = userRole?.tenantId ?? `askable-${user.id}`;
-    const role = userRole?.role ?? 'admin';
+    // Resolve active tenant (creates personal default on first login if needed)
+    const { tenantId, role } = await resolveActiveTenantForEmail(email, user.id);
 
     return NextResponse.json({
       success: true,

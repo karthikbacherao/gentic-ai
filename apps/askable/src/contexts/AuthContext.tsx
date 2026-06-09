@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+
+export interface TenantOption {
+  id: string;
+  /** Domain URL shown in the side menu (cosmetic label). */
+  label: string;
+  subtitle?: string;
+}
 
 interface User {
   id: string;
@@ -12,92 +19,143 @@ interface User {
 
 interface AuthContextType {
   user: User | null;
+  tenants: TenantOption[];
   loading: boolean;
   login: (email: string, password: string, name?: string) => Promise<boolean>;
   logout: () => Promise<void>;
   checkSession: () => Promise<void>;
   getAuthHeaders: () => Record<string, string>;
+  refreshTenants: () => Promise<void>;
+  switchTenant: (tenantId: string) => Promise<void>;
+  updateUserTenant: (tenantId: string) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function persistUserTenant(tenantId: string) {
+  try {
+    const authData = localStorage.getItem('auth');
+    if (!authData) return;
+    const parsed = JSON.parse(authData);
+    if (parsed.user) {
+      parsed.user.tenantId = tenantId;
+      localStorage.setItem('auth', JSON.stringify(parsed));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [tenants, setTenants] = useState<TenantOption[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const checkSession = async () => {
+  const getAuthHeaders = useCallback(() => {
+    const authData = localStorage.getItem('auth');
+    if (!authData) {
+      return {};
+    }
+
+    try {
+      const data = JSON.parse(authData);
+      if (data.session?.access_token) {
+        return {
+          Authorization: `Bearer ${data.session.access_token}`,
+        };
+      }
+    } catch {
+      // ignore
+    }
+
+    return {};
+  }, []);
+
+  const refreshTenants = useCallback(async () => {
+    const headers = getAuthHeaders();
+    if (!headers.Authorization) {
+      setTenants([]);
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/askable/admin/tenants', { headers });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list: TenantOption[] = (data.tenants ?? []).map(
+        (t: { id: string; domain?: string; label: string; subtitle?: string }) => ({
+          id: t.id,
+          label: t.domain ?? t.label,
+          subtitle: t.subtitle,
+        }),
+      );
+      setTenants(list);
+    } catch {
+      setTenants([]);
+    }
+  }, [getAuthHeaders]);
+
+  const checkSession = useCallback(async () => {
     try {
       const authData = localStorage.getItem('auth');
       if (!authData) {
-        console.log('No auth data found during session check');
         setLoading(false);
         return;
       }
 
       const { session } = JSON.parse(authData);
       if (!session?.access_token) {
-        console.log('No session token found during session check');
         setLoading(false);
         return;
       }
 
-      console.log('Checking session with token:', session.access_token.substring(0, 20) + '...');
       const response = await fetch('/api/auth/session', {
         headers: {
-          'Authorization': `Bearer ${session.access_token}`,
+          Authorization: `Bearer ${session.access_token}`,
         },
       });
 
       if (response.ok) {
         const data = await response.json();
-        console.log('Session check successful:', data);
         setUser(data.user);
+        persistUserTenant(data.user.tenantId);
       } else {
-        console.log('Session check failed:', response.status);
         localStorage.removeItem('auth');
         setUser(null);
+        setTenants([]);
       }
-    } catch (error) {
-      console.error('Session check failed:', error);
+    } catch {
       localStorage.removeItem('auth');
       setUser(null);
+      setTenants([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  // Helper function to get auth headers for API calls
-  const getAuthHeaders = () => {
-    const authData = localStorage.getItem('auth');
-    if (!authData) {
-      console.log('🔍 getAuthHeaders - No auth data found in localStorage');
-      return {};
-    }
-    
-    try {
-      const data = JSON.parse(authData);
-      console.log('🔍 getAuthHeaders - Auth data from localStorage:', {
-        hasSession: !!data.session,
-        hasAccessToken: !!data.session?.access_token,
-        hasUser: !!data.user,
-        userTenantId: data.user?.tenantId
+  const switchTenant = useCallback(
+    async (tenantId: string) => {
+      const headers = getAuthHeaders();
+      if (!headers.Authorization) return;
+
+      const res = await fetch('/api/askable/admin/tenants', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set-active', tenantId }),
       });
-      
-      // Check if we have a session with access_token
-      if (data.session?.access_token) {
-        console.log('✅ getAuthHeaders - Found valid session token');
-        return {
-          'Authorization': `Bearer ${data.session.access_token}`,
-        };
-      }
-      // If no session, we might be in a test mode - return empty headers
-      console.log('❌ getAuthHeaders - No valid session found in auth data:', data);
-    } catch (error) {
-      console.error('❌ getAuthHeaders - Error parsing auth data:', error);
-    }
-    
-    return {};
-  };
+      if (!res.ok) return;
+
+      setUser((prev) => (prev ? { ...prev, tenantId } : prev));
+      persistUserTenant(tenantId);
+      await refreshTenants();
+    },
+    [getAuthHeaders, refreshTenants],
+  );
+
+  const updateUserTenant = useCallback((tenantId: string) => {
+    setUser((prev) => (prev ? { ...prev, tenantId } : prev));
+    persistUserTenant(tenantId);
+  }, []);
 
   const login = async (email: string, password: string, name?: string): Promise<boolean> => {
     try {
@@ -110,15 +168,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await response.json();
 
       if (response.ok) {
-        console.log('Login successful, storing auth data:', data);
         localStorage.setItem('auth', JSON.stringify(data));
         setUser(data.user);
         return true;
-      } else {
-        throw new Error(data.error || 'Login failed');
       }
-    } catch (error) {
-      console.error('Login failed:', error);
+      throw new Error(data.error || 'Login failed');
+    } catch {
       return false;
     }
   };
@@ -126,20 +181,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
-    } catch (error) {
-      console.error('Logout failed:', error);
+    } catch {
+      // ignore
     } finally {
       localStorage.removeItem('auth');
       setUser(null);
+      setTenants([]);
     }
   };
 
   useEffect(() => {
     checkSession();
-  }, []);
+  }, [checkSession]);
+
+  useEffect(() => {
+    if (user?.id) {
+      void refreshTenants();
+    }
+  }, [user?.id, refreshTenants]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, checkSession, getAuthHeaders }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        tenants,
+        loading,
+        login,
+        logout,
+        checkSession,
+        getAuthHeaders,
+        refreshTenants,
+        switchTenant,
+        updateUserTenant,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

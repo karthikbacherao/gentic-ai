@@ -4,11 +4,10 @@ import { getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
 import { getConnectionPathAgentConfig } from '@/lib/db/connection-path-agent-config';
 import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
-import { buildFullSystemPrompt } from '@/lib/utils/system-prompt';
+import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
 import type { SessionInfo } from '@/lib/websocket/protocols/types';
 import { PERF } from '@/lib/perf/perf-instrumentation';
-import { mergeVoiceSystemPromptWithAgentMemContext } from '@/lib/voice-agent-mem';
 
 export const runtime = 'nodejs';
 
@@ -181,22 +180,18 @@ export async function POST(request: NextRequest) {
 
     // Use languageCode from agent config, fallback to request body, then default to 'en'
     const finalLanguage = agentConfig.languageCode || language || 'en';
-    
-    // Build enhanced system prompt with language instructions, e-commerce, and LeadsQual when present
+
+    const sessionId = `session_${Date.now()}_${fingerprint.substring(0, 8)}`;
+
     PERF.measure('voice_proxy.l3.prompt_build.ms', 'start');
-    let enhancedSystemPrompt = buildFullSystemPrompt(
-      agentConfig.systemPrompt,
-      finalLanguage,
-      agentConfig.enableEcommerce ? agentConfig.eCommerce : undefined,
-      agentConfig.leadsQualConfig ?? undefined,
-      agentConfig.preSalesConfig ?? undefined
-    );
-    enhancedSystemPrompt = await mergeVoiceSystemPromptWithAgentMemContext(
-      enhancedSystemPrompt,
-      agentConfig.tenantId,
-      fingerprint,
-      { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'voice_proxy' },
-    );
+    const enhancedSystemPrompt = await buildVoiceSessionSystemPrompt({
+      siteId,
+      sessionId,
+      userId: fingerprint,
+      leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
+      preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+      mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'voice_proxy' },
+    });
     PERF.measure('voice_proxy.l3.prompt_build.ms', 'end');
 
     // Get API key
@@ -209,9 +204,6 @@ export async function POST(request: NextRequest) {
       );
       return addCorsHeaders(response, origin);
     }
-
-    // Generate session ID
-    const sessionId = `session_${Date.now()}_${fingerprint.substring(0, 8)}`;
 
     // Generate JWT token for WebSocket authentication
     const token = generateWebSocketToken(sessionId, siteId, fingerprint);
