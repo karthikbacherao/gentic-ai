@@ -357,7 +357,7 @@ export function AskableDashboardHome() {
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Typography variant="body2" color="text.secondary">
-              We will crawl your site via sitemap and index up to 25 pages for your agents.
+              {askableLaunchWizard.websiteCrawlDescription}
             </Typography>
             <TextField
               fullWidth
