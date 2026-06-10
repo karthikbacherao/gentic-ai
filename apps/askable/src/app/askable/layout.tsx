@@ -91,9 +91,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   // Side menu uses "Websites" cosmetically; values are still tenant ids under the hood.
   const websiteMenuOptions = (tenants.length > 0
     ? tenants
-    : user
-      ? [{ id: user.tenantId, label: user.tenantId, subtitle: 'Personal workspace' }]
-      : []
+    : []
   ).map((t) => ({
     id: t.id,
     url: t.label,

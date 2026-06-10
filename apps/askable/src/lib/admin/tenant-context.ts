@@ -1,5 +1,9 @@
 import prisma from '@repo/database';
 import { slugifyAgentBaseId } from '@/lib/admin/agent-id';
+import {
+  ensureKnowledgeWmDefinitionsForTenant,
+  type WmDefinitionRegistrationResult,
+} from '@/lib/admin/knowledge-wm-registration';
 
 export type TenantListItem = {
   id: string;
@@ -70,11 +74,18 @@ export async function resolveActiveTenantForEmail(
   }
 
   const tenantId = personalDefaultTenantId(userId);
+  const existingPersonalRole = await prisma.askbUserRole.findUnique({
+    where: { email_tenantId: { email, tenantId } },
+  });
   await prisma.askbUserRole.upsert({
     where: { email_tenantId: { email, tenantId } },
     update: { isActive: true, role: 'admin' },
     create: { email, tenantId, role: 'admin', isActive: true },
   });
+
+  if (!existingPersonalRole) {
+    await ensureKnowledgeWmDefinitionsForTenant(tenantId);
+  }
 
   return { tenantId, role: 'admin' };
 }
@@ -147,21 +158,30 @@ export async function addTenantFromSiteUrl(input: {
   email: string;
   userId: string;
   siteRootUrl: string;
-}): Promise<{ tenantId: string; domain: string; siteRootUrl: string }> {
+}): Promise<{
+  tenantId: string;
+  domain: string;
+  siteRootUrl: string;
+  wmRegistration?: WmDefinitionRegistrationResult;
+}> {
   const tenantId = tenantIdFromSiteUrl(input.siteRootUrl);
-  await setActiveTenantForUser(input.email, input.userId, tenantId);
-  return { tenantId, domain: tenantId, siteRootUrl: input.siteRootUrl };
+  const { wmRegistration } = await setActiveTenantForUser(input.email, input.userId, tenantId);
+  return { tenantId, domain: tenantId, siteRootUrl: input.siteRootUrl, wmRegistration };
 }
 
 export async function setActiveTenantForUser(
   email: string,
   userId: string,
   tenantId: string,
-): Promise<{ tenantId: string; role: string }> {
+): Promise<{ tenantId: string; role: string; wmRegistration?: WmDefinitionRegistrationResult }> {
   const normalized = tenantId.trim();
   if (!normalized) {
     throw new Error('tenantId is required');
   }
+
+  const existingRole = await prisma.askbUserRole.findUnique({
+    where: { email_tenantId: { email, tenantId: normalized } },
+  });
 
   await prisma.askbUserRole.updateMany({
     where: { email },
@@ -179,7 +199,12 @@ export async function setActiveTenantForUser(
     },
   });
 
-  return { tenantId: role.tenantId, role: role.role };
+  let wmRegistration: WmDefinitionRegistrationResult | undefined;
+  if (!existingRole) {
+    wmRegistration = await ensureKnowledgeWmDefinitionsForTenant(normalized);
+  }
+
+  return { tenantId: role.tenantId, role: role.role, wmRegistration };
 }
 
 /**
@@ -192,7 +217,11 @@ export async function maybePromoteTenantForFirstAgent(input: {
   brandName?: string;
   agentName: string;
   agentId: string;
-}): Promise<{ tenantId: string; promoted: boolean }> {
+}): Promise<{
+  tenantId: string;
+  promoted: boolean;
+  wmRegistration?: WmDefinitionRegistrationResult;
+}> {
   const agentCount = await prisma.askbAgent.count({
     where: { userId: input.userId },
   });
@@ -207,8 +236,12 @@ export async function maybePromoteTenantForFirstAgent(input: {
   });
   const domainTenant = domainFromCanonicalUrl(latestBinding?.canonicalUrl);
   if (domainTenant) {
-    await setActiveTenantForUser(input.email, input.userId, domainTenant);
-    return { tenantId: domainTenant, promoted: true };
+    const { wmRegistration } = await setActiveTenantForUser(
+      input.email,
+      input.userId,
+      domainTenant,
+    );
+    return { tenantId: domainTenant, promoted: true, wmRegistration };
   }
 
   const nextTenantId = deriveOperatorTenantId({
@@ -221,6 +254,10 @@ export async function maybePromoteTenantForFirstAgent(input: {
     return { tenantId: input.currentTenantId, promoted: false };
   }
 
-  await setActiveTenantForUser(input.email, input.userId, nextTenantId);
-  return { tenantId: nextTenantId, promoted: true };
+  const { wmRegistration } = await setActiveTenantForUser(
+    input.email,
+    input.userId,
+    nextTenantId,
+  );
+  return { tenantId: nextTenantId, promoted: true, wmRegistration };
 }

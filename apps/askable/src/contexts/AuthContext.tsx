@@ -105,6 +105,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const { session } = JSON.parse(authData);
       if (!session?.access_token) {
+        localStorage.removeItem('auth');
+        setUser(null);
+        setTenants([]);
         setLoading(false);
         return;
       }
@@ -168,12 +171,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await response.json();
 
       if (response.ok) {
+        if (!data.session?.access_token) {
+          throw new Error(
+            data.error ||
+              'Sign-in succeeded but no session was issued. Confirm your email or contact support.',
+          );
+        }
         localStorage.setItem('auth', JSON.stringify(data));
         setUser(data.user);
         return true;
       }
       throw new Error(data.error || 'Login failed');
-    } catch {
+    } catch (error) {
+      if (error instanceof Error) {
+        throw error;
+      }
       return false;
     }
   };

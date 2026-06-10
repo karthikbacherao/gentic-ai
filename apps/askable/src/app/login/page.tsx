@@ -19,6 +19,13 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 
+const outlinedFieldSx = {
+  '& .MuiInputLabel-root': {
+    backgroundColor: 'background.paper',
+    px: 0.5,
+  },
+};
+
 export default function LoginPage() {
   const [isLogin, setIsLogin] = React.useState(true);
   const [email, setEmail] = React.useState('');
@@ -29,24 +36,29 @@ export default function LoginPage() {
   const router = useRouter();
   const { login } = useAuth();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     setError('');
 
     try {
-      const success = await login(email, password, isLogin ? undefined : name);
+      const success = await login(email.trim(), password, isLogin ? undefined : name.trim());
 
       if (success) {
         router.push('/askable');
       } else {
         setError('Authentication failed. Please check your credentials.');
       }
-    } catch (err) {
-      setError('Network error. Please try again.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Network error. Please try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const toggleMode = () => {
+    setIsLogin((prev) => !prev);
+    setError('');
   };
 
   return (
@@ -60,7 +72,7 @@ export default function LoginPage() {
           <Box sx={{ flex: 1, order: { xs: 2, md: 1 } }}>
             <Box sx={{ textAlign: { xs: 'center', md: 'left' } }}>
               <Box sx={{ mb: 4, display: 'flex', justifyContent: { xs: 'center', md: 'flex-start' } }}>
-								{/* @ts-ignore */}
+                {/* @ts-ignore */}
                 <Image src="/gentic-logo.png" alt="Gentic Logo" width={120} height={40} priority />
               </Box>
 
@@ -154,44 +166,82 @@ export default function LoginPage() {
                   </Alert>
                 )}
 
-                <form onSubmit={handleSubmit}>
-                  <Stack spacing={3}>
+                <Box
+                  component="form"
+                  onSubmit={handleSubmit}
+                  noValidate
+                  autoComplete="on"
+                >
+                  <Stack spacing={2.5}>
                     {!isLogin && (
                       <TextField
                         fullWidth
-                        label="Full Name"
+                        required
+                        id="signup-name"
+                        name="name"
+                        label="Full name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        required={!isLogin}
+                        autoComplete="name"
+                        variant="outlined"
                         disabled={loading}
+                        sx={outlinedFieldSx}
+                        InputLabelProps={{ shrink: true }}
                       />
                     )}
 
                     <TextField
                       fullWidth
+                      required
+                      id="login-email"
+                      name="email"
                       type="email"
-                      label="Email Address"
+                      label="Email address"
+                      placeholder="you@company.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      required
+                      autoComplete="email"
+                      inputMode="email"
+                      variant="outlined"
                       disabled={loading}
+                      sx={outlinedFieldSx}
+                      InputLabelProps={{ shrink: true }}
                     />
 
                     <TextField
                       fullWidth
+                      required
+                      id="login-password"
+                      name="password"
                       type="password"
                       label="Password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      required
+                      autoComplete={isLogin ? 'current-password' : 'new-password'}
+                      variant="outlined"
                       disabled={loading}
+                      sx={outlinedFieldSx}
+                      InputLabelProps={{ shrink: true }}
                     />
 
-                    <Button type="submit" fullWidth variant="contained" size="large" disabled={loading} sx={{ py: 1.5 }}>
-                      {loading ? <CircularProgress size={24} color="inherit" /> : isLogin ? 'Sign In' : 'Create Account'}
+                    <Button
+                      type="submit"
+                      fullWidth
+                      variant="contained"
+                      size="large"
+                      disabled={loading}
+                      sx={{ py: 1.5, mt: 0.5 }}
+                    >
+                      {loading ? (
+                        <CircularProgress size={24} color="inherit" />
+                      ) : isLogin ? (
+                        'Sign in'
+                      ) : (
+                        'Create account'
+                      )}
                     </Button>
                   </Stack>
-                </form>
+                </Box>
 
                 <Divider sx={{ my: 3 }}>
                   <Typography variant="body2" color="text.secondary">
@@ -204,11 +254,9 @@ export default function LoginPage() {
                     {isLogin ? "Don't have an account? " : 'Already have an account? '}
                     <Link
                       component="button"
+                      type="button"
                       variant="body2"
-                      onClick={() => {
-                        setIsLogin(!isLogin);
-                        setError('');
-                      }}
+                      onClick={toggleMode}
                       sx={{ textDecoration: 'none' }}
                     >
                       {isLogin ? 'Sign up' : 'Sign in'}

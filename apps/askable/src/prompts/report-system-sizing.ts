@@ -84,19 +84,8 @@ export function reportSystemPromptSizing(
   logSectionWarnings(
     warnings,
     options.warnLogger
-      ? (warning, ctx) =>
-          options.warnLogger!('system_prompt.sizing.overflow', {
-            ...ctx,
-            code: warning.code,
-            sectionId: warning.sectionId,
-            message: warning.message,
-            estimatedTokens: warning.estimatedTokens,
-            budgetTokens: warning.budgetTokens,
-            overflowTokens: Math.max(
-              0,
-              warning.estimatedTokens - warning.budgetTokens,
-            ),
-          })
+      ? (_event, payload) =>
+          options.warnLogger!('system_prompt.sizing.overflow', payload)
       : undefined,
     options.logContext,
   );

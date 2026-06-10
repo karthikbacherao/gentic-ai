@@ -21,7 +21,8 @@ import { useSearchParams } from 'next/navigation';
 type AgentOption = { id: string; name: string; status: string };
 
 export function DashboardPlayground() {
-  const { getAuthHeaders } = useAuth();
+  const { user, getAuthHeaders } = useAuth();
+  const activeTenantId = user?.tenantId ?? '';
   const searchParams = useSearchParams();
   const agentFromQuery = searchParams.get('agentId') ?? '';
 
@@ -35,6 +36,8 @@ export function DashboardPlayground() {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setSelectedId(agentFromQuery);
     adminFetch<{ agents: AgentOption[] }>('/api/askable/admin/agents', headers)
       .then((data) => {
         const list = data.agents ?? [];
@@ -43,11 +46,16 @@ export function DashboardPlayground() {
           setSelectedId(agentFromQuery);
         } else if (list.length === 1) {
           setSelectedId(list[0].id);
+        } else {
+          setSelectedId('');
         }
       })
-      .catch(() => setAgents([]))
+      .catch(() => {
+        setAgents([]);
+        setSelectedId('');
+      })
       .finally(() => setLoading(false));
-  }, [getAuthHeaders, agentFromQuery]);
+  }, [getAuthHeaders, agentFromQuery, activeTenantId]);
 
   return (
     <>

@@ -182,6 +182,13 @@ function readOptionalConfigString(
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function asConfigRecord(value: unknown): Record<string, unknown> | undefined {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return undefined;
+}
+
 /** Gemini prebuilt voice names used for resolution from voiceParameters. */
 export const VOICES = {
   MALE_FIRM: 'Orus',
@@ -286,25 +293,24 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
 
     // Extract language code from configuration
     // This is used for multilingual phone call agents
-    const languageCode = 
-      config?.languageCode || 
-      config?.language || 
-      config?.lang ||
-      undefined;
+    const languageCode =
+      readOptionalConfigString(config, 'languageCode') ||
+      readOptionalConfigString(config, 'language') ||
+      readOptionalConfigString(config, 'lang');
 
     // Extract allowed domains from configuration or deployment settings
-    const allowedDomains = 
-      config?.allowedDomains || 
-      config?.deploymentSettings?.allowedDomains ||
+    const deploymentSettings = asConfigRecord(config.deploymentSettings);
+    const allowedDomains =
+      config?.allowedDomains ||
+      deploymentSettings?.allowedDomains ||
       [];
 
     // Extract widget UI config (color, status texts for askable-ws)
-    const widgetUi = config?.widgetUi
+    const rawWidgetUi = asConfigRecord(config.widgetUi);
+    const widgetUi = rawWidgetUi
       ? {
-          color: config.widgetUi.color,
-          statusTexts: config.widgetUi.statusTexts && typeof config.widgetUi.statusTexts === 'object'
-            ? config.widgetUi.statusTexts
-            : undefined,
+          color: typeof rawWidgetUi.color === 'string' ? rawWidgetUi.color : undefined,
+          statusTexts: asConfigRecord(rawWidgetUi.statusTexts) as WidgetStatusTexts | undefined,
         }
       : undefined;
 
@@ -334,12 +340,13 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
 
     // E-commerce integration: enable e-commerce features if flag is set
     const enableEcommerce = config?.enableEcommerce === true;
-    const eCommerce = config?.eCommerce && typeof config.eCommerce === 'object'
+    const rawECommerce = asConfigRecord(config.eCommerce);
+    const eCommerce = rawECommerce
       ? {
-          shopifyUrl: config.eCommerce.shopifyUrl,
-          enableSearchProducts: config.eCommerce.enableSearchProducts === true,
-          enableAddToCart: config.eCommerce.enableAddToCart === true,
-          enableBeginCheckout: config.eCommerce.enableBeginCheckout === true,
+          shopifyUrl: typeof rawECommerce.shopifyUrl === 'string' ? rawECommerce.shopifyUrl : undefined,
+          enableSearchProducts: rawECommerce.enableSearchProducts === true,
+          enableAddToCart: rawECommerce.enableAddToCart === true,
+          enableBeginCheckout: rawECommerce.enableBeginCheckout === true,
         }
       : undefined;
 
@@ -351,25 +358,21 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
 
     // AS-W-2-6: sales handoff (enableHandoff + handoffConfig)
     const enableHandoff = config?.enableHandoff === true;
-    const rawHandoff = config?.handoffConfig && typeof config.handoffConfig === 'object' ? config.handoffConfig : undefined;
+    const rawHandoff = asConfigRecord(config.handoffConfig);
+    const rawHandoffQual = rawHandoff ? asConfigRecord(rawHandoff.qualificationConfig) : undefined;
     const handoffConfig: HandoffConfig | undefined = rawHandoff
       ? {
-          qualificationConfig:
-            rawHandoff.qualificationConfig && typeof rawHandoff.qualificationConfig === 'object'
-              ? {
-                  guidelines:
-                    typeof rawHandoff.qualificationConfig.guidelines === 'string'
-                      ? rawHandoff.qualificationConfig.guidelines
-                      : undefined,
-                  questions: Array.isArray(rawHandoff.qualificationConfig.questions)
-                    ? rawHandoff.qualificationConfig.questions.filter((q: unknown) => typeof q === 'string')
-                    : undefined,
-                  minAnswers:
-                    typeof rawHandoff.qualificationConfig.minAnswers === 'number'
-                      ? rawHandoff.qualificationConfig.minAnswers
-                      : undefined,
-                }
-              : undefined,
+          qualificationConfig: rawHandoffQual
+            ? {
+                guidelines:
+                  typeof rawHandoffQual.guidelines === 'string' ? rawHandoffQual.guidelines : undefined,
+                questions: Array.isArray(rawHandoffQual.questions)
+                  ? rawHandoffQual.questions.filter((q: unknown) => typeof q === 'string')
+                  : undefined,
+                minAnswers:
+                  typeof rawHandoffQual.minAnswers === 'number' ? rawHandoffQual.minAnswers : undefined,
+              }
+            : undefined,
           handoffPhoneNumbers: Array.isArray(rawHandoff.handoffPhoneNumbers)
             ? rawHandoff.handoffPhoneNumbers.filter((p: unknown) => typeof p === 'string')
             : undefined,
@@ -377,13 +380,14 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       : undefined;
 
     // Voice: explicit name or voiceParameters (gender, multilingual); future: more characteristics
+    const voice = asConfigRecord(config.voice);
     const voiceName =
       typeof config?.voiceName === 'string' && config.voiceName.trim()
         ? config.voiceName.trim()
-        : (config?.voice?.name && typeof config.voice.name === 'string' && config.voice.name.trim()
-            ? config.voice.name.trim()
+        : (voice?.name && typeof voice.name === 'string' && voice.name.trim()
+            ? voice.name.trim()
             : undefined);
-    const rawVp = config?.voiceParameters && typeof config.voiceParameters === 'object' ? config.voiceParameters : undefined;
+    const rawVp = asConfigRecord(config.voiceParameters);
     const voiceParameters: VoiceParameters | undefined = rawVp
       ? {
           genderSuggestion:
@@ -395,7 +399,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       : undefined;
 
     // AS-WS-2-8: LeadsQual config
-    const rawLeadsQual = config?.leadsQualConfig && typeof config.leadsQualConfig === 'object' ? config.leadsQualConfig : undefined;
+    const rawLeadsQual = asConfigRecord(config.leadsQualConfig);
     const leadsQualConfig: LeadsQualConfig | undefined = rawLeadsQual
       ? {
           guidelines: typeof rawLeadsQual.guidelines === 'string' ? rawLeadsQual.guidelines : undefined,
@@ -406,7 +410,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         }
       : undefined;
 
-    const rawCrm = config?.leadsQualCrmConfig && typeof config.leadsQualCrmConfig === 'object' ? config.leadsQualCrmConfig : undefined;
+    const rawCrm = asConfigRecord(config.leadsQualCrmConfig);
     const leadsQualCrmConfig: LeadsQualCrmConfig | undefined = rawCrm
       ? {
           enabled: rawCrm.enabled === true,
@@ -417,7 +421,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       : undefined;
 
     // AS-WS-2-9: PreSales config (when agent type is presales)
-    const rawPresales = config?.preSalesConfig && typeof config.preSalesConfig === 'object' ? config.preSalesConfig : undefined;
+    const rawPresales = asConfigRecord(config.preSalesConfig);
     const preSalesConfig: PreSalesConfig | undefined = rawPresales && agentTypeLower === 'presales'
       ? (() => {
           const outcomes = Array.isArray(rawPresales.outcomes)
@@ -436,7 +440,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
                 };
               })
             : undefined;
-          const sched = rawPresales.scheduleCallConfig && typeof rawPresales.scheduleCallConfig === 'object' ? rawPresales.scheduleCallConfig as Record<string, unknown> : undefined;
+          const sched = asConfigRecord(rawPresales.scheduleCallConfig);
           const scheduleCallConfig: PresalesScheduleCallConfig | undefined = sched
             ? {
                 bookingUrl: typeof sched.bookingUrl === 'string' ? sched.bookingUrl : undefined,
@@ -444,20 +448,24 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
                 guidelines: typeof sched.guidelines === 'string' ? sched.guidelines : undefined,
               }
             : undefined;
-          const rawTransfer = rawPresales.transferConfig && typeof rawPresales.transferConfig === 'object' ? rawPresales.transferConfig : undefined;
+          const rawTransfer = asConfigRecord(rawPresales.transferConfig);
+          const rawTransferQual = rawTransfer ? asConfigRecord(rawTransfer.qualificationConfig) : undefined;
           const transferConfig: HandoffConfig | undefined = rawTransfer
             ? {
-                qualificationConfig:
-                  rawTransfer.qualificationConfig && typeof rawTransfer.qualificationConfig === 'object'
-                    ? {
-                        guidelines: typeof (rawTransfer.qualificationConfig as Record<string, unknown>).guidelines === 'string' ? (rawTransfer.qualificationConfig as Record<string, unknown>).guidelines as string : undefined,
-                        questions: Array.isArray((rawTransfer.qualificationConfig as Record<string, unknown>).questions)
-                          ? ((rawTransfer.qualificationConfig as Record<string, unknown>).questions as unknown[]).filter((q: unknown): q is string => typeof q === 'string')
-                          : undefined,
-                        minAnswers: typeof (rawTransfer.qualificationConfig as Record<string, unknown>).minAnswers === 'number' ? (rawTransfer.qualificationConfig as Record<string, unknown>).minAnswers as number : undefined,
-                      }
-                    : undefined,
-                handoffPhoneNumbers: Array.isArray(rawTransfer.handoffPhoneNumbers) ? (rawTransfer.handoffPhoneNumbers as unknown[]).filter((p: unknown): p is string => typeof p === 'string') : undefined,
+                qualificationConfig: rawTransferQual
+                  ? {
+                      guidelines:
+                        typeof rawTransferQual.guidelines === 'string' ? rawTransferQual.guidelines : undefined,
+                      questions: Array.isArray(rawTransferQual.questions)
+                        ? rawTransferQual.questions.filter((q: unknown): q is string => typeof q === 'string')
+                        : undefined,
+                      minAnswers:
+                        typeof rawTransferQual.minAnswers === 'number' ? rawTransferQual.minAnswers : undefined,
+                    }
+                  : undefined,
+                handoffPhoneNumbers: Array.isArray(rawTransfer.handoffPhoneNumbers)
+                  ? rawTransfer.handoffPhoneNumbers.filter((p: unknown): p is string => typeof p === 'string')
+                  : undefined,
               }
             : undefined;
           return { outcomes, workflows, scheduleCallConfig, transferConfig };

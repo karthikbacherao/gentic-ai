@@ -59,7 +59,8 @@ const DEFAULT_PROFILE_JSON = JSON.stringify(
 );
 
 export default function AskableAdminIntegrationsPage() {
-  const { getAuthHeaders } = useAuth();
+  const { user, getAuthHeaders } = useAuth();
+  const activeTenantId = user?.tenantId ?? '';
   const [authHeaders, setAuthHeaders] = React.useState<Record<string, string>>(
     {},
   );
@@ -116,8 +117,9 @@ export default function AskableAdminIntegrationsPage() {
   }, [authHeaders, hasAuth, selectedId]);
 
   React.useEffect(() => {
+    setSelectedId(null);
     loadConnections();
-  }, [loadConnections]);
+  }, [loadConnections, activeTenantId]);
 
   React.useEffect(() => {
     if (!hasAuth || !newVendor) {

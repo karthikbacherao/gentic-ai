@@ -13,6 +13,8 @@
  * section build results, sizing warnings, and per-block input shapes.
  */
 
+export type { UserSectionSizingConfig, SystemPromptSizingConfig } from './sizing-config';
+
 /** Warning codes emitted when a section exceeds its token budget or is empty. */
 export type SectionWarningCode =
   | 'SECTION_OVERFLOW'

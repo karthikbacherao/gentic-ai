@@ -23,7 +23,7 @@ const registerSchema = z.object({
   compile: z.boolean().optional(),
 });
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await resolveAdminSession(request);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ success: true, definitions, source: 'database' });
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await resolveAdminSession(request);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });

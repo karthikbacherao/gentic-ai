@@ -10,7 +10,8 @@ import Link from 'next/link';
 import { AgentsGrid, type AgentRow } from '@/components/operator/AgentsGrid';
 
 export default function AgentsListPage() {
-  const { getAuthHeaders } = useAuth();
+  const { user, getAuthHeaders } = useAuth();
+  const activeTenantId = user?.tenantId ?? '';
   const [agents, setAgents] = React.useState<AgentRow[]>([]);
   const [loading, setLoading] = React.useState(true);
 
@@ -20,11 +21,12 @@ export default function AgentsListPage() {
       setLoading(false);
       return;
     }
+    setLoading(true);
     adminFetch<{ agents: AgentRow[] }>('/api/askable/admin/agents', headers)
       .then((data) => setAgents(data.agents ?? []))
       .catch(() => setAgents([]))
       .finally(() => setLoading(false));
-  }, [getAuthHeaders]);
+  }, [getAuthHeaders, activeTenantId]);
 
   return (
     <>

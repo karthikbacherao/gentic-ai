@@ -26,7 +26,7 @@ import AddIcon from '@mui/icons-material/Add';
 import { PageHeader, OnboardingStepCard } from '@repo/ui/dashboard';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
-import { askableKnowledgePage } from '@/cms/askable-dashboard';
+import { askableKnowledgePage, askableLaunchWizard } from '@/cms/askable-dashboard';
 import { adminFetch } from '@/lib/admin/admin-fetch';
 import { AgentsGrid, type AgentRow } from '@/components/operator/AgentsGrid';
 
@@ -50,8 +50,16 @@ function knowledgeSkipStorageKey(tenantId: string) {
   return `${KNOWLEDGE_SKIP_KEY}:${tenantId}`;
 }
 
+function normalizeSiteUrl(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export function AskableDashboardHome() {
-  const { user, getAuthHeaders } = useAuth();
+  const { user, getAuthHeaders, switchTenant } = useAuth();
+  const activeTenantId = user?.tenantId ?? '';
   const [loading, setLoading] = React.useState(true);
   const [agents, setAgents] = React.useState<AgentRow[]>([]);
   const [collections, setCollections] = React.useState<Collection[]>([]);
@@ -61,7 +69,9 @@ export function AskableDashboardHome() {
 
   const [websiteOpen, setWebsiteOpen] = React.useState(false);
   const [websiteUrl, setWebsiteUrl] = React.useState('');
-  const [crawlMode, setCrawlMode] = React.useState<'BASIC' | 'SITEMAP' | 'FULL_SITE'>('BASIC');
+  const [crawlMode, setCrawlMode] = React.useState<'BASIC' | 'SITEMAP' | 'FULL_SITE'>(
+    askableLaunchWizard.defaultCrawlMode,
+  );
   const [crawlSubmitting, setCrawlSubmitting] = React.useState(false);
   const [crawlMessage, setCrawlMessage] = React.useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -93,16 +103,16 @@ export function AskableDashboardHome() {
     } finally {
       setLoading(false);
     }
-  }, [getAuthHeaders]);
+  }, [getAuthHeaders, activeTenantId]);
 
   React.useEffect(() => {
     refresh();
   }, [refresh]);
 
   React.useEffect(() => {
-    if (!user?.tenantId) return;
-    setKnowledgeSkipped(localStorage.getItem(knowledgeSkipStorageKey(user.tenantId)) === '1');
-  }, [user?.tenantId]);
+    if (!activeTenantId) return;
+    setKnowledgeSkipped(localStorage.getItem(knowledgeSkipStorageKey(activeTenantId)) === '1');
+  }, [activeTenantId]);
 
   const docCount = collections.reduce((n, c) => n + (c.publication?.sourceDocumentCount ?? 0), 0);
   const chunkCount = collections.reduce((n, c) => n + (c.publication?.sourceChunkCount ?? 0), 0);
@@ -117,18 +127,43 @@ export function AskableDashboardHome() {
   const hasAgent = agents.length > 0;
 
   const handleStartCrawl = async () => {
-    if (!websiteUrl.trim()) return;
+    const normalizedUrl = normalizeSiteUrl(websiteUrl);
+    if (!normalizedUrl) return;
+
+    const headers = getAuthHeaders();
+    if (!headers.Authorization) {
+      setCrawlMessage({
+        type: 'error',
+        text: 'Your session is missing or expired. Sign out and sign in again, then retry.',
+      });
+      return;
+    }
+
     setCrawlSubmitting(true);
     setCrawlMessage(null);
     try {
+      const added = await adminFetch<{ tenantId: string; domain: string; siteRootUrl: string }>(
+        '/api/askable/admin/tenants',
+        headers,
+        {
+          method: 'POST',
+          body: JSON.stringify({ action: 'add-website', siteRootUrl: normalizedUrl }),
+        },
+      );
+
+      await switchTenant(added.tenantId);
+
       const mode = askableKnowledgePage.crawlModes.find((m) => m.id === crawlMode);
       const defaultCol = collections.find((c) => c.isDefault) ?? collections[0];
       await adminFetch('/api/askable/admin/knowledge/crawl', getAuthHeaders(), {
         method: 'POST',
         body: JSON.stringify({
-          siteRootUrl: websiteUrl.trim(),
+          siteRootUrl: added.siteRootUrl,
           crawlMode,
-          maxPages: mode?.maxPages ?? undefined,
+          maxPages:
+            crawlMode === 'FULL_SITE'
+              ? mode?.maxPages ?? undefined
+              : askableLaunchWizard.defaultMaxPages,
           knowledgeCollectionId: defaultCol?.id,
         }),
       });
@@ -322,7 +357,7 @@ export function AskableDashboardHome() {
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Typography variant="body2" color="text.secondary">
-              We will crawl your site and index content for your agents (Basic mode: up to 25 pages).
+              We will crawl your site via sitemap and index up to 25 pages for your agents.
             </Typography>
             <TextField
               fullWidth

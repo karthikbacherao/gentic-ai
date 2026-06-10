@@ -22,8 +22,15 @@ type AddWebsiteDialogProps = {
   onAdded?: (domain: string) => void;
 };
 
+function normalizeSiteUrl(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export function AddWebsiteDialog({ open, onClose, onAdded }: AddWebsiteDialogProps) {
-  const { getAuthHeaders, updateUserTenant, refreshTenants } = useAuth();
+  const { getAuthHeaders, switchTenant } = useAuth();
   const [siteUrl, setSiteUrl] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
   const [message, setMessage] = React.useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -36,7 +43,9 @@ export function AddWebsiteDialog({ open, onClose, onAdded }: AddWebsiteDialogPro
   };
 
   const handleSubmit = async () => {
-    if (!siteUrl.trim()) return;
+    const normalizedUrl = normalizeSiteUrl(siteUrl);
+    if (!normalizedUrl) return;
+
     setSubmitting(true);
     setMessage(null);
     try {
@@ -46,24 +55,38 @@ export function AddWebsiteDialog({ open, onClose, onAdded }: AddWebsiteDialogPro
         headers,
         {
           method: 'POST',
-          body: JSON.stringify({ action: 'add-website', siteRootUrl: siteUrl.trim() }),
+          body: JSON.stringify({ action: 'add-website', siteRootUrl: normalizedUrl }),
         },
       );
 
-      await adminFetch('/api/askable/admin/knowledge/crawl', headers, {
-        method: 'POST',
-        body: JSON.stringify({
-          siteRootUrl: added.siteRootUrl,
-          crawlMode: 'BASIC',
-          maxPages: 25,
-        }),
-      });
+      await switchTenant(added.tenantId);
 
-      updateUserTenant(added.tenantId);
-      await refreshTenants();
-      setMessage({ type: 'success', text: `Added ${added.domain} and started knowledge crawl.` });
+      let crawlNote = '';
+      try {
+        await adminFetch('/api/askable/admin/knowledge/crawl', getAuthHeaders(), {
+          method: 'POST',
+          body: JSON.stringify({
+            siteRootUrl: added.siteRootUrl,
+            crawlMode: 'BASIC',
+            maxPages: 25,
+          }),
+        });
+        crawlNote = ' Knowledge crawl started.';
+      } catch (crawlError) {
+        crawlNote =
+          crawlError instanceof Error
+            ? ` Website added, but crawl could not start: ${crawlError.message}`
+            : ' Website added, but crawl could not start.';
+      }
+
+      setMessage({
+        type: crawlNote.includes('could not start') ? 'error' : 'success',
+        text: `Added ${added.domain}.${crawlNote}`,
+      });
       onAdded?.(added.domain);
-      setTimeout(handleClose, 1200);
+      if (!crawlNote.includes('could not start')) {
+        setTimeout(handleClose, 1200);
+      }
     } catch (e) {
       setMessage({
         type: 'error',
@@ -89,6 +112,15 @@ export function AddWebsiteDialog({ open, onClose, onAdded }: AddWebsiteDialogPro
             value={siteUrl}
             onChange={(e) => setSiteUrl(e.target.value)}
             disabled={submitting}
+            variant="outlined"
+            autoComplete="url"
+            InputLabelProps={{ shrink: true }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void handleSubmit();
+              }
+            }}
           />
           {message && <Alert severity={message.type}>{message.text}</Alert>}
         </Stack>
@@ -97,7 +129,7 @@ export function AddWebsiteDialog({ open, onClose, onAdded }: AddWebsiteDialogPro
         <Button onClick={handleClose} disabled={submitting}>Cancel</Button>
         <Button
           variant="contained"
-          onClick={handleSubmit}
+          onClick={() => void handleSubmit()}
           disabled={!siteUrl.trim() || submitting}
           startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
         >

@@ -22,6 +22,13 @@ export const askableDashboardNav = {
   ],
 } as const;
 
+export const askableLaunchWizard = {
+  defaultCrawlMode: 'SITEMAP' as const,
+  defaultMaxPages: 25,
+  websiteCrawlDescription:
+    'We will crawl your site via sitemap and index up to 25 pages for your agents.',
+} as const;
+
 export const askableKnowledgePage = {
   title: 'Knowledge',
   subtitle: 'Crawl websites, upload documents, and monitor ingestion jobs.',

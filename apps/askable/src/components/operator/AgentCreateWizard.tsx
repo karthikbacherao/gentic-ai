@@ -51,6 +51,7 @@ type KnowledgeCollection = {
 
 export function AgentCreateWizard() {
   const { user, getAuthHeaders, updateUserTenant, refreshTenants } = useAuth();
+  const activeTenantId = user?.tenantId ?? '';
   const router = useRouter();
   const [activeStep, setActiveStep] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
@@ -78,6 +79,7 @@ export function AgentCreateWizard() {
   React.useEffect(() => {
     const headers = getAuthHeaders();
     if (!headers.Authorization) return;
+    setKnowledgeCollectionId('');
     adminFetch<{ collections: KnowledgeCollection[] }>(
       '/api/askable/admin/knowledge/collections',
       headers,
@@ -85,10 +87,13 @@ export function AgentCreateWizard() {
       .then((data) => {
         setCollections(data.collections ?? []);
         const defaultCol = data.collections?.find((c) => c.isDefault);
-        if (defaultCol) setKnowledgeCollectionId(defaultCol.id);
+        setKnowledgeCollectionId(defaultCol?.id ?? data.collections?.[0]?.id ?? '');
       })
-      .catch(() => undefined);
-  }, [getAuthHeaders]);
+      .catch(() => {
+        setCollections([]);
+        setKnowledgeCollectionId('');
+      });
+  }, [getAuthHeaders, activeTenantId]);
 
   React.useEffect(() => {
     const trimmed = name.trim();

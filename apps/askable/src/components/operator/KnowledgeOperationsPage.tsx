@@ -66,7 +66,8 @@ function statusColor(status: string): 'default' | 'success' | 'warning' | 'error
 }
 
 export function KnowledgeOperationsPage() {
-  const { getAuthHeaders } = useAuth();
+  const { user, getAuthHeaders } = useAuth();
+  const activeTenantId = user?.tenantId ?? '';
   const [tab, setTab] = React.useState(0);
   const [collections, setCollections] = React.useState<Collection[]>([]);
   const [jobs, setJobs] = React.useState<IngestJob[]>([]);
@@ -78,6 +79,12 @@ export function KnowledgeOperationsPage() {
   const [pageUrl, setPageUrl] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    setCollectionId('');
+    setSiteUrl('');
+    setPageUrl('');
+  }, [activeTenantId]);
 
   const refresh = React.useCallback(async () => {
     const headers = getAuthHeaders();
@@ -93,17 +100,14 @@ export function KnowledgeOperationsPage() {
       ]);
       setCollections(colData.collections ?? []);
       setJobs(jobData.jobs ?? []);
-      setCollectionId((prev) => {
-        if (prev) return prev;
-        const defaultCol = colData.collections?.find((c) => c.isDefault);
-        return defaultCol?.id ?? colData.collections?.[0]?.id ?? '';
-      });
+      const defaultCol = colData.collections?.find((c) => c.isDefault);
+      setCollectionId(defaultCol?.id ?? colData.collections?.[0]?.id ?? '');
     } catch (e) {
       setMessage({ type: 'error', text: e instanceof Error ? e.message : 'Failed to load' });
     } finally {
       setLoading(false);
     }
-  }, [getAuthHeaders]);
+  }, [getAuthHeaders, activeTenantId]);
 
   React.useEffect(() => {
     refresh();

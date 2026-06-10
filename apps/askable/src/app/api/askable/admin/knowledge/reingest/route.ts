@@ -14,7 +14,7 @@ const bodySchema = z.object({
   message: 'jobId or sourceDocumentId is required',
 });
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await resolveAdminSession(request);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });

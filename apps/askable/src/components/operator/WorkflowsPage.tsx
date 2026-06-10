@@ -33,7 +33,8 @@ type WorkflowDefinition = {
 };
 
 export function WorkflowsPage() {
-  const { getAuthHeaders } = useAuth();
+  const { user, getAuthHeaders } = useAuth();
+  const activeTenantId = user?.tenantId ?? '';
   const [definitions, setDefinitions] = React.useState<WorkflowDefinition[]>([]);
   const [definitionKey, setDefinitionKey] = React.useState('tenant.lead-followup');
   const [definitionVersion, setDefinitionVersion] = React.useState('1.0.0');
@@ -62,7 +63,7 @@ export function WorkflowsPage() {
     } finally {
       setLoading(false);
     }
-  }, [getAuthHeaders]);
+  }, [getAuthHeaders, activeTenantId]);
 
   React.useEffect(() => {
     refresh();
