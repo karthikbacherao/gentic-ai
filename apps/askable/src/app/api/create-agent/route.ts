@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
+import { invalidateModelCache } from '@repo/prisma-extension-redis';
 import { resolveAdminSession } from '@/lib/integrations/admin-session';
 import { assertUserMayAccessTenant } from '@/lib/admin/tenant-registry';
 
@@ -337,6 +338,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         updatedAt: true,
       },
     });
+
+    await invalidateModelCache('AskbAgent');
 
     return NextResponse.json(
       {

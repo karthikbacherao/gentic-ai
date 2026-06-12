@@ -7,11 +7,17 @@ import {
 import type { RedisOptions } from 'iovalkey';
 import { EXCLUDED_FROM_AUTO_CACHE } from './models';
 
-/** TTL seconds — hot agent config (widget, voice, WS, Exotel connect). */
-export const TTL_ASKB_AGENT_HOT = 60 * 60 * 24 * 7; // 7 days
+/** TTL seconds — AskbAgent (same as extension default auto-cache). */
+export const TTL_ASKB_AGENT = 300;
 
 /** Stale-while-revalidate: serve stale for this many seconds after TTL expiry. */
-export const SWR_ASKB_AGENT_HOT = 30; // 30 seconds
+export const SWR_ASKB_AGENT = 30;
+
+/** @deprecated Use {@link TTL_ASKB_AGENT}. */
+export const TTL_ASKB_AGENT_HOT = TTL_ASKB_AGENT;
+
+/** @deprecated Use {@link SWR_ASKB_AGENT}. */
+export const SWR_ASKB_AGENT_HOT = SWR_ASKB_AGENT;
 
 export const TTL_ASKB_WEBSITE = 3600;
 export const SWR_ASKB_WEBSITE = 30;
@@ -40,8 +46,8 @@ export function buildAutoCacheConfig(): AutoCacheConfig {
     models: [
       {
         model: 'AskbAgent',
-        ttl: TTL_ASKB_AGENT_HOT,
-        stale: SWR_ASKB_AGENT_HOT,
+        ttl: TTL_ASKB_AGENT,
+        stale: SWR_ASKB_AGENT,
       },
       {
         model: 'AskbWebsite',

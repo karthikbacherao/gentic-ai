@@ -2,6 +2,8 @@ export {
   buildAutoCacheConfig,
   buildCacheConfig,
   createRedisExtension,
+  TTL_ASKB_AGENT,
+  SWR_ASKB_AGENT,
   TTL_ASKB_AGENT_HOT,
   SWR_ASKB_AGENT_HOT,
   TTL_ASKB_WEBSITE,
@@ -51,3 +53,6 @@ export {
   type PrismaWithRedisUncacheHelpers,
   type UncacheOptionsForModelInput,
 } from './uncacheOptionsForModel';
+
+export { prismaUncached, prismaUncachedArgs } from './prismaReadOptions';
+export { invalidateModelCache } from './invalidateModelCache';
