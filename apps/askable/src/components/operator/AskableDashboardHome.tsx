@@ -27,7 +27,18 @@ import { PageHeader, OnboardingStepCard } from '@repo/ui/dashboard';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { askableKnowledgePage, askableLaunchWizard } from '@/cms/askable-dashboard';
-import { adminFetch } from '@/lib/admin/admin-fetch';
+import {
+  adminAgentsListPath,
+  adminFetch,
+  adminKnowledgeCollectionsPath,
+  adminKnowledgeJobsPath,
+} from '@/lib/admin/admin-fetch';
+import { isIngestJobStillRunning } from '@/lib/admin/ingest-job-ui';
+import {
+  hasWebsiteOnboarding,
+  markWebsiteOnboarding,
+  mergeWebsiteCollection,
+} from '@/lib/admin/onboarding-state';
 import { AgentsGrid, type AgentRow } from '@/components/operator/AgentsGrid';
 
 type Collection = {
@@ -42,7 +53,14 @@ type Collection = {
 
 type Binding = { id: string; canonicalUrl: string | null };
 
-type IngestJob = { id: string; status: string };
+type IngestJob = {
+  id: string;
+  status: string;
+  payload?: unknown;
+  crawlCheckpoint?: { status?: string | null } | null;
+};
+
+type TenantRow = { id: string; domain: string | null };
 
 const KNOWLEDGE_SKIP_KEY = 'askable-onboarding-knowledge-skipped';
 
@@ -58,7 +76,7 @@ function normalizeSiteUrl(input: string): string {
 }
 
 export function AskableDashboardHome() {
-  const { user, getAuthHeaders, switchTenant } = useAuth();
+  const { user, loading: authLoading, getAuthHeaders, switchTenant } = useAuth();
   const activeTenantId = user?.tenantId ?? '';
   const [loading, setLoading] = React.useState(true);
   const [agents, setAgents] = React.useState<AgentRow[]>([]);
@@ -74,36 +92,52 @@ export function AskableDashboardHome() {
   );
   const [crawlSubmitting, setCrawlSubmitting] = React.useState(false);
   const [crawlMessage, setCrawlMessage] = React.useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [tenantHasDomain, setTenantHasDomain] = React.useState(false);
 
-  const refresh = React.useCallback(async () => {
+  const refresh = React.useCallback(async (options?: { silent?: boolean }) => {
+    if (authLoading || !user) {
+      return;
+    }
     const headers = getAuthHeaders();
     if (!headers.Authorization) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    const silent = options?.silent === true;
+    if (!silent) {
+      setLoading(true);
+    }
     try {
-      const [agentData, colData, jobData] = await Promise.all([
-        adminFetch<{ agents: AgentRow[] }>('/api/askable/admin/agents', headers),
+      const [agentData, colData, jobData, tenantData] = await Promise.all([
+        adminFetch<{ agents: AgentRow[] }>(adminAgentsListPath(user.tenantId), headers),
         adminFetch<{ collections: Collection[]; bindings: Binding[] }>(
-          '/api/askable/admin/knowledge/collections',
+          adminKnowledgeCollectionsPath(user.tenantId),
           headers,
         ),
-        adminFetch<{ jobs: IngestJob[] }>('/api/askable/admin/knowledge/jobs?parentOnly=1&limit=20', headers),
+        adminFetch<{ jobs: IngestJob[] }>(
+          adminKnowledgeJobsPath(user.tenantId, { parentOnly: true, limit: 20 }),
+          headers,
+        ),
+        adminFetch<{ tenants: TenantRow[] }>('/api/askable/admin/tenants', headers),
       ]);
+      const mergedCollections = mergeWebsiteCollection(user.tenantId, colData.collections ?? []);
       setAgents(agentData.agents ?? []);
-      setCollections(colData.collections ?? []);
+      setCollections(mergedCollections);
       setBindings(colData.bindings ?? []);
       setJobs(jobData.jobs ?? []);
+      const activeTenant = (tenantData.tenants ?? []).find((t) => t.id === user.tenantId);
+      setTenantHasDomain(Boolean(activeTenant?.domain));
     } catch {
       setAgents([]);
       setCollections([]);
       setBindings([]);
       setJobs([]);
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
-  }, [getAuthHeaders, activeTenantId]);
+  }, [authLoading, user, getAuthHeaders, activeTenantId]);
 
   React.useEffect(() => {
     refresh();
@@ -117,14 +151,25 @@ export function AskableDashboardHome() {
   const docCount = collections.reduce((n, c) => n + (c.publication?.sourceDocumentCount ?? 0), 0);
   const chunkCount = collections.reduce((n, c) => n + (c.publication?.sourceChunkCount ?? 0), 0);
   const activeAgents = agents.filter((a) => a.status === 'active').length;
-  const runningJobs = jobs.filter((j) => ['RUNNING', 'QUEUED', 'PENDING'].includes(String(j.status).toUpperCase())).length;
+  const runningJobs = jobs.filter((j) => isIngestJobStillRunning(j)).length;
 
-  const hasWebsite = bindings.length > 0 || jobs.length > 0;
-  const hasKnowledge =
-    docCount > 0 ||
-    knowledgeSkipped ||
-    jobs.some((j) => ['SUCCEEDED', 'COMPLETED'].includes(String(j.status).toUpperCase()));
+  const hasWebsite =
+    bindings.length > 0 ||
+    collections.some((c) => c.isDefault || c.name.toLowerCase().includes('website')) ||
+    jobs.length > 0 ||
+    tenantHasDomain ||
+    hasWebsiteOnboarding(activeTenantId);
+  const websiteProcessing = hasWebsite && runningJobs > 0 && docCount === 0;
+  const hasKnowledge = docCount > 0 || knowledgeSkipped || hasWebsite;
   const hasAgent = agents.length > 0;
+
+  React.useEffect(() => {
+    if (!websiteProcessing) return;
+    const timer = window.setInterval(() => {
+      void refresh({ silent: true });
+    }, 8_000);
+    return () => window.clearInterval(timer);
+  }, [websiteProcessing, refresh]);
 
   const handleStartCrawl = async () => {
     const normalizedUrl = normalizeSiteUrl(websiteUrl);
@@ -142,7 +187,12 @@ export function AskableDashboardHome() {
     setCrawlSubmitting(true);
     setCrawlMessage(null);
     try {
-      const added = await adminFetch<{ tenantId: string; domain: string; siteRootUrl: string }>(
+      const added = await adminFetch<{
+        tenantId: string;
+        domain: string;
+        siteRootUrl: string;
+        knowledgeCollectionId?: string;
+      }>(
         '/api/askable/admin/tenants',
         headers,
         {
@@ -151,11 +201,9 @@ export function AskableDashboardHome() {
         },
       );
 
-      await switchTenant(added.tenantId);
-
       const mode = askableKnowledgePage.crawlModes.find((m) => m.id === crawlMode);
       const defaultCol = collections.find((c) => c.isDefault) ?? collections[0];
-      await adminFetch('/api/askable/admin/knowledge/crawl', getAuthHeaders(), {
+      await adminFetch('/api/askable/admin/knowledge/crawl', headers, {
         method: 'POST',
         body: JSON.stringify({
           siteRootUrl: added.siteRootUrl,
@@ -164,16 +212,41 @@ export function AskableDashboardHome() {
             crawlMode === 'FULL_SITE'
               ? mode?.maxPages ?? undefined
               : askableLaunchWizard.defaultMaxPages,
-          knowledgeCollectionId: defaultCol?.id,
+          knowledgeCollectionId: added.knowledgeCollectionId ?? defaultCol?.id,
+          collectionKey: 'website',
+          collectionName: 'Website Sources',
+          skipWmRegistration: true,
+          autoAdvance: false,
         }),
       });
-      setCrawlMessage({ type: 'success', text: 'Website crawl started. Ingestion jobs are running in the background.' });
+
+      if (added.knowledgeCollectionId) {
+        markWebsiteOnboarding({
+          tenantId: added.tenantId,
+          collectionId: added.knowledgeCollectionId,
+          siteRootUrl: added.siteRootUrl,
+          domain: added.domain,
+        });
+      }
+
+      await switchTenant(added.tenantId);
       setWebsiteUrl('');
-      setTimeout(() => {
-        setWebsiteOpen(false);
-        setCrawlMessage(null);
-        refresh();
-      }, 1500);
+      setWebsiteOpen(false);
+      setCrawlMessage(null);
+      setTenantHasDomain(true);
+      if (added.knowledgeCollectionId) {
+        setCollections((prev) =>
+          mergeWebsiteCollection(added.tenantId, [
+            ...prev,
+            {
+              id: added.knowledgeCollectionId!,
+              name: 'Website Sources',
+              isDefault: true,
+            },
+          ]),
+        );
+      }
+      void refresh({ silent: true });
     } catch (e) {
       setCrawlMessage({
         type: 'error',
@@ -280,6 +353,7 @@ export function AskableDashboardHome() {
       description: 'Start a knowledge crawl from your primary website URL.',
       disabled: false,
       completed: hasWebsite,
+      processing: websiteProcessing,
     },
     {
       step: '2',
@@ -287,6 +361,7 @@ export function AskableDashboardHome() {
       description: 'Optional — upload FAQs, manuals, or additional URLs.',
       disabled: !hasWebsite,
       completed: hasKnowledge,
+      processing: false,
       optional: true,
     },
     {
@@ -295,6 +370,7 @@ export function AskableDashboardHome() {
       description: 'Configure role, channel, and persona for your voice agent.',
       disabled: !hasWebsite,
       completed: hasAgent,
+      processing: false,
     },
   ];
 
@@ -313,6 +389,10 @@ export function AskableDashboardHome() {
               description={s.description}
               disabled={s.disabled}
               completed={s.completed}
+              processing={s.processing}
+              processingNote={
+                s.step === '1' && s.processing ? askableLaunchWizard.websiteProcessingNote : undefined
+              }
               ctaComponent={
                 s.completed ? (
                   <Button variant="outlined" color="success" disabled>

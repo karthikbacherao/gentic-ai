@@ -156,7 +156,7 @@ export default function KnowledgeGraphDashboardPage() {
         | null
         | undefined
 
-      if (advance?.stage === 'fan_out_complete') {
+      if (advance?.stage === 'ingesting_pages' || advance?.stage === 'fan_out_complete') {
         setIngestionMsg(
           `Website added. Discovered ${advance.discoveredCount ?? 0} page(s), ` +
             `queued ${advance.pagesQueued ?? 0} ingest job(s) (crawl: ${crawlJson.job.id}).`,

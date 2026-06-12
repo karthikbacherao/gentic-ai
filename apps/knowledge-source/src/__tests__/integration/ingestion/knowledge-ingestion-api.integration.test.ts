@@ -7,6 +7,11 @@ const mocks = vi.hoisted(() => ({
   autoAdvanceFileIngestForJob: vi.fn(),
   startSiteCrawl: vi.fn(),
   advanceSiteCrawlPipelineForJob: vi.fn(),
+  scheduleSiteCrawlPipelineAdvance: vi.fn(),
+  ensureDefaultKnowledgeWmDefinitions: vi.fn(async () => ({
+    configured: true,
+    registered: [],
+  })),
 }))
 
 vi.mock("@/lib/ingestion/ingest-artifact-service", () => ({
@@ -23,6 +28,11 @@ vi.mock("@/lib/wm/ingest-wm-orchestration", () => ({
 vi.mock("@/lib/ingestion/crawl-service", () => ({
   startSiteCrawl: mocks.startSiteCrawl,
   advanceSiteCrawlPipelineForJob: mocks.advanceSiteCrawlPipelineForJob,
+  scheduleSiteCrawlPipelineAdvance: mocks.scheduleSiteCrawlPipelineAdvance,
+}))
+
+vi.mock("@/lib/wm/knowledge-workflow-manager-client", () => ({
+  ensureDefaultKnowledgeWmDefinitions: mocks.ensureDefaultKnowledgeWmDefinitions,
 }))
 
 import { POST as uploadPost } from "@/app/api/ingest/uploads/route"
@@ -132,7 +142,7 @@ describe("integration: knowledge ingestion api routes", () => {
       wmInstanceId: "wm-crawl-1",
     })
     mocks.advanceSiteCrawlPipelineForJob.mockResolvedValue({
-      stage: "fan_out_complete",
+      stage: "ingesting_pages",
       discoveredCount: 2,
       pagesQueued: 2,
       ranDiscover: true,
@@ -159,15 +169,60 @@ describe("integration: knowledge ingestion api routes", () => {
     expect(json.job.id).toBe("crawl-job-1")
     expect(json.checkpoint.status).toBe("discovering")
     expect(json.advance).toMatchObject({
-      stage: "fan_out_complete",
+      stage: "ingesting_pages",
       discoveredCount: 2,
       pagesQueued: 2,
     })
+    expect(mocks.ensureDefaultKnowledgeWmDefinitions).toHaveBeenCalled()
+    expect(mocks.scheduleSiteCrawlPipelineAdvance).not.toHaveBeenCalled()
+  })
+
+  it("POST /api/ingest/crawl with autoAdvance false schedules background pipeline", async () => {
+    mocks.startSiteCrawl.mockResolvedValue({
+      job: { id: "crawl-job-2", jobType: "INGEST_SITE_CRAWL" },
+      checkpoint: { parentJobId: "crawl-job-2", status: "discovering" },
+      created: true,
+      wmInstanceId: null,
+    })
+
+    const request = new NextRequest("http://localhost/api/ingest/crawl", {
+      method: "POST",
+      body: JSON.stringify({
+        tenantId: "tenant-api",
+        userId: "user-api",
+        siteRootUrl: "https://example.com",
+        crawlMode: "SITEMAP",
+        startWm: true,
+        autoAdvance: false,
+      }),
+      headers: { "content-type": "application/json" },
+    })
+
+    const response = await crawlPost(request)
+    const json = await response.json()
+
+    expect(response.status).toBe(201)
+    expect(json.scheduled).toBe(true)
+    expect(json.advance).toBeNull()
+    expect(mocks.startSiteCrawl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: "tenant-api",
+        startWm: false,
+        autoAdvance: false,
+      }),
+    )
+    expect(mocks.scheduleSiteCrawlPipelineAdvance).toHaveBeenCalledWith({
+      tenantId: "tenant-api",
+      userId: "user-api",
+      parentJobId: "crawl-job-2",
+      startWm: true,
+    })
+    expect(mocks.advanceSiteCrawlPipelineForJob).not.toHaveBeenCalled()
   })
 
   it("POST /api/ingest/crawl/:jobId/advance is idempotent across repeated calls", async () => {
     mocks.advanceSiteCrawlPipelineForJob.mockResolvedValue({
-      stage: "fan_out_complete",
+      stage: "ingesting_pages",
       discoveredCount: 2,
       pagesQueued: 2,
       ranDiscover: false,
@@ -196,8 +251,8 @@ describe("integration: knowledge ingestion api routes", () => {
     expect(res2.status).toBe(200)
     expect(json1.success).toBe(true)
     expect(json2.success).toBe(true)
-    expect(json1.advance.stage).toBe("fan_out_complete")
-    expect(json2.advance.stage).toBe("fan_out_complete")
+    expect(json1.advance.stage).toBe("ingesting_pages")
+    expect(json2.advance.stage).toBe("ingesting_pages")
     expect(mocks.advanceSiteCrawlPipelineForJob).toHaveBeenCalledTimes(2)
     expect(mocks.advanceSiteCrawlPipelineForJob).toHaveBeenNthCalledWith(1, {
       tenantId: "tenant-api",

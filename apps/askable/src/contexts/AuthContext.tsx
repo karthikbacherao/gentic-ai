@@ -83,9 +83,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok) return;
       const data = await res.json();
       const list: TenantOption[] = (data.tenants ?? []).map(
-        (t: { id: string; domain?: string; label: string; subtitle?: string }) => ({
+        (t: { id: string; label: string; subtitle?: string }) => ({
           id: t.id,
-          label: t.domain ?? t.label,
+          label: t.label,
           subtitle: t.subtitle,
         }),
       );

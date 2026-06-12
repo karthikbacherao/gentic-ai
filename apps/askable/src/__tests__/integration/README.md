@@ -14,6 +14,7 @@ Tests are organized by feature area:
 - `dashboard/` - Dashboard API integration tests (IT-8)
 - `demo/` - Customer demo creation tests (IT-9)
 - `conversations/` - Conversation summarization tests (IT-10)
+- `onboarding/` - Signup → add website → sales agent → knowledge Q&A (E2E)
 
 ## Running Integration Tests
 

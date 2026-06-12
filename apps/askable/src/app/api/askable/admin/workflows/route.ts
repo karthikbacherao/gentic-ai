@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '@repo/database';
 import { resolveAdminSession } from '@/lib/integrations/admin-session';
 import { workflowManagerAuthHeaders, workflowManagerBaseUrl } from '@/lib/admin/service-urls';
+import { filterTenantWorkflowDefinitions } from '@/lib/admin/tenant-workflows';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,24 @@ const compileSchema = z.object({
   workflowSource: z.string().min(1),
   inputFormat: z.enum(['markdown', 'text', 'auto']).optional(),
 });
+
+type CompileDiagnostic = { level?: string; message?: string };
+
+function summarizeCompileDiagnostics(diagnostics: CompileDiagnostic[]): string {
+  const errors = diagnostics
+    .filter((d) => d.level === 'error')
+    .map((d) => d.message?.trim())
+    .filter((m): m is string => Boolean(m));
+  if (errors.length > 0) {
+    return errors.join(' ');
+  }
+  return 'Workflow validation failed.';
+}
+
+function stripCompiledGraph<T extends { compiledGraphJson?: unknown }>(definition: T) {
+  const { compiledGraphJson: _compiledGraphJson, ...rest } = definition;
+  return rest;
+}
 
 const registerSchema = z.object({
   action: z.literal('register'),
@@ -36,18 +55,34 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     });
     if (res.ok) {
       const json = await res.json();
-      const definitions = (json.definitions ?? []).filter(
-        (d: { tenantId?: string }) => d.tenantId === session.tenantId,
+      const definitions = filterTenantWorkflowDefinitions(
+        (json.definitions ?? [])
+          .filter((d: { tenantId?: string }) => d.tenantId === session.tenantId)
+          .map(stripCompiledGraph),
       );
       return NextResponse.json({ success: true, definitions, source: 'workflow-manager' });
     }
   }
 
-  const definitions = await prisma.askableWmDefinition.findMany({
-    where: { tenantId: session.tenantId },
-    orderBy: [{ definitionKey: 'asc' }, { definitionVersion: 'desc' }],
-    take: 100,
-  });
+  const definitions = filterTenantWorkflowDefinitions(
+    await prisma.askableWmDefinition.findMany({
+      where: { tenantId: session.tenantId, workflowClass: 'TENANT' },
+      orderBy: [{ definitionKey: 'asc' }, { definitionVersion: 'desc' }],
+      take: 100,
+      select: {
+        id: true,
+        tenantId: true,
+        definitionKey: true,
+        definitionVersion: true,
+        workflowClass: true,
+        status: true,
+        policySnapshotHash: true,
+        sourceMarkdown: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+  );
 
   return NextResponse.json({ success: true, definitions, source: 'database' });
 }
@@ -83,9 +118,28 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }),
     });
     const json = await res.json();
+    const diagnostics = Array.isArray(json.diagnostics)
+      ? (json.diagnostics as CompileDiagnostic[])
+      : [];
+    const compileErrors = diagnostics.filter((d) => d.level === 'error');
+    const ok = res.ok && compileErrors.length === 0;
+    const failureMessage = summarizeCompileDiagnostics(diagnostics);
+    const successMessage =
+      'Workflow source validated successfully. You can register it when ready.';
+
     return NextResponse.json(
-      { success: res.ok, ...json },
-      { status: res.status },
+      {
+        success: ok,
+        message: ok ? successMessage : failureMessage,
+        ...(ok ? {} : { error: failureMessage }),
+        diagnostics: diagnostics.map((d) => ({
+          level: d.level,
+          message: d.message,
+        })),
+        correlationId: json.correlationId,
+        model: json.model,
+      },
+      { status: ok ? 200 : 422 },
     );
   }
 

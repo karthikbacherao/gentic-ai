@@ -1,18 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { stableKnowledgeId } from "@repo/lib/gentic/kg"
+import { runKaasQuerySchema } from "@/lib/kaas/kaas-query-schema"
 import { runKaasQuery } from "@/lib/kaas/kaas-query-service"
 import { createQueryPerfTrace } from "@/lib/kaas/kaas-query-perf"
 import { db } from "@/lib/db"
 import { getKnowledgeGraphRepository } from "@/lib/kg/kg-repository"
-
-const querySchema = z.object({
-  tenantId: z.string().min(1),
-  userId: z.string().min(1),
-  query: z.string().min(1),
-  knowledgeCollectionId: z.string().optional(),
-  topK: z.number().int().min(1).max(25).optional(),
-})
 
 type KaasResult = {
   sourceChunkId: string
@@ -28,11 +21,10 @@ type KaasResult = {
 export async function POST(request: NextRequest) {
   try {
     const perf = createQueryPerfTrace()
-    const payload = querySchema.parse(await request.json())
+    const payload = runKaasQuerySchema.parse(await request.json())
     const response = await runKaasQuery({
       ...payload,
-      retrievalMode: `hybrid`,
-      topK: payload.topK ?? 8,
+      query: payload.query!,
     })
     perf.mark(`kaas_query`)
 

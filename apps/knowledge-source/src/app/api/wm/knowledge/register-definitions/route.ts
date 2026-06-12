@@ -4,6 +4,8 @@ import { registerKnowledgeWorkflowDefinitions } from '@/lib/wm/knowledge-workflo
 
 const bodySchema = z.object({
   tenantId: z.string().min(1),
+  /** Admin-only: bind customized graphs to a specific tenant instead of shared defaults. */
+  forceTenantRegistration: z.boolean().optional(),
 })
 
 /**
@@ -11,8 +13,11 @@ const bodySchema = z.object({
  */
 export async function POST(request: NextRequest) {
   try {
-    const { tenantId } = bodySchema.parse(await request.json())
-    const result = await registerKnowledgeWorkflowDefinitions({ tenantId })
+    const { tenantId, forceTenantRegistration } = bodySchema.parse(await request.json())
+    const result = await registerKnowledgeWorkflowDefinitions({
+      tenantId,
+      forceTenantRegistration,
+    })
 
     return NextResponse.json({ success: true, ...result })
   } catch (error) {

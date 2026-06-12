@@ -10,7 +10,8 @@
 import {
   KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_KEY,
   KNOWLEDGE_INGEST_SITE_CRAWL_DEFINITION_VERSION,
-  KNOWLEDGE_SITE_CRAWL_COMPILED_GRAPH,
+  KNOWLEDGE_WM_COMPILED_GRAPH_BY_KEY,
+  KNOWLEDGE_WM_DEFAULT_TENANT_ID,
   KNOWLEDGE_WM_DEFINITION_KEYS,
   KNOWLEDGE_WM_DEFINITION_VERSION,
   KNOWLEDGE_WM_MARKDOWN_BY_KEY,
@@ -41,6 +42,9 @@ export type StartKnowledgeWorkflowInstanceResult = {
   reason?: `http_error` | `network_error` | `missing_instance`
   httpStatus?: number
 }
+
+let defaultRegistrationInFlight: Promise<{ configured: boolean; registered: Array<{ key: string; ok: boolean }> }> | null =
+  null
 
 function readWmClientConfig(): WmClientConfig | null {
   const baseUrl =
@@ -104,11 +108,9 @@ function buildHeaders(
   return headers
 }
 
-/**
- * Registers all Phase 1 knowledge WM definitions (idempotent upsert via WM API).
- */
-export async function registerKnowledgeWorkflowDefinitions(input: {
+async function registerDefinitionsForTenant(input: {
   tenantId: string
+  compile?: boolean
 }): Promise<{ configured: boolean; registered: Array<{ key: string; ok: boolean }> }> {
   const cfg = readWmClientConfig()
   if (!cfg) {
@@ -120,7 +122,8 @@ export async function registerKnowledgeWorkflowDefinitions(input: {
 
   for (const definitionKey of KNOWLEDGE_WM_DEFINITION_KEYS) {
     const sourceMarkdown = KNOWLEDGE_WM_MARKDOWN_BY_KEY[definitionKey]
-    if (!sourceMarkdown) {
+    const compiledGraphJson = KNOWLEDGE_WM_COMPILED_GRAPH_BY_KEY[definitionKey]
+    if (!sourceMarkdown || !compiledGraphJson) {
       registered.push({ key: definitionKey, ok: false })
       continue
     }
@@ -145,12 +148,8 @@ export async function registerKnowledgeWorkflowDefinitions(input: {
           sourceMarkdown,
           status: `PUBLISHED`,
           inputFormat: `markdown`,
-          ...(isSiteCrawl
-            ? {
-                compile: false,
-                compiledGraphJson: KNOWLEDGE_SITE_CRAWL_COMPILED_GRAPH,
-              }
-            : { compile: true }),
+          compile: input.compile === true,
+          compiledGraphJson,
           registrationSource: REGISTRATION_SOURCE,
         }),
         signal: controller.signal,
@@ -164,6 +163,53 @@ export async function registerKnowledgeWorkflowDefinitions(input: {
   }
 
   return { configured: true, registered }
+}
+
+/**
+ * Ensures pre-compiled default tenant bindings exist (idempotent, de-duped in-process).
+ */
+export async function ensureDefaultKnowledgeWmDefinitions(): Promise<{
+  configured: boolean
+  registered: Array<{ key: string; ok: boolean }>
+}> {
+  if (!defaultRegistrationInFlight) {
+    defaultRegistrationInFlight = registerDefinitionsForTenant({
+      tenantId: KNOWLEDGE_WM_DEFAULT_TENANT_ID,
+      compile: false,
+    }).finally(() => {
+      defaultRegistrationInFlight = null
+    })
+  }
+  return defaultRegistrationInFlight
+}
+
+/** Fire-and-forget default bindings — safe on hot paths (add website, tenant switch). */
+export function scheduleDefaultKnowledgeWmDefinitions(): void {
+  void ensureDefaultKnowledgeWmDefinitions().catch((error) => {
+    const message = error instanceof Error ? error.message : String(error)
+    console.warn(`[wm-registration] default tenant bind failed: ${message}`)
+  })
+}
+
+/**
+ * Registers knowledge WM definitions.
+ * Standard tenants use default pre-compiled bindings; per-tenant registration runs only
+ * when `forceTenantRegistration` is set (admin KG schema customization).
+ */
+export async function registerKnowledgeWorkflowDefinitions(input: {
+  tenantId: string
+  forceTenantRegistration?: boolean
+}): Promise<{ configured: boolean; registered: Array<{ key: string; ok: boolean }> }> {
+  scheduleDefaultKnowledgeWmDefinitions()
+
+  if (!input.forceTenantRegistration) {
+    return { configured: true, registered: [] }
+  }
+
+  return registerDefinitionsForTenant({
+    tenantId: input.tenantId,
+    compile: false,
+  })
 }
 
 /**

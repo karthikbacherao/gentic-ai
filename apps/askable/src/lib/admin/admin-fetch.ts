@@ -1,5 +1,47 @@
 /** Client-side helpers for Askable operator admin APIs. */
 
+export function adminAgentsListPath(tenantId?: string): string {
+  const base = '/api/askable/admin/agents';
+  if (!tenantId?.trim()) {
+    return base;
+  }
+  return `${base}?tenantId=${encodeURIComponent(tenantId.trim())}`;
+}
+
+export function adminKnowledgeCollectionsPath(tenantId?: string): string {
+  const base = '/api/askable/admin/knowledge/collections';
+  if (!tenantId?.trim()) {
+    return base;
+  }
+  return `${base}?tenantId=${encodeURIComponent(tenantId.trim())}`;
+}
+
+export function adminKnowledgeJobsPath(
+  tenantId?: string,
+  options?: { parentOnly?: boolean; limit?: number },
+): string {
+  const params = new URLSearchParams();
+  if (tenantId?.trim()) {
+    params.set('tenantId', tenantId.trim());
+  }
+  if (options?.parentOnly) {
+    params.set('parentOnly', '1');
+  }
+  if (options?.limit) {
+    params.set('limit', String(options.limit));
+  }
+  const qs = params.toString();
+  return qs ? `/api/askable/admin/knowledge/jobs?${qs}` : '/api/askable/admin/knowledge/jobs';
+}
+
+export function adminKnowledgeStatusPath(jobId: string, tenantId?: string): string {
+  const params = new URLSearchParams({ jobId });
+  if (tenantId?.trim()) {
+    params.set('tenantId', tenantId.trim());
+  }
+  return `/api/askable/admin/knowledge/status?${params.toString()}`;
+}
+
 async function parseResponseJson(res: Response): Promise<Record<string, unknown>> {
   const text = await res.text();
   if (!text.trim()) {

@@ -22,11 +22,19 @@ export const askableDashboardNav = {
   ],
 } as const;
 
+export const askableTenantWorkspace = {
+  defaultLabel: 'My Website',
+  workspaceSubtitle: 'Tenant workspace',
+  addWebsiteHint: 'Add a website to get started',
+} as const;
+
 export const askableLaunchWizard = {
   defaultCrawlMode: 'SITEMAP' as const,
-  defaultMaxPages: 25,
+  /** Keep onboarding crawls small for fast first-run UX; operators can re-crawl from Knowledge. */
+  defaultMaxPages: 3,
   websiteCrawlDescription:
-    'We will crawl your site via sitemap and index up to 25 pages for your agents.',
+    'We will crawl your site via sitemap and index a few key pages first. You can crawl more from Knowledge later.',
+  websiteProcessingNote: 'Indexing pages in the background…',
 } as const;
 
 export const askableKnowledgePage = {
@@ -42,6 +50,8 @@ export const askableKnowledgePage = {
 export const askableWorkflowsPage = {
   title: 'Workflows',
   subtitle: 'Author tenant workflows in Markdown, compile, validate, and run via Workflow Manager.',
+  compileSuccessMessage:
+    'Workflow source validated successfully. You can register it when ready.',
   defaultSource: `# Tenant workflow
 
 ## Trigger

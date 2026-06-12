@@ -16,6 +16,7 @@ import { db } from '@/lib/db'
 import { syncEmbeddingVectorsForChunkIds } from '@/lib/retrieval/sync-embedding-vector'
 import type { runIngestHandoffSchema } from '@/lib/ingestion/ingest-handoff-schema'
 import { enqueuePostHandoffWorkflows } from '@/lib/ingestion/ingest-workflow-enqueue'
+import { resolveKnowledgeCollectionIdFromBinding } from '@/lib/ingestion/collection-resolver'
 import type { z } from 'zod'
 
 export type RunIngestHandoffInput = z.infer<typeof runIngestHandoffSchema>
@@ -104,6 +105,12 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
 
   try {
     const documentClass = extraction?.documentClass ?? `binary`
+    let knowledgeCollectionId = artifact.knowledgeCollectionId
+    if (!knowledgeCollectionId && artifact.sourceBindingId) {
+      knowledgeCollectionId = await resolveKnowledgeCollectionIdFromBinding(
+        artifact.sourceBindingId,
+      )
+    }
 
     const handoff = await db.$transaction(async (tx: any) => {
       const sourceDocument = await tx.askbSourceDocument.create({
@@ -113,7 +120,7 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
           ingestArtifactId: artifact.id,
           ingestTransformId: transform.id,
           ingestJobId: job?.id,
-          knowledgeCollectionId: artifact.knowledgeCollectionId,
+          knowledgeCollectionId,
           documentClass,
           fileName: artifact.fileName,
           contentHash: artifact.contentHash,
@@ -174,8 +181,7 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
           ingestJobId: job?.id,
           documentClass,
           knowledgeCollectionId:
-            handoff.sourceDocument.knowledgeCollectionId ??
-            artifact.knowledgeCollectionId,
+            handoff.sourceDocument.knowledgeCollectionId ?? knowledgeCollectionId,
         })
       : { configured: false, enqueued: [] }
 
@@ -184,12 +190,13 @@ export async function runIngestHandoff(input: RunIngestHandoffInput) {
       await db.askbIngestJob.update({
         where: { id: job.id, tenantId: input.tenantId },
         data: {
-          status: `RUNNING`,
           payload: {
             ...priorPayload,
             stage: `handed_off`,
             sourceDocumentId: handoff.sourceDocument.id,
             sourceChunkCount: handoff.sourceChunks.length,
+            knowledgeCollectionId:
+              handoff.sourceDocument.knowledgeCollectionId ?? knowledgeCollectionId,
             wmEnqueueConfigured: workflowEnqueue.configured,
           },
         },

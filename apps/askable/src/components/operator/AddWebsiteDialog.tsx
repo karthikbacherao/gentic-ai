@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { useAuth } from '@/contexts/AuthContext';
 import { adminFetch } from '@/lib/admin/admin-fetch';
+import { markWebsiteOnboarding } from '@/lib/admin/onboarding-state';
 
 type AddWebsiteDialogProps = {
   open: boolean;
@@ -50,7 +51,12 @@ export function AddWebsiteDialog({ open, onClose, onAdded }: AddWebsiteDialogPro
     setMessage(null);
     try {
       const headers = getAuthHeaders();
-      const added = await adminFetch<{ tenantId: string; domain: string; siteRootUrl: string }>(
+      const added = await adminFetch<{
+        tenantId: string;
+        domain: string;
+        siteRootUrl: string;
+        knowledgeCollectionId?: string;
+      }>(
         '/api/askable/admin/tenants',
         headers,
         {
@@ -59,18 +65,30 @@ export function AddWebsiteDialog({ open, onClose, onAdded }: AddWebsiteDialogPro
         },
       );
 
-      await switchTenant(added.tenantId);
-
       let crawlNote = '';
       try {
-        await adminFetch('/api/askable/admin/knowledge/crawl', getAuthHeaders(), {
+        await adminFetch('/api/askable/admin/knowledge/crawl', headers, {
           method: 'POST',
           body: JSON.stringify({
             siteRootUrl: added.siteRootUrl,
-            crawlMode: 'BASIC',
-            maxPages: 25,
+            crawlMode: 'SITEMAP',
+            maxPages: 3,
+            knowledgeCollectionId: added.knowledgeCollectionId,
+            collectionKey: 'website',
+            collectionName: 'Website Sources',
+            skipWmRegistration: true,
+            autoAdvance: false,
           }),
         });
+        if (added.knowledgeCollectionId) {
+          markWebsiteOnboarding({
+            tenantId: added.tenantId,
+            collectionId: added.knowledgeCollectionId,
+            siteRootUrl: added.siteRootUrl,
+            domain: added.domain,
+          });
+        }
+        await switchTenant(added.tenantId);
         crawlNote = ' Knowledge crawl started.';
       } catch (crawlError) {
         crawlNote =

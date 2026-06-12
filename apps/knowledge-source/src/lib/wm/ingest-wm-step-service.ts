@@ -39,6 +39,7 @@ import { runIngestProcessor } from '@/lib/ingestion/ingest-processor-service'
 import { normalizeProcessorKey } from '@/lib/ingestion/ingest-processor-keys'
 import { runIngestTransform } from '@/lib/ingestion/ingest-transform-service'
 import { db } from '@/lib/db'
+import { recordCrawlPageJobCompletion } from '@/lib/ingestion/crawl-progress'
 import { updateIngestJobStatus } from '@/lib/ingestion/ingest-job-repository'
 import {
   formatErrorChain,
@@ -289,12 +290,16 @@ async function syncJobStage(
     wmLastStep: extra?.stepId,
     ...extra,
   }
+  const terminal = stage === `handed_off` || stage === `crawl_complete`
   await client.askbIngestJob.update({
     where: { id: job.id },
     data: {
-      status: `RUNNING`,
+      status: terminal ? `COMPLETED` : `RUNNING`,
       payload,
       startedAt: job.startedAt ?? new Date(),
+      ...(terminal
+        ? { completedAt: job.completedAt ?? new Date(), errorMessage: null }
+        : {}),
     },
   })
 }
@@ -548,12 +553,13 @@ async function runIngestPipelineStep(
         enqueueWorkflows: true,
       })
       if (scope.ingestJobId) {
-        await updateIngestJobStatus(scope.ingestJobId, scope.tenantId, {
-          status: `COMPLETED`,
-        })
         await syncJobStage(scope, `handed_off`, {
           stepId,
           sourceDocumentId: result.sourceDocument.id,
+        })
+        await recordCrawlPageJobCompletion({
+          tenantId: scope.tenantId,
+          pageJobId: scope.ingestJobId,
         })
       }
       return {

@@ -19,6 +19,6 @@ describe(`ingest-processor-keys`, () => {
   })
 
   it(`covers all post-handoff WM keys`, () => {
-    expect(Object.keys(WM_DEFINITION_TO_PROCESSOR)).toHaveLength(5)
+    expect(Object.keys(WM_DEFINITION_TO_PROCESSOR)).toHaveLength(6)
   })
 })

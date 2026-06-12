@@ -8,8 +8,10 @@ describe('HeroSection (Homepage)', () => {
   it('renders hero headline and primary CTA (UT-WEB-001)', () => {
     renderWithProviders(<HeroSection />);
 
-    expect(screen.getByText(/give your website a voice/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /hear it in action/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/launch voice-led ai agents for your website and phone lines/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /try agent demo/i })).toBeInTheDocument();
   });
 });
 

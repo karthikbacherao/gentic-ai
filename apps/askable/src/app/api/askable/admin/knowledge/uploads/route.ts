@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveAdminSession } from '@/lib/integrations/admin-session';
+import { assertUserMayAccessTenant } from '@/lib/admin/tenant-registry';
 import { knowledgeSourceBaseUrl } from '@/lib/admin/service-urls';
 
 export const runtime = 'nodejs';
@@ -17,9 +18,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ success: false, error: 'file is required' }, { status: 400 });
   }
 
+  const requestedTenantId = form.get('tenantId');
+  const tenantId =
+    typeof requestedTenantId === 'string' && requestedTenantId.trim()
+      ? requestedTenantId.trim()
+      : session.tenantId;
+
+  try {
+    await assertUserMayAccessTenant(tenantId, session.userId, session.email);
+  } catch {
+    return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+  }
+
   const outbound = new FormData();
   outbound.append('file', file);
-  outbound.append('tenantId', session.tenantId);
+  outbound.append('tenantId', tenantId);
   outbound.append('userId', session.userId);
   const collectionId = form.get('knowledgeCollectionId');
   const collectionKey = form.get('collectionKey');
@@ -40,13 +53,42 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     body: outbound,
   });
 
-  const json = await res.json();
+  const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     return NextResponse.json(
-      { success: false, error: json.error ?? 'Upload failed' },
+      { success: false, error: (json as { error?: string }).error ?? 'Upload failed' },
       { status: res.status },
     );
   }
 
-  return NextResponse.json({ success: true, ...json });
+  const ingestJobId =
+    typeof (json as { ingestJob?: { id?: string } }).ingestJob?.id === 'string'
+      ? (json as { ingestJob: { id: string } }).ingestJob.id
+      : null;
+
+  let workflow: Record<string, unknown> | null = null;
+  if (ingestJobId) {
+    const wfRes = await fetch(
+      `${ks}/api/ingest/jobs/${encodeURIComponent(ingestJobId)}/workflow?tenantId=${encodeURIComponent(tenantId)}`,
+      { method: 'POST' },
+    );
+    workflow = (await wfRes.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!wfRes.ok || workflow.started === false) {
+      return NextResponse.json(
+        {
+          success: true,
+          tenantId,
+          ...json,
+          workflow,
+          warning:
+            typeof workflow.error === 'string'
+              ? `File stored but ingest workflow did not start: ${workflow.error}`
+              : 'File stored but ingest workflow did not start. Use Re-ingest on the jobs table to retry.',
+        },
+        { status: 201 },
+      );
+    }
+  }
+
+  return NextResponse.json({ success: true, tenantId, ...json, workflow }, { status: 201 });
 }

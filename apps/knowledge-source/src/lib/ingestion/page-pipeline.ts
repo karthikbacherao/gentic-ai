@@ -9,6 +9,7 @@
 
 import { db } from '@/lib/db'
 import { materializePageIngestArtifact } from '@/lib/ingestion/ingest-page-artifact'
+import { resolveKnowledgeCollectionIdFromBinding } from '@/lib/ingestion/collection-resolver'
 
 /**
  * Scrapes page URL and links artifact to an `INGEST_PAGE` job.
@@ -43,15 +44,22 @@ export async function preparePageJobArtifact(input: {
     throw new Error(`pageUrl missing from job payload`)
   }
 
+  let knowledgeCollectionId =
+    typeof payload.knowledgeCollectionId === `string`
+      ? payload.knowledgeCollectionId
+      : null
+  if (!knowledgeCollectionId && job.sourceBindingId) {
+    knowledgeCollectionId = await resolveKnowledgeCollectionIdFromBinding(
+      job.sourceBindingId,
+    )
+  }
+
   const { artifact } = await materializePageIngestArtifact({
     tenantId: input.tenantId,
     userId: job.userId,
     pageUrl,
     canonicalUrl,
-    knowledgeCollectionId:
-      typeof payload.knowledgeCollectionId === `string`
-        ? payload.knowledgeCollectionId
-        : null,
+    knowledgeCollectionId,
     sourceBindingId: job.sourceBindingId,
     parentJobId: job.parentJobId,
   })

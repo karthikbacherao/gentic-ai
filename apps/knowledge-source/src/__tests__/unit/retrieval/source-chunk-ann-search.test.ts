@@ -13,9 +13,15 @@ describe(`source-chunk-ann-search`, () => {
   })
 
   it(`requires query dimension to match canonical vector dim`, () => {
-    process.env.KNOWLEDGE_CHUNK_VECTOR_DIM = `3072`
-    expect(canUseSourceChunkAnnSearch(new Array(3072).fill(0.1))).toBe(true)
+    process.env.KNOWLEDGE_CHUNK_VECTOR_DIM = `1536`
+    expect(canUseSourceChunkAnnSearch(new Array(1536).fill(0.1))).toBe(true)
     expect(canUseSourceChunkAnnSearch([1, 0])).toBe(false)
+  })
+
+  it(`rejects oversized env dim after HNSW normalization`, () => {
+    process.env.KNOWLEDGE_CHUNK_VECTOR_DIM = `3072`
+    expect(canUseSourceChunkAnnSearch(new Array(1536).fill(0.1))).toBe(true)
+    expect(canUseSourceChunkAnnSearch(new Array(3072).fill(0.1))).toBe(false)
   })
 
   it(`maps ANN rows with cosine similarity scores`, async () => {

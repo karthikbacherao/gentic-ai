@@ -46,6 +46,14 @@ vi.mock("@/lib/wm/ingest-wm-orchestration", () => ({
 
 vi.mock("@/lib/wm/knowledge-workflow-manager-client", () => ({
   startKnowledgeWorkflowInstance: vi.fn(),
+  registerKnowledgeWorkflowDefinitions: vi.fn(async () => ({
+    configured: true,
+    registered: [],
+  })),
+  ensureDefaultKnowledgeWmDefinitions: vi.fn(async () => ({
+    configured: true,
+    registered: [{ key: "knowledge.ingest.page", ok: true }],
+  })),
 }))
 
 vi.mock("@/lib/wm/site-crawl-wm-reconcile", () => ({
@@ -163,8 +171,8 @@ describe("integration: knowledge ingestion crawl", () => {
 
     expect(fanout.pagesQueued).toBe(2)
     expect(state.checkpoint.pagesQueued).toBe(2)
-    expect(state.checkpoint.status).toBe("fan_out_complete")
-    expect(state.parentJob.status).toBe("COMPLETED")
+    expect(state.checkpoint.status).toBe("ingesting")
+    expect(state.parentJob.status).toBe("RUNNING")
 
     const status = await getCrawlStatus({
       tenantId: "tenant-i",
@@ -219,12 +227,12 @@ describe("integration: knowledge ingestion crawl", () => {
     expect(advanced.ranFanOut).toBe(true)
     expect(advanced.discoveredCount).toBe(2)
     expect(advanced.pagesQueued).toBe(2)
-    expect(advanced.stage).toBe("fan_out_complete")
-    expect(state.parentJob.status).toBe("COMPLETED")
+    expect(advanced.stage).toBe("ingesting_pages")
+    expect(state.parentJob.status).toBe("RUNNING")
   })
 
   it("advanceSiteCrawlPipelineForJob is idempotent after fan_out", async () => {
-    state.checkpoint.status = "fan_out_complete"
+    state.checkpoint.status = "ingesting"
     state.checkpoint.pagesQueued = 2
     state.checkpoint.discoveredUrls = [
       { url: "https://example.com", canonicalUrl: "https://example.com/", status: "queued" },
@@ -237,7 +245,7 @@ describe("integration: knowledge ingestion crawl", () => {
 
     expect(advanced.ranDiscover).toBe(false)
     expect(advanced.ranFanOut).toBe(false)
-    expect(advanced.stage).toBe("fan_out_complete")
+    expect(advanced.stage).toBe("ingesting_pages")
     expect(mocks.discoverPageUrls).not.toHaveBeenCalled()
     expect(mocks.createIngestJob).not.toHaveBeenCalled()
   })

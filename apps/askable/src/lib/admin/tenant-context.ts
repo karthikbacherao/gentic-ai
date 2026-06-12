@@ -1,14 +1,23 @@
 import prisma from '@repo/database';
-import { slugifyAgentBaseId } from '@/lib/admin/agent-id';
 import {
-  ensureKnowledgeWmDefinitionsForTenant,
+  scheduleKnowledgeWmDefinitionsEnsure,
   type WmDefinitionRegistrationResult,
 } from '@/lib/admin/knowledge-wm-registration';
+import {
+  assertUserMayAccessTenant,
+  domainFromSiteUrl,
+  ensureTenantRecord,
+  isAskableTenantId,
+  mintAskableTenantId,
+  personalDefaultTenantId,
+  tenantDisplayLabel,
+  tenantDisplaySubtitle,
+} from '@/lib/admin/tenant-registry';
 
 export type TenantListItem = {
   id: string;
-  /** Domain hostname for side-menu display when known. */
-  domain: string;
+  /** Linked domain hostname when a website is configured. */
+  domain: string | null;
   label: string;
   subtitle?: string;
   isActive: boolean;
@@ -16,48 +25,43 @@ export type TenantListItem = {
   agentCount: number;
 };
 
-export function tenantIdFromSiteUrl(siteRootUrl: string): string {
-  const hostname = new URL(siteRootUrl).hostname.trim().toLowerCase();
-  if (!hostname) {
-    throw new Error('Website URL must include a hostname');
-  }
-  return hostname;
-}
+export { personalDefaultTenantId, isAskableTenantId };
 
-function domainFromCanonicalUrl(canonicalUrl: string | null | undefined): string | null {
-  if (!canonicalUrl?.trim()) return null;
-  try {
-    return new URL(canonicalUrl).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-}
-
-function looksLikeDomainTenant(tenantId: string): boolean {
-  return tenantId.includes('.') && !tenantId.startsWith('askable-');
-}
-
-export function personalDefaultTenantId(userId: string): string {
-  return `askable-${userId}`;
+/** Eagerly create the default website collection so operator UIs see it immediately. */
+export async function ensureWebsiteKnowledgeCollection(
+  tenantId: string,
+  userId: string,
+): Promise<string> {
+  const collection = await prisma.askbKnowledgeCollection.upsert({
+    where: {
+      tenantId_key: {
+        tenantId,
+        key: 'website',
+      },
+    },
+    update: {
+      userId,
+      name: 'Website Sources',
+      status: 'active',
+      isDefault: true,
+    },
+    create: {
+      tenantId,
+      userId,
+      key: 'website',
+      name: 'Website Sources',
+      status: 'active',
+      isDefault: true,
+      crawlMode: 'SITEMAP',
+      maxPages: 500,
+    },
+    select: { id: true },
+  });
+  return collection.id;
 }
 
 export function isPersonalDefaultTenant(tenantId: string, userId: string): boolean {
   return tenantId === personalDefaultTenantId(userId);
-}
-
-/** Prefer brand slug, else agent base slug (strip optional 5-letter suffix). */
-export function deriveOperatorTenantId(input: {
-  brandName?: string;
-  agentName: string;
-  agentId: string;
-}): string {
-  const fromBrand = slugifyAgentBaseId(input.brandName ?? '');
-  if (fromBrand) return fromBrand;
-
-  const suffixMatch = input.agentId.match(/^(.+)-[a-z]{5}$/);
-  if (suffixMatch?.[1]) return suffixMatch[1];
-
-  return slugifyAgentBaseId(input.agentName) || input.agentId;
 }
 
 export async function resolveActiveTenantForEmail(
@@ -70,83 +74,96 @@ export async function resolveActiveTenantForEmail(
   });
 
   if (userRole) {
-    return { tenantId: userRole.tenantId, role: userRole.role };
+    if (isAskableTenantId(userRole.tenantId)) {
+      await ensureTenantRecord(userRole.tenantId, userId);
+      return { tenantId: userRole.tenantId, role: userRole.role };
+    }
+
+    // Legacy domain-as-tenant ids: move the user back to their personal workspace.
+    const personalId = personalDefaultTenantId(userId);
+    await ensureTenantRecord(personalId, userId);
+    await prisma.askbUserRole.updateMany({
+      where: { email },
+      data: { isActive: false },
+    });
+    await prisma.askbUserRole.upsert({
+      where: { email_tenantId: { email, tenantId: personalId } },
+      update: { isActive: true, role: 'admin' },
+      create: { email, tenantId: personalId, role: 'admin', isActive: true },
+    });
+    return { tenantId: personalId, role: 'admin' };
   }
 
   const tenantId = personalDefaultTenantId(userId);
-  const existingPersonalRole = await prisma.askbUserRole.findUnique({
-    where: { email_tenantId: { email, tenantId } },
-  });
+
+  await ensureTenantRecord(tenantId, userId);
+
   await prisma.askbUserRole.upsert({
     where: { email_tenantId: { email, tenantId } },
     update: { isActive: true, role: 'admin' },
     create: { email, tenantId, role: 'admin', isActive: true },
   });
 
-  if (!existingPersonalRole) {
-    await ensureKnowledgeWmDefinitionsForTenant(tenantId);
-  }
+  scheduleKnowledgeWmDefinitionsEnsure(tenantId);
 
   return { tenantId, role: 'admin' };
 }
 
 export async function listUserTenants(email: string, userId: string): Promise<TenantListItem[]> {
-  const roles = await prisma.askbUserRole.findMany({
+  const personalId = personalDefaultTenantId(userId);
+  await ensureTenantRecord(personalId, userId);
+
+  let roles = await prisma.askbUserRole.findMany({
     where: { email },
     orderBy: [{ isActive: 'desc' }, { updatedAt: 'desc' }],
   });
 
-  const activeRole = roles.find((r) => r.isActive);
-  const tenantIds = new Set<string>(roles.map((r) => r.tenantId));
+  if (!roles.some((role) => role.tenantId === personalId)) {
+    await prisma.askbUserRole.upsert({
+      where: { email_tenantId: { email, tenantId: personalId } },
+      update: {},
+      create: { email, tenantId: personalId, role: 'admin', isActive: false },
+    });
+    roles = await prisma.askbUserRole.findMany({
+      where: { email },
+      orderBy: [{ isActive: 'desc' }, { updatedAt: 'desc' }],
+    });
+  }
+
+  const activeRole = roles.find((role) => role.isActive);
+  const tenantIds = roles.map((role) => role.tenantId);
+
+  const tenantRows = await prisma.askbTenant.findMany({
+    where: { tenantId: { in: tenantIds } },
+  });
+  const tenantById = new Map(tenantRows.map((row) => [row.tenantId, row]));
 
   const agentGroups = await prisma.askbAgent.groupBy({
     by: ['tenantId'],
-    where: { userId },
+    where: { tenantId: { in: tenantIds } },
     _count: { _all: true },
   });
-  for (const group of agentGroups) {
-    tenantIds.add(group.tenantId);
-  }
+  const agentCountByTenant = new Map(agentGroups.map((group) => [group.tenantId, group._count._all]));
 
-  const personalId = personalDefaultTenantId(userId);
-  if (!tenantIds.has(personalId)) {
-    tenantIds.add(personalId);
-  }
-
-  const bindings = await prisma.askbSourceBinding.findMany({
-    where: { tenantId: { in: Array.from(tenantIds) }, status: 'active' },
-    select: { tenantId: true, canonicalUrl: true },
-    orderBy: { updatedAt: 'desc' },
-  });
-
-  const domainByTenant = new Map<string, string>();
-  for (const binding of bindings) {
-    if (!binding.tenantId || domainByTenant.has(binding.tenantId)) continue;
-    const domain = domainFromCanonicalUrl(binding.canonicalUrl);
-    if (domain) domainByTenant.set(binding.tenantId, domain);
-  }
-
-  const agentCountByTenant = new Map(agentGroups.map((g) => [g.tenantId, g._count._all]));
-
-  return Array.from(tenantIds)
+  return tenantIds
     .sort((a, b) => a.localeCompare(b))
     .map((id) => {
       const isPersonal = id === personalId;
+      const row = tenantById.get(id);
+      const record = {
+        tenantId: id,
+        ownerUserId: row?.ownerUserId ?? userId,
+        label: row?.label ?? 'My Website',
+        domain: row?.domain ?? null,
+        siteRootUrl: row?.siteRootUrl ?? null,
+      };
       const agentCount = agentCountByTenant.get(id) ?? 0;
-      const domain =
-        domainByTenant.get(id) ??
-        (looksLikeDomainTenant(id) ? id : null) ??
-        id;
-      const label = domainByTenant.get(id) ?? (looksLikeDomainTenant(id) ? id : 'Personal workspace');
+
       return {
         id,
-        domain,
-        label,
-        subtitle: isPersonal && !domainByTenant.get(id) && !looksLikeDomainTenant(id)
-          ? 'Add a website to get started'
-          : agentCount > 0
-            ? `${agentCount} agent${agentCount === 1 ? '' : 's'}`
-            : 'Tenant workspace',
+        domain: record.domain,
+        label: tenantDisplayLabel(record),
+        subtitle: tenantDisplaySubtitle(record, agentCount),
         isActive: activeRole?.tenantId === id,
         isPersonalDefault: isPersonal,
         agentCount,
@@ -162,11 +179,50 @@ export async function addTenantFromSiteUrl(input: {
   tenantId: string;
   domain: string;
   siteRootUrl: string;
+  knowledgeCollectionId: string;
   wmRegistration?: WmDefinitionRegistrationResult;
 }> {
-  const tenantId = tenantIdFromSiteUrl(input.siteRootUrl);
-  const { wmRegistration } = await setActiveTenantForUser(input.email, input.userId, tenantId);
-  return { tenantId, domain: tenantId, siteRootUrl: input.siteRootUrl, wmRegistration };
+  const domain = domainFromSiteUrl(input.siteRootUrl);
+  const siteRootUrl = input.siteRootUrl.trim();
+
+  const activeRole = await prisma.askbUserRole.findFirst({
+    where: { email: input.email, isActive: true },
+    orderBy: { updatedAt: 'desc' },
+  });
+  const activeTenantId = activeRole?.tenantId ?? personalDefaultTenantId(input.userId);
+
+  const activeMeta = await prisma.askbTenant.findUnique({ where: { tenantId: activeTenantId } });
+  let targetTenantId = activeTenantId;
+
+  if (activeMeta?.domain && activeMeta.domain !== domain) {
+    targetTenantId = mintAskableTenantId();
+    await ensureTenantRecord(targetTenantId, input.userId);
+  } else if (!activeMeta) {
+    await ensureTenantRecord(activeTenantId, input.userId);
+  }
+
+  await prisma.askbTenant.update({
+    where: { tenantId: targetTenantId },
+    data: {
+      domain,
+      siteRootUrl,
+      label: domain,
+      ownerUserId: input.userId,
+    },
+  });
+
+  const knowledgeCollectionId = await ensureWebsiteKnowledgeCollection(
+    targetTenantId,
+    input.userId,
+  );
+
+  const { wmRegistration } = await setActiveTenantForUser(
+    input.email,
+    input.userId,
+    targetTenantId,
+  );
+
+  return { tenantId: targetTenantId, domain, siteRootUrl, knowledgeCollectionId, wmRegistration };
 }
 
 export async function setActiveTenantForUser(
@@ -179,9 +235,22 @@ export async function setActiveTenantForUser(
     throw new Error('tenantId is required');
   }
 
+  if (!isAskableTenantId(normalized)) {
+    throw new Error('Invalid workspace id');
+  }
+
+  await assertUserMayAccessTenant(normalized, userId, email);
+
   const existingRole = await prisma.askbUserRole.findUnique({
     where: { email_tenantId: { email, tenantId: normalized } },
   });
+
+  const existingTenant = await prisma.askbTenant.findUnique({ where: { tenantId: normalized } });
+  if (!existingTenant) {
+    await ensureTenantRecord(normalized, userId);
+  } else if (existingTenant.ownerUserId !== userId && !existingRole) {
+    throw new Error('You do not have access to this workspace');
+  }
 
   await prisma.askbUserRole.updateMany({
     where: { email },
@@ -199,16 +268,13 @@ export async function setActiveTenantForUser(
     },
   });
 
-  let wmRegistration: WmDefinitionRegistrationResult | undefined;
-  if (!existingRole) {
-    wmRegistration = await ensureKnowledgeWmDefinitionsForTenant(normalized);
-  }
+  const wmRegistration = scheduleKnowledgeWmDefinitionsEnsure(normalized);
 
   return { tenantId: role.tenantId, role: role.role, wmRegistration };
 }
 
 /**
- * On first agent creation, promote personal default tenant to a human-readable operator tenant.
+ * First-agent promotion is a no-op: workspaces keep stable askable-* tenant ids.
  */
 export async function maybePromoteTenantForFirstAgent(input: {
   email: string;
@@ -222,42 +288,5 @@ export async function maybePromoteTenantForFirstAgent(input: {
   promoted: boolean;
   wmRegistration?: WmDefinitionRegistrationResult;
 }> {
-  const agentCount = await prisma.askbAgent.count({
-    where: { userId: input.userId },
-  });
-  if (agentCount > 0 || !isPersonalDefaultTenant(input.currentTenantId, input.userId)) {
-    return { tenantId: input.currentTenantId, promoted: false };
-  }
-
-  const latestBinding = await prisma.askbSourceBinding.findFirst({
-    where: { tenantId: input.currentTenantId, userId: input.userId, status: 'active' },
-    orderBy: { updatedAt: 'desc' },
-    select: { canonicalUrl: true },
-  });
-  const domainTenant = domainFromCanonicalUrl(latestBinding?.canonicalUrl);
-  if (domainTenant) {
-    const { wmRegistration } = await setActiveTenantForUser(
-      input.email,
-      input.userId,
-      domainTenant,
-    );
-    return { tenantId: domainTenant, promoted: true, wmRegistration };
-  }
-
-  const nextTenantId = deriveOperatorTenantId({
-    brandName: input.brandName,
-    agentName: input.agentName,
-    agentId: input.agentId,
-  });
-
-  if (!nextTenantId || nextTenantId === input.currentTenantId) {
-    return { tenantId: input.currentTenantId, promoted: false };
-  }
-
-  const { wmRegistration } = await setActiveTenantForUser(
-    input.email,
-    input.userId,
-    nextTenantId,
-  );
-  return { tenantId: nextTenantId, promoted: true, wmRegistration };
+  return { tenantId: input.currentTenantId, promoted: false };
 }

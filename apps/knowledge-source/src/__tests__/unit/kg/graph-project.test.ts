@@ -52,8 +52,9 @@ describe(`graph-project processor`, () => {
       chunks,
     })
 
-    expect(summary.nodesUpserted).toBe(3)
-    expect(summary.edgesUpserted).toBe(2)
+    // 1 document + 2 chunks + 4 onDocumentIngest derivations from default schema
+    expect(summary.nodesUpserted).toBe(7)
+    expect(summary.edgesUpserted).toBe(6)
 
     const docNodeId = stableKnowledgeId(
       document.tenantId,

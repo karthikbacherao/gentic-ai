@@ -40,7 +40,8 @@ import {
   type AgentIndustryId,
 } from '@/cms/agent-taxonomy';
 import { askableAgentWizard } from '@/cms/askable-dashboard';
-import { adminFetch } from '@/lib/admin/admin-fetch';
+import { adminFetch, adminKnowledgeCollectionsPath } from '@/lib/admin/admin-fetch';
+import { mergeWebsiteCollection, markWebsiteOnboarding } from '@/lib/admin/onboarding-state';
 
 type KnowledgeCollection = {
   id: string;
@@ -49,8 +50,33 @@ type KnowledgeCollection = {
   isDefault: boolean;
 };
 
+type SourceBinding = {
+  id: string;
+  canonicalUrl: string | null;
+  sourceType: string;
+  knowledgeCollectionId: string | null;
+};
+
+function allowedDomainsFromBindings(bindings: SourceBinding[]): string[] {
+  const domains = new Set<string>();
+  for (const binding of bindings) {
+    if (!binding.canonicalUrl) continue;
+    try {
+      const host = new URL(binding.canonicalUrl).hostname.toLowerCase();
+      if (!host) continue;
+      domains.add(host);
+      if (host.startsWith('www.')) {
+        domains.add(host.slice(4));
+      }
+    } catch {
+      // skip invalid URLs
+    }
+  }
+  return [...domains];
+}
+
 export function AgentCreateWizard() {
-  const { user, getAuthHeaders, updateUserTenant, refreshTenants } = useAuth();
+  const { user, getAuthHeaders, refreshTenants, checkSession, switchTenant } = useAuth();
   const activeTenantId = user?.tenantId ?? '';
   const router = useRouter();
   const [activeStep, setActiveStep] = React.useState(0);
@@ -75,22 +101,33 @@ export function AgentCreateWizard() {
   const [industryUx, setIndustryUx] = React.useState<Record<string, boolean | string>>({});
   const [knowledgeCollectionId, setKnowledgeCollectionId] = React.useState('');
   const [collections, setCollections] = React.useState<KnowledgeCollection[]>([]);
+  const [bindings, setBindings] = React.useState<SourceBinding[]>([]);
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const headers = getAuthHeaders();
-    if (!headers.Authorization) return;
-    setKnowledgeCollectionId('');
-    adminFetch<{ collections: KnowledgeCollection[] }>(
-      '/api/askable/admin/knowledge/collections',
+    if (!headers.Authorization || !activeTenantId) return;
+
+    const cached = mergeWebsiteCollection(activeTenantId, []);
+    if (cached.length > 0) {
+      setCollections(cached);
+      setKnowledgeCollectionId(cached[0]?.id ?? '');
+    }
+
+    adminFetch<{ collections: KnowledgeCollection[]; bindings?: SourceBinding[] }>(
+      adminKnowledgeCollectionsPath(activeTenantId),
       headers,
     )
       .then((data) => {
-        setCollections(data.collections ?? []);
-        const defaultCol = data.collections?.find((c) => c.isDefault);
-        setKnowledgeCollectionId(defaultCol?.id ?? data.collections?.[0]?.id ?? '');
+        const merged = mergeWebsiteCollection(activeTenantId, data.collections ?? []);
+        setCollections(merged);
+        setBindings(data.bindings ?? []);
+        const defaultCol = merged.find((c) => c.isDefault) ?? merged[0];
+        setKnowledgeCollectionId(defaultCol?.id ?? '');
       })
       .catch(() => {
         setCollections([]);
+        setBindings([]);
         setKnowledgeCollectionId('');
       });
   }, [getAuthHeaders, activeTenantId]);
@@ -139,6 +176,7 @@ export function AgentCreateWizard() {
     if (!user) return;
     setCreating(true);
     setError(null);
+    setSuccessMessage(null);
     try {
       const headers = getAuthHeaders();
       const freshId = await adminFetch<{ id: string }>(
@@ -167,6 +205,9 @@ export function AgentCreateWizard() {
         },
       );
       const tenantId = promote.tenantId || user.tenantId;
+      if (tenantId !== user.tenantId) {
+        await switchTenant(tenantId);
+      }
 
       const configuration: Record<string, unknown> = {
         role,
@@ -194,30 +235,39 @@ export function AgentCreateWizard() {
         configuration.industryUx = industryUx;
       }
 
-      const res = await fetch('/api/create-agent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: resolvedId,
-          name: name.trim(),
-          tenantId,
-          userId: user.id,
-          type,
-          status: 'active',
-          configuration,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error ?? 'Failed to create agent');
+      const websiteBindings = bindings.filter((b) => b.sourceType === 'WEBSITE_URL');
+      const bindingIdsForCollection = websiteBindings
+        .filter((b) => !knowledgeCollectionId || b.knowledgeCollectionId === knowledgeCollectionId)
+        .map((b) => b.id);
+      const allowedDomains = allowedDomainsFromBindings(websiteBindings);
+      if (allowedDomains.length > 0) {
+        configuration.allowedDomains = allowedDomains;
       }
 
-      if (promote.promoted) {
-        updateUserTenant(tenantId);
-        await refreshTenants();
-      }
+      const createData = await adminFetch<{ data?: { id?: string; name?: string } }>(
+        '/api/create-agent',
+        getAuthHeaders(),
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            id: resolvedId,
+            name: name.trim(),
+            tenantId,
+            userId: user.id,
+            type,
+            status: 'active',
+            configuration,
+            knowledgeSourceIds: bindingIdsForCollection,
+          }),
+        },
+      );
 
-      router.push('/askable/agents');
+      await checkSession();
+      await refreshTenants();
+
+      const createdId = createData.data?.id ?? resolvedId;
+      setSuccessMessage(`Agent "${createData.data?.name ?? name.trim()}" created.`);
+      router.push(`/askable/agents?created=${encodeURIComponent(createdId)}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Create failed');
     } finally {
@@ -241,6 +291,7 @@ export function AgentCreateWizard() {
         </Stepper>
 
         {error && <Alert severity="error">{error}</Alert>}
+        {successMessage && <Alert severity="success">{successMessage}</Alert>}
 
         {activeStep === 0 && (
           <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap">

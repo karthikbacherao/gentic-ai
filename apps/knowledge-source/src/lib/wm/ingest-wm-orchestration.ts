@@ -19,6 +19,7 @@ import {
   type WmInstanceStatus,
 } from '@/lib/wm/knowledge-workflow-manager-client'
 import { runIngestLoad } from '@/lib/ingestion/ingest-load-service'
+import { recordCrawlPageJobCompletion } from '@/lib/ingestion/crawl-progress'
 import { reconcileSiteCrawlWmAfterFanOut } from '@/lib/wm/site-crawl-wm-reconcile'
 
 const TERMINAL_INGEST_STAGE = `handed_off`
@@ -52,7 +53,7 @@ export function isIngestPipelineMateriallyComplete(input: {
   hasSourceDocument: boolean
   ingestChunkCount: number
 }): boolean {
-  if (input.payload.stage === `fan_out_complete`) {
+  if (input.payload.stage === `crawl_complete`) {
     return true
   }
   if (input.payload.stage === TERMINAL_INGEST_STAGE) {
@@ -794,15 +795,33 @@ export async function syncIngestJobFromWmInstance(input: {
     return { job, synced: false as const, reason: `no_wm_instance` }
   }
 
-  if (job.jobType === `INGEST_SITE_CRAWL` && payload.stage === `fan_out_complete`) {
-    await reconcileSiteCrawlWmAfterFanOut({
-      tenantId: input.tenantId,
-      parentJobId: job.id,
-      wmInstanceId,
-      correlationId: job.correlationId,
-      pagesQueued:
-        typeof payload.pagesQueued === `number` ? payload.pagesQueued : undefined,
+  let crawlCheckpoint: {
+    pagesCompleted?: number
+    pagesQueued?: number
+    status?: string
+  } | null = null
+
+  if (job.jobType === `INGEST_SITE_CRAWL`) {
+    crawlCheckpoint = await client.askbIngestCrawlCheckpoint.findUnique({
+      where: { parentJobId: job.id },
+      select: { pagesCompleted: true, pagesQueued: true, status: true },
     })
+    const checkpointStatus = crawlCheckpoint?.status
+    if (
+      checkpointStatus === `ingesting` ||
+      checkpointStatus === `fan_out_complete` ||
+      payload.stage === `ingesting_pages`
+    ) {
+      await reconcileSiteCrawlWmAfterFanOut({
+        tenantId: input.tenantId,
+        parentJobId: job.id,
+        wmInstanceId,
+        correlationId: job.correlationId,
+        pagesQueued:
+          crawlCheckpoint?.pagesQueued ??
+          (typeof payload.pagesQueued === `number` ? payload.pagesQueued : undefined),
+      })
+    }
   }
 
   const wm = await getKnowledgeWorkflowInstanceStatus({
@@ -818,17 +837,32 @@ export async function syncIngestJobFromWmInstance(input: {
   let hollowWmCompletion = false
 
   if (mapped === `COMPLETED`) {
-    const sideEffects = await ingestJobHasCorpusSideEffects(input.tenantId, job)
-    if (
-      !isIngestPipelineMateriallyComplete({
-        payload,
-        hasSourceDocument: sideEffects.hasSourceDocument,
-        ingestChunkCount: sideEffects.ingestChunkCount,
-      })
-    ) {
-      mapped = `RUNNING`
-      hollowWmCompletion = true
+    if (job.jobType === `INGEST_SITE_CRAWL`) {
+      const pagesCompleted = crawlCheckpoint?.pagesCompleted ?? 0
+      const pagesQueued = crawlCheckpoint?.pagesQueued ?? 0
+      if (pagesQueued > 0 && pagesCompleted < pagesQueued) {
+        mapped = `RUNNING`
+      }
+    } else {
+      const sideEffects = await ingestJobHasCorpusSideEffects(input.tenantId, job)
+      if (
+        !isIngestPipelineMateriallyComplete({
+          payload,
+          hasSourceDocument: sideEffects.hasSourceDocument,
+          ingestChunkCount: sideEffects.ingestChunkCount,
+        })
+      ) {
+        mapped = `RUNNING`
+        hollowWmCompletion = true
+      }
     }
+  }
+
+  if (job.jobType === `INGEST_PAGE` && mapped === `COMPLETED`) {
+    await recordCrawlPageJobCompletion({
+      tenantId: input.tenantId,
+      pageJobId: job.id,
+    })
   }
 
   const nextPayload = {

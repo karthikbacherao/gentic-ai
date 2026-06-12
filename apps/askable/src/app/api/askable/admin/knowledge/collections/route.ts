@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
 import { resolveAdminSession } from '@/lib/integrations/admin-session';
+import { assertUserMayAccessTenant } from '@/lib/admin/tenant-registry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,8 +12,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
 
+  const requestedTenantId = request.nextUrl.searchParams.get('tenantId')?.trim();
+  const tenantId = requestedTenantId || session.tenantId;
+
+  try {
+    await assertUserMayAccessTenant(tenantId, session.userId, session.email);
+  } catch {
+    return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+  }
+
   const collections = await prisma.askbKnowledgeCollection.findMany({
-    where: { tenantId: session.tenantId, status: 'active' },
+    where: { tenantId, status: 'active' },
     orderBy: [{ isDefault: 'desc' }, { updatedAt: 'desc' }],
     select: {
       id: true,
@@ -33,7 +43,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   });
 
   const bindings = await prisma.askbSourceBinding.findMany({
-    where: { tenantId: session.tenantId, status: 'active' },
+    where: { tenantId, status: 'active' },
     select: {
       id: true,
       canonicalUrl: true,
@@ -46,5 +56,5 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     take: 50,
   });
 
-  return NextResponse.json({ success: true, collections, bindings });
+  return NextResponse.json({ success: true, tenantId, collections, bindings });
 }

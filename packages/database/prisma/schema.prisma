@@ -1052,6 +1052,8 @@ model AskbSourceChunk {
   chunkIndex        Int
   content           String   @db.Text
   embedding         Float[]
+  /// pgvector ANN column (migration 20260605160000); not managed by Prisma Client.
+  embeddingVector   Unsupported("vector(1536)")?
   tokenEstimate     Int?
   startOffset       Int?
   endOffset         Int?
@@ -1184,6 +1186,20 @@ model AskbSettings {
   @@unique([tenantId, userId, key])
   @@index([tenantId])
   @@index([userId])
+}
+
+/// Askable operator workspace metadata (stable askable-* tenant id, optional linked domain).
+model AskbTenant {
+  tenantId    String   @id
+  ownerUserId String
+  label       String   @default("My Website")
+  domain      String?
+  siteRootUrl String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerUserId])
+  @@index([domain])
 }
 
 /// RBAC: Role-based access control for email -> role -> tenantId mapping

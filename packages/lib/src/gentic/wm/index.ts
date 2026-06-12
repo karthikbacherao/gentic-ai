@@ -90,6 +90,13 @@ export {
   KNOWLEDGE_SITE_CRAWL_DEFINITION_KEY,
 } from './knowledge-site-crawl-compiled-graph';
 export {
+  KNOWLEDGE_WM_COMPILED_GRAPH_BY_KEY,
+} from './knowledge-workflow-compiled-graphs';
+export {
+  KNOWLEDGE_WM_DEFAULT_TENANT_ID,
+  isKnowledgeSystemDefinitionKey,
+} from './knowledge-wm-tenant';
+export {
   buildHumanApprovalHitlPayload,
   createHitlResumeTokenPlain,
   sha256HexUtf8,

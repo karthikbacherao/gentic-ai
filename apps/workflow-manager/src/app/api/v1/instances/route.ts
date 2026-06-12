@@ -21,6 +21,7 @@ import { notifyHitlRequestedWebhook } from '@/lib/wm-hitl-notify';
 import { assertSystemInstanceStartAllowed } from '@/lib/wm-system-class';
 import { getWorkflowManagerRedisUrl } from '@/lib/env';
 import { assertDispatchStreamBackpressureOk } from '@/lib/wm-completion-backpressure';
+import { resolveWmDefinitionForInstance } from '@/lib/resolve-wm-definition';
 
 const postStartBody = z.object({
   tenantId: z.string().min(1).max(256),
@@ -150,14 +151,10 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const definition = await prisma.askableWmDefinition.findUnique({
-    where: {
-      askable_wm_def_tenant_key_version: {
-        tenantId: body.tenantId,
-        definitionKey: body.definitionKey,
-        definitionVersion: body.definitionVersion,
-      },
-    },
+  const definition = await resolveWmDefinitionForInstance({
+    tenantId: body.tenantId,
+    definitionKey: body.definitionKey,
+    definitionVersion: body.definitionVersion,
   });
 
   if (!definition) {

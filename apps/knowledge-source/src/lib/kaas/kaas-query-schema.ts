@@ -68,10 +68,7 @@ export const runKaasQuerySchema = z
 
 export type RunKaasQueryInput = z.infer<typeof runKaasQuerySchema>
 
-export type KaasSessionInitQueryInput = Extract<
-  RunKaasQueryInput,
-  { queryMode: `initial_prompt_context` | `regional_summary` }
-> & {
+export type KaasSessionInitQueryInput = Omit<RunKaasQueryInput, `queryMode`> & {
   queryMode: `initial_prompt_context` | `regional_summary`
 }
 

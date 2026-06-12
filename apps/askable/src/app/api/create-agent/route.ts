@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
+import { resolveAdminSession } from '@/lib/integrations/admin-session';
+import { assertUserMayAccessTenant } from '@/lib/admin/tenant-registry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,7 +31,30 @@ const VALID_AGENT_TYPES = ['qna', 'support', 'leads-qual', 'leads', 'presales'] 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const body = await request.json();
-    const { id, name, tenantId, userId, type, status, configuration, knowledgeSourceIds } = body;
+    const { id, name, type, status, configuration, knowledgeSourceIds } = body;
+    let { tenantId, userId } = body;
+
+    const session = await resolveAdminSession(request);
+    if (session) {
+      userId = session.userId;
+      const requestedTenantId =
+        typeof tenantId === 'string' && tenantId.trim().length > 0
+          ? tenantId.trim()
+          : session.tenantId;
+      try {
+        await assertUserMayAccessTenant(
+          requestedTenantId,
+          session.userId,
+          session.email,
+        );
+        tenantId = requestedTenantId;
+      } catch {
+        return NextResponse.json(
+          { error: 'You do not have access to this workspace' },
+          { status: 403 },
+        );
+      }
+    }
 
     // Validate id if provided
     if (id !== undefined) {
@@ -185,6 +210,33 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       configPayload.persona = configuration.persona;
       configPayload.complianceEnabled = configuration.complianceEnabled;
       configPayload.enabledComplianceStandards = configuration.enabledComplianceStandards;
+      if (typeof configuration.channelType === 'string' && configuration.channelType.trim()) {
+        configPayload.channelType = configuration.channelType.trim();
+      }
+      if (typeof configuration.knowledgeCollectionId === 'string' && configuration.knowledgeCollectionId.trim()) {
+        configPayload.knowledgeCollectionId = configuration.knowledgeCollectionId.trim();
+      }
+      if (typeof configuration.knowledgeGraphTenantId === 'string' && configuration.knowledgeGraphTenantId.trim()) {
+        configPayload.knowledgeGraphTenantId = configuration.knowledgeGraphTenantId.trim();
+      }
+      if (typeof configuration.knowledgeGraphUserId === 'string' && configuration.knowledgeGraphUserId.trim()) {
+        configPayload.knowledgeGraphUserId = configuration.knowledgeGraphUserId.trim();
+      }
+      if (configuration.roleUx && typeof configuration.roleUx === 'object') {
+        configPayload.roleUx = configuration.roleUx;
+      }
+      if (configuration.agentUx && typeof configuration.agentUx === 'object') {
+        configPayload.agentUx = configuration.agentUx;
+      }
+      if (configuration.industryUx && typeof configuration.industryUx === 'object') {
+        configPayload.industryUx = configuration.industryUx;
+      }
+      if (typeof configuration.configurationVersion === 'number') {
+        configPayload.configurationVersion = configuration.configurationVersion;
+      }
+      if (typeof configuration.actorUserId === 'string' && configuration.actorUserId.trim()) {
+        configPayload.actorUserId = configuration.actorUserId.trim();
+      }
       if (configuration.systemPromptOverride && typeof configuration.systemPromptOverride === 'string' && configuration.systemPromptOverride.trim()) {
         configPayload.systemPromptOverride = configuration.systemPromptOverride.trim();
       }

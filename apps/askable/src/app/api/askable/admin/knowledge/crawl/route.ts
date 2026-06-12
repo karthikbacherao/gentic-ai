@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { scheduleKnowledgeWmDefinitionsEnsure } from '@/lib/admin/knowledge-wm-registration';
 import { resolveAdminSessionDetailed } from '@/lib/integrations/admin-session';
 import { knowledgeSourceBaseUrl } from '@/lib/admin/service-urls';
 
@@ -26,6 +27,10 @@ const bodySchema = z.object({
   crawlMode: z.enum(['BASIC', 'SITEMAP', 'FULL_SITE']).default('BASIC'),
   maxPages: z.number().int().positive().optional(),
   sourceBindingId: z.string().optional(),
+  /** Skip WM definition registration when add-website / tenant switch already registered. */
+  skipWmRegistration: z.boolean().optional(),
+  /** When false, return immediately after starting crawl WM (discover/fan-out runs async). */
+  autoAdvance: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -57,6 +62,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { success: false, error: 'Invalid body', details: error instanceof z.ZodError ? error.issues : undefined },
         { status: 400 },
       );
+    }
+
+    if (!body.skipWmRegistration) {
+      scheduleKnowledgeWmDefinitionsEnsure(session.tenantId);
     }
 
     const ks = knowledgeSourceBaseUrl();
@@ -92,7 +101,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
 
       const bindingJson = await readUpstreamJson(bindingRes);
-      const binding = bindingJson.binding as { id?: string } | undefined;
+      const binding = bindingJson.binding as {
+        id?: string;
+        knowledgeCollectionId?: string;
+      } | undefined;
       if (!bindingRes.ok || !binding?.id) {
         const upstreamError =
           typeof bindingJson.error === 'string'
@@ -104,6 +116,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
       }
       sourceBindingId = binding.id;
+      if (!body.knowledgeCollectionId && binding.knowledgeCollectionId) {
+        body = { ...body, knowledgeCollectionId: binding.knowledgeCollectionId };
+      }
     }
 
     let crawlRes: Response;
@@ -120,7 +135,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           sourceBindingId,
           knowledgeCollectionId: body.knowledgeCollectionId,
           startWm: true,
-          autoAdvance: true,
+          autoAdvance: body.autoAdvance ?? true,
         }),
       });
     } catch (error) {

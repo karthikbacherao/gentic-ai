@@ -8,6 +8,17 @@ type CollectionInput = Pick<
   'tenantId' | 'userId' | 'knowledgeCollectionId' | 'collectionKey' | 'collectionName' | 'crawlMode' | 'maxPages'
 >
 
+/** Reads the collection already linked on a source binding (e.g. after binding upsert). */
+export async function resolveKnowledgeCollectionIdFromBinding(
+  sourceBindingId: string,
+): Promise<string | null> {
+  const binding = await db.askbSourceBinding.findUnique({
+    where: { id: sourceBindingId },
+    select: { knowledgeCollectionId: true },
+  })
+  return binding?.knowledgeCollectionId ?? null
+}
+
 export async function resolveKnowledgeCollectionId(
   input: CollectionInput
 ): Promise<string> {

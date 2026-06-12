@@ -226,6 +226,10 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
   const client = db as any
   const retrievalMode = input.retrievalMode ?? `hybrid`
   const topK = input.topK ?? 8
+  const query = input.query?.trim()
+  if (!query) {
+    throw new Error(`query is required for hybrid/vector KaaS retrieval`)
+  }
 
   const authz = await resolveKnowledgeQueryAuthz({
     tenantId: input.tenantId,
@@ -240,7 +244,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
 
   const queryPlan = buildKnowledgeQueryPlan({
     tenantId: input.tenantId,
-    query: input.query,
+    query,
     role: input.role ?? authz.scope.role,
     agentId: input.agentId,
     context: input.context,
@@ -258,7 +262,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
   }
 
   perf.mark(`query_authz_filter`)
-  const queryEmbedding = await createEmbedding(input.query, {
+  const queryEmbedding = await createEmbedding(query, {
     role: `query`,
     queryTask: `search result`,
   })
@@ -287,7 +291,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
     const hybrid = await runHybridRetrievalForChunks({
       tenantId: input.tenantId,
       userId: input.userId,
-      query: input.query,
+      query,
       role: input.role ?? authz.scope.role,
       agentId: input.agentId,
       context: input.context,
@@ -368,14 +372,14 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
   }))
 
   const latencyMs = Date.now() - started
-  const queryHash = createHash('sha256').update(input.query).digest('hex')
+  const queryHash = createHash('sha256').update(query).digest('hex')
 
   const planRecord = knowledgeQueryPlanSchema.parse({
     version: `v1`,
     tenantId: input.tenantId,
     userId: input.userId,
     agentId: input.agentId ?? null,
-    query: input.query,
+    query,
     queryClassification: queryPlan.queryClassification,
     resolvedProfileId: queryPlan.resolvedProfileId,
     profileMergeChain: queryPlan.profileMergeChain,
@@ -425,7 +429,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
       tenantId: input.tenantId,
       userId: input.userId,
       knowledgeCollectionId: input.knowledgeCollectionId,
-      queryText: input.query,
+      queryText: query,
       queryHash,
       topK,
       latencyMs,
@@ -457,7 +461,7 @@ export async function runKaasQuery(input: RunKaasQueryInput) {
   })
 
   return {
-    query: input.query,
+    query,
     topK,
     retrievalMode,
     degradedRead,

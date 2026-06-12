@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
 import { resolveAdminSession } from '@/lib/integrations/admin-session';
+import { assertUserMayAccessTenant } from '@/lib/admin/tenant-registry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,12 +12,21 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
 
+  const requestedTenantId = request.nextUrl.searchParams.get('tenantId')?.trim();
+  const tenantId = requestedTenantId || session.tenantId;
+
+  try {
+    await assertUserMayAccessTenant(tenantId, session.userId, session.email);
+  } catch {
+    return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+  }
+
   const limit = Math.min(100, Number.parseInt(request.nextUrl.searchParams.get('limit') ?? '50', 10) || 50);
   const parentOnly = request.nextUrl.searchParams.get('parentOnly') === '1';
 
   const jobs = await prisma.askbIngestJob.findMany({
     where: {
-      tenantId: session.tenantId,
+      tenantId,
       ...(parentOnly ? { parentJobId: null } : {}),
     },
     orderBy: { createdAt: 'desc' },
@@ -41,9 +51,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           pagesCompleted: true,
         },
       },
+      ingestArtifact: {
+        select: {
+          fileName: true,
+          contentRef: true,
+        },
+      },
       _count: { select: { childJobs: true } },
     },
   });
 
-  return NextResponse.json({ success: true, jobs });
+  return NextResponse.json({ success: true, tenantId, jobs });
 }

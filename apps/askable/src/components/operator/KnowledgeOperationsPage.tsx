@@ -25,7 +25,9 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import { PageHeader } from '@repo/ui/dashboard';
 import { useAuth } from '@/contexts/AuthContext';
 import { askableKnowledgePage } from '@/cms/askable-dashboard';
-import { adminFetch } from '@/lib/admin/admin-fetch';
+import { adminFetch, adminKnowledgeCollectionsPath, adminKnowledgeJobsPath, adminKnowledgeStatusPath } from '@/lib/admin/admin-fetch';
+import { effectiveIngestJobStatus, isIngestJobStillRunning } from '@/lib/admin/ingest-job-ui';
+import { mergeWebsiteCollection } from '@/lib/admin/onboarding-state';
 
 type Collection = {
   id: string;
@@ -49,20 +51,58 @@ type IngestJob = {
   errorMessage: string | null;
   createdAt: string;
   completedAt: string | null;
+  payload?: unknown;
   crawlCheckpoint?: {
     siteRootUrl: string;
     pagesQueued: number;
     pagesCompleted: number;
   } | null;
+  ingestArtifact?: {
+    fileName: string;
+    contentRef: string;
+  } | null;
   _count?: { childJobs: number };
 };
+
+function ingestJobSourceLabel(row: IngestJob): string {
+  if (row.crawlCheckpoint?.siteRootUrl) {
+    return row.crawlCheckpoint.siteRootUrl;
+  }
+  if (row.ingestArtifact?.fileName) {
+    return row.ingestArtifact.fileName;
+  }
+  const payload =
+    typeof row.payload === 'object' && row.payload ? (row.payload as Record<string, unknown>) : {};
+  if (typeof payload.contentRef === 'string') {
+    const parts = payload.contentRef.split('/');
+    return parts[parts.length - 1] || payload.contentRef;
+  }
+  return '—';
+}
 
 function statusColor(status: string): 'default' | 'success' | 'warning' | 'error' {
   const s = status.toUpperCase();
   if (s === 'SUCCEEDED' || s === 'COMPLETED') return 'success';
   if (s === 'FAILED') return 'error';
-  if (s === 'RUNNING' || s === 'QUEUED') return 'warning';
+  if (s === 'RUNNING' || s === 'QUEUED' || s === 'PROCESSING') return 'warning';
   return 'default';
+}
+
+function ingestJobStatusLabel(row: IngestJob, polled?: { effectiveStatus?: string; progressLabel?: string }): string {
+  if (polled?.effectiveStatus) {
+    return polled.effectiveStatus;
+  }
+  const effective = effectiveIngestJobStatus(row);
+  const status = String(row.status ?? '');
+  if (
+    row.jobType === 'INGEST_SITE_CRAWL' &&
+    status.toUpperCase() === 'RUNNING' &&
+    row.crawlCheckpoint &&
+    (row.crawlCheckpoint.pagesQueued ?? 0) > (row.crawlCheckpoint.pagesCompleted ?? 0)
+  ) {
+    return 'Processing';
+  }
+  return effective;
 }
 
 export function KnowledgeOperationsPage() {
@@ -78,7 +118,23 @@ export function KnowledgeOperationsPage() {
   const [crawlMode, setCrawlMode] = React.useState<'BASIC' | 'SITEMAP' | 'FULL_SITE'>('BASIC');
   const [pageUrl, setPageUrl] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
+  const [jobProgress, setJobProgress] = React.useState<
+    Record<string, { progressPercent: number; progressLabel: string; effectiveStatus?: string }>
+  >({});
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const completedPollRef = React.useRef<Set<string>>(new Set());
+  const jobProgressRef = React.useRef(jobProgress);
+  const pollTimerRef = React.useRef<number | null>(null);
+
+  jobProgressRef.current = jobProgress;
+
+  React.useEffect(() => {
+    completedPollRef.current = new Set();
+    if (pollTimerRef.current) {
+      window.clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, [activeTenantId]);
 
   React.useEffect(() => {
     setCollectionId('');
@@ -86,32 +142,130 @@ export function KnowledgeOperationsPage() {
     setPageUrl('');
   }, [activeTenantId]);
 
-  const refresh = React.useCallback(async () => {
+  React.useEffect(() => {
+    if (!activeTenantId) return;
+    const cached = mergeWebsiteCollection(activeTenantId, []);
+    if (cached.length > 0) {
+      setCollections(cached);
+      setCollectionId((prev) => prev || cached[0]?.id || '');
+    }
+  }, [activeTenantId]);
+
+  const refresh = React.useCallback(async (options?: { silent?: boolean }) => {
     const headers = getAuthHeaders();
     if (!headers.Authorization) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    const silent = options?.silent === true;
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const [colData, jobData] = await Promise.all([
-        adminFetch<{ collections: Collection[] }>('/api/askable/admin/knowledge/collections', headers),
-        adminFetch<{ jobs: IngestJob[] }>('/api/askable/admin/knowledge/jobs?parentOnly=1&limit=50', headers),
+        adminFetch<{ collections: Collection[] }>(adminKnowledgeCollectionsPath(activeTenantId), headers),
+        adminFetch<{ jobs: IngestJob[] }>(
+          adminKnowledgeJobsPath(activeTenantId, { parentOnly: true, limit: 50 }),
+          headers,
+        ),
       ]);
-      setCollections(colData.collections ?? []);
+      const mergedCollections = mergeWebsiteCollection(activeTenantId, colData.collections ?? []);
+      setCollections(mergedCollections);
       setJobs(jobData.jobs ?? []);
-      const defaultCol = colData.collections?.find((c) => c.isDefault);
-      setCollectionId(defaultCol?.id ?? colData.collections?.[0]?.id ?? '');
+      const defaultCol = mergedCollections.find((c) => c.isDefault) ?? mergedCollections[0];
+      setCollectionId((prev) => prev || defaultCol?.id || '');
     } catch (e) {
       setMessage({ type: 'error', text: e instanceof Error ? e.message : 'Failed to load' });
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [getAuthHeaders, activeTenantId]);
 
   React.useEffect(() => {
     refresh();
   }, [refresh]);
+
+  React.useEffect(() => {
+    const running = jobs.filter((job) =>
+      isIngestJobStillRunning(job, jobProgressRef.current[job.id]),
+    );
+    if (running.length === 0) {
+      return;
+    }
+
+    const headers = getAuthHeaders();
+    if (!headers.Authorization) {
+      return;
+    }
+
+    const stopPolling = () => {
+      if (pollTimerRef.current) {
+        window.clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    };
+
+    const poll = async () => {
+      const active = jobs.filter((job) =>
+        isIngestJobStillRunning(job, jobProgressRef.current[job.id]),
+      );
+      if (active.length === 0) {
+        stopPolling();
+        return;
+      }
+
+      const updates: Record<string, { progressPercent: number; progressLabel: string; effectiveStatus?: string }> = {};
+      let shouldRefreshJobs = false;
+      await Promise.all(
+        active.map(async (job) => {
+          try {
+            const data = await adminFetch<{
+              status?: { progressPercent: number; progressLabel: string; effectiveStatus?: string };
+            }>(adminKnowledgeStatusPath(job.id, activeTenantId), headers);
+            if (data.status) {
+              updates[job.id] = {
+                progressPercent: data.status.progressPercent,
+                progressLabel: data.status.progressLabel,
+                effectiveStatus: data.status.effectiveStatus,
+              };
+              const materiallyComplete =
+                data.status.progressPercent >= 100 ||
+                data.status.effectiveStatus === 'COMPLETED';
+              if (materiallyComplete && !completedPollRef.current.has(job.id)) {
+                completedPollRef.current.add(job.id);
+                shouldRefreshJobs = true;
+              }
+            }
+          } catch {
+            // ignore per-job poll errors
+          }
+        }),
+      );
+      if (Object.keys(updates).length > 0) {
+        setJobProgress((prev) => {
+          const next = { ...prev, ...updates };
+          jobProgressRef.current = next;
+          return next;
+        });
+      }
+      if (shouldRefreshJobs) {
+        void refresh({ silent: true });
+      }
+
+      const stillRunning = jobs.filter((job) =>
+        isIngestJobStillRunning(job, jobProgressRef.current[job.id]),
+      );
+      if (stillRunning.length === 0) {
+        stopPolling();
+      }
+    };
+
+    void poll();
+    pollTimerRef.current = window.setInterval(() => void poll(), 5_000);
+    return stopPolling;
+  }, [jobs, getAuthHeaders, activeTenantId, refresh]);
 
   const startCrawl = async () => {
     setSubmitting(true);
@@ -165,16 +319,37 @@ export function KnowledgeOperationsPage() {
     setSubmitting(true);
     setMessage(null);
     try {
+      let started = 0;
+      const warnings: string[] = [];
       for (const file of Array.from(files)) {
         const form = new FormData();
         form.append('file', file);
+        form.append('tenantId', activeTenantId);
         if (collectionId) form.append('knowledgeCollectionId', collectionId);
-        await adminFetch('/api/askable/admin/knowledge/uploads', getAuthHeaders(), {
+        const result = await adminFetch<{
+          warning?: string;
+          workflow?: { started?: boolean };
+          ingestJob?: { id: string };
+        }>('/api/askable/admin/knowledge/uploads', getAuthHeaders(), {
           method: 'POST',
           body: form,
         });
+        if (result.workflow?.started !== false && !result.warning) {
+          started += 1;
+        } else if (result.warning) {
+          warnings.push(`${file.name}: ${result.warning}`);
+        } else {
+          started += 1;
+        }
       }
-      setMessage({ type: 'success', text: `Uploaded ${files.length} file(s)` });
+      if (warnings.length > 0) {
+        setMessage({ type: 'error', text: warnings.join(' ') });
+      } else {
+        setMessage({
+          type: 'success',
+          text: `Uploaded ${files.length} file(s). Ingest started for ${started}.`,
+        });
+      }
       await refresh();
     } catch (e) {
       setMessage({ type: 'error', text: e instanceof Error ? e.message : 'Upload failed' });
@@ -188,7 +363,7 @@ export function KnowledgeOperationsPage() {
     try {
       await adminFetch('/api/askable/admin/knowledge/reingest', getAuthHeaders(), {
         method: 'POST',
-        body: JSON.stringify({ jobId }),
+        body: JSON.stringify({ jobId, tenantId: activeTenantId }),
       });
       setMessage({ type: 'success', text: 'Re-ingest started (force)' });
       await refresh();
@@ -203,24 +378,33 @@ export function KnowledgeOperationsPage() {
       field: 'status',
       headerName: 'Status',
       width: 130,
-      renderCell: (p) => (
-        <Chip size="small" label={String(p.value)} color={statusColor(String(p.value))} />
-      ),
+      renderCell: (p) => {
+        const row = p.row as IngestJob;
+        const polled = jobProgress[row.id];
+        const label = ingestJobStatusLabel(row, polled);
+        return <Chip size="small" label={label} color={statusColor(label)} />;
+      },
     },
     {
       field: 'site',
-      headerName: 'Site / URL',
+      headerName: 'Source',
       flex: 1,
-      valueGetter: (_v, row) => row.crawlCheckpoint?.siteRootUrl ?? '—',
+      valueGetter: (_v, row) => ingestJobSourceLabel(row as IngestJob),
     },
     {
       field: 'progress',
-      headerName: 'Pages',
-      width: 100,
-      valueGetter: (_v, row) =>
-        row.crawlCheckpoint
-          ? `${row.crawlCheckpoint.pagesCompleted}/${row.crawlCheckpoint.pagesQueued}`
-          : row._count?.childJobs ?? '—',
+      headerName: 'Progress',
+      width: 160,
+      valueGetter: (_v, row) => {
+        const polled = jobProgress[row.id];
+        if (polled) {
+          return `${polled.progressPercent}% — ${polled.progressLabel}`;
+        }
+        if (row.crawlCheckpoint) {
+          return `${row.crawlCheckpoint.pagesCompleted}/${row.crawlCheckpoint.pagesQueued} pages`;
+        }
+        return row._count?.childJobs != null ? `${row._count.childJobs} children` : '—';
+      },
     },
     {
       field: 'createdAt',
@@ -247,7 +431,7 @@ export function KnowledgeOperationsPage() {
         title={askableKnowledgePage.title}
         subtitle={askableKnowledgePage.subtitle}
         actionButton={
-          <Button startIcon={<RefreshIcon />} onClick={refresh} disabled={loading}>
+          <Button startIcon={<RefreshIcon />} onClick={() => void refresh()} disabled={loading}>
             Refresh
           </Button>
         }

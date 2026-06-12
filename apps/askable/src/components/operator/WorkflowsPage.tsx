@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Chip,
-  Divider,
   Grid,
   Stack,
   TextField,
@@ -25,10 +24,6 @@ type WorkflowDefinition = {
   definitionVersion: string;
   status?: string;
   policySnapshotHash?: string;
-  compiledGraphJson?: {
-    triggers?: Array<{ eventId?: string; sourceText?: string; type?: string }>;
-    steps?: unknown[];
-  };
   sourceMarkdown?: string;
 };
 
@@ -39,7 +34,6 @@ export function WorkflowsPage() {
   const [definitionKey, setDefinitionKey] = React.useState('tenant.lead-followup');
   const [definitionVersion, setDefinitionVersion] = React.useState('1.0.0');
   const [workflowSource, setWorkflowSource] = React.useState<string>(askableWorkflowsPage.defaultSource);
-  const [compileResult, setCompileResult] = React.useState<Record<string, unknown> | null>(null);
   const [selectedKey, setSelectedKey] = React.useState('');
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
@@ -78,7 +72,7 @@ export function WorkflowsPage() {
     setBusy(true);
     setMessage(null);
     try {
-      const result = await adminFetch<Record<string, unknown>>('/api/askable/admin/workflows', getAuthHeaders(), {
+      const result = await adminFetch<{ message?: string }>('/api/askable/admin/workflows', getAuthHeaders(), {
         method: 'POST',
         body: JSON.stringify({
           action: 'compile',
@@ -86,8 +80,10 @@ export function WorkflowsPage() {
           inputFormat: 'markdown',
         }),
       });
-      setCompileResult(result);
-      setMessage({ type: 'success', text: 'Compiled successfully' });
+      setMessage({
+        type: 'success',
+        text: result.message ?? askableWorkflowsPage.compileSuccessMessage,
+      });
     } catch (e) {
       setMessage({ type: 'error', text: e instanceof Error ? e.message : 'Compile failed' });
     } finally {
@@ -99,8 +95,6 @@ export function WorkflowsPage() {
     setBusy(true);
     setMessage(null);
     try {
-      const compiledGraphJson =
-        compileResult?.compiledGraphJson ?? compileResult?.graph ?? undefined;
       await adminFetch('/api/askable/admin/workflows', getAuthHeaders(), {
         method: 'POST',
         body: JSON.stringify({
@@ -109,8 +103,7 @@ export function WorkflowsPage() {
           definitionVersion,
           workflowSource,
           status: 'PUBLISHED',
-          compiledGraphJson,
-          compile: !compiledGraphJson,
+          compile: true,
         }),
       });
       setMessage({ type: 'success', text: 'Workflow registered' });
@@ -155,12 +148,7 @@ export function WorkflowsPage() {
     setDefinitionKey(def.definitionKey);
     setDefinitionVersion(def.definitionVersion);
     if (def.sourceMarkdown) setWorkflowSource(def.sourceMarkdown);
-    setCompileResult(def.compiledGraphJson ? { compiledGraphJson: def.compiledGraphJson } : null);
   };
-
-  const triggers =
-    (compileResult?.compiledGraphJson as WorkflowDefinition['compiledGraphJson'])?.triggers ??
-    (compileResult?.triggers as WorkflowDefinition['compiledGraphJson'])?.triggers;
 
   return (
     <>
@@ -251,44 +239,6 @@ export function WorkflowsPage() {
                 Run
               </Button>
             </Stack>
-
-            {compileResult && (
-              <>
-                <Divider />
-                <Typography variant="subtitle1">Compile output</Typography>
-                {compileResult.policySnapshotHash && (
-                  <Typography variant="body2" color="text.secondary">
-                    Policy hash: {String(compileResult.policySnapshotHash)}
-                  </Typography>
-                )}
-                {Array.isArray(triggers) && triggers.length > 0 && (
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>Compiled triggers (read-only)</Typography>
-                    {triggers.map((t, i) => (
-                      <Chip
-                        key={i}
-                        size="small"
-                        label={t.sourceText ?? t.eventId ?? t.type ?? 'trigger'}
-                        sx={{ mr: 0.5, mb: 0.5 }}
-                      />
-                    ))}
-                  </Box>
-                )}
-                <Box
-                  component="pre"
-                  sx={{
-                    p: 2,
-                    bgcolor: 'action.hover',
-                    borderRadius: 1,
-                    fontSize: 11,
-                    maxHeight: 280,
-                    overflow: 'auto',
-                  }}
-                >
-                  {JSON.stringify(compileResult.compiledGraphJson ?? compileResult, null, 2)}
-                </Box>
-              </>
-            )}
           </Stack>
         </Grid>
       </Grid>
