@@ -264,18 +264,62 @@ agent-runtime-kube-logs-wm-f
 
 Add the same **`source`** line to **`~/.zshrc`** to keep aliases in every terminal.
 
-### Apply and restart
+### Install KEDA (one-time)
+
+Autoscaling uses **KEDA `ScaledObject`s** on queue depth (NATS JetStream lag + Redis dispatch PEL), not CPU-only HPAs.
 
 ```bash
+helm repo add kedacore https://kedacore.github.io/charts
+helm repo update
+helm install keda kedacore/keda --namespace keda --create-namespace
+
+kubectl get pods -n keda
+```
+
+### Apply and restart
+
+Remove legacy CPU HPAs if they still exist (KEDA owns the same Deployments):
+
+```bash
+kubectl delete hpa agent-runtime-super -n gentic-super --ignore-not-found
+kubectl delete hpa agent-runtime-system -n gentic-system --ignore-not-found
+kubectl delete hpa agent-runtime-worker -n gentic-workers --ignore-not-found
+
 kubectl apply -k apps/agent-runtime/k8s/autopilot
 
+# NATS must expose monitoring :8222 for the worker NATS scaler
+kubectl rollout restart statefulset/agent-runtime-nats -n gentic-system
 kubectl rollout restart deploy/agent-runtime-super -n gentic-super
 kubectl rollout restart deploy/agent-runtime-system -n gentic-system
 kubectl rollout restart deploy/agent-runtime-worker -n gentic-workers
 kubectl rollout restart deploy/agent-runtime-wm-dispatch-bridge -n gentic-workers
 ```
 
-**`wm-dispatch-bridge.yaml`** runs **`node dist/wm-dispatch-bridge.js`** in **`gentic-workers`** (same image/secrets as workers, **not** on **super** — super has no Redis egress in **`network-policies.yaml`**). Ensure **`gentic-secrets`** includes **`WORKFLOW_MANAGER_REDIS_URL`** (or **`AGENT_RUNTIME_WM_REDIS_URL`**) and **`WORKFLOW_MANAGER_BASE_URL`** / **`WORKFLOW_MANAGER_API_TOKEN`**. Scale **`replicas`** above 1 only if you intend multiple Redis consumers in group **`askable-wm-dispatch-agent-runtime`**.
+Verify KEDA picked up targets:
+
+```bash
+kubectl get scaledobject -A
+kubectl describe scaledobject agent-runtime-worker -n gentic-workers
+```
+
+KEDA creates companion HPAs named **`keda-hpa-*`** — that is expected (not the old manual CPU HPAs). Worker NATS trigger requires **`account: "$G"`** for default JetStream accounts.
+
+**Redis auth for KEDA:** redis-streams scalers use **`gentic-redis-auth`** → **`REDIS_PASSWORD`** in **`gentic-secrets`** (`gentic-workers` + `gentic-system`). If Redis has no password, add an empty **`REDIS_PASSWORD`** key or remove **`authenticationRef`** from **`keda-scaledobjects.yaml`**.
+
+**Scaling signals** (`keda-scaledobjects.yaml`):
+
+| Deployment | Triggers | Min–max |
+|------------|----------|---------|
+| **worker** | NATS `AGENT_RUNTIME_TASKS` / `agent-runtime-worker` lag (`lagThreshold: 1`; scale-up +10/60s) | 1–10 |
+| **wm-dispatch-bridge** | Redis consumer-group **lag** (not PEL; Redis 7+) | 1–3 |
+| **system** | CPU only | 1–3 |
+| **super** | CPU only | 1–2 |
+
+Tune thresholds after observing backlog: **`npm run dev:queues:status`** (from **`apps/agent-runtime`** with prod Redis/NATS env) or worker **`queueLatencyMs`** in logs.
+
+**`wm-dispatch-bridge.yaml`** runs **`node dist/wm-dispatch-bridge.js`** in **`gentic-workers`** (same image/secrets as workers, **not** on **super** — super has no Redis egress in **`network-policies.yaml`**). Ensure **`gentic-secrets`** includes **`WORKFLOW_MANAGER_REDIS_URL`** (or **`AGENT_RUNTIME_WM_REDIS_URL`**) and **`WORKFLOW_MANAGER_BASE_URL`** / **`WORKFLOW_MANAGER_API_TOKEN`**. Multiple bridge replicas share consumer group **`askable-wm-dispatch-agent-runtime`** (KEDA scales on Redis **lag**, not PEL).
+
+**PEL vs lag:** **`npm run dev:queues:status`** prints both. **PEL** = read-but-not-acked (stays high while work is on NATS/workers). **Lag** = unread in Redis. Using PEL for KEDA keeps workers/bridges scaled after crawls finish when **`lag=0`** but **`PEL>0`** — use **lag** for bridge and **NATS only** for workers.
 
 **`data-bridge.yaml`** and related resources map stable in-cluster DNS to internal infra (Redis, etc.); tune for your VPC.
 
@@ -294,6 +338,7 @@ kubectl rollout restart deploy/agent-runtime-wm-dispatch-bridge -n gentic-worker
 
 ```bash
 kubectl get pods -A | grep gentic
+kubectl get scaledobject -A
 
 kubectl logs -n gentic-super deploy/agent-runtime-super --tail=120
 kubectl logs -n gentic-system deploy/agent-runtime-system --tail=120
@@ -311,6 +356,8 @@ Common issues:
 - **`wm-dispatch-bridge` CrashLoopBackOff** — check **`kubectl logs -n gentic-workers deploy/agent-runtime-wm-dispatch-bridge --previous`**. Common causes: same missing registry YAML on an old image (**worker** and **bridge** share the **`agent-runtime`** image), or **`[wm-dispatch-bridge] Missing Redis URL`** → add **`WORKFLOW_MANAGER_REDIS_URL`** (or **`AGENT_RUNTIME_WM_REDIS_URL`**) to **`gentic-secrets`** in **`gentic-workers`** (same Redis URL Workflow Manager uses).
 - **`workflow-llm network error` / `UND_ERR_CONNECT_TIMEOUT` to `askable.gentic.in`** — **`gentic-workers`** NetworkPolicy allows HTTP(S) only to **`10.128.0.0/20`**. Point **`AGENT_MEM_WORKFLOW_LLM_PROVIDER_URL`**, **`WORKFLOW_MANAGER_BASE_URL`**, and **`AGENT_RUNTIME_ASKABLE_BASE_URL`** at **internal** ILB/VPC URLs in **`gentic-secrets`** (see **`k8s/autopilot/configmap.yaml`** comments), then **`kubectl rollout restart deploy/agent-runtime-worker -n gentic-workers`**.
 - **Jobs **`done`** but no distilled nodes**: **`AGENT_MEM_REDIS_URL`**, payload validation, or WM absorbing events — see **`apps/agent-mem/README.md`** workflow section.
+- **Worker stays at 1 replica despite queue backlog** — check **`kubectl get scaledobject -n gentic-workers`** (KEDA installed? **`READY=True`**?). Old CPU HPAs conflict with ScaledObjects — delete them. NATS scaler needs monitoring **:8222** on **`agent-runtime-nats`** and netpol **`allow-keda-nats-monitoring`**. Redis scaler needs **`redis-internal.gentic-workers:6379`** reachable from the **`keda`** namespace.
+- **Workers/bridges stay scaled up after crawl completes** — check **`dev:queues:status`**: if **`NATS pending=0`** and **`bridge lag=0`** but **`PEL>0`**, KEDA was likely using **`pendingEntriesCount`** (fixed in **`keda-scaledobjects.yaml`**: workers = NATS only, bridge = **`lagCount`**). Stale PEL from dead consumers may need **`XAUTOCLAIM`** / bridge restart.
 
 ---
 

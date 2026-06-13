@@ -10,3 +10,5 @@ resources:
   - super.yaml
   - worker.yaml
   - wm-dispatch-bridge.yaml
+  - keda-trigger-auth.yaml
+  - keda-scaledobjects.yaml

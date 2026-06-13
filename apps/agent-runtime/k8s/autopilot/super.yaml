@@ -16,8 +16,9 @@ kind: Deployment
 metadata:
   name: agent-runtime-super
   namespace: gentic-super
+  # Baseline replica; HPA scales up to 2 (1 on-demand) under load.
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: agent-runtime-super

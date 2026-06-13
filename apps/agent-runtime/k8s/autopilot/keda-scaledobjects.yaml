@@ -1,0 +1,156 @@
+# Queue-depth autoscaling via KEDA (replaces legacy CPU HPAs).
+# Prerequisite: install KEDA operator in the cluster (see README).
+#
+# Metrics:
+#   - Redis  askable:wm:dispatch:v1  consumer-group LAG (unread) for bridge — NOT PEL (see README)
+#   - NATS   AGENT_RUNTIME_TASKS / agent-runtime-worker  (worker JetStream lag)
+#
+# Tune thresholds with: kubectl get scaledobject -A && npm run dev:queues:status
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: agent-runtime-super
+  namespace: gentic-super
+spec:
+  scaleTargetRef:
+    name: agent-runtime-super
+  minReplicaCount: 1
+  maxReplicaCount: 2
+  pollingInterval: 15
+  cooldownPeriod: 300
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 60
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 120
+  triggers:
+    # Super has no Redis egress; HTTP ingress has no queue metric — CPU only.
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: "70"
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: agent-runtime-system
+  namespace: gentic-system
+spec:
+  scaleTargetRef:
+    name: agent-runtime-system
+  minReplicaCount: 1
+  maxReplicaCount: 3
+  pollingInterval: 15
+  cooldownPeriod: 300
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Pods
+              value: 2
+              periodSeconds: 60
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 120
+  triggers:
+    # System publishes to NATS; no reliable Redis queue signal (stream XLEN is cumulative).
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: "70"
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: agent-runtime-worker
+  namespace: gentic-workers
+spec:
+  scaleTargetRef:
+    name: agent-runtime-worker
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  pollingInterval: 10
+  cooldownPeriod: 300
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          selectPolicy: Max
+          policies:
+            # 1 → 10 in a single scale event when NATS lag warrants max replicas.
+            - type: Pods
+              value: 10
+              periodSeconds: 60
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - type: Pods
+              value: 2
+              periodSeconds: 120
+  triggers:
+    # JetStream consumer lag — sole worker signal (Redis PEL stays high after work is on NATS).
+    - type: nats-jetstream
+      metadata:
+        natsServerMonitoringEndpoint: agent-runtime-nats.gentic-system.svc.cluster.local:8222
+        account: "$G"
+        stream: AGENT_RUNTIME_TASKS
+        consumer: agent-runtime-worker
+        lagThreshold: "1"
+        activationLagThreshold: "0"
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: agent-runtime-wm-dispatch-bridge
+  namespace: gentic-workers
+spec:
+  scaleTargetRef:
+    name: agent-runtime-wm-dispatch-bridge
+  minReplicaCount: 1
+  maxReplicaCount: 3
+  pollingInterval: 10
+  cooldownPeriod: 300
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 45
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 120
+  triggers:
+    # Use consumer-group LAG (unread), not PEL (read-but-unacked). PEL stays elevated while
+    # messages are in-flight on NATS/workers even when lag=0 — that blocked scale-down.
+    # Requires Redis 7+ (XINFO GROUPS lag); askable-redis-stack supports this.
+    - type: redis-streams
+      metadata:
+        address: redis-internal.gentic-workers.svc.cluster.local:6379
+        stream: askable:wm:dispatch:v1
+        consumerGroup: askable-wm-dispatch-agent-runtime
+        lagCount: "3"
+        activationLagCount: "1"
+      authenticationRef:
+        name: gentic-redis-auth

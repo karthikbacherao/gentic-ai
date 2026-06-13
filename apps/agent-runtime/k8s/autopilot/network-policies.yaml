@@ -266,3 +266,23 @@ spec:
       ports:
         - protocol: TCP
           port: 4222
+---
+# KEDA operator (keda namespace) scrapes NATS JetStream monitoring for worker autoscaling.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-keda-nats-monitoring
+  namespace: gentic-system
+spec:
+  podSelector:
+    matchLabels:
+      app: agent-runtime-nats
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keda
+      ports:
+        - protocol: TCP
+          port: 8222

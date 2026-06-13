@@ -19,7 +19,7 @@ _agent_runtime_k8s_autopilot() {
 
 alias agent-runtime-kube-apply='kubectl apply -k "$(_agent_runtime_k8s_autopilot)"'
 
-alias agent-runtime-kube-status='kubectl get pods -n gentic-super; kubectl get pods -n gentic-system; kubectl get pods -n gentic-workers'
+alias agent-runtime-kube-status='kubectl get pods -n gentic-super; kubectl get pods -n gentic-system; kubectl get pods -n gentic-workers; echo "--- ScaledObjects ---"; kubectl get scaledobject -n gentic-super; kubectl get scaledobject -n gentic-system; kubectl get scaledobject -n gentic-workers; echo "--- KEDA-managed HPAs (expected; not legacy CPU HPAs) ---"; kubectl get hpa -n gentic-super 2>/dev/null | grep keda-hpa || true; kubectl get hpa -n gentic-system 2>/dev/null | grep keda-hpa || true; kubectl get hpa -n gentic-workers 2>/dev/null | grep keda-hpa || true'
 
 alias agent-runtime-kube-pods='kubectl get pods -A | grep gentic'
 

@@ -1,0 +1,24 @@
+# Optional Redis password for KEDA redis-streams scalers.
+# Omit authenticationRef from ScaledObjects when Redis has no password.
+# Add REDIS_PASSWORD to gentic-secrets in gentic-workers / gentic-system if required.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: gentic-redis-auth
+  namespace: gentic-workers
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: gentic-secrets
+      key: REDIS_PASSWORD
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: gentic-redis-auth
+  namespace: gentic-system
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: gentic-secrets
+      key: REDIS_PASSWORD

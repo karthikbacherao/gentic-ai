@@ -1,5 +1,6 @@
 # Redis WM dispatch → NATS (feeds agent-runtime-worker JetStream consumers).
 # Requires WORKFLOW_MANAGER_REDIS_URL (or AGENT_RUNTIME_WM_REDIS_URL) and WM base URL in gentic-secrets.
+# Replicas managed by KEDA (keda-scaledobjects.yaml) on bridge consumer group PEL.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

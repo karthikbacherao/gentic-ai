@@ -17,11 +17,23 @@ export type DiscoveredPageUrl = {
   canonicalUrl: string
 }
 
+function siteHostnameKey(hostname: string): string {
+  return hostname.toLowerCase().replace(/^www\./, ``)
+}
+
+function isSameSiteHost(urlHostname: string, siteRootHostname: string): boolean {
+  return siteHostnameKey(urlHostname) === siteHostnameKey(siteRootHostname)
+}
+
 function normalizeUrl(raw: string, siteRoot: string): string | null {
   try {
     const base = new URL(siteRoot)
     const resolved = new URL(raw, base)
     resolved.hash = ``
+    if (isSameSiteHost(resolved.hostname, base.hostname)) {
+      resolved.hostname = base.hostname
+      resolved.protocol = base.protocol
+    }
     return resolved.toString()
   } catch {
     return null
@@ -30,9 +42,7 @@ function normalizeUrl(raw: string, siteRoot: string): string | null {
 
 function sameSite(url: string, siteRoot: string): boolean {
   try {
-    const a = new URL(url)
-    const b = new URL(siteRoot)
-    return a.hostname === b.hostname
+    return isSameSiteHost(new URL(url).hostname, new URL(siteRoot).hostname)
   } catch {
     return false
   }
@@ -102,31 +112,135 @@ async function discoverViaFirecrawl(
   return urls
 }
 
-async function discoverViaSitemap(siteRoot: string, limit: number): Promise<string[]> {
+const SITEMAP_FETCH_TIMEOUT_MS = 15_000
+const SITEMAP_MAX_NEST_DEPTH = 8
+
+function isSitemapIndexXml(xml: string): boolean {
+  return /<sitemapindex[\s>]/i.test(xml)
+}
+
+function extractLocUrls(xml: string): string[] {
+  return Array.from(xml.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi))
+    .map((m) => m[1]?.trim() ?? ``)
+    .filter(Boolean)
+}
+
+/** Some sites list child sitemaps inside `<urlset>` instead of `<sitemapindex>`. */
+function isLikelyChildSitemapUrl(url: string): boolean {
+  try {
+    return new URL(url).pathname.toLowerCase().endsWith(`.xml`)
+  } catch {
+    return false
+  }
+}
+
+async function fetchSitemapXml(sitemapUrl: string): Promise<string | null> {
+  try {
+    const res = await fetch(sitemapUrl, {
+      signal: AbortSignal.timeout(SITEMAP_FETCH_TIMEOUT_MS),
+    })
+    if (!res.ok) {
+      return null
+    }
+    return await res.text()
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Walks a sitemap or sitemap index, following nested child sitemaps until page URLs are collected.
+ */
+async function collectPageUrlsFromSitemap(input: {
+  sitemapUrl: string
+  limit: number
+  pageUrls: string[]
+  visited: Set<string>
+  depth?: number
+}): Promise<void> {
+  if (input.pageUrls.length >= input.limit) {
+    return
+  }
+  const depth = input.depth ?? 0
+  if (depth > SITEMAP_MAX_NEST_DEPTH) {
+    return
+  }
+
+  const normalizedSitemapUrl = normalizeUrl(input.sitemapUrl, input.sitemapUrl)
+  if (!normalizedSitemapUrl || input.visited.has(normalizedSitemapUrl)) {
+    return
+  }
+  input.visited.add(normalizedSitemapUrl)
+
+  const xml = await fetchSitemapXml(normalizedSitemapUrl)
+  if (!xml) {
+    return
+  }
+
+  const locs = extractLocUrls(xml)
+  if (locs.length === 0) {
+    return
+  }
+
+  const childSitemapUrls = isSitemapIndexXml(xml)
+    ? locs
+    : locs.filter(isLikelyChildSitemapUrl)
+  const pageUrls = isSitemapIndexXml(xml) ? [] : locs.filter((url) => !isLikelyChildSitemapUrl(url))
+
+  for (const childSitemapUrl of childSitemapUrls) {
+    if (input.pageUrls.length >= input.limit) {
+      break
+    }
+    await collectPageUrlsFromSitemap({
+      sitemapUrl: childSitemapUrl,
+      limit: input.limit,
+      pageUrls: input.pageUrls,
+      visited: input.visited,
+      depth: depth + 1,
+    })
+  }
+
+  for (const pageUrl of pageUrls) {
+    if (input.pageUrls.length >= input.limit) {
+      break
+    }
+    input.pageUrls.push(pageUrl)
+  }
+}
+
+function buildSitemapCandidateUrls(siteRoot: string): string[] {
   const root = new URL(siteRoot)
   const candidates = [
     `${root.origin}/sitemap.xml`,
     `${root.origin}/sitemap_index.xml`,
   ]
 
+  const apexHost = siteHostnameKey(root.hostname)
+  if (apexHost !== root.hostname.toLowerCase()) {
+    candidates.push(
+      `${root.protocol}//${apexHost}/sitemap.xml`,
+      `${root.protocol}//${apexHost}/sitemap_index.xml`,
+    )
+  }
+
+  return candidates
+}
+
+async function discoverViaSitemap(siteRoot: string, limit: number): Promise<string[]> {
+  const candidates = buildSitemapCandidateUrls(siteRoot)
+
   const found: string[] = []
+  const visited = new Set<string>()
 
   for (const sitemapUrl of candidates) {
-    try {
-      const res = await fetch(sitemapUrl, { signal: AbortSignal.timeout(15_000) })
-      if (!res.ok) {
-        continue
-      }
-      const xml = await res.text()
-      const locs = Array.from(xml.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)).map(
-        (m) => m[1] ?? ``,
-      )
-      found.push(...locs)
-      if (found.length >= limit) {
-        break
-      }
-    } catch {
-      continue
+    await collectPageUrlsFromSitemap({
+      sitemapUrl,
+      limit,
+      pageUrls: found,
+      visited,
+    })
+    if (found.length > 0) {
+      break
     }
   }
 

@@ -13,7 +13,7 @@
  * Global: --once  --interval N  --window MIN  --tenant ID
  *
  * Env:
- *   AGENT_RUNTIME_WM_REDIS_URL | WORKFLOW_MANAGER_REDIS_URL
+ *   QUEUE_STATUS_REDIS_URL | AGENT_RUNTIME_WM_REDIS_URL | WORKFLOW_MANAGER_REDIS_URL
  *   NATS_URL, NATS_TASK_STREAM, NATS_WORKER_CONSUMER_DURABLE
  *   DATABASE_URL (dev scripts load ../knowledge-source/.env.development)
  */
@@ -115,6 +115,7 @@ const cli = parseCli(process.argv.slice(2))
 const { command, once, intervalSec, tenantId } = cli
 
 const redisUrl =
+  process.env.QUEUE_STATUS_REDIS_URL?.trim() ||
   process.env.AGENT_RUNTIME_WM_REDIS_URL?.trim() ||
   process.env.WORKFLOW_MANAGER_REDIS_URL?.trim() ||
   'redis://127.0.0.1:6380'
