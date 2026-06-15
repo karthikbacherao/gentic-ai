@@ -1,5 +1,19 @@
 "use client";
 
+/**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ *
+ * This file is proprietary and confidential. Unauthorized copying,
+ * modification, distribution, or use of this file, via any medium, is
+ * strictly prohibited without prior written permission from
+ * Cogentic Cognitive Solutions Pvt Ltd.
+ *
+ * @module askable/components/operator/KnowledgeOperationsPage
+ *
+ * Wave 2 (P1X-3c): ingest job grid includes post-ingest processor run summary column.
+ */
+
 import * as React from 'react';
 import {
   Alert,
@@ -62,6 +76,14 @@ type IngestJob = {
     contentRef: string;
   } | null;
   _count?: { childJobs: number };
+  sourceDocument?: {
+    id: string;
+    ingestProcessorRuns: Array<{
+      processorKey: string;
+      status: string;
+      completedAt: string | null;
+    }>;
+  } | null;
 };
 
 function ingestJobSourceLabel(row: IngestJob): string {
@@ -103,6 +125,24 @@ function ingestJobStatusLabel(row: IngestJob, polled?: { effectiveStatus?: strin
     return 'Processing';
   }
   return effective;
+}
+
+/** P1X-3c: summarize {@link AskbIngestProcessorRun} rows for the job grid. */
+function processorRunsSummary(row: IngestJob): string {
+  const runs = row.sourceDocument?.ingestProcessorRuns ?? [];
+  if (runs.length === 0) return '—';
+  const succeeded = runs.filter((r) => r.status.toUpperCase() === 'SUCCEEDED').length;
+  const failed = runs.filter((r) => r.status.toUpperCase() === 'FAILED').length;
+  if (failed > 0) {
+    return `${succeeded}/${runs.length} ok · ${failed} failed`;
+  }
+  return `${succeeded}/${runs.length} processors`;
+}
+
+function processorRunsDetail(row: IngestJob): string {
+  const runs = row.sourceDocument?.ingestProcessorRuns ?? [];
+  if (runs.length === 0) return '';
+  return runs.map((r) => `${r.processorKey}: ${r.status}`).join(', ');
 }
 
 export function KnowledgeOperationsPage() {
@@ -407,7 +447,30 @@ export function KnowledgeOperationsPage() {
       },
     },
     {
-      field: 'createdAt',
+      // P1X-3c: post-ingest processor status from sourceDocument.ingestProcessorRuns.
+      field: 'processors',
+      headerName: 'Post-ingest',
+      width: 160,
+      valueGetter: (_v, row) => processorRunsSummary(row as IngestJob),
+      renderCell: (p) => {
+        const row = p.row as IngestJob;
+        const summary = processorRunsSummary(row);
+        const detail = processorRunsDetail(row);
+        if (summary === '—') return summary;
+        const hasFailed = (row.sourceDocument?.ingestProcessorRuns ?? []).some(
+          (r) => r.status.toUpperCase() === 'FAILED',
+        );
+        return (
+          <Chip
+            size="small"
+            label={summary}
+            color={hasFailed ? 'error' : 'success'}
+            title={detail}
+          />
+        );
+      },
+    },
+    {
       headerName: 'Created',
       width: 180,
       valueFormatter: (v) => (v ? new Date(String(v)).toLocaleString() : '—'),

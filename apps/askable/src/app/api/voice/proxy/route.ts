@@ -224,6 +224,7 @@ export async function POST(request: NextRequest) {
       serverVadEnabled: agentConfig.serverVadEnabled === true,
       serverNREnabled: agentConfig.serverNREnabled === true,
       collectDataEnabled: agentConfig.collectDataEnabled === true,
+      enableWorkflowTools: agentConfig.enableWorkflowTools === true,
       enableEcommerce: agentConfig.enableEcommerce === true,
       eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce
         ? {

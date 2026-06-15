@@ -69,4 +69,20 @@ describe('fetchAgentKnowledgeInput', () => {
       }),
     );
   });
+
+  it('returns empty regions when KaaS fetch fails', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: async () => 'error',
+    } as Response);
+
+    const result = await fetchAgentKnowledgeInput({
+      tenantId: 'tenant-a',
+      agentId: 'agent-1',
+      userId: 'user-1',
+    });
+
+    expect(result.regions).toEqual([]);
+  });
 });

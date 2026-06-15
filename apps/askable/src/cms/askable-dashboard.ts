@@ -13,6 +13,7 @@ export const askableDashboardNav = {
         { id: 'agent-create', label: 'Create Agent', path: '/askable/agent/create', subItem: true },
         { id: 'knowledge', label: 'Knowledge', path: '/askable/knowledge' },
         { id: 'workflows', label: 'Workflows', path: '/askable/workflows' },
+        { id: 'schedules', label: 'Schedules', path: '/askable/schedules' },
         { id: 'playground', label: 'Playground', path: '/askable/playground' },
         { id: 'integrations', label: 'Integrations', path: '/askable/admin/integrations' },
         { id: 'skills', label: 'Agent Skills', path: '/askable/admin/skills' },
@@ -63,9 +64,16 @@ When a new lead is captured on the website.
 `,
 } as const;
 
+export const askableSchedulesPage = {
+  title: 'Schedules',
+  subtitle:
+    'Durable workflow schedules created by operators or voice agents. Runs are executed via Workflow Manager with deduplication.',
+  emptyState: 'No schedules yet. Create one from a voice conversation or register a cron workflow trigger.',
+} as const;
+
 export const askableAgentWizard = {
   title: 'Create Agent',
-  subtitle: 'Configure role, industry, channel, and knowledge for a new voice agent.',
+  subtitle: 'Configure role, industry, channel, and knowledge. We explain how each setting is used — internal prompts are never shown.',
   steps: [
     'Role',
     'Industry & category',

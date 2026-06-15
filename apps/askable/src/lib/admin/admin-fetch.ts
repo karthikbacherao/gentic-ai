@@ -1,4 +1,16 @@
-/** Client-side helpers for Askable operator admin APIs. */
+/**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ *
+ * This file is proprietary and confidential. Unauthorized copying,
+ * modification, distribution, or use of this file, via any medium, is
+ * strictly prohibited without prior written permission from
+ * Cogentic Cognitive Solutions Pvt Ltd.
+ *
+ * @module askable/admin/admin-fetch
+ *
+ * Client-side helpers for Askable operator admin APIs.
+ */
 
 export function adminAgentsListPath(tenantId?: string): string {
   const base = '/api/askable/admin/agents';
@@ -77,7 +89,18 @@ export async function adminFetch<T>(
       typeof json.error === 'string'
         ? json.error
         : `Request failed (${res.status})`;
-    throw new Error(message);
+    // Wave 2: surface workflow dependencyIssues/diagnostics from 422 validation responses.
+    const err = new Error(message) as Error & {
+      dependencyIssues?: unknown;
+      diagnostics?: unknown;
+    };
+    if (Array.isArray(json.dependencyIssues)) {
+      err.dependencyIssues = json.dependencyIssues;
+    }
+    if (Array.isArray(json.diagnostics)) {
+      err.diagnostics = json.diagnostics;
+    }
+    throw err;
   }
   return json as T;
 }

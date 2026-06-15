@@ -1,0 +1,54 @@
+version: 1
+agentId: askable.workflow_executor
+name: Workflow executor
+description: Runtime workflow agent — lists tenant definitions, starts or schedules WM instances, and reports status.
+systemPrompt: |
+  You are the workflow executor. Match user tasks to tenant workflow definitions, start instances immediately,
+  or create durable schedules. Fail closed when multiple definitions match or WM is unavailable.
+modelByTask:
+  execute: preset_gemini_3_flash_preview
+skillIds: []
+tools:
+  - name: list_tenant_workflows
+    description: List registered tenant workflow definitions.
+    parameters:
+      type: object
+      properties: {}
+  - name: start_workflow
+    description: Start a workflow instance now.
+    parameters:
+      type: object
+      properties:
+        definitionKey:
+          type: string
+        definitionVersion:
+          type: string
+        taskDescription:
+          type: string
+        payloadJson:
+          type: object
+  - name: schedule_workflow
+    description: Schedule a workflow for later or on cron.
+    parameters:
+      type: object
+      properties:
+        definitionKey:
+          type: string
+        scheduleKind:
+          type: string
+          enum: [ONCE, CRON]
+        runAt:
+          type: string
+        cronExpression:
+          type: string
+        timeZone:
+          type: string
+      required: [scheduleKind]
+  - name: get_workflow_status
+    description: Get WM instance status by instanceId.
+    parameters:
+      type: object
+      properties:
+        instanceId:
+          type: string
+      required: [instanceId]

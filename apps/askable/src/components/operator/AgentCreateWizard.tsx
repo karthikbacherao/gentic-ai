@@ -34,10 +34,13 @@ import {
   AGENT_VALUE_SETTINGS,
   ROLE_UX_FIELDS,
   INDUSTRY_UX_FIELDS,
+  ROLE_PANEL_COPY,
+  AGENT_IDENTITY_FIELD_COPY,
   LANGUAGE_OPTIONS,
   type AgentRoleId,
   type AgentChannelType,
   type AgentIndustryId,
+  type AgentUxFieldDef,
 } from '@/cms/agent-taxonomy';
 import { askableAgentWizard } from '@/cms/askable-dashboard';
 import { adminFetch, adminKnowledgeCollectionsPath } from '@/lib/admin/admin-fetch';
@@ -73,6 +76,60 @@ function allowedDomainsFromBindings(bindings: SourceBinding[]): string[] {
     }
   }
   return [...domains];
+}
+
+/** Operator-facing copy for how a field affects agent behavior — never internal prompts (P1X-2c–d). */
+function UsageExplanation({ text }: { text: string }) {
+  return (
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+      {text}
+    </Typography>
+  );
+}
+
+function RoleOrIndustryUxFields({
+  fields,
+  values,
+  onChange,
+}: {
+  fields: AgentUxFieldDef[];
+  values: Record<string, boolean | string>;
+  onChange: React.Dispatch<React.SetStateAction<Record<string, boolean | string>>>;
+}) {
+  return (
+    <FormGroup>
+      {fields.map((f) =>
+        f.type === 'boolean' ? (
+          <Box key={f.key} sx={{ mb: 1.5 }}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={Boolean(values[f.key])}
+                  onChange={(e) => onChange((prev) => ({ ...prev, [f.key]: e.target.checked }))}
+                />
+              }
+              label={f.label}
+            />
+            {f.usageExplanation && (
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ pl: 4 }}>
+                {f.usageExplanation}
+              </Typography>
+            )}
+          </Box>
+        ) : (
+          <TextField
+            key={f.key}
+            label={f.label}
+            helperText={f.usageExplanation}
+            value={(values[f.key] as string) ?? ''}
+            onChange={(e) => onChange((prev) => ({ ...prev, [f.key]: e.target.value }))}
+            fullWidth
+            sx={{ mb: 1.5 }}
+          />
+        ),
+      )}
+    </FormGroup>
+  );
 }
 
 export function AgentCreateWizard() {
@@ -363,6 +420,9 @@ export function AgentCreateWizard() {
                 <CardActionArea onClick={() => setChannelType(c.id)}>
                   <CardContent>
                     <Typography variant="subtitle1">{c.label}</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                      {c.usageExplanation}
+                    </Typography>
                   </CardContent>
                 </CardActionArea>
               </Card>
@@ -371,119 +431,119 @@ export function AgentCreateWizard() {
         )}
 
         {activeStep === 3 && (
-          <Stack spacing={2} sx={{ maxWidth: 640 }}>
-            <TextField label="Agent name" value={name} onChange={(e) => setName(e.target.value)} required />
-            {agentIdChecking && (
-              <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5, display: 'block' }}>
-                Checking ID availability…
+          <Stack spacing={3} sx={{ maxWidth: 640 }}>
+            <Box>
+              <Typography variant="subtitle1" sx={{ mb: 0.5 }}>
+                Agent identity
               </Typography>
-            )}
-            {!agentIdChecking && agentId && (
-              <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5, display: 'block' }}>
-                Agent ID: {agentId}
-                {agentIdUsedSuffix ? ' (suffix added — base ID already in use)' : ''}
+              <UsageExplanation
+                text="Basic identity and tone settings. The agent uses these at runtime; internal system prompts are not shown here."
+              />
+              <Stack spacing={2}>
+                <TextField label="Agent name" value={name} onChange={(e) => setName(e.target.value)} required />
+                {agentIdChecking && (
+                  <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5, display: 'block' }}>
+                    Checking ID availability…
+                  </Typography>
+                )}
+                {!agentIdChecking && agentId && (
+                  <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5, display: 'block' }}>
+                    Agent ID: {agentId}
+                    {agentIdUsedSuffix ? ' (suffix added — base ID already in use)' : ''}
+                  </Typography>
+                )}
+                <FormControl fullWidth>
+                  <InputLabel>{AGENT_IDENTITY_FIELD_COPY.languageCode.label}</InputLabel>
+                  <Select
+                    label={AGENT_IDENTITY_FIELD_COPY.languageCode.label}
+                    value={languageCode}
+                    onChange={(e) => setLanguageCode(e.target.value)}
+                  >
+                    {LANGUAGE_OPTIONS.map((l) => (
+                      <MenuItem key={l.value} value={l.value}>{l.label}</MenuItem>
+                    ))}
+                  </Select>
+                  <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
+                    {AGENT_IDENTITY_FIELD_COPY.languageCode.usageExplanation}
+                  </Typography>
+                </FormControl>
+                <TextField
+                  label={AGENT_IDENTITY_FIELD_COPY.brandName.label}
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  placeholder={askableAgentWizard.brandNamePlaceholder}
+                  helperText={AGENT_IDENTITY_FIELD_COPY.brandName.usageExplanation}
+                />
+              </Stack>
+            </Box>
+
+            <Box>
+              <Typography variant="subtitle2">{AGENT_IDENTITY_FIELD_COPY.valueSettings.title}</Typography>
+              <UsageExplanation text={AGENT_IDENTITY_FIELD_COPY.valueSettings.usageExplanation} />
+              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+                {AGENT_VALUE_SETTINGS.map((v) => {
+                  const selected = valueSettings.includes(v.id);
+                  return (
+                    <Chip
+                      key={v.id}
+                      label={v.label}
+                      color={selected ? 'primary' : 'default'}
+                      variant={selected ? 'filled' : 'outlined'}
+                      onClick={() =>
+                        setValueSettings((prev) =>
+                          prev.includes(v.id) ? prev.filter((x) => x !== v.id) : [...prev, v.id],
+                        )
+                      }
+                    />
+                  );
+                })}
+              </Stack>
+            </Box>
+
+            <Box>
+              <FormControlLabel
+                control={
+                  <Checkbox checked={complianceEnabled} onChange={(e) => setComplianceEnabled(e.target.checked)} />
+                }
+                label={AGENT_IDENTITY_FIELD_COPY.complianceEnabled.label}
+              />
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ pl: 4 }}>
+                {AGENT_IDENTITY_FIELD_COPY.complianceEnabled.usageExplanation}
               </Typography>
+              <FormControlLabel
+                control={
+                  <Checkbox checked={handoffEnabled} onChange={(e) => setHandoffEnabled(e.target.checked)} />
+                }
+                label={AGENT_IDENTITY_FIELD_COPY.handoffEnabled.label}
+                sx={{ mt: 1 }}
+              />
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ pl: 4 }}>
+                {AGENT_IDENTITY_FIELD_COPY.handoffEnabled.usageExplanation}
+              </Typography>
+            </Box>
+
+            {role && roleUxFields.length > 0 && (
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="subtitle1" sx={{ mb: 0.5 }}>
+                    {ROLE_PANEL_COPY[role].title}
+                  </Typography>
+                  <UsageExplanation text={ROLE_PANEL_COPY[role].usageExplanation} />
+                  <RoleOrIndustryUxFields fields={roleUxFields} values={roleUx} onChange={setRoleUx} />
+                </CardContent>
+              </Card>
             )}
-            <FormControl fullWidth>
-              <InputLabel>Primary language</InputLabel>
-              <Select label="Primary language" value={languageCode} onChange={(e) => setLanguageCode(e.target.value)}>
-                {LANGUAGE_OPTIONS.map((l) => (
-                  <MenuItem key={l.value} value={l.value}>{l.label}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <TextField
-              label="Brand name"
-              value={brandName}
-              onChange={(e) => setBrandName(e.target.value)}
-              placeholder={askableAgentWizard.brandNamePlaceholder}
-              helperText="The company or product name this agent represents"
-            />
-            <Typography variant="subtitle2">Values & persona</Typography>
-            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-              {AGENT_VALUE_SETTINGS.map((v) => {
-                const selected = valueSettings.includes(v.id);
-                return (
-                  <Chip
-                    key={v.id}
-                    label={v.label}
-                    color={selected ? 'primary' : 'default'}
-                    variant={selected ? 'filled' : 'outlined'}
-                    onClick={() =>
-                      setValueSettings((prev) =>
-                        prev.includes(v.id) ? prev.filter((x) => x !== v.id) : [...prev, v.id],
-                      )
-                    }
-                  />
-                );
-              })}
-            </Stack>
-            <FormControlLabel
-              control={<Checkbox checked={complianceEnabled} onChange={(e) => setComplianceEnabled(e.target.checked)} />}
-              label="Enable compliance overlays"
-            />
-            <FormControlLabel
-              control={<Checkbox checked={handoffEnabled} onChange={(e) => setHandoffEnabled(e.target.checked)} />}
-              label="Enable human handoff"
-            />
-            {roleUxFields.length > 0 && (
-              <Box>
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>Role-specific settings</Typography>
-                <FormGroup>
-                  {roleUxFields.map((f) =>
-                    f.type === 'boolean' ? (
-                      <FormControlLabel
-                        key={f.key}
-                        control={
-                          <Checkbox
-                            checked={Boolean(roleUx[f.key])}
-                            onChange={(e) => setRoleUx((prev) => ({ ...prev, [f.key]: e.target.checked }))}
-                          />
-                        }
-                        label={f.label}
-                      />
-                    ) : (
-                      <TextField
-                        key={f.key}
-                        label={f.label}
-                        helperText={f.hint}
-                        value={(roleUx[f.key] as string) ?? ''}
-                        onChange={(e) => setRoleUx((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                        sx={{ mb: 1 }}
-                      />
-                    ),
-                  )}
-                </FormGroup>
-              </Box>
-            )}
+
             {industryUxFields.length > 0 && (
-              <Box>
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>Industry compliance</Typography>
-                <FormGroup>
-                  {industryUxFields.map((f) =>
-                    f.type === 'boolean' ? (
-                      <FormControlLabel
-                        key={f.key}
-                        control={
-                          <Checkbox
-                            checked={Boolean(industryUx[f.key])}
-                            onChange={(e) => setIndustryUx((prev) => ({ ...prev, [f.key]: e.target.checked }))}
-                          />
-                        }
-                        label={f.label}
-                      />
-                    ) : (
-                      <TextField
-                        key={f.key}
-                        label={f.label}
-                        value={(industryUx[f.key] as string) ?? ''}
-                        onChange={(e) => setIndustryUx((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                        sx={{ mb: 1 }}
-                      />
-                    ),
-                  )}
-                </FormGroup>
-              </Box>
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="subtitle1" sx={{ mb: 0.5 }}>
+                    Industry compliance
+                  </Typography>
+                  <UsageExplanation text="Industry-specific guardrails for this agent. These inform runtime behavior and disclosures — not internal prompt text." />
+                  <RoleOrIndustryUxFields fields={industryUxFields} values={industryUx} onChange={setIndustryUx} />
+                </CardContent>
+              </Card>
             )}
           </Stack>
         )}
@@ -505,14 +565,15 @@ export function AgentCreateWizard() {
               </Select>
             </FormControl>
             <TextField
-              label="Business context"
+              label={AGENT_IDENTITY_FIELD_COPY.businessContext.label}
               multiline
               minRows={3}
               value={businessContext}
               onChange={(e) => setBusinessContext(e.target.value)}
-              helperText="Short description of your business for session context"
+              helperText={AGENT_IDENTITY_FIELD_COPY.businessContext.usageExplanation}
             />
             <Typography variant="subtitle1">Review</Typography>
+            <UsageExplanation text="Confirm the settings below. This summary does not include internal prompts or system instructions." />
             <Typography variant="body2">Name: {name}</Typography>
             <Typography variant="body2">Agent ID: {agentId || '—'}</Typography>
             <Typography variant="body2">Role: {role}</Typography>

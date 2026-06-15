@@ -146,6 +146,8 @@ export interface AgentConfig {
   collectDataEnabled?: boolean;
   /** When true, enables e-commerce integration features (product search, cart, checkout). */
   enableEcommerce?: boolean;
+  /** When true (default when WM is configured), enables workflow start/schedule tools on voice. */
+  enableWorkflowTools?: boolean;
   /** E-commerce platform configuration (Shopify, etc.) */
   eCommerce?: ECommerceConfig;
   /** Comma-separated admin emails to receive conversation summary emails for this agent (AS-WS-2-12). When set, summaries are sent to these addresses and BCC to Askable admins from env. */
@@ -340,6 +342,9 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
 
     // E-commerce integration: enable e-commerce features if flag is set
     const enableEcommerce = config?.enableEcommerce === true;
+    const enableWorkflowTools =
+      config?.enableWorkflowTools !== false &&
+      Boolean(process.env.WORKFLOW_MANAGER_BASE_URL?.trim());
     const rawECommerce = asConfigRecord(config.eCommerce);
     const eCommerce = rawECommerce
       ? {
@@ -490,6 +495,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       widgetUi,
       collectDataEnabled: !!collectDataEnabled,
       enableEcommerce: !!enableEcommerce,
+      enableWorkflowTools,
       eCommerce,
       summaryEmailRecipients,
       enableHandoff: !!enableHandoff,

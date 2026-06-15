@@ -68,6 +68,8 @@ export interface SessionInfo {
   collectDataEnabled?: boolean;
   /** When true, enables e-commerce integration features (product search, cart, checkout). */
   enableEcommerce?: boolean;
+  /** When true, exposes workflow start/schedule tools on voice (P1X-9). */
+  enableWorkflowTools?: boolean;
   /** E-commerce platform configuration (Shopify URL, feature flags). */
   eCommerceConfig?: {
     shopifyUrl?: string;

@@ -21,6 +21,7 @@ import { WebsiteIncomingMessage } from './types';
 import { generateAndStoreConversationSummary } from '@/lib/conversation-summary';
 import { getSummaryEmailOptions } from '@/lib/summary-email-options';
 import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
+import { handleWorkflowToolCall, isWorkflowToolName } from '@/lib/workflow/execute-workflow-tool-call';
 import {
   getDisplayUrlIntentFromToolResponse,
   getSafeUrlDomainForLog,
@@ -407,6 +408,20 @@ export async function handleWebsiteConnection(
             logger.info('📋 [Website] Sent form_submit intent to client', { sessionId: session.sessionId });
           }
           responses.push({ id: fc.id, name: fc.name, response: { success: true } });
+        } else if (
+          session.enableWorkflowTools &&
+          session.tenantId &&
+          isWorkflowToolName(fc.name)
+        ) {
+          const workflowResponse = await handleWorkflowToolCall(fc, {
+            sessionId: session.sessionId,
+            tenantId: session.tenantId,
+            agentId: session.siteId,
+            userId: session.fingerprint,
+          });
+          if (workflowResponse) {
+            responses.push(workflowResponse);
+          }
         } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
           // Handle e-commerce tools
           const ecommerceResponse = await handleEcommerceToolCall(fc, {

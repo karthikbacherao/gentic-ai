@@ -1174,6 +1174,33 @@ model AskbAgentSchedulerLog {
   @@index([createdAt])
 }
 
+/// Durable tenant workflow schedule (P1X-1): one-time or cron triggers into Workflow Manager.
+model AskbTaskSchedule {
+  id                        String    @id @default(cuid())
+  tenantId                  String
+  userId                    String?
+  agentId                   String?
+  workflowDefinitionKey     String
+  workflowDefinitionVersion String
+  scheduleKind              String    /// ONCE | CRON
+  cronExpression            String?
+  runAt                     DateTime?
+  timeZone                  String    @default("UTC")
+  payloadJson               Json?
+  taskDescription           String?   @db.VarChar(2048)
+  status                    String    @default("ACTIVE") /// ACTIVE | CANCELLED | COMPLETED | FAILED
+  nextRunAt                 DateTime?
+  lastRunAt                 DateTime?
+  lastRunInstanceId         String?
+  idempotencyKeyTemplate    String?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  @@index([tenantId, status])
+  @@index([tenantId, agentId])
+  @@index([nextRunAt, status])
+}
+
 model AskbSettings {
   id        String   @id @default(cuid())
   tenantId  String

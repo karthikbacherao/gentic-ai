@@ -1,7 +1,21 @@
+/**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ *
+ * This file is proprietary and confidential. Unauthorized copying,
+ * modification, distribution, or use of this file, via any medium, is
+ * strictly prohibited without prior written permission from
+ * Cogentic Cognitive Solutions Pvt Ltd.
+ *
+ * @module askable/api/admin/workflows/instances
+ *
+ * Wave 2 (P1X-4e): manual run proxy; returns WM dashboard deep-link for operator observability.
+ */
+
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { resolveAdminSession } from '@/lib/integrations/admin-session';
-import { workflowManagerAuthHeaders, workflowManagerBaseUrl } from '@/lib/admin/service-urls';
+import { workflowManagerAuthHeaders, workflowManagerBaseUrl, workflowManagerInstanceDashboardUrl } from '@/lib/admin/service-urls';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,5 +65,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   });
 
   const json = await res.json();
-  return NextResponse.json({ success: res.ok, ...json }, { status: res.status });
+  // P1X-4e: expose instance id + dashboard URL for WorkflowsPage deep-link.
+  const instanceId =
+    typeof json.instance?.id === 'string'
+      ? json.instance.id
+      : typeof json.id === 'string'
+        ? json.id
+        : undefined;
+  return NextResponse.json(
+    {
+      success: res.ok,
+      ...json,
+      instanceId,
+      dashboardUrl: instanceId ? workflowManagerInstanceDashboardUrl(instanceId) : null,
+    },
+    { status: res.status },
+  );
 }

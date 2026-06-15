@@ -37,6 +37,7 @@ import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-se
 import { resample } from 'wave-resampler';
 import { normalizePhoneNumber, storeCallSidToPhoneMapping, getPhoneNumberFromCallSid } from '@/lib/phone';
 import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
+import { handleWorkflowToolCall, isWorkflowToolName } from '@/lib/workflow/execute-workflow-tool-call';
 import { PERF } from '@/lib/perf/perf-instrumentation';
 import {
   prepareAgentPreamblePcm,
@@ -963,11 +964,13 @@ async function createSessionFromExotelParams(
     sessionId,
     siteId,
     fingerprint: exotelFingerprint,
+    tenantId: agentConfig.tenantId,
     systemPrompt: enhancedSystemPrompt,
     apiKey,
     model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
     language,
     collectDataEnabled: agentConfig.collectDataEnabled === true,
+    enableWorkflowTools: agentConfig.enableWorkflowTools === true,
     enableEcommerce: agentConfig.enableEcommerce === true,
     eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce
       ? {
@@ -2158,6 +2161,20 @@ export async function handleExotelConnection(
             });
             responses.push({ id: fc.id, name: fc.name, response: { success: false, error: err instanceof Error ? err.message : 'Failed to set no handoff' } });
           }
+        } else if (
+          currentSession?.enableWorkflowTools &&
+          currentSession.tenantId &&
+          isWorkflowToolName(fc.name)
+        ) {
+          const workflowResponse = await handleWorkflowToolCall(fc, {
+            sessionId: currentSession.sessionId,
+            tenantId: currentSession.tenantId,
+            agentId: currentSession.siteId,
+            userId: currentSession.fingerprint,
+          });
+          if (workflowResponse) {
+            responses.push(workflowResponse);
+          }
         } else if (currentSession?.enableEcommerce && currentSession.eCommerceConfig?.shopifyUrl) {
           // Handle e-commerce tools
           const ecommerceResponse = await handleEcommerceToolCall(fc, {
@@ -2223,6 +2240,9 @@ export async function handleExotelConnection(
     }
     if (s.enableEcommerce && s.eCommerceConfig?.shopifyUrl) {
       enabledTools.push('ecommerce (search_products, add_to_cart, begin_checkout, etc.)');
+    }
+    if (s.enableWorkflowTools && s.tenantId) {
+      enabledTools.push('workflows (start_workflow, schedule_workflow, list_scheduled_tasks)');
     }
     logger.info('🔧 [Exotel] Enabled tools and config', {
       sessionId: s.sessionId,

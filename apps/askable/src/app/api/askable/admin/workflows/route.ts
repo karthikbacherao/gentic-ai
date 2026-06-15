@@ -1,9 +1,29 @@
+/**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ *
+ * This file is proprietary and confidential. Unauthorized copying,
+ * modification, distribution, or use of this file, via any medium, is
+ * strictly prohibited without prior written permission from
+ * Cogentic Cognitive Solutions Pvt Ltd.
+ *
+ * @module askable/api/admin/workflows
+ *
+ * Wave 2 (P1X-4): compile + register proxy to Workflow Manager with
+ * {@link validateWorkflowDependencies} gate before tenant definition register.
+ */
+
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@repo/database';
+import {
+  hasWorkflowDependencyErrors,
+  validateWorkflowDependencies,
+} from '@repo/lib/gentic/wm';
 import { resolveAdminSession } from '@/lib/integrations/admin-session';
 import { workflowManagerAuthHeaders, workflowManagerBaseUrl } from '@/lib/admin/service-urls';
 import { filterTenantWorkflowDefinitions } from '@/lib/admin/tenant-workflows';
+import { loadWorkflowDependencyContext } from '@/lib/admin/workflow-dependency-context';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +35,7 @@ const compileSchema = z.object({
 });
 
 type CompileDiagnostic = { level?: string; message?: string };
+type DependencyIssue = { level: string; stepId?: string; code: string; message: string };
 
 function summarizeCompileDiagnostics(diagnostics: CompileDiagnostic[]): string {
   const errors = diagnostics
@@ -25,6 +46,17 @@ function summarizeCompileDiagnostics(diagnostics: CompileDiagnostic[]): string {
     return errors.join(' ');
   }
   return 'Workflow validation failed.';
+}
+
+function summarizeDependencyIssues(issues: DependencyIssue[]): string {
+  const errors = issues
+    .filter((i) => i.level === 'error')
+    .map((i) => i.message.trim())
+    .filter(Boolean);
+  if (errors.length > 0) {
+    return errors.join(' ');
+  }
+  return 'Workflow dependency validation failed.';
 }
 
 function stripCompiledGraph<T extends { compiledGraphJson?: unknown }>(definition: T) {
@@ -41,6 +73,31 @@ const registerSchema = z.object({
   compiledGraphJson: z.unknown().optional(),
   compile: z.boolean().optional(),
 });
+
+async function compileWorkflowSource(
+  wmBase: string,
+  workflowSource: string,
+  inputFormat: 'markdown' | 'text' | 'auto' = 'markdown',
+) {
+  const res = await fetch(`${wmBase}/api/v1/definitions/compile`, {
+    method: 'POST',
+    headers: workflowManagerAuthHeaders(),
+    body: JSON.stringify({ workflowSource, inputFormat }),
+  });
+  const json = await res.json();
+  const diagnostics = Array.isArray(json.diagnostics)
+    ? (json.diagnostics as CompileDiagnostic[])
+    : [];
+  const compileErrors = diagnostics.filter((d) => d.level === 'error');
+  return {
+    ok: res.ok && compileErrors.length === 0,
+    graph: json.graph,
+    diagnostics,
+    correlationId: json.correlationId as string | undefined,
+    model: json.model as string | undefined,
+    failureMessage: summarizeCompileDiagnostics(diagnostics),
+  };
+}
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await resolveAdminSession(request);
@@ -103,41 +160,50 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const body = await request.json();
   const action = body?.action;
+  const depCtx = await loadWorkflowDependencyContext(session.tenantId);
 
   if (action === 'compile') {
     const parsed = compileSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid compile body' }, { status: 400 });
     }
-    const res = await fetch(`${wmBase}/api/v1/definitions/compile`, {
-      method: 'POST',
-      headers: workflowManagerAuthHeaders(),
-      body: JSON.stringify({
-        workflowSource: parsed.data.workflowSource,
-        inputFormat: parsed.data.inputFormat ?? 'markdown',
-      }),
-    });
-    const json = await res.json();
-    const diagnostics = Array.isArray(json.diagnostics)
-      ? (json.diagnostics as CompileDiagnostic[])
+
+    const compiled = await compileWorkflowSource(
+      wmBase,
+      parsed.data.workflowSource,
+      parsed.data.inputFormat ?? 'markdown',
+    );
+
+    const dependencyIssues: DependencyIssue[] = compiled.ok
+      ? // P1X-4c–d: integration + knowledge scope checks after LLM compile.
+        validateWorkflowDependencies(compiled.graph, depCtx).map((i) => ({
+          level: i.level,
+          stepId: i.stepId,
+          code: i.code,
+          message: i.message,
+        }))
       : [];
-    const compileErrors = diagnostics.filter((d) => d.level === 'error');
-    const ok = res.ok && compileErrors.length === 0;
-    const failureMessage = summarizeCompileDiagnostics(diagnostics);
-    const successMessage =
-      'Workflow source validated successfully. You can register it when ready.';
+
+    const dependencyErrors = dependencyIssues.filter((i) => i.level === 'error');
+    const ok = compiled.ok && dependencyErrors.length === 0;
+    const failureMessage = !compiled.ok
+      ? compiled.failureMessage
+      : summarizeDependencyIssues(dependencyIssues);
 
     return NextResponse.json(
       {
         success: ok,
-        message: ok ? successMessage : failureMessage,
+        message: ok
+          ? 'Workflow source validated successfully. You can register it when ready.'
+          : failureMessage,
         ...(ok ? {} : { error: failureMessage }),
-        diagnostics: diagnostics.map((d) => ({
+        diagnostics: compiled.diagnostics.map((d) => ({
           level: d.level,
           message: d.message,
         })),
-        correlationId: json.correlationId,
-        model: json.model,
+        dependencyIssues,
+        correlationId: compiled.correlationId,
+        model: compiled.model,
       },
       { status: ok ? 200 : 422 },
     );
@@ -148,6 +214,51 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid register body' }, { status: 400 });
     }
+
+    const shouldCompile = parsed.data.compile ?? !parsed.data.compiledGraphJson;
+    let compiledGraphJson = parsed.data.compiledGraphJson;
+
+    if (shouldCompile) {
+      const compiled = await compileWorkflowSource(wmBase, parsed.data.workflowSource);
+      if (!compiled.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: compiled.failureMessage,
+            diagnostics: compiled.diagnostics,
+          },
+          { status: 422 },
+        );
+      }
+
+      const dependencyIssues = validateWorkflowDependencies(compiled.graph, depCtx);
+      // P1X-4e: block register until dependency validation passes.
+      if (hasWorkflowDependencyErrors(dependencyIssues)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: summarizeDependencyIssues(dependencyIssues),
+            dependencyIssues,
+          },
+          { status: 422 },
+        );
+      }
+
+      compiledGraphJson = compiled.graph;
+    } else if (compiledGraphJson) {
+      const dependencyIssues = validateWorkflowDependencies(compiledGraphJson, depCtx);
+      if (hasWorkflowDependencyErrors(dependencyIssues)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: summarizeDependencyIssues(dependencyIssues),
+            dependencyIssues,
+          },
+          { status: 422 },
+        );
+      }
+    }
+
     const res = await fetch(`${wmBase}/api/v1/definitions`, {
       method: 'POST',
       headers: workflowManagerAuthHeaders(),
@@ -158,8 +269,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         workflowClass: 'TENANT',
         sourceMarkdown: parsed.data.workflowSource,
         status: parsed.data.status ?? 'PUBLISHED',
-        compile: parsed.data.compile ?? !parsed.data.compiledGraphJson,
-        compiledGraphJson: parsed.data.compiledGraphJson,
+        compile: false,
+        compiledGraphJson,
         registrationSource: 'askable-dashboard',
       }),
     });

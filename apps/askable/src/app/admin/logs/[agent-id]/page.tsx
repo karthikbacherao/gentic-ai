@@ -161,12 +161,12 @@ export default function AdminLogsByAgentPage({ params }: PageProps) {
       setActivityLogs(
         activityRows.length > 0
           ? activityRows.map((row) => ({ ...row, source: `db` }))
-          : STUB_ACTIVITY_LOGS
+          : [],
       );
       setSchedulerLogs(
         schedulerRows.length > 0
-          ? schedulerRows.map((row) => ({ ...row, source: `db` }))
-          : STUB_SCHEDULER_LOGS
+          ? schedulerRows.map((row) => ({ ...row, source: row.source ?? `db` }))
+          : [],
       );
     } catch {
       setDbUnavailable(true);

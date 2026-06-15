@@ -147,3 +147,12 @@ export {
   enrichCompiledGraphLeadEmailSendSteps,
   type LeadEmailSendConfig,
 } from './lead-email-send';
+/** P1X-4c–d (Wave 2): workflow dependency validation for Askable operator save gate. */
+export {
+  validateWorkflowDependencies,
+  hasWorkflowDependencyErrors,
+  type WorkflowDependencyIssue,
+  type WorkflowDependencyContext,
+  type WorkflowDependencyConnection,
+  type WorkflowDependencyCollection,
+} from './validate-workflow-dependencies';

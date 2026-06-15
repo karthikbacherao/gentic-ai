@@ -1,3 +1,17 @@
+/**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ *
+ * This file is proprietary and confidential. Unauthorized copying,
+ * modification, distribution, or use of this file, via any medium, is
+ * strictly prohibited without prior written permission from
+ * Cogentic Cognitive Solutions Pvt Ltd.
+ *
+ * @module askable/api/admin/knowledge/jobs
+ *
+ * Wave 2 (P1X-3c): include {@link AskbIngestProcessorRun} rows via source document join.
+ */
+
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@repo/database';
 import { prismaUncachedArgs } from '@repo/prisma-extension-redis';
@@ -60,6 +74,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           },
         },
         _count: { select: { childJobs: true } },
+        // P1X-3c: post-ingest processor visibility for KnowledgeOperationsPage.
+        sourceDocument: {
+          select: {
+            id: true,
+            ingestProcessorRuns: {
+              select: {
+                processorKey: true,
+                status: true,
+                completedAt: true,
+              },
+              orderBy: { processorKey: 'asc' },
+            },
+          },
+        },
       },
     }),
   );

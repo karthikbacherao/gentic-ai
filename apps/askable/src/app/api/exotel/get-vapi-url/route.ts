@@ -285,6 +285,7 @@ export async function GET(request: NextRequest) {
       sessionId,
       siteId,
       fingerprint,
+      tenantId: agentConfig.tenantId,
       systemPrompt: enhancedSystemPrompt,
       apiKey: apiKey,
       model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
@@ -294,6 +295,7 @@ export async function GET(request: NextRequest) {
       preambleVariant,
       preambleBusinessPhone: businessLinePhone || undefined,
       collectDataEnabled: agentConfig.collectDataEnabled === true,
+      enableWorkflowTools: agentConfig.enableWorkflowTools === true,
       enableEcommerce: agentConfig.enableEcommerce === true,
       eCommerceConfig: agentConfig.enableEcommerce && agentConfig.eCommerce
         ? {

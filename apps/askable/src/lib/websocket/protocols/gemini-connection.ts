@@ -9,6 +9,7 @@ import WebSocket from 'ws';
 import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
 import { buildEcommerceTools } from '@/lib/ecommerce/gemini-tools';
+import { buildWorkflowTools } from '@/lib/workflow/gemini-workflow-tools';
 import { PERF } from '@/lib/perf/perf-instrumentation';
 
 const logger = createLogger('gemini-connection');
@@ -163,6 +164,12 @@ export function createGeminiConnection(
       const ecommerceTools = buildEcommerceTools(session);
       if (ecommerceTools) {
         toolsArray.push(...ecommerceTools);
+      }
+
+      // Wave 3 (P1X-9e): workflow start/schedule tools when WM is configured.
+      const workflowTools = buildWorkflowTools(session);
+      if (workflowTools) {
+        toolsArray.push(...workflowTools);
       }
 
       // AS-WIDGET-2-8: Voice form mode – update_form_field (live fill) + submit_form (when all fields collected)

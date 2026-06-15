@@ -1411,6 +1411,22 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         }
       }
 
+      // Wave 3 (P1X-9e): workflow start/schedule tools when WM is configured.
+      if (session.enableWorkflowTools && session.tenantId) {
+        try {
+          const { buildWorkflowTools } = require('@/lib/workflow/gemini-workflow-tools');
+          const workflowTools = buildWorkflowTools(session);
+          if (workflowTools) {
+            toolsArray.push(...workflowTools);
+          }
+        } catch (workflowToolsErr) {
+          logger.warn('Could not load workflow tools for voice proxy', {
+            error: workflowToolsErr?.message,
+            sessionId,
+          });
+        }
+      }
+
       // AS-W-2-6: Sales handoff – request_sales_callback (website: collect phone, initiate callback via Exotel)
       if (session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length) {
           toolsArray.push({
@@ -1541,6 +1557,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           collectDataEnabled: session.collectDataEnabled || false,
           formFieldsCount: session.formFields?.length ?? 0,
           enableEcommerce: session.enableEcommerce || false,
+          enableWorkflowTools: session.enableWorkflowTools || false,
           enableHandoff: session.enableHandoff || false,
           eCommerceConfig: session.eCommerceConfig ? {
             shopifyUrl: session.eCommerceConfig.shopifyUrl,
@@ -1557,6 +1574,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           collectDataEnabled: session.collectDataEnabled || false,
           formFieldsCount: session.formFields?.length ?? 0,
           enableEcommerce: session.enableEcommerce || false,
+          enableWorkflowTools: session.enableWorkflowTools || false,
           enableHandoff: session.enableHandoff || false,
         });
       }
@@ -1820,6 +1838,15 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             // Use async IIFE to handle async tool calls
             (async () => {
               const functionResponses = [];
+              let isWorkflowToolName = () => false;
+              try {
+                isWorkflowToolName = require('@/lib/workflow/execute-workflow-tool-call').isWorkflowToolName;
+              } catch (workflowModuleErr) {
+                logger.warn('Workflow tool module unavailable in voice proxy', {
+                  error: workflowModuleErr?.message,
+                  sessionId,
+                });
+              }
               for (const fc of functionCalls) {
                 const toolStartedAt = Date.now();
                 const prevResponseCount = functionResponses.length;
@@ -2103,6 +2130,45 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                       id: fc.id || fc.name,
                       name: fc.name,
                       response: { success: false, error: err?.message || 'Failed to simulate customer context' },
+                    });
+                  }
+                } else if (
+                  session.enableWorkflowTools &&
+                  session.tenantId &&
+                  isWorkflowToolName(fc.name)
+                ) {
+                  try {
+                    const { handleWorkflowToolCall } = require('@/lib/workflow/execute-workflow-tool-call');
+                    const workflowResponse = await handleWorkflowToolCall(
+                      {
+                        id: fc.id || fc.name,
+                        name: fc.name,
+                        args: fc.args,
+                      },
+                      {
+                        sessionId,
+                        tenantId: session.tenantId,
+                        agentId: session.siteId,
+                        userId: session.fingerprint,
+                      },
+                    );
+                    if (workflowResponse) {
+                      functionResponses.push(workflowResponse);
+                    }
+                  } catch (workflowErr) {
+                    logger.error('🔧 [VoiceProxy] Workflow tool call failed', {
+                      error: workflowErr?.message,
+                      stack: workflowErr?.stack,
+                      sessionId,
+                      toolName: fc.name,
+                    });
+                    functionResponses.push({
+                      id: fc.id || fc.name,
+                      name: fc.name,
+                      response: {
+                        success: false,
+                        error: workflowErr?.message || 'Workflow tool execution failed',
+                      },
                     });
                   }
                 } else if (session.enableEcommerce && session.eCommerceConfig?.shopifyUrl) {
