@@ -2,6 +2,32 @@ import { NextRequest, NextResponse } from 'next/server';
 import DatabaseService, { DatabaseOperation, SecurityContext } from '@repo/database/service';
 import { createClient } from '@supabase/supabase-js';
 import prisma from '@repo/database';
+import { isProdOperatorHost } from '@/lib/gentic/prod-operator-host';
+
+/** Dev-only legacy WA* API. Disabled on operator production host (Sprint 10); archived Sprint 15. */
+const LEGACY_DB_OPS_DISABLED = {
+  success: false,
+  error:
+    'Legacy WA* database API is disabled on the operator console. Use /api/gentic/admin/* instead.',
+} as const;
+
+function legacyDbOpsDisabledResponse(request: NextRequest): NextResponse | null {
+  const host = request.headers.get('host') ?? '';
+  if (!isProdOperatorHost(host)) return null;
+  return NextResponse.json(LEGACY_DB_OPS_DISABLED, { status: 410 });
+}
+
+function withLegacyDeprecationHeader(response: NextResponse): NextResponse {
+  response.headers.set(
+    'Deprecation',
+    'true',
+  );
+  response.headers.set(
+    'Link',
+    '</api/gentic/admin>; rel="successor-version"',
+  );
+  return response;
+}
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -66,6 +92,9 @@ async function getUserFromRequest(request: NextRequest): Promise<SecurityContext
 const dbService = new DatabaseService();
 
 export async function POST(request: NextRequest) {
+  const disabled = legacyDbOpsDisabledResponse(request);
+  if (disabled) return disabled;
+
   try {
     // Parse request body
     const body = await request.json();
@@ -113,21 +142,24 @@ export async function POST(request: NextRequest) {
     const result = await dbService.executeOperation(operation, securityContext);
 
     if (result.success) {
-      return NextResponse.json(result);
+      return withLegacyDeprecationHeader(NextResponse.json(result));
     } else {
-      return NextResponse.json(result, { status: 400 });
+      return withLegacyDeprecationHeader(NextResponse.json(result, { status: 400 }));
     }
 
   } catch (error) {
     console.error('Database API error:', error);
-    return NextResponse.json({
+    return withLegacyDeprecationHeader(NextResponse.json({
       success: false,
       error: 'Internal server error'
-    }, { status: 500 });
+    }, { status: 500 }));
   }
 }
 
 export async function GET(request: NextRequest) {
+  const disabled = legacyDbOpsDisabledResponse(request);
+  if (disabled) return disabled;
+
   try {
     const { searchParams } = new URL(request.url);
     
@@ -175,17 +207,17 @@ export async function GET(request: NextRequest) {
     const result = await dbService.executeOperation(operationObj, securityContext);
 
     if (result.success) {
-      return NextResponse.json(result);
+      return withLegacyDeprecationHeader(NextResponse.json(result));
     } else {
-      return NextResponse.json(result, { status: 400 });
+      return withLegacyDeprecationHeader(NextResponse.json(result, { status: 400 }));
     }
 
   } catch (error) {
     console.error('Database API GET error:', error);
-    return NextResponse.json({
+    return withLegacyDeprecationHeader(NextResponse.json({
       success: false,
       error: 'Internal server error'
-    }, { status: 500 });
+    }, { status: 500 }));
   }
 }
 

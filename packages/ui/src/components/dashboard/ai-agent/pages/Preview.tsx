@@ -27,19 +27,51 @@ import Stack from '@mui/material/Stack';
 
 interface PreviewProps {
   agentId?: string;
+  title?: string;
+  subtitle?: string;
+  agentName?: string;
+  agentDescription?: string;
+  agents?: Array<{ id: string; name: string; status?: string }>;
+  onAgentChange?: (agentId: string) => void;
+  embedNote?: string;
+  widgetEmbedUrl?: string;
+  previewPanel?: React.ReactNode;
+  statusChip?: string;
 }
 
-export default function Preview({ agentId: propAgentId }: PreviewProps = {}) {
+export default function Preview({
+  agentId: propAgentId,
+  title = 'Agent Preview & Testing',
+  subtitle,
+  agentName: propAgentName,
+  agentDescription: propAgentDescription,
+  agents,
+  onAgentChange,
+  embedNote,
+  widgetEmbedUrl,
+  previewPanel,
+  statusChip,
+}: PreviewProps = {}) {
   const searchParams = useSearchParams();
   const urlAgentId = searchParams.get('agentId');
-  const finalAgentId = propAgentId || urlAgentId || 'demo-agent';
+  const finalAgentId = propAgentId || urlAgentId || agents?.[0]?.id || 'demo-agent';
   const [isFullscreen, setIsFullscreen] = React.useState(false);
-  const [agentName, setAgentName] = React.useState('Customer Support Bot');
-  const [agentDescription, setAgentDescription] = React.useState('Your friendly AI assistant for customer support');
+  const [agentName, setAgentName] = React.useState(propAgentName ?? 'Customer Support Bot');
+  const [agentDescription, setAgentDescription] = React.useState(
+    propAgentDescription ?? 'Your friendly AI assistant for customer support',
+  );
   const [agentTheme, setAgentTheme] = React.useState('default');
   const [showAvatar, setShowAvatar] = React.useState(true);
   const [enableVoice, setEnableVoice] = React.useState(false);
   const [embedCode, setEmbedCode] = React.useState('');
+
+  React.useEffect(() => {
+    if (propAgentName) setAgentName(propAgentName);
+  }, [propAgentName]);
+
+  React.useEffect(() => {
+    if (propAgentDescription) setAgentDescription(propAgentDescription);
+  }, [propAgentDescription]);
 
   React.useEffect(() => {
     // Generate embed code
@@ -83,9 +115,14 @@ export default function Preview({ agentId: propAgentId }: PreviewProps = {}) {
 
   return (
     <Box sx={{ width: '100%', maxWidth: { sm: '100%', md: '1700px' } }}>
-      <Typography component="h2" variant="h6" sx={{ mb: 2 }}>
-        Agent Preview & Testing
+      <Typography component="h2" variant="h6" sx={{ mb: subtitle ? 1 : 2 }}>
+        {title}
       </Typography>
+      {subtitle ? (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          {subtitle}
+        </Typography>
+      ) : null}
 
       <Grid container spacing={3} columns={12}>
         {/* Preview Section */}
@@ -112,14 +149,16 @@ export default function Preview({ agentId: propAgentId }: PreviewProps = {}) {
               </Box>
               
               <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                <LiveAgentPreview
-                  agentId={finalAgentId}
-                  agentName={agentName}
-                  agentDescription={agentDescription}
-                  isFullscreen={isFullscreen}
-                  onToggleFullscreen={handleToggleFullscreen}
-                  onSettings={handleSettings}
-                />
+                {previewPanel ?? (
+                  <LiveAgentPreview
+                    agentId={finalAgentId}
+                    agentName={agentName}
+                    agentDescription={agentDescription}
+                    isFullscreen={isFullscreen}
+                    onToggleFullscreen={handleToggleFullscreen}
+                    onSettings={handleSettings}
+                  />
+                )}
               </Box>
             </CardContent>
           </Card>
@@ -135,6 +174,23 @@ export default function Preview({ agentId: propAgentId }: PreviewProps = {}) {
                   Agent Configuration
                 </Typography>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {agents && agents.length > 0 ? (
+                    <FormControl size="small">
+                      <InputLabel>Agent</InputLabel>
+                      <Select
+                        label="Agent"
+                        value={finalAgentId}
+                        onChange={(e) => onAgentChange?.(e.target.value)}
+                      >
+                        {agents.map((agent) => (
+                          <MenuItem key={agent.id} value={agent.id}>
+                            {agent.name}
+                            {agent.status ? ` (${agent.status})` : ''}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  ) : null}
                   <TextField
                     label="Agent Name"
                     value={agentName}
@@ -266,8 +322,24 @@ export default function Preview({ agentId: propAgentId }: PreviewProps = {}) {
                     <Typography variant="body2" color="text.secondary">
                       Agent Status
                     </Typography>
-                    <Chip label="Active" color="success" size="small" />
+                    <Chip label={statusChip ?? 'Active'} color="success" size="small" />
                   </Box>
+                  {embedNote ? (
+                    <Typography variant="caption" color="text.secondary">
+                      {embedNote}
+                    </Typography>
+                  ) : null}
+                  {widgetEmbedUrl ? (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      href={widgetEmbedUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open voice playground
+                    </Button>
+                  ) : null}
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="body2" color="text.secondary">
                       Last Updated

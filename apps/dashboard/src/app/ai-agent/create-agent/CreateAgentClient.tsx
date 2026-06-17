@@ -133,6 +133,10 @@ export default function CreateAgentClient({
     setError(null);
 
     try {
+      const collectionIds = selectedTemplate.knowledgeSourceIds.filter((id) =>
+        initialKnowledgeSources.some((source) => source.id === id && source.type === 'collection'),
+      );
+
       const res = await fetch('/api/gentic/admin/agents', {
         method: 'POST',
         headers: {
@@ -149,6 +153,12 @@ export default function CreateAgentClient({
             language: agentConfig.language,
             timezone: agentConfig.timezone,
             website: agentConfig.website,
+            ...(collectionIds.length > 0
+              ? {
+                  knowledgeCollectionIds: collectionIds,
+                  knowledgeCollectionId: collectionIds[0],
+                }
+              : {}),
           },
           knowledgeSourceIds: selectedTemplate.knowledgeSourceIds,
         }),
@@ -156,7 +166,7 @@ export default function CreateAgentClient({
       const result = await res.json();
 
       if (res.ok && result.success) {
-        router.push('/agents');
+        router.push(`/agents/${result.agent.id}`);
       } else {
         setError(result.error || 'Failed to create agent');
       }
@@ -168,7 +178,7 @@ export default function CreateAgentClient({
   };
 
   const handleBackToAgents = () => {
-    router.push('/ai-agent/agents');
+    router.push('/agents');
   };
 
   const filteredTemplates = initialTemplates.filter(template => 

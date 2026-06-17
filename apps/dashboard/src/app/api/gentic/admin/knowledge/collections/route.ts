@@ -5,6 +5,7 @@ import {
   isGenticAuthFailure,
   requireGenticAdminSession,
 } from '@/lib/gentic/admin/route-auth';
+import { postKnowledgeCollection } from './create-handler';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -55,4 +56,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   );
 
   return NextResponse.json({ success: true, tenantId, collections, bindings });
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  return postKnowledgeCollection(request);
 }

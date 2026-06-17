@@ -5,6 +5,23 @@
 export const genticWorkflowsPath = '/api/gentic/admin/workflows';
 export const genticWorkflowInstancesPath = '/api/gentic/admin/workflows/instances';
 
+export function genticWorkflowInstancePath(instanceId: string): string {
+  return `/api/gentic/admin/workflows/instances/${encodeURIComponent(instanceId)}`;
+}
+
+export function genticWorkflowInstancesListPath(options?: {
+  status?: string;
+  definitionKey?: string;
+  limit?: number;
+}): string {
+  const params = new URLSearchParams();
+  if (options?.status?.trim()) params.set('status', options.status.trim());
+  if (options?.definitionKey?.trim()) params.set('definitionKey', options.definitionKey.trim());
+  if (options?.limit !== undefined) params.set('limit', String(options.limit));
+  const qs = params.toString();
+  return qs ? `${genticWorkflowInstancesPath}?${qs}` : genticWorkflowInstancesPath;
+}
+
 export function genticSchedulesPath(options?: { status?: string }): string {
   const params = new URLSearchParams();
   if (options?.status?.trim()) {
@@ -53,9 +70,15 @@ export async function genticAdminFetch<T>(
   if (!res.ok) {
     const message =
       typeof json.error === 'string' ? json.error : `Request failed (${res.status})`;
-    const err = new Error(message) as Error & { dependencyIssues?: unknown };
+    const err = new Error(message) as Error & {
+      dependencyIssues?: unknown;
+      diagnostics?: unknown;
+    };
     if (Array.isArray(json.dependencyIssues)) {
       err.dependencyIssues = json.dependencyIssues;
+    }
+    if (Array.isArray(json.diagnostics)) {
+      err.diagnostics = json.diagnostics;
     }
     throw err;
   }

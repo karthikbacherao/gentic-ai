@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { AIAgentDashboardSkeleton } from '@/lib/db';
-import AnalyticsHubClient from './analytics-hub-client';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
+import { OperatorAnalyticsPage } from '@/components/operator/operator-shell-pages';
 
 export default function AnalyticsPage() {
   return (
     <Suspense fallback={<AIAgentDashboardSkeleton />}>
-      <AnalyticsHubClient />
+      <OperatorAnalyticsPage />
     </Suspense>
   );
 }

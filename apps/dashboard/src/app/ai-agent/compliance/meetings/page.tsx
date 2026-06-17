@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { Compliance } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import OperatorComplianceMeetingsPage from '@/components/operator/OperatorComplianceMeetingsPage';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
 
 export default function ComplianceMeetingsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<Compliance />
-		</Suspense>
-	);
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <OperatorComplianceMeetingsPage />
+    </Suspense>
+  );
 }

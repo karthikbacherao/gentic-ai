@@ -75,6 +75,27 @@ export default function WorkflowEditorPanel({ ops }: WorkflowEditorPanelProps) {
         </Alert>
       )}
 
+      {ops.compileDiagnostics.length > 0 && (
+        <Alert
+          severity={ops.compileDiagnostics.some((d) => d.level === 'error') ? 'error' : 'warning'}
+          sx={{ mb: 2 }}
+        >
+          <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+            Compiler diagnostics
+          </Typography>
+          <List dense disablePadding>
+            {ops.compileDiagnostics.map((diag, index) => (
+              <ListItem key={`${diag.level ?? 'info'}-${index}-${diag.message ?? ''}`} disableGutters>
+                <ListItemText
+                  primary={diag.message ?? 'Validation issue'}
+                  secondary={diag.level ? `Level: ${diag.level}` : undefined}
+                />
+              </ListItem>
+            ))}
+          </List>
+        </Alert>
+      )}
+
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 4 }}>
           <Typography variant="subtitle1" sx={{ mb: 1 }}>

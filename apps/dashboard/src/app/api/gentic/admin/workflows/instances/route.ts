@@ -1,24 +1,89 @@
 /**
- * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
- * All rights reserved.
- *
- * This file is proprietary and confidential. Unauthorized copying,
- * modification, distribution, or use of this file, via any medium, is
- * strictly prohibited without prior written permission from
- * Cogentic Cognitive Solutions Pvt Ltd.
- *
- * @module askable/api/admin/workflows/instances
- *
- * Wave 2 (P1X-4e): manual run proxy; returns WM dashboard deep-link for operator observability.
+ * Workflow instances — list (GET) and manual start (POST).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import prisma from '@repo/database';
 import { isGenticAuthFailure, requireGenticAdminSession } from '@/lib/gentic/admin/route-auth';
-import { workflowManagerAuthHeaders, workflowManagerBaseUrl, workflowManagerInstanceDashboardUrl } from '@/lib/gentic/admin/service-urls';
+import {
+  workflowManagerAuthHeaders,
+  workflowManagerBaseUrl,
+  workflowManagerInstanceDashboardUrl,
+} from '@/lib/gentic/admin/service-urls';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const VALID_STATUSES = new Set([
+  'PENDING',
+  'RUNNING',
+  'COMPLETED',
+  'FAILED',
+  'INTERRUPTED',
+  'COMPENSATING',
+  'AWAITING_HUMAN',
+  'PAUSED',
+]);
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireGenticAdminSession(request);
+  if (isGenticAuthFailure(auth)) return auth;
+  const session = auth;
+
+  const { searchParams } = new URL(request.url);
+  const statusParam = searchParams.get('status')?.trim();
+  const definitionKey = searchParams.get('definitionKey')?.trim();
+  const limitRaw = Number(searchParams.get('limit') ?? '50');
+  const take = Number.isFinite(limitRaw) ? Math.min(Math.max(1, limitRaw), 100) : 50;
+
+  const instances = await prisma.askableWmInstance.findMany({
+    where: {
+      tenantId: session.tenantId,
+      ...(statusParam && VALID_STATUSES.has(statusParam)
+        ? { status: statusParam as never }
+        : {}),
+      ...(definitionKey ? { definitionKey } : {}),
+    },
+    orderBy: { updatedAt: 'desc' },
+    take,
+    include: {
+      transitions: {
+        orderBy: { seq: 'desc' },
+        take: 8,
+      },
+    },
+  });
+
+  return NextResponse.json({
+    success: true,
+    instances: instances.map((row) => ({
+      id: row.id,
+      definitionKey: row.definitionKey,
+      definitionVersion: row.definitionVersion,
+      status: row.status,
+      currentStepId: row.currentStepId,
+      correlationId: row.correlationId,
+      startedAt: row.startedAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      dashboardUrl: workflowManagerInstanceDashboardUrl(row.id),
+      transitions: row.transitions
+        .slice()
+        .reverse()
+        .map((t) => ({
+          id: t.id,
+          seq: t.seq,
+          type: t.type,
+          stepId: t.stepId,
+          shardId: t.shardId,
+          actorType: t.actorType,
+          actorId: t.actorId,
+          createdAt: t.createdAt.toISOString(),
+          payloadJson: t.payloadJson,
+        })),
+    })),
+  });
+}
 
 const startSchema = z.object({
   definitionKey: z.string().min(1),
@@ -64,7 +129,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   });
 
   const json = await res.json();
-  // P1X-4e: expose instance id + dashboard URL for WorkflowsPage deep-link.
   const instanceId =
     typeof json.instance?.id === 'string'
       ? json.instance.id

@@ -42,6 +42,11 @@ export const genticAuthFormIds = {
   toggleMode: 'gentic-auth-toggle-mode',
 } as const;
 
+/** Stable ids for operator forms (GD-14b / GD-14f). */
+export const genticFormIds = {
+  playgroundChatInput: 'gentic-playground-chat-input',
+} as const;
+
 export const genticAuthFormCopy = {
   signInTitle: 'Sign in',
   signUpTitle: 'Create account',
@@ -86,6 +91,11 @@ export const genticSchedulesPage = {
 export const genticSkillsPage = {
   title: 'Agent Skills',
   subtitle: 'Browse the skills catalog and bind capabilities to agents.',
+} as const;
+
+export const genticAgentDetailPage = {
+  title: 'Agent',
+  subtitle: 'Manage profile, knowledge collections, source bindings, skills, and activity.',
 } as const;
 
 export const genticSettingsPage = {
@@ -136,10 +146,58 @@ export const genticTeamSettingsPage = {
   inviteHelp: 'Invited users receive access to this workspace when they sign in with the listed email.',
 } as const;
 
+export const genticBrandingSettingsPage = {
+  title: 'Branding',
+  subtitle: 'Customer-facing widget theme, colors, and custom CSS stored in AskbSettings.',
+} as const;
+
+export const genticNotificationsSettingsPage = {
+  title: 'Notifications',
+  subtitle: 'Chat and widget notification preferences for your workspace.',
+} as const;
+
+export const genticApiSettingsPage = {
+  title: 'API keys',
+  subtitle: 'Create and revoke API keys for programmatic access to Gentic admin APIs.',
+} as const;
+
+export const genticAccountSettingsPage = {
+  title: 'Account',
+  subtitle: 'Your operator profile on the Gentic dashboard.',
+} as const;
+
+export const genticKnowledgeConnectorsPage = {
+  title: 'Data connectors',
+  subtitle: 'Integration connections that can back knowledge sources and agent tools.',
+} as const;
+
 export const genticIntegrationsPage = {
   title: 'Integrations',
   subtitle:
     'Connect CRM, marketing, ticketing, and API vendors with validate-on-save keys and integration profiles.',
+  syncStatesTitle: 'Sync cursors',
+  syncStatesSubtitle:
+    'Per-operation sync state from IntegrationSyncState — last success, cursor, and errors for incremental pulls.',
+} as const;
+
+export const genticKnowledgeQueryTracesPanel = {
+  title: 'Query trace debug',
+  subtitle:
+    'Recent AskbKnowledgeQueryTrace rows for this tenant — latency, result counts, and read-policy flags.',
+  loadingLabel: 'Loading query traces…',
+  emptyState: 'No knowledge query traces yet. Traces appear when agents or tools query indexed collections.',
+} as const;
+
+export const genticArchivedDemoRoutes = {
+  title: '{tree} is archived',
+  body:
+    'This demo route tree uses legacy WA* / local db helpers. Use the operator console at root URLs with Gentic admin APIs instead.',
+  links: [
+    { label: 'Overview', href: '/' },
+    { label: 'Agents', href: '/agents' },
+    { label: 'Knowledge', href: '/knowledge' },
+    { label: 'Integrations', href: '/integrations' },
+  ],
 } as const;
 
 export const genticPlaygroundPage = {
@@ -147,9 +205,11 @@ export const genticPlaygroundPage = {
   subtitle: 'Preview and test agents from your tenant before deploying to production surfaces.',
   defaultDescription: 'Gentic operator agent preview.',
   emptyAgents: 'Create an agent first, then return here to preview it.',
-  selectAgent: 'Select an agent to open the live preview shell.',
+  selectAgent: 'Select an agent to start a live chat session.',
+  chatEmptyState: 'Send a message to test this agent with Gemini using its saved configuration.',
   chatNote:
-    'Chat responses in this preview use demo simulation. Full voice/runtime testing uses the Askable playground stack.',
+    'Text chat uses the agent configuration and Gemini. Voice and widget testing remain on the Askable playground when deployed.',
+  widgetEmbedNote: 'For full voice / widget session controls, use the Askable playground:',
 } as const;
 
 export const genticWorkflowsPage = {
@@ -166,6 +226,33 @@ When an operator requests a scheduled report.
 1. Gather metrics from the last 24 hours.
 2. Summarize findings for the platform team.
 `,
+} as const;
+
+export const genticWorkflowBuilderPage = {
+  title: 'Workflow builder',
+  subtitle:
+    'Author workflows in Markdown, compile to a read-only graph preview, then register and run via Workflow Manager.',
+  stepDetailEmpty: 'Select a step in the graph to inspect compiled metadata.',
+} as const;
+
+export const genticWorkflowApiTriggersPage = {
+  title: 'API triggers & schedules',
+  subtitle:
+    'Cron and one-shot schedules that start tenant workflows. Manage durable triggers backed by Workflow Manager.',
+  schedulesLinkLabel: 'Open full schedules view',
+} as const;
+
+export const genticWorkflowEscalationPage = {
+  title: 'Human escalation',
+  subtitle:
+    'Monitor workflow instances awaiting human approval and review HITL transition history.',
+  emptyState: 'No instances awaiting human input. Escalations appear when a workflow hits a human_approval step.',
+} as const;
+
+export const genticWorkflowLogicPage = {
+  title: 'Workflow logic monitor',
+  subtitle: 'Inspect running and recent workflow instances with step transition timelines.',
+  emptyState: 'No workflow instances yet. Start a run from the Workflows hub or a schedule.',
 } as const;
 
 export const genticAnalyticsPage = {
@@ -321,8 +408,17 @@ export const genticCompliancePage = {
     {
       id: 'meetings',
       title: 'Meeting compliance',
-      description: 'Meeting notes compliance workflows (demo shell)',
+      description: 'Deferred — meeting notes workflows ship in a later platform release',
       path: '/compliance/meetings',
     },
   ],
+} as const;
+
+export const genticComplianceMeetingsPage = {
+  title: 'Meeting compliance',
+  subtitle: 'Meeting notes and compliance review workflows for your workspace.',
+  deferredMessage:
+    'Meeting compliance workflows are not available in Gentic Dashboard yet. Use Security → Audit and PII for current operator controls.',
+  deferredDetail:
+    'This page is intentionally deferred per the build plan (GD-10f). Platform meeting-ingest compliance will ship in a future release.',
 } as const;

@@ -44,6 +44,14 @@ export {
 export { getFirstWorkflowStep } from './first-step';
 export { getOrderedStepsFromGraph, getNextStepAfter, getWorkflowStepById } from './graph-nav';
 export {
+  compiledGraphToXyflow,
+  type CompiledGraphFlowEdge,
+  type CompiledGraphFlowLayout,
+  type CompiledGraphFlowNode,
+  type CompiledGraphNodeData,
+  type CompiledGraphNodeKind,
+} from './graph-to-xyflow';
+export {
   WM_LLM_COMPILER_VERSION,
   WM_REGISTRY_TOOL_COMPILER_VERSION,
   DEFAULT_WM_COMPILER_SYSTEM_INSTRUCTION,

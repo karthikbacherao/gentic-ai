@@ -5,11 +5,13 @@ import type { IntegrationScopingBundle } from '@repo/integrations/admin';
 import { PHASE1_OPERATION_IDS } from '@repo/integrations/ops/ids';
 import { useAuth } from '@/contexts/AuthContext';
 import type { ConnectionListItem } from '@/lib/gentic/integrations/connection-dto';
+import type { IntegrationSyncStateRow } from '@/lib/gentic/integrations/sync-state-dto';
 import {
   createConnection,
   fetchScopingBundles,
   getConnectionDetail,
   listConnections,
+  listSyncStates,
   rotateConnectionKey,
   saveProfile,
   softDeleteConnection,
@@ -46,6 +48,8 @@ export { PHASE1_OPERATION_IDS };
 export function useIntegrationsOps(initialVendor = 'hubspot') {
   const { getAuthHeaders, loading: authLoading } = useAuth();
   const [connections, setConnections] = React.useState<ConnectionListItem[]>([]);
+  const [syncStates, setSyncStates] = React.useState<IntegrationSyncStateRow[]>([]);
+  const [syncStatesLoading, setSyncStatesLoading] = React.useState(true);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -68,13 +72,18 @@ export function useIntegrationsOps(initialVendor = 'hubspot') {
     setLoading(true);
     setError(null);
     try {
-      const rows = await listConnections(headers);
+      const [rows, states] = await Promise.all([
+        listConnections(headers),
+        listSyncStates(headers).catch(() => [] as IntegrationSyncStateRow[]),
+      ]);
       setConnections(rows);
+      setSyncStates(states);
       setSelectedId((prev) => prev ?? rows[0]?.id ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
+      setSyncStatesLoading(false);
     }
   }, [getAuthHeaders]);
 
@@ -221,6 +230,8 @@ export function useIntegrationsOps(initialVendor = 'hubspot') {
     authLoading,
     hasAuth,
     connections,
+    syncStates,
+    syncStatesLoading,
     selected,
     selectedId,
     setSelectedId,

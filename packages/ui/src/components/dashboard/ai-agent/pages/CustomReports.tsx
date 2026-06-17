@@ -60,9 +60,21 @@ import {
   Assessment,
 } from '@mui/icons-material';
 import StatCard from '../components/StatCard';
-import { analyticsData } from './demo-data/analyticsData';
+import { analyticsData, type AnalyticsData } from './demo-data/analyticsData';
+import { mergeAnalyticsData, type ShellPageProps } from './shell-page-props';
 
-export default function CustomReports() {
+export type CustomReportsProps = ShellPageProps & {
+  data?: Partial<AnalyticsData>;
+  summaryNote?: string;
+};
+
+export default function CustomReports({
+  title = 'Custom Reports',
+  subtitle = 'Build and export cross-surface analytics reports',
+  data: dataOverride,
+  summaryNote,
+}: CustomReportsProps = {}) {
+  const analytics = mergeAnalyticsData(analyticsData, dataOverride);
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false);
   const [selectedReport, setSelectedReport] = React.useState<any>(null);
   const [reportName, setReportName] = React.useState('');

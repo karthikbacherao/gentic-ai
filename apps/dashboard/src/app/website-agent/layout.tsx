@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import ArchivedDemoRouteBanner from '@/components/demo/ArchivedDemoRouteBanner';
 
 export const metadata: Metadata = {
-  title: 'Website Agent Dashboard',
-  description: 'Manage and configure your website AI agents',
+  title: 'Website Agent Dashboard (archived)',
+  description: 'Archived demo tree — use the Gentic operator console at root URLs.',
 };
 
 export default function WebsiteAgentLayout({
@@ -12,7 +13,8 @@ export default function WebsiteAgentLayout({
 }) {
   return (
     <div style={{ minHeight: '100vh' }}>
+      <ArchivedDemoRouteBanner treeLabel="/website-agent" />
       {children}
     </div>
   );
-} 
+}

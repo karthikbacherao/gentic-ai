@@ -46,15 +46,25 @@ import { LineChart } from '@mui/x-charts/LineChart';
 import { BarChart as MuiBarChart } from '@mui/x-charts/BarChart';
 import { PieChart } from '@mui/x-charts/PieChart';
 import StatCard from '../components/StatCard';
-import { analyticsData } from './demo-data/analyticsData';
+import { analyticsData, type AnalyticsData } from './demo-data/analyticsData';
+import { mergeAnalyticsData, type ShellPageProps } from './shell-page-props';
 
-export default function LeadMetrics() {
+export type LeadMetricsProps = ShellPageProps & {
+  data?: Partial<AnalyticsData>;
+};
+
+export default function LeadMetrics({
+  title = 'Lead Metrics',
+  subtitle = 'Track widget engagement, session starts, and conversion-style events',
+  data: dataOverride,
+}: LeadMetricsProps = {}) {
+  const analytics = mergeAnalyticsData(analyticsData, dataOverride);
   const [timeRange, setTimeRange] = React.useState('30d');
 
   const leadStats = [
     {
       title: 'Total Leads',
-      value: analyticsData.leadsGenerated.toLocaleString(),
+      value: analytics.leadsGenerated.toLocaleString(),
       trend: 'up',
       trendValue: '+18.2%',
       interval: 'vs last month',
@@ -86,7 +96,7 @@ export default function LeadMetrics() {
     },
   ] as const;
 
-  const leadMetricsData = analyticsData.leadMetrics.map(item => ({
+  const leadMetricsData = analytics.leadMetrics.map(item => ({
     date: new Date(item.date),
     leads: item.leads,
     qualifiedLeads: item.qualifiedLeads,

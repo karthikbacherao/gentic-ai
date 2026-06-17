@@ -5,41 +5,32 @@ import {
   compiledAgentKnowledgeScopeSchema,
   compiledAgentTaskSchema,
   compiledParallelMapSchema,
-} from './wm-dispatch-shared-schemas';
+  compiledStepSchema,
+  compiledWorkflowGraphSchema,
+  workflowIoSchemaDefinitionSchema,
+  type CompiledWorkflowGraph,
+  type CompiledWorkflowStep,
+  type WorkflowIoSchemaDefinition,
+} from './compiled-graph-schemas';
 import { enrichCompiledGraphHumanApprovalSteps } from './hitl-step-config';
 import { enrichCompiledGraphLeadEmailSendSteps } from './lead-email-send';
 
-/** Persisted on `AskableWmDefinition.compiledGraphJson` (WM spec §7). */
-export { compiledParallelMapSchema, compiledAgentTaskSchema, compiledAgentKnowledgeScopeSchema };
-
-/** Declares how workflow instance input/output payloads are interpreted (plain text vs JSON Schema). */
-export const workflowIoSchemaDefinitionSchema = z
-  .object({
-    kind: z.enum(['text', 'json_schema']),
-    jsonSchema: z.record(z.string(), z.unknown()).optional(),
-  })
-  .strict()
-  .superRefine((v, ctx) => {
-    if (v.kind === 'json_schema') {
-      if (v.jsonSchema === undefined || typeof v.jsonSchema !== 'object' || Array.isArray(v.jsonSchema)) {
-        ctx.addIssue({ code: 'custom', message: 'json_schema requires a jsonSchema object', path: ['jsonSchema'] });
-        return;
-      }
-      if (Object.keys(v.jsonSchema).length === 0) {
-        ctx.addIssue({ code: 'custom', message: 'jsonSchema must not be empty', path: ['jsonSchema'] });
-      }
-    } else if (v.jsonSchema !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'jsonSchema is only allowed when kind is json_schema',
-        path: ['jsonSchema'],
-      });
-    }
-  });
-
-export type WorkflowIoSchemaDefinition = z.infer<typeof workflowIoSchemaDefinitionSchema>;
+export type CompileDiagnostic = { level: 'error' | 'warn'; message: string; line?: number };
 
 const DEFAULT_WORKFLOW_IO: WorkflowIoSchemaDefinition = { kind: 'text' };
+
+/** Persisted on `AskableWmDefinition.compiledGraphJson` (WM spec §7). */
+export {
+  compiledParallelMapSchema,
+  compiledAgentTaskSchema,
+  compiledAgentKnowledgeScopeSchema,
+  compiledStepSchema,
+  compiledWorkflowGraphSchema,
+  workflowIoSchemaDefinitionSchema,
+  type CompiledWorkflowGraph,
+  type CompiledWorkflowStep,
+  type WorkflowIoSchemaDefinition,
+} from './compiled-graph-schemas';
 
 export function mergeCompilerWorkflowIo(
   parsedRoot: unknown,
@@ -65,96 +56,6 @@ export function mergeCompilerWorkflowIo(
     workflowOutputSchema: overrides.workflowOutputSchema ?? read('outputSchema') ?? DEFAULT_WORKFLOW_IO,
   };
 }
-
-export const compiledStepSchema = z
-  .object({
-    stepId: z.string().min(1).max(128),
-    order: z.number().int().nonnegative(),
-    kind: z.enum(['sequential', 'parallelMap', 'human_approval']),
-    title: z.string().max(512).optional(),
-    parallelMap: compiledParallelMapSchema.optional(),
-    /** When `kind` is `human_approval`, optional wall-clock wait before timeout resolution (seconds, max 30d). */
-    timeoutSeconds: z.number().int().positive().max(2_592_000).optional(),
-    /** When `kind` is `human_approval` and `timeoutSeconds` is set: branch if deadline passes without `HITL_RESOLVED`. Default `reject`. */
-    onTimeout: z.enum(['reject', 'approve']).optional(),
-    /**
-     * **D1.2** — catalog agent executed for this step; **AgentsRegistry** supplies system prompt, skills, and model presets at runtime.
-     * Omitted for legacy graphs compiled before agentic dispatch.
-     */
-    agentId: z.string().min(1).max(256).optional(),
-    /** Required when `agentId` is set; optional otherwise. */
-    task: compiledAgentTaskSchema.optional(),
-    stepConfig: z.record(z.string(), z.unknown()).optional(),
-    knowledgeScope: compiledAgentKnowledgeScopeSchema.optional(),
-  })
-  .superRefine((s, ctx) => {
-    if (s.kind === 'human_approval' && s.parallelMap !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'parallelMap must not be set when kind is human_approval',
-        path: ['parallelMap'],
-      });
-    }
-    if (s.kind !== 'human_approval') {
-      if (s.timeoutSeconds !== undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'timeoutSeconds is only allowed when kind is human_approval',
-          path: ['timeoutSeconds'],
-        });
-      }
-      if (s.onTimeout !== undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'onTimeout is only allowed when kind is human_approval',
-          path: ['onTimeout'],
-        });
-      }
-    }
-    if (s.kind === 'human_approval' && s.onTimeout !== undefined && s.timeoutSeconds === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'onTimeout requires timeoutSeconds on human_approval steps',
-        path: ['onTimeout'],
-      });
-    }
-    if (s.agentId !== undefined && s.agentId.length > 0 && s.task === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'task is required when agentId is set (D1.2 agent workflow step)',
-        path: ['task'],
-      });
-    }
-    if (s.task !== undefined && (s.agentId === undefined || s.agentId.length === 0)) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'agentId is required when task is set',
-        path: ['agentId'],
-      });
-    }
-  });
-
-export const compiledWorkflowGraphSchema = z.object({
-  schemaVersion: z.literal(1),
-  compilerVersion: z.string().min(1).max(64),
-  /** Document the workflow author used: Markdown or plain text. */
-  inputFormat: z.enum(['markdown', 'text']),
-  steps: z.array(compiledStepSchema),
-  sourceSha256: z.string().length(64).optional(),
-  /**
-   * WM spec **D10** — Phase 1 minimal policy snapshot (default empty object).
-   * Persisted on the graph; **`policySnapshotHash`** on **`AskableWmDefinition`** is derived when registering.
-   */
-  policySnapshot: z.record(z.string(), z.unknown()).default({}),
-  /** How callers should supply workflow input when starting an instance (default: opaque text). */
-  inputSchema: workflowIoSchemaDefinitionSchema.default(DEFAULT_WORKFLOW_IO),
-  /** How the engine / UI should interpret workflow completion output (default: opaque text). */
-  outputSchema: workflowIoSchemaDefinitionSchema.default(DEFAULT_WORKFLOW_IO),
-});
-
-export type CompiledWorkflowGraph = z.infer<typeof compiledWorkflowGraphSchema>;
-export type CompiledWorkflowStep = z.infer<typeof compiledStepSchema>;
-export type CompileDiagnostic = { level: 'error' | 'warn'; message: string; line?: number };
 
 export const WM_LLM_COMPILER_VERSION = 'wm-llm-v1';
 

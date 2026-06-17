@@ -1,8 +1,5 @@
-import OperatorPlaceholder from '@/components/operator/OperatorPlaceholder';
-import { genticSkillsPage } from '@/cms/gentic-dashboard';
+import OperatorSkillsPage from '@/components/operator/OperatorSkillsPage';
 
 export default function AgentSkillsPage() {
-  return (
-    <OperatorPlaceholder title={genticSkillsPage.title} subtitle={genticSkillsPage.subtitle} />
-  );
+  return <OperatorSkillsPage />;
 }

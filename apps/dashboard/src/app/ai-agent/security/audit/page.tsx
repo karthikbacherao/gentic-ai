@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { AIAgentDashboardSkeleton } from '@/lib/db';
-import SecurityAuditClient from '../security-audit-client';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
+import { OperatorSecurityAuditPage } from '@/components/operator/operator-shell-pages';
 
-export default function AuditPage() {
+export default function SecurityAuditPage() {
   return (
     <Suspense fallback={<AIAgentDashboardSkeleton />}>
-      <SecurityAuditClient />
+      <OperatorSecurityAuditPage />
     </Suspense>
   );
 }

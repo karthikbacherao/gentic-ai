@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { AIAgentDashboardSkeleton } from '@/lib/db';
-import SettingsTeamClient from '../../settings/settings-team-client';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
+import { OperatorSecurityRbacPage } from '@/components/operator/operator-shell-pages';
 
-export default function RBACPage() {
+export default function SecurityRbacPage() {
   return (
     <Suspense fallback={<AIAgentDashboardSkeleton />}>
-      <SettingsTeamClient />
+      <OperatorSecurityRbacPage />
     </Suspense>
   );
 }

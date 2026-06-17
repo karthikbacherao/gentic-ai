@@ -28,9 +28,15 @@ import {
   BarChart,
 } from '@mui/icons-material';
 import StatCard from '../components/StatCard';
+import { type ShellPageProps } from './shell-page-props';
 
-interface BillingOverviewProps {
+interface BillingOverviewProps extends ShellPageProps {
   variant?: 'standard' | 'compact' | 'dense';
+  totalCost?: number;
+  totalTokens?: number;
+  completedCount?: number;
+  failedCount?: number;
+  plansNote?: string;
 }
 
 interface SubscriptionStatus {
@@ -69,7 +75,17 @@ const mockUsage: UsageMetrics = {
   agents: 3,
 };
 
-export default function BillingOverview({ variant = 'standard' }: BillingOverviewProps) {
+export default function BillingOverview({
+  variant = 'standard',
+  title = 'Billing & Subscription',
+  subtitle,
+  basePath = '/billing',
+  totalCost,
+  totalTokens,
+  completedCount,
+  failedCount,
+  plansNote,
+}: BillingOverviewProps = {}) {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'active': return 'success';
@@ -91,12 +107,25 @@ export default function BillingOverview({ variant = 'standard' }: BillingOvervie
   };
 
   const spacing = variant === 'compact' ? 2 : variant === 'dense' ? 1 : 3;
+  const usageTokens = totalTokens ?? mockUsage.apiCalls;
+  const meteredCost = totalCost ?? mockSubscription.amount;
 
   return (
     <Box sx={{ p: spacing }}>
       <Typography variant="h4" gutterBottom sx={{ mb: spacing * 2 }}>
-        Billing & Subscription
+        {title}
       </Typography>
+      {subtitle ? (
+        <Typography variant="body1" color="text.secondary" sx={{ mb: spacing * 2 }}>
+          {subtitle}
+        </Typography>
+      ) : null}
+      {plansNote ? (
+        <Alert severity="info" sx={{ mb: spacing * 2 }}>
+          <AlertTitle>Usage billing</AlertTitle>
+          {plansNote}
+        </Alert>
+      ) : null}
 
       {/* Current Subscription Status */}
       <Card sx={{ mb: spacing * 2 }}>

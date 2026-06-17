@@ -50,4 +50,5 @@ export * from './demo-data/complianceData';
 export * from './demo-data/rbacData';
 export * from './demo-data/encryptionData';
 export * from './demo-data/piiData';
-export * from './demo-data/auditData';  
+export * from './demo-data/auditData';
+export * from './demo-data/analyticsData';  

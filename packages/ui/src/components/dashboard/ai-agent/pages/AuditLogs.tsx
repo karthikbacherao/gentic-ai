@@ -48,6 +48,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import { useRouter } from 'next/navigation';
 import StatCard from '../components/StatCard';
 import { auditData, AuditSecurityEvent } from './demo-data/auditData';
+import { type ShellPageProps } from './shell-page-props';
 
 interface AuditEvent {
   id: string;
@@ -64,6 +65,10 @@ interface AuditEvent {
   sessionId: string;
 }
 
+export type AuditLogsPageProps = ShellPageProps & {
+  auditEvents?: AuditEvent[];
+};
+
 type SecurityEvent = AuditSecurityEvent;
 
 interface UserActivity {
@@ -79,9 +84,15 @@ interface UserActivity {
   success: boolean;
 }
 
-export default function AuditLogs() {
+export default function AuditLogs({
+  title = 'Audit Logs',
+  subtitle = 'Monitor security events, user activities, and system changes',
+  auditEvents: auditEventsOverride,
+}: AuditLogsPageProps = {}) {
   const router = useRouter();
-  const [auditEvents, setAuditEvents] = React.useState<AuditEvent[]>(auditData.events);
+  const [auditEvents, setAuditEvents] = React.useState<AuditEvent[]>(
+    auditEventsOverride ?? auditData.events,
+  );
   const [securityEvents, setSecurityEvents] = React.useState<SecurityEvent[]>(auditData.securityEvents);
   const [userActivities, setUserActivities] = React.useState<UserActivity[]>(auditData.userActivities);
   const [selectedEvent, setSelectedEvent] = React.useState<AuditEvent | null>(null);

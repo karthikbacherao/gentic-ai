@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { AIAgentDashboardSkeleton } from '@/lib/db';
-import { SupportTrainingClient } from '../support-hub-client';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
+import { OperatorSupportTrainingPage } from '@/components/operator/operator-shell-pages';
 
 export default function SupportTrainingPage() {
   return (
     <Suspense fallback={<AIAgentDashboardSkeleton />}>
-      <SupportTrainingClient />
+      <OperatorSupportTrainingPage />
     </Suspense>
   );
 }

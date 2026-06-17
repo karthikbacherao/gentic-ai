@@ -49,6 +49,13 @@ import DownloadIcon from '@mui/icons-material/Download';
 import { useRouter } from 'next/navigation';
 import StatCard from '../components/StatCard';
 import { securityData } from './demo-data/securityData';
+import { shellPath, type ShellPageProps } from './shell-page-props';
+
+export type SecurityPageProps = ShellPageProps & {
+  integrationAuditsLast7d?: number;
+  totalRedactions?: number;
+  activityLast7d?: number;
+};
 
 interface SecurityEvent {
   id: string;
@@ -86,7 +93,11 @@ interface ThreatIntelligence {
   status: 'active' | 'mitigated' | 'false_positive';
 }
 
-export default function Security() {
+export default function Security({
+  title = 'Security & Compliance',
+  subtitle = 'Monitor security events, compliance status, and threat intelligence',
+  basePath = '/ai-agent/security',
+}: SecurityPageProps = {}) {
   const router = useRouter();
   const [securityEvents, setSecurityEvents] = React.useState<SecurityEvent[]>(securityData.events);
   const [complianceChecks, setComplianceChecks] = React.useState<ComplianceCheck[]>(securityData.compliance);

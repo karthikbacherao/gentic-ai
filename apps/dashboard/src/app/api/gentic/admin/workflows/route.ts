@@ -37,13 +37,28 @@ const compileSchema = z.object({
 type CompileDiagnostic = { level?: string; message?: string };
 type DependencyIssue = { level: string; stepId?: string; code: string; message: string };
 
-function summarizeCompileDiagnostics(diagnostics: CompileDiagnostic[]): string {
+function summarizeCompileDiagnostics(
+  diagnostics: CompileDiagnostic[],
+  upstream?: { error?: unknown; status?: number },
+): string {
   const errors = diagnostics
     .filter((d) => d.level === 'error')
     .map((d) => d.message?.trim())
     .filter((m): m is string => Boolean(m));
   if (errors.length > 0) {
     return errors.join(' ');
+  }
+  if (typeof upstream?.error === 'string' && upstream.error.trim()) {
+    return upstream.error.trim();
+  }
+  if (upstream?.status === 401) {
+    return 'Workflow Manager rejected the compile request (unauthorized). Check WORKFLOW_MANAGER_API_TOKEN matches on dashboard and Workflow Manager.';
+  }
+  if (upstream?.status === 503) {
+    return 'Workflow Manager compile service is unavailable. Ensure Workflow Manager is running and a Gemini API key is configured.';
+  }
+  if (upstream?.status) {
+    return `Workflow compile failed (HTTP ${upstream.status}).`;
   }
   return 'Workflow validation failed.';
 }
@@ -74,12 +89,26 @@ async function compileWorkflowSource(
   workflowSource: string,
   inputFormat: 'markdown' | 'text' | 'auto' = 'markdown',
 ) {
-  const res = await fetch(`${wmBase}/api/v1/definitions/compile`, {
-    method: 'POST',
-    headers: workflowManagerAuthHeaders(),
-    body: JSON.stringify({ workflowSource, inputFormat }),
-  });
-  const json = await res.json();
+  let res: Response;
+  try {
+    res = await fetch(`${wmBase}/api/v1/definitions/compile`, {
+      method: 'POST',
+      headers: workflowManagerAuthHeaders(),
+      body: JSON.stringify({ workflowSource, inputFormat }),
+    });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Failed to reach Workflow Manager';
+    return {
+      ok: false,
+      graph: undefined,
+      diagnostics: [{ level: 'error', message }],
+      correlationId: undefined,
+      model: undefined,
+      failureMessage: `Could not reach Workflow Manager at ${wmBase}. ${message}`,
+    };
+  }
+
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   const diagnostics = Array.isArray(json.diagnostics)
     ? (json.diagnostics as CompileDiagnostic[])
     : [];
@@ -90,7 +119,10 @@ async function compileWorkflowSource(
     diagnostics,
     correlationId: json.correlationId as string | undefined,
     model: json.model as string | undefined,
-    failureMessage: summarizeCompileDiagnostics(diagnostics),
+    failureMessage: summarizeCompileDiagnostics(diagnostics, {
+      error: json.error,
+      status: res.status,
+    }),
   };
 }
 
@@ -114,6 +146,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         status: true,
         policySnapshotHash: true,
         sourceMarkdown: true,
+        compiledGraphJson: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -175,6 +208,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           ? 'Workflow source validated successfully. You can register it when ready.'
           : failureMessage,
         ...(ok ? {} : { error: failureMessage }),
+        ...(ok && compiled.graph ? { compiledGraph: compiled.graph } : {}),
         diagnostics: compiled.diagnostics.map((d) => ({
           level: d.level,
           message: d.message,

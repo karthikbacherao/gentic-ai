@@ -1,7 +1,7 @@
 import {
   compiledWorkflowGraphSchema,
   type CompiledWorkflowGraph,
-} from './compile-workflow-llm';
+} from './compiled-graph-schemas';
 
 /** Ordered steps from compiled graph, or null if invalid / empty. */
 export function getOrderedStepsFromGraph(graph: unknown): CompiledWorkflowGraph['steps'] | null {

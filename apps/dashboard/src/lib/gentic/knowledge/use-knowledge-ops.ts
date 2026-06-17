@@ -272,6 +272,91 @@ export function useKnowledgeOps() {
     return ids;
   }, [jobs, jobProgress]);
 
+  const createCollection = React.useCallback(
+    async (input: { name: string; isDefault?: boolean }) => {
+      setMessage(null);
+      setSubmitting(true);
+      try {
+        const result = await genticAdminFetch<{ collection: KnowledgeCollection }>(
+          genticKnowledgeCollectionsPath,
+          getAuthHeaders(),
+          {
+            method: 'POST',
+            body: JSON.stringify(input),
+          },
+        );
+        setMessage({ type: 'success', text: `Collection "${result.collection.name}" created` });
+        await refresh({ silent: true });
+        setCollectionId(result.collection.id);
+        return true;
+      } catch (e) {
+        setMessage({
+          type: 'error',
+          text: e instanceof Error ? e.message : 'Failed to create collection',
+        });
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [getAuthHeaders, refresh],
+  );
+
+  const updateCollection = React.useCallback(
+    async (collectionId: string, input: { name: string; isDefault?: boolean }) => {
+      setMessage(null);
+      setSubmitting(true);
+      try {
+        await genticAdminFetch(
+          `${genticKnowledgeCollectionsPath}/${encodeURIComponent(collectionId)}`,
+          getAuthHeaders(),
+          {
+            method: 'PATCH',
+            body: JSON.stringify(input),
+          },
+        );
+        setMessage({ type: 'success', text: 'Collection updated' });
+        await refresh({ silent: true });
+        return true;
+      } catch (e) {
+        setMessage({
+          type: 'error',
+          text: e instanceof Error ? e.message : 'Failed to update collection',
+        });
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [getAuthHeaders, refresh],
+  );
+
+  const archiveCollection = React.useCallback(
+    async (collectionId: string) => {
+      setMessage(null);
+      setSubmitting(true);
+      try {
+        await genticAdminFetch(
+          `${genticKnowledgeCollectionsPath}/${encodeURIComponent(collectionId)}`,
+          getAuthHeaders(),
+          { method: 'DELETE' },
+        );
+        setMessage({ type: 'success', text: 'Collection archived' });
+        await refresh({ silent: true });
+        return true;
+      } catch (e) {
+        setMessage({
+          type: 'error',
+          text: e instanceof Error ? e.message : 'Failed to archive collection',
+        });
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [getAuthHeaders, refresh],
+  );
+
   return {
     authLoading,
     collections,
@@ -290,5 +375,8 @@ export function useKnowledgeOps() {
     reingest,
     syncBinding,
     runningBindingIds,
+    createCollection,
+    updateCollection,
+    archiveCollection,
   };
 }

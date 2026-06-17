@@ -42,11 +42,13 @@ const knowledgeSourceCategories = [
 
 const knowledgeSourceStatuses = ['All Status', 'Active', 'Syncing', 'Error', 'Inactive'];
 import { CollectionPicker } from './collection-picker';
+import { CollectionManager } from './collection-manager';
 import {
   computeKnowledgeStats,
   mapBindingToKnowledgeSource,
 } from '@/lib/gentic/knowledge/map-sources';
 import { useKnowledgeOps } from '@/lib/gentic/knowledge/use-knowledge-ops';
+import KnowledgeQueryTracesPanel from './knowledge-query-traces-panel';
 
 export default function KnowledgeHubClient() {
   const router = useRouter();
@@ -135,12 +137,22 @@ export default function KnowledgeHubClient() {
 
       <Card sx={{ mb: 3 }}>
         <CardContent>
-          <CollectionPicker
-            collections={ops.collections}
-            collectionId={ops.collectionId}
-            onChange={ops.setCollectionId}
-            disabled={ops.submitting}
-          />
+          <Stack spacing={2}>
+            <CollectionPicker
+              collections={ops.collections}
+              collectionId={ops.collectionId}
+              onChange={ops.setCollectionId}
+              disabled={ops.submitting}
+            />
+            <CollectionManager
+              collections={ops.collections}
+              selectedCollectionId={ops.collectionId}
+              disabled={ops.submitting}
+              onCreate={ops.createCollection}
+              onUpdate={ops.updateCollection}
+              onArchive={ops.archiveCollection}
+            />
+          </Stack>
         </CardContent>
       </Card>
 
@@ -294,6 +306,8 @@ export default function KnowledgeHubClient() {
           </CardContent>
         </Card>
       )}
+
+      <KnowledgeQueryTracesPanel />
 
       <Snackbar
         open={Boolean(ops.message)}

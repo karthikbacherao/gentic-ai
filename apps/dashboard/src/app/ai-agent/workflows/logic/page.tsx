@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { ConditionalLogic } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import OperatorWorkflowLogicPage from '@/components/operator/OperatorWorkflowLogicPage';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
 
 export default function ConditionalLogicPage() {
   return (
     <Suspense fallback={<AIAgentDashboardSkeleton />}>
-      <ConditionalLogic />
+      <OperatorWorkflowLogicPage />
     </Suspense>
   );
-} 
+}

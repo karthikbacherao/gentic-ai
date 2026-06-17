@@ -32,9 +32,13 @@ import {
   Support,
   TrendingUp,
 } from '@mui/icons-material';
+import { useRouter } from 'next/navigation';
+import { shellPath, type ShellPageProps } from './shell-page-props';
 
-interface SupportProps {
+interface SupportProps extends ShellPageProps {
   variant?: 'standard' | 'compact' | 'dense';
+  categories?: SupportCategory[];
+  quickLinks?: Array<{ title: string; description: string; url: string }>;
 }
 
 interface SupportCategory {
@@ -89,7 +93,7 @@ const supportCategories: SupportCategory[] = [
   },
 ];
 
-const quickLinks = [
+const defaultQuickLinks = [
   {
     title: 'Getting Started Guide',
     description: 'Learn the basics of creating your first AI agent',
@@ -116,22 +120,31 @@ const quickLinks = [
   },
 ];
 
-export default function Support({ variant = 'standard' }: SupportProps) {
+export default function Support({
+  variant = 'standard',
+  title = 'Support & Documentation',
+  subtitle = 'Find help, documentation, and resources to get the most out of your AI agents.',
+  basePath = '/support',
+  categories: categoriesOverride,
+  quickLinks: quickLinksOverride,
+}: SupportProps = {}) {
+  const router = useRouter();
   const spacing = variant === 'compact' ? 2 : variant === 'dense' ? 1 : 3;
+  const categories = categoriesOverride ?? supportCategories;
+  const quickLinks = quickLinksOverride ?? defaultQuickLinks;
 
   const handleSupportClick = (page: string) => {
-    // This would typically use router navigation
-    console.log('Navigate to:', page);
+    router.push(page.startsWith('/') ? page : shellPath(basePath, page));
   };
 
   return (
     <Box sx={{ width: '100%', maxWidth: { sm: '100%', md: '1700px' }, mx: 'auto', overflowX: 'hidden', p: spacing }}>
       <Typography variant="h4" gutterBottom sx={{ mb: spacing * 2 }}>
-        Support & Documentation
+        {title}
       </Typography>
 
       <Typography variant="body1" color="text.secondary" sx={{ mb: spacing * 3 }}>
-        Find help, documentation, and resources to get the most out of your AI agents.
+        {subtitle}
       </Typography>
 
       {/* Search Bar */}

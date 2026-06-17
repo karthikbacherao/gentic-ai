@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { HumanEscalation } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import OperatorWorkflowEscalationPage from '@/components/operator/OperatorWorkflowEscalationPage';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
 
 export default function HumanEscalationPage() {
   return (
     <Suspense fallback={<AIAgentDashboardSkeleton />}>
-      <HumanEscalation />
+      <OperatorWorkflowEscalationPage />
     </Suspense>
   );
-} 
+}

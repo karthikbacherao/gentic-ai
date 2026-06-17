@@ -1,11 +1,5 @@
-import { Suspense } from 'react';
-import { ApiSettings } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import SettingsApiClient from '../settings-api-client';
 
 export default function ApiSettingsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<ApiSettings />
-		</Suspense>
-	);
-} 
+  return <SettingsApiClient />;
+}

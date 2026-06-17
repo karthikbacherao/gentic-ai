@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { CircularProgress, Box } from '@mui/material';
+import ArchivedDemoRouteBanner from '@/components/demo/ArchivedDemoRouteBanner';
 
 type MenuItemType = {
   name: string;
@@ -66,6 +67,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       } : undefined}
       onLogout={logout}
     >
+      <ArchivedDemoRouteBanner treeLabel="/askable" />
       {children}
     </DashboardLayout>
   );

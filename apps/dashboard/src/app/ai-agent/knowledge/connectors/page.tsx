@@ -1,11 +1,5 @@
-import { Suspense } from 'react';
-import { DataConnectors } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import OperatorKnowledgeConnectorsPage from '@/components/operator/OperatorKnowledgeConnectorsPage';
 
-export default function DataConnectorsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<DataConnectors />
-		</Suspense>
-	);
-} 
+export default function KnowledgeConnectorsPage() {
+  return <OperatorKnowledgeConnectorsPage />;
+}

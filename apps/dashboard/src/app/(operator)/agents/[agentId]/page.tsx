@@ -1,6 +1,4 @@
-import { Suspense } from 'react';
-import { Preview } from '@repo/ui/dashboard/ai-agent';
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import OperatorAgentDetailPage from '@/components/operator/OperatorAgentDetailPage';
 
 interface AgentDetailPageProps {
   params: Promise<{
@@ -10,10 +8,5 @@ interface AgentDetailPageProps {
 
 export default async function AgentDetailPage({ params }: AgentDetailPageProps) {
   const { agentId } = await params;
-
-  return (
-    <Suspense fallback={<AIAgentDashboardSkeleton />}>
-      <Preview agentId={agentId} />
-    </Suspense>
-  );
+  return <OperatorAgentDetailPage agentId={agentId} />;
 }

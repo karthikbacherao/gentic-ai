@@ -27,10 +27,23 @@ import {
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import StatCard from '../components/StatCard';
-import { analyticsData } from './demo-data/analyticsData';
+import { analyticsData, type AnalyticsData } from './demo-data/analyticsData';
+import { shellPath, mergeAnalyticsData, type ShellPageProps } from './shell-page-props';
 
-export default function Analytics() {
+export type AnalyticsPageProps = ShellPageProps & {
+  data?: Partial<AnalyticsData>;
+  onRefresh?: () => void;
+};
+
+export default function Analytics({
+  title = 'Analytics & Reports',
+  subtitle = 'Monitor agent performance, track conversions, and generate insights',
+  basePath = '/ai-agent/analytics',
+  data: dataOverride,
+  onRefresh,
+}: AnalyticsPageProps = {}) {
   const router = useRouter();
+  const analytics = mergeAnalyticsData(analyticsData, dataOverride);
 
   const handleNavigateToSubPage = (path: string) => {
     router.push(path);
@@ -39,7 +52,7 @@ export default function Analytics() {
   const stats = [
     {
       title: 'Total Conversations',
-      value: analyticsData.totalConversations.toLocaleString(),
+      value: analytics.totalConversations.toLocaleString(),
       trend: 'up',
       trendValue: '+12.5%',
       interval: 'vs last month',
@@ -47,7 +60,7 @@ export default function Analytics() {
     },
     {
       title: 'Active Users',
-      value: analyticsData.activeUsers.toLocaleString(),
+      value: analytics.activeUsers.toLocaleString(),
       trend: 'up',
       trendValue: '+8.3%',
       interval: 'vs last month',
@@ -55,7 +68,7 @@ export default function Analytics() {
     },
     {
       title: 'Response Time',
-      value: `${analyticsData.avgResponseTime}s`,
+      value: `${analytics.avgResponseTime}s`,
       trend: 'down',
       trendValue: '-15.2%',
       interval: 'vs last month',
@@ -63,7 +76,7 @@ export default function Analytics() {
     },
     {
       title: 'Customer Satisfaction',
-      value: `${analyticsData.customerSatisfaction}%`,
+      value: `${analytics.customerSatisfaction}%`,
       trend: 'up',
       trendValue: '+5.1%',
       interval: 'vs last month',
@@ -76,10 +89,10 @@ export default function Analytics() {
       {/* Header */}
       <Box sx={{ mb: 4 }}>
         <Typography variant="h4" component="h1" gutterBottom>
-          Analytics & Reports
+          {title}
         </Typography>
         <Typography variant="body1" color="text.secondary">
-          Monitor agent performance, track conversions, and generate insights
+          {subtitle}
         </Typography>
       </Box>
 
@@ -108,27 +121,29 @@ export default function Analytics() {
           <Button
             variant="contained"
             startIcon={<BarChart />}
-            onClick={() => handleNavigateToSubPage('/ai-agent/analytics/performance')}
+            onClick={() => handleNavigateToSubPage(shellPath(basePath, 'performance'))}
           >
             Performance Dashboard
           </Button>
           <Button
             variant="outlined"
             startIcon={<People />}
-            onClick={() => handleNavigateToSubPage('/ai-agent/analytics/leads')}
+            onClick={() => handleNavigateToSubPage(shellPath(basePath, 'leads'))}
           >
             Lead Metrics
           </Button>
           <Button
             variant="outlined"
             startIcon={<Download />}
-            onClick={() => handleNavigateToSubPage('/ai-agent/analytics/reports')}
+            onClick={() => handleNavigateToSubPage(shellPath(basePath, 'reports'))}
           >
             Custom Reports
           </Button>
           <Button
             variant="outlined"
             startIcon={<Refresh />}
+            onClick={onRefresh}
+            disabled={!onRefresh}
           >
             Refresh Data
           </Button>
@@ -148,7 +163,7 @@ export default function Analytics() {
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                 <Box>
                   <Typography variant="h4" color="primary">
-                    {analyticsData.conversationVolume.toLocaleString()}
+                    {analytics.conversationVolume.toLocaleString()}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     Total Conversations
@@ -166,7 +181,7 @@ export default function Analytics() {
               <Button
                 variant="outlined"
                 size="small"
-                onClick={() => handleNavigateToSubPage('/ai-agent/analytics/performance')}
+                onClick={() => handleNavigateToSubPage(shellPath(basePath, 'performance'))}
               >
                 View Details
               </Button>
@@ -185,7 +200,7 @@ export default function Analytics() {
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                 <Box>
                   <Typography variant="h4" color="primary">
-                    {analyticsData.leadsGenerated}
+                    {analytics.leadsGenerated}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     Qualified Leads
@@ -203,7 +218,7 @@ export default function Analytics() {
               <Button
                 variant="outlined"
                 size="small"
-                onClick={() => handleNavigateToSubPage('/ai-agent/analytics/leads')}
+                onClick={() => handleNavigateToSubPage(shellPath(basePath, 'leads'))}
               >
                 View Details
               </Button>
@@ -222,7 +237,7 @@ export default function Analytics() {
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                 <Box>
                   <Typography variant="h4" color="primary">
-                    {analyticsData.resolutionRate}%
+                    {analytics.resolutionRate}%
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     Resolution Rate
@@ -240,7 +255,7 @@ export default function Analytics() {
               <Button
                 variant="outlined"
                 size="small"
-                onClick={() => handleNavigateToSubPage('/ai-agent/analytics/performance')}
+                onClick={() => handleNavigateToSubPage(shellPath(basePath, 'performance'))}
               >
                 View Details
               </Button>
@@ -259,7 +274,7 @@ export default function Analytics() {
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                 <Box>
                   <Typography variant="h4" color="primary">
-                    {analyticsData.customerSatisfaction}%
+                    {analytics.customerSatisfaction}%
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     Satisfaction Score
@@ -277,7 +292,7 @@ export default function Analytics() {
               <Button
                 variant="outlined"
                 size="small"
-                onClick={() => handleNavigateToSubPage('/ai-agent/analytics/performance')}
+                onClick={() => handleNavigateToSubPage(shellPath(basePath, 'performance'))}
               >
                 View Details
               </Button>

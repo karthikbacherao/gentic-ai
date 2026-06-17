@@ -1,11 +1,5 @@
-import { Suspense } from 'react';
-import { NotificationsSettings } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import SettingsNotificationsClient from '../settings-notifications-client';
 
 export default function NotificationsSettingsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<NotificationsSettings />
-		</Suspense>
-	);
-} 
+  return <SettingsNotificationsClient />;
+}

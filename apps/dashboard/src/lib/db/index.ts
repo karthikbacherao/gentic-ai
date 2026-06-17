@@ -1,3 +1,7 @@
+/**
+ * @deprecated Legacy WA* data layer for demo routes only (`/ai-agent/demo`, `/website-agent/*`, `/askable/*`).
+ * Operator routes must use `/api/gentic/admin/*` and import loading UI from `@/lib/ui/loading-states`.
+ */
 // Database operations and hooks for website agent entities
 // Server-side: import { db, waAgents } from '@/lib/db'
 // Client-side: import { useAgents, useAgent } from '@/lib/db'

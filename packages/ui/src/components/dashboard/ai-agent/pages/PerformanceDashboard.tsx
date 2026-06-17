@@ -41,15 +41,25 @@ import { LineChart } from '@mui/x-charts/LineChart';
 import { BarChart as MuiBarChart } from '@mui/x-charts/BarChart';
 import { PieChart } from '@mui/x-charts/PieChart';
 import StatCard from '../components/StatCard';
-import { analyticsData } from './demo-data/analyticsData';
+import { analyticsData, type AnalyticsData } from './demo-data/analyticsData';
+import { mergeAnalyticsData, type ShellPageProps } from './shell-page-props';
 
-export default function PerformanceDashboard() {
+export type PerformanceDashboardProps = ShellPageProps & {
+  data?: Partial<AnalyticsData>;
+};
+
+export default function PerformanceDashboard({
+  title = 'Performance Dashboard',
+  subtitle = 'Monitor agent response times, resolution rates, and satisfaction metrics',
+  data: dataOverride,
+}: PerformanceDashboardProps = {}) {
   const [timeRange, setTimeRange] = React.useState('30d');
+  const analytics = mergeAnalyticsData(analyticsData, dataOverride);
 
   const performanceStats = [
     {
       title: 'Response Time',
-      value: `${analyticsData.avgResponseTime}s`,
+      value: `${analytics.avgResponseTime}s`,
       trend: 'down',
       trendValue: '-15.2%',
       interval: 'vs last month',
@@ -57,7 +67,7 @@ export default function PerformanceDashboard() {
     },
     {
       title: 'Resolution Rate',
-      value: `${analyticsData.resolutionRate}%`,
+      value: `${analytics.resolutionRate}%`,
       trend: 'up',
       trendValue: '+5.1%',
       interval: 'vs last month',
@@ -65,7 +75,7 @@ export default function PerformanceDashboard() {
     },
     {
       title: 'Customer Satisfaction',
-      value: `${analyticsData.customerSatisfaction}%`,
+      value: `${analytics.customerSatisfaction}%`,
       trend: 'up',
       trendValue: '+2.3%',
       interval: 'vs last month',
@@ -81,20 +91,20 @@ export default function PerformanceDashboard() {
     },
   ] as const;
 
-  const conversationTrendsData = analyticsData.conversationTrends.map(item => ({
+  const conversationTrendsData = analytics.conversationTrends.map(item => ({
     date: new Date(item.date),
     conversations: item.conversations,
     users: item.users,
     satisfaction: item.satisfaction,
   }));
 
-  const hourlyActivityData = analyticsData.hourlyActivity.map(item => ({
+  const hourlyActivityData = analytics.hourlyActivity.map(item => ({
     hour: `${item.hour}:00`,
     conversations: item.conversations,
     users: item.users,
   }));
 
-  const topicData = analyticsData.topConversationTopics.map(item => ({
+  const topicData = analytics.topConversationTopics.map(item => ({
     id: item.topic,
     value: item.count,
     label: item.topic,
@@ -263,7 +273,16 @@ export default function PerformanceDashboard() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {analyticsData.agentPerformance.map((agent, index) => (
+                    {(analytics.agentPerformance ?? []).length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5}>
+                          <Typography variant="body2" color="text.secondary">
+                            No agent activity logged yet.
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      analytics.agentPerformance.map((agent, index) => (
                       <TableRow key={index}>
                         <TableCell>
                           <Typography variant="body2" fontWeight="medium">
@@ -289,7 +308,8 @@ export default function PerformanceDashboard() {
                           </Box>
                         </TableCell>
                       </TableRow>
-                    ))}
+                    ))
+                    )}
                   </TableBody>
                 </Table>
               </TableContainer>

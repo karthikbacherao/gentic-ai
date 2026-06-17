@@ -16,6 +16,7 @@ import { genticIntegrationsPage } from '@/cms/gentic-dashboard';
 import { vendorLabel } from '@/lib/gentic/integrations/categories';
 import { useIntegrationsOps } from '@/lib/gentic/integrations/use-integrations-ops';
 import IntegrationsAdminPanel from './integrations-admin-panel';
+import IntegrationSyncStatesPanel from './integration-sync-states-panel';
 
 export default function IntegrationsHubClient() {
   const router = useRouter();
@@ -114,6 +115,12 @@ export default function IntegrationsHubClient() {
           </CardContent>
         </Card>
       )}
+
+      <IntegrationSyncStatesPanel
+        syncStates={ops.syncStates}
+        loading={ops.syncStatesLoading}
+        selectedConnectionId={ops.selectedId}
+      />
 
       <IntegrationsAdminPanel ops={ops} />
     </Box>

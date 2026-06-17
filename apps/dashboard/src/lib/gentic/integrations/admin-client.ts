@@ -1,6 +1,7 @@
 import type { IntegrationScopingBundle } from '@repo/integrations/admin';
 import type { ProfileSaveInput } from '@repo/integrations/profile';
 import type { ConnectionListItem } from '@/lib/gentic/integrations/connection-dto';
+import type { IntegrationSyncStateRow } from '@/lib/gentic/integrations/sync-state-dto';
 
 const base = `/api/gentic/admin/integrations`;
 
@@ -32,6 +33,20 @@ export async function listConnections(
   headers: Record<string, string>,
 ): Promise<ConnectionListItem[]> {
   return adminFetch<ConnectionListItem[]>(`/connections`, headers);
+}
+
+export async function listSyncStates(
+  headers: Record<string, string>,
+  options: { connectionId?: string; limit?: number } = {},
+): Promise<IntegrationSyncStateRow[]> {
+  const params = new URLSearchParams();
+  if (options.connectionId) params.set('connectionId', options.connectionId);
+  if (options.limit != null) params.set('limit', String(options.limit));
+  const query = params.toString();
+  return adminFetch<IntegrationSyncStateRow[]>(
+    `/sync-states${query ? `?${query}` : ''}`,
+    headers,
+  );
 }
 
 export async function createConnection(
