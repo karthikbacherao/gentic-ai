@@ -1,2 +1,7 @@
-export { default as SessionContextProvider } from './SessionContextProvider';
-export { useProviders } from './providers'; 
+export { AuthForm } from './AuthForm';
+export type {
+  AuthFormProps,
+  AuthFormCopy,
+  AuthFormIds,
+  AuthFormBranding,
+} from './AuthForm';

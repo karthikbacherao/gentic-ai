@@ -116,19 +116,19 @@ export default function AgentsClient({ data }: AgentsClientProps) {
   });
 
   const handleCreateAgent = () => {
-    router.push('/ai-agent/create-agent');
+    router.push('/agents/create');
   };
 
   const handleAgentAction = (action: string, agentId: string) => {
     switch (action) {
       case 'edit':
-        router.push('/ai-agent/create-agent');
+        router.push(`/agents/${agentId}`);
         break;
       case 'preview':
-        router.push('/ai-agent/preview');
+        router.push('/playground');
         break;
       case 'settings':
-        router.push('/ai-agent/settings');
+        router.push('/settings');
         break;
       case 'delete':
         // Handle delete

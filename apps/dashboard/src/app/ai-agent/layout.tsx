@@ -38,9 +38,6 @@ import {
   ListAlt,
   AddCircleOutline,
   CollectionsBookmark,
-  Language,
-  UploadFile,
-  Link as LinkIcon,
   SettingsSuggest,
   Rule,
   SupervisorAccount,
@@ -62,7 +59,13 @@ import {
   LightModeOutlined,
   DarkModeOutlined,
   PaletteOutlined,
+  Language,
+  UploadFile,
+  Link as LinkIcon,
+  Schedule,
+  Psychology,
 } from '@mui/icons-material';
+import OperatorAuthGate from '@/components/operator/OperatorAuthGate';
 
 // Define MenuItemType interface locally
 interface MenuItemType {
@@ -229,38 +232,45 @@ export default function AIAgentLayout({
   const [secondaryColor, setSecondaryColor] = React.useState('#9c27b0');
   const [borderRadius, setBorderRadius] = React.useState(8);
   
-  // AI Agent menu items with submenu items
+  // PRD operator menu — root URLs; Schedules under Workflows; Skills under Agent Management (GD-1q, GD-1r)
   const aiAgentMenuItems: MenuItemType[] = [
     {
       name: 'Overview',
-      url: '/ai-agent',
+      url: '/',
       icon: <Dashboard />,
       section: 'AI Agent',
     },
     {
       name: 'Agent Management',
-      url: '/ai-agent/agents',
+      url: '/agents',
       icon: <Chat />,
       section: 'AI Agent',
       children: [
         {
           name: 'All Agents',
-          url: '/ai-agent/agents',
+          url: '/agents',
           icon: <ListAlt />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Create Agent',
-          url: '/ai-agent/create-agent',
+          url: '/agents/create',
           icon: <AddCircleOutline />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Agent Templates',
-          url: '/ai-agent/templates',
+          url: '/agents/templates',
           icon: <CollectionsBookmark />,
+          section: 'AI Agent',
+          subItem: true,
+        },
+        {
+          name: 'Agent Skills',
+          url: '/agents/skills',
+          icon: <Psychology />,
           section: 'AI Agent',
           subItem: true,
         },
@@ -268,27 +278,27 @@ export default function AIAgentLayout({
     },
     {
       name: 'Knowledge Sources',
-      url: '/ai-agent/knowledge',
+      url: '/knowledge',
       icon: <Storage />,
       section: 'AI Agent',
       children: [
         {
           name: 'Website Crawling',
-          url: '/ai-agent/knowledge/website',
+          url: '/knowledge/website',
           icon: <Language />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Document Upload',
-          url: '/ai-agent/knowledge/documents',
+          url: '/knowledge/documents',
           icon: <UploadFile />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Data Connectors',
-          url: '/ai-agent/knowledge/connectors',
+          url: '/knowledge/connectors',
           icon: <LinkIcon />,
           section: 'AI Agent',
           subItem: true,
@@ -297,35 +307,42 @@ export default function AIAgentLayout({
     },
     {
       name: 'Workflows & Rules',
-      url: '/ai-agent/workflows',
+      url: '/workflows',
       icon: <AccountTree />,
       section: 'AI Agent',
       children: [
         {
           name: 'Visual Builder',
-          url: '/ai-agent/workflows/builder',
+          url: '/workflows/builder',
           icon: <SettingsSuggest />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Conditional Logic',
-          url: '/ai-agent/workflows/logic',
+          url: '/workflows/logic',
           icon: <Rule />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Human Escalation',
-          url: '/ai-agent/workflows/escalation',
+          url: '/workflows/escalation',
           icon: <SupervisorAccount />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'API Triggers',
-          url: '/ai-agent/workflows/api-triggers',
+          url: '/workflows/api-triggers',
           icon: <Api />,
+          section: 'AI Agent',
+          subItem: true,
+        },
+        {
+          name: 'Schedules',
+          url: '/workflows/schedules',
+          icon: <Schedule />,
           section: 'AI Agent',
           subItem: true,
         },
@@ -333,27 +350,27 @@ export default function AIAgentLayout({
     },
     {
       name: 'Analytics & Reports',
-      url: '/ai-agent/analytics',
+      url: '/analytics',
       icon: <AnalyticsIcon />,
       section: 'AI Agent',
       children: [
         {
           name: 'Performance Dashboard',
-          url: '/ai-agent/analytics/performance',
+          url: '/analytics/performance',
           icon: <BarChart />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Lead Metrics',
-          url: '/ai-agent/analytics/leads',
+          url: '/analytics/leads',
           icon: <Leaderboard />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Custom Reports',
-          url: '/ai-agent/analytics/reports',
+          url: '/analytics/reports',
           icon: <Description />,
           section: 'AI Agent',
           subItem: true,
@@ -362,40 +379,40 @@ export default function AIAgentLayout({
     },
     {
       name: 'Agent Preview & Testing',
-      url: '/ai-agent/preview',
+      url: '/playground',
       icon: <Preview />,
       section: 'AI Agent',
     },
     {
       name: 'Integrations',
-      url: '/ai-agent/integrations',
+      url: '/integrations',
       icon: <IntegrationInstructions />,
       section: 'AI Agent',
       children: [
         {
           name: 'CRM Integrations',
-          url: '/ai-agent/integrations/crm',
+          url: '/integrations/crm',
           icon: <People />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Marketing Automation',
-          url: '/ai-agent/integrations/marketing',
+          url: '/integrations/marketing',
           icon: <SettingsSuggest />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Ticketing Systems',
-          url: '/ai-agent/integrations/ticketing',
+          url: '/integrations/ticketing',
           icon: <ReceiptLong />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'API Management',
-          url: '/ai-agent/integrations/api',
+          url: '/integrations/api',
           icon: <Api />,
           section: 'AI Agent',
           subItem: true,
@@ -404,48 +421,48 @@ export default function AIAgentLayout({
     },
     {
       name: 'Security & Compliance',
-      url: '/ai-agent/security',
+      url: '/security',
       icon: <SecurityIcon />,
       section: 'AI Agent',
       children: [
         {
           name: 'Security Overview',
-          url: '/ai-agent/security',
+          url: '/security',
           icon: <SecurityIcon />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Compliance Overview',
-          url: '/ai-agent/compliance',
+          url: '/compliance',
           icon: <SecurityIcon />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Role-Based Access',
-          url: '/ai-agent/security/rbac',
+          url: '/security/rbac',
           icon: <VpnKey />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Data Encryption',
-          url: '/ai-agent/security/encryption',
+          url: '/security/encryption',
           icon: <Lock />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'PII Handling',
-          url: '/ai-agent/security/pii',
+          url: '/security/pii',
           icon: <Visibility />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Audit Logs',
-          url: '/ai-agent/security/audit',
+          url: '/security/audit',
           icon: <ReceiptLong />,
           section: 'AI Agent',
           subItem: true,
@@ -454,20 +471,20 @@ export default function AIAgentLayout({
     },
     {
       name: 'Billing & Subscription',
-      url: '/ai-agent/billing',
+      url: '/billing',
       icon: <Payment />,
       section: 'AI Agent',
       children: [
         {
           name: 'Usage Tracking',
-          url: '/ai-agent/billing/usage',
+          url: '/billing/usage',
           icon: <BarChart />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Payment History',
-          url: '/ai-agent/billing/history',
+          url: '/billing/history',
           icon: <ReceiptLong />,
           section: 'AI Agent',
           subItem: true,
@@ -476,35 +493,49 @@ export default function AIAgentLayout({
     },
     {
       name: 'Settings',
-      url: '/ai-agent/settings',
+      url: '/settings',
       icon: <SettingsIcon />,
       section: 'AI Agent',
       children: [
         {
           name: 'General Settings',
-          url: '/ai-agent/settings/general',
+          url: '/settings/general',
           icon: <SettingsIcon />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'User Management',
-          url: '/ai-agent/settings/users',
+          url: '/settings/users',
           icon: <People />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Branding & Customization',
-          url: '/ai-agent/settings/branding',
+          url: '/settings/branding',
           icon: <Palette />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Notifications',
-          url: '/ai-agent/settings/notifications',
+          url: '/settings/notifications',
           icon: <Notifications />,
+          section: 'AI Agent',
+          subItem: true,
+        },
+        {
+          name: 'Team & Roles',
+          url: '/settings/team',
+          icon: <People />,
+          section: 'AI Agent',
+          subItem: true,
+        },
+        {
+          name: 'API Settings',
+          url: '/settings/api',
+          icon: <Api />,
           section: 'AI Agent',
           subItem: true,
         },
@@ -512,34 +543,34 @@ export default function AIAgentLayout({
     },
     {
       name: 'Support & Documentation',
-      url: '/ai-agent/support',
+      url: '/support',
       icon: <SupportIcon />,
       section: 'AI Agent',
       children: [
         {
           name: 'Help Center',
-          url: '/ai-agent/support/help',
+          url: '/support/help',
           icon: <HelpCenterIcon />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'API Documentation',
-          url: '/ai-agent/support/api-docs',
+          url: '/support/api-docs',
           icon: <Book />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Contact Support',
-          url: '/ai-agent/support/contact',
+          url: '/support/contact',
           icon: <ContactSupportIcon />,
           section: 'AI Agent',
           subItem: true,
         },
         {
           name: 'Training Resources',
-          url: '/ai-agent/support/training',
+          url: '/support/training',
           icon: <School />,
           section: 'AI Agent',
           subItem: true,
@@ -559,6 +590,7 @@ export default function AIAgentLayout({
   };
 
   return (
+    <OperatorAuthGate>
     <>
       <StyledAppBar className="Docs-templateFrame">
          <Toolbar
@@ -581,7 +613,7 @@ export default function AIAgentLayout({
            }}>
              <Box
                component="a"
-               href="/ai-agent"
+               href="/"
                sx={{ 
                  display: { xs: 'none', sm: 'flex' },
                  alignItems: 'center',
@@ -599,7 +631,7 @@ export default function AIAgentLayout({
              </Box>
              <Box
                component="a"
-               href="/ai-agent"
+               href="/"
                sx={{ 
                  display: { xs: 'flex', sm: 'none' },
                  alignItems: 'center',
@@ -728,5 +760,6 @@ export default function AIAgentLayout({
       </Box>
     </AppTheme>
     </>
+    </OperatorAuthGate>
   );
 } 

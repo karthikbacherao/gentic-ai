@@ -1,11 +1,5 @@
-import { Suspense } from 'react';
-import { Preview } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import PlaygroundClient from './playground-client';
 
 export default function PreviewPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<Preview />
-		</Suspense>
-	);
-} 
+  return <PlaygroundClient />;
+}

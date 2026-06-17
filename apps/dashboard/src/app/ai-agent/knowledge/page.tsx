@@ -1,11 +1,5 @@
-import { Suspense } from 'react';
-import { Knowledge } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import KnowledgeHubClient from './knowledge-hub-client';
 
 export default function KnowledgePage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<Knowledge />
-		</Suspense>
-	);
-} 
+  return <KnowledgeHubClient />;
+}

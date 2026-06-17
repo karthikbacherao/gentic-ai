@@ -1,11 +1,5 @@
-import { Suspense } from 'react';
-import { TicketingIntegrations } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import IntegrationsCategoryClient from '../integrations-category-client';
 
 export default function TicketingIntegrationsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<TicketingIntegrations />
-		</Suspense>
-	);
-} 
+  return <IntegrationsCategoryClient category="ticketing" defaultVendor="askable" />;
+}

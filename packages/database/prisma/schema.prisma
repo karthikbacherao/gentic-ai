@@ -47,6 +47,8 @@ model User {
   image            String?
   stripeCustomerId String?          @unique
   isActive         Boolean          @default(false)
+  /// `gentic-dashboard` | `askable` — set when the user is first provisioned via that product's login.
+  appProduct       String?
   credits          Int              @default(0)
   accounts         Account[]
   sessions         Session[]

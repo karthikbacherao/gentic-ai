@@ -18,7 +18,17 @@ import Divider from '@mui/material/Divider';
 import Select from '@mui/material/Select';
 import InputAdornment from '@mui/material/InputAdornment';
 import Slider from '@mui/material/Slider';
-import { LightModeOutlined, DarkModeOutlined, PaletteOutlined, LogoutRounded } from '@mui/icons-material';
+import TextField from '@mui/material/TextField';
+import Avatar from '@mui/material/Avatar';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
+import {
+  LightModeOutlined,
+  DarkModeOutlined,
+  PaletteOutlined,
+  LogoutRounded,
+  Search as SearchIcon,
+} from '@mui/icons-material';
 import Image from 'next/image';
 import SideMenu from '../components/dashboard/components/SideMenu';
 
@@ -50,7 +60,11 @@ export type DashboardLayoutProps = {
     tenantId?: string;
   };
   onLogout?: () => void;
-  debug?: boolean; // if false, show minimal appbar
+  debug?: boolean;
+  appBarVariant?: 'minimal' | 'production';
+  onSearch?: (query: string) => void;
+  searchPlaceholder?: string;
+  showWorkspaceSwitcher?: boolean;
 };
 
 const StyledAppBar = styled(AppBar)(({ theme }) => ({
@@ -109,7 +123,55 @@ function ColorSchemeControls() {
   );
 }
 
+const THEME_OPTIONS = [
+  { value: 'material', label: 'Material Theme' },
+  { value: 'base', label: 'Base Theme' },
+  { value: 'grayscale', label: 'Grayscale Theme' },
+  { value: 'gradient', label: 'Gradient Modern Theme' },
+  { value: 'dashboard', label: 'Dashboard Theme' },
+  { value: 'radix', label: 'Radix Theme' },
+  { value: 'shadcn', label: 'Shadcn Theme' },
+] as const;
+
 function ThemeSelector({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const theme = useTheme();
+  const isXs = useMediaQuery(theme.breakpoints.only('xs'));
+  const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
+  const open = Boolean(anchorEl);
+
+  if (isXs) {
+    return (
+      <>
+        <Tooltip title="Select theme">
+          <IconButton
+            size="small"
+            onClick={(event) => setAnchorEl(event.currentTarget)}
+            aria-label="Select theme"
+            aria-controls={open ? 'theme-select-menu' : undefined}
+            aria-haspopup="true"
+            aria-expanded={open ? 'true' : undefined}
+          >
+            <PaletteOutlined />
+          </IconButton>
+        </Tooltip>
+        <Menu id="theme-select-menu" anchorEl={anchorEl} open={open} onClose={() => setAnchorEl(null)}>
+          {THEME_OPTIONS.map((option) => (
+            <MenuItem
+              key={option.value}
+              selected={value === option.value}
+              onClick={() => {
+                onChange(option.value);
+                setAnchorEl(null);
+              }}
+            >
+              {option.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      </>
+    );
+  }
+
   return (
     <Select
       size="small"
@@ -117,44 +179,98 @@ function ThemeSelector({ value, onChange }: { value: string; onChange: (value: s
       onChange={(event) => {
         onChange(event.target.value);
       }}
-      startAdornment={
-        <InputAdornment position="start" sx={{ display: { sm: 'none' } }}>
-          <PaletteOutlined fontSize="small" color="primary" />
-        </InputAdornment>
-      }
-      sx={(theme) => ({
-        pl: { sm: 0 },
-        minWidth: { xs: 64, sm: 176 },
+      sx={{
+        minWidth: 176,
         '& .MuiSelect-select': {
-          pl: { sm: 1.5 },
+          pl: 1.5,
         },
-        [theme.breakpoints.only('xs')]: {
-          '& .MuiSelect-select': {
-            width: 'auto',
-            position: 'absolute',
-            inset: 0,
-            opacity: 0,
-          },
-        },
-      })}
+      }}
     >
-      <MenuItem value="material">Material Theme</MenuItem>
-      <MenuItem value="base">Base Theme</MenuItem>
-      <MenuItem value="grayscale">Grayscale Theme</MenuItem>
-      <MenuItem value="gradient">Gradient Modern Theme</MenuItem>
-      <MenuItem value="dashboard">Dashboard Theme</MenuItem>
-      <MenuItem value="radix">Radix Theme</MenuItem>
-      <MenuItem value="shadcn">Shadcn Theme</MenuItem>
+      {THEME_OPTIONS.map((option) => (
+        <MenuItem key={option.value} value={option.value}>
+          {option.label}
+        </MenuItem>
+      ))}
     </Select>
   );
 }
 
-export default function DashboardLayout({ children, menuItems, logoHref = '/', websites = [], selectedWebsiteId, onSelectWebsite, onAddWebsite, tenants = [], selectedTenantId, onSelectTenant, userProfile, onLogout, debug = true }: DashboardLayoutProps) {
+function ProductionUserMenu({
+  userProfile,
+  onLogout,
+}: {
+  userProfile: NonNullable<DashboardLayoutProps['userProfile']>;
+  onLogout?: () => void;
+}) {
+  const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
+  const open = Boolean(anchorEl);
+  const initials = (userProfile.name?.trim()?.charAt(0) || userProfile.email.charAt(0) || '?').toUpperCase();
+
+  return (
+    <>
+      <Tooltip title="Account">
+        <IconButton
+          size="small"
+          onClick={(event) => setAnchorEl(event.currentTarget)}
+          aria-controls={open ? 'gentic-user-menu' : undefined}
+          aria-haspopup="true"
+          aria-expanded={open ? 'true' : undefined}
+          aria-label="Open account menu"
+        >
+          <Avatar src={userProfile.avatar} sx={{ width: 32, height: 32, fontSize: 14 }}>
+            {initials}
+          </Avatar>
+        </IconButton>
+      </Tooltip>
+      <Menu id="gentic-user-menu" anchorEl={anchorEl} open={open} onClose={() => setAnchorEl(null)}>
+        <MenuItem disabled sx={{ flexDirection: 'column', alignItems: 'flex-start', opacity: 1 }}>
+          <Box component="span" sx={{ fontWeight: 600 }}>
+            {userProfile.name || 'User'}
+          </Box>
+          <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
+            {userProfile.email}
+          </Box>
+        </MenuItem>
+        <Divider />
+        <MenuItem
+          onClick={() => {
+            setAnchorEl(null);
+            onLogout?.();
+          }}
+        >
+          <LogoutRounded sx={{ mr: 1 }} fontSize="small" />
+          Log out
+        </MenuItem>
+      </Menu>
+    </>
+  );
+}
+
+export default function DashboardLayout({
+  children,
+  menuItems,
+  logoHref = '/',
+  websites = [],
+  selectedWebsiteId,
+  onSelectWebsite,
+  onAddWebsite,
+  tenants = [],
+  selectedTenantId,
+  onSelectTenant,
+  userProfile,
+  onLogout,
+  debug = true,
+  appBarVariant = 'minimal',
+  onSearch,
+  searchPlaceholder = 'Search…',
+  showWorkspaceSwitcher = true,
+}: DashboardLayoutProps) {
   const [sizing, setSizing] = React.useState<'dense' | 'compact' | 'comfortable'>('compact');
   const [primaryColor, setPrimaryColor] = React.useState('#1976d2');
   const [secondaryColor, setSecondaryColor] = React.useState('#9c27b0');
   const [borderRadius, setBorderRadius] = React.useState(8);
   const [selectedTheme, setSelectedTheme] = React.useState('dashboard');
+  const [searchQuery, setSearchQuery] = React.useState('');
 
   const customVars = {
     sizing,
@@ -177,8 +293,52 @@ export default function DashboardLayout({ children, menuItems, logoHref = '/', w
               <Image src="/gentic-logo.png" alt="Gentic Logo" width={120} height={36} style={{ objectFit: 'contain' }} />
             </Box>
           </Box>
-          {debug ? (
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, width: { xs: 'auto', sm: 0 }, '& > *': { flexShrink: 0 } }}>
+          {appBarVariant === 'production' ? (
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 1,
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
+              {onSearch ? (
+                <TextField
+                  id="gentic-appbar-search"
+                  size="small"
+                  placeholder={searchPlaceholder}
+                  value={searchQuery}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    onSearch(event.target.value);
+                  }}
+                  sx={{ maxWidth: 360, flex: 1, display: { xs: 'none', md: 'flex' } }}
+                  slotProps={{
+                    input: {
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <SearchIcon fontSize="small" />
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+              ) : null}
+              {userProfile ? <ProductionUserMenu userProfile={userProfile} onLogout={onLogout} /> : null}
+            </Box>
+          ) : debug ? (
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                flexWrap: 'wrap',
+                gap: 1,
+                width: { xs: '100%', sm: 'auto' },
+                '& > *': { flexShrink: 0 },
+              }}
+            >
               <Select size="small" value={sizing} onChange={(e) => setSizing(e.target.value as any)} sx={{ minWidth: 96 }} startAdornment={<InputAdornment position="start" sx={{ display: { sm: 'none' } }}><PaletteOutlined fontSize="small" color="primary" /></InputAdornment>}>
                 <MenuItem value="dense">Dense</MenuItem>
                 <MenuItem value="compact">Compact</MenuItem>
@@ -225,7 +385,7 @@ export default function DashboardLayout({ children, menuItems, logoHref = '/', w
           <SideMenu 
             menuItems={menuItems} 
             websites={websites}
-            showSelectSection={true}
+            showSelectSection={showWorkspaceSwitcher}
             showOfferSection={false}
             selectedWebsiteId={selectedWebsiteId}
             onSelectWebsite={onSelectWebsite}

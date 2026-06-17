@@ -1,11 +1,5 @@
-import { Suspense } from 'react';
-import AgentsServer from './agents-server';
-import { LoadingSpinner } from '@/lib/db';
+import AgentsApiLoader from './agents-api-loader';
 
 export default function AgentsPage() {
-	return (
-		<Suspense fallback={<LoadingSpinner message="Loading agents..." />}>
-			<AgentsServer />
-		</Suspense>
-	);
-} 
+  return <AgentsApiLoader />;
+}

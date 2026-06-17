@@ -1,11 +1,5 @@
-import { Suspense } from 'react';
-import { MarketingIntegrations } from "@repo/ui/dashboard/ai-agent";
-import { AIAgentDashboardSkeleton } from '@/lib/db';
+import IntegrationsCategoryClient from '../integrations-category-client';
 
 export default function MarketingIntegrationsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<MarketingIntegrations />
-		</Suspense>
-	);
-} 
+  return <IntegrationsCategoryClient category="marketing" defaultVendor="sendgrid" />;
+}
