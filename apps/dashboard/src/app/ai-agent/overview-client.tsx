@@ -107,19 +107,19 @@ export default function OverviewClient({
   const handleQuickAction = (action: string) => {
     switch (action) {
       case 'create-agent':
-        router.push('/ai-agent/create-agent');
+        router.push('/agents/create');
         break;
       case 'agents':
-        router.push('/ai-agent/agents');
+        router.push('/agents');
         break;
       case 'preview':
-        router.push('/ai-agent/preview');
+        router.push('/playground');
         break;
       case 'settings':
-        router.push('/ai-agent/settings');
+        router.push('/settings');
         break;
       default:
-        router.push(`/ai-agent/${action}`);
+        router.push(`/${action}`);
     }
   };
 

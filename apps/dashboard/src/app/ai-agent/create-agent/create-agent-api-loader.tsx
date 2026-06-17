@@ -36,7 +36,13 @@ export default function CreateAgentApiLoader() {
         }
 
         const agentTemplates = [
-          ...genticAgentCreateTemplates.map((template) => ({ ...template })),
+          ...genticAgentCreateTemplates.map((template) => ({
+            ...template,
+            features: [...template.features],
+            useCases: [...template.useCases],
+            knowledgeSourceIds: [...template.knowledgeSourceIds],
+            workflowIds: [...template.workflowIds],
+          })),
           ...((agentsJson.agents as Array<Record<string, unknown>>) ?? []).map((agent) => ({
             id: `clone-${agent.id}`,
             name: `Clone: ${agent.name}`,

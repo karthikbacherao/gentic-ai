@@ -1,5 +1,1 @@
-import OperatorOverviewClient from './overview-client';
-
-export default function OperatorOverviewPage() {
-  return <OperatorOverviewClient />;
-}
+export { default } from '../ai-agent/page';

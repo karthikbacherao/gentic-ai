@@ -9,14 +9,21 @@ import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Collapse from '@mui/material/Collapse';
+import Divider from '@mui/material/Divider';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import Avatar from '@mui/material/Avatar';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
+import { OptionsMenu } from '@repo/ui/dashboard';
 import { usePathname, useRouter } from 'next/navigation';
+
+const DRAWER_WIDTH = 240;
 
 interface MenuItemType {
   name: string;
   url: string;
-  icon: any;
+  icon: React.ReactNode;
   section: string;
   children?: MenuItemType[];
   subItem?: boolean;
@@ -24,65 +31,63 @@ interface MenuItemType {
 
 interface SideMenuProps {
   menuItems: MenuItemType[];
+  userProfile?: {
+    name: string;
+    email: string;
+    avatar?: string;
+    role?: string;
+  };
+  onLogout?: () => void;
 }
 
-export default function SideMenu({ menuItems }: SideMenuProps) {
+export default function SideMenu({ menuItems, userProfile, onLogout }: SideMenuProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [expandedMap, setExpandedMap] = React.useState<Record<string, boolean>>({});
 
-  // Auto-expand parent sections when child routes are active
   React.useEffect(() => {
     const newExpandedMap: Record<string, boolean> = {};
-    
-    menuItems.forEach(item => {
+
+    menuItems.forEach((item) => {
       if (item.children && item.children.length > 0) {
-        // Check if any child route matches the current pathname
-        const hasActiveChild = item.children.some(child => 
-          pathname === child.url || pathname.startsWith(child.url + '/')
+        const hasActiveChild = item.children.some(
+          (child) => pathname === child.url || pathname.startsWith(`${child.url}/`),
         );
-        
+
         if (hasActiveChild) {
           newExpandedMap[item.name] = true;
         }
       }
     });
-    
-    setExpandedMap(prev => ({ ...prev, ...newExpandedMap }));
+
+    setExpandedMap((prev) => ({ ...prev, ...newExpandedMap }));
   }, [pathname, menuItems]);
 
   const handleItemClick = (item: MenuItemType) => {
     if (item.children && item.children.length > 0) {
-      // Toggle submenu
-      setExpandedMap(prev => ({
+      setExpandedMap((prev) => ({
         ...prev,
         [item.name]: !prev[item.name],
       }));
     } else {
-      // Navigate to page
       router.push(item.url);
     }
   };
 
   const isItemSelected = (url: string) => {
-    // Exact match
     if (pathname === url) return true;
-    
-    // For parent routes, only match if there's no more specific child route
-    // This prevents parent routes from being highlighted when on child routes
-    if (pathname.startsWith(url + '/')) {
-      // Check if this is a parent route and if there's a more specific child route
-      const remainingPath = pathname.slice(url.length + 1); // Remove the parent path + '/'
-      const hasMoreSpecificRoute = menuItems.some(item => 
-        item.url !== url && 
-        item.url.startsWith(url + '/') && 
-        pathname.startsWith(item.url)
+
+    if (pathname.startsWith(`${url}/`)) {
+      const hasMoreSpecificRoute = menuItems.some(
+        (item) =>
+          item.url !== url &&
+          item.url.startsWith(`${url}/`) &&
+          pathname.startsWith(item.url),
       );
-      
-      // Only highlight parent if there's no more specific child route
+
       return !hasMoreSpecificRoute;
     }
-    
+
     return false;
   };
 
@@ -93,60 +98,62 @@ export default function SideMenu({ menuItems }: SideMenuProps) {
 
     return (
       <React.Fragment key={item.name}>
-        <ListItem 
-          disablePadding 
-          sx={{ 
+        <ListItem
+          disablePadding
+          sx={{
             display: 'block',
-            pl: level * 2,
+            pl: level * 1.5,
           }}
         >
-          <ListItemButton 
+          <ListItemButton
             selected={selected}
             onClick={() => handleItemClick(item)}
             sx={{
-              minHeight: 48,
+              minHeight: 44,
               justifyContent: hasChildren ? 'space-between' : 'flex-start',
-              px: 2.5,
+              px: 2,
+              py: 0.75,
               '&.Mui-selected': {
-                backgroundColor: (theme) => theme.palette.mode === 'light' 
-                  ? 'rgba(25, 118, 210, 0.08)' 
-                  : 'rgba(144, 202, 249, 0.12)',
-                color: (theme) => theme.palette.mode === 'light' 
-                  ? 'primary.dark' 
-                  : 'primary.light',
+                backgroundColor: (theme) =>
+                  theme.palette.mode === 'light'
+                    ? 'rgba(25, 118, 210, 0.08)'
+                    : 'rgba(144, 202, 249, 0.12)',
+                color: (theme) =>
+                  theme.palette.mode === 'light' ? 'primary.dark' : 'primary.light',
                 '&:hover': {
-                  backgroundColor: (theme) => theme.palette.mode === 'light' 
-                    ? 'rgba(25, 118, 210, 0.12)' 
-                    : 'rgba(144, 202, 249, 0.16)',
+                  backgroundColor: (theme) =>
+                    theme.palette.mode === 'light'
+                      ? 'rgba(25, 118, 210, 0.12)'
+                      : 'rgba(144, 202, 249, 0.16)',
                 },
                 '& .MuiListItemIcon-root': {
-                  color: (theme) => theme.palette.mode === 'light' 
-                    ? 'primary.dark' 
-                    : 'primary.light',
+                  color: (theme) =>
+                    theme.palette.mode === 'light' ? 'primary.dark' : 'primary.light',
                 },
               },
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-              <ListItemIcon sx={{ minWidth: 0, mr: 2, justifyContent: 'center' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
+              <ListItemIcon sx={{ minWidth: 36, mr: 1.5, justifyContent: 'center' }}>
                 {item.icon}
               </ListItemIcon>
-              <ListItemText 
-                primary={item.name} 
+              <ListItemText
+                primary={item.name}
                 primaryTypographyProps={{
-                  fontSize: isSubItem ? '0.875rem' : '1rem',
-                  fontWeight: selected ? 600 : 400,
+                  fontSize: isSubItem ? '0.8125rem' : '0.875rem',
+                  fontWeight: selected ? 600 : 500,
+                  noWrap: true,
                 }}
               />
             </Box>
-            {hasChildren && (expanded ? <ExpandLess /> : <ExpandMore />)}
+            {hasChildren && (expanded ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />)}
           </ListItemButton>
         </ListItem>
-        
+
         {hasChildren && (
           <Collapse in={expanded} timeout="auto" unmountOnExit>
-            <List dense>
-              {item.children!.map(child => renderMenuItem(child, true, level + 1))}
+            <List dense disablePadding>
+              {item.children!.map((child) => renderMenuItem(child, true, level + 1))}
             </List>
           </Collapse>
         )}
@@ -158,21 +165,102 @@ export default function SideMenu({ menuItems }: SideMenuProps) {
     <Drawer
       variant="permanent"
       sx={{
-        width: 280,
+        width: DRAWER_WIDTH,
         flexShrink: 0,
+        display: { xs: 'none', md: 'block' },
         '& .MuiDrawer-paper': {
-          width: 280,
+          width: DRAWER_WIDTH,
           boxSizing: 'border-box',
           borderRight: '1px solid',
           borderColor: 'divider',
           backgroundColor: 'background.paper',
+          top: 'var(--template-frame-height, 72px)',
+          height: 'calc(100% - var(--template-frame-height, 72px))',
         },
       }}
     >
-      <Box sx={{ overflow: 'auto', mt: '64px' }}>
-        <List dense>
-          {menuItems.map(item => renderMenuItem(item, false, 0))}
-        </List>
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+        }}
+      >
+        <Box sx={{ flex: 1, overflow: 'auto' }}>
+          <List dense disablePadding sx={{ py: 1 }}>
+            {menuItems.map((item) => renderMenuItem(item, false, 0))}
+          </List>
+        </Box>
+
+        {userProfile ? (
+          <>
+            <Divider />
+            <Stack
+              direction="row"
+              sx={{
+                p: 1.5,
+                gap: 1,
+                alignItems: 'center',
+              }}
+            >
+              <Avatar
+                alt={userProfile.name}
+                src={userProfile.avatar}
+                sx={{
+                  width: 36,
+                  height: 36,
+                  bgcolor: userProfile.avatar ? 'transparent' : 'primary.main',
+                  color: userProfile.avatar ? 'inherit' : 'primary.contrastText',
+                  fontSize: '0.875rem',
+                  fontWeight: 600,
+                }}
+              >
+                {!userProfile.avatar &&
+                  userProfile.name
+                    .split(' ')
+                    .map((part) => part[0])
+                    .join('')
+                    .toUpperCase()
+                    .slice(0, 2)}
+              </Avatar>
+              <Box sx={{ mr: 'auto', minWidth: 0, flex: 1 }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    fontWeight: 500,
+                    lineHeight: '16px',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {userProfile.name}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: 'text.secondary',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    display: 'block',
+                  }}
+                >
+                  {userProfile.email}
+                </Typography>
+                {userProfile.role ? (
+                  <Typography
+                    variant="caption"
+                    sx={{ color: 'primary.main', fontSize: '0.7rem', fontWeight: 500 }}
+                  >
+                    {userProfile.role.toUpperCase()}
+                  </Typography>
+                ) : null}
+              </Box>
+              <OptionsMenu onLogout={onLogout} />
+            </Stack>
+          </>
+        ) : null}
       </Box>
     </Drawer>
   );

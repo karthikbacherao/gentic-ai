@@ -1,5 +1,25 @@
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  transpilePackages: ['@repo/ui', '@repo/themes', '@repo/database', '@repo/integrations'],
+  outputFileTracingRoot: path.join(__dirname, '../../'),
+  webpack: (config) => {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      '@': path.resolve(__dirname, 'src'),
+    };
+    // @repo/integrations uses TypeScript ESM paths (*.js → *.ts)
+    config.resolve.extensionAlias = {
+      '.js': ['.ts', '.tsx', '.js'],
+      '.mjs': ['.mts', '.mjs'],
+      '.cjs': ['.cts', '.cjs'],
+    };
+    return config;
+  },
   async redirects() {
     return [
       { source: '/gentic', destination: '/', permanent: false },

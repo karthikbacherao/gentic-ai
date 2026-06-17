@@ -1,1 +1,1 @@
-export { default } from '../../ai-agent/templates/page';
+export { default } from '../../../ai-agent/templates/page';

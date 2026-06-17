@@ -14,7 +14,12 @@ import Switch from '@mui/material/Switch';
 import Skeleton from '@mui/material/Skeleton';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
+import Slider from '@mui/material/Slider';
 import { genticGeneralSettingsPage } from '@/cms/gentic-dashboard';
+import {
+  GENTIC_SIZING_OPTIONS,
+  GENTIC_UI_THEME_IDS,
+} from '@/lib/gentic/settings/types';
 import { useSettingsOps } from '@/lib/gentic/settings/use-settings-ops';
 
 export default function SettingsGeneralClient() {
@@ -42,6 +47,96 @@ export default function SettingsGeneralClient() {
       {ops.error ? <Alert severity="error" sx={{ mb: 2 }}>{ops.error}</Alert> : null}
 
       <Stack spacing={3}>
+        <Box>
+          <Typography variant="h6" sx={{ mb: 1 }}>
+            Dashboard appearance
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Controls the operator shell theme, density, and colors. Changes apply after save.
+          </Typography>
+          <Stack spacing={2}>
+            <TextField
+              select
+              label="Dashboard theme"
+              value={ops.settings.uiThemeId}
+              onChange={(e) => ops.updateField('uiThemeId', e.target.value)}
+              sx={{ minWidth: 280 }}
+            >
+              {GENTIC_UI_THEME_IDS.map((id) => (
+                <MenuItem key={id} value={id}>
+                  {id.charAt(0).toUpperCase() + id.slice(1)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              label="Color mode"
+              value={ops.settings.colorMode}
+              onChange={(e) =>
+                ops.updateField('colorMode', e.target.value as 'light' | 'dark' | 'system')
+              }
+              sx={{ minWidth: 280 }}
+            >
+              <MenuItem value="system">System</MenuItem>
+              <MenuItem value="light">Light</MenuItem>
+              <MenuItem value="dark">Dark</MenuItem>
+            </TextField>
+            <TextField
+              select
+              label="Sizing"
+              value={ops.settings.sizing}
+              onChange={(e) => ops.updateField('sizing', e.target.value)}
+              sx={{ minWidth: 280 }}
+            >
+              {GENTIC_SIZING_OPTIONS.map((size) => (
+                <MenuItem key={size} value={size}>
+                  {size.charAt(0).toUpperCase() + size.slice(1)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <Box>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                  Primary color
+                </Typography>
+                <input
+                  type="color"
+                  value={ops.settings.primaryColor}
+                  onChange={(e) => ops.updateField('primaryColor', e.target.value)}
+                  aria-label="Primary color"
+                />
+              </Box>
+              <Box>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                  Secondary color
+                </Typography>
+                <input
+                  type="color"
+                  value={ops.settings.secondaryColor}
+                  onChange={(e) => ops.updateField('secondaryColor', e.target.value)}
+                  aria-label="Secondary color"
+                />
+              </Box>
+            </Stack>
+            <Box sx={{ maxWidth: 320 }}>
+              <Typography variant="body2" color="text.secondary" gutterBottom>
+                Border radius ({ops.settings.borderRadius}px)
+              </Typography>
+              <Slider
+                size="small"
+                min={0}
+                max={32}
+                step={1}
+                value={ops.settings.borderRadius}
+                onChange={(_, value) => ops.updateField('borderRadius', Number(value))}
+                valueLabelDisplay="auto"
+              />
+            </Box>
+          </Stack>
+        </Box>
+
+        <Divider />
+
         <Box>
           <Typography variant="h6" sx={{ mb: 1 }}>
             Model defaults
@@ -101,12 +196,12 @@ export default function SettingsGeneralClient() {
 
         <Box>
           <Typography variant="h6" sx={{ mb: 1 }}>
-            Appearance
+            Chat appearance
           </Typography>
           <Stack spacing={2}>
             <TextField
               select
-              label="Theme preset"
+              label="Chat theme preset"
               value={ops.settings.theme}
               onChange={(e) => ops.updateField('theme', e.target.value)}
               sx={{ minWidth: 280 }}
@@ -115,35 +210,6 @@ export default function SettingsGeneralClient() {
               <MenuItem value="simple">Simple</MenuItem>
               <MenuItem value="dashboard">Dashboard</MenuItem>
               <MenuItem value="custom">Custom CSS</MenuItem>
-            </TextField>
-            <TextField
-              select
-              label="Color mode"
-              value={ops.settings.colorMode}
-              onChange={(e) =>
-                ops.updateField('colorMode', e.target.value as 'light' | 'dark' | 'system')
-              }
-              sx={{ minWidth: 280 }}
-            >
-              <MenuItem value="system">System</MenuItem>
-              <MenuItem value="light">Light</MenuItem>
-              <MenuItem value="dark">Dark</MenuItem>
-            </TextField>
-            <TextField
-              select
-              label="Density"
-              value={ops.settings.density}
-              onChange={(e) =>
-                ops.updateField(
-                  'density',
-                  e.target.value as 'compact' | 'standard' | 'comfortable',
-                )
-              }
-              sx={{ minWidth: 280 }}
-            >
-              <MenuItem value="compact">Compact</MenuItem>
-              <MenuItem value="standard">Standard</MenuItem>
-              <MenuItem value="comfortable">Comfortable</MenuItem>
             </TextField>
             {ops.settings.theme === 'custom' ? (
               <TextField

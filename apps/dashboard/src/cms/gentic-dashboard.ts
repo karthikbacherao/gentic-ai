@@ -95,7 +95,7 @@ export const genticSettingsPage = {
     {
       id: 'general',
       title: 'General & defaults',
-      description: 'Model defaults, chat options, theme, and density',
+      description: 'Dashboard theme, sizing, model defaults, and chat options',
       path: '/settings/general',
     },
     {
@@ -127,7 +127,7 @@ export const genticSettingsPage = {
 
 export const genticGeneralSettingsPage = {
   title: 'General settings',
-  subtitle: 'Configure model defaults, chat behavior, theme, and UI density for your workspace.',
+  subtitle: 'Configure dashboard appearance, model defaults, and chat behavior for your workspace.',
 } as const;
 
 export const genticTeamSettingsPage = {

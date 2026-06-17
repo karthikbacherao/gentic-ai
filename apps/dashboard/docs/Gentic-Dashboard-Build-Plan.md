@@ -3,9 +3,9 @@
 | Field | Value |
 |--------|--------|
 | **Purpose** | Ordered delivery plan for **Gentic Dashboard** at `apps/dashboard` — the internal/platform operator console on shared `Askb*` and `AskableWm*` tables, with **per-user `gentic-{userId}` tenancy** (single workspace, no switcher), **collection-based** knowledge, and **`ai-agent/*` operator UX** repurposed per PRD |
-| **Status** | Approved — operator console at **app root** (`app.gentic.in/agents`, `/knowledge`, …). Route group `(operator)` + legacy `/ai-agent/*` redirects. Auth + shell + admin API scaffold **complete**; **tenant identity refactor** and **ai-agent UX wiring** next. |
-| **Last updated** | 2026-06-17 — PRD menu IA frozen; wiring status matrix; Schedules → Workflows submenu; Skills → Agent submenu |
-| **Current sprint** | **Complete** — operator console MVP (Sprints 0–9) |
+| **Status** | Approved — operator console MVP (Sprints 0–9) **shipped**; **ai-agent UX parity** for shell sections (Sprint 16) + agent detail/skills (Sprint 11) |
+| **Last updated** | 2026-06-17 — Sprint 16: reuse `@repo/ui` ai-agent pages for Analytics, Security, Compliance, Support, Billing, Playground |
+| **Current sprint** | **Sprint 16** — reuse `@repo/ui` ai-agent page UX for shell sections (Analytics, Security, Compliance, Support, Billing, Playground) |
 | **Approved by** | Karthik Bacherao — 2026-06-17 |
 | **Audience** | Engineering leads, platform squads, product |
 
@@ -93,6 +93,45 @@ Phases assume the platform spine from [Askable-Platform-Phase-1-Build-Plan.md](.
 | Root URLs | `(operator)/**` mirrors `ai-agent/**` paths (e.g. `/knowledge/website`, `/workflows/schedules`, `/agents/skills`) |
 | Askable operator UI | **Reference only** for API contracts — do not import into dashboard |
 | Visual Builder sub-page | Page **stays in menu**; interactive `WorkflowBuilder` / `WAWorkflow` data replaced by WM markdown author over time (same route) |
+| **Shell sections UX** | **Reuse `@repo/ui/dashboard/ai-agent` page components** for Analytics, Security, Compliance, Support, Billing, Playground — not simplified `*-hub-client` layouts (Sprint 16) |
+
+### Shell sections — reuse ai-agent page UX (Sprint 16)
+
+**Decision (2026-06-17):** The operator areas below must match the **full ai-agent sub-page UX** from `@repo/ui/dashboard/ai-agent` (StatCards, charts, tables, side panels, embed-code panel on Preview, etc.). Sprint 8 shipped **simplified Gentic hub clients** (`analytics-hub-client`, `security-hub-client`, …) with live API counters but **different layout** from the ai-agent pages. Sprint 16 **replaces** those hubs with thin **`Operator*Page` adapters** that render the shared ui components and inject real data or CMS copy.
+
+**Implementation pattern (all shell sections):**
+
+```
+ai-agent/{area}/page.tsx
+  → Operator{Area}Page (client, auth + fetch)
+    → map API/CMS → props adapter
+    → <Analytics | Security | Support | BillingOverview | Preview … /> from @repo/ui
+```
+
+| Area | Target `@repo/ui` component(s) | Route(s) | Data source | CMS (`gentic-dashboard.ts`) |
+|------|-------------------------------|----------|-------------|----------------------------|
+| **Analytics & Reports** | `Analytics` (hub) | `/analytics` | `GET /observability/summary`, widget summary | `genticAnalyticsPage` — titles, category cards, nav labels |
+| | `PerformanceDashboard` | `/analytics/performance` | `AskbAgentActivityLog` via `/activity` | time-range labels, empty-state copy |
+| | `LeadMetrics` | `/analytics/leads` | `AskbWidgetAnalyticsEvent` via `/analytics/widgets` | funnel copy |
+| | `CustomReports` | `/analytics/reports` | observability summary + billing row counts | report templates list |
+| **Security & Compliance** | `Security` (hub) | `/security` | observability summary + PII summary | `genticSecurityPage` — categories, encryption note |
+| | `AuditLogs` | `/security/audit` | federated `/audit` feed | column labels |
+| | `PIIHandling` | `/security/pii` | `/security/pii` → `AskbIngestTransform` | policy explainer text |
+| | `DataEncryption` | `/security/encryption` | — (platform-managed) | `genticSecurityPage.encryptionNote` only |
+| | `RoleBasedAccess` | `/security/rbac` | `AskbUserRole` via `/team` | role descriptions in CMS |
+| | `Compliance` (hub) | `/compliance` | PII + audit summary stats | `genticCompliancePage` |
+| | `Compliance` (meetings) | `/compliance/meetings` | — defer | CMS note or hide from prod nav |
+| **Support & Documentation** | `Support` (hub) | `/support` | — | `genticSupportPage` — categories, help topics |
+| | `ContactSupport` | `/support/contact` | — (form → email defer) | contact copy, SLA text |
+| | Help / API docs / Training sub-pages | `/support/help`, `/api-docs`, `/training` | — | `helpTopics`, `apiDocSections`, `trainingLinks` in CMS |
+| **Billing & Subscription** | `BillingOverview` (hub) | `/billing` | `TaskBilling` via `/billing` | `genticBillingPage` — plan cards copy |
+| | Usage / History sub-pages | `/billing/usage`, `/billing/history` | `TaskBilling` rows | chart labels; **Plans** (`/billing/plans`) CMS-only until Stripe |
+| **Agent Preview & Testing** | `Preview` + `LiveAgentPreview` | `/playground` | `GET /agents` for picker; runtime WS when ready | `genticPlaygroundPage` — embed instructions |
+| | `Preview` (detail) | `/agents/[agentId]` | `GET/PATCH agents/[id]` | keep for preview tab inside governance shell (Sprint 11) |
+
+**Adapter work (packages):** Prefer optional props on `@repo/ui` pages (`stats`, `events`, `auditRows`, …) over forking layouts. Keep `demo-data/*` as **fallback** when API returns empty. Adapters live in `apps/dashboard/src/lib/gentic/adapters/` or colocated `operator-*-page.tsx`.
+
+**Deprecate after Sprint 16:** `analytics-hub-client`, `security-hub-client`, `compliance-hub-client`, `billing-hub-client`, `support-hub-client`, simplified `playground-client` (replace with `Preview` wrapper).
 
 ### Operator menu & page wiring matrix (PRD)
 
@@ -139,12 +178,12 @@ Support & Documentation           →  /support  (+ help, api-docs, contact, tra
 | Menu item | Route (target) | Page / component | Admin API | UI status | Notes |
 |-----------|-----------------|------------------|-----------|-----------|-------|
 | **Auth** | `/login` | `AuthForm` | login/session | **Wired** | `gentic-{userId}` + `User.appProduct` |
-| **Overview** | `/` | `overview-client` | observability + agents | **Wired** | Live tenant counters |
+| **Overview** | `/` | `OperatorOverviewPage` | observability + agents | **Wired** | Gentic admin APIs + auth headers |
 | **All Agents** | `/agents` | `agents-api-loader` + `AgentsClient` | `GET agents` | **Wired** | Live `AskbAgent` list |
 | **Create Agent** | `/agents/create` | `create-agent-api-loader` | `POST agents` | **Wired** | CMS templates + collections/workflows from admin APIs |
-| **Agent detail** | `/agents/[agentId]` | `[agent-id]/` | `GET/PATCH agents/[id]` | **Partial** | Preview UI; not on `Askb*` |
-| **Agent Templates** | `/agents/templates` | `templates/` | — | **Demo** | Template gallery mock |
-| **Agent Skills** | `/agents/skills` | placeholder page | skills registry (TBD) | **Demo** | Page created; catalog wiring later |
+| **Agent detail** | `/agents/[agentId]` | `[agent-id]/` → `@repo/ui` `Preview` | `GET/PATCH agents/[id]` | **Demo** | Preview shell only; needs governance tabs (Sprint 11) |
+| **Agent Templates** | `/agents/templates` | `OperatorTemplatesPage` | `GET agents` + CMS | **Wired** | CMS starters + clone-from-agent templates |
+| **Agent Skills** | `/agents/skills` | `OperatorPlaceholder` | skills registry (TBD) | **Missing** | Page shell only; catalog wiring Sprint 11 |
 | **Knowledge hub** | `/knowledge` | `knowledge-hub-client` | `GET collections`, bindings | **Wired** | Collection picker + live bindings |
 | **Website Crawling** | `/knowledge/website` | `website-crawling-client` | `POST crawl`, collections | **Wired** | Add site + sync via admin API |
 | **Document Upload** | `/knowledge/documents` | `document-upload-client` | `POST uploads`, jobs, reingest | **Wired** | Upload + job status polling |
@@ -155,31 +194,31 @@ Support & Documentation           →  /support  (+ help, api-docs, contact, tra
 | **Human Escalation** | `/workflows/escalation` | `HumanEscalation` | WM steps | **Demo** | |
 | **API Triggers** | `/workflows/api-triggers` | `ApiTriggers` | schedules (partial) | **Demo** | |
 | **Schedules** | `/workflows/schedules` | `schedules-client` | schedules CRUD | **Wired** | List, cancel, run-now |
-| **Analytics hub** | `/analytics` | `analytics-hub-client` | observability summary | **Wired** | Live 7d/30d counters |
-| **Performance Dashboard** | `/analytics/performance` | `analytics-performance-client` | `AskbAgentActivityLog` | **Wired** | Tenant-scoped activity table |
-| **Lead Metrics** | `/analytics/leads` | `analytics-leads-client` | `AskbWidgetAnalyticsEvent` | **Wired** | Widget event summary + recent rows |
-| **Custom Reports** | `/analytics/reports` | `analytics-reports-client` | observability summary | **Wired** | Cross-surface workspace report |
-| **Playground** | `/playground` | `playground-client` | `GET agents` | **Wired** | Agent picker + preview shell; chat simulated |
+| **Analytics hub** | `/analytics` | `@repo/ui` `Analytics` via `OperatorAnalyticsPage` | observability summary | **Partial** | **Sprint 16** — replace `analytics-hub-client`; wire StatCards/charts |
+| **Performance Dashboard** | `/analytics/performance` | `@repo/ui` `PerformanceDashboard` | `AskbAgentActivityLog` | **Partial** | **Sprint 16** — replace table-only client; full charts UX |
+| **Lead Metrics** | `/analytics/leads` | `@repo/ui` `LeadMetrics` | `AskbWidgetAnalyticsEvent` | **Partial** | **Sprint 16** — replace `analytics-leads-client` |
+| **Custom Reports** | `/analytics/reports` | `@repo/ui` `CustomReports` | observability + billing | **Partial** | **Sprint 16** — replace `analytics-reports-client` |
+| **Playground** | `/playground` | `@repo/ui` `Preview` + `LiveAgentPreview` | `GET agents` + runtime | **Partial** | **Sprint 16** — full preview UX; chat/runtime Sprint 14 |
 | **Integrations hub** | `/integrations` | `integrations-hub-client` | connections CRUD | **Wired** | Keys, profiles, scoping |
 | **CRM / Marketing / Ticketing / API** | `/integrations/*` | `integrations-category-client` | connections (filtered) | **Wired** | Category tables + admin panel |
-| **Security Overview** | `/security` | `security-hub-client` | observability summary | **Wired** | Hub + live counters |
-| **Compliance Overview** | `/compliance` | `compliance-hub-client` | PII + audit summary | **Wired** | Meetings sub-page remains demo shell |
-| **RBAC** | `/security/rbac` | `settings-team-client` | `AskbUserRole` | **Wired** | Same team API as `/settings/team` |
-| **Encryption / PII / Audit** | `/security/*` | audit + pii clients | audit feed + ingest transforms | **Partial** | Audit + PII wired; encryption CMS note |
-| **Billing** | `/billing`, `/billing/*` | billing clients | `TaskBilling` | **Partial** | Usage + history wired; plans CMS note |
-| **Settings hub + sub-pages** | `/settings`, `/settings/*` | `settings-hub-client`, `settings-general-client`, `settings-team-client` | `AskbSettings`, `AskbUserRole` | **Partial** | Hub, general (model/theme/density), team wired; branding/notifications/api remain demo |
-| **Support** | `/support`, `/support/*` | `support-hub-client` | CMS | **Wired** | CMS-driven help, API docs, contact, training |
+| **Security Overview** | `/security` | `@repo/ui` `Security` via `OperatorSecurityPage` | observability + PII summary | **Partial** | **Sprint 16** — replace `security-hub-client` |
+| **Compliance Overview** | `/compliance` | `@repo/ui` `Compliance` via `OperatorCompliancePage` | PII + audit summary | **Partial** | **Sprint 16** — replace `compliance-hub-client` |
+| **RBAC** | `/security/rbac` | `@repo/ui` `RoleBasedAccess` | `AskbUserRole` | **Partial** | **Sprint 16** — replace `settings-team-client` on this route |
+| **Encryption / PII / Audit** | `/security/*` | `@repo/ui` `AuditLogs`, `PIIHandling`, `DataEncryption` | audit + PII APIs | **Partial** | **Sprint 16** — replace slim table clients; encryption = CMS |
+| **Billing** | `/billing`, `/billing/*` | `@repo/ui` `BillingOverview` + sub-pages | `TaskBilling` | **Partial** | **Sprint 16** — replace `billing-*-client` hubs; plans = CMS |
+| **Support** | `/support`, `/support/*` | `@repo/ui` `Support`, `ContactSupport` | CMS | **Partial** | **Sprint 16** — replace `support-hub-client`; CMS drives copy |
+| **Settings hub + sub-pages** | `/settings`, `/settings/*` | `settings-hub-client`, `settings-general-client`, `settings-team-client` | `AskbSettings`, `AskbUserRole` | **Partial** | Hub, general, team wired; branding/notifications/api remain `@repo/ui` demo |
 
 **Implementation tasks for menu IA**
 
 | Task | Status | Outcome |
 |------|--------|---------|
 | **GD-1m** | **Superseded** | Sprint 1 flat nav links — replaced by full PRD submenu (**GD-1q**) |
-| **GD-1q** | **Not started** | Restore PRD submenu in `ai-agent/layout.tsx` (Knowledge, Workflows, Integrations, Settings children) at **root URLs** |
-| **GD-1r** | **Not started** | Move **Schedules** under Workflows; **Agent Skills** under Agent Management; remove top-level `/schedules` and `/skills` |
-| **GD-1s** | **Not started** | Add `(operator)/**` re-exports for all submenu paths so root URLs resolve (no 404) |
-| **GD-1t** | **Not started** | Create missing pages: `/workflows` hub, `/workflows/schedules`, `/agents/skills` |
-| **GD-1u** | **Not started** | Keep wiring matrix row statuses updated each sprint (this table) |
+| **GD-1q** | **Complete** | Restore PRD submenu in `ai-agent/layout.tsx` (Knowledge, Workflows, Integrations, Settings children) at **root URLs** |
+| **GD-1r** | **Complete** | Move **Schedules** under Workflows; **Agent Skills** under Agent Management; remove top-level `/schedules` and `/skills` |
+| **GD-1s** | **Complete** | Add `(operator)/**` re-exports for all submenu paths so root URLs resolve (no 404) |
+| **GD-1t** | **Complete** | Create missing pages: `/workflows` hub, `/workflows/schedules`, `/agents/skills` |
+| **GD-1u** | **In progress** | Keep wiring matrix row statuses updated each sprint (this table) |
 
 **Deprecated interim routes:** top-level `/schedules` and `/skills` (Sprint 1 placeholders) → redirect to `/workflows/schedules` and `/agents/skills`.
 
@@ -235,7 +274,89 @@ Work proceeds **one sprint at a time**. Each sprint has a clear exit criteria be
 | **6** | Integrations & playground | Wire **`ai-agent/integrations/*`**, **`preview/`** | Connections on `Askb*`; pages unchanged | **Complete** |
 | **7** | Settings & team | Wire **`ai-agent/settings/*`** to `AskbSettings`, team RBAC | Theme/model defaults + team invites on user's `gentic-{userId}` tenant | **Complete** |
 | **8** | Deferred shell sections | **`ai-agent/analytics/*`**, **`security/*`**, **`billing/*`**, **`support/*`** → root + real data | No mock `piiData` / `auditData`; migrate sub-routes to root where needed | **Complete** |
-| **9** | Gentic+ & cleanup | Observability, search, `WA*` migration, prod demo-route gating | `app.gentic.in` serves operator console only | **Complete** |
+| **9** | Gentic+ & cleanup | Observability, search, `WA*` migration script, prod demo-route gating | `app.gentic.in` serves operator console only | **Complete** |
+| **10** | `WA*` / demo purge | Audit operator routes; remove `lib/db` from user paths; gate `/ai-agent/demo` | No operator page hits `/api/db/ops` without auth | **Not started** |
+| **11** | Agent detail & skills | `/agents/[agentId]` tabs; `/agents/skills` catalog + bindings | Agent governance on `AskbAgent` | **Not started** |
+| **12** | Knowledge & settings | Collection CRUD API + UI; settings branding/notifications/api/account | Remaining settings sub-pages on `Askb*` | **Not started** |
+| **13** | Workflow sub-pages | WM instance views; api-triggers ↔ schedules; optional xyflow preview | Sub-pages wired or CMS-deferred with note | **Not started** |
+| **14** | Playground & UX | Live playground chat; `OutlinedField` audit; login E2E | Runtime preview; form standards | **Not started** |
+| **15** | Gentic+ finish | Integration sync UI; query-trace panel; remove `/api/db/ops` | Matrix rows **Wired** or explicit **Deferred** | **Not started** |
+| **16** | Shell section UX parity | Reuse `@repo/ui` ai-agent pages: Analytics, Security, Compliance, Support, Billing, Playground | Same layouts as ai-agent; data from tables or CMS | **Not started** |
+| **17** | Demo account fixture | Idempotent seed for `demo@gentic.in` with representative `Askb*` demo data | Login as demo user → populated operator console (not empty / not `WA*`) | **Not started** |
+
+---
+
+## Remaining parity audit (2026-06-17)
+
+Sprints 0–9 delivered **shell, auth, admin APIs, and wired clients** for operator hub paths. The PRD menu is complete at the route level (`(operator)/**` re-exports all `ai-agent/**` pages). **Gaps** are pages that still render **`@repo/ui/dashboard/ai-agent` demo components** or **`src/lib/db/operations.ts` → `WA*`** instead of `/api/gentic/admin/*`.
+
+### Summary counts (51 `ai-agent` routes)
+
+| Status | Count | Meaning |
+|--------|------:|---------|
+| **Wired** | ~32 | Gentic `*-client.tsx` / `Operator*Page` + admin APIs + auth headers |
+| **Demo (`@repo/ui`)** | ~14 | Page exists; `demo-data/*` or mock arrays only |
+| **Partial / CMS note** | ~4 | Hub wired; sub-page is CMS placeholder (encryption, billing plans) |
+| **Placeholder** | 1 | `/agents/skills` — `OperatorPlaceholder` |
+| **Dev-only** | 1 | `/ai-agent/demo` — explicit `WA*` showcase (gate in prod) |
+
+### Wired today (operator-ready)
+
+| Area | Routes | Data source |
+|------|--------|-------------|
+| Auth / shell | `/login`, layout | `AuthContext`, `gentic-{userId}`, fixed AppBar + search, sidemenu 240px + profile/logout |
+| Overview | `/` | `OperatorOverviewPage` → agents + observability APIs |
+| Agents list / create / templates | `/agents`, `/create`, `/templates` | `agents-api-loader`, `create-agent-api-loader`, `OperatorTemplatesPage` |
+| Knowledge | `/knowledge`, `/website`, `/documents` | `*-client` + knowledge admin APIs |
+| Workflows hub + schedules | `/workflows`, `/workflows/schedules` | `workflows-hub-client`, `schedules-client` |
+| Integrations | `/integrations` + 4 categories | `integrations-*-client` |
+| Analytics | `/analytics` + 3 sub-pages | observability admin clients — **UX → Sprint 16** (`@repo/ui` pages) |
+| Security | `/security`, `/audit`, `/pii`, `/rbac` | federated audit, PII, team APIs — **UX → Sprint 16** |
+| Compliance hub | `/compliance` | `compliance-hub-client` today — **UX → Sprint 16** (`Compliance`) |
+| Billing | `/billing`, `/usage`, `/history` | `TaskBilling` API — **UX → Sprint 16** (`BillingOverview`) |
+| Settings | `/settings`, `/general`, `/team` | `AskbSettings`, `AskbUserRole` |
+| Support | `/support` + 4 sub-pages | CMS — **UX → Sprint 16** (`Support`, `ContactSupport`) |
+| Playground | `/playground` | Agent picker wired — **UX → Sprint 16** (`Preview`); runtime Sprint 14 |
+
+### Still pending (match ai-agent UX + real data)
+
+| Priority | Route(s) | Current state | Wire to |
+|----------|----------|---------------|---------|
+| **P0** | `/agents/[agentId]` | `@repo/ui` `Preview` — not agent governance | `GET/PATCH /api/gentic/admin/agents/[id]`; tabs: Profile, Collections, Sources, Skills, Activity |
+| **P0** | `/agents/skills` | Placeholder | Port Askable skills registry (`listBaseSkills`); bind `configuration.skillBindings` |
+| **P1** | `/knowledge/connectors` | `@repo/ui` `DataConnectors` demo | Filter `IntegrationConnection` or bridge to `/integrations` |
+| **P1** | `/settings/branding`, `/notifications`, `/api`, `/users`, `/account` | `@repo/ui` settings pages (demo) | `AskbSettings`, `ServiceToken`, `User` profile |
+| **P1** | Collection create/rename/archive | Hub picker only | **New** `POST/PATCH/DELETE` collection admin routes (GD-6b/c) |
+| **P2** | `/workflows/builder`, `/logic`, `/escalation`, `/api-triggers` | `@repo/ui` workflow demo (`workflowData`) | WM hub author + instances; api-triggers ↔ schedules |
+| **P2** | `/compliance/meetings` | `@repo/ui` `Compliance` demo | CMS defer or hide from prod nav |
+| **P2** | `/security/encryption`, `/billing/plans` | CMS info alerts | Platform / billing product defer |
+| **P1** | Analytics, Security, Compliance, Support, Billing, Playground UX | Simplified `*-hub-client` layouts | **Sprint 16** — reuse `@repo/ui` `Analytics`, `Security`, `Compliance`, `Support`, `BillingOverview`, `Preview` with API/CMS adapters |
+| **P2** | Playground runtime chat | `Preview` UX after Sprint 16 | Agent runtime WebSocket / widget embed (Sprint 14) |
+| **P3** | Integration sync status | `IntegrationSyncState` in DB | New admin list route + hub UI (GD-9d) |
+| **P3** | Query trace debug | `AskbKnowledgeQueryTrace` | Knowledge debug panel (GD-6g) |
+| **P3** | `/api/db/ops`, `lib/db/*` | `/ai-agent/demo`, dead server files | Delete after audit (GD-4d) |
+| **P2** | Demo operator account | Legacy `demo@gentic.com` / shared `gentic` tenant seed | **GD-17a** — `demo@gentic.in` / `demo-password` fixture with `gentic-{userId}` + `Askb*` rows |
+
+### Schema: what exists vs what to add
+
+**No new tables required** for core parity — use existing shared schema:
+
+| Capability | Existing tables / fields | New table needed? |
+|------------|--------------------------|-------------------|
+| Agents, team, settings | `AskbAgent`, `AskbUserRole`, `AskbSettings`, `User` | No |
+| Multi-collection agents | `configuration.knowledgeCollectionId` (single) | **Optional** — `knowledgeCollectionIds[]` in JSON **or** `AskbAgentKnowledgeCollection` join (GD-5h) |
+| Source bindings | `AskbAgent.knowledgeSourceIds[]` | No — UI missing on agent detail (GD-5e) |
+| Skill bindings | `configuration.skillBindings: string[]` | No — catalog code-defined (Askable registry) |
+| Knowledge collections | `AskbKnowledgeCollection` | No — **admin POST/PATCH/DELETE missing** (GD-6b/c) |
+| Workflows / schedules | `AskableWm*`, `AskbTaskSchedule` | No |
+| Integrations + sync | `IntegrationConnection`, `IntegrationSyncState` | No — sync UI missing (GD-9d) |
+| Observability | `AskbAgentActivityLog`, `AskbWidgetAnalyticsEvent`, `AskbKnowledgeQueryTrace` | No |
+| Billing / API keys | `TaskBilling`, `ServiceToken` | No — settings API page not wired |
+| PII / audit | `AskbIngestTransform`, federated audit APIs | No |
+| Tenant PII policy | — | **Optional** `AskbPiiPolicy` or settings keys (GD-10b) |
+| Legacy demo | `WAAgent`, `WA*` via `/api/db/ops` | **Deprecate** — not Gentic operator |
+
+**Verdict:** ~**70% of routes wired** by count. Remaining work is **UI rewiring** (14 demo pages + agent detail + skills) and **collection CRUD APIs**. **Zero blocking schema migrations** for Sprints 10–14.
 
 ### Sprint 1 — nav link rules (superseded)
 
@@ -243,7 +364,102 @@ Sprint 1 temporarily **flattened** Knowledge, Workflows, Settings, and added top
 
 **Superseded by GD-1q (PRD menu):** Restore **full submenus** at root URLs; move Schedules → Workflows, Skills → Agent Management; add `(operator)` mirrors for every submenu path (**GD-1s**). See [Operator menu & wiring matrix](#operator-menu--page-wiring-matrix-prd).
 
-### Sprint 2b — tenant & product identity (next)
+### Sprint 10 — `WA*` / demo purge
+
+| Task | Outcome |
+|------|---------|
+| **GD-10w** | Audit all `ai-agent/**/page.tsx` — flag `@repo/ui` demo imports vs `*-client` |
+| **GD-4a** | Complete audit of `lib/db/operations.ts` consumers; remove from operator paths |
+| **GD-4d** | Remove `/api/db/ops` once no operator UI depends on it |
+| **GD-1l** | Confirm prod middleware gates `/ai-agent/demo`, `/website-agent/*` |
+
+**Exit:** Navigating any production operator route never hits unauthenticated `POST /api/db/ops`.
+
+### Sprint 11 — Agent detail & skills
+
+| Task | Outcome |
+|------|---------|
+| **GD-5g** | Replace `/agents/[agentId]` `Preview` with agent governance shell |
+| **GD-5d–f** | Collections, source bindings, skills tabs on agent detail |
+| **GD-8e** | `/agents/skills` — catalog + bind to `configuration.skillBindings` |
+| **GD-5h** | Multi-collection JSON or join table + retrieval update |
+
+**Exit:** Operator can edit agent config, collections, sources, and skills from agent detail + skills page.
+
+### Sprint 12 — Knowledge & settings completion
+
+| Task | Outcome |
+|------|---------|
+| **GD-6b/c** | `POST/PATCH/DELETE` collection admin routes + hub UI |
+| **GD-6f** | `/knowledge/connectors` → integrations bridge or filtered connections |
+| **GD-2e** | Wire `/settings/branding`, `/notifications`, `/api`, `/account` to `AskbSettings` / `ServiceToken` |
+| **GD-5b** | Finish create-agent wizard persistence edge cases |
+
+**Exit:** Collections CRUD works; all settings sub-pages save to `Askb*` or documented defer.
+
+### Sprint 13 — Workflow sub-pages
+
+| Task | Outcome |
+|------|---------|
+| **GD-7b** | Link api-triggers page to schedules CRUD |
+| **GD-7f** | Instance monitor + transition timeline on escalation/logic pages |
+| **GD-7g** | Rebuild `/workflows/builder` to match **text-first** requirement (Markdown author + view-only xyflow) |
+| **GD-7c–e** | Read-only `CompiledWorkflowGraph` + step detail panel (used by builder split-view) |
+| **GD-7a** | Deprecate interactive `WorkflowBuilder` demo (legacy `WAWorkflow`) or CMS-defer |
+
+**Exit:** Workflow submenu either wired to WM or shows explicit "use Workflows hub" CMS note.
+
+### Sprint 14 — Playground runtime & UX standards
+
+| Task | Outcome |
+|------|---------|
+| **GD-16g** | Playground **layout** — `@repo/ui` `Preview` UX (Sprint 16); this sprint adds **live runtime** |
+| **GD-8g** | Playground live chat via agent runtime / widget embed |
+| **GD-14b** | `OutlinedField` audit on operator forms |
+| **GD-1i / GD-14e** | Login Playwright E2E |
+| **GD-10f** | Compliance meetings — CMS defer or hide |
+
+**Exit:** Playground uses full Preview UX **and** exercises a real agent session when runtime is available.
+
+### Sprint 15 — Gentic+ & cleanup
+
+| Task | Outcome |
+|------|---------|
+| **GD-9d** | Integration sync status UI (`IntegrationSyncState`) |
+| **GD-6g** | Query trace debug panel on knowledge hub |
+| **GD-4b/c** | Complete `WA*` migration; archive demo route trees |
+| **GD-1u** | Wiring matrix all rows **Wired** or **Deferred (CMS)** |
+
+**Exit:** Production dashboard is `Askb*` only; no mock security/compliance data on operator paths.
+
+### Sprint 16 — Shell section UX parity (reuse ai-agent pages)
+
+| Task | Outcome |
+|------|---------|
+| **GD-16a** | **Analytics** — `OperatorAnalyticsPage` → `@repo/ui` `Analytics`; adapter from `/observability/summary` + CMS `genticAnalyticsPage` |
+| **GD-16b** | **Performance / Leads / Reports** — `PerformanceDashboard`, `LeadMetrics`, `CustomReports` with activity + widget + billing adapters |
+| **GD-16c** | **Security** — `OperatorSecurityPage` → `Security`; sub-pages `AuditLogs`, `PIIHandling`, `DataEncryption`, `RoleBasedAccess` with API/CMS adapters |
+| **GD-16d** | **Compliance** — `OperatorCompliancePage` → `Compliance`; meetings sub-page CMS-defer |
+| **GD-16e** | **Support** — `OperatorSupportPage` → `Support`; `ContactSupport` + help/api-docs/training from CMS slices |
+| **GD-16f** | **Billing** — `OperatorBillingPage` → `BillingOverview`; usage/history tables from `TaskBilling`; plans CMS-only |
+| **GD-16g** | **Playground** — `/playground` → `@repo/ui` `Preview` + `LiveAgentPreview`; agent list from `GET agents`; embed panel from CMS |
+| **GD-16h** | Extend `@repo/ui` ai-agent pages with optional data props (or adapters mapping to `demo-data` shapes); remove deprecated `*-hub-client` files |
+
+**Tables used (no new schema):** `AskbAgentActivityLog`, `AskbWidgetAnalyticsEvent`, `AskbIngestTransform`, `AskbUserRole`, `TaskBilling`, federated audit feed. **CMS only:** Support copy, encryption note, billing plans, compliance meetings defer.
+
+**Exit:** Analytics, Security, Compliance, Support, Billing, and Playground routes render the **same layouts** as the original ai-agent `@repo/ui` pages; live tenant data or CMS copy replaces `demo-data/*` imports.
+
+### Sprint 17 — Demo account fixture
+
+| Task | Outcome |
+|------|---------|
+| **GD-17a** | Idempotent Prisma seed fixture: `demo@gentic.in` / `demo-password` with representative operator demo data |
+
+**Exit:** Sign in as the demo user on staging/dev → dashboard shows live `Askb*` / `AskableWm*` data across agents, knowledge, workflows, analytics, billing, and team — not `@repo/ui` mock arrays.
+
+---
+
+### Sprint 2b — tenant & product identity (complete)
 
 | Task | Outcome |
 |------|---------|
@@ -406,7 +622,7 @@ flowchart TB
 | **GD-1r** | **Complete** | Schedules → Workflows submenu; Agent Skills → Agent Management submenu | Remove top-level `/schedules`, `/skills` |
 | **GD-1s** | **Complete** | `(operator)/**` re-exports for all submenu paths | No 404 on `/knowledge/website`, `/settings/general`, etc. |
 | **GD-1t** | **Complete** | Create `/workflows` hub, `/workflows/schedules`, `/agents/skills` pages | Missing routes from matrix |
-| **GD-1u** | **Not started** | Maintain page wiring matrix (this doc) each sprint | Status: Wired / Partial / API only / Demo / Missing |
+| **GD-1u** | **In progress** | Maintain page wiring matrix (this doc) each sprint | Status: Wired / Partial / API only / Demo / Missing |
 
 ### GD-2. Production AppBar, settings, and overlay fixes
 
@@ -415,11 +631,11 @@ flowchart TB
 | **GD-2a** | **Complete** | Prod AppBar on `OperatorShell` | `DashboardLayout` `appBarVariant="production"` |
 | **GD-2b** | **Complete** | No debug theme controls in operator shell | `debug={false}` |
 | **GD-2c** | **Complete** | Global search bar (Phase 1) | `GET /api/gentic/admin/search` + AppBar `OperatorGlobalSearch` |
-| **GD-2d** | **Complete** | **`ai-agent/settings/general`** — Appearance: theme, light/dark, density | `AskbSettings` via `/api/gentic/admin/settings` |
+| **GD-2d** | **Complete** | **`ai-agent/settings/general`** — Appearance: theme, light/dark, density | `AskbSettings` via `/api/gentic/admin/settings`; moved from AppBar |
 | **GD-2e** | **Partial** | Settings — Model defaults, team/roles | General + team wired; API keys sub-page still demo |
 | **GD-2f** | **Complete** | **Fix `ThemeSelector` mobile overlay** | xs uses icon + menu instead of invisible `Select` |
 | **GD-2g** | **Not started** | Debug toolbar responsive layout | Wrap debug AppBar controls; prevent Select/Slider overlap on narrow viewports |
-| **GD-2h** | **Not started** | `SideMenu` / drawer alignment with fixed AppBar | Review `mt: 10` on drawer vs `--template-frame-height`; avoid content underlap |
+| **GD-2h** | **Complete** | SideMenu width + profile footer | 240px drawer; profile/logout like Askable |
 
 **`DashboardLayout` API additions (proposed):**
 
@@ -519,7 +735,7 @@ export const genticAuthFormIds = {
 | **GD-3g** | **Complete** | Session resolves to `gentic-{userId}`; no client override | `auth.tenantId` on all admin routes |
 | **GD-3h** | **Complete** | Refactor admin routes from hardcoded `'gentic'` to `auth.tenantId` | Sprint 2b |
 | **GD-3i** | **Complete** | `isGenticTenantId` + `assertGenticDashboardUser` | `lib/gentic/tenant-registry.ts` |
-| **GD-3j** | **Complete** | Legacy shared `gentic` tenant migration script | `scripts/migrate-legacy-gentic-tenant.ts` (dry-run + `--apply`) |
+| **GD-3j** | **Complete** | Legacy shared `gentic` tenant migration script | `scripts/migrate-legacy-gentic-tenant.ts` (dry-run + `--apply`); superseded for new envs by **GD-17a** demo fixture |
 
 **Alternative (not recommended):** proxy to Askable admin APIs with service token — creates deployment coupling.
 
@@ -577,6 +793,7 @@ Agents require **three distinct binding layers**. All three must be manageable f
 |------|--------|---------|-------|
 | **GD-7a** | **Not started** | Markdown author → compile → validate → register → run | Extend **`ai-agent/workflows/`** (new WM panel; deprecate interactive builder) |
 | **GD-7b** | **Complete** | `/workflows` | `workflows-hub-client` + Markdown author; schedules wired |
+| **GD-7g** | **Not started** | Rebuild `/workflows/builder` as **text-first** + view-only xyflow graph | Replace `WorkflowBuilder` demo page with split-view: **Markdown editor → compile → graph**; no drag-edit |
 | **GD-7c** | **Not started** | `CompiledWorkflowGraph` in `packages/ui` — read-only xyflow from `compiledGraphJson` | Do **not** reuse legacy interactive `packages/ui/src/components/workflow/index.js` |
 | **GD-7d** | **Not started** | Map `compiledGraphJson.steps[]` to nodes/edges | `sequential` → taskNode; `human_approval` → approvalNode; `parallelMap` → parallelNode |
 | **GD-7e** | **Not started** | Split-view layout: Markdown editor \| graph \| step detail panel | Graph updates after each successful compile |
@@ -618,6 +835,60 @@ Markdown source
 | **GD-9e** | **Complete** | Global search server endpoint | `GET /api/gentic/admin/search?q=` |
 | **GD-9f** | **Not started** | System workflow management (`tenantId = genticPlatform`) | Platform-owned `AskableWmDefinition` rows |
 | **GD-9g** | **Partial** | Federated audit API + UI | `/api/gentic/admin/audit` merges activity, integration, scheduler |
+
+### GD-16. Shell section UX parity (reuse ai-agent `@repo/ui` pages)
+
+| Task | Status | Outcome | Notes |
+|------|--------|---------|-------|
+| **GD-16a** | **Not started** | Analytics hub → `@repo/ui` `Analytics` | `OperatorAnalyticsPage`; observability summary + CMS |
+| **GD-16b** | **Not started** | Performance / Leads / Reports sub-pages | `PerformanceDashboard`, `LeadMetrics`, `CustomReports` + adapters |
+| **GD-16c** | **Not started** | Security hub + audit / PII / encryption / RBAC | `Security`, `AuditLogs`, `PIIHandling`, `DataEncryption`, `RoleBasedAccess` |
+| **GD-16d** | **Not started** | Compliance hub + meetings | `Compliance`; meetings CMS-defer |
+| **GD-16e** | **Not started** | Support hub + sub-pages | `Support`, `ContactSupport`; CMS `genticSupportPage` |
+| **GD-16f** | **Not started** | Billing hub + usage / history / plans | `BillingOverview`; `TaskBilling` + CMS plans |
+| **GD-16g** | **Not started** | Playground → `Preview` + `LiveAgentPreview` | Agent picker from admin API; embed copy from CMS |
+| **GD-16h** | **Not started** | Optional props on `@repo/ui` pages; delete `*-hub-client` | Adapters in `lib/gentic/adapters/` |
+
+### GD-17. Demo account fixture (operator seed data)
+
+| Task | Status | Outcome | Notes |
+|------|--------|---------|-------|
+| **GD-17a** | **Not started** | Idempotent seed fixture for dashboard demo login | `demo@gentic.in` / `demo-password`; details finalized during implementation |
+
+**Goal:** Provide a **repeatable, idempotent** seed (invoked from `packages/database/prisma/seed.ts` or `seed-data/gentic-dashboard-demo.ts`) so engineers and staging can log into a **fully populated** Gentic operator console without manual setup or `@repo/ui` `demo-data/*` fallbacks.
+
+**Account (frozen credentials):**
+
+| Field | Value |
+|-------|--------|
+| Email | `demo@gentic.in` |
+| Password | `demo-password` |
+| `User.appProduct` | `gentic-dashboard` |
+| `tenantId` | `gentic-{userId}` (minted for demo user — **not** legacy shared `gentic`) |
+| `AskbUserRole` | Owner/admin on demo tenant |
+
+**Tables to populate (representative rows — exact counts and shapes TBD during implementation):**
+
+| Surface | Tables / records |
+|---------|------------------|
+| Agents | `AskbAgent` (2–4 sample agents with `configuration.skillBindings`, collection refs) |
+| Knowledge | `AskbKnowledgeCollection`, `AskbSourceBinding`, optional ingest job rows |
+| Workflows | `AskableWmDefinition` (+ optional `AskableWmInstance` for monitor UI) |
+| Schedules | `AskbTaskSchedule` |
+| Integrations | `IntegrationConnection` (1–2 vendors) |
+| Team / RBAC | `AskbUserRole` (+ optional secondary member) |
+| Settings | `AskbSettings` (theme, density, defaults) |
+| Observability | `AskbAgentActivityLog`, `AskbWidgetAnalyticsEvent` (7d/30d samples) |
+| Billing | `TaskBilling` usage rows |
+| Security / PII | `AskbIngestTransform` redaction samples (optional) |
+
+**Implementation notes:**
+
+- Follow [prisma-migrations skill](../../../.cursor/skills/prisma-migrations/SKILL.md) — extend `packages/database/prisma/seed-data/*`; keep **idempotent** (`upsert` by stable ids).
+- Hash password via same path as dashboard login (`User` + auth provider used by `AuthForm`).
+- Do **not** rely on legacy `GENTIC_TENANT_ID = 'gentic'` or `demo@gentic.com` seed user — supersede with this fixture (**GD-3j** migration script remains for existing shared-tenant rows).
+- Document run instructions in seed header comment: `npx prisma db seed` (or dedicated `npm run seed:gentic-demo` if added).
+- **Product owner supplies** final agent names, collection topics, workflow markdown samples, and billing amounts during implementation — this task tracks the fixture shell only.
 
 ### GD-10. Security, PII, and compliance surfaces
 
@@ -953,7 +1224,9 @@ Primary operator console: **root URLs** via `app/(operator)/` mirroring **full P
 - [ ] All operator data in `Askb*` / `AskableWm*`; `WA*` unused
 - [ ] New Askable features work on `gentic-*` tenants without schema forks
 - [ ] Shared admin tests parameterized by `tenantId`
-- [ ] No production route serves mock PII/audit/RBAC data from `@repo/ui` demo files
+- [ ] **Shell sections** use `@repo/ui` ai-agent page UX — Analytics, Security, Compliance, Support, Billing, Playground (**GD-16**)
+- [ ] Analytics / Security / Support pages match ai-agent layouts; data from `Askb*` tables or CMS — not slim hub clients
+- [ ] **Demo fixture** — `demo@gentic.in` / `demo-password` seeds representative `Askb*` data for staging and local dev (**GD-17a**)
 
 ---
 

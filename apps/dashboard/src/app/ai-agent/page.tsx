@@ -1,7 +1,7 @@
-import { Overview } from '@repo/ui/dashboard/ai-agent';
+'use client';
+
+import OperatorOverviewPage from '@/components/operator/OperatorOverviewPage';
 
 export default function OverviewPage() {
-  return (
-      <Overview />
-  );
-} 
+  return <OperatorOverviewPage />;
+}

@@ -1,23 +1,7 @@
-import { Suspense } from 'react';
-import { getTemplates, getTemplateCategories, getTemplateStats } from '@/lib/db';
-import TemplatesClient from '@/app/ai-agent/templates/TemplatesClient';
-import { TemplatesSkeleton } from '@/lib/db';
+'use client';
 
-export default async function TemplatesPage() {
-  // Fetch data server-side
-  const [templates, categories, stats] = await Promise.all([
-    getTemplates(),
-    getTemplateCategories(),
-    getTemplateStats()
-  ]);
+import OperatorTemplatesPage from '@/components/operator/OperatorTemplatesPage';
 
-  return (
-      <Suspense fallback={<TemplatesSkeleton />}>
-        <TemplatesClient 
-          initialTemplates={templates}
-          initialCategories={categories}
-          initialStats={stats}
-        />
-      </Suspense>
-  );
-} 
+export default function TemplatesPage() {
+  return <OperatorTemplatesPage />;
+}

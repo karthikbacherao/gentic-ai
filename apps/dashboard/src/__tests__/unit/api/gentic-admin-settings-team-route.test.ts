@@ -48,7 +48,7 @@ describe('gentic admin settings route', () => {
     expect(response.status).toBe(200);
     expect(json.success).toBe(true);
     expect(json.settings.model).toBe('gpt-4o-mini');
-    expect(json.settings.density).toBe('standard');
+    expect(json.settings.sizing).toBe('compact');
   });
 
   it('PATCH upserts provided keys', async () => {

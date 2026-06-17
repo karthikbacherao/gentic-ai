@@ -11,5 +11,9 @@ export const DEFAULT_GENTIC_OPERATOR_SETTINGS: GenticOperatorSettings = {
   theme: 'dashboard',
   customCss: '',
   colorMode: 'system',
-  density: 'standard',
+  uiThemeId: 'dashboard',
+  sizing: 'compact',
+  primaryColor: '#1976d2',
+  secondaryColor: '#9c27b0',
+  borderRadius: 8,
 };

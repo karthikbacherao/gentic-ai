@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useOperatorAppearanceOptional } from '@/contexts/OperatorAppearanceContext';
 import { DEFAULT_GENTIC_OPERATOR_SETTINGS } from '@/lib/gentic/settings/defaults';
 import {
   fetchOperatorSettings,
@@ -11,6 +12,7 @@ import type { GenticOperatorSettings } from '@/lib/gentic/settings/types';
 
 export function useSettingsOps() {
   const { getAuthHeaders, loading: authLoading } = useAuth();
+  const appearance = useOperatorAppearanceOptional();
   const [settings, setSettings] = React.useState<GenticOperatorSettings>(
     DEFAULT_GENTIC_OPERATOR_SETTINGS,
   );
@@ -61,12 +63,13 @@ export function useSettingsOps() {
       setSettings(data);
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2000);
+      await appearance?.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
     }
-  }, [getAuthHeaders, settings]);
+  }, [getAuthHeaders, settings, appearance]);
 
   return {
     authLoading,

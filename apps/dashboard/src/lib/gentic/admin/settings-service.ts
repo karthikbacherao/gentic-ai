@@ -31,6 +31,19 @@ export async function loadGenticOperatorSettings(
       // ignore malformed values
     }
   }
+
+  const legacyDensity = rows.find((row) => row.key === 'density');
+  if (legacyDensity && !rows.some((row) => row.key === 'sizing')) {
+    try {
+      const value = JSON.parse(legacyDensity.value) as string;
+      if (value === 'comfortable') out.sizing = 'comfortable';
+      else if (value === 'dense') out.sizing = 'dense';
+      else out.sizing = 'compact';
+    } catch {
+      // ignore
+    }
+  }
+
   return out;
 }
 
