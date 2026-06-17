@@ -66,6 +66,7 @@ import {
   Psychology,
 } from '@mui/icons-material';
 import OperatorAuthGate from '@/components/operator/OperatorAuthGate';
+import OperatorGlobalSearch from '@/components/operator/OperatorGlobalSearch';
 
 // Define MenuItemType interface locally
 interface MenuItemType {
@@ -647,6 +648,9 @@ export default function AIAgentLayout({
                  style={{ objectFit: 'contain' }}
                />
              </Box>
+           </Box>
+           <Box sx={{ display: { xs: 'none', md: 'flex' }, flex: 1, justifyContent: 'center', px: 2 }}>
+             <OperatorGlobalSearch />
            </Box>
            <Box
              sx={{

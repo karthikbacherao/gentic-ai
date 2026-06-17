@@ -1,1 +1,1 @@
-export { default } from '../../ai-agent/support/api-docs/page';
+export { default } from '../../../ai-agent/support/api-docs/page';

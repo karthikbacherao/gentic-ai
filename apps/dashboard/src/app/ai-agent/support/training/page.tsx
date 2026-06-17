@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { TrainingResources } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/db';
+import { SupportTrainingClient } from '../support-hub-client';
 
-export default function TrainingResourcesPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<TrainingResources />
-		</Suspense>
-	);
-} 
+export default function SupportTrainingPage() {
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <SupportTrainingClient />
+    </Suspense>
+  );
+}

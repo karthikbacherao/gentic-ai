@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { HelpCenter } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/db';
+import { SupportHelpClient } from '../support-hub-client';
 
-export default function HelpCenterPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<HelpCenter />
-		</Suspense>
-	);
-} 
+export default function SupportHelpPage() {
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <SupportHelpClient />
+    </Suspense>
+  );
+}

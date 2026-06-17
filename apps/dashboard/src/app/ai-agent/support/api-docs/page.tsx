@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { ApiDocs } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/db';
+import { SupportApiDocsClient } from '../support-hub-client';
 
-export default function ApiDocsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<ApiDocs />
-		</Suspense>
-	);
-} 
+export default function SupportApiDocsPage() {
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <SupportApiDocsClient />
+    </Suspense>
+  );
+}

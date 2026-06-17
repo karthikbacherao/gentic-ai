@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { GeneralSettings } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/db';
+import SettingsGeneralClient from '../settings-general-client';
 
 export default function GeneralSettingsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<GeneralSettings />
-		</Suspense>
-	);
-} 
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <SettingsGeneralClient />
+    </Suspense>
+  );
+}

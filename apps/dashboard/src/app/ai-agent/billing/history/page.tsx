@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { PaymentHistory } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/db';
+import BillingHistoryClient from '../billing-history-client';
 
-export default function PaymentHistoryPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<PaymentHistory />
-		</Suspense>
-	);
-} 
+export default function BillingHistoryPage() {
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <BillingHistoryClient />
+    </Suspense>
+  );
+}

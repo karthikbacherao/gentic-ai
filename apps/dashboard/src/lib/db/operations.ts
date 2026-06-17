@@ -1,3 +1,7 @@
+/**
+ * @deprecated Legacy WA* data layer. Operator surfaces should use `/api/gentic/admin/*`
+ * and `Askb*` tables. Retained for demo routes (`/website-agent/*`, `/ai-agent/demo`) only.
+ */
 // Server-side database operations
 // Usage: import { db, waAgents } from '@/lib/db'
 

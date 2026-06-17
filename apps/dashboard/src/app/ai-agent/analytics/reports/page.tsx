@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { CustomReports } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/db';
+import AnalyticsReportsClient from '../analytics-reports-client';
 
-export default function CustomReportsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<CustomReports />
-		</Suspense>
-	);
-} 
+export default function ReportsPage() {
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <AnalyticsReportsClient />
+    </Suspense>
+  );
+}

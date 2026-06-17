@@ -28,7 +28,7 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import CircularProgress from '@mui/material/CircularProgress';
 
 import { TemplateCard } from '@repo/ui/dashboard/ai-agent';
-import { createAgent } from '@/lib/db';
+import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 
 // Types for the data received from server
@@ -94,6 +94,7 @@ export default function CreateAgentClient({
   initialTypes
 }: CreateAgentClientProps) {
   const router = useRouter();
+  const { getAuthHeaders } = useAuth();
   const [activeStep, setActiveStep] = React.useState(0);
   const [selectedTemplate, setSelectedTemplate] = React.useState<AgentTemplate | null>(null);
   const [agentConfig, setAgentConfig] = React.useState({
@@ -132,32 +133,30 @@ export default function CreateAgentClient({
     setError(null);
 
     try {
-      // Prepare agent data for creation
-      const agentData = {
-        name: agentConfig.name,
-        description: agentConfig.description,
-        type: selectedTemplate.type as any,
-        configuration: {
-          ...selectedTemplate.configuration,
-          language: agentConfig.language,
-          timezone: agentConfig.timezone,
-          website: agentConfig.website
+      const res = await fetch('/api/gentic/admin/agents', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
         },
-        knowledgeSourceIds: selectedTemplate.knowledgeSourceIds,
-        workflowIds: selectedTemplate.workflowIds,
-        deploymentSettings: {
-          embedCode: '',
-          hostedUrl: agentConfig.website,
-          isPublic: false,
-          allowedDomains: agentConfig.website ? [new URL(agentConfig.website).hostname] : []
-        }
-      };
+        body: JSON.stringify({
+          name: agentConfig.name,
+          type: selectedTemplate.type,
+          status: 'draft',
+          configuration: {
+            ...selectedTemplate.configuration,
+            description: agentConfig.description,
+            language: agentConfig.language,
+            timezone: agentConfig.timezone,
+            website: agentConfig.website,
+          },
+          knowledgeSourceIds: selectedTemplate.knowledgeSourceIds,
+        }),
+      });
+      const result = await res.json();
 
-      const result = await createAgent(agentData);
-
-      if (result.success) {
-        // Redirect to agents page on success
-        router.push('/ai-agent/agents');
+      if (res.ok && result.success) {
+        router.push('/agents');
       } else {
         setError(result.error || 'Failed to create agent');
       }

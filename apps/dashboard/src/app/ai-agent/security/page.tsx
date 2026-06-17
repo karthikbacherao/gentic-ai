@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { Security } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/db';
+import SecurityHubClient from './security-hub-client';
 
 export default function SecurityPage() {
   return (
     <Suspense fallback={<AIAgentDashboardSkeleton />}>
-      <Security />
+      <SecurityHubClient />
     </Suspense>
   );
-} 
+}

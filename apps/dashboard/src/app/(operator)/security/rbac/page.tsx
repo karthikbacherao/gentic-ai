@@ -1,1 +1,1 @@
-export { default } from '../../ai-agent/security/rbac/page';
+export { default } from '../../../ai-agent/security/rbac/page';

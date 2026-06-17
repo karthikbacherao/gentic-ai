@@ -88,6 +88,54 @@ export const genticSkillsPage = {
   subtitle: 'Browse the skills catalog and bind capabilities to agents.',
 } as const;
 
+export const genticSettingsPage = {
+  title: 'Settings',
+  subtitle: 'Manage operator defaults, appearance, and team access for your Gentic workspace.',
+  categories: [
+    {
+      id: 'general',
+      title: 'General & defaults',
+      description: 'Model defaults, chat options, theme, and density',
+      path: '/settings/general',
+    },
+    {
+      id: 'team',
+      title: 'Team',
+      description: 'Invite teammates and manage roles on your workspace tenant',
+      path: '/settings/team',
+    },
+    {
+      id: 'branding',
+      title: 'Branding',
+      description: 'Logo, colors, and customer-facing appearance',
+      path: '/settings/branding',
+    },
+    {
+      id: 'notifications',
+      title: 'Notifications',
+      description: 'Email and in-app notification preferences',
+      path: '/settings/notifications',
+    },
+    {
+      id: 'api',
+      title: 'API keys',
+      description: 'Manage API keys and webhooks',
+      path: '/settings/api',
+    },
+  ],
+} as const;
+
+export const genticGeneralSettingsPage = {
+  title: 'General settings',
+  subtitle: 'Configure model defaults, chat behavior, theme, and UI density for your workspace.',
+} as const;
+
+export const genticTeamSettingsPage = {
+  title: 'Team',
+  subtitle: 'Invite teammates to your Gentic workspace. Members share your gentic-{userId} tenant via AskbUserRole.',
+  inviteHelp: 'Invited users receive access to this workspace when they sign in with the listed email.',
+} as const;
+
 export const genticIntegrationsPage = {
   title: 'Integrations',
   subtitle:
@@ -118,4 +166,163 @@ When an operator requests a scheduled report.
 1. Gather metrics from the last 24 hours.
 2. Summarize findings for the platform team.
 `,
+} as const;
+
+export const genticAnalyticsPage = {
+  title: 'Analytics & Reports',
+  subtitle: 'Monitor agent activity, widget engagement, and platform usage from live tenant data.',
+  categories: [
+    {
+      id: 'performance',
+      title: 'Performance',
+      description: 'Agent activity logs and session events',
+      path: '/analytics/performance',
+    },
+    {
+      id: 'leads',
+      title: 'Widget engagement',
+      description: 'Widget loads, sessions, and conversion-style events',
+      path: '/analytics/leads',
+    },
+    {
+      id: 'reports',
+      title: 'Reports',
+      description: 'Cross-surface summary for your workspace',
+      path: '/analytics/reports',
+    },
+  ],
+} as const;
+
+export const genticSecurityPage = {
+  title: 'Security & Compliance',
+  subtitle: 'Audit trails, PII redaction stats, and access controls for your Gentic workspace.',
+  categories: [
+    {
+      id: 'audit',
+      title: 'Audit logs',
+      description: 'Federated activity, integration, and scheduler events',
+      path: '/security/audit',
+    },
+    {
+      id: 'pii',
+      title: 'PII redaction',
+      description: 'Ingest transform and de-identification statistics',
+      path: '/security/pii',
+    },
+    {
+      id: 'rbac',
+      title: 'Access control',
+      description: 'Team roles on your gentic-{userId} tenant',
+      path: '/security/rbac',
+    },
+    {
+      id: 'encryption',
+      title: 'Encryption',
+      description: 'Platform encryption posture and key management',
+      path: '/security/encryption',
+    },
+  ],
+  encryptionNote:
+    'Data at rest and in transit is encrypted by the Gentic platform infrastructure. Tenant-specific key management is managed by platform operations.',
+} as const;
+
+export const genticBillingPage = {
+  title: 'Billing & Usage',
+  subtitle: 'Task-level token usage and cost from TaskBilling for your workspace.',
+  categories: [
+    { id: 'usage', title: 'Usage', description: 'Token and cost totals', path: '/billing/usage' },
+    { id: 'history', title: 'History', description: 'Recent billable task runs', path: '/billing/history' },
+    { id: 'plans', title: 'Plans', description: 'Subscription tiers (contact sales)', path: '/billing/plans' },
+  ],
+  plansNote: 'Subscription plans are provisioned by Gentic sales. Usage below reflects metered task billing.',
+} as const;
+
+export const genticSupportPage = {
+  title: 'Support & Documentation',
+  subtitle: 'Help resources for operating the Gentic platform console.',
+  categories: [
+    { id: 'help', title: 'Help center', description: 'Common operator tasks', path: '/support/help' },
+    { id: 'api-docs', title: 'API docs', description: 'Gentic admin API overview', path: '/support/api-docs' },
+    { id: 'contact', title: 'Contact', description: 'Reach platform support', path: '/support/contact' },
+    { id: 'training', title: 'Training', description: 'Onboarding guides', path: '/support/training' },
+  ],
+  helpTopics: [
+    'Create agents and bind knowledge collections',
+    'Ingest websites and documents into collections',
+    'Author workflows and configure schedules',
+    'Connect integrations and validate API keys',
+    'Invite teammates via Settings → Team',
+  ],
+  apiDocSections: [
+    { title: 'Agents', path: '/api/gentic/admin/agents' },
+    { title: 'Knowledge', path: '/api/gentic/admin/knowledge/collections' },
+    { title: 'Workflows', path: '/api/gentic/admin/workflows' },
+    { title: 'Integrations', path: '/api/gentic/admin/integrations/connections' },
+    { title: 'Settings', path: '/api/gentic/admin/settings' },
+    { title: 'Observability', path: '/api/gentic/admin/observability/summary' },
+  ],
+  contactEmail: 'support@gentic.in',
+  trainingLinks: [
+    { label: 'Gentic Dashboard build plan', href: '/docs/Gentic-Dashboard-Build-Plan.md' },
+    { label: 'Askable platform architecture', href: 'https://github.com' },
+  ],
+} as const;
+
+export const genticAgentCreateTemplates = [
+  {
+    id: 'template-support',
+    name: 'Customer Support Agent',
+    description: 'Answer FAQs and troubleshoot issues using your knowledge collections.',
+    category: 'support',
+    icon: '🎧',
+    features: ['Knowledge retrieval', 'Escalation hooks'],
+    estimatedSetupTime: '10 min',
+    useCases: ['Support', 'Help desk'],
+    type: 'support',
+    status: 'draft',
+    configuration: { description: 'Customer support agent' },
+    knowledgeSourceIds: [] as string[],
+    workflowIds: [] as string[],
+  },
+  {
+    id: 'template-qna',
+    name: 'Q&A Agent',
+    description: 'Lightweight question-answering over indexed website and document content.',
+    category: 'qna',
+    icon: '💬',
+    features: ['Collection bindings', 'Follow-up prompts'],
+    estimatedSetupTime: '5 min',
+    useCases: ['Website assistant', 'Docs search'],
+    type: 'qna',
+    status: 'draft',
+    configuration: { description: 'Q&A agent' },
+    knowledgeSourceIds: [] as string[],
+    workflowIds: [] as string[],
+  },
+] as const;
+
+export const genticCompliancePage = {
+  title: 'Compliance',
+  subtitle: 'Workspace compliance posture from ingest redaction stats and audit activity.',
+  note: 'Detailed policy configuration is managed at the platform layer. Use Security → PII and Audit for operator drill-down.',
+  categories: [
+    {
+      id: 'pii',
+      title: 'PII redaction',
+      description: 'Ingest de-identification statistics',
+      path: '/security/pii',
+    },
+    {
+      id: 'audit',
+      title: 'Audit trail',
+      description: 'Federated operator audit feed',
+      path: '/security/audit',
+    },
+    {
+      id: 'meetings',
+      title: 'Meeting compliance',
+      description: 'Meeting notes compliance workflows (demo shell)',
+      path: '/compliance/meetings',
+    },
+  ],
 } as const;

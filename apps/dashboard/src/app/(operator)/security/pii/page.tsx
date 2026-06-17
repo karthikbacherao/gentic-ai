@@ -1,1 +1,1 @@
-export { default } from '../../ai-agent/security/pii/page';
+export { default } from '../../../ai-agent/security/pii/page';

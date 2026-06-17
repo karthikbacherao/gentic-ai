@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { SubscriptionPlans } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/db';
+import BillingPlansClient from '../billing-plans-client';
 
-export default function SubscriptionPlansPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<SubscriptionPlans />
-		</Suspense>
-	);
-} 
+export default function BillingPlansPage() {
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <BillingPlansClient />
+    </Suspense>
+  );
+}

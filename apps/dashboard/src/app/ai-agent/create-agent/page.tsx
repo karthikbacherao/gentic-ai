@@ -1,27 +1,5 @@
-import { Suspense } from 'react';
-import { getAgentTemplates, getKnowledgeSources, getWorkflows, getCreateAgentCategories, getCreateAgentTypes } from '@/lib/db';
-import CreateAgentClient from './CreateAgentClient';
-import { CreateAgentSkeleton } from '@/lib/db';
+import CreateAgentApiLoader from './create-agent-api-loader';
 
-export default async function CreateAgentPage() {
-  // Fetch data server-side
-  const [templates, knowledgeSources, workflows, categories, types] = await Promise.all([
-    getAgentTemplates(),
-    getKnowledgeSources(),
-    getWorkflows(),
-    getCreateAgentCategories(),
-    getCreateAgentTypes()
-  ]);
-
-  return (
-      <Suspense fallback={<CreateAgentSkeleton />}>
-        <CreateAgentClient 
-          initialTemplates={templates}
-          initialKnowledgeSources={knowledgeSources}
-          initialWorkflows={workflows}
-          initialCategories={categories}
-          initialTypes={types}
-        />
-      </Suspense>
-  );
-} 
+export default function CreateAgentPage() {
+  return <CreateAgentApiLoader />;
+}

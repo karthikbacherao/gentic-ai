@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { DataEncryption } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/db';
+import SecurityEncryptionClient from '../security-encryption-client';
 
 export default function EncryptionPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<DataEncryption />
-		</Suspense>
-	);
-} 
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <SecurityEncryptionClient />
+    </Suspense>
+  );
+}

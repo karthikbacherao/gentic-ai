@@ -1,1 +1,1 @@
-export { default } from '../ai-agent/billing/page';
+export { default } from '../../ai-agent/billing/page';

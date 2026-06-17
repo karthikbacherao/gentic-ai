@@ -1,1 +1,1 @@
-export { default } from '../../ai-agent/settings/notifications/page';
+export { default } from '../../../ai-agent/settings/notifications/page';
