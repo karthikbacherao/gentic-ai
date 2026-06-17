@@ -8,7 +8,7 @@
  */
 
 import prisma from '@repo/database';
-import type { Prisma } from '@repo/database';
+import type { Prisma } from '@repo/database/client';
 import { computeNextCronRunAt } from './task-schedule-cron';
 import {
   buildTaskScheduleIdempotencyKey,

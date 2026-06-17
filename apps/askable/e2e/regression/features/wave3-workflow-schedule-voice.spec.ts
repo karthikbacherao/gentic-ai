@@ -573,7 +573,7 @@ test.describe('REG-FEAT-WAVE3-001: Voice schedule_workflow → AskbTaskSchedule'
       expect(fullRow?.workflowDefinitionKey).toBeTruthy();
       expect(fullRow?.nextRunAt).toBeTruthy();
     } finally {
-      if (scheduleRowId) {
+      if (scheduleRowId && process.env.WAVE3_E2E_KEEP_DATA !== '1') {
         await prisma.askbTaskSchedule.delete({ where: { id: scheduleRowId } }).catch(() => {
           /* row may already be removed */
         });

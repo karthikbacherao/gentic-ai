@@ -19,6 +19,8 @@ import {
   draftStandardSalesEmail,
   addLeadToLemlistCampaign,
   sendApprovalEmail,
+  sendSalesEmailToLead,
+  isLeadNotificationAutoApproveEnabled,
   isBusinessLead,
 } from '@/lib/workflow/lead-notification';
 
@@ -186,6 +188,46 @@ export async function POST(request: NextRequest) {
         workflowId: workflow.id,
       });
       // Non-fatal: continue to approval so sales can still review
+    }
+
+    const autoApprove = isLeadNotificationAutoApproveEnabled();
+
+    if (autoApprove) {
+      // Step 4: Auto-approve and send sales email (skip admin approval)
+      try {
+        await sendSalesEmailToLead(
+          workflow.id,
+          systemUserId,
+          leadData,
+          emailDraft,
+          stepOrder,
+          { autoApproved: true }
+        );
+        logger.info('Sales email auto-approved and sent', { workflowId: workflow.id });
+      } catch (error) {
+        logger.error('Failed to auto-send sales email', {
+          error: error instanceof Error ? error.message : String(error),
+          workflowId: workflow.id,
+        });
+        await updateWorkflowStatus(workflow.id, WorkflowStatus.FAILED);
+        throw error;
+      }
+
+      await updateWorkflowStatus(workflow.id, WorkflowStatus.COMPLETED, {
+        waitingForApproval: false,
+        autoApproved: true,
+        emailDraft,
+        demoData: demoData || null,
+        leadData,
+        isBusinessLead: isBusiness,
+      });
+
+      return NextResponse.json({
+        success: true,
+        workflowId: workflow.id,
+        message: 'Lead notification workflow completed — sales email auto-approved and sent',
+        status: 'completed',
+      });
     }
 
     // Step 4: Send approval email

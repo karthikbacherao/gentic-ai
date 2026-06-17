@@ -35,22 +35,8 @@ export type WmInstanceSummary = {
 export async function listTenantWorkflowDefinitions(
   tenantId: string,
 ): Promise<TenantWorkflowDefinition[]> {
-  const wmBase = workflowManagerBaseUrl();
-  if (wmBase) {
-    const res = await fetch(`${wmBase}/api/v1/definitions`, {
-      headers: workflowManagerAuthHeaders(),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      return filterTenantWorkflowDefinitions(
-        (json.definitions ?? []).filter(
-          (d: { tenantId?: string }) => d.tenantId === tenantId,
-        ),
-      );
-    }
-  }
-
   const prisma = (await import('@repo/database')).default;
+  // Tenant-scoped DB read — WM GET /definitions is global take:200 and omits new tenants.
   return filterTenantWorkflowDefinitions(
     await prisma.askableWmDefinition.findMany({
       where: { tenantId, workflowClass: 'TENANT', status: 'PUBLISHED' },

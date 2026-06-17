@@ -232,8 +232,8 @@ export const askableHomepageV3PricingPreview = {
       name: 'Starter',
       priceMonthly: 0,
       perMinute: 0.04,
-      blurb: 'For testing',
-      bullets: ['Sandbox minutes', 'Web embed', 'Community support'],
+      blurb: 'Inviduals & Startups',
+      bullets: ['Sandbox minutes', 'Web embed', 'CRM Integration'],
       popular: false,
     },
     {
@@ -242,7 +242,7 @@ export const askableHomepageV3PricingPreview = {
       priceMonthly: 299,
       perMinute: 0.04,
       blurb: 'The standard SME choice',
-      bullets: ['Production SLAs', 'CRM hooks', 'Analytics'],
+      bullets: ['Production SLAs', 'Advanced Data Collection', 'Analytics'],
       popular: true,
     },
     {

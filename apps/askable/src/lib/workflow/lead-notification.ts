@@ -20,6 +20,26 @@ import { WorkflowStepStatus, WorkflowUpdateType } from './workflow-manager';
 
 const logger = createLogger('lead-notification-workflow');
 
+/**
+ * When true, skip admin approval and send the drafted sales email immediately.
+ * Set LEAD_NOTIFICATION_AUTO_APPROVE=true (or 1/yes/on).
+ */
+export function isLeadNotificationAutoApproveEnabled(): boolean {
+  const raw = process.env.LEAD_NOTIFICATION_AUTO_APPROVE;
+  if (raw === undefined || String(raw).trim() === '') {
+    return false;
+  }
+  const normalized = String(raw).trim().toLowerCase();
+  if (['0', 'false', 'no', 'off'].includes(normalized)) return false;
+  return true;
+}
+
+function getSalesCcEmails(): string[] {
+  const salesEmails = process.env.SALES_EMAILS || process.env.ASKABLE_SALES_EMAILS;
+  if (!salesEmails) return [];
+  return salesEmails.split(',').map((entry) => entry.trim()).filter(Boolean);
+}
+
 export interface LeadData {
   email: string;
   name?: string;
@@ -271,8 +291,9 @@ export async function draftStandardSalesEmail(
     const standardSenderName = process.env.ASKABLE_SENDER_NAME || 'Askable Sales Team';
     const standardSenderTitle = process.env.ASKABLE_SENDER_TITLE || 'Sales';
     // Schedule demo URL (used explicitly in CTA)
-    const standardScheduleDemoUrl =
+    const askableDemoUrl =
       process.env.ASKABLE_SCHEDULE_DEMO_URL || 'https://askable.gentic.in';
+    const demoCtaLine = `See a demo of Askable - ${askableDemoUrl}`;
 
     const emailPrompt = `You are a sales email writer for Askable, an AI-powered voice assistant platform that helps businesses provide 24/7 customer support and sales assistance.
 
@@ -288,10 +309,9 @@ Write a crisp, professional sales email that:
 1. Positions Askable favorably as a solution for businesses
 2. Is personalized based on the lead's name
 3. Highlights key benefits: 24/7 availability, multilingual support, lead generation, customer support automation
-4. Encourages them to share their business website or learn more about Askable
-5. Includes a clear call-to-action to schedule a demo using this exact link: ${standardScheduleDemoUrl}
-6. Is concise (2-3 short paragraphs maximum)
-7. Has a professional but friendly tone
+4. Encourages them to learn more about Askable
+5. Is concise (2-3 short paragraphs maximum)
+6. Has a professional but friendly tone
 
 Important formatting and completeness rules:
 - The email must be fully ready to send as-is. DO NOT leave any template fields or placeholders like [Your Name], [Company], [Signature], etc.
@@ -302,18 +322,22 @@ Important formatting and completeness rules:
 - At the end of the email body, include a complete signature block, for example:
 
 Best regards,
-Askable Sales Team
-https://askable.gentic.in
+${standardSenderName}
+${standardSenderTitle}
+Askable
 
 Do NOT output generic placeholders. Always fill in the actual sender name and title as given above.
 
 Call-to-action and link rules:
-- The email MUST contain a visible call-to-action that links to ${standardScheduleDemoUrl}.
-- Use a clear, natural sentence for the CTA (e.g., \"You can schedule a demo here: ${standardScheduleDemoUrl}\").
+- The email MUST include this exact call-to-action line on its own line, copied verbatim:
+  ${demoCtaLine}
+- Place the CTA line after the main body paragraphs and before the signature.
+- Do NOT use HTML tags, markdown links, or alternate CTA wording such as "schedule a demo here".
+- The CTA line must include the full URL as plain text.
 
 Subject line should be compelling and personalized.
 
-Format your response as JSON with "subject" and "body" fields. The body should be HTML-formatted email content and must already include the complete signature block AND the working schedule-demo link.`;
+Format your response as JSON with "subject" and "body" fields. The body must be plain-text email content (no HTML tags) with blank lines between paragraphs, and must already include the exact CTA line and complete signature block.`;
 
     const genAI = new GoogleGenAI({ apiKey });
     const result = await genAI.models.generateContent({
@@ -356,9 +380,10 @@ Format your response as JSON with "subject" and "body" fields. The body should b
       emailDraft.body = responseText;
     }
 
-    // Force plain-text body: if the model still emits any HTML tags, strip them.
+    // Normalize body to plain text with preserved line breaks (handles HTML from model)
     if (typeof emailDraft.body === 'string') {
-      emailDraft.body = emailDraft.body.replace(/<\/?[^>]+(>|$)/g, '');
+      const { ensureEmailCtaLine } = await import('@/lib/email/resend');
+      emailDraft.body = ensureEmailCtaLine(emailDraft.body, demoCtaLine, askableDemoUrl);
     }
 
     await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
@@ -457,6 +482,9 @@ export async function draftSalesEmail(
       fullDemoUrl = `${emailDemoBaseUrl}/demo/${demoData.slug}`;
     }
 
+    const demoCtaUrl = fullDemoUrl || 'https://askable.gentic.in';
+    const demoCtaLine = `See a demo of Askable - ${demoCtaUrl}`;
+
     // Sender identity for signature – default to founder tone for outbound emails
     const senderName =
       process.env.ASKABLE_SENDER_NAME || 'Karthik Bacherao';
@@ -485,21 +513,24 @@ IF sequenceStage == "INITIAL":
 - Body:
   1) First line: Karthik introduces himself as founder of Gentic AI and introduces Askable in a single short sentence (e.g. \"I'm Karthik Bacherao, founder of Gentic AI – we built Askable, a voice-led AI agent for sales and customer support.\").
   2) Second short paragraph (1–2 sentences): call out one likely pain point this business/contact might have (support volume, missed leads, call-center overhead, etc.), optionally referencing any relevant detail from the lead information above, and make sure to mention how Askable addresses it.
-  3) Final line: a clear call-to-action asking them to open the personalized Askable demo built for their company, using the demo URL once (e.g. \"You can see our voice-led sales/customer support agent in action for your company here: ${fullDemoUrl}\").
+  3) Include this exact call-to-action line on its own line, copied verbatim:
+     ${demoCtaLine}
 
 IF sequenceStage == "FOLLOW_UP":
 - Subject: very short, polite follow-up (e.g. \"Quick follow-up on Askable demo\").
 - Body:
   - A short reminder that Karthik emailed a couple of days ago with a personalized Askable demo.
   - One concise sentence restating what Askable does for them.
-  - One line re-sharing the same demo URL as a clear CTA, once (e.g. \"Here’s the same demo link again: ${fullDemoUrl}\").
+  - Include this exact call-to-action line on its own line, copied verbatim:
+    ${demoCtaLine}
 
 IF sequenceStage == "FINAL":
 - Subject: clearly marked as a final reminder (e.g. starting with \"Final reminder:\" or \"Final reminder -\").
 - Body:
   - Briefly reference that this is a final reminder about their personalized Askable demo.
   - Mention that the demo is created specifically for their company and will be automatically deleted in 5 days if unused.
-  - Include one clear CTA line with the demo URL once (e.g. \"You can still explore the demo here before it expires: ${fullDemoUrl}\").
+  - Include this exact call-to-action line on its own line, copied verbatim:
+    ${demoCtaLine}
 
 Important formatting and completeness rules:
 - The email must be fully ready to send as-is. DO NOT leave any template fields or placeholders like [Your Name], [Company], [Signature], etc.
@@ -515,13 +546,16 @@ Askable Voice-led Sales & Support
 Do NOT output generic placeholders. Always fill in the actual sender name and title as given above.
 
 Call-to-action and link rules:
-- If a Demo URL is provided (see line \"Demo URL: ${fullDemoUrl}\" in the context above), you MUST include that exact URL **once** in the email body as plain text (no HTML link tags). For example: \"You can explore your personalized Askable demo here: ${fullDemoUrl}\". Do NOT change, shorten, or omit this URL.
-- The email MUST NOT contain any other URLs or hyperlinks (only the demo URL in plain text is allowed).
-- Use a clear, natural sentence for the CTA that mentions ${fullDemoUrl}.
+- The email MUST include this exact call-to-action line on its own line, copied verbatim:
+  ${demoCtaLine}
+- Place the CTA line after the main body paragraphs and before the signature.
+- Do NOT use HTML tags, markdown links, or alternate CTA wording such as "schedule a demo here".
+- The CTA line must include the full URL as plain text.
+- The email MUST NOT contain any other URLs besides the one in the CTA line.
 
 Subject line should be compelling and personalized.
 
-Format your response as JSON with "subject" and "body" fields. The body must be plain-text email content (no HTML tags) and must already include the complete signature block. Ensure the body contains the Askable demo URL exactly once, as plain text.`;
+Format your response as JSON with "subject" and "body" fields. The body must be plain-text email content (no HTML tags) and must already include the complete signature block. Ensure the body contains the exact CTA line once, as plain text.`;
 
     const genAI = new GoogleGenAI({ apiKey });
     const result = await genAI.models.generateContent({
@@ -573,9 +607,10 @@ Format your response as JSON with "subject" and "body" fields. The body must be 
       emailDraft.body = responseText;
     }
 
-    // Force plain-text body: if the model still emits any HTML tags, strip them.
+    // Normalize body to plain text with preserved line breaks (handles HTML from model)
     if (typeof emailDraft.body === 'string') {
-      emailDraft.body = emailDraft.body.replace(/<\/?[^>]+(>|$)/g, '');
+      const { ensureEmailCtaLine } = await import('@/lib/email/resend');
+      emailDraft.body = ensureEmailCtaLine(emailDraft.body, demoCtaLine, demoCtaUrl);
     }
 
     await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
@@ -871,8 +906,17 @@ export async function sendApprovalEmail(
     const approvalUrl = `${baseUrl}/api/lead-notification-workflow/approve?workflowId=${workflowId}`;
     const editUrl = `${baseUrl}/api/lead-notification-workflow/edit?workflowId=${workflowId}`;
 
-    // Import email utilities
-    const { sendEmail } = await import('@/lib/email');
+    const {
+      sendResendEmail,
+      escapeHtml,
+      formatEmailContent,
+    } = await import('@/lib/email/resend');
+
+    const formattedDraft = formatEmailContent(emailDraft.body);
+    const draftPreviewHtml = formattedDraft.html
+      .replace(/^<!DOCTYPE html>[\s\S]*?<body[^>]*>/i, '')
+      .replace(/<\/body>[\s\S]*$/i, '')
+      .trim();
 
     const approvalEmailHtml = `
 <!DOCTYPE html>
@@ -964,18 +1008,18 @@ export async function sendApprovalEmail(
 
   <div class="lead-info">
     <h3>Lead Information</h3>
-    <p><strong>Name:</strong> ${leadData.name || 'Not provided'}</p>
-    <p><strong>Email:</strong> ${leadData.email}</p>
-    <p><strong>Phone:</strong> ${leadData.phoneNumber || 'Not provided'}</p>
-    ${leadData.website ? `<p><strong>Website:</strong> ${leadData.website}</p>` : ''}
-    ${leadData.businessName ? `<p><strong>Business:</strong> ${leadData.businessName}</p>` : ''}
-    <p><strong>Workflow ID:</strong> ${workflowId}</p>
+    <p><strong>Name:</strong> ${escapeHtml(leadData.name || 'Not provided')}</p>
+    <p><strong>Email:</strong> ${escapeHtml(leadData.email)}</p>
+    <p><strong>Phone:</strong> ${escapeHtml(leadData.phoneNumber || 'Not provided')}</p>
+    ${leadData.website ? `<p><strong>Website:</strong> ${escapeHtml(leadData.website)}</p>` : ''}
+    ${leadData.businessName ? `<p><strong>Business:</strong> ${escapeHtml(leadData.businessName)}</p>` : ''}
+    <p><strong>Workflow ID:</strong> ${escapeHtml(workflowId)}</p>
   </div>
 
   <div class="email-preview">
     <h3>Email Preview</h3>
-    <div class="email-subject">Subject: ${emailDraft.subject}</div>
-    <div class="email-body">${emailDraft.body}</div>
+    <div class="email-subject">Subject: ${escapeHtml(emailDraft.subject)}</div>
+    <div class="email-body">${draftPreviewHtml}</div>
   </div>
 
   <div class="actions">
@@ -990,7 +1034,7 @@ export async function sendApprovalEmail(
 </html>
     `.trim();
 
-    await sendEmail({
+    await sendResendEmail({
       to: emailList,
       subject: `[Approval Required] Sales Email for ${leadData.email}`,
       html: approvalEmailHtml,
@@ -1007,7 +1051,7 @@ ${leadData.businessName ? `- Business: ${leadData.businessName}` : ''}
 Email Subject: ${emailDraft.subject}
 
 Email Body:
-${emailDraft.body.replace(/<[^>]*>/g, '')}
+${formattedDraft.text}
 
 Approve: ${approvalUrl}
 Edit: ${editUrl}
@@ -1052,6 +1096,121 @@ Edit: ${editUrl}
         userId,
         WorkflowUpdateType.ERROR,
         `Failed to send approval email: ${errorMessage}`,
+        step.id
+      );
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Send the approved sales email to the lead (CC sales team).
+ */
+export async function sendSalesEmailToLead(
+  workflowId: string,
+  userId: string,
+  leadData: LeadData,
+  emailDraft: { subject: string; body: string },
+  stepOrder?: number,
+  options?: { autoApproved?: boolean }
+): Promise<{ sentTo: string; cc: string[] }> {
+  const stepId = 'send-sales-email';
+  let step: { id: string } | undefined;
+  const ccEmails = getSalesCcEmails();
+
+  try {
+    if (stepOrder !== undefined) {
+      step = await createWorkflowStep(
+        workflowId,
+        {
+          stepId,
+          title: options?.autoApproved ? 'Auto-send Sales Email' : 'Send Sales Email',
+          description: `Sending sales email to ${leadData.email}`,
+          order: stepOrder,
+        },
+        userId
+      );
+
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.RUNNING);
+      await addWorkflowUpdate(
+        workflowId,
+        userId,
+        WorkflowUpdateType.PROGRESS,
+        options?.autoApproved
+          ? `Auto-approving and sending sales email to ${leadData.email}...`
+          : `Sending sales email to ${leadData.email}...`,
+        step.id
+      );
+    }
+
+    const { formatEmailContent, sendResendEmail } = await import('@/lib/email/resend');
+    const formattedEmail = formatEmailContent(emailDraft.body);
+
+    await sendResendEmail({
+      to: leadData.email,
+      cc: ccEmails.length > 0 ? ccEmails : undefined,
+      subject: emailDraft.subject,
+      html: formattedEmail.html,
+      text: formattedEmail.text,
+    });
+
+    await updateWorkflowStatus(workflowId, WorkflowStatus.COMPLETED, {
+      emailSent: true,
+      sentAt: new Date().toISOString(),
+      recipient: leadData.email,
+      cc: ccEmails,
+      autoApproved: options?.autoApproved === true,
+      emailDraft,
+    });
+
+    if (step) {
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.COMPLETED, {
+        sentTo: leadData.email,
+        cc: ccEmails,
+        autoApproved: options?.autoApproved === true,
+      });
+    }
+
+    const successMessage = options?.autoApproved
+      ? `Sales email auto-approved and sent to ${leadData.email}${
+          ccEmails.length > 0 ? ` (CC: ${ccEmails.join(', ')})` : ''
+        }`
+      : `Sales email sent to ${leadData.email}${
+          ccEmails.length > 0 ? ` (CC: ${ccEmails.join(', ')})` : ''
+        }`;
+
+    await addWorkflowUpdate(
+      workflowId,
+      userId,
+      WorkflowUpdateType.SUCCESS,
+      successMessage,
+      step?.id
+    );
+
+    logger.info('Sales email sent successfully', {
+      workflowId,
+      to: leadData.email,
+      cc: ccEmails,
+      autoApproved: options?.autoApproved === true,
+    });
+
+    return { sentTo: leadData.email, cc: ccEmails };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error('Error sending sales email', {
+      error: errorMessage,
+      workflowId,
+      leadData,
+    });
+
+    if (step) {
+      await updateWorkflowStepStatus(step.id, WorkflowStepStatus.FAILED, undefined, errorMessage);
+      await addWorkflowUpdate(
+        workflowId,
+        userId,
+        WorkflowUpdateType.ERROR,
+        `Failed to send sales email: ${errorMessage}`,
         step.id
       );
     }

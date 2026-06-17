@@ -22,7 +22,6 @@ type Props = { content: MatrixContent };
 
 const SCALE_ONLY = new Set(['Custom Guardrails', 'Private Infrastructure']);
 const BUILD_AND_ABOVE = new Set([
-  'CRM Integrations (Salesforce/HubSpot)',
   'Secure Data Collection',
   'Emotional Intelligence NLU',
 ]);

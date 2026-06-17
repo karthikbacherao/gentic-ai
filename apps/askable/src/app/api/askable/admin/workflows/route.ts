@@ -59,11 +59,6 @@ function summarizeDependencyIssues(issues: DependencyIssue[]): string {
   return 'Workflow dependency validation failed.';
 }
 
-function stripCompiledGraph<T extends { compiledGraphJson?: unknown }>(definition: T) {
-  const { compiledGraphJson: _compiledGraphJson, ...rest } = definition;
-  return rest;
-}
-
 const registerSchema = z.object({
   action: z.literal('register'),
   definitionKey: z.string().min(1),
@@ -105,22 +100,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
 
-  const wmBase = workflowManagerBaseUrl();
-  if (wmBase) {
-    const res = await fetch(`${wmBase}/api/v1/definitions`, {
-      headers: workflowManagerAuthHeaders(),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      const definitions = filterTenantWorkflowDefinitions(
-        (json.definitions ?? [])
-          .filter((d: { tenantId?: string }) => d.tenantId === session.tenantId)
-          .map(stripCompiledGraph),
-      );
-      return NextResponse.json({ success: true, definitions, source: 'workflow-manager' });
-    }
-  }
-
+  // Tenant-scoped DB read — do not proxy WM GET /definitions (global take:200 omit new tenants).
   const definitions = filterTenantWorkflowDefinitions(
     await prisma.askableWmDefinition.findMany({
       where: { tenantId: session.tenantId, workflowClass: 'TENANT' },

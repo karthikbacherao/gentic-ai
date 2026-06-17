@@ -15,10 +15,10 @@ export const askablePricingPageContent = {
       {
         id: 'starter',
         name: 'Starter',
-        tagline: 'For the curious.',
+        tagline: 'For Inviduals and Startups.',
         baseMonthly: 0,
         perMinute: 0.04,
-        features: ['10 free minutes', 'Standard voices', 'Community support'],
+        features: ['10 free minutes', 'Website/PDF Ingestion', 'CRM Integration'],
         recommended: false,
       },
       {
@@ -27,7 +27,7 @@ export const askablePricingPageContent = {
         tagline: 'The SME Standard.',
         baseMonthly: 299,
         perMinute: 0.04,
-        features: ['Full feature access', 'Document Champion (PDF ingestion)', '24/7 support'],
+        features: ['Full feature access', 'Advanced Data Collection', '24/7 support'],
         recommended: true,
       },
       {
@@ -36,7 +36,7 @@ export const askablePricingPageContent = {
         tagline: 'For High-Volume Brands.',
         baseMonthly: 499,
         perMinute: 0.03,
-        features: ['Custom Workflows', 'Priority API access', 'Dedicated Account Manager'],
+        features: ['Custom Workflows', 'Custom Guardrails', 'Dedicated Account Manager'],
         recommended: false,
       },
     ],
@@ -48,7 +48,7 @@ export const askablePricingPageContent = {
         name: 'Voice Quality',
         items: [
           { label: 'Sub-second latency', hint: 'Median response latency in normal workloads.' },
-          { label: '45+ languages', hint: 'Out-of-the-box multilingual support.' },
+          { label: '45+ languages', hint: 'Out-of-the-boxDocument Champion (PDF ingestion) multilingual support.' },
           { label: 'Emotional Intelligence NLU', hint: 'Sentiment-aware response and escalation logic.' },
         ],
       },

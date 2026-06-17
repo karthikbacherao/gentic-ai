@@ -8,8 +8,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
-import { getWorkflow, updateWorkflowStatus, addWorkflowUpdate, WorkflowStatus, WorkflowUpdateType } from '@/lib/workflow/workflow-manager';
-import { sendEmail } from '@/lib/email';
+import { getWorkflow } from '@/lib/workflow/workflow-manager';
+import { sendSalesEmailToLead } from '@/lib/workflow/lead-notification';
 
 const logger = createLogger('send-sales-email');
 
@@ -76,51 +76,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get sales email addresses
-    const salesEmails = process.env.SALES_EMAILS || process.env.ASKABLE_SALES_EMAILS;
-    if (!salesEmails) {
-      logger.warn('SALES_EMAILS or ASKABLE_SALES_EMAILS not configured');
-    }
-
-    const ccEmails = salesEmails 
-      ? salesEmails.split(',').map(e => e.trim()).filter(Boolean)
-      : [];
-
-    // Send email to customer
-    await sendEmail({
-      to: leadData.email,
-      cc: ccEmails.length > 0 ? ccEmails : undefined,
-      subject: emailDraft.subject,
-      html: emailDraft.body,
-      text: emailDraft.body.replace(/<[^>]*>/g, ''), // Strip HTML for text version
-    });
-
-    // Update workflow status
-    await updateWorkflowStatus(workflowId, WorkflowStatus.COMPLETED, {
-      emailSent: true,
-      sentAt: new Date().toISOString(),
-      recipient: leadData.email,
-      cc: ccEmails,
-    });
-
-    await addWorkflowUpdate(
+    const result = await sendSalesEmailToLead(
       workflowId,
       workflow.userId,
-      WorkflowUpdateType.SUCCESS,
-      `Sales email sent to ${leadData.email}${ccEmails.length > 0 ? ` (CC: ${ccEmails.join(', ')})` : ''}`
+      leadData,
+      emailDraft
     );
-
-    logger.info('Sales email sent successfully', {
-      workflowId,
-      to: leadData.email,
-      cc: ccEmails,
-    });
 
     return NextResponse.json({
       success: true,
       message: 'Sales email sent successfully',
-      sentTo: leadData.email,
-      cc: ccEmails,
+      sentTo: result.sentTo,
+      cc: result.cc,
     });
   } catch (error) {
     logger.error('Error sending sales email', {

@@ -28,9 +28,13 @@ vi.mock('@/lib/admin/service-urls', () => ({
 
 vi.mock('@repo/database', () => ({
   default: {
-    askableWmDefinition: { findMany: vi.fn(async () => []) },
+    askableWmDefinition: {
+      findMany: vi.fn(async () => []),
+    },
   },
 }));
+
+import prisma from '@repo/database';
 
 const emailWorkflowGraph = {
   schemaVersion: 1,
@@ -66,6 +70,51 @@ describe('/api/askable/admin/workflows', () => {
   afterEach(() => {
     global.fetch = originalFetch;
     vi.restoreAllMocks();
+  });
+
+  it('GET lists tenant workflows from database scoped to session tenantId', async () => {
+    const tenantRow = {
+      id: 'def-tenant-1',
+      tenantId: 'tenant-1',
+      definitionKey: 'tenant.notify',
+      definitionVersion: '1.0.0',
+      workflowClass: 'TENANT',
+      status: 'PUBLISHED',
+      policySnapshotHash: 'abc123',
+      sourceMarkdown: '# Workflow',
+      createdAt: new Date('2026-06-01'),
+      updatedAt: new Date('2026-06-01'),
+    };
+    const systemRow = {
+      ...tenantRow,
+      id: 'def-system',
+      definitionKey: 'knowledge.ingest.page',
+      workflowClass: 'SYSTEM',
+    };
+
+    vi.mocked(prisma.askableWmDefinition.findMany).mockResolvedValue([
+      tenantRow,
+      systemRow,
+    ] as never);
+
+    const { GET } = await import('@/app/api/askable/admin/workflows/route');
+    const res = await GET(new NextRequest('http://localhost/api/askable/admin/workflows'));
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.source).toBe('database');
+    expect(json.definitions).toHaveLength(1);
+    expect(json.definitions[0]).toMatchObject({
+      definitionKey: 'tenant.notify',
+      definitionVersion: '1.0.0',
+      tenantId: 'tenant-1',
+    });
+    expect(prisma.askableWmDefinition.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: 'tenant-1', workflowClass: 'TENANT' },
+      }),
+    );
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('POST compile returns 422 with dependencyIssues when integrations missing', async () => {

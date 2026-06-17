@@ -23,6 +23,8 @@ node_modules
 
 # Testing
 coverage
+apps/askable/scripts/fixtures/latest-workflow-voice-fixture.json
+apps/askable/scripts/fixtures/latest-onboarding-fixture.json
 
 # Turbo
 .turbo

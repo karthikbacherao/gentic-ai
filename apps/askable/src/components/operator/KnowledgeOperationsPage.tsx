@@ -471,6 +471,7 @@ export function KnowledgeOperationsPage() {
       },
     },
     {
+      field: 'createdAt',
       headerName: 'Created',
       width: 180,
       valueFormatter: (v) => (v ? new Date(String(v)).toLocaleString() : '—'),

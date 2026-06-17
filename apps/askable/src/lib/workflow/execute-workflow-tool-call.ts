@@ -81,7 +81,7 @@ export async function handleWorkflowToolCall(
           taskDescription:
             typeof argRecord.taskDescription === 'string' ? argRecord.taskDescription : undefined,
         });
-        if (!resolved.ok) {
+        if (resolved.ok === false) {
           return {
             id,
             name,
@@ -138,7 +138,7 @@ export async function handleWorkflowToolCall(
           taskDescription:
             typeof argRecord.taskDescription === 'string' ? argRecord.taskDescription : undefined,
         });
-        if (!resolved.ok) {
+        if (resolved.ok === false) {
           return {
             id,
             name,
