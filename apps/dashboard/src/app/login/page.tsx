@@ -1,18 +1,23 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthForm } from '@repo/ui/components/auth';
 import type { AuthFormProps } from '@repo/ui/components/auth';
 import { useAuth } from '@/contexts/AuthContext';
+import { mapGenticAuthError } from '@/lib/gentic/auth-errors';
 import {
+  genticAuthDemoCredentials,
   genticAuthFormCopy,
   genticAuthFormIds,
   genticAuthPage,
+  showGenticAuthDemoCredentials,
 } from '@/cms/gentic-dashboard';
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login } = useAuth();
+  const showDemoCredentials = showGenticAuthDemoCredentials(searchParams);
 
   const onAuthenticate: AuthFormProps['onAuthenticate'] = async ({
     email,
@@ -20,13 +25,13 @@ export default function LoginPage() {
     name,
     mode,
   }) => {
-    const success = await login(
+    const result = await login(
       email,
       password,
       mode === 'signup' ? name : undefined,
     );
-    if (!success) {
-      throw new Error(genticAuthPage.authFailedMessage);
+    if (!result.success) {
+      throw new Error(mapGenticAuthError(result.error, mode));
     }
   };
 
@@ -39,6 +44,7 @@ export default function LoginPage() {
         tagline: genticAuthPage.tagline,
         onboardingSteps: genticAuthPage.onboardingSteps,
       }}
+      demoCredentials={showDemoCredentials ? genticAuthDemoCredentials : undefined}
       onAuthenticate={onAuthenticate}
       onSuccess={() => {
         router.push(genticAuthPage.postLoginPath);

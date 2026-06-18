@@ -1,19 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import {
+  MISSING_SUPABASE_MESSAGE,
+  resolveSupabaseServerConfig,
+} from '@/lib/supabase-server-config';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const supabase = createClient(supabaseUrl, supabaseKey);
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
-export async function POST(request: NextRequest) {
+export async function POST(_request: NextRequest) {
   try {
+    const supabaseConfig = resolveSupabaseServerConfig();
+    if ('error' in supabaseConfig) {
+      return NextResponse.json({ error: MISSING_SUPABASE_MESSAGE }, { status: 500 });
+    }
+
+    const supabase = createClient(supabaseConfig.url, supabaseConfig.anonKey);
     const { error } = await supabase.auth.signOut();
 
     if (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
     return NextResponse.json({
@@ -22,9 +28,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Logout error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

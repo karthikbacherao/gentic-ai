@@ -40,6 +40,7 @@ export const genticAuthFormIds = {
   submit: 'gentic-auth-submit',
   error: 'gentic-auth-error',
   toggleMode: 'gentic-auth-toggle-mode',
+  demoNote: 'gentic-auth-demo-note',
 } as const;
 
 /** Stable ids for operator forms (GD-14b / GD-14f). */
@@ -60,7 +61,33 @@ export const genticAuthFormCopy = {
   togglePromptSignUp: 'Already have an account? ',
   authFailedMessage: 'Authentication failed. Please check your credentials.',
   networkErrorMessage: 'Network error. Please try again.',
+  invalidCredentialsSignIn:
+    'Wrong email or password. If you have not signed up yet, use Create account instead of Sign in.',
+  userAlreadyRegistered: 'An account with this email already exists. Sign in instead.',
+  emailNotConfirmed: 'Check your email to confirm your account, then sign in.',
 } as const;
+
+/** Demo login shown on the auth page (matches `gentic-dashboard-demo` seed). */
+export const genticAuthDemoCredentials = {
+  title: 'Demo credentials',
+  email: 'demo@gentic.in',
+  password: 'demo-password',
+  hint: 'Use demo credentials to log in to see a demo of the Gentic dashboard.',
+} as const;
+
+/** Query param to reveal demo credentials on `/login` (e.g. `?demo` or `?demo=1`). */
+export const genticAuthDemoCredentialsQueryParam = 'demo';
+
+export function showGenticAuthDemoCredentials(
+  searchParams: Pick<URLSearchParams, 'get'> | null | undefined,
+): boolean {
+  const value = searchParams?.get(genticAuthDemoCredentialsQueryParam);
+  if (value === null || value === undefined) {
+    return false;
+  }
+  const normalized = value.trim().toLowerCase();
+  return normalized === '' || normalized === '1' || normalized === 'true' || normalized === 'yes';
+}
 
 export const genticAuthPage = {
   productName: 'Gentic Dashboard',

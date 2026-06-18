@@ -8,4 +8,5 @@
 import './seed'; // Website agent + default users and WA* tables
 //import './seed-data/test-seed'; // TEST* models for analytics-style data
 import './seed-data/seed-core'; // Core auth, tasks, workflows, Askable, onboarding models
+import './seed-data/gentic-dashboard-demo'; // Gentic Dashboard demo@gentic.in fixture (GD-17a)
 

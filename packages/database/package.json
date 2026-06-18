@@ -27,6 +27,8 @@
     "build:staging": "dotenv -e .env.staging -- prisma generate",
     "db:seed:dev": "dotenv -e .env.development -- tsx prisma/seed.ts",
     "db:seed:staging": "dotenv -e .env.staging -- tsx prisma/seed.ts",
+    "db:seed:gentic-demo": "dotenv -e .env.development -- tsx prisma/seed-data/gentic-dashboard-demo.ts",
+    "db:seed:gentic-demo:prod": "dotenv -e .env.production -- tsx prisma/seed-data/gentic-dashboard-demo.ts",
     "deploy:dev": "dotenv -e .env.development -- prisma migrate deploy",
     "deploy:staging": "dotenv -e .env.staging -- prisma migrate deploy",
     "deploy:prod": "dotenv -e .env.production -- prisma migrate deploy",

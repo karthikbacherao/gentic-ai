@@ -1,6 +1,7 @@
-"use client";
+'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { genticAuthFormCopy } from '@/cms/gentic-dashboard';
 
 interface User {
   id: string;
@@ -13,7 +14,11 @@ interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string, name?: string) => Promise<boolean>;
+  login: (
+    email: string,
+    password: string,
+    name?: string,
+  ) => Promise<{ success: true } | { success: false; error: string }>;
   logout: () => Promise<void>;
   checkSession: () => Promise<void>;
   getAuthHeaders: () => Record<string, string>;
@@ -83,7 +88,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return {};
   };
 
-  const login = async (email: string, password: string, name?: string): Promise<boolean> => {
+  const login = async (
+    email: string,
+    password: string,
+    name?: string,
+  ): Promise<{ success: true } | { success: false; error: string }> => {
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
@@ -91,18 +100,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ email, password, name }),
       });
 
-      const data = await response.json();
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        user?: User;
+        session?: unknown;
+      };
 
-      if (response.ok) {
+      if (response.ok && data.user) {
         localStorage.setItem('auth', JSON.stringify(data));
         setUser(data.user);
-        return true;
-      } else {
-        throw new Error(data.error || 'Login failed');
+        return { success: true };
       }
+
+      return {
+        success: false,
+        error: data.error || genticAuthFormCopy.authFailedMessage,
+      };
     } catch (error) {
-      console.error('Login failed:', error);
-      return false;
+      console.error('Login request failed:', error);
+      return { success: false, error: genticAuthFormCopy.networkErrorMessage };
     }
   };
 

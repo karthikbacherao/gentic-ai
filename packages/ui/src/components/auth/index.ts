@@ -4,4 +4,5 @@ export type {
   AuthFormCopy,
   AuthFormIds,
   AuthFormBranding,
+  AuthFormDemoCredentials,
 } from './AuthForm';

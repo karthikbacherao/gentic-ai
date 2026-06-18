@@ -14,6 +14,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import Image from 'next/image';
 import { OutlinedField } from '../forms/OutlinedField';
 
@@ -40,6 +41,7 @@ export type AuthFormIds = {
   submit: string;
   error: string;
   toggleMode: string;
+  demoNote?: string;
 };
 
 export type AuthFormBranding = {
@@ -50,10 +52,18 @@ export type AuthFormBranding = {
   logoAlt?: string;
 };
 
+export type AuthFormDemoCredentials = {
+  title: string;
+  email: string;
+  password: string;
+  hint?: string;
+};
+
 export type AuthFormProps = {
   copy: AuthFormCopy;
   formIds: AuthFormIds;
   branding: AuthFormBranding;
+  demoCredentials?: AuthFormDemoCredentials;
   onAuthenticate: (input: {
     email: string;
     password: string;
@@ -63,7 +73,14 @@ export type AuthFormProps = {
   onSuccess?: () => void;
 };
 
-export function AuthForm({ copy, formIds, branding, onAuthenticate, onSuccess }: AuthFormProps) {
+export function AuthForm({
+  copy,
+  formIds,
+  branding,
+  demoCredentials,
+  onAuthenticate,
+  onSuccess,
+}: AuthFormProps) {
   const [isLogin, setIsLogin] = React.useState(true);
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
@@ -232,7 +249,7 @@ export function AuthForm({ copy, formIds, branding, onAuthenticate, onSuccess }:
                       sx={{ py: 1.5, mt: 0.5 }}
                     >
                       {loading ? (
-                        <CircularProgress size={24} color="inherit" />
+                        <CircularProgress size={24} sx={{ color: 'common.white' }} />
                       ) : isLogin ? (
                         copy.submitSignIn
                       ) : (
@@ -263,6 +280,38 @@ export function AuthForm({ copy, formIds, branding, onAuthenticate, onSuccess }:
                     </Link>
                   </Typography>
                 </Box>
+
+                {demoCredentials ? (
+                  <Box
+                    id={formIds.demoNote ?? 'auth-demo-note'}
+                    sx={(theme) => ({
+                      mt: 2,
+                      px: 1.25,
+                      py: 0.75,
+                      borderRadius: 1,
+                      textAlign: 'center',
+                      bgcolor: alpha(theme.palette.info.main, 0.1),
+                      border: `1px solid ${alpha(theme.palette.info.main, 0.22)}`,
+                      color: theme.palette.info.dark,
+                    })}
+                  >
+                    <Typography variant="caption" component="div" sx={{ fontWeight: 600, lineHeight: 1.4 }}>
+                      {demoCredentials.title}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      component="div"
+                      sx={{ fontFamily: 'monospace', lineHeight: 1.5, display: 'block' }}
+                    >
+                      {demoCredentials.email} / {demoCredentials.password}
+                    </Typography>
+                    {demoCredentials.hint ? (
+                      <Typography variant="caption" component="div" sx={{ mt: 0.5, lineHeight: 1.4, opacity: 0.85 }}>
+                        {demoCredentials.hint}
+                      </Typography>
+                    ) : null}
+                  </Box>
+                ) : null}
               </CardContent>
             </Card>
           </Box>

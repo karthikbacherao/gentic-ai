@@ -5,7 +5,7 @@
 | **Purpose** | Ordered delivery plan for **Gentic Dashboard** at `apps/dashboard` — the internal/platform operator console on shared `Askb*` and `AskableWm*` tables, with **per-user `gentic-{userId}` tenancy** (single workspace, no switcher), **collection-based** knowledge, and **`ai-agent/*` operator UX** repurposed per PRD |
 | **Status** | Approved — Sprints 0–16 **shipped**; **Sprint 17** current (demo fixture + operator polish) |
 | **Last updated** | 2026-06-18 — User Management wired; workflow sub-pages reuse `@repo/ui`; settings/branding/notifications/api parity; skeleton loaders |
-| **Current sprint** | **Sprint 17** — Demo account fixture (`demo@gentic.in`) |
+| **Current sprint** | **Sprint 17** — complete (demo fixture + operator polish) |
 | **Approved by** | Karthik Bacherao — 2026-06-17 |
 | **Audience** | Engineering leads, platform squads, product |
 
@@ -469,7 +469,7 @@ Sprint 1 temporarily **flattened** Knowledge, Workflows, Settings, and added top
 
 | Task | Outcome | Status |
 |------|---------|--------|
-| **GD-17a** | Idempotent Prisma seed fixture: `demo@gentic.in` / `demo-password` | **Not started** |
+| **GD-17a** | Idempotent Prisma seed fixture: `demo@gentic.in` / `demo-password` | **Complete** |
 | **GD-17b** | User Management ai-agent UX + live team API on `/settings/users` | **Complete** — `SettingsTeamClient`; RBAC roles admin/manager/editor/viewer; `/settings/team` redirects |
 | **GD-17c** | Settings branding / notifications / API keys card UX | **Complete** — matches general settings pattern; border radius + custom CSS on branding |
 | **GD-17d** | Workflow sub-pages reuse `@repo/ui`; add `/workflows/status` | **Complete** — `ConditionalLogic`, `HumanEscalation`, `ApiTriggers`; instances table on status |
@@ -879,7 +879,7 @@ Markdown source
 
 | Task | Status | Outcome | Notes |
 |------|--------|---------|-------|
-| **GD-17a** | **Not started** | Idempotent seed fixture for dashboard demo login | `demo@gentic.in` / `demo-password`; details finalized during implementation |
+| **GD-17a** | **Complete** | Idempotent seed fixture for dashboard demo login | `packages/database/prisma/seed-data/gentic-dashboard-demo.ts` |
 
 **Goal:** Provide a **repeatable, idempotent** seed (invoked from `packages/database/prisma/seed.ts` or `seed-data/gentic-dashboard-demo.ts`) so engineers and staging can log into a **fully populated** Gentic operator console without manual setup or `@repo/ui` `demo-data/*` fallbacks.
 

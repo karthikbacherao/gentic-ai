@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import DatabaseService, { DatabaseOperation, SecurityContext } from '@repo/database/service';
-import { createClient } from '@supabase/supabase-js';
 import prisma from '@repo/database';
 import { isProdOperatorHost } from '@/lib/gentic/prod-operator-host';
 
@@ -28,10 +27,6 @@ function withLegacyDeprecationHeader(response: NextResponse): NextResponse {
   );
   return response;
 }
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Helper function to get user from request
 async function getUserFromRequest(request: NextRequest): Promise<SecurityContext | null> {
