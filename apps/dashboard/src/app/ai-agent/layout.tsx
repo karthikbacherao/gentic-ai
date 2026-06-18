@@ -48,6 +48,7 @@ import {
   UploadFile,
   Link as LinkIcon,
   Schedule,
+  PendingActions,
   Psychology,
 } from '@mui/icons-material';
 import OperatorAuthGate from '@/components/operator/OperatorAuthGate';
@@ -193,6 +194,13 @@ const aiAgentMenuItems: MenuItemType[] = [
           name: 'API Triggers',
           url: '/workflows/api-triggers',
           icon: <Api />,
+          section: 'AI Agent',
+          subItem: true,
+        },
+        {
+          name: 'Workflow Status',
+          url: '/workflows/status',
+          icon: <PendingActions />,
           section: 'AI Agent',
           subItem: true,
         },
@@ -379,13 +387,6 @@ const aiAgentMenuItems: MenuItemType[] = [
           name: 'Notifications',
           url: '/settings/notifications',
           icon: <Notifications />,
-          section: 'AI Agent',
-          subItem: true,
-        },
-        {
-          name: 'Team & Roles',
-          url: '/settings/team',
-          icon: <People />,
           section: 'AI Agent',
           subItem: true,
         },

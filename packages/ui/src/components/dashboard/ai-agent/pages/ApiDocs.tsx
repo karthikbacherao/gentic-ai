@@ -355,25 +355,27 @@ export default function ApiDocs({ variant = 'standard' }: ApiDocsProps) {
                             </ListItemIcon>
                             <ListItemText
                               primary={
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                  <Typography variant="subtitle1" sx={{ fontFamily: 'monospace' }}>
+                                <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                                  <Box component="span" sx={{ fontFamily: 'monospace', fontWeight: 500, fontSize: '1rem' }}>
                                     {endpoint.path}
-                                  </Typography>
+                                  </Box>
                                   {endpoint.authentication && (
                                     <Chip label="Auth Required" size="small" variant="outlined" />
                                   )}
                                 </Box>
                               }
+                              primaryTypographyProps={{ component: 'div' }}
                               secondary={
-                                <Box>
-                                  <Typography variant="body2" sx={{ mb: 1 }}>
+                                <Box component="div">
+                                  <Box component="div" sx={{ mb: 1, fontSize: '0.875rem' }}>
                                     {endpoint.description}
-                                  </Typography>
-                                  <Typography variant="caption" color="text.secondary">
+                                  </Box>
+                                  <Box component="div" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
                                     Rate limit: {endpoint.rateLimit}
-                                  </Typography>
+                                  </Box>
                                 </Box>
                               }
+                              secondaryTypographyProps={{ component: 'div' }}
                             />
                           </ListItemButton>
                         </ListItem>

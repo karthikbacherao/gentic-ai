@@ -57,7 +57,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const email = body.email ? normalizeEmail(body.email) : '';
-  const role = body.role ?? 'user';
+  const role = body.role ?? 'viewer';
 
   if (!email || !email.includes('@')) {
     return NextResponse.json({ success: false, error: 'Valid email is required' }, { status: 400 });

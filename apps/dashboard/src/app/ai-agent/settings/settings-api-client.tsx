@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   CardContent,
-  CircularProgress,
   Stack,
   Table,
   TableBody,
@@ -20,6 +19,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { genticApiSettingsPage } from '@/cms/gentic-dashboard';
+import { parseJsonResponse } from '@/lib/gentic/admin/fetch-json';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
 import { useAuth } from '@/contexts/AuthContext';
 
 type ApiKeyRow = {
@@ -30,7 +31,7 @@ type ApiKeyRow = {
 };
 
 export default function SettingsApiClient() {
-  const { getAuthHeaders, loading: authLoading } = useAuth();
+  const { getAuthHeaders, loading: authLoading, user } = useAuth();
   const [loading, setLoading] = React.useState(true);
   const [keys, setKeys] = React.useState<ApiKeyRow[]>([]);
   const [name, setName] = React.useState('');
@@ -42,13 +43,14 @@ export default function SettingsApiClient() {
     const headers = getAuthHeaders();
     if (!headers.Authorization) {
       setLoading(false);
+      setError('Sign in to manage API keys.');
       return;
     }
     setLoading(true);
     setError(null);
     try {
       const res = await fetch('/api/gentic/admin/api-keys', { headers, cache: 'no-store' });
-      const json = await res.json();
+      const json = await parseJsonResponse<{ keys?: ApiKeyRow[]; error?: string }>(res);
       if (!res.ok) throw new Error(json.error ?? 'Failed to load API keys');
       setKeys(json.keys ?? []);
     } catch (err) {
@@ -59,8 +61,14 @@ export default function SettingsApiClient() {
   }, [getAuthHeaders]);
 
   React.useEffect(() => {
-    if (!authLoading) void load();
-  }, [authLoading, load]);
+    if (authLoading) return;
+    if (!user) {
+      setLoading(false);
+      setError('Sign in to manage API keys.');
+      return;
+    }
+    void load();
+  }, [authLoading, user, load]);
 
   const createKey = async () => {
     if (!name.trim()) return;
@@ -73,7 +81,7 @@ export default function SettingsApiClient() {
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ name: name.trim() }),
       });
-      const json = await res.json();
+      const json = await parseJsonResponse<{ key?: { secret?: string }; error?: string }>(res);
       if (!res.ok) throw new Error(json.error ?? 'Failed to create API key');
       setCreatedSecret(json.key?.secret ?? null);
       setName('');
@@ -93,7 +101,7 @@ export default function SettingsApiClient() {
         method: 'DELETE',
         headers: getAuthHeaders(),
       });
-      const json = await res.json();
+      const json = await parseJsonResponse<{ error?: string }>(res);
       if (!res.ok) throw new Error(json.error ?? 'Failed to delete API key');
       await load();
     } catch (err) {
@@ -104,19 +112,15 @@ export default function SettingsApiClient() {
   };
 
   if (authLoading || loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <AIAgentDashboardSkeleton />;
   }
 
   return (
-    <Box sx={{ maxWidth: 900 }}>
+    <Box sx={{ width: '100%', maxWidth: { sm: '100%', md: '1100px' } }}>
       <Typography variant="h4" gutterBottom>
         {genticApiSettingsPage.title}
       </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+      <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
         {genticApiSettingsPage.subtitle}
       </Typography>
 
@@ -129,6 +133,12 @@ export default function SettingsApiClient() {
 
       <Card variant="outlined" sx={{ mb: 3 }}>
         <CardContent>
+          <Typography variant="h6" gutterBottom>
+            Create API key
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Keys authenticate programmatic access to Gentic admin APIs. Store secrets securely.
+          </Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField
               label="Key name"
@@ -148,36 +158,59 @@ export default function SettingsApiClient() {
         </CardContent>
       </Card>
 
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>Name</TableCell>
-            <TableCell>Prefix</TableCell>
-            <TableCell>Created</TableCell>
-            <TableCell align="right">Actions</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {keys.map((row) => (
-            <TableRow key={row.id}>
-              <TableCell>{row.name}</TableCell>
-              <TableCell>{row.prefix}</TableCell>
-              <TableCell>{new Date(row.createdAt).toLocaleString()}</TableCell>
-              <TableCell align="right">
-                <Button
-                  size="small"
-                  color="error"
-                  startIcon={<DeleteIcon />}
-                  disabled={busy}
-                  onClick={() => void deleteKey(row.id)}
-                >
-                  Revoke
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <Card variant="outlined">
+        <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
+          <Box sx={{ px: 2, py: 2 }}>
+            <Typography variant="h6">Active keys</Typography>
+          </Box>
+          <Table size="small" sx={{ tableLayout: 'fixed' }}>
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ width: '30%', whiteSpace: 'nowrap' }}>Name</TableCell>
+                <TableCell sx={{ width: '25%', whiteSpace: 'nowrap' }}>Prefix</TableCell>
+                <TableCell sx={{ width: '25%', whiteSpace: 'nowrap' }}>Created</TableCell>
+                <TableCell align="right" sx={{ width: '20%', whiteSpace: 'nowrap' }}>
+                  Actions
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {keys.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4}>
+                    <Typography variant="body2" color="text.secondary">
+                      No API keys yet. Create one above to get started.
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                keys.map((row) => (
+                  <TableRow key={row.id} hover>
+                    <TableCell sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {row.name}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.prefix}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {new Date(row.createdAt).toLocaleString()}
+                    </TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                      <Button
+                        size="small"
+                        color="error"
+                        startIcon={<DeleteIcon />}
+                        disabled={busy}
+                        onClick={() => void deleteKey(row.id)}
+                      >
+                        Revoke
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </Box>
   );
 }

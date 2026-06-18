@@ -1,9 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { Box, CircularProgress, Typography } from '@mui/material';
+import { Suspense } from 'react';
+import { Typography } from '@mui/material';
 import { useAuth } from '@/contexts/AuthContext';
 import { genticAgentCreateTemplates } from '@/cms/gentic-dashboard';
+import { parseJsonResponse } from '@/lib/gentic/admin/fetch-json';
+import { CreateAgentSkeleton } from '@/lib/ui/loading-states';
 import CreateAgentClient from './CreateAgentClient';
 
 type LoaderProps = React.ComponentProps<typeof CreateAgentClient>;
@@ -27,9 +30,15 @@ export default function CreateAgentApiLoader() {
           fetch('/api/gentic/admin/workflows', { headers }),
         ]);
 
-        const agentsJson = await agentsRes.json();
-        const collectionsJson = await collectionsRes.json();
-        const workflowsJson = await workflowsRes.json();
+        const agentsJson = await parseJsonResponse<{ agents?: Array<Record<string, unknown>>; error?: string }>(
+          agentsRes,
+        );
+        const collectionsJson = collectionsRes.ok
+          ? await parseJsonResponse<{ collections?: Array<Record<string, unknown>> }>(collectionsRes)
+          : { collections: [] as Array<Record<string, unknown>> };
+        const workflowsJson = workflowsRes.ok
+          ? await parseJsonResponse<{ definitions?: Array<Record<string, unknown>> }>(workflowsRes)
+          : { definitions: [] as Array<Record<string, unknown>> };
 
         if (!agentsRes.ok) {
           throw new Error(agentsJson.error ?? 'Failed to load agents');
@@ -112,17 +121,16 @@ export default function CreateAgentApiLoader() {
   }, [authLoading, getAuthHeaders]);
 
   if (authLoading || (!data && !error)) {
-    return (
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <CircularProgress size={20} />
-        <Typography color="text.secondary">Loading create agent…</Typography>
-      </Box>
-    );
+    return <CreateAgentSkeleton />;
   }
 
   if (error || !data) {
     return <Typography color="error">{error ?? 'Failed to load'}</Typography>;
   }
 
-  return <CreateAgentClient {...data} />;
+  return (
+    <Suspense fallback={<CreateAgentSkeleton />}>
+      <CreateAgentClient {...data} />
+    </Suspense>
+  );
 }

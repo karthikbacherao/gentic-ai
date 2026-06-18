@@ -82,7 +82,7 @@ describe('gentic admin team route', () => {
     mockUpsert.mockResolvedValue({
       id: 'role-1',
       email: 'teammate@example.com',
-      role: 'user',
+      role: 'editor',
       tenantId: 'gentic-user-1',
       isActive: true,
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -93,7 +93,7 @@ describe('gentic admin team route', () => {
     const response = await POST(
       new NextRequest('http://localhost/api/gentic/admin/team', {
         method: 'POST',
-        body: JSON.stringify({ email: 'teammate@example.com', role: 'user' }),
+        body: JSON.stringify({ email: 'teammate@example.com', role: 'editor' }),
       }),
     );
     const json = await response.json();

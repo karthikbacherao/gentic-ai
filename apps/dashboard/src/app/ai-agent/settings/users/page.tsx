@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { TeamSettings } from "@repo/ui/dashboard/ai-agent";
 import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
+import SettingsTeamClient from '../settings-team-client';
 
 export default function UsersSettingsPage() {
-	return (
-		<Suspense fallback={<AIAgentDashboardSkeleton />}>
-			<TeamSettings />
-		</Suspense>
-	);
-} 
+  return (
+    <Suspense fallback={<AIAgentDashboardSkeleton />}>
+      <SettingsTeamClient />
+    </Suspense>
+  );
+}

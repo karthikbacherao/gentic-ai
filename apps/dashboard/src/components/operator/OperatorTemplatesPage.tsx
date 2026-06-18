@@ -1,9 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { Box, CircularProgress, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useAuth } from '@/contexts/AuthContext';
 import TemplatesClient from '@/app/ai-agent/templates/TemplatesClient';
+import { parseJsonResponse } from '@/lib/gentic/admin/fetch-json';
+import { TemplatesSkeleton } from '@/lib/ui/loading-states';
 import {
   buildTemplateCategories,
   buildTemplateStats,
@@ -36,7 +38,9 @@ export default function OperatorTemplatesPage() {
           headers,
           cache: 'no-store',
         });
-        const json = await response.json();
+        const json = await parseJsonResponse<{ agents?: Array<Record<string, unknown>>; error?: string }>(
+          response,
+        );
         if (!response.ok) {
           throw new Error(json.error ?? 'Failed to load agents');
         }
@@ -67,11 +71,7 @@ export default function OperatorTemplatesPage() {
   }, [authLoading, getAuthHeaders]);
 
   if (authLoading || (!ready && !error)) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 320 }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <TemplatesSkeleton />;
   }
 
   if (error) {

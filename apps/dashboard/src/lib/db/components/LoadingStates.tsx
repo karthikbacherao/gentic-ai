@@ -159,6 +159,37 @@ export function TemplatesSkeleton() {
   );
 }
 
+/** Grid of agent cards for the agents list loader. */
+export function AgentsGridSkeleton() {
+  return (
+    <Box sx={{ width: '100%', maxWidth: { sm: '100%', md: '1700px' } }}>
+      <Box sx={{ mb: 3 }}>
+        <Skeleton variant="text" width="40%" height={48} sx={{ mb: 1 }} />
+        <Skeleton variant="text" width="60%" height={24} />
+      </Box>
+      <Grid container spacing={3} sx={{ mb: 3 }}>
+        {[1, 2, 3, 4].map((stat) => (
+          <Grid key={stat} size={{ xs: 12, sm: 6, lg: 3 }}>
+            <Card>
+              <CardContent>
+                <Skeleton variant="text" width="50%" height={24} sx={{ mb: 1 }} />
+                <Skeleton variant="text" width="30%" height={36} />
+              </CardContent>
+            </Card>
+          </Grid>
+        ))}
+      </Grid>
+      <Grid container spacing={3}>
+        {[1, 2, 3, 4, 5, 6].map((card) => (
+          <Grid key={card} size={{ xs: 12, sm: 6, lg: 4 }}>
+            <AgentCardSkeleton />
+          </Grid>
+        ))}
+      </Grid>
+    </Box>
+  );
+}
+
 // Skeleton for agent cards
 export function AgentCardSkeleton() {
   return (

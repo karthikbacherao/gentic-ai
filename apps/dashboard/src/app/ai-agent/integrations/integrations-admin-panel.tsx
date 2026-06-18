@@ -25,6 +25,8 @@ import { PHASE1_OPERATION_IDS, useIntegrationsOps } from '@/lib/gentic/integrati
 type IntegrationsAdminPanelProps = {
   ops: ReturnType<typeof useIntegrationsOps>;
   showConnectionList?: boolean;
+  layout?: 'split' | 'formOnly';
+  allowedVendors?: string[];
 };
 
 function ScopingPanel({ bundle }: { bundle: IntegrationScopingBundle }) {
@@ -54,9 +56,16 @@ function ScopingPanel({ bundle }: { bundle: IntegrationScopingBundle }) {
 export default function IntegrationsAdminPanel({
   ops,
   showConnectionList = true,
+  layout = 'split',
+  allowedVendors,
 }: IntegrationsAdminPanelProps) {
   const newSecretField = connectionSecretFieldMeta(ops.newVendor);
   const rotateSecretField = connectionSecretFieldMeta(ops.selected?.vendor ?? 'hubspot');
+  const formOnly = layout === 'formOnly';
+  const vendorOptions = allowedVendors
+    ? ops.vendors.filter((vendor) => allowedVendors.includes(vendor.id))
+    : ops.vendors;
+  const FormWrapper = formOnly ? Box : Paper;
 
   return (
     <Stack spacing={2}>
@@ -99,8 +108,8 @@ export default function IntegrationsAdminPanel({
           </Paper>
         )}
 
-        <Stack spacing={2} sx={{ flex: 2 }}>
-          <Paper sx={{ p: 2 }}>
+        <Stack spacing={2} sx={{ flex: formOnly ? 1 : 2 }}>
+          <FormWrapper sx={formOnly ? undefined : { p: 2 }}>
             <Typography variant="subtitle1" gutterBottom>
               Add connection
             </Typography>
@@ -112,7 +121,7 @@ export default function IntegrationsAdminPanel({
                 onChange={(e) => ops.setNewVendor(e.target.value)}
                 size="small"
               >
-                {ops.vendors.map((v) => (
+                {vendorOptions.map((v) => (
                   <MenuItem key={v.id} value={v.id}>
                     {v.label}
                   </MenuItem>
@@ -147,10 +156,10 @@ export default function IntegrationsAdminPanel({
                 Validate & save key
               </Button>
             </Stack>
-          </Paper>
+          </FormWrapper>
 
           {ops.selected && (
-            <Paper sx={{ p: 2 }}>
+            <FormWrapper sx={formOnly ? undefined : { p: 2 }}>
               <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
                 <Typography variant="subtitle1">
                   {ops.selected.displayName ?? ops.selected.vendor}
@@ -198,7 +207,7 @@ export default function IntegrationsAdminPanel({
                   Soft delete
                 </Button>
               </Stack>
-            </Paper>
+            </FormWrapper>
           )}
         </Stack>
       </Stack>

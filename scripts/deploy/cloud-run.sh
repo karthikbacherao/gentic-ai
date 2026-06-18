@@ -4,7 +4,7 @@
 # Usage:
 #   ./scripts/deploy/cloud-run.sh <service>
 #
-# Services: askable | askable-ws | askable-wm | askable-mem | knowledge-source
+# Services: askable | askable-ws | askable-wm | askable-mem | knowledge-source | dashboard
 #
 # Env overrides: GCP_PROJECT_ID, GCP_REGION, REDIS_HOST, REDIS_PORT, DATABASE_URL, SUPABASE_*
 #
@@ -29,6 +29,7 @@ Services:
   askable-wm | wm      → askable-wm
   askable-mem | mem    → askable-mem
   knowledge-source | ks → knowledge-source-app
+  dashboard | dash   → dashboard-app
 
 Examples:
   REDIS_HOST=10.0.0.5 ./scripts/deploy/cloud-run.sh askable
@@ -132,6 +133,12 @@ deploy_cloud_run() {
   add_build_env_if_set SUPABASE_SERVICE_KEY "${SUPABASE_SERVICE_KEY:-}"
   add_build_env_if_set FIRECRAWL_API_KEY "${FIRECRAWL_API_KEY:-}"
   add_build_env_if_set FIRECRAWL_BASE_URL "${FIRECRAWL_BASE_URL:-}"
+  add_build_env_if_set NEXT_PUBLIC_KNOWLEDGE_SOURCE_BASE_URL "${NEXT_PUBLIC_KNOWLEDGE_SOURCE_BASE_URL:-${KNOWLEDGE_SOURCE_BASE_URL:-}}"
+  add_build_env_if_set NEXT_PUBLIC_ASKABLE_PLAYGROUND_URL "${NEXT_PUBLIC_ASKABLE_PLAYGROUND_URL:-}"
+  add_env_if_set KNOWLEDGE_SOURCE_BASE_URL "${KNOWLEDGE_SOURCE_BASE_URL:-${NEXT_PUBLIC_KNOWLEDGE_SOURCE_BASE_URL:-}}"
+  add_env_if_set WORKFLOW_MANAGER_BASE_URL "${WORKFLOW_MANAGER_BASE_URL:-}"
+  add_env_if_set WORKFLOW_MANAGER_API_TOKEN "${WORKFLOW_MANAGER_API_TOKEN:-${AGENT_MEM_API_TOKEN:-}}"
+  add_env_if_set GENTIC_OPERATOR_PROD_HOST "${GENTIC_OPERATOR_PROD_HOST:-}"
 
   local build_env_str="" runtime_env_str=""
   if ((${#BUILD_ENV[@]} > 0)); then
@@ -201,6 +208,10 @@ case "$SERVICE" in
     ;;
   knowledge-source|ks)
     deploy_cloud_run knowledge-source apps/knowledge-source/Dockerfile knowledge-source-app 300 0 0
+    ;;
+  dashboard|dash)
+    warn_if_missing_supabase dashboard
+    deploy_cloud_run dashboard apps/dashboard/Dockerfile dashboard-app 300 0 0
     ;;
   -h|--help|help)
     usage

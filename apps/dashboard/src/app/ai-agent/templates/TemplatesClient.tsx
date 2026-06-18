@@ -140,7 +140,7 @@ export default function TemplatesClient({
   const handleCreateAgent = () => {
     if (selectedTemplate) {
       setCreateDialogOpen(false);
-      router.push('/agents/create');
+      router.push(`/agents/create?templateId=${encodeURIComponent(selectedTemplate.id)}`);
       setSnackbar({
         open: true,
         message: `Creating agent from "${selectedTemplate.name}" template...`,
@@ -266,7 +266,7 @@ export default function TemplatesClient({
         <Button
           variant="contained"
           startIcon={<AddIcon />}
-          onClick={() => router.push('/ai-agent/create-agent')}
+          onClick={() => router.push('/agents/create')}
         >
           Create Template
         </Button>

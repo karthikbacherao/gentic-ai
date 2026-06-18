@@ -1235,7 +1235,7 @@ model AskbTenant {
 model AskbUserRole {
   id        String   @id @default(cuid())
   email     String // User's email address
-  role      String // admin, user, viewer
+  role      String // admin, manager, editor, viewer (legacy: user)
   tenantId  String // Tenant identifier (app, website, etc.)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())

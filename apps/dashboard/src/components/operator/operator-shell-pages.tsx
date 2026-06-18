@@ -101,7 +101,7 @@ function useShellReady() {
 
 export function OperatorAnalyticsPage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading analytics…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return (
     <Analytics
       title={genticAnalyticsPage.title}
@@ -115,7 +115,7 @@ export function OperatorAnalyticsPage() {
 
 export function OperatorAnalyticsPerformancePage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading performance…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return (
     <PerformanceDashboard
       title="Performance Dashboard"
@@ -127,7 +127,7 @@ export function OperatorAnalyticsPerformancePage() {
 
 export function OperatorAnalyticsLeadsPage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading widget metrics…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   const leadStats = mapWidgetSummaryToLeadStats(shell.widgets.summary);
   return (
     <LeadMetrics
@@ -144,7 +144,7 @@ export function OperatorAnalyticsLeadsPage() {
 
 export function OperatorAnalyticsReportsPage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading reports…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return (
     <CustomReports
       title="Custom Reports"
@@ -157,7 +157,7 @@ export function OperatorAnalyticsReportsPage() {
 
 export function OperatorSecurityPage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading security…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return (
     <Security
       title={genticSecurityPage.title}
@@ -169,7 +169,7 @@ export function OperatorSecurityPage() {
 
 export function OperatorSecurityAuditPage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading audit logs…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return (
     <AuditLogs
       title="Audit logs"
@@ -181,7 +181,7 @@ export function OperatorSecurityAuditPage() {
 
 export function OperatorSecurityPiiPage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading PII stats…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return <PIIHandling />;
 }
 
@@ -197,7 +197,7 @@ export function OperatorSecurityRbacPage() {
 
 export function OperatorCompliancePage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading compliance…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return (
     <Compliance />
   );
@@ -248,7 +248,7 @@ export function OperatorSupportTrainingPage() {
 
 export function OperatorBillingPage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading billing…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return (
     <BillingOverview
       title={genticBillingPage.title}
@@ -265,13 +265,13 @@ export function OperatorBillingPage() {
 
 export function OperatorBillingUsagePage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading usage…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return <UsageTracking />;
 }
 
 export function OperatorBillingHistoryPage() {
   const shell = useShellReady();
-  if (shell.loading) return <OperatorShellLoading label="Loading payment history…" />;
+  if (shell.loading) return <OperatorShellLoading />;
   return <PaymentHistory />;
 }
 
@@ -336,7 +336,7 @@ function PlaygroundPreviewInner() {
   };
 
   if (loading || authLoading) {
-    return <OperatorShellLoading label="Loading playground…" />;
+    return <OperatorShellLoading />;
   }
 
   const widgetEmbedUrl = process.env.NEXT_PUBLIC_ASKABLE_PLAYGROUND_URL?.trim() ?? '';
@@ -364,7 +364,7 @@ function PlaygroundPreviewInner() {
 
 export default function OperatorPlaygroundPage() {
   return (
-    <Suspense fallback={<OperatorShellLoading label="Loading playground…" />}>
+    <Suspense fallback={<OperatorShellLoading />}>
       <PlaygroundPreviewInner />
     </Suspense>
   );

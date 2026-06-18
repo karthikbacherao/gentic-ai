@@ -3,6 +3,8 @@
 import * as React from 'react';
 import { Box, Typography } from '@mui/material';
 import { useAuth } from '@/contexts/AuthContext';
+import { parseJsonResponse } from '@/lib/gentic/admin/fetch-json';
+import { AgentsGridSkeleton } from '@/lib/ui/loading-states';
 import AgentsClient from './agents-client';
 
 type AskbAgentRow = {
@@ -58,7 +60,7 @@ export default function AgentsApiLoader() {
         const res = await fetch('/api/gentic/admin/agents', {
           headers: getAuthHeaders(),
         });
-        const json = await res.json();
+        const json = await parseJsonResponse<{ agents: AskbAgentRow[]; error?: string }>(res);
         if (!res.ok) {
           throw new Error(json.error ?? 'Failed to load agents');
         }
@@ -100,7 +102,7 @@ export default function AgentsApiLoader() {
   }, [authLoading, getAuthHeaders]);
 
   if (authLoading || (!data && !error)) {
-    return <Typography color="text.secondary">Loading agents…</Typography>;
+    return <AgentsGridSkeleton />;
   }
 
   if (error || !data) {

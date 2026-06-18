@@ -73,6 +73,22 @@ const getStatusIcon = (status: string) => {
   }
 };
 
+const dataGridNoWrapSx = {
+  border: 'none',
+  '& .MuiDataGrid-cell': {
+    borderBottom: '1px solid',
+    borderColor: 'divider',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  '& .MuiDataGrid-columnHeaderTitle': {
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+};
+
 interface PaymentHistoryProps {
   variant?: 'standard' | 'compact' | 'dense';
 }
@@ -177,13 +193,14 @@ const transactionColumns: GridColDef[] = [
   {
     field: 'description',
     headerName: 'Description',
-    width: 300,
+    flex: 1,
+    minWidth: 280,
     renderCell: (params) => (
-      <Box>
-        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+      <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
+        <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
           {params.value}
         </Typography>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" noWrap color="text.secondary" display="block">
           {params.row.id} • {params.row.paymentMethod}
         </Typography>
       </Box>
@@ -438,13 +455,7 @@ export default function PaymentHistory({ variant = 'standard' }: PaymentHistoryP
               }}
               pageSizeOptions={[5, 10, 25]}
               disableRowSelectionOnClick
-              sx={{
-                border: 'none',
-                '& .MuiDataGrid-cell': {
-                  borderBottom: '1px solid',
-                  borderColor: 'divider',
-                },
-              }}
+              sx={dataGridNoWrapSx}
             />
           </Box>
         </CardContent>

@@ -1,11 +1,6 @@
-import { Suspense } from 'react';
-import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
-import SettingsTeamClient from '../settings-team-client';
+import { redirect } from 'next/navigation';
 
+/** Legacy route — user management lives at /settings/users. */
 export default function TeamSettingsPage() {
-  return (
-    <Suspense fallback={<AIAgentDashboardSkeleton />}>
-      <SettingsTeamClient />
-    </Suspense>
-  );
+  redirect('/settings/users');
 }

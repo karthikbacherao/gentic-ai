@@ -47,13 +47,14 @@ export type GenticOperatorSettings = {
   borderRadius: number;
 };
 
-export const GENTIC_TEAM_ROLES = ['admin', 'user', 'viewer'] as const;
+export const GENTIC_TEAM_ROLES = ['admin', 'manager', 'editor', 'viewer'] as const;
 export type GenticTeamRole = (typeof GENTIC_TEAM_ROLES)[number];
 
 export type GenticTeamMember = {
   id: string;
   email: string;
-  role: GenticTeamRole;
+  /** Stored role; prefer {@link GenticTeamRole}. Legacy rows may still have `user`. */
+  role: GenticTeamRole | 'user' | (string & {});
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

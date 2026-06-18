@@ -310,7 +310,7 @@ export default function HelpCenter({ variant = 'standard' }: HelpCenterProps) {
                           </ListItemIcon>
                           <ListItemText
                             primary={
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                 {article.title}
                                 <Chip
                                   label={article.difficulty}
@@ -320,20 +320,24 @@ export default function HelpCenter({ variant = 'standard' }: HelpCenterProps) {
                               </Box>
                             }
                             secondary={
-                              <Box>
-                                <Typography variant="body2" sx={{ mb: 1 }}>
+                              <Box component="div">
+                                <Box component="div" sx={{ mb: 1, color: 'text.secondary', fontSize: '0.875rem' }}>
                                   {article.description}
-                                </Typography>
+                                </Box>
                                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                                   {article.tags.map((tag) => (
                                     <Chip key={tag} label={tag} size="small" variant="outlined" />
                                   ))}
                                 </Box>
-                                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                                <Box
+                                  component="div"
+                                  sx={{ mt: 1, color: 'text.secondary', fontSize: '0.75rem' }}
+                                >
                                   {article.readTime} • {article.category}
-                                </Typography>
+                                </Box>
                               </Box>
                             }
+                            secondaryTypographyProps={{ component: 'div' }}
                           />
                         </ListItemButton>
                       </ListItem>

@@ -1,74 +1,172 @@
-// @ts-nocheck
 'use client';
 
 import * as React from 'react';
-import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
-import Button from '@mui/material/Button';
-import Alert from '@mui/material/Alert';
-import Chip from '@mui/material/Chip';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import Paper from '@mui/material/Paper';
-import IconButton from '@mui/material/IconButton';
-import Skeleton from '@mui/material/Skeleton';
-import { Delete } from '@mui/icons-material';
-import { genticTeamSettingsPage } from '@/cms/gentic-dashboard';
-import { GENTIC_TEAM_ROLES } from '@/lib/gentic/settings/types';
+import Link from 'next/link';
+import {
+  Alert,
+  AlertTitle,
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControl,
+  Grid,
+  IconButton,
+  InputLabel,
+  MenuItem,
+  Select,
+  TextField,
+  Typography,
+} from '@mui/material';
+import {
+  Add,
+  AdminPanelSettings,
+  Delete,
+  Person,
+} from '@mui/icons-material';
+import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+import {
+  genticTeamRolePermissions,
+  genticTeamSettingsPage,
+} from '@/cms/gentic-dashboard';
+import { GENTIC_TEAM_ROLES, type GenticTeamMember, type GenticTeamRole } from '@/lib/gentic/settings/types';
 import { useTeamOps } from '@/lib/gentic/settings/use-team-ops';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
+
+const dataGridNoWrapSx = {
+  border: 'none',
+  '& .MuiDataGrid-cell': {
+    borderBottom: '1px solid',
+    borderColor: 'divider',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  '& .MuiDataGrid-columnHeaderTitle': {
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+};
+
+type MemberRow = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  status: 'active' | 'inactive';
+  lastActive: string;
+  isCurrentUser: boolean;
+};
+
+function isGenticTeamRole(role: string): role is GenticTeamRole {
+  return (GENTIC_TEAM_ROLES as readonly string[]).includes(role);
+}
+
+function formatWhen(value: string): string {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
+}
+
+function displayName(email: string): string {
+  const local = email.split('@')[0] ?? email;
+  return local.replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function mapMember(member: GenticTeamMember): MemberRow {
+  return {
+    id: member.id,
+    name: displayName(member.email),
+    email: member.email,
+    role: member.role,
+    status: member.isActive ? 'active' : 'inactive',
+    lastActive: formatWhen(member.updatedAt),
+    isCurrentUser: member.isCurrentUser,
+  };
+}
+
+function getRoleColor(role: string): 'error' | 'warning' | 'info' | 'default' {
+  switch (role) {
+    case 'admin':
+      return 'error';
+    case 'manager':
+      return 'warning';
+    case 'editor':
+      return 'info';
+    case 'viewer':
+      return 'default';
+    default:
+      return 'default';
+  }
+}
+
+function getStatusColor(status: string): 'success' | 'default' {
+  return status === 'active' ? 'success' : 'default';
+}
 
 export default function SettingsTeamClient() {
   const ops = useTeamOps();
+  const [showInviteDialog, setShowInviteDialog] = React.useState(false);
 
-  if (ops.authLoading || ops.loading) {
-    return (
-      <Stack spacing={2}>
-        <Skeleton variant="text" width={220} height={40} />
-        <Skeleton variant="rounded" width="100%" height={240} />
-      </Stack>
-    );
-  }
+  const rows = React.useMemo(() => ops.members.map(mapMember), [ops.members]);
 
-  return (
-    <Box sx={{ width: '100%', maxWidth: { sm: '100%', md: '1100px' } }}>
-      <Typography variant="h4" gutterBottom>
-        {genticTeamSettingsPage.title}
-      </Typography>
-      <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-        {genticTeamSettingsPage.subtitle}
-      </Typography>
+  const handleInvite = async () => {
+    const ok = await ops.invite();
+    if (ok) {
+      setShowInviteDialog(false);
+    }
+  };
 
-      {ops.error ? <Alert severity="error" sx={{ mb: 2 }}>{ops.error}</Alert> : null}
-
-      {ops.canManageTeam ? (
-        <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
-          <Typography variant="h6" gutterBottom>
-            Invite teammate
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {genticTeamSettingsPage.inviteHelp}
-          </Typography>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="flex-start">
-            <TextField
-              label="Email"
-              type="email"
-              value={ops.inviteEmail}
-              onChange={(e) => ops.setInviteEmail(e.target.value)}
-              sx={{ minWidth: 280, flex: 1 }}
-            />
+  const columns = React.useMemo<GridColDef<MemberRow>[]>(
+    () => [
+      {
+        field: 'name',
+        headerName: 'Member',
+        flex: 1,
+        minWidth: 220,
+        renderCell: (params) => (
+          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, overflow: 'hidden' }}>
+            <Avatar sx={{ mr: 2, width: 32, height: 32, flexShrink: 0 }}>
+              {params.row.name.charAt(0)}
+            </Avatar>
+            <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                <Typography variant="body2" component="span" noWrap sx={{ fontWeight: 500 }}>
+                  {params.value}
+                </Typography>
+                {params.row.isCurrentUser ? (
+                  <Chip label="You" size="small" sx={{ flexShrink: 0 }} />
+                ) : null}
+              </Box>
+              <Typography variant="caption" component="span" noWrap color="text.secondary" display="block">
+                {params.row.email}
+              </Typography>
+            </Box>
+          </Box>
+        ),
+      },
+      {
+        field: 'role',
+        headerName: 'Role',
+        width: 160,
+        renderCell: (params) =>
+          ops.canManageTeam &&
+          params.row.status === 'active' &&
+          !params.row.isCurrentUser &&
+          isGenticTeamRole(String(params.value)) ? (
             <TextField
               select
-              label="Role"
-              value={ops.inviteRole}
-              onChange={(e) => ops.setInviteRole(e.target.value)}
-              sx={{ minWidth: 160 }}
+              size="small"
+              value={params.value}
+              onChange={(e) => void ops.changeRole(params.row.id, e.target.value as GenticTeamRole)}
+              sx={{ minWidth: 120 }}
+              onClick={(e) => e.stopPropagation()}
             >
               {GENTIC_TEAM_ROLES.map((role) => (
                 <MenuItem key={role} value={role}>
@@ -76,82 +174,211 @@ export default function SettingsTeamClient() {
                 </MenuItem>
               ))}
             </TextField>
-            <Button
-              variant="contained"
-              onClick={() => void ops.invite()}
-              disabled={ops.inviting || !ops.inviteEmail.trim()}
+          ) : (
+            <Chip
+              label={params.value}
+              color={getRoleColor(String(params.value))}
+              size="small"
+              icon={params.value === 'admin' ? <AdminPanelSettings /> : <Person />}
+            />
+          ),
+      },
+      {
+        field: 'status',
+        headerName: 'Status',
+        width: 120,
+        renderCell: (params) => (
+          <Chip label={params.value} color={getStatusColor(String(params.value))} size="small" />
+        ),
+      },
+      {
+        field: 'lastActive',
+        headerName: 'Last updated',
+        width: 170,
+      },
+      {
+        field: 'actions',
+        headerName: 'Actions',
+        width: 100,
+        sortable: false,
+        renderCell: (params) =>
+          ops.canManageTeam && params.row.status === 'active' && !params.row.isCurrentUser ? (
+            <IconButton
+              size="small"
+              title="Deactivate member"
+              aria-label="Deactivate member"
+              onClick={() => void ops.deactivate(params.row.id)}
             >
-              {ops.inviting ? 'Inviting…' : 'Invite'}
-            </Button>
-          </Stack>
-        </Paper>
-      ) : (
+              <Delete fontSize="small" />
+            </IconButton>
+          ) : null,
+      },
+    ],
+    [ops],
+  );
+
+  if (ops.authLoading || ops.loading) {
+    return <AIAgentDashboardSkeleton />;
+  }
+
+  return (
+    <Box sx={{ width: '100%', maxWidth: { sm: '100%', md: '1700px' }, mx: 'auto', overflowX: 'hidden' }}>
+      <Typography variant="h4" gutterBottom sx={{ mb: 2 }}>
+        {genticTeamSettingsPage.title}
+      </Typography>
+      <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+        {genticTeamSettingsPage.subtitle}
+      </Typography>
+
+      {ops.error ? (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {ops.error}
+        </Alert>
+      ) : null}
+
+      {!ops.canManageTeam ? (
         <Alert severity="info" sx={{ mb: 3 }}>
           You have read-only team access. Contact a workspace admin to invite or change roles.
         </Alert>
-      )}
+      ) : null}
 
-      <TableContainer component={Paper} variant="outlined">
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Email</TableCell>
-              <TableCell>Role</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell align="right">Actions</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {ops.members.map((member) => (
-              <TableRow key={member.id} hover>
-                <TableCell>
-                  {member.email}
-                  {member.isCurrentUser ? (
-                    <Chip label="You" size="small" sx={{ ml: 1 }} />
-                  ) : null}
-                </TableCell>
-                <TableCell>
-                  {ops.canManageTeam && member.isActive && !member.isCurrentUser ? (
-                    <TextField
-                      select
-                      size="small"
-                      value={member.role}
-                      onChange={(e) => void ops.changeRole(member.id, e.target.value)}
-                      sx={{ minWidth: 120 }}
-                    >
-                      {GENTIC_TEAM_ROLES.map((role) => (
-                        <MenuItem key={role} value={role}>
-                          {role}
-                        </MenuItem>
-                      ))}
-                    </TextField>
-                  ) : (
-                    member.role
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Chip
-                    label={member.isActive ? 'active' : 'inactive'}
-                    size="small"
-                    color={member.isActive ? 'success' : 'default'}
-                  />
-                </TableCell>
-                <TableCell align="right">
-                  {ops.canManageTeam && member.isActive && !member.isCurrentUser ? (
-                    <IconButton
-                      aria-label="Deactivate member"
-                      onClick={() => void ops.deactivate(member.id)}
-                      size="small"
-                    >
-                      <Delete fontSize="small" />
-                    </IconButton>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <Grid container spacing={3} sx={{ width: '100%', overflowX: 'hidden' }}>
+        <Grid size={{ xs: 12, lg: 8 }}>
+          <Card>
+            <CardContent>
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  mb: 2,
+                  flexWrap: 'wrap',
+                  gap: 1,
+                }}
+              >
+                <Typography variant="h6">{genticTeamSettingsPage.membersCardTitle}</Typography>
+                {ops.canManageTeam ? (
+                  <Button
+                    variant="contained"
+                    startIcon={<Add />}
+                    onClick={() => setShowInviteDialog(true)}
+                  >
+                    {genticTeamSettingsPage.inviteButtonLabel}
+                  </Button>
+                ) : null}
+              </Box>
+              <Box sx={{ height: Math.max(320, rows.length * 52 + 120) }}>
+                <DataGrid
+                  rows={rows}
+                  columns={columns}
+                  initialState={{
+                    pagination: { paginationModel: { page: 0, pageSize: 10 } },
+                  }}
+                  pageSizeOptions={[5, 10, 25]}
+                  disableRowSelectionOnClick
+                  sx={dataGridNoWrapSx}
+                />
+              </Box>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        <Grid size={{ xs: 12, lg: 4 }}>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" gutterBottom sx={{ mb: 2 }}>
+                {genticTeamSettingsPage.rolePermissionsTitle}
+              </Typography>
+              {(Object.entries(genticTeamRolePermissions) as [
+                keyof typeof genticTeamRolePermissions,
+                (typeof genticTeamRolePermissions)[keyof typeof genticTeamRolePermissions],
+              ][]).map(([role, details]) => (
+                  <Box key={role} sx={{ mb: 2 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 1, gap: 1 }}>
+                      <Chip label={role} color={getRoleColor(role)} size="small" />
+                    </Box>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                      {details.description}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {details.permissions.join(' · ')}
+                    </Typography>
+                  </Box>
+              ))}
+
+            </CardContent>
+          </Card>
+        </Grid>
+
+        <Grid size={{ xs: 12 }}>
+          <Alert severity="info">
+            <AlertTitle>{genticTeamSettingsPage.rbacAlertTitle}</AlertTitle>
+            {genticTeamSettingsPage.rbacAlertBody}{' '}
+            <Button
+              component={Link}
+              href="/security/rbac"
+              variant="text"
+              size="small"
+              sx={{ p: 0, minWidth: 'auto', textTransform: 'none', verticalAlign: 'baseline' }}
+            >
+              {genticTeamSettingsPage.rbacLinkLabel}
+            </Button>
+            .
+          </Alert>
+        </Grid>
+      </Grid>
+
+      <Dialog
+        open={showInviteDialog}
+        onClose={() => setShowInviteDialog(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Invite team member</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2, mt: 0.5 }}>
+            {genticTeamSettingsPage.inviteHelp}
+          </Typography>
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                fullWidth
+                label="Email address"
+                type="email"
+                value={ops.inviteEmail}
+                onChange={(e) => ops.setInviteEmail(e.target.value)}
+                placeholder="teammate@company.com"
+              />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <FormControl fullWidth>
+                <InputLabel>Role</InputLabel>
+                <Select
+                  value={ops.inviteRole}
+                  label="Role"
+                  onChange={(e) => ops.setInviteRole(e.target.value as GenticTeamRole)}
+                >
+                  {GENTIC_TEAM_ROLES.map((role) => (
+                    <MenuItem key={role} value={role}>
+                      {role}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+          </Grid>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowInviteDialog(false)}>Cancel</Button>
+          <Button
+            variant="contained"
+            onClick={() => void handleInvite()}
+            disabled={ops.inviting || !ops.inviteEmail.trim()}
+          >
+            {ops.inviting ? 'Inviting…' : 'Send invitation'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

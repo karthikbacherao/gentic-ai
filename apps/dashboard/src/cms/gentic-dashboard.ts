@@ -109,10 +109,10 @@ export const genticSettingsPage = {
       path: '/settings/general',
     },
     {
-      id: 'team',
-      title: 'Team',
+      id: 'users',
+      title: 'User Management',
       description: 'Invite teammates and manage roles on your workspace tenant',
-      path: '/settings/team',
+      path: '/settings/users',
     },
     {
       id: 'branding',
@@ -141,9 +141,42 @@ export const genticGeneralSettingsPage = {
 } as const;
 
 export const genticTeamSettingsPage = {
-  title: 'Team',
-  subtitle: 'Invite teammates to your Gentic workspace. Members share your gentic-{userId} tenant via AskbUserRole.',
+  title: 'User Management',
+  subtitle:
+    'Invite teammates and manage roles on your Gentic workspace. Members share your gentic-{userId} tenant via AskbUserRole.',
   inviteHelp: 'Invited users receive access to this workspace when they sign in with the listed email.',
+  membersCardTitle: 'Team members',
+  inviteButtonLabel: 'Invite member',
+  rolePermissionsTitle: 'Role permissions',
+  rbacAlertTitle: 'Role-based access control (RBAC)',
+  rbacAlertBody:
+    'Team members have different levels of access based on their roles. Admins have full access, while viewers have read-only permissions.',
+  rbacLinkLabel: 'Security settings',
+} as const;
+
+export const genticTeamRolePermissions = {
+  admin: {
+    description: 'Full access to all features and settings',
+    permissions: [
+      'Manage team members',
+      'Configure agents',
+      'Access analytics',
+      'Manage billing',
+      'Security settings',
+    ],
+  },
+  manager: {
+    description: 'Can manage agents and view analytics',
+    permissions: ['Configure agents', 'Access analytics', 'Manage workflows'],
+  },
+  editor: {
+    description: 'Can edit agents and basic configurations',
+    permissions: ['Configure agents', 'Edit workflows', 'View analytics'],
+  },
+  viewer: {
+    description: 'Read-only access to agents and analytics',
+    permissions: ['View agents', 'View analytics', 'View reports'],
+  },
 } as const;
 
 export const genticBrandingSettingsPage = {
@@ -178,6 +211,97 @@ export const genticIntegrationsPage = {
   syncStatesTitle: 'Sync cursors',
   syncStatesSubtitle:
     'Per-operation sync state from IntegrationSyncState — last success, cursor, and errors for incremental pulls.',
+  stats: {
+    total: 'Total integrations',
+    connected: 'Connected',
+    syncOps: 'Sync operations',
+    configured: 'With profile',
+  },
+  categoriesTitle: 'Integration categories',
+  vendorsTitle: 'Supported vendors',
+  syncChartTitle: 'Sync performance',
+  addIntegrationLabel: 'Add new integration',
+  alerts: {
+    errorsTitle: 'Integration errors',
+    errorsBody: '{count} integration(s) need attention. Review connection keys and sync cursors.',
+    securityTitle: 'Security & compliance',
+    securityBody: 'Connection secrets are write-only and validated on save. Profiles are hashed at rest.',
+    syncTitle: 'Incremental sync',
+    syncBody: 'Sync cursors track per-operation pull state for CRM and workspace connectors.',
+  },
+  categories: [
+    {
+      id: 'crm',
+      name: 'CRM integrations',
+      path: '/integrations/crm',
+      description: 'Connect customer relationship management systems',
+      color: 'primary.main',
+    },
+    {
+      id: 'marketing',
+      name: 'Marketing automation',
+      path: '/integrations/marketing',
+      description: 'Email and marketing delivery platforms',
+      color: 'secondary.main',
+    },
+    {
+      id: 'ticketing',
+      name: 'Ticketing systems',
+      path: '/integrations/ticketing',
+      description: 'Support and telephony connectors',
+      color: 'success.main',
+    },
+    {
+      id: 'api',
+      name: 'API & workspace',
+      path: '/integrations/api',
+      description: 'Calendar, workspace, and custom API vendors',
+      color: 'warning.main',
+    },
+  ],
+} as const;
+
+export const genticApiIntegrationsPage = {
+  performanceTitle: 'API call performance',
+  quickActionsTitle: 'Quick actions',
+  quickActions: [
+    {
+      id: 'webhook',
+      label: 'Create webhook',
+      secondary: 'Set up a new webhook endpoint',
+      path: '/settings/api',
+    },
+    {
+      id: 'test',
+      label: 'Test API connection',
+      secondary: 'Verify API endpoints and credentials',
+      path: '/integrations/api',
+    },
+    {
+      id: 'security',
+      label: 'Security settings',
+      secondary: 'Configure API security and rate limits',
+      path: '/settings/api',
+    },
+    {
+      id: 'docs',
+      label: 'API documentation',
+      secondary: 'View API reference and examples',
+      path: '/support/api-docs',
+    },
+  ],
+  rateLimiting: {
+    title: 'Rate limiting',
+    body: 'API calls are rate-limited to 1000 requests per minute per API key.',
+    buttonLabel: 'View limits',
+    buttonPath: '/settings/api',
+  },
+  webhookSecurity: {
+    title: 'Webhook security',
+    body: 'All webhooks are signed with HMAC-SHA256 for security verification.',
+    buttonLabel: 'Security docs',
+    buttonPath: '/support/api-docs',
+  },
 } as const;
 
 export const genticKnowledgeQueryTracesPanel = {
@@ -247,6 +371,12 @@ export const genticWorkflowEscalationPage = {
   subtitle:
     'Monitor workflow instances awaiting human approval and review HITL transition history.',
   emptyState: 'No instances awaiting human input. Escalations appear when a workflow hits a human_approval step.',
+} as const;
+
+export const genticWorkflowStatusPage = {
+  title: 'Workflow status',
+  subtitle: 'Monitor running and completed workflow instances with status filters and step timelines.',
+  emptyState: 'No workflow instances yet. Start a run from the Workflows hub, a schedule, or an API trigger.',
 } as const;
 
 export const genticWorkflowLogicPage = {
@@ -383,6 +513,96 @@ export const genticAgentCreateTemplates = [
     type: 'qna',
     status: 'draft',
     configuration: { description: 'Q&A agent' },
+    knowledgeSourceIds: [] as string[],
+    workflowIds: [] as string[],
+  },
+  {
+    id: 'template-receptionist',
+    name: '24/7 Receptionist',
+    description: 'Greet visitors, answer common questions, and route inquiries around the clock.',
+    category: 'receptionist',
+    icon: '🛎️',
+    features: ['After-hours coverage', 'Call routing', 'FAQ handling'],
+    estimatedSetupTime: '10 min',
+    useCases: ['Front desk', 'Visitor intake', 'After-hours support'],
+    type: 'receptionist',
+    status: 'draft',
+    configuration: { description: '24/7 receptionist agent' },
+    knowledgeSourceIds: [] as string[],
+    workflowIds: [] as string[],
+  },
+  {
+    id: 'template-hr',
+    name: 'HR Assistant',
+    description: 'Answer employee policy questions, onboarding steps, and benefits FAQs.',
+    category: 'hr-assistant',
+    icon: '👥',
+    features: ['Policy lookup', 'Onboarding guides', 'Benefits FAQ'],
+    estimatedSetupTime: '15 min',
+    useCases: ['HR help desk', 'Employee self-service', 'Onboarding'],
+    type: 'hr-assistant',
+    status: 'draft',
+    configuration: { description: 'HR assistant agent' },
+    knowledgeSourceIds: [] as string[],
+    workflowIds: [] as string[],
+  },
+  {
+    id: 'template-lead-qualification',
+    name: 'Lead Qualification',
+    description: 'Qualify inbound leads with discovery questions and score fit before handoff.',
+    category: 'lead-generation',
+    icon: '🎯',
+    features: ['Lead scoring', 'Discovery questions', 'CRM handoff hooks'],
+    estimatedSetupTime: '10 min',
+    useCases: ['Inbound sales', 'Demo requests', 'Pipeline qualification'],
+    type: 'lead-generation',
+    status: 'draft',
+    configuration: { description: 'Lead qualification agent' },
+    knowledgeSourceIds: [] as string[],
+    workflowIds: [] as string[],
+  },
+  {
+    id: 'template-real-estate',
+    name: 'Real Estate Assistant',
+    description: 'Help buyers and renters with listings, neighborhood info, and viewing requests.',
+    category: 'real-estate',
+    icon: '🏠',
+    features: ['Listing search', 'Neighborhood FAQ', 'Viewing requests'],
+    estimatedSetupTime: '15 min',
+    useCases: ['Property inquiries', 'Buyer support', 'Rental assistance'],
+    type: 'real-estate',
+    status: 'draft',
+    configuration: { description: 'Real estate assistant agent' },
+    knowledgeSourceIds: [] as string[],
+    workflowIds: [] as string[],
+  },
+  {
+    id: 'template-meeting-scheduler',
+    name: 'Meeting Scheduler',
+    description: 'Find available times, collect attendee details, and confirm calendar bookings.',
+    category: 'meeting-scheduler',
+    icon: '📅',
+    features: ['Availability checks', 'Calendar booking', 'Reminder follow-ups'],
+    estimatedSetupTime: '10 min',
+    useCases: ['Sales demos', 'Consultation booking', 'Team meetings'],
+    type: 'meeting-scheduler',
+    status: 'draft',
+    configuration: { description: 'Meeting scheduler agent' },
+    knowledgeSourceIds: [] as string[],
+    workflowIds: [] as string[],
+  },
+  {
+    id: 'template-site-visit',
+    name: 'Site Visit Booking',
+    description: 'Schedule property or facility site visits with location, time, and contact capture.',
+    category: 'real-estate',
+    icon: '📍',
+    features: ['Visit scheduling', 'Location capture', 'Confirmation messages'],
+    estimatedSetupTime: '10 min',
+    useCases: ['Property tours', 'Facility walkthroughs', 'Field visit intake'],
+    type: 'site-visit-booking',
+    status: 'draft',
+    configuration: { description: 'Site visit booking agent' },
     knowledgeSourceIds: [] as string[],
     workflowIds: [] as string[],
   },

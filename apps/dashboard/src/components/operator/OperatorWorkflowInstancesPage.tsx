@@ -21,6 +21,7 @@ import {
 } from '@mui/material';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { PageHeader } from '@repo/ui/dashboard';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
 import { useWorkflowInstancesOps } from '@/lib/gentic/workflow/use-workflow-instances-ops';
 
 export type OperatorWorkflowInstancesPageProps = {
@@ -49,7 +50,7 @@ export default function OperatorWorkflowInstancesPage({
   const ops = useWorkflowInstancesOps({ defaultStatus, transitionTypes });
 
   if (ops.authLoading || ops.loading) {
-    return <Typography color="text.secondary">Loading workflow instances…</Typography>;
+    return <AIAgentDashboardSkeleton />;
   }
 
   const detail = ops.selectedDetail;

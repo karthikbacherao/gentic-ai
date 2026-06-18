@@ -43,6 +43,22 @@ import {
 } from '@mui/icons-material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 
+const dataGridNoWrapSx = {
+  border: 'none',
+  '& .MuiDataGrid-cell': {
+    borderBottom: '1px solid',
+    borderColor: 'divider',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  '& .MuiDataGrid-columnHeaderTitle': {
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+};
+
 interface TeamSettingsProps {
   variant?: 'standard' | 'compact' | 'dense';
 }
@@ -167,15 +183,15 @@ export default function TeamSettings({ variant = 'standard' }: TeamSettingsProps
       headerName: 'Name',
       width: 200,
       renderCell: (params) => (
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <Avatar src={params.row.avatar} sx={{ mr: 2, width: 32, height: 32 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, overflow: 'hidden' }}>
+          <Avatar src={params.row.avatar} sx={{ mr: 2, width: 32, height: 32, flexShrink: 0 }}>
             {params.row.name.charAt(0)}
           </Avatar>
-          <Box>
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+          <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
+            <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
               {params.value}
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" noWrap color="text.secondary" display="block">
               {params.row.email}
             </Typography>
           </Box>
@@ -211,6 +227,7 @@ export default function TeamSettings({ variant = 'standard' }: TeamSettingsProps
       field: 'lastActive',
       headerName: 'Last Active',
       width: 150,
+      flex: 0,
     },
     {
       field: 'actions',
@@ -273,13 +290,7 @@ export default function TeamSettings({ variant = 'standard' }: TeamSettingsProps
                 }}
                 pageSizeOptions={[5, 10, 25]}
                 disableRowSelectionOnClick
-                sx={{
-                  border: 'none',
-                  '& .MuiDataGrid-cell': {
-                    borderBottom: '1px solid',
-                    borderColor: 'divider',
-                  },
-                }}
+                sx={dataGridNoWrapSx}
               />
             </CardContent>
           </Card>

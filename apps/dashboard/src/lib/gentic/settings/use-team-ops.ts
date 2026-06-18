@@ -11,12 +11,12 @@ import {
 import type { GenticTeamMember, GenticTeamRole } from '@/lib/gentic/settings/types';
 
 export function useTeamOps() {
-  const { getAuthHeaders, loading: authLoading } = useAuth();
+  const { getAuthHeaders, loading: authLoading, user } = useAuth();
   const [members, setMembers] = React.useState<GenticTeamMember[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = React.useState('');
-  const [inviteRole, setInviteRole] = React.useState<GenticTeamRole>('user');
+  const [inviteRole, setInviteRole] = React.useState<GenticTeamRole>('viewer');
   const [inviting, setInviting] = React.useState(false);
 
   const currentMember = members.find((m) => m.isCurrentUser);
@@ -26,6 +26,7 @@ export function useTeamOps() {
     const headers = getAuthHeaders();
     if (!headers.Authorization) {
       setLoading(false);
+      setError('Sign in to manage workspace users.');
       return;
     }
     setLoading(true);
@@ -41,22 +42,28 @@ export function useTeamOps() {
   }, [getAuthHeaders]);
 
   React.useEffect(() => {
-    if (!authLoading) {
-      void refresh();
+    if (authLoading) return;
+    if (!user) {
+      setLoading(false);
+      setError('Sign in to manage workspace users.');
+      return;
     }
-  }, [authLoading, refresh]);
+    void refresh();
+  }, [authLoading, user, refresh]);
 
-  const invite = React.useCallback(async () => {
+  const invite = React.useCallback(async (): Promise<boolean> => {
     const headers = getAuthHeaders();
-    if (!headers.Authorization || !inviteEmail.trim()) return;
+    if (!headers.Authorization || !inviteEmail.trim()) return false;
     setInviting(true);
     setError(null);
     try {
       await inviteTeamMember(headers, { email: inviteEmail.trim(), role: inviteRole });
       setInviteEmail('');
       await refresh();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setInviting(false);
     }

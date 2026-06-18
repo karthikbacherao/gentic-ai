@@ -14,7 +14,7 @@ import { genticSettingsPage } from '@/cms/gentic-dashboard';
 
 const categoryIcons: Record<string, React.ReactNode> = {
   general: <Tune />,
-  team: <Group />,
+  users: <Group />,
   branding: <Tune />,
   notifications: <Notifications />,
   api: <Api />,

@@ -29,7 +29,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 
 import { TemplateCard } from '@repo/ui/dashboard/ai-agent';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 // Types for the data received from server
 interface AgentTemplate {
@@ -94,9 +94,11 @@ export default function CreateAgentClient({
   initialTypes
 }: CreateAgentClientProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { getAuthHeaders } = useAuth();
   const [activeStep, setActiveStep] = React.useState(0);
   const [selectedTemplate, setSelectedTemplate] = React.useState<AgentTemplate | null>(null);
+  const [templatePrefApplied, setTemplatePrefApplied] = React.useState(false);
   const [agentConfig, setAgentConfig] = React.useState({
     name: '',
     description: '',
@@ -125,6 +127,17 @@ export default function CreateAgentClient({
       category: template.category,
     }));
   };
+
+  React.useEffect(() => {
+    if (templatePrefApplied) return;
+    const templateId = searchParams.get('templateId');
+    if (!templateId) return;
+    const template = initialTemplates.find((item) => item.id === templateId);
+    if (!template) return;
+    handleTemplateSelect(template);
+    setActiveStep(1);
+    setTemplatePrefApplied(true);
+  }, [initialTemplates, searchParams, templatePrefApplied]);
 
   const handleCreateAgent = async () => {
     if (!selectedTemplate) return;
