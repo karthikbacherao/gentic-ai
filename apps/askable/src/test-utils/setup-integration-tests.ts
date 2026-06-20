@@ -120,19 +120,32 @@ export async function cleanupTestData() {
 }
 
 beforeAll(async () => {
-  // Initialize test database connection
   const testPrisma = getTestPrisma();
-  
-  // Verify database connection
-  try {
-    await testPrisma.$connect();
-    console.log('✅ Test database connected');
-  } catch (error) {
-    const hint =
-      '\n  Hint: Use a reachable Postgres URL. In apps/askable/.env.test set DATABASE_URL (or TEST_DATABASE_URL, copied to DATABASE_URL) and DIRECT_URL (or TEST_DIRECT_URL) for the same Supabase project/region as your staging DB. Ensure `.env.test` overrides a stale DATABASE_URL from `.env` (integration setup loads it with override).';
-    console.error('❌ Failed to connect to test database:', error, hint);
-    throw error;
+
+  const maxAttempts = 3;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await testPrisma.$connect();
+      console.log('✅ Test database connected');
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!isTransientDbError(error) || attempt === maxAttempts) {
+        break;
+      }
+      console.warn(
+        `[integration] DB connect attempt ${attempt}/${maxAttempts} failed (transient); retrying…`,
+      );
+      await disconnectTestPrisma();
+      await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+    }
   }
+
+  const hint =
+    '\n  Hint: Use a reachable Postgres URL. In apps/askable/.env.test set DATABASE_URL (or TEST_DATABASE_URL, copied to DATABASE_URL) and DIRECT_URL (or TEST_DIRECT_URL) for the same Supabase project/region as your staging DB. Ensure `.env.test` overrides a stale DATABASE_URL from `.env` (integration setup loads it with override).';
+  console.error('❌ Failed to connect to test database:', lastError, hint);
+  throw lastError;
 });
 
 afterAll(async () => {

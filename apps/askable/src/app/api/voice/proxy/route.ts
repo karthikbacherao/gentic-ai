@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
 import { getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
 import { getConnectionPathAgentConfig } from '@/lib/db/connection-path-agent-config';
-import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
+import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
@@ -218,7 +218,7 @@ export async function POST(request: NextRequest) {
       tenantId: agentConfig.tenantId,
       systemPrompt: enhancedSystemPrompt,
       apiKey: apiKey,
-      model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
+      model: getNativeAudioLiveModelResource(),
       language: finalLanguage,
       voiceName,
       serverVadEnabled: agentConfig.serverVadEnabled === true,
@@ -313,7 +313,7 @@ export async function POST(request: NextRequest) {
       wsUrl,
       sessionId,
       token, // Include token in response for client to use
-      model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
+      model: getNativeAudioLiveModelResource(),
       language: language || 'en',
       widgetConfig,
     });

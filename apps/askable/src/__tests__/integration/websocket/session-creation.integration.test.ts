@@ -164,13 +164,22 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
 
     it('should return ephemeral token when GCP project is configured', async () => {
       const originalProjectId = process.env.GCP_PROJECT_ID;
-      const fetchMock = vi
-        .spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: true,
-          text: async () =>
-            JSON.stringify({ token: 'ephemeral-it-token', expiresIn: 600 }),
-        } as any);
+      const originalGoogleCredentials = process.env.GOOGLE_CREDENTIALS;
+      delete process.env.GOOGLE_CREDENTIALS;
+
+      const underlyingFetch = globalThis.fetch.bind(globalThis);
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url.includes('authTokens:create')) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({ token: 'ephemeral-it-token', expiresIn: 600 }),
+          } as Response;
+        }
+        return underlyingFetch(input, init);
+      });
 
       process.env.GCP_PROJECT_ID = 'integration-test-project';
 
@@ -205,23 +214,33 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
 
       fetchMock.mockRestore();
       process.env.GCP_PROJECT_ID = originalProjectId;
+      if (originalGoogleCredentials !== undefined) {
+        process.env.GOOGLE_CREDENTIALS = originalGoogleCredentials;
+      }
     });
 
     it('falls back to API key when ephemeral token creation fails', async () => {
       const originalProjectId = process.env.GCP_PROJECT_ID;
       const originalApiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+      const originalGoogleCredentials = process.env.GOOGLE_CREDENTIALS;
+      delete process.env.GOOGLE_CREDENTIALS;
 
       process.env.GCP_PROJECT_ID = 'integration-test-project';
       process.env.GOOGLE_GENERATIVE_AI_API_KEY = 'integration-test-api-key';
 
-      const fetchMock = vi
-        .spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 500,
-          statusText: 'Internal Error',
-          text: async () => 'upstream error',
-        } as any);
+      const underlyingFetch = globalThis.fetch.bind(globalThis);
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url.includes('authTokens:create')) {
+          return {
+            ok: false,
+            status: 500,
+            statusText: 'Internal Error',
+            text: async () => 'upstream error',
+          } as Response;
+        }
+        return underlyingFetch(input, init);
+      });
 
       const requestBody = {
         siteId: testSiteId,
@@ -254,6 +273,9 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
       fetchMock.mockRestore();
       process.env.GCP_PROJECT_ID = originalProjectId;
       process.env.GOOGLE_GENERATIVE_AI_API_KEY = originalApiKey;
+      if (originalGoogleCredentials !== undefined) {
+        process.env.GOOGLE_CREDENTIALS = originalGoogleCredentials;
+      }
     });
   });
 

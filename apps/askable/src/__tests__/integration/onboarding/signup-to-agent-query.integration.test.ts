@@ -84,6 +84,10 @@ vi.mock('@/lib/admin/knowledge-wm-registration', () => ({
   })),
 }));
 
+vi.mock('@repo/prisma-extension-redis', () => ({
+  invalidateModelCache: vi.fn(() => Promise.resolve()),
+}));
+
 function jsonRequest(url: string, body: unknown, method = 'POST'): NextRequest {
   return new NextRequest(url, {
     method,
@@ -155,8 +159,20 @@ async function seedWebsiteKnowledgeSources(
   input: { tenantId: string; userId: string; siteRootUrl: string },
 ) {
   const domain = new URL(input.siteRootUrl).hostname;
-  const collection = await prisma.askbKnowledgeCollection.create({
-    data: {
+  const collection = await prisma.askbKnowledgeCollection.upsert({
+    where: {
+      tenantId_key: {
+        tenantId: input.tenantId,
+        key: 'website',
+      },
+    },
+    update: {
+      userId: input.userId,
+      name: 'Website Sources',
+      status: 'active',
+      isDefault: true,
+    },
+    create: {
       tenantId: input.tenantId,
       userId: input.userId,
       key: 'website',
@@ -167,19 +183,29 @@ async function seedWebsiteKnowledgeSources(
     },
   });
 
-  const binding = await prisma.askbSourceBinding.create({
-    data: {
+  const existingBinding = await prisma.askbSourceBinding.findFirst({
+    where: {
       tenantId: input.tenantId,
-      userId: input.userId,
-      sourceType: 'WEBSITE_URL',
-      recordId: domain,
-      sourceId: domain,
-      canonicalUrl: input.siteRootUrl,
       knowledgeCollectionId: collection.id,
-      status: 'active',
-      crawlMode: 'BASIC',
+      canonicalUrl: input.siteRootUrl,
     },
   });
+
+  const binding =
+    existingBinding ??
+    (await prisma.askbSourceBinding.create({
+      data: {
+        tenantId: input.tenantId,
+        userId: input.userId,
+        sourceType: 'WEBSITE_URL',
+        recordId: domain,
+        sourceId: domain,
+        canonicalUrl: input.siteRootUrl,
+        knowledgeCollectionId: collection.id,
+        status: 'active',
+        crawlMode: 'BASIC',
+      },
+    }));
 
   return { collection, binding };
 }

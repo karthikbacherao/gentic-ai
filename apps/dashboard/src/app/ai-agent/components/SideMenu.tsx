@@ -38,9 +38,17 @@ interface SideMenuProps {
     role?: string;
   };
   onLogout?: () => void;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
 }
 
-export default function SideMenu({ menuItems, userProfile, onLogout }: SideMenuProps) {
+export default function SideMenu({
+  menuItems,
+  userProfile,
+  onLogout,
+  mobileOpen = false,
+  onMobileClose,
+}: SideMenuProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [expandedMap, setExpandedMap] = React.useState<Record<string, boolean>>({});
@@ -63,6 +71,10 @@ export default function SideMenu({ menuItems, userProfile, onLogout }: SideMenuP
     setExpandedMap((prev) => ({ ...prev, ...newExpandedMap }));
   }, [pathname, menuItems]);
 
+  React.useEffect(() => {
+    onMobileClose?.();
+  }, [pathname, onMobileClose]);
+
   const handleItemClick = (item: MenuItemType) => {
     if (item.children && item.children.length > 0) {
       setExpandedMap((prev) => ({
@@ -71,6 +83,7 @@ export default function SideMenu({ menuItems, userProfile, onLogout }: SideMenuP
       }));
     } else {
       router.push(item.url);
+      onMobileClose?.();
     }
   };
 
@@ -161,107 +174,128 @@ export default function SideMenu({ menuItems, userProfile, onLogout }: SideMenuP
     );
   };
 
-  return (
-    <Drawer
-      variant="permanent"
+  const drawerPaperSx = {
+    width: DRAWER_WIDTH,
+    boxSizing: 'border-box',
+    borderRight: '1px solid',
+    borderColor: 'divider',
+    backgroundColor: 'background.paper',
+    top: 'var(--template-frame-height, 72px)',
+    height: 'calc(100% - var(--template-frame-height, 72px))',
+  } as const;
+
+  const drawerBody = (
+    <Box
       sx={{
-        width: DRAWER_WIDTH,
-        flexShrink: 0,
-        display: { xs: 'none', md: 'block' },
-        '& .MuiDrawer-paper': {
-          width: DRAWER_WIDTH,
-          boxSizing: 'border-box',
-          borderRight: '1px solid',
-          borderColor: 'divider',
-          backgroundColor: 'background.paper',
-          top: 'var(--template-frame-height, 72px)',
-          height: 'calc(100% - var(--template-frame-height, 72px))',
-        },
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
       }}
     >
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-        }}
-      >
-        <Box sx={{ flex: 1, overflow: 'auto' }}>
-          <List dense disablePadding sx={{ py: 1 }}>
-            {menuItems.map((item) => renderMenuItem(item, false, 0))}
-          </List>
-        </Box>
+      <Box sx={{ flex: 1, overflow: 'auto' }}>
+        <List dense disablePadding sx={{ py: 1 }}>
+          {menuItems.map((item) => renderMenuItem(item, false, 0))}
+        </List>
+      </Box>
 
-        {userProfile ? (
-          <>
-            <Divider />
-            <Stack
-              direction="row"
+      {userProfile ? (
+        <>
+          <Divider />
+          <Stack
+            direction="row"
+            sx={{
+              p: 1.5,
+              gap: 1,
+              alignItems: 'center',
+            }}
+          >
+            <Avatar
+              alt={userProfile.name}
+              src={userProfile.avatar}
               sx={{
-                p: 1.5,
-                gap: 1,
-                alignItems: 'center',
+                width: 36,
+                height: 36,
+                bgcolor: userProfile.avatar ? 'transparent' : 'primary.main',
+                color: userProfile.avatar ? 'inherit' : 'primary.contrastText',
+                fontSize: '0.875rem',
+                fontWeight: 600,
               }}
             >
-              <Avatar
-                alt={userProfile.name}
-                src={userProfile.avatar}
+              {!userProfile.avatar &&
+                userProfile.name
+                  .split(' ')
+                  .map((part) => part[0])
+                  .join('')
+                  .toUpperCase()
+                  .slice(0, 2)}
+            </Avatar>
+            <Box sx={{ mr: 'auto', minWidth: 0, flex: 1 }}>
+              <Typography
+                variant="body2"
                 sx={{
-                  width: 36,
-                  height: 36,
-                  bgcolor: userProfile.avatar ? 'transparent' : 'primary.main',
-                  color: userProfile.avatar ? 'inherit' : 'primary.contrastText',
-                  fontSize: '0.875rem',
-                  fontWeight: 600,
+                  fontWeight: 500,
+                  lineHeight: '16px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                {!userProfile.avatar &&
-                  userProfile.name
-                    .split(' ')
-                    .map((part) => part[0])
-                    .join('')
-                    .toUpperCase()
-                    .slice(0, 2)}
-              </Avatar>
-              <Box sx={{ mr: 'auto', minWidth: 0, flex: 1 }}>
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontWeight: 500,
-                    lineHeight: '16px',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {userProfile.name}
-                </Typography>
+                {userProfile.name}
+              </Typography>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  display: 'block',
+                }}
+              >
+                {userProfile.email}
+              </Typography>
+              {userProfile.role ? (
                 <Typography
                   variant="caption"
-                  sx={{
-                    color: 'text.secondary',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    display: 'block',
-                  }}
+                  sx={{ color: 'primary.main', fontSize: '0.7rem', fontWeight: 500 }}
                 >
-                  {userProfile.email}
+                  {userProfile.role.toUpperCase()}
                 </Typography>
-                {userProfile.role ? (
-                  <Typography
-                    variant="caption"
-                    sx={{ color: 'primary.main', fontSize: '0.7rem', fontWeight: 500 }}
-                  >
-                    {userProfile.role.toUpperCase()}
-                  </Typography>
-                ) : null}
-              </Box>
-              <OptionsMenu onLogout={onLogout} />
-            </Stack>
-          </>
-        ) : null}
-      </Box>
-    </Drawer>
+              ) : null}
+            </Box>
+            <OptionsMenu onLogout={onLogout} />
+          </Stack>
+        </>
+      ) : null}
+    </Box>
+  );
+
+  return (
+    <>
+      <Drawer
+        variant="temporary"
+        open={mobileOpen}
+        onClose={() => onMobileClose?.()}
+        ModalProps={{ keepMounted: true }}
+        sx={{
+          display: { xs: 'block', md: 'none' },
+          '& .MuiDrawer-paper': drawerPaperSx,
+        }}
+      >
+        {drawerBody}
+      </Drawer>
+
+      <Drawer
+        variant="permanent"
+        sx={{
+          width: DRAWER_WIDTH,
+          flexShrink: 0,
+          display: { xs: 'none', md: 'block' },
+          '& .MuiDrawer-paper': drawerPaperSx,
+        }}
+      >
+        {drawerBody}
+      </Drawer>
+    </>
   );
 }

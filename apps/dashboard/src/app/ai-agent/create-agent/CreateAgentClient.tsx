@@ -99,11 +99,11 @@ export default function CreateAgentClient({
   const [activeStep, setActiveStep] = React.useState(0);
   const [selectedTemplate, setSelectedTemplate] = React.useState<AgentTemplate | null>(null);
   const [templatePrefApplied, setTemplatePrefApplied] = React.useState(false);
+  const [categoryFilter, setCategoryFilter] = React.useState('All Categories');
   const [agentConfig, setAgentConfig] = React.useState({
     name: '',
     description: '',
     website: '',
-    category: '',
     language: 'en',
     timezone: 'UTC',
   });
@@ -124,7 +124,6 @@ export default function CreateAgentClient({
       ...prev,
       name: template.name,
       description: template.description,
-      category: template.category,
     }));
   };
 
@@ -194,8 +193,9 @@ export default function CreateAgentClient({
     router.push('/agents');
   };
 
-  const filteredTemplates = initialTemplates.filter(template => 
-    agentConfig.category === '' || template.category === agentConfig.category
+  const filteredTemplates = initialTemplates.filter(
+    (template) =>
+      categoryFilter === 'All Categories' || template.category === categoryFilter,
   );
 
   return (
@@ -259,9 +259,9 @@ export default function CreateAgentClient({
                 <FormControl fullWidth sx={{ mb: 3 }}>
                   <InputLabel>Filter by Category</InputLabel>
                   <Select
-                    value={agentConfig.category}
+                    value={categoryFilter}
                     label="Filter by Category"
-                    onChange={(e) => setAgentConfig(prev => ({ ...prev, category: e.target.value }))}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
                   >
                     {initialCategories.map((category) => (
                       <MenuItem key={category} value={category}>

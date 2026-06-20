@@ -33,6 +33,7 @@ const supportedFileTypes = ['PDF', 'DOCX', 'TXT', 'CSV', 'PPTX', 'XLSX'];
 import { CollectionPicker } from './collection-picker';
 import { computeDocumentStats, mapJobToUploadedDocument } from '@/lib/gentic/knowledge/map-sources';
 import { useKnowledgeOps } from '@/lib/gentic/knowledge/use-knowledge-ops';
+import { KnowledgeHubSkeleton } from '@/lib/ui/loading-states';
 
 const getStatusIcon = (status: string) => {
   switch (status) {
@@ -141,7 +142,7 @@ export default function DocumentUploadClient() {
   };
 
   if (ops.authLoading || ops.loading) {
-    return <Typography color="text.secondary">Loading documents…</Typography>;
+    return <KnowledgeHubSkeleton />;
   }
 
   return (

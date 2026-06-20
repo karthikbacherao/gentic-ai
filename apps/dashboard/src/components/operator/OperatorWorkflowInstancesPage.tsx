@@ -21,7 +21,7 @@ import {
 } from '@mui/material';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { PageHeader } from '@repo/ui/dashboard';
-import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
+import { AIAgentDashboardSkeleton, ListSkeleton } from '@/lib/ui/loading-states';
 import { useWorkflowInstancesOps } from '@/lib/gentic/workflow/use-workflow-instances-ops';
 
 export type OperatorWorkflowInstancesPageProps = {
@@ -147,9 +147,7 @@ export default function OperatorWorkflowInstancesPage({
             Transition timeline
           </Typography>
           {ops.detailLoading ? (
-            <Typography variant="body2" color="text.secondary">
-              Loading timeline…
-            </Typography>
+            <ListSkeleton itemCount={4} itemHeight={40} />
           ) : !detail ? (
             <Typography variant="body2" color="text.secondary">
               Select an instance to view transitions.

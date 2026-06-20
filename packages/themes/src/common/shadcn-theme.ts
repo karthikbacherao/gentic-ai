@@ -1,4 +1,6 @@
 import { createTheme, alpha } from '@mui/material/styles';
+import { outlinedInputClasses } from '@mui/material/OutlinedInput';
+import { inputLabelClasses } from '@mui/material/InputLabel';
 
 const shadcnGray = {
   50: '#f8f9fa',
@@ -149,32 +151,125 @@ const shadcnTheme = createTheme({
         },
       },
     },
+    MuiTextField: {
+      defaultProps: {
+        variant: 'outlined',
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
-        root: {
+        root: ({ theme }) => ({
           borderRadius: 8,
-          background: '#fff',
-          border: `1px solid ${shadcnGray[200]}`,
-          fontSize: '1rem',
-          transition: 'border 0.2s',
+          padding: '8px 12px',
+          fontSize: '0.95rem',
+          lineHeight: 1.5,
+          color: (theme.vars || theme).palette.text.primary,
+          backgroundColor: (theme.vars || theme).palette.background.paper,
+          border: '1px solid',
+          borderColor: (theme.vars || theme).palette.divider,
+          transition: 'border 0.2s, box-shadow 0.2s',
           '&:hover': {
             borderColor: shadcnGray[400],
+            ...theme.applyStyles('dark', {
+              borderColor: shadcnDarkGray[400],
+            }),
           },
-          '&.Mui-focused': {
+          [`&.${outlinedInputClasses.focused}`]: {
             borderColor: '#7f5af0',
             boxShadow: `0 0 0 2px ${alpha('#7f5af0', 0.15)}`,
           },
-        },
+          [`&.${outlinedInputClasses.error}`]: {
+            borderColor: theme.palette.error.main,
+          },
+          [`&.${outlinedInputClasses.disabled}`]: {
+            backgroundColor: (theme.vars || theme).palette.action.hover,
+            borderColor: (theme.vars || theme).palette.divider,
+          },
+          [`&.${outlinedInputClasses.sizeSmall}`]: {
+            padding: '6px 10px',
+            fontSize: '0.875rem',
+            minHeight: '2.25rem',
+          },
+          minHeight: '2.5rem',
+        }),
         input: {
-          padding: '0.5rem 0.75rem',
+          padding: 0,
+          height: '1.4375em',
+          lineHeight: 1.5,
+          '&::placeholder': {
+            opacity: 0.65,
+            color: shadcnGray[500],
+          },
+        },
+        notchedOutline: {
+          border: 'none',
         },
       },
     },
     MuiInputLabel: {
       styleOverrides: {
-        root: {
+        root: ({ theme }) => ({
           fontWeight: 600,
-          color: shadcnGray[700],
+          fontSize: '0.875rem',
+          lineHeight: 1.25,
+          color: (theme.vars || theme).palette.text.secondary,
+        }),
+        outlined: ({ theme }) => ({
+          zIndex: 1,
+          transform: 'translate(12px, 8px) scale(1)',
+          [`&.${inputLabelClasses.shrink}`]: {
+            transform: 'translate(12px, -9px) scale(0.75)',
+            backgroundColor: (theme.vars || theme).palette.background.paper,
+            paddingLeft: 4,
+            paddingRight: 4,
+          },
+        }),
+        sizeSmall: {
+          [`&.${inputLabelClasses.outlined}`]: {
+            transform: 'translate(10px, 6px) scale(1)',
+          },
+          [`&.${inputLabelClasses.outlined}.${inputLabelClasses.shrink}`]: {
+            transform: 'translate(10px, -8px) scale(0.75)',
+          },
+        },
+      },
+    },
+    MuiSelect: {
+      styleOverrides: {
+        select: {
+          display: 'flex',
+          alignItems: 'center',
+          padding: 0,
+          minHeight: '1.4375em',
+          lineHeight: 1.5,
+        },
+        outlined: {
+          paddingRight: '32px !important',
+        },
+      },
+    },
+    MuiFormLabel: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          fontWeight: 600,
+          fontSize: '0.875rem',
+          lineHeight: 1.25,
+          color: (theme.vars || theme).palette.text.secondary,
+          marginBottom: 6,
+        }),
+      },
+    },
+    MuiInputAdornment: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          color: (theme.vars || theme).palette.text.secondary,
+          maxHeight: 'unset',
+        }),
+        positionStart: {
+          marginRight: 8,
+        },
+        positionEnd: {
+          marginLeft: 8,
         },
       },
     },

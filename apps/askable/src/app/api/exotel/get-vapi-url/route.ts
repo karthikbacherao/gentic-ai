@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/utils/logger';
 import { getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
 import { getConnectionPathAgentConfig } from '@/lib/db/connection-path-agent-config';
-import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
+import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
 import { getAgentIdFromPhoneNumber, storeCallSidToPhoneMapping, normalizePhoneNumber } from '@/lib/phone';
@@ -288,7 +288,7 @@ export async function GET(request: NextRequest) {
       tenantId: agentConfig.tenantId,
       systemPrompt: enhancedSystemPrompt,
       apiKey: apiKey,
-      model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
+      model: getNativeAudioLiveModelResource(),
       language: language || 'en',
       voiceName,
       sampleRate: finalSampleRate, // Store sample rate so it's available even if Exotel strips query params

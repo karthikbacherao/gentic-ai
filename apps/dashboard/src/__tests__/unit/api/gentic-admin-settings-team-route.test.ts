@@ -47,13 +47,13 @@ describe('gentic admin settings route', () => {
 
     expect(response.status).toBe(200);
     expect(json.success).toBe(true);
-    expect(json.settings.model).toBe('gpt-4o-mini');
+    expect(json.settings.model).toBe('gemini-3.5-flash');
     expect(json.settings.sizing).toBe('compact');
   });
 
   it('PATCH upserts provided keys', async () => {
     mockFindMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
-      { key: 'model', value: '"gpt-4o"' },
+      { key: 'model', value: '"gemini-3.5-flash"' },
     ]);
     mockUpsert.mockResolvedValue({});
 
@@ -61,14 +61,14 @@ describe('gentic admin settings route', () => {
     const response = await PATCH(
       new NextRequest('http://localhost/api/gentic/admin/settings', {
         method: 'PATCH',
-        body: JSON.stringify({ model: 'gpt-4o' }),
+        body: JSON.stringify({ model: 'gemini-3.5-flash' }),
       }),
     );
     const json = await response.json();
 
     expect(response.status).toBe(200);
     expect(mockUpsert).toHaveBeenCalled();
-    expect(json.settings.model).toBe('gpt-4o');
+    expect(json.settings.model).toBe('gemini-3.5-flash');
   });
 });
 

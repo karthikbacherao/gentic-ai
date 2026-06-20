@@ -100,6 +100,22 @@ export function useWorkflowOps() {
     setValidationIssues([]);
     setCompileDiagnostics([]);
     setLastInstanceUrl(null);
+
+    const applyCompileResult = (result: {
+      message?: string;
+      dependencyIssues?: DependencyIssue[];
+      compiledGraph?: unknown;
+      diagnostics?: WorkflowCompileDiagnostic[];
+    }) => {
+      setValidationIssues(result.dependencyIssues ?? []);
+      setCompileDiagnostics(result.diagnostics ?? []);
+      const graph = parseCompiledGraph(result.compiledGraph);
+      if (graph) {
+        setCompiledGraph(graph);
+        setSelectedStepId(graph.steps[0]?.stepId ?? null);
+      }
+    };
+
     try {
       const result = await genticAdminFetch<{
         message?: string;
@@ -114,13 +130,7 @@ export function useWorkflowOps() {
           inputFormat: 'markdown',
         }),
       });
-      setValidationIssues(result.dependencyIssues ?? []);
-      setCompileDiagnostics(result.diagnostics ?? []);
-      const graph = parseCompiledGraph(result.compiledGraph);
-      if (graph) {
-        setCompiledGraph(graph);
-        setSelectedStepId(graph.steps[0]?.stepId ?? null);
-      }
+      applyCompileResult(result);
       setMessage({
         type: 'success',
         text: result.message ?? genticWorkflowsPage.compileSuccessMessage,
@@ -130,9 +140,9 @@ export function useWorkflowOps() {
       const err = e as Error & {
         dependencyIssues?: DependencyIssue[];
         diagnostics?: WorkflowCompileDiagnostic[];
+        compiledGraph?: unknown;
       };
-      setValidationIssues(err.dependencyIssues ?? []);
-      setCompileDiagnostics(err.diagnostics ?? []);
+      applyCompileResult(err);
       setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Compile failed' });
       return false;
     } finally {

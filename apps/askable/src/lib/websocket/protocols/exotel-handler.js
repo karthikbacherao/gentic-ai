@@ -9,6 +9,7 @@ const WebSocket = require('ws');
 
 // Dynamic imports for TypeScript modules (ES modules can't be require'd)
 let createLogger, getAgentConfigBySiteId, storeSession, buildVoiceSessionSystemPrompt, createGeminiConnection;
+let getNativeAudioLiveModelResource;
 let modulesLoaded = false;
 
 // Simple logger placeholder (will be replaced after modules load)
@@ -29,13 +30,14 @@ async function loadTypeScriptModules() {
     logger.info('📦 Loading TypeScript modules...');
     
     // Load all TypeScript modules in parallel
-    const [loggerModule, agentConfigModule, sessionStorageModule, voiceSessionPromptModule, geminiModule, exotelTsModule] = await Promise.all([
+    const [loggerModule, agentConfigModule, sessionStorageModule, voiceSessionPromptModule, geminiModule, exotelTsModule, aiConfigModule] = await Promise.all([
       import('../../utils/logger.ts'),
       import('../../db/agentConfig.ts'),
       import('../session-storage.ts'),
       import('../../user-section/build-voice-session-prompt.ts'),
       import('./gemini-connection.ts'),
       import('./exotel-handler.ts'),
+      import('../../config/ai.ts'),
     ]);
     
     createLogger = loggerModule.createLogger || loggerModule.default?.createLogger;
@@ -43,19 +45,23 @@ async function loadTypeScriptModules() {
     storeSession = sessionStorageModule.storeSession || sessionStorageModule.default?.storeSession;
     buildVoiceSessionSystemPrompt = voiceSessionPromptModule.buildVoiceSessionSystemPrompt || voiceSessionPromptModule.default?.buildVoiceSessionSystemPrompt;
     createGeminiConnection = geminiModule.createGeminiConnection || geminiModule.default?.createGeminiConnection;
+    getNativeAudioLiveModelResource =
+      aiConfigModule.getNativeAudioLiveModelResource ||
+      aiConfigModule.default?.getNativeAudioLiveModelResource;
     
     // Re-export selected pure helpers from the TypeScript module so tests can import from JS entrypoint
     module.exports.validateExotelWebhookMessage = exotelTsModule.validateExotelWebhookMessage;
     module.exports.mapExotelToInternalEvent = exotelTsModule.mapExotelToInternalEvent;
     module.exports.isConversationClosureMessage = exotelTsModule.isConversationClosureMessage;
     
-    if (!createLogger || !getAgentConfigBySiteId || !storeSession || !buildVoiceSessionSystemPrompt || !createGeminiConnection) {
+    if (!createLogger || !getAgentConfigBySiteId || !storeSession || !buildVoiceSessionSystemPrompt || !createGeminiConnection || !getNativeAudioLiveModelResource) {
       const missing = [];
       if (!createLogger) missing.push('createLogger');
       if (!getAgentConfigBySiteId) missing.push('getAgentConfigBySiteId');
       if (!storeSession) missing.push('storeSession');
       if (!buildVoiceSessionSystemPrompt) missing.push('buildVoiceSessionSystemPrompt');
       if (!createGeminiConnection) missing.push('createGeminiConnection');
+      if (!getNativeAudioLiveModelResource) missing.push('getNativeAudioLiveModelResource');
       throw new Error(`Failed to load required functions: ${missing.join(', ')}`);
     }
     
@@ -282,7 +288,7 @@ async function createSessionFromExotelParams(customParams) {
     fingerprint: exotelFingerprint,
     systemPrompt: enhancedSystemPrompt,
     apiKey,
-    model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
+    model: getNativeAudioLiveModelResource(),
     language,
   };
 

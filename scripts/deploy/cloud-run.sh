@@ -92,6 +92,13 @@ warn_if_missing_supabase() {
   fi
 }
 
+warn_if_missing_supabase_service_key() {
+  local service_key=$1
+  if [[ -z "${SUPABASE_SERVICE_KEY:-}" ]]; then
+    echo "WARN: [$service_key] SUPABASE_SERVICE_KEY not set — email-confirmation recovery and demo signup will not auto-confirm." >&2
+  fi
+}
+
 deploy_cloud_run() {
   local service_key=$1
   local dockerfile=$2
@@ -130,7 +137,7 @@ deploy_cloud_run() {
   add_build_env_if_set DIRECT_URL "${DIRECT_URL:-}"
   add_build_env_if_set SHADOW_DATABASE_URL "${SHADOW_DATABASE_URL:-}"
   add_supabase_env
-  add_build_env_if_set SUPABASE_SERVICE_KEY "${SUPABASE_SERVICE_KEY:-}"
+  add_env_if_set SUPABASE_SERVICE_KEY "${SUPABASE_SERVICE_KEY:-}"
   add_build_env_if_set FIRECRAWL_API_KEY "${FIRECRAWL_API_KEY:-}"
   add_build_env_if_set FIRECRAWL_BASE_URL "${FIRECRAWL_BASE_URL:-}"
   add_build_env_if_set NEXT_PUBLIC_KNOWLEDGE_SOURCE_BASE_URL "${NEXT_PUBLIC_KNOWLEDGE_SOURCE_BASE_URL:-${KNOWLEDGE_SOURCE_BASE_URL:-}}"
@@ -139,6 +146,8 @@ deploy_cloud_run() {
   add_env_if_set WORKFLOW_MANAGER_BASE_URL "${WORKFLOW_MANAGER_BASE_URL:-}"
   add_env_if_set WORKFLOW_MANAGER_API_TOKEN "${WORKFLOW_MANAGER_API_TOKEN:-${AGENT_MEM_API_TOKEN:-}}"
   add_env_if_set GENTIC_OPERATOR_PROD_HOST "${GENTIC_OPERATOR_PROD_HOST:-}"
+  add_env_if_set ASKABLE_NATIVE_AUDIO_MODEL_ID "${ASKABLE_NATIVE_AUDIO_MODEL_ID:-}"
+  add_build_env_if_set NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID "${NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID:-${ASKABLE_NATIVE_AUDIO_MODEL_ID:-}}"
 
   local build_env_str="" runtime_env_str=""
   if ((${#BUILD_ENV[@]} > 0)); then
@@ -211,6 +220,7 @@ case "$SERVICE" in
     ;;
   dashboard|dash)
     warn_if_missing_supabase dashboard
+    warn_if_missing_supabase_service_key dashboard
     deploy_cloud_run dashboard apps/dashboard/Dockerfile dashboard-app 300 0 0
     ;;
   -h|--help|help)

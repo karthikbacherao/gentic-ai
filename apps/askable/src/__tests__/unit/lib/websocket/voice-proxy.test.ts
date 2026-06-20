@@ -430,6 +430,121 @@ describe('voice-proxy core helpers', () => {
     expect(resp.rawData.name.toLowerCase()).toBe('karthik');
   });
 
+  it('skips model-turn audio when toolCall is present (Gemini 3.1 tool-first parity)', async () => {
+    const module = await import('../../../../lib/websocket/voice-proxy.js' as any);
+    const { storeSession, handleClientConnection } = module as any;
+
+    const sessionId = `tool-audio-skip-${Date.now()}`;
+    await storeSession(sessionId, {
+      sessionId,
+      siteId: 'tool-site',
+      apiKey: 'test-api-key',
+      model: 'models/gemini-2.5-flash',
+      language: 'en',
+      collectDataEnabled: true,
+      formFields: [],
+      enableEcommerce: false,
+      enableHandoff: false,
+    });
+
+    const clientWs = new MockWebSocket();
+    await handleClientConnection(clientWs, sessionId, 'website', {
+      url: '/ws',
+      headers: { 'user-agent': 'Test-UA' },
+    });
+
+    const gemini = geminiSockets[geminiSockets.length - 1];
+    if (!gemini) return;
+
+    const toolAndAudioMessage = {
+      toolCall: {
+        functionCalls: [
+          {
+            id: 'call-1',
+            name: 'send_collected_data',
+            args: { name: 'Bob', email: 'bob@example.com' },
+          },
+        ],
+      },
+      serverContent: {
+        modelTurn: {
+          parts: [
+            { inlineData: { data: 'AAAA', mimeType: 'audio/pcm' } },
+            { inlineData: { data: 'BBBB', mimeType: 'audio/pcm' } },
+          ],
+        },
+      },
+    };
+
+    gemini.handlers.message?.(Buffer.from(JSON.stringify(toolAndAudioMessage)));
+    await vi.waitFor(() => {
+      expect(gemini.sent.some((s) => JSON.parse(s).toolResponse)).toBe(true);
+    });
+
+    const audioToClient = clientWs.sentMessages.filter((m) => {
+      try {
+        return JSON.parse(m).type === 'audio';
+      } catch {
+        return false;
+      }
+    });
+    expect(audioToClient).toHaveLength(0);
+  });
+
+  it('forwards all multi-part inline audio chunks to client', async () => {
+    const module = await import('../../../../lib/websocket/voice-proxy.js' as any);
+    const { storeSession, handleClientConnection } = module as any;
+
+    const sessionId = `multipart-audio-${Date.now()}`;
+    await storeSession(sessionId, {
+      sessionId,
+      siteId: 'tool-site',
+      apiKey: 'test-api-key',
+      model: 'models/gemini-2.5-flash',
+      language: 'en',
+      collectDataEnabled: false,
+      formFields: [],
+      enableEcommerce: false,
+      enableHandoff: false,
+    });
+
+    const clientWs = new MockWebSocket();
+    await handleClientConnection(clientWs, sessionId, 'website', {
+      url: '/ws',
+      headers: { 'user-agent': 'Test-UA' },
+    });
+
+    const gemini = geminiSockets[geminiSockets.length - 1];
+    if (!gemini) return;
+
+    gemini.handlers.message?.(
+      Buffer.from(
+        JSON.stringify({
+          serverContent: {
+            modelTurn: {
+              parts: [
+                { inlineData: { data: 'PART1', mimeType: 'audio/pcm' } },
+                { inlineData: { data: 'PART2', mimeType: 'audio/pcm' } },
+              ],
+            },
+          },
+        }),
+      ),
+    );
+
+    const audioPayloads = clientWs.sentMessages
+      .map((m) => {
+        try {
+          return JSON.parse(m);
+        } catch {
+          return null;
+        }
+      })
+      .filter((m) => m?.type === 'audio');
+
+    expect(audioPayloads.map((m) => m.data)).toEqual(['PART1', 'PART2']);
+  });
+
   it.skip('triggers conversation summary when Gemini errors and transcript exists', async () => {
     const originalFetch = (globalThis as any).fetch;
     const fetchMock = vi

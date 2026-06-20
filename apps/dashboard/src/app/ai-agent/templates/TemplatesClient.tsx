@@ -37,14 +37,8 @@ import ViewListIcon from '@mui/icons-material/ViewList';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import SupportIcon from '@mui/icons-material/Support';
-import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
-import SchoolIcon from '@mui/icons-material/School';
-import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
-import WorkIcon from '@mui/icons-material/Work';
-import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import { useRouter } from 'next/navigation';
-import { StatCard } from '@repo/ui/dashboard/ai-agent';
+import { StatCard, getTemplateIcon } from '@repo/ui/dashboard/ai-agent';
 
 // Types for the data received from server
 interface AgentTemplate {
@@ -80,24 +74,7 @@ interface TemplatesClientProps {
   initialStats: TemplateStats;
 }
 
-const getCategoryIcon = (category: string) => {
-  switch (category.toLowerCase()) {
-    case 'customer support':
-      return <SupportIcon />;
-    case 'sales & lead generation':
-      return <TrendingUpIcon />;
-    case 'hr & recruitment':
-      return <WorkIcon />;
-    case 'e-commerce':
-      return <ShoppingCartIcon />;
-    case 'healthcare':
-      return <HealthAndSafetyIcon />;
-    case 'education':
-      return <SchoolIcon />;
-    default:
-      return <SupportIcon />;
-  }
-};
+const getCategoryIcon = (template: AgentTemplate) => getTemplateIcon(template);
 
 const getStatusColor = (template: AgentTemplate) => {
   if (template.isCustom) return 'primary';
@@ -288,7 +265,7 @@ export default function TemplatesClient({
                       color: 'primary.contrastText'
                     }}
                   >
-                    {getCategoryIcon(template.category)}
+                    {getCategoryIcon(template)}
                   </Avatar>
                   <Box sx={{ flexGrow: 1 }}>
                     <Typography variant="h6" component="h3" gutterBottom>

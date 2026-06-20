@@ -9,12 +9,12 @@ import {
   Card,
   CardContent,
   Chip,
-  CircularProgress,
   Grid,
   MenuItem,
   Stack,
   Typography,
 } from '@mui/material';
+import { SkillsPageSkeleton } from '@/lib/ui/loading-states';
 import { OutlinedField } from '@repo/ui/components/forms/OutlinedField';
 import SaveIcon from '@mui/icons-material/Save';
 import { PageHeader } from '@repo/ui/dashboard';
@@ -109,11 +109,7 @@ export default function OperatorSkillsPage() {
   };
 
   if (authLoading || loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SkillsPageSkeleton />;
   }
 
   return (

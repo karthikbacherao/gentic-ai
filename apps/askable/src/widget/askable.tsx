@@ -9,7 +9,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { useGeminiLiveNative } from '@/lib/hooks/useGeminiLiveNative';
 import { useGeminiLiveVoice } from '@/lib/hooks/useGeminiLiveVoice';
-import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
+import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import { logger } from '@/lib/utils/logger';
 
 interface AskableWidgetConfig {
@@ -44,7 +44,7 @@ const languages = [
 function AskableWidgetComponent({ config, onDestroy }: AskableWidgetProps) {
   const [hasGreeted, setHasGreeted] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState<string>(config.language || 'en');
-  type DisplayState = 'Connecting...' | 'Listening' | 'Speaking' | 'Submitting email address...' | 'Done' | 'Click mic to start';
+  type DisplayState = 'Connecting...' | 'Listening' | 'Speaking' | 'Handling your request...' | 'Submitting email address...' | 'Done' | 'Click mic to start';
   const [displayState, setDisplayState] = useState<DisplayState>('Click mic to start');
   
   // Expose state to parent widget for UI updates
@@ -62,9 +62,7 @@ function AskableWidgetComponent({ config, onDestroy }: AskableWidgetProps) {
     stopAllPlayback,
     isSpeaking: nativeIsSpeaking,
   } = useGeminiLiveNative({
-    model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.startsWith('models/')
-      ? `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.replace('models/models/', 'models/')
-      : `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
+    model: getNativeAudioLiveModelResource(),
     language: selectedLanguage,
     apiKey: config.apiKey, // Use ephemeral token
     buildContext: config.systemPrompt ? () => config.systemPrompt : undefined,

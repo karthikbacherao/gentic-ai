@@ -16,6 +16,7 @@ import { reportSystemPromptSizing } from '@/prompts/report-system-sizing';
 import { buildAgentSessionUserSection } from './build-agent-session-user-section';
 import { fetchAgentPromptContext } from './fetch-agent-prompt-context';
 import { logVoiceSessionPromptDebug } from './log-voice-session-prompt-debug';
+import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/native-audio-live';
 
 const logger = createLogger('voice-session-prompt');
 
@@ -95,7 +96,7 @@ export async function buildVoiceSessionSystemPrompt(
     ? `${userSectionText}\n\n\n${supplements}`
     : userSectionText;
 
-  const prompt = [systemSection, userSectionWithSupplements].join('\n\n\n');
+  const prompt = [systemSection, userSectionWithSupplements, TOOL_CALL_VOICE_UX_INSTRUCTION].join('\n\n\n');
 
   logVoiceSessionPromptDebug({
     source: params.mergeCtx?.source ?? 'voice_proxy',

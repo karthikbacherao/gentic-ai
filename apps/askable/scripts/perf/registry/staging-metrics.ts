@@ -99,6 +99,13 @@ const STAGING_LAYER_METRIC_SAMPLES: Array<{ id: string; samples: LayerSamplesFn 
         .filter((v): v is number => typeof v === 'number'),
   },
   {
+    id: 'native-audio.tool.round_trip.ms',
+    samples: (ctx) =>
+      collectEndPhaseSamples(ctx.events, ctx.sessionIds, {
+        eventNames: ['native-audio.tool.round_trip.ms'],
+      }),
+  },
+  {
     id: 'upstream.model.connect.ms',
     samples: (ctx) =>
       collectEndPhaseSamples(ctx.events, ctx.sessionIds, {
@@ -148,6 +155,7 @@ export function buildStagingLayerMetricRows(
 /** Event names used to detect missing WS-layer instrumentation for this run. */
 export const STAGING_WS_LAYER_EMPTY_WARN_EVENTS = [
   'gemini.upstream.model.connect.ms',
+  'native-audio.tool.round_trip.ms',
   'website.upstream.model.first_response.ms',
   'website.turn.response.ms',
 ] as const;

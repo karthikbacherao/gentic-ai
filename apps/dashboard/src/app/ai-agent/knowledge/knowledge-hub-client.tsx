@@ -49,6 +49,7 @@ import {
 } from '@/lib/gentic/knowledge/map-sources';
 import { useKnowledgeOps } from '@/lib/gentic/knowledge/use-knowledge-ops';
 import KnowledgeQueryTracesPanel from './knowledge-query-traces-panel';
+import { KnowledgeHubSkeleton } from '@/lib/ui/loading-states';
 
 export default function KnowledgeHubClient() {
   const router = useRouter();
@@ -126,7 +127,7 @@ export default function KnowledgeHubClient() {
   };
 
   if (ops.authLoading || ops.loading) {
-    return <Typography color="text.secondary">Loading knowledge sources…</Typography>;
+    return <KnowledgeHubSkeleton />;
   }
 
   return (

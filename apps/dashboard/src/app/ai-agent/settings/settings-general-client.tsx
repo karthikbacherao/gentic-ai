@@ -15,7 +15,7 @@ import Skeleton from '@mui/material/Skeleton';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 import Slider from '@mui/material/Slider';
-import { genticGeneralSettingsPage } from '@/cms/gentic-dashboard';
+import { genticGeneralSettingsPage, genticDefaultModelOptions } from '@/cms/gentic-dashboard';
 import {
   GENTIC_SIZING_OPTIONS,
   GENTIC_UI_THEME_IDS,
@@ -148,10 +148,12 @@ export default function SettingsGeneralClient() {
             onChange={(e) => ops.updateField('model', e.target.value)}
             sx={{ minWidth: 280 }}
           >
-            <MenuItem value="gpt-4o-mini">GPT-4o Mini</MenuItem>
-            <MenuItem value="gpt-4o">GPT-4o</MenuItem>
-            <MenuItem value="gemini-1.5-pro">Gemini 1.5 Pro</MenuItem>
-            <MenuItem value="claude-3-haiku">Claude 3 Haiku</MenuItem>
+            {genticDefaultModelOptions.map((option) => (
+              <MenuItem key={option.id} value={option.id} disabled={option.disabled}>
+                {option.label}
+                {option.disabled ? ' (coming soon)' : ''}
+              </MenuItem>
+            ))}
           </TextField>
         </Box>
 

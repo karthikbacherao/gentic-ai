@@ -16,6 +16,7 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import { getTemplateIcon } from '../../ai-agent/utils/agentTypeIcon';
 import { AgentTemplate } from '../pages/demo-data/agentsData';
 
 export interface TemplateCardProps {
@@ -52,12 +53,11 @@ export default function TemplateCard({
             sx={{ 
               width: 48, 
               height: 48, 
-              fontSize: '1.5rem',
               bgcolor: 'primary.main',
               color: 'primary.contrastText'
             }}
           >
-            {template.icon}
+            {getTemplateIcon(template)}
           </Avatar>
           <Box>
             <Typography variant="h6" component="div" sx={{ fontWeight: 600, mb: 0.5 }}>

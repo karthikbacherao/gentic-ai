@@ -6,10 +6,11 @@
 
 import * as React from 'react';
 import { DashboardLayout } from '@repo/ui/layouts';
-import { Box, CircularProgress } from '@mui/material';
+import { AIAgentDashboardSkeleton } from '@/lib/ui/loading-states';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { buildOperatorMenuItems } from './buildOperatorMenuItems';
+import { genticGlobalSearchCopy } from '@/cms/gentic-dashboard';
 
 const menuItems = buildOperatorMenuItems();
 
@@ -32,7 +33,7 @@ export default function OperatorShell({ children }: { children: React.ReactNode 
       debug={false}
       appBarVariant="production"
       showWorkspaceSwitcher={false}
-      searchPlaceholder="Search agents, collections, workflows…"
+      searchPlaceholder={genticGlobalSearchCopy.placeholder}
       onSearch={() => {
         /* Sprint 2: wire global search */
       }}
@@ -48,13 +49,7 @@ export default function OperatorShell({ children }: { children: React.ReactNode 
       }
       onLogout={user ? logout : undefined}
     >
-      {showContent ? (
-        children
-      ) : (
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-          <CircularProgress />
-        </Box>
-      )}
+      {showContent ? children : <AIAgentDashboardSkeleton />}
     </DashboardLayout>
   );
 }

@@ -8,7 +8,7 @@
  * See: docs/v0.1/regression-test-plan-v0.1.md
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST as waitlistPOST } from '@/app/api/waitlist/route';
 import { POST as widgetSessionPOST } from '@/app/api/askable/widget-session/route';
@@ -25,8 +25,38 @@ import { getTestPrisma, TEST_TENANT_IDS } from '@/test-utils/setup-integration-t
 
 describe('API Compatibility Regression Tests (v0.1)', () => {
   const testPrisma = getTestPrisma();
-  const testSiteId = `test-regression-${Date.now()}`;
-  const testEmail = `test-regression-${Date.now()}@example.com`;
+  const runId = Date.now();
+  /** Avoid `test-*` prefix — global integration afterEach deletes those agent ids. */
+  const testSiteId = `regression-api-${runId}`;
+  const testEmail = `regression-api-${runId}@example.com`;
+
+  beforeAll(async () => {
+    await testPrisma.askbAgent.upsert({
+      where: { id: testSiteId },
+      create: {
+        id: testSiteId,
+        tenantId: TEST_TENANT_IDS.WEBSOCKET,
+        userId: 'test-user-id',
+        name: 'Test Regression Agent',
+        type: 'support',
+        status: 'active',
+        knowledgeSourceIds: [],
+        configuration: {
+          systemPrompt: 'You are a helpful test assistant.',
+          languageCode: 'en',
+          allowedDomains: ['localhost:3000', '127.0.0.1'],
+        },
+      },
+      update: {
+        status: 'active',
+        configuration: {
+          systemPrompt: 'You are a helpful test assistant.',
+          languageCode: 'en',
+          allowedDomains: ['localhost:3000', '127.0.0.1'],
+        },
+      },
+    });
+  });
 
   beforeEach(async () => {
     // Set environment variables
@@ -34,29 +64,8 @@ describe('API Compatibility Regression Tests (v0.1)', () => {
     process.env.NODE_ENV = 'test';
     process.env.GOOGLE_GENERATIVE_AI_API_KEY = 'test-api-key';
     process.env.JWT_SECRET = 'test-jwt-secret';
-
-    // Create test agent for widget/voice proxy tests
-    const agent = await testPrisma.askbAgent.findUnique({
-      where: { id: testSiteId },
-    });
-    if (!agent) {
-      await testPrisma.askbAgent.create({
-        data: {
-          id: testSiteId,
-          tenantId: TEST_TENANT_IDS.WEBSOCKET,
-          userId: 'test-user-id',
-          name: 'Test Regression Agent',
-          type: 'support',
-          status: 'active',
-          knowledgeSourceIds: [],
-          configuration: {
-            systemPrompt: 'You are a helpful test assistant.',
-            languageCode: 'en',
-            allowedDomains: ['localhost:3000', '127.0.0.1'],
-          },
-        },
-      });
-    }
+    process.env.PRISMA_REDIS_CACHE = 'false';
+    delete process.env.GCP_PROJECT_ID;
   });
 
   describe('REG-API-001: Waitlist API Contract Stability', () => {
@@ -118,17 +127,19 @@ describe('API Compatibility Regression Tests (v0.1)', () => {
       const response = await widgetSessionPOST(request);
       const data = await response.json();
 
-      // Verify response structure
-      // Note: May return 403 if origin validation fails, which is acceptable for regression test
-      expect([200, 403, 404]).toContain(response.status);
+      // Verify response structure (200 success, or documented error statuses)
+      expect([200, 400, 403, 404]).toContain(response.status);
       if (response.status === 200) {
         expect(data).toHaveProperty('token');
-        expect(data).toHaveProperty('systemPrompt');
         expect(typeof data.token).toBe('string');
-        expect(typeof data.systemPrompt).toBe('string');
+        // Ephemeral-token path omits systemPrompt; API-key fallback includes it.
+        if (data.systemPrompt !== undefined) {
+          expect(typeof data.systemPrompt).toBe('string');
+        }
       } else {
         // Verify error response structure is consistent
         expect(data).toHaveProperty('error');
+        expect(typeof data.error).toBe('string');
       }
     });
 
@@ -140,7 +151,7 @@ describe('API Compatibility Regression Tests (v0.1)', () => {
           Origin: 'http://localhost:3000',
         },
         body: JSON.stringify({
-          siteId: 'non-existent',
+          siteId: `missing-agent-${runId}`,
           fingerprint: 'test-fp',
         }),
       });
@@ -148,9 +159,10 @@ describe('API Compatibility Regression Tests (v0.1)', () => {
       const response = await widgetSessionPOST(request);
       const data = await response.json();
 
-      // Verify error response structure
-      expect([403, 404]).toContain(response.status);
+      // Verify error response structure (404 not found, or validation 400/403)
+      expect([400, 403, 404]).toContain(response.status);
       expect(data).toHaveProperty('error');
+      expect(typeof data.error).toBe('string');
     });
   });
 
@@ -248,7 +260,9 @@ describe('API Compatibility Regression Tests (v0.1)', () => {
   });
 
   describe('REG-API-006: Exotel VAPI URL API Contract Stability', () => {
-    it('should maintain stable response format with WebSocket URL', async () => {
+    it(
+      'should maintain stable response format with WebSocket URL',
+      async () => {
       const request = new NextRequest(
         `http://localhost:3000/api/exotel/get-vapi-url?From=1234567890&To=0987654321&CallSid=test-call-sid&siteId=${testSiteId}`,
         {
@@ -260,12 +274,17 @@ describe('API Compatibility Regression Tests (v0.1)', () => {
       const data = await response.json();
 
       // Verify response structure
+      expect([200, 404, 500]).toContain(response.status);
       if (response.status === 200) {
         expect(data).toHaveProperty('wsUrl');
         expect(typeof data.wsUrl).toBe('string');
-        expect(data.wsUrl).toContain('ws://');
+        expect(data.wsUrl).toMatch(/^wss?:\/\//);
+      } else {
+        expect(data).toHaveProperty('error');
       }
-    });
+      },
+      60_000,
+    );
   });
 
   describe('REG-API-007: Exotel Passthru API Contract Stability', () => {

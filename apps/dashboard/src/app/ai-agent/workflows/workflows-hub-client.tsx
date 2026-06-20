@@ -28,6 +28,7 @@ import { StatCard } from '@repo/ui/dashboard/ai-agent';
 import { computeWorkflowStats } from '@/lib/gentic/workflow/map-workflows';
 import { useWorkflowOps } from '@/lib/gentic/workflow/use-workflow-ops';
 import WorkflowEditorPanel from './workflow-editor-panel';
+import { WorkflowHubSkeleton } from '@/lib/ui/loading-states';
 
 const getStatusColor = (status: string) => {
   switch (status.toLowerCase()) {
@@ -95,7 +96,7 @@ export default function WorkflowsHubClient() {
   };
 
   if (ops.authLoading || ops.loading) {
-    return <Typography color="text.secondary">Loading workflows…</Typography>;
+    return <WorkflowHubSkeleton />;
   }
 
   return (

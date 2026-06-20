@@ -378,34 +378,345 @@ export function EmptyState({
 export function AIAgentDashboardSkeleton() {
   return (
     <Box sx={{ width: '100%', maxWidth: { sm: '100%', md: '1700px' } }}>
-      {/* Header skeleton */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <Skeleton variant="rectangular" width={120} height={36} />
-        <Skeleton variant="text" width={200} height={32} />
-      </Box>
+      <PageHeaderSkeleton />
+      <StatsRowSkeleton count={4} />
+      <Card>
+        <CardContent>
+          <Skeleton variant="rounded" width="100%" height={280} sx={{ mb: 2 }} />
+          <Box sx={{ display: 'flex', gap: 2 }}>
+            <Skeleton variant="rounded" width={120} height={40} />
+            <Skeleton variant="rounded" width={100} height={40} />
+          </Box>
+        </CardContent>
+      </Card>
+    </Box>
+  );
+}
 
-      <Grid container spacing={3}>
-        {/* Main content skeleton */}
-        <Grid size={{ xs: 12 }}>
+const operatorPageWidth = { width: '100%', maxWidth: { sm: '100%', md: '1700px' } } as const;
+
+export function PageHeaderSkeleton({
+  titleHeight = 40,
+  titleWidth = '45%',
+  subtitleWidth = '65%',
+}: {
+  titleHeight?: number;
+  titleWidth?: number | string;
+  subtitleWidth?: number | string;
+} = {}) {
+  return (
+    <Box sx={{ mb: 3 }}>
+      <Skeleton variant="text" width={titleWidth} height={titleHeight} sx={{ mb: 1 }} />
+      <Skeleton variant="text" width={subtitleWidth} height={24} />
+    </Box>
+  );
+}
+
+export function StatsRowSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <Grid container spacing={3} sx={{ mb: 3 }}>
+      {Array.from({ length: count }).map((_, index) => (
+        <Grid key={index} size={{ xs: 12, sm: 6, lg: 3 }}>
           <Card>
             <CardContent>
-              <Skeleton variant="text" width="40%" height={32} sx={{ mb: 3 }} />
-              
-              {/* Content skeleton */}
-              <Box sx={{ mb: 3 }}>
-                <Skeleton variant="rectangular" width="100%" height={200} />
+              <Skeleton variant="text" width="55%" height={22} sx={{ mb: 1 }} />
+              <Skeleton variant="text" width="35%" height={36} sx={{ mb: 1 }} />
+              <Skeleton variant="rounded" height={48} />
+            </CardContent>
+          </Card>
+        </Grid>
+      ))}
+    </Grid>
+  );
+}
+
+export function FilterToolbarSkeleton() {
+  return (
+    <Box sx={{ mb: 3, display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Skeleton variant="rounded" width={280} height={40} />
+      <Skeleton variant="rounded" width={140} height={40} />
+      <Skeleton variant="rounded" width={120} height={40} />
+      <Skeleton variant="rounded" width={100} height={40} />
+    </Box>
+  );
+}
+
+export function KnowledgeSourceGridSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <Grid container spacing={3}>
+      {Array.from({ length: count }).map((_, index) => (
+        <Grid key={index} size={{ xs: 12, sm: 6, lg: 4 }}>
+          <Card>
+            <CardContent>
+              <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>
+                <Skeleton variant="circular" width={40} height={40} />
+                <Box sx={{ flex: 1 }}>
+                  <Skeleton variant="text" width="70%" height={24} />
+                  <Skeleton variant="text" width="45%" height={18} />
+                </Box>
               </Box>
-              
-              {/* Action buttons skeleton */}
-              <Box sx={{ display: 'flex', gap: 2 }}>
-                <Skeleton variant="rectangular" width={120} height={40} />
-                <Skeleton variant="rectangular" width={100} height={40} />
-                <Skeleton variant="rectangular" width={80} height={40} />
-              </Box>
+              <Skeleton variant="text" width="100%" />
+              <Skeleton variant="text" width="80%" />
+            </CardContent>
+          </Card>
+        </Grid>
+      ))}
+    </Grid>
+  );
+}
+
+export function KnowledgeHubSkeleton() {
+  return (
+    <Box sx={operatorPageWidth}>
+      <PageHeaderSkeleton titleHeight={28} />
+      <Card sx={{ mb: 3 }}>
+        <CardContent>
+          <Skeleton variant="rounded" width="100%" height={56} />
+        </CardContent>
+      </Card>
+      <StatsRowSkeleton />
+      <FilterToolbarSkeleton />
+      <KnowledgeSourceGridSkeleton />
+    </Box>
+  );
+}
+
+export function WorkflowHubSkeleton() {
+  return (
+    <Box sx={operatorPageWidth}>
+      <PageHeaderSkeleton />
+      <StatsRowSkeleton />
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, lg: 7 }}>
+          <Card>
+            <CardContent>
+              <Skeleton variant="text" width="35%" height={28} sx={{ mb: 2 }} />
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} variant="rounded" height={72} sx={{ mb: 1.5 }} />
+              ))}
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid size={{ xs: 12, lg: 5 }}>
+          <Card>
+            <CardContent>
+              <Skeleton variant="text" width="40%" height={28} sx={{ mb: 2 }} />
+              <Skeleton variant="rounded" width="100%" height={240} />
             </CardContent>
           </Card>
         </Grid>
       </Grid>
+    </Box>
+  );
+}
+
+export function WorkflowBuilderSkeleton() {
+  return (
+    <Box sx={operatorPageWidth}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
+        <Box sx={{ flex: 1 }}>
+          <PageHeaderSkeleton titleWidth="35%" />
+        </Box>
+        <Skeleton variant="rounded" width={140} height={36} />
+      </Box>
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, md: 4 }}>
+          <Skeleton variant="rounded" width="100%" height={320} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 8 }}>
+          <Skeleton variant="rounded" width="100%" height={420} />
+        </Grid>
+      </Grid>
+    </Box>
+  );
+}
+
+export function SchedulesPageSkeleton() {
+  return (
+    <Box sx={operatorPageWidth}>
+      <PageHeaderSkeleton />
+      <Skeleton variant="rounded" width="100%" height={72} sx={{ mb: 2 }} />
+      <Card>
+        <CardContent sx={{ p: 0 }}>
+          {Array.from({ length: 6 }).map((_, index) => (
+            <Box key={index} sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+              <Box sx={{ display: 'flex', gap: 2 }}>
+                <Skeleton variant="text" width="25%" />
+                <Skeleton variant="text" width="15%" />
+                <Skeleton variant="text" width="15%" />
+                <Skeleton variant="text" width="20%" />
+              </Box>
+            </Box>
+          ))}
+        </CardContent>
+      </Card>
+    </Box>
+  );
+}
+
+export function SkillsPageSkeleton() {
+  return (
+    <Box sx={operatorPageWidth}>
+      <PageHeaderSkeleton titleWidth="30%" subtitleWidth="55%" />
+      <Skeleton variant="rounded" width="100%" height={56} sx={{ mb: 3 }} />
+      <Grid container spacing={2}>
+        {Array.from({ length: 6 }).map((_, index) => (
+          <Grid key={index} size={{ xs: 12, sm: 6, md: 4 }}>
+            <Skeleton variant="rounded" height={96} />
+          </Grid>
+        ))}
+      </Grid>
+    </Box>
+  );
+}
+
+export function AgentDetailSkeleton() {
+  return (
+    <Box sx={operatorPageWidth}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
+        <Box sx={{ flex: 1 }}>
+          <PageHeaderSkeleton titleWidth="40%" />
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Skeleton variant="rounded" width={100} height={36} />
+          <Skeleton variant="rounded" width={120} height={36} />
+        </Box>
+      </Box>
+      <Skeleton variant="rounded" width="100%" height={48} sx={{ mb: 3 }} />
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, md: 8 }}>
+          {Array.from({ length: 5 }).map((_, index) => (
+            <Skeleton key={index} variant="rounded" height={56} sx={{ mb: 2 }} />
+          ))}
+        </Grid>
+        <Grid size={{ xs: 12, md: 4 }}>
+          <Skeleton variant="rounded" width="100%" height={280} />
+        </Grid>
+      </Grid>
+    </Box>
+  );
+}
+
+export function OverviewPageSkeleton() {
+  return (
+    <Box sx={operatorPageWidth}>
+      <PageHeaderSkeleton />
+      <StatsRowSkeleton />
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, lg: 8 }}>
+          <Card>
+            <CardContent>
+              <Skeleton variant="text" width="30%" height={28} sx={{ mb: 2 }} />
+              <Skeleton variant="rounded" width="100%" height={280} />
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid size={{ xs: 12, lg: 4 }}>
+          <Card>
+            <CardContent>
+              <Skeleton variant="text" width="40%" height={28} sx={{ mb: 2 }} />
+              {Array.from({ length: 5 }).map((_, index) => (
+                <Skeleton key={index} variant="rounded" height={48} sx={{ mb: 1 }} />
+              ))}
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+    </Box>
+  );
+}
+
+export function PlaygroundPageSkeleton() {
+  return (
+    <Box sx={operatorPageWidth}>
+      <PageHeaderSkeleton />
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, md: 4 }}>
+          <Card>
+            <CardContent>
+              <Skeleton variant="text" width="30%" height={28} sx={{ mb: 2 }} />
+              <Skeleton variant="rounded" width="100%" height={40} sx={{ mb: 2 }} />
+              <Skeleton variant="text" width="80%" />
+              <Skeleton variant="text" width="60%" sx={{ mt: 1 }} />
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid size={{ xs: 12, md: 8 }}>
+          <Card>
+            <CardContent>
+              <Skeleton variant="rounded" width="100%" height={420} />
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+    </Box>
+  );
+}
+
+export function ConnectorsPageSkeleton() {
+  return (
+    <Box sx={operatorPageWidth}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
+        <Box sx={{ flex: 1 }}>
+          <PageHeaderSkeleton titleWidth="35%" />
+        </Box>
+        <Skeleton variant="rounded" width={180} height={36} />
+      </Box>
+      <Card>
+        <CardContent sx={{ p: 0 }}>
+          {Array.from({ length: 5 }).map((_, index) => (
+            <Box key={index} sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+              <Box sx={{ display: 'flex', gap: 2 }}>
+                <Skeleton variant="text" width="25%" />
+                <Skeleton variant="text" width="20%" />
+                <Skeleton variant="text" width="15%" />
+              </Box>
+            </Box>
+          ))}
+        </CardContent>
+      </Card>
+    </Box>
+  );
+}
+
+export function SettingsFormSkeleton({ fields = 4 }: { fields?: number }) {
+  return (
+    <Box sx={{ maxWidth: 560 }}>
+      <PageHeaderSkeleton titleWidth="50%" subtitleWidth="80%" />
+      {Array.from({ length: fields }).map((_, index) => (
+        <Skeleton key={index} variant="rounded" height={56} sx={{ mb: 2 }} />
+      ))}
+      <Skeleton variant="rounded" width={120} height={40} />
+    </Box>
+  );
+}
+
+export function LoginPageSkeleton() {
+  return (
+    <Box sx={{ minHeight: '100vh', bgcolor: 'grey.50', py: 4 }}>
+      <Box sx={{ maxWidth: 'lg', mx: 'auto', px: 2 }}>
+        <Grid container spacing={4} alignItems="center">
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Skeleton variant="rounded" width={120} height={40} sx={{ mb: 4 }} />
+            <Skeleton variant="text" width="80%" height={48} sx={{ mb: 2 }} />
+            <Skeleton variant="text" width="70%" height={32} sx={{ mb: 3 }} />
+            {Array.from({ length: 3 }).map((_, index) => (
+              <Skeleton key={index} variant="rounded" height={32} sx={{ mb: 1.5 }} />
+            ))}
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Card>
+              <CardContent sx={{ p: 4 }}>
+                <Skeleton variant="text" width="50%" height={36} sx={{ mb: 1, mx: 'auto' }} />
+                <Skeleton variant="text" width="70%" height={20} sx={{ mb: 3, mx: 'auto' }} />
+                <Skeleton variant="rounded" height={56} sx={{ mb: 2 }} />
+                <Skeleton variant="rounded" height={56} sx={{ mb: 2 }} />
+                <Skeleton variant="rounded" height={48} />
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+      </Box>
     </Box>
   );
 }

@@ -111,7 +111,7 @@ export interface SessionInfo {
   playgroundSilenceDurationMs?: number;
   /** Gemini automatic activity: prefix padding (ms). */
   playgroundPrefixPaddingMs?: number;
-  /** Optional: override native audio model id suffix (e.g. gemini-2.5-flash-native-audio-preview-12-2025). */
+  /** Optional: override native audio model id suffix (see ASKABLE_NATIVE_AUDIO_MODEL_ID in config/ai.ts). */
   playgroundModelId?: string;
   /** Playground persona label (e.g. Customer support) — appended to system prompt. */
   playgroundAgentKind?: string;

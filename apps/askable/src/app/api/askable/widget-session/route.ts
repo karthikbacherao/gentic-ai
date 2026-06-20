@@ -3,7 +3,7 @@ import { checkQuota, incrementQuota } from '@/lib/redis';
 import { validateOrigin } from '@/lib/db/agentConfig';
 import { getWidgetSessionAgentConfig } from '@/lib/db/widget-session-agent-config';
 import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
-import { ASKABLE_AGENT_SYSTEM_PROMPT, ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
+import { ASKABLE_AGENT_SYSTEM_PROMPT, getNativeAudioLiveModelResource } from '@/lib/config/ai';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -531,10 +531,10 @@ export async function POST(request: NextRequest) {
         });
         // Choose the model for the auth token based on the widget mode:
         // - Default: Live model (gemini-2.0-flash-exp) for askable-live
-        // - Native audio: gemini-2.5-flash-native-audio-preview-09-2025 for askable-native
+        // - Native audio: ASKABLE_NATIVE_AUDIO_MODEL_ID for askable-native
         const useNativeAudio = mode === 'native-audio';
         const liveModelId = useNativeAudio
-          ? `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`
+          ? getNativeAudioLiveModelResource()
           : 'models/gemini-2.0-flash-exp';
         
         console.log('[widget-session] 🔑 Creating ephemeral token via authTokens:create', {

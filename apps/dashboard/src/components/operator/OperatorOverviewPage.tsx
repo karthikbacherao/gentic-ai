@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { Box, CircularProgress, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
+import { OverviewPageSkeleton } from '@/lib/ui/loading-states';
 import { useAuth } from '@/contexts/AuthContext';
 import OverviewClient from '@/app/ai-agent/overview-client';
 import {
@@ -243,11 +244,7 @@ export default function OperatorOverviewPage() {
   }, [authLoading, getAuthHeaders]);
 
   if (authLoading || (!data && !error)) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 320 }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <OverviewPageSkeleton />;
   }
 
   if (error || !data) {

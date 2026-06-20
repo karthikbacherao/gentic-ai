@@ -56,6 +56,7 @@
     "test:e2e:customer-regression": "playwright test e2e/regression/critical/customer-deployment-regression.spec.ts --project=chromium",
     "test:e2e:feature-regression": "playwright test e2e/regression/features --project=chromium",
     "test:e2e:wave3": "playwright test e2e/regression/features/wave3-workflow-schedule-voice.spec.ts --project=chromium",
+    "test:e2e:staging-31": "playwright test --config=playwright.staging-31.config.ts",
     "preflight": "playwright test e2e/regression/critical/customer-deployment-regression.spec.ts --project=chromium",
     "prefl-old": "node -e \"const p=require('./package.json'); process.env.VERSION_ID=process.env.VERSION_ID||p.version; require('child_process').execSync('npx playwright test e2e/regression/critical/customer-deployment-regression.spec.ts --project=chromium', {stdio:'inherit', env:process.env})\"",
     "test:regression:all": "vitest run --config vitest.regression.config.mts && playwright test e2e/regression",

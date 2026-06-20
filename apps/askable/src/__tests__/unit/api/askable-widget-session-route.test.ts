@@ -179,6 +179,37 @@ describe('POST /api/askable/widget-session', () => {
     expect(incrementQuotaMock).not.toHaveBeenCalled();
   });
 
+  it('creates ephemeral token with native-audio model in authTokens:create (TC-A-01)', async () => {
+    process.env.GCP_PROJECT_ID = 'project-123';
+    delete process.env.ASKABLE_NATIVE_AUDIO_MODEL_ID;
+    delete process.env.NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID;
+
+    const fetchMock = vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      text: async () => JSON.stringify({ token: 'ephemeral-native', expiresIn: 300 }),
+    } as any);
+
+    vi.resetModules();
+    const { POST: postNativeAudio } = await import('../../../app/api/askable/widget-session/route');
+
+    const req = buildRequest({
+      siteId: 'site-1',
+      fingerprint: 'fp-native',
+      language: 'en',
+      mode: 'native-audio',
+    });
+
+    const res = await postNativeAudio(req);
+    expect(res.status).toBe(200);
+
+    expect(fetchMock).toHaveBeenCalled();
+    const [, fetchInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(fetchInit.body));
+    expect(body.config.liveConnectConstraints.model).toBe(
+      'models/gemini-2.5-flash-native-audio-preview-12-2025',
+    );
+  });
+
   it('creates ephemeral token when projectId is set and Google API returns token', async () => {
     process.env.GCP_PROJECT_ID = 'project-123';
     const fetchMock = vi

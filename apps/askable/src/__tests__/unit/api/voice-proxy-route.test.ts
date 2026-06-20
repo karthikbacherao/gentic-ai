@@ -187,5 +187,22 @@ describe('POST /api/voice/proxy', () => {
       }),
     );
   });
+
+  it('TC-A-02: stores models/${ASKABLE_NATIVE_AUDIO_MODEL_ID} in session payload', async () => {
+    process.env.ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-test-native-model';
+    vi.resetModules();
+    const { POST: postWithOverride } = await import('../../../app/api/voice/proxy/route');
+
+    const req = buildRequest({ siteId: 'site-1', fingerprint: 'fp-1', language: 'en' });
+    const res = await postWithOverride(req);
+    expect(res.status).toBe(200);
+
+    expect(storeSessionMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        model: 'models/gemini-test-native-model',
+      }),
+    );
+  });
 });
 

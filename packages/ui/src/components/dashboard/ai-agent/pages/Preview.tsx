@@ -78,8 +78,9 @@ export default function Preview({
     const code = `<script>
   (function() {
     var script = document.createElement('script');
-    script.src = 'https://cdn.example.com/agent-widget.js';
-    script.setAttribute('data-agent-id', '${finalAgentId}');
+    script.src = 'https://askable.gentic.in/versions/latest/askable-ws.js';
+    script.setAttribute('data-site-id', '${finalAgentId}');
+    script.setAttribute('data-widget-type', 'ws');
     script.setAttribute('data-theme', '${agentTheme}');
     script.setAttribute('data-show-avatar', '${showAvatar}');
     document.head.appendChild(script);

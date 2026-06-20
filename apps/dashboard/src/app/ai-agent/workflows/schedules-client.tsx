@@ -31,6 +31,7 @@ import {
   genticSchedulesPath,
 } from '@/lib/gentic/admin/workflow-fetch';
 import type { TaskScheduleRow } from '@/lib/gentic/workflow/types';
+import { SchedulesPageSkeleton } from '@/lib/ui/loading-states';
 
 function formatWhen(value?: string | null): string {
   if (!value) return '—';
@@ -123,7 +124,7 @@ export default function SchedulesClient() {
   };
 
   if (authLoading || loading) {
-    return <Typography color="text.secondary">Loading schedules…</Typography>;
+    return <SchedulesPageSkeleton />;
   }
 
   return (

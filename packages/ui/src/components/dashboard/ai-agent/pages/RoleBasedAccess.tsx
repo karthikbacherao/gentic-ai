@@ -47,6 +47,22 @@ import { useRouter } from 'next/navigation';
 import StatCard from '../components/StatCard';
 // import { rbacData } from './demo-data/rbacData';
 
+const dataGridNoWrapSx = {
+  border: 'none',
+  '& .MuiDataGrid-cell': {
+    borderBottom: '1px solid',
+    borderColor: 'divider',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  '& .MuiDataGrid-columnHeaderTitle': {
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+};
+
 // Temporary fallback data while import issue is resolved
 const fallbackRbacData = {
   users: [
@@ -218,15 +234,15 @@ export default function RoleBasedAccess() {
       flex: 1,
       minWidth: 200,
       renderCell: (params) => (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Avatar sx={{ width: 32, height: 32 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0, overflow: 'hidden' }}>
+          <Avatar sx={{ width: 32, height: 32, flexShrink: 0 }}>
             <PersonIcon />
           </Avatar>
-          <Box>
-            <Typography variant="body2" fontWeight="bold">
+          <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
+            <Typography variant="body2" component="span" noWrap fontWeight="bold" display="block">
               {params.value}
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" component="span" noWrap color="text.secondary" display="block">
               {params.row.email}
             </Typography>
           </Box>
@@ -649,13 +665,7 @@ export default function RoleBasedAccess() {
               }}
               pageSizeOptions={[5, 10, 25]}
               disableRowSelectionOnClick
-              sx={{
-                border: 'none',
-                '& .MuiDataGrid-cell': {
-                  borderBottom: '1px solid',
-                  borderColor: 'divider',
-                },
-              }}
+              sx={dataGridNoWrapSx}
             />
           </Box>
         </CardContent>
@@ -680,13 +690,7 @@ export default function RoleBasedAccess() {
                   }}
                   pageSizeOptions={[5, 10, 25]}
                   disableRowSelectionOnClick
-                  sx={{
-                    border: 'none',
-                    '& .MuiDataGrid-cell': {
-                      borderBottom: '1px solid',
-                      borderColor: 'divider',
-                    },
-                  }}
+                  sx={dataGridNoWrapSx}
                 />
               </Box>
             </CardContent>
@@ -709,13 +713,7 @@ export default function RoleBasedAccess() {
                   }}
                   pageSizeOptions={[5, 10, 25]}
                   disableRowSelectionOnClick
-                  sx={{
-                    border: 'none',
-                    '& .MuiDataGrid-cell': {
-                      borderBottom: '1px solid',
-                      borderColor: 'divider',
-                    },
-                  }}
+                  sx={dataGridNoWrapSx}
                 />
               </Box>
             </CardContent>

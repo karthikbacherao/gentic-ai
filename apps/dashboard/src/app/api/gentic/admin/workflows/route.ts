@@ -208,7 +208,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           ? 'Workflow source validated successfully. You can register it when ready.'
           : failureMessage,
         ...(ok ? {} : { error: failureMessage }),
-        ...(ok && compiled.graph ? { compiledGraph: compiled.graph } : {}),
+        ...(compiled.graph ? { compiledGraph: compiled.graph } : {}),
         diagnostics: compiled.diagnostics.map((d) => ({
           level: d.level,
           message: d.message,

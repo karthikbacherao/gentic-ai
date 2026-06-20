@@ -167,6 +167,29 @@ export const genticGeneralSettingsPage = {
   subtitle: 'Configure dashboard appearance, model defaults, and chat behavior for your workspace.',
 } as const;
 
+/** Default LLM options for operator settings — ids match Gentic registry / provider APIs. */
+export type GenticModelOption = {
+  id: string;
+  label: string;
+  disabled?: boolean;
+};
+
+export const genticDefaultModelOptions: readonly GenticModelOption[] = [
+  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash' },
+  { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro' },
+  { id: 'gpt-5.5-pro', label: 'GPT-5.5 Pro' },
+  { id: 'gpt-5.5', label: 'GPT-5.5' },
+  { id: 'gpt-5.4-pro', label: 'GPT-5.4 Pro' },
+  { id: 'o3', label: 'OpenAI o3' },
+  { id: 'o3-mini', label: 'OpenAI o3-mini' },
+  { id: 'claude-opus-4-8', label: 'Claude Opus 4.8' },
+  { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+  { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+  { id: 'claude-fable-5', label: 'Claude Fable 5', disabled: true },
+];
+
+export const genticDefaultModelId = 'gemini-3.5-flash';
+
 export const genticTeamSettingsPage = {
   title: 'User Management',
   subtitle:
@@ -371,11 +394,11 @@ export const genticWorkflowsPage = {
   defaultSource: `# Gentic workflow
 
 ## Trigger
-When an operator requests a scheduled report.
+When a new customer is created on CRM
 
 ## Steps
-1. Gather metrics from the last 24 hours.
-2. Summarize findings for the platform team.
+1. **Draft report** — Draft a short summary about the customer.
+2. **Email** — Send an email to sales@gentic.in with details
 `,
 } as const;
 
@@ -669,3 +692,546 @@ export const genticComplianceMeetingsPage = {
   deferredDetail:
     'This page is intentionally deferred per the build plan (GD-10f). Platform meeting-ingest compliance will ship in a future release.',
 } as const;
+
+export const genticKnowledgeHubPage = {
+  title: 'Knowledge',
+  subtitle: 'Manage collections, sources, crawls, and document ingest for agents.',
+} as const;
+
+export const genticAgentsListPage = {
+  title: 'Agents',
+  subtitle: 'Browse, filter, and open tenant agents.',
+} as const;
+
+export const genticAgentCreatePage = {
+  title: 'Create agent',
+  subtitle: 'Start from a template or blank configuration.',
+} as const;
+
+export const genticAgentTemplatesPage = {
+  title: 'Agent templates',
+  subtitle: 'Reusable starter configurations for common agent use cases.',
+} as const;
+
+export const genticKnowledgeWebsitePage = {
+  title: 'Website crawling',
+  subtitle: 'Connect websites and sync crawled content into collections.',
+} as const;
+
+export const genticKnowledgeDocumentsPage = {
+  title: 'Document upload',
+  subtitle: 'Upload PDFs and files to ingest into knowledge collections.',
+} as const;
+
+/** MUI icon keys for operator global page search results. */
+export const genticPageSearchIconKeys = [
+  'dashboard',
+  'chat',
+  'add',
+  'templates',
+  'storage',
+  'language',
+  'upload',
+  'link',
+  'accountTree',
+  'rule',
+  'supervisor',
+  'api',
+  'pending',
+  'schedule',
+  'preview',
+  'hub',
+  'people',
+  'psychology',
+  'analytics',
+  'barChart',
+  'description',
+  'security',
+  'lock',
+  'visibility',
+  'receipt',
+  'payment',
+  'settings',
+  'palette',
+  'notifications',
+  'support',
+  'help',
+  'book',
+  'school',
+  'collections',
+] as const;
+
+export type GenticPageSearchIconKey = (typeof genticPageSearchIconKeys)[number];
+
+export type GenticPageSearchEntry = {
+  id: string;
+  path: string;
+  name: string;
+  shortDescription: string;
+  /** Longer copy used for matching — not shown in instant results. */
+  description: string;
+  icon: GenticPageSearchIconKey;
+};
+
+export const genticGlobalSearchCopy = {
+  placeholder: 'Search pages, agents, workflows, collections…',
+  emptyState: 'No matches found.',
+  minCharsHint: 'Type to search pages and tenant resources',
+  sections: {
+    pages: 'Pages',
+    agents: 'Agents',
+    collections: 'Collections',
+    workflows: 'Workflows',
+  },
+} as const;
+
+/**
+ * Searchable operator console pages. `description` is indexed for matching;
+ * `shortDescription` is shown in instant results.
+ */
+export const genticOperatorPageSearchIndex: readonly GenticPageSearchEntry[] = [
+  {
+    id: 'overview',
+    path: '/',
+    name: genticOverviewPage.title,
+    shortDescription: genticOverviewPage.subtitle,
+    description:
+      'Home dashboard operator console metrics activity agents knowledge workflows billing widgets platform summary',
+    icon: 'dashboard',
+  },
+  {
+    id: 'agents',
+    path: '/agents',
+    name: genticAgentsListPage.title,
+    shortDescription: genticAgentsListPage.subtitle,
+    description:
+      'Agent management list all agents tenant chatbots assistants configure status filter search deploy',
+    icon: 'chat',
+  },
+  {
+    id: 'agent-create',
+    path: '/agents/create',
+    name: genticAgentCreatePage.title,
+    shortDescription: genticAgentCreatePage.subtitle,
+    description:
+      'New agent wizard template blank configuration collections skills workflows setup onboarding',
+    icon: 'add',
+  },
+  {
+    id: 'agent-templates',
+    path: '/agents/templates',
+    name: genticAgentTemplatesPage.title,
+    shortDescription: genticAgentTemplatesPage.subtitle,
+    description:
+      'Starter templates ecommerce real estate meeting scheduler site visit booking reusable agent blueprints',
+    icon: 'templates',
+  },
+  {
+    id: 'skills',
+    path: '/skills',
+    name: genticSkillsPage.title,
+    shortDescription: genticSkillsPage.subtitle,
+    description:
+      'Skills catalog registry bind capabilities tools agents configuration skillBindings platform skills',
+    icon: 'psychology',
+  },
+  {
+    id: 'knowledge',
+    path: '/knowledge',
+    name: genticKnowledgeHubPage.title,
+    shortDescription: genticKnowledgeHubPage.subtitle,
+    description:
+      'Knowledge sources collections bindings website documents connectors ingest sync query traces RAG',
+    icon: 'storage',
+  },
+  {
+    id: 'knowledge-website',
+    path: '/knowledge/website',
+    name: genticKnowledgeWebsitePage.title,
+    shortDescription: genticKnowledgeWebsitePage.subtitle,
+    description:
+      'Website crawl URL sitemap sync binding collection pages scrape ingest knowledge source',
+    icon: 'language',
+  },
+  {
+    id: 'knowledge-documents',
+    path: '/knowledge/documents',
+    name: genticKnowledgeDocumentsPage.title,
+    shortDescription: genticKnowledgeDocumentsPage.subtitle,
+    description:
+      'Document upload PDF file ingest jobs artifacts collections knowledge source brochure',
+    icon: 'upload',
+  },
+  {
+    id: 'knowledge-connectors',
+    path: '/knowledge/connectors',
+    name: genticKnowledgeConnectorsPage.title,
+    shortDescription: genticKnowledgeConnectorsPage.subtitle,
+    description:
+      'Data connectors integration connections CRM API knowledge sources external systems sync',
+    icon: 'link',
+  },
+  {
+    id: 'workflows',
+    path: '/workflows',
+    name: genticWorkflowsPage.title,
+    shortDescription: genticWorkflowsPage.subtitle,
+    description:
+      'Workflows hub markdown compile register validate run workflow manager definitions instances',
+    icon: 'accountTree',
+  },
+  {
+    id: 'workflows-builder',
+    path: '/workflows/builder',
+    name: genticWorkflowBuilderPage.title,
+    shortDescription: genticWorkflowBuilderPage.subtitle,
+    description:
+      'Visual workflow builder graph preview markdown author steps compile register human approval parallel',
+    icon: 'accountTree',
+  },
+  {
+    id: 'workflows-logic',
+    path: '/workflows/logic',
+    name: genticWorkflowLogicPage.title,
+    shortDescription: genticWorkflowLogicPage.subtitle,
+    description:
+      'Conditional logic workflow instances monitor transitions steps running completed automation rules',
+    icon: 'rule',
+  },
+  {
+    id: 'workflows-escalation',
+    path: '/workflows/escalation',
+    name: genticWorkflowEscalationPage.title,
+    shortDescription: genticWorkflowEscalationPage.subtitle,
+    description:
+      'Human escalation HITL human approval workflow instances awaiting operator intervention handoff',
+    icon: 'supervisor',
+  },
+  {
+    id: 'workflows-api-triggers',
+    path: '/workflows/api-triggers',
+    name: genticWorkflowApiTriggersPage.title,
+    shortDescription: genticWorkflowApiTriggersPage.subtitle,
+    description:
+      'API triggers webhooks cron schedules start workflow automated durable triggers one-shot',
+    icon: 'api',
+  },
+  {
+    id: 'workflows-status',
+    path: '/workflows/status',
+    name: genticWorkflowStatusPage.title,
+    shortDescription: genticWorkflowStatusPage.subtitle,
+    description:
+      'Workflow status monitor running completed failed instances filters timeline step progress',
+    icon: 'pending',
+  },
+  {
+    id: 'schedules',
+    path: '/schedules',
+    name: genticSchedulesPage.title,
+    shortDescription: genticSchedulesPage.subtitle,
+    description:
+      'Durable workflow schedules cron automated runs deduplication task scheduler recurring jobs',
+    icon: 'schedule',
+  },
+  {
+    id: 'workflows-schedules',
+    path: '/workflows/schedules',
+    name: genticSchedulesPage.title,
+    shortDescription: genticSchedulesPage.subtitle,
+    description:
+      'Workflow schedules cron recurring automated runs workflow manager scheduler triggers',
+    icon: 'schedule',
+  },
+  {
+    id: 'playground',
+    path: '/playground',
+    name: genticPlaygroundPage.title,
+    shortDescription: genticPlaygroundPage.subtitle,
+    description:
+      'Agent preview testing live chat playground gemini test configuration widget voice deploy sandbox',
+    icon: 'preview',
+  },
+  {
+    id: 'integrations',
+    path: '/integrations',
+    name: genticIntegrationsPage.title,
+    shortDescription: genticIntegrationsPage.subtitle,
+    description:
+      'Integrations hub CRM marketing ticketing API vendors connections sync profiles validate keys',
+    icon: 'hub',
+  },
+  {
+    id: 'integrations-crm',
+    path: '/integrations/crm',
+    name: 'CRM integrations',
+    shortDescription: genticIntegrationsPage.categories[0].description,
+    description:
+      'CRM HubSpot Salesforce customer relationship management connections sync leads contacts deals',
+    icon: 'people',
+  },
+  {
+    id: 'integrations-marketing',
+    path: '/integrations/marketing',
+    name: 'Marketing automation',
+    shortDescription: genticIntegrationsPage.categories[1].description,
+    description:
+      'Marketing email campaigns automation delivery platforms integrations connectors outreach',
+    icon: 'collections',
+  },
+  {
+    id: 'integrations-ticketing',
+    path: '/integrations/ticketing',
+    name: 'Ticketing systems',
+    shortDescription: genticIntegrationsPage.categories[2].description,
+    description:
+      'Support ticketing telephony helpdesk Zendesk service desk integrations connectors',
+    icon: 'support',
+  },
+  {
+    id: 'integrations-api',
+    path: '/integrations/api',
+    name: 'API & workspace',
+    shortDescription: genticIntegrationsPage.categories[3].description,
+    description:
+      'API workspace calendar custom vendors webhooks rate limiting integration management',
+    icon: 'api',
+  },
+  {
+    id: 'analytics',
+    path: '/analytics',
+    name: genticAnalyticsPage.title,
+    shortDescription: genticAnalyticsPage.subtitle,
+    description:
+      'Analytics reports performance widget engagement agent activity platform usage metrics dashboards',
+    icon: 'analytics',
+  },
+  {
+    id: 'analytics-performance',
+    path: '/analytics/performance',
+    name: genticAnalyticsPage.categories[0].title,
+    shortDescription: genticAnalyticsPage.categories[0].description,
+    description:
+      'Performance dashboard agent activity logs session events observability operator metrics',
+    icon: 'barChart',
+  },
+  {
+    id: 'analytics-leads',
+    path: '/analytics/leads',
+    name: genticAnalyticsPage.categories[1].title,
+    shortDescription: genticAnalyticsPage.categories[1].description,
+    description:
+      'Widget engagement leads conversion sessions loads events marketing funnel analytics',
+    icon: 'barChart',
+  },
+  {
+    id: 'analytics-reports',
+    path: '/analytics/reports',
+    name: genticAnalyticsPage.categories[2].title,
+    shortDescription: genticAnalyticsPage.categories[2].description,
+    description:
+      'Custom reports cross-surface summary workspace export analytics operator reporting',
+    icon: 'description',
+  },
+  {
+    id: 'security',
+    path: '/security',
+    name: genticSecurityPage.title,
+    shortDescription: genticSecurityPage.subtitle,
+    description:
+      'Security compliance audit PII redaction RBAC encryption access controls operator workspace safety',
+    icon: 'security',
+  },
+  {
+    id: 'security-audit',
+    path: '/security/audit',
+    name: genticSecurityPage.categories[0].title,
+    shortDescription: genticSecurityPage.categories[0].description,
+    description:
+      'Audit logs federated activity integration scheduler events security trail operator actions',
+    icon: 'receipt',
+  },
+  {
+    id: 'security-pii',
+    path: '/security/pii',
+    name: genticSecurityPage.categories[1].title,
+    shortDescription: genticSecurityPage.categories[1].description,
+    description:
+      'PII redaction de-identification ingest transform privacy sensitive data masking compliance',
+    icon: 'visibility',
+  },
+  {
+    id: 'security-rbac',
+    path: '/security/rbac',
+    name: genticSecurityPage.categories[2].title,
+    shortDescription: genticSecurityPage.categories[2].description,
+    description:
+      'Role based access control RBAC team roles admin manager editor viewer permissions tenant',
+    icon: 'people',
+  },
+  {
+    id: 'security-encryption',
+    path: '/security/encryption',
+    name: genticSecurityPage.categories[3].title,
+    shortDescription: genticSecurityPage.categories[3].description,
+    description:
+      'Encryption at rest in transit key management platform security posture data protection',
+    icon: 'lock',
+  },
+  {
+    id: 'compliance',
+    path: '/compliance',
+    name: genticCompliancePage.title,
+    shortDescription: genticCompliancePage.subtitle,
+    description:
+      'Compliance posture workspace policy ingest redaction audit meeting notes regulatory controls',
+    icon: 'security',
+  },
+  {
+    id: 'compliance-meetings',
+    path: '/compliance/meetings',
+    name: genticComplianceMeetingsPage.title,
+    shortDescription: genticComplianceMeetingsPage.subtitle,
+    description:
+      'Meeting compliance notes review workflows deferred platform meeting ingest regulatory',
+    icon: 'description',
+  },
+  {
+    id: 'billing',
+    path: '/billing',
+    name: genticBillingPage.title,
+    shortDescription: genticBillingPage.subtitle,
+    description:
+      'Billing usage subscription token cost task billing metered plans payment history invoices',
+    icon: 'payment',
+  },
+  {
+    id: 'billing-usage',
+    path: '/billing/usage',
+    name: genticBillingPage.categories[0].title,
+    shortDescription: genticBillingPage.categories[0].description,
+    description: 'Token usage cost totals metered billing task runs consumption dashboard',
+    icon: 'barChart',
+  },
+  {
+    id: 'billing-history',
+    path: '/billing/history',
+    name: genticBillingPage.categories[1].title,
+    shortDescription: genticBillingPage.categories[1].description,
+    description: 'Payment history billable task runs invoices billing records charges',
+    icon: 'receipt',
+  },
+  {
+    id: 'billing-plans',
+    path: '/billing/plans',
+    name: genticBillingPage.categories[2].title,
+    shortDescription: genticBillingPage.categories[2].description,
+    description: 'Subscription plans tiers sales provisioning enterprise pricing packages',
+    icon: 'payment',
+  },
+  {
+    id: 'settings',
+    path: '/settings',
+    name: genticSettingsPage.title,
+    shortDescription: genticSettingsPage.subtitle,
+    description:
+      'Settings workspace operator defaults appearance team users branding notifications API keys account',
+    icon: 'settings',
+  },
+  {
+    id: 'settings-general',
+    path: '/settings/general',
+    name: genticGeneralSettingsPage.title,
+    shortDescription: genticGeneralSettingsPage.subtitle,
+    description:
+      'General settings dashboard theme sizing color mode model defaults chat appearance operator UI',
+    icon: 'settings',
+  },
+  {
+    id: 'settings-users',
+    path: '/settings/users',
+    name: genticTeamSettingsPage.title,
+    shortDescription: genticTeamSettingsPage.subtitle,
+    description:
+      'User management team members invite roles RBAC admin manager editor viewer workspace access',
+    icon: 'people',
+  },
+  {
+    id: 'settings-team',
+    path: '/settings/team',
+    name: genticTeamSettingsPage.title,
+    shortDescription: genticTeamSettingsPage.subtitle,
+    description: 'Team settings members invite roles workspace tenant collaboration access control',
+    icon: 'people',
+  },
+  {
+    id: 'settings-branding',
+    path: '/settings/branding',
+    name: genticBrandingSettingsPage.title,
+    shortDescription: genticBrandingSettingsPage.subtitle,
+    description:
+      'Branding widget theme colors logo custom CSS customer facing appearance chat widget style',
+    icon: 'palette',
+  },
+  {
+    id: 'settings-notifications',
+    path: '/settings/notifications',
+    name: genticNotificationsSettingsPage.title,
+    shortDescription: genticNotificationsSettingsPage.subtitle,
+    description:
+      'Notifications email in-app alerts chat widget preferences operator notification settings',
+    icon: 'notifications',
+  },
+  {
+    id: 'settings-api',
+    path: '/settings/api',
+    name: genticApiSettingsPage.title,
+    shortDescription: genticApiSettingsPage.subtitle,
+    description:
+      'API keys webhooks programmatic access gentic admin APIs revoke create secrets tokens',
+    icon: 'api',
+  },
+  {
+    id: 'support',
+    path: '/support',
+    name: genticSupportPage.title,
+    shortDescription: genticSupportPage.subtitle,
+    description:
+      'Support documentation help center API docs contact training onboarding operator resources',
+    icon: 'support',
+  },
+  {
+    id: 'support-help',
+    path: '/support/help',
+    name: genticSupportPage.categories[0].title,
+    shortDescription: genticSupportPage.categories[0].description,
+    description:
+      'Help center common operator tasks agents knowledge workflows integrations team onboarding FAQ',
+    icon: 'help',
+  },
+  {
+    id: 'support-api-docs',
+    path: '/support/api-docs',
+    name: genticSupportPage.categories[1].title,
+    shortDescription: genticSupportPage.categories[1].description,
+    description:
+      'API documentation gentic admin REST endpoints agents knowledge workflows integrations observability',
+    icon: 'book',
+  },
+  {
+    id: 'support-contact',
+    path: '/support/contact',
+    name: genticSupportPage.categories[2].title,
+    shortDescription: genticSupportPage.categories[2].description,
+    description: 'Contact support email help platform assistance operator issues tickets',
+    icon: 'support',
+  },
+  {
+    id: 'support-training',
+    path: '/support/training',
+    name: genticSupportPage.categories[3].title,
+    shortDescription: genticSupportPage.categories[3].description,
+    description: 'Training resources onboarding guides tutorials operator education workshops',
+    icon: 'school',
+  },
+];

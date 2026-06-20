@@ -28,6 +28,9 @@ export const DEMO_PASSWORD = 'demo-password';
 export const DEMO_USER_NAME = 'Gentic Demo Operator';
 export const DEMO_USER_ID = 'clgdemo000genticdashboard01';
 
+/** Target 30-day platform cost shown on operator overview / billing (USD). */
+export const DEMO_PLATFORM_COST_USD_30D = 200;
+
 export const DEMO_WEBSITES = [
   'https://www.gentic.in',
   'https://askable.gentic.in',
@@ -75,6 +78,8 @@ const IDS = {
   integration: {
     hubspot: 'gd-demo-int-hubspot',
     profile: 'gd-demo-int-profile-hubspot',
+    sendgrid: 'gd-demo-int-sendgrid',
+    sendgridProfile: 'gd-demo-int-profile-sendgrid',
   },
   schedule: 'gd-demo-schedule-daily-sync',
   task: 'gd-demo-task-billing-1',
@@ -773,7 +778,15 @@ async function seedWorkflows(tenantId: string, userId: string) {
     },
     update: {
       status: 'PUBLISHED',
-      sourceMarkdown: '# Lead follow-up\n\n1. Send summary email\n2. Update CRM disposition',
+      sourceMarkdown: `# Lead follow-up
+
+## Trigger
+When a new lead is captured on the website.
+
+## Steps
+1. Send summary email to the sales team.
+2. Update CRM disposition for the lead in HubSpot.
+`,
     },
     create: {
       id: 'gd-demo-wm-def-lead-followup',
@@ -781,7 +794,15 @@ async function seedWorkflows(tenantId: string, userId: string) {
       definitionKey: IDS.workflow.definitionKey,
       definitionVersion: IDS.workflow.definitionVersion,
       workflowClass: 'TENANT',
-      sourceMarkdown: '# Lead follow-up\n\n1. Send summary email\n2. Update CRM disposition',
+      sourceMarkdown: `# Lead follow-up
+
+## Trigger
+When a new lead is captured on the website.
+
+## Steps
+1. Send summary email to the sales team.
+2. Update CRM disposition for the lead in HubSpot.
+`,
       compiledGraphJson: {
         steps: [
           { id: 'send_email', type: 'action' },
@@ -894,6 +915,37 @@ async function seedIntegrations(tenantId: string, userId: string) {
       timeZone: 'UTC',
       profileContentHash: 'gd-demo-profile-hash-hubspot-v1',
       connectorVersion: 'hubspot-crm@1.0.0',
+    },
+  });
+
+  await prisma.integrationConnection.upsert({
+    where: { id: IDS.integration.sendgrid },
+    update: { status: 'ACTIVE', displayName: 'SendGrid Email (Demo)' },
+    create: {
+      id: IDS.integration.sendgrid,
+      tenantId,
+      vendor: 'sendgrid',
+      displayName: 'SendGrid Email (Demo)',
+      authType: 'API_KEY',
+      secretBackend: 'GCP_SECRET_MANAGER',
+      secretResourceName: `seed/gentic-demo/sendgrid/${tenantId}`,
+      keyFingerprintSuffix: 'demo',
+      status: 'ACTIVE',
+      createdByUserId: userId,
+    },
+  });
+
+  await prisma.integrationProfile.upsert({
+    where: { connectionId: IDS.integration.sendgrid },
+    update: { cron: '0 */6 * * *' },
+    create: {
+      id: IDS.integration.sendgridProfile,
+      tenantId,
+      connectionId: IDS.integration.sendgrid,
+      cron: '0 */6 * * *',
+      timeZone: 'UTC',
+      profileContentHash: 'gd-demo-profile-hash-sendgrid-v1',
+      connectorVersion: 'sendgrid-email@1.0.0',
     },
   });
 
@@ -1059,10 +1111,10 @@ async function seedBilling(tenantId: string, userId: string) {
   });
 
   const billingRows = [
-    { id: 'gd-demo-bill-1', model: 'gpt-4o-mini', cost: 0.042, status: 'completed' },
-    { id: 'gd-demo-bill-2', model: 'gpt-4o', cost: 0.118, status: 'completed' },
-    { id: 'gd-demo-bill-3', model: 'gemini-2.0-flash', cost: 0.021, status: 'completed' },
-    { id: 'gd-demo-bill-4', model: 'gpt-4o-mini', cost: 0.015, status: 'failed' },
+    { id: 'gd-demo-bill-1', model: 'gpt-4o-mini', cost: 120, status: 'completed' as const },
+    { id: 'gd-demo-bill-2', model: 'gpt-4o', cost: 55, status: 'completed' as const },
+    { id: 'gd-demo-bill-3', model: 'gemini-2.0-flash', cost: 20, status: 'completed' as const },
+    { id: 'gd-demo-bill-4', model: 'gpt-4o-mini', cost: 5, status: 'failed' as const },
   ];
 
   for (const [index, row] of billingRows.entries()) {

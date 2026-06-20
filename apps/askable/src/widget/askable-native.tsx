@@ -20,7 +20,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { useGeminiLiveNative } from '@/lib/hooks/useGeminiLiveNative';
 import { useGeminiLiveVoice } from '@/lib/hooks/useGeminiLiveVoice';
-import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
+import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
+import { NATIVE_AUDIO_WIDGET_GREETING_TEXT } from '@/lib/gemini-live/native-audio-live';
 import { logger } from '@/lib/utils/logger';
 
 interface AskableWidgetConfig {
@@ -34,6 +35,7 @@ type DisplayState =
   | 'Connecting...'
   | 'Listening'
   | 'Speaking'
+  | 'Handling your request...'
   | 'Submitting email address...'
   | 'Done'
   | 'Click mic to start';
@@ -64,7 +66,7 @@ interface AskableNativeWidgetComponentProps {
  * to the outer Shadow DOM widget via callbacks, avoiding global window
  * variables in the new implementation.
  */
-function AskableNativeWidgetComponent(props: AskableNativeWidgetComponentProps) {
+export function AskableNativeWidgetComponent(props: AskableNativeWidgetComponentProps) {
   const { language, apiKey, systemPrompt, onStateChange, onMicApiReady } = props;
 
   const [hasGreeted, setHasGreeted] = useState(false);
@@ -82,11 +84,11 @@ function AskableNativeWidgetComponent(props: AskableNativeWidgetComponentProps) 
     stopAllPlayback,
     isSpeaking: nativeIsSpeaking,
   } = useGeminiLiveNative({
-    model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.startsWith('models/')
-      ? `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.replace('models/models/', 'models/')
-      : `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
+    model: getNativeAudioLiveModelResource(),
     language,
     apiKey,
+    buildContext: systemPrompt ? () => systemPrompt : undefined,
+    initialGreetingText: NATIVE_AUDIO_WIDGET_GREETING_TEXT,
     onDisplayStateChange: setDisplayState,
   });
 

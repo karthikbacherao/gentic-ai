@@ -22,6 +22,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
+import { getAgentTypeIcon } from '../utils/agentTypeIcon';
 
 export interface AgentCardProps {
   id: string;
@@ -56,20 +57,7 @@ const getStatusColor = (status: string) => {
   }
 };
 
-const getTypeIcon = (type: string) => {
-  switch (type) {
-    case 'customer-support':
-      return <ChatIcon />;
-    case 'lead-generation':
-      return <WorkflowIcon />;
-    case 'hr-assistant':
-      return <SettingsIcon />;
-    case 'sales-agent':
-      return <ChatIcon />;
-    default:
-      return <ChatIcon />;
-  }
-};
+const getTypeIcon = (type: string) => getAgentTypeIcon(type);
 
 const getTypeLabel = (type: string) => {
   switch (type) {

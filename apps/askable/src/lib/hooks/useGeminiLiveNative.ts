@@ -5,8 +5,21 @@
  */
 "use client";
 import { useCallback, useRef, useState } from 'react';
-import { GoogleGenAI, LiveServerMessage, Modality, Session, Type, StartSensitivity, EndSensitivity } from '@google/genai';
-import { ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
+import { GoogleGenAI, LiveServerMessage, Session } from '@google/genai';
+import { ASKABLE_AGENT_SYSTEM_PROMPT, getNativeAudioLiveModelResource } from '@/lib/config/ai';
+import {
+  buildNativeAudioConnectConfig,
+  collectInlineAudioDataFromParts,
+  collectTextFromParts,
+  getModelTurnParts,
+  handleNativeAudioFunctionCalls,
+  messageHasToolCall,
+  NATIVE_AUDIO_GREETING_TEXT,
+  NativeAudioDisplayState,
+  sendLiveTextInput,
+  shouldPlayModelTurnAudio,
+  submitUserEmailToWaitlist,
+} from '@/lib/gemini-live/native-audio-live';
 import { logger } from '@/lib/utils/logger';
 import { useConversationTracker, generateSessionId, getVisitorInfo } from '@/lib/conversation-tracker';
 
@@ -17,8 +30,10 @@ export type UseGeminiLiveNativeOptions = {
   languageCode?: string;
   voiceName?: string;
   language?: string; // e.g., 'en', 'hi', 'ta' etc. (maps to BCP-47 like useGeminiLive)
-  onDisplayStateChange?: (state: 'Connecting...' | 'Listening' | 'Speaking' | 'Submitting email address...' | 'Done' | 'Click mic to start') => void;
+  onDisplayStateChange?: (state: NativeAudioDisplayState) => void;
   buildContext?: (languageShort?: string) => string; // Optional custom context builder
+  /** Greeting nudge sent via sendRealtimeInput after connect (defaults to demo greeting). */
+  initialGreetingText?: string;
   apiKey?: string; // Optional API key override (for ephemeral tokens). Falls back to NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY
   agentId?: string; // Agent ID for conversation tracking
   tenantId?: string; // Tenant ID for conversation tracking
@@ -27,12 +42,13 @@ export type UseGeminiLiveNativeOptions = {
 };
 
 export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
-  const model = options.model || 'models/gemini-2.5-flash-native-audio-preview-12-2025';
+  const model = options.model || getNativeAudioLiveModelResource();
   const languageCode = options.languageCode; // explicit override (takes precedence)
   const language = options.language; // short code from UI
   const voiceName = options.voiceName || 'Orus';
   const onDisplayStateChange = options.onDisplayStateChange;
   const customBuildContext = options.buildContext;
+  const initialGreetingText = options.initialGreetingText ?? NATIVE_AUDIO_GREETING_TEXT;
   const apiKey = options.apiKey; // Optional API key override for ephemeral tokens
   const agentId = options.agentId;
   const tenantId = options.tenantId;
@@ -75,6 +91,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
   const lastAgentResponseTurnCompleteRef = useRef<boolean>(false);
 
   const sessionRef = useRef<Session | null>(null);
+  const toolInFlightRef = useRef(false);
   const outputAudioContextRef = useRef<AudioContext | null>(null);
   const outputNodeRef = useRef<GainNode | null>(null);
   const nextStartTimeRef = useRef<number>(0);
@@ -130,11 +147,12 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
   }
 
   const handleServerMessage = useCallback(async (message: LiveServerMessage) => {
-    // Audio inlineData
-    const parts = message.serverContent?.modelTurn?.parts || [];
-    const inline = parts[0]?.inlineData;
+    const parts = getModelTurnParts(message);
+    const audioDataList = collectInlineAudioDataFromParts(parts);
     const wasInterrupted = !!message.serverContent?.interrupted;
     const turnComplete = !!message.serverContent?.turnComplete;
+
+    const hasToolCall = messageHasToolCall(message as any);
 
     // Handle input transcription (user voice input)
     // Check multiple possible locations for transcription (camelCase and snake_case)
@@ -216,14 +234,12 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
       });
     }
 
-    // Debug logging for incoming messages
     logger.debug('[handleServerMessage] Message received', {
       hasParts: parts.length > 0,
-      hasAudio: !!inline?.data,
+      audioPartCount: audioDataList.length,
       hasText: parts.some((p: any) => p?.text),
       interrupted: wasInterrupted,
-      audioDataLength: inline?.data?.length || 0,
-      textParts: parts.filter((p: any) => p?.text).map((p: any) => p.text).join(' ').substring(0, 100),
+      textParts: collectTextFromParts(parts).substring(0, 100),
       hasInputTranscription: !!inputTranscription?.text,
     });
 
@@ -237,43 +253,45 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
       nextStartTimeRef.current = 0;
       setIsSpeaking(false);
     }
-    if (inline?.data) {
-      // Mark that we received agent audio (even if no text)
+    if (
+      audioDataList.length > 0 &&
+      shouldPlayModelTurnAudio(toolInFlightRef.current, hasToolCall)
+    ) {
       agentAudioResponseRef.current = true;
-      
+
       const ctx = ensureOutputContext();
       if (!ctx || !outputNodeRef.current) {
         logger.warn('[handleServerMessage] Audio received but output context not available');
-        return;
-      }
+      } else {
+        for (const audioData of audioDataList) {
+          const int16 = b64ToInt16(audioData);
+          const audioBuf = ctx.createBuffer(1, int16.length, 24000);
+          const ch = audioBuf.getChannelData(0);
+          for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768.0;
 
-      // Decode 16-bit PCM base64 to AudioBuffer at 24k
-      const int16 = b64ToInt16(inline.data);
-      const audioBuf = ctx.createBuffer(1, int16.length, 24000);
-      const ch = audioBuf.getChannelData(0);
-      for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768.0;
+          logger.debug('[handleServerMessage] Playing audio chunk', {
+            samples: int16.length,
+            duration: audioBuf.duration.toFixed(3) + 's',
+            scheduledAt: nextStartTimeRef.current.toFixed(3),
+          });
 
-      logger.debug('[handleServerMessage] Playing audio chunk', {
-        samples: int16.length,
-        duration: audioBuf.duration.toFixed(3) + 's',
-        scheduledAt: nextStartTimeRef.current.toFixed(3),
-      });
-
-      const source = ctx.createBufferSource();
-      source.buffer = audioBuf;
-      source.connect(outputNodeRef.current);
-      nextStartTimeRef.current = Math.max(nextStartTimeRef.current, ctx.currentTime);
-      source.start(nextStartTimeRef.current);
-      nextStartTimeRef.current += audioBuf.duration;
-      sourcesRef.current.add(source);
-      setIsSpeaking(true);
-      source.addEventListener('ended', () => {
-        sourcesRef.current.delete(source);
-        if (sourcesRef.current.size === 0) {
-          logger.debug('[handleServerMessage] All audio chunks finished playing');
-          setIsSpeaking(false);
+          const source = ctx.createBufferSource();
+          source.buffer = audioBuf;
+          source.connect(outputNodeRef.current);
+          nextStartTimeRef.current = Math.max(nextStartTimeRef.current, ctx.currentTime);
+          source.start(nextStartTimeRef.current);
+          nextStartTimeRef.current += audioBuf.duration;
+          sourcesRef.current.add(source);
+          setIsSpeaking(true);
+          source.addEventListener('ended', () => {
+            sourcesRef.current.delete(source);
+            if (sourcesRef.current.size === 0) {
+              logger.debug('[handleServerMessage] All audio chunks finished playing');
+              setIsSpeaking(false);
+            }
+          });
         }
-      });
+      }
     }
 
     // Interrupted handling
@@ -283,7 +301,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
 
     // Optional: accumulate any text content from agent responses
     // Check multiple possible locations for agent text
-    const textParts = parts.filter((p: any) => p?.text).map((p: any) => p.text).join('');
+    const textParts = collectTextFromParts(parts);
     const serverContentAny = message.serverContent as any;
     const alternativeText = 
       serverContentAny?.text || 
@@ -301,7 +319,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
       enableTracking,
       textPreview: allTextParts?.substring(0, 50) || 'none',
       turnComplete,
-      hasAudio: !!inline?.data,
+      hasAudio: audioDataList.length > 0,
     });
     
     if (allTextParts) {
@@ -346,7 +364,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
         
         return newText;
       });
-    } else if (inline?.data && !textParts) {
+    } else if (audioDataList.length > 0 && !textParts) {
       // We have audio but no text - mark that we received agent audio
       // This will be handled on turnComplete
       logger.debug('[handleServerMessage] Agent audio received but no text available', {
@@ -421,80 +439,51 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
     }
   }, [ensureOutputContext, enableTracking, conversationTracker]);
 
-  // Tool: submit_user_email → POST /api/waitlist
-  const postUserData = useCallback(async (email: string) => {
-    try {
-      const response = await fetch('/api/waitlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await response.json();
-      if (response.ok) {
-        return {
-          success: true,
-          message: data.message || 'Successfully joined the waitlist!',
-          id: data.id,
-        };
-      }
-      return { success: false, error: data.error || 'Failed to join waitlist' };
-    } catch (e) {
-      return { success: false, error: 'Network error. Please try again.' };
-    }
-  }, []);
-
   const handleToolCalls = useCallback(async (message: LiveServerMessage) => {
-    if ((message as any).toolCall) {
-      const functionCalls = (message as any).toolCall.functionCalls || [];
-      if (functionCalls.length > 0) {
-        logger.debug('Tool call received', { count: functionCalls.length });
-      }
-      for (const fc of functionCalls) {
-        logger.debug('Function call', { name: fc.name, id: fc.id, args: fc.args });
-        if (fc.name === 'submit_user_email') {
-          const email = fc.args?.email as string;
-          logger.debug('submit_user_email args', { email });
-          if (email && sessionRef.current) {
-            try {
-              onDisplayStateChange?.('Submitting email address...');
-              logger.info('Posting user email to waitlist');
-              const result = await postUserData(email);
-              logger.info('postUserData result', result);
-              await sessionRef.current.sendToolResponse({
-                functionResponses: [{ id: fc.id, name: fc.name, response: result }],
-              });
-              logger.info('Tool response sent back to model', { id: fc.id });
-              onDisplayStateChange?.('Done');
-              setTimeout(() => {
-                onDisplayStateChange?.('Speaking');
-              }, 500);
-              const confirmation = result.success
-                ? `Perfect! I've successfully added ${email} to our waitlist. ${result.message} You'll be among the first to know when Askable is ready!`
-                : `I encountered an issue adding your email to the waitlist: ${result.error}. Please try again or contact support.`;
-              setResponseText((prev) => (prev ? prev + "\n" : '') + confirmation);
-            } catch (e) {
-              logger.error('Error handling submit_user_email', e);
-              await sessionRef.current.sendToolResponse({
-                functionResponses: [{
-                  id: fc.id,
-                  name: fc.name,
-                  response: { success: false, error: 'Failed to process email submission due to a technical error' },
-                }],
-              });
-              onDisplayStateChange?.('Speaking');
-            }
-          } else if (sessionRef.current) {
-            logger.warn('submit_user_email called without email');
-            await sessionRef.current.sendToolResponse({
-              functionResponses: [{ id: fc.id, name: fc.name, response: { success: false, error: 'No email address provided' } }],
-            });
-          } else {
-            logger.warn('Session not available while handling tool call');
-          }
+    const toolCall = (message as any).toolCall;
+    if (!toolCall) {
+      return;
+    }
+
+    const functionCalls = (toolCall.functionCalls || []).map((fc: any) => ({
+      id: fc.id,
+      name: fc.name,
+      args: fc.args ?? {},
+    }));
+
+    if (functionCalls.length === 0 || !sessionRef.current) {
+      return;
+    }
+
+    logger.debug('Tool call received', { count: functionCalls.length });
+
+    const results = await handleNativeAudioFunctionCalls({
+      functionCalls,
+      submitEmail: submitUserEmailToWaitlist,
+      onDisplayStateChange,
+      toolInFlightRef,
+      isSessionOpen: () => status === 'open' && !!sessionRef.current,
+      sendToolResponse: async (payload) => {
+        if (!sessionRef.current) {
+          return;
         }
+        await sessionRef.current.sendToolResponse(payload as any);
+      },
+    });
+
+    for (const { email, result } of results) {
+      if (email) {
+        logger.info('postUserData result', result);
+        setTimeout(() => {
+          onDisplayStateChange?.('Speaking');
+        }, 500);
+        const confirmation = result.success
+          ? `Perfect! I've successfully added ${email} to our waitlist. ${result.message ?? ''} You'll be among the first to know when Askable is ready!`
+          : `I encountered an issue adding your email to the waitlist: ${(result as { success: false; error: string }).error}. Please try again or contact support.`;
+        setResponseText((prev) => (prev ? `${prev}\n` : '') + confirmation);
       }
     }
-  }, [postUserData]);
+  }, [onDisplayStateChange, status]);
 
   // Build initial system prompt - use custom context builder if provided, otherwise use default
   const buildInitialSystemPrompt = useCallback((languageShort?: string) => {
@@ -644,14 +633,24 @@ Your role is to:
 And, double check the email address by spelling it out before adding it. Use English letters for spelling it out even when an Indian language is selected.
 Make sure to end the conversation with the user and letting them know that you'll add the email before invoking the submit user email tool. 
 
-IMPORTANT: When the user provides their email address, you MUST use the postUserData function call tool to submit it to the waitlist. Do NOT generate executable code - use the proper function call tool. Always ask for their email at the end of the conversation.
-
-User Question: You're now connected with the user. Start by introducing yourself.
-
-Please provide a helpful, engaging response that demonstrates Askable's capabilities while being informative and conversational.`;
+IMPORTANT: When the user provides their email address, you MUST use the postUserData function call tool to submit it to the waitlist. Do NOT generate executable code - use the proper function call tool. Always ask for their email at the end of the conversation.`;
 
     return `${ASKABLE_AGENT_SYSTEM_PROMPT}\n\n${askableContext}`;
   }, [customBuildContext]);
+
+  const resolveConnectSystemInstruction = useCallback(
+    (languageShort?: string): string | undefined => {
+      if (customBuildContext) {
+        return customBuildContext(languageShort);
+      }
+      // Demo / env API-key path: full demo context at connect (greeting sent separately).
+      if (!apiKey) {
+        return buildInitialSystemPrompt(languageShort);
+      }
+      return undefined;
+    },
+    [apiKey, buildInitialSystemPrompt, customBuildContext],
+  );
 
   const connect = useCallback(async () => {
     try {
@@ -737,27 +736,12 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
         // Fallback to provided/default voiceName on any parsing issues
       }
 
-      const cfg: any = {
-        responseModalities: [Modality.AUDIO],
-        speechConfig: {
-          voiceConfig: { prebuiltVoiceConfig: { voiceName: effectiveVoiceName } },
-        },
-      };
-      // IMPORTANT:
-      // The native audio preview model is very strict about supported
-      // language codes. We've seen 1007 close codes even for seemingly
-      // valid BCP-47 tags like "en-IN" and "en-GB". To keep the demo
-      // stable, we currently do NOT set speechConfig.languageCode at all
-      // and instead rely on the system prompt + context to steer language
-      // behaviour.
-      //
-      // If in future the model adds broader languageCode support, we can
-      // safely re-enable this with a vetted allow-list.
-      // if (!apiKey && selectedLanguageCode) {
-      //   cfg.speechConfig.languageCode = selectedLanguageCode;
-      // }
+      const cfg = buildNativeAudioConnectConfig({
+        voiceName: effectiveVoiceName,
+        includeTools: true,
+        systemInstructionText: resolveConnectSystemInstruction(language),
+      }) as any;
 
-      // Log the final config we are about to send to the model for easier debugging
       try {
         logger.debug('[useGeminiLiveNative] Final connect config', {
           model,
@@ -765,43 +749,11 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
           effectiveVoiceName,
           language,
           languageCode,
-          config: cfg,
+          hasSystemInstruction: !!cfg.systemInstruction,
         });
       } catch {
         // ignore logging failures
       }
-      // Improve turn detection to match live behavior
-      cfg.inputAudioTranscription = {};
-      cfg.outputAudioTranscription = {};
-      cfg.realtimeInputConfig = {
-        automaticActivityDetection: {
-          startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
-          endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
-          silenceDurationMs: 200,
-        },
-      };
-      cfg.tools = [{
-        functionDeclarations: [{
-          name: 'submit_user_email',
-          description: 'Submit user email to the waitlist for early access to Askable',
-          parameters: {
-            type: Type.OBJECT,
-            properties: {
-              email: { type: Type.STRING, description: 'User email address to add to waitlist' },
-            },
-            required: ['email'],
-          },
-        }],
-      }];
-
-      try {
-        logger.debug('Connecting with config', {
-          model,
-          languageCode: cfg?.speechConfig?.languageCode,
-          tools: cfg?.tools?.[0]?.functionDeclarations?.map((d: any) => d?.name) || [],
-          voiceName,
-        });
-      } catch {}
 
       const session = await client.live.connect({
         model,
@@ -908,7 +860,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       setError(e?.message || 'Failed to open live session');
       setStatus('error');
     }
-  }, [model, languageCode, voiceName, apiKey, ensureOutputContext, handleServerMessage, language]);
+  }, [model, languageCode, voiceName, apiKey, ensureOutputContext, handleServerMessage, handleToolCalls, language, resolveConnectSystemInstruction]);
 
   const close = useCallback(async () => {
     logger.debug('🔌 Closing session...', {
@@ -1060,43 +1012,31 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
   }, [status]);
 
   const sendInitialPrompt = useCallback(async () => {
-    // Avoid sending on a closed / closing WebSocket which can trigger
-    // \"WebSocket is already in CLOSING or CLOSED state\" errors, especially
-    // around reconnects or language changes.
     if (!sessionRef.current) return;
     if (status !== 'open') {
       logger.debug('sendInitialPrompt skipped because session is not open', { status });
       return;
     }
     try {
-      const initialPrompt = buildInitialSystemPrompt(language);
-      try {
-        logger.debug('[useGeminiLiveNative] sendInitialPrompt', {
-          language,
-          promptPreview: initialPrompt,
-        });
-      } catch {
-        // ignore logging failures
-      }
-      await sessionRef.current.sendClientContent({ turns: initialPrompt });
+      logger.debug('[useGeminiLiveNative] sendInitialPrompt via sendRealtimeInput', {
+        language,
+        greetingPreview: initialGreetingText.substring(0, 80),
+      });
+      await sendLiveTextInput(sessionRef.current, initialGreetingText);
     } catch (e) {
       logger.error('sendInitialPrompt error', e);
     }
-  }, [buildInitialSystemPrompt, language, status]);
+  }, [initialGreetingText, language, status]);
 
   const sendTurns = useCallback(async (turns: string | string[]) => {
     if (!sessionRef.current) return;
-    
-    // Track user input for conversation summary
-    if (enableTracking) {
-      const inputText = Array.isArray(turns) ? turns.join(' ') : turns;
-      if (inputText?.trim()) {
-        conversationTracker.trackUserInput(inputText);
-      }
+
+    const inputText = Array.isArray(turns) ? turns.join(' ') : turns;
+    if (enableTracking && inputText?.trim()) {
+      conversationTracker.trackUserInput(inputText);
     }
-    
-    const payload = Array.isArray(turns) ? turns : [turns];
-    await sessionRef.current.sendClientContent({ turns: payload });
+
+    await sendLiveTextInput(sessionRef.current, inputText);
   }, [enableTracking, conversationTracker]);
 
   const waitForTurn = useCallback(async () => {

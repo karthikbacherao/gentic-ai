@@ -10,7 +10,6 @@ import {
   CardContent,
   Checkbox,
   Chip,
-  CircularProgress,
   FormControlLabel,
   FormGroup,
   MenuItem,
@@ -44,6 +43,7 @@ import {
 import type { GenticAgentRecord, GenticSkillCatalogEntry } from '@/lib/gentic/agents/types';
 import { fetchActivityLogs } from '@/lib/gentic/observability/admin-client';
 import type { GenticActivityLogEntry } from '@/lib/gentic/observability/types';
+import { AgentDetailSkeleton } from '@/lib/ui/loading-states';
 
 type TabKey = 'profile' | 'collections' | 'sources' | 'skills' | 'activity';
 
@@ -190,11 +190,7 @@ export default function OperatorAgentDetailPage({ agentId }: OperatorAgentDetail
   };
 
   if (authLoading || loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <AgentDetailSkeleton />;
   }
 
   if (error && !agent) {

@@ -1,12 +1,16 @@
 /**
  * Askable Voice AI Widget
  * A secure, client-side voice AI widget that connects to Gemini Multimodal Live API
- * 
+ *
+ * @deprecated Legacy embed path — prefer `askable-native.tsx` for new integrations.
+ * Model id is sourced from `getNativeAudioLiveModelResource()` (central config in ai.ts).
+ *
  * Usage:
  * <script src="https://your-domain.com/widget.js" data-site-id="your-site-id"></script>
  */
 
 import { GoogleGenAI, Modality } from '@google/genai';
+import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import { logger } from '@/lib/utils/logger';
 
 interface WidgetConfig {
@@ -507,14 +511,15 @@ class AskableWidget {
         console.log('[AskableWidget] No system prompt provided');
       }
 
+      const nativeAudioModel = getNativeAudioLiveModelResource();
       console.log('[AskableWidget] Step 5: Connecting to Gemini Live Native...', {
-        model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
+        model: nativeAudioModel,
         hasSystemInstruction: !!config.systemInstruction,
       });
 
       // Connect to Gemini Live Native
       this.session = await ai.live.connect({
-        model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
+        model: nativeAudioModel,
         config,
         callbacks: {
           onopen: () => {

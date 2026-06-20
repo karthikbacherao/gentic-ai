@@ -9,6 +9,8 @@ import { AppTheme } from '@repo/themes/common';
 import { styled } from '@mui/material/styles';
 import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
+import IconButton from '@mui/material/IconButton';
+import MenuIcon from '@mui/icons-material/Menu';
 import Image from 'next/image';
 import SideMenu from './components/SideMenu';
 import {
@@ -440,6 +442,10 @@ const aiAgentMenuItems: MenuItemType[] = [
 function OperatorShellLayout({ children }: { children: React.ReactNode }) {
   const { settings } = useOperatorAppearance();
   const { user, logout } = useAuth();
+  const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
+  const closeMobileNav = React.useCallback(() => {
+    setMobileNavOpen(false);
+  }, []);
 
   const customVars = {
     sizing: settings.sizing,
@@ -475,9 +481,18 @@ function OperatorShellLayout({ children }: { children: React.ReactNode }) {
             sx={{
               display: 'flex',
               alignItems: 'center',
+              gap: 0.5,
               minWidth: { xs: 'auto', sm: 180 },
             }}
           >
+            <IconButton
+              edge="start"
+              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              onClick={() => setMobileNavOpen((open) => !open)}
+              sx={{ display: { md: 'none' }, ml: 0.5 }}
+            >
+              <MenuIcon />
+            </IconButton>
             <Box
               component="a"
               href="/"
@@ -515,6 +530,8 @@ function OperatorShellLayout({ children }: { children: React.ReactNode }) {
       <Box sx={{ display: 'flex', minHeight: '100vh', pt: 'var(--template-frame-height, 72px)' }}>
         <SideMenu
           menuItems={aiAgentMenuItems}
+          mobileOpen={mobileNavOpen}
+          onMobileClose={closeMobileNav}
           userProfile={
             user
               ? {

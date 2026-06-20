@@ -19,6 +19,10 @@ vi.mock('@repo/database', () => ({
   },
 }));
 
+vi.mock('@repo/prisma-extension-redis', () => ({
+  invalidateModelCache: vi.fn(() => Promise.resolve()),
+}));
+
 vi.mock('@/lib/prompts/build-from-config', () => ({
   buildSystemPromptFromConfig: vi.fn(() => 'Generated system prompt from builder'),
 }));

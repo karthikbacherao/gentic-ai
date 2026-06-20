@@ -5,7 +5,6 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
   Stack,
   TextField,
   Typography,
@@ -13,6 +12,7 @@ import {
 import SaveIcon from '@mui/icons-material/Save';
 import { genticAccountSettingsPage } from '@/cms/gentic-dashboard';
 import { useAuth } from '@/contexts/AuthContext';
+import { SettingsFormSkeleton } from '@/lib/ui/loading-states';
 
 type AccountProfile = {
   id: string;
@@ -85,11 +85,7 @@ export default function SettingsAccountClient() {
   };
 
   if (authLoading || loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SettingsFormSkeleton />;
   }
 
   return (

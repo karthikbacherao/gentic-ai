@@ -26,8 +26,8 @@ describe('gentic admin search route', () => {
       {
         id: 'agent-1',
         kind: 'agent',
-        title: 'Support Bot',
-        subtitle: 'support · active',
+        name: 'Support Bot',
+        shortDescription: 'Handles customer support questions',
         href: '/agents/agent-1',
       },
     ]);
@@ -42,6 +42,6 @@ describe('gentic admin search route', () => {
 
     expect(response.status).toBe(200);
     expect(mockSearch).toHaveBeenCalledWith('gentic-user-1', 'support', 20);
-    expect(json.results[0].title).toBe('Support Bot');
+    expect(json.results[0].name).toBe('Support Bot');
   });
 });

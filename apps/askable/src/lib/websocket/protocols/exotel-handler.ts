@@ -13,6 +13,7 @@
  */
 
 import WebSocket from 'ws';
+import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import { createLogger, formatToolCallArgsForLog } from '@/lib/utils/logger';
 import { SessionInfo } from './types';
 import {
@@ -967,7 +968,7 @@ async function createSessionFromExotelParams(
     tenantId: agentConfig.tenantId,
     systemPrompt: enhancedSystemPrompt,
     apiKey,
-    model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
+    model: getNativeAudioLiveModelResource(),
     language,
     collectDataEnabled: agentConfig.collectDataEnabled === true,
     enableWorkflowTools: agentConfig.enableWorkflowTools === true,

@@ -11,6 +11,13 @@ import { SessionInfo } from './types';
 import { buildEcommerceTools } from '@/lib/ecommerce/gemini-tools';
 import { buildWorkflowTools } from '@/lib/workflow/gemini-workflow-tools';
 import { PERF } from '@/lib/perf/perf-instrumentation';
+import {
+  appendToolCallVoiceUxHint,
+  executeWithVoiceToolTimeout,
+  messageHasToolCall,
+  NATIVE_AUDIO_TOOL_TIMEOUT_MS,
+} from '@/lib/gemini-live/native-audio-live';
+import { forwardGeminiConnectionModelTurnAudio } from '@/lib/gemini-live/gemini-connection-audio-forward';
 
 const logger = createLogger('gemini-connection');
 
@@ -65,6 +72,7 @@ export function createGeminiConnection(
   let geminiWs: WebSocket | null = null;
   let setupSent = false;
   let initialMessageSent = false;
+  let toolInFlight = false;
   const messageQueue: string[] = [];
 
   // Helper to process queued messages
@@ -135,8 +143,9 @@ export function createGeminiConnection(
           functionDeclarations: [
             {
               name: 'send_collected_data',
-              description:
+              description: appendToolCallVoiceUxHint(
                 'CRITICAL: Submit the lead or customer data you have collected (name, email, phone, qualifiers, otherData). You MUST call this IN THE SAME RESPONSE where you determine the lead is qualified — do not only say you will call it; invoke the tool immediately. If the conversation ends before you call this, all data is lost. Call as soon as you have the required information.',
+              ),
               parameters: {
                 type: 'OBJECT',
                 properties: {
@@ -334,20 +343,15 @@ export function createGeminiConnection(
     });
 
     geminiWs.on('message', (data: WebSocket.Data) => {
+      void (async () => {
       try {
         const rawData = data.toString();
-        // Disabled verbose logging - uncomment for debugging
-        // logger.debug('📥 [Gemini] Message received', {
-        //   dataLength: rawData.length,
-        //   dataPreview: rawData.substring(0, 200),
-        //   timestamp: new Date().toISOString(),
-        // });
-        
         const message = JSON.parse(rawData);
         const msg = message as any;
 
-        // Handle tool/function calls (e.g. send_collected_data for leads agents)
+        // Handle tool/function calls before model-turn audio (3.1 blocking semantics)
         const toolCall = msg.toolCall || msg.tool_call;
+        const hasToolCall = messageHasToolCall(msg as any);
         if (toolCall && callbacks.onToolCall && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
           const functionCalls: GeminiFunctionCall[] = (toolCall.functionCalls || toolCall.function_calls || []).map(
             (fc: any) => ({
@@ -357,6 +361,7 @@ export function createGeminiConnection(
             })
           );
           if (functionCalls.length > 0) {
+            toolInFlight = true;
             for (const fc of functionCalls) {
               const argsKeys = fc.args && typeof fc.args === 'object' ? Object.keys(fc.args) : [];
               const argsValues = formatToolCallArgsForLog(
@@ -374,55 +379,86 @@ export function createGeminiConnection(
               count: functionCalls.length,
               names: functionCalls.map((fc) => fc.name),
             });
-            (async () => {
-              try {
-                const functionResponses = await callbacks.onToolCall!(functionCalls);
-                for (const fr of functionResponses) {
-                  const success = (fr.response as any)?.success === true;
-                  logger.info('🔧 [Gemini] Tool call execution result', {
-                    toolCallId: fr.id,
-                    toolName: fr.name,
-                    success,
-                  });
-                }
-                if (functionResponses.length > 0 && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
-                  const toolResponseMessage = {
-                    toolResponse: {
-                      functionResponses: functionResponses.map((fr) => ({
-                        id: fr.id,
-                        name: fr.name,
-                        response: fr.response,
-                      })),
-                    },
-                  };
-                  geminiWs.send(JSON.stringify(toolResponseMessage));
-                  logger.info('🔧 [Gemini] Tool response sent to model', {
-                    responseCount: functionResponses.length,
-                    toolNames: functionResponses.map((fr) => fr.name),
-                  });
-                }
-              } catch (err) {
-                logger.error('🔧 [Gemini] onToolCall failed', {
-                  error: err instanceof Error ? err.message : String(err),
-                  stack: err instanceof Error ? err.stack : undefined,
-                  toolNames: functionCalls.map((fc) => fc.name),
+            PERF.measure('native-audio.tool.round_trip.ms', 'start', {
+              sessionId: session.sessionId,
+              siteId: session.siteId,
+              model: session.model,
+              toolNames: functionCalls.map((fc) => fc.name).join(','),
+            });
+            try {
+              const handlerResult = await executeWithVoiceToolTimeout(
+                () => callbacks.onToolCall!(functionCalls),
+                NATIVE_AUDIO_TOOL_TIMEOUT_MS,
+              );
+              const functionResponses: GeminiFunctionResponse[] =
+                handlerResult &&
+                typeof handlerResult === 'object' &&
+                'success' in handlerResult &&
+                handlerResult.success === false
+                  ? functionCalls.map((fc) => ({
+                      id: fc.id,
+                      name: fc.name,
+                      response: { success: false, error: 'timeout' },
+                    }))
+                  : (handlerResult as GeminiFunctionResponse[]);
+              for (const fr of functionResponses) {
+                const success = (fr.response as any)?.success === true;
+                logger.info('🔧 [Gemini] Tool call execution result', {
+                  toolCallId: fr.id,
+                  toolName: fr.name,
+                  success,
                 });
-                if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
-                  const fallbackResponses = functionCalls.map((fc) => ({
-                    id: fc.id,
-                    name: fc.name,
-                    response: { success: false, error: 'Tool handler failed' },
-                  }));
-                  geminiWs.send(
-                    JSON.stringify({ toolResponse: { functionResponses: fallbackResponses } })
-                  );
-                  logger.warn('🔧 [Gemini] Fallback tool response sent (failure)', {
-                    count: fallbackResponses.length,
-                  });
-                }
               }
-            })();
+              if (functionResponses.length > 0 && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+                const toolResponseMessage = {
+                  toolResponse: {
+                    functionResponses: functionResponses.map((fr) => ({
+                      id: fr.id,
+                      name: fr.name,
+                      response: fr.response,
+                    })),
+                  },
+                };
+                geminiWs.send(JSON.stringify(toolResponseMessage));
+                logger.info('🔧 [Gemini] Tool response sent to model', {
+                  responseCount: functionResponses.length,
+                  toolNames: functionResponses.map((fr) => fr.name),
+                });
+              }
+            } catch (err) {
+              logger.error('🔧 [Gemini] onToolCall failed', {
+                error: err instanceof Error ? err.message : String(err),
+                stack: err instanceof Error ? err.stack : undefined,
+                toolNames: functionCalls.map((fc) => fc.name),
+              });
+              if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+                const fallbackResponses = functionCalls.map((fc) => ({
+                  id: fc.id,
+                  name: fc.name,
+                  response: { success: false, error: 'Tool handler failed' },
+                }));
+                geminiWs.send(
+                  JSON.stringify({ toolResponse: { functionResponses: fallbackResponses } })
+                );
+                logger.warn('🔧 [Gemini] Fallback tool response sent (failure)', {
+                  count: fallbackResponses.length,
+                });
+              }
+            } finally {
+              PERF.measure('native-audio.tool.round_trip.ms', 'end', {
+                sessionId: session.sessionId,
+                siteId: session.siteId,
+                model: session.model,
+                toolNames: functionCalls.map((fc) => fc.name).join(','),
+              });
+              toolInFlight = false;
+            }
+            return;
           }
+        }
+
+        if (toolInFlight) {
+          return;
         }
 
         // Handle both camelCase (v1beta) and snake_case (v1alpha) formats
@@ -491,6 +527,8 @@ export function createGeminiConnection(
         const modelTurn = serverContent?.modelTurn || serverContent?.model_turn;
         const parts = modelTurn?.parts;
         const interrupted = serverContent?.interrupted;
+
+        forwardGeminiConnectionModelTurnAudio(msg, callbacks, toolInFlight);
         
         // Check for turn completion signals
         const turnComplete = serverContent?.turnComplete || serverContent?.turn_complete;
@@ -551,13 +589,7 @@ export function createGeminiConnection(
           hasOnUserInput: !!callbacks.onUserInput,
         });
         
-        // Handle audio responses
         if (parts && Array.isArray(parts)) {
-          logger.debug('📦 [Gemini] Processing parts array', {
-            partsCount: parts.length,
-            hasOnAudioReceived: !!callbacks.onAudioReceived,
-            hasOnTextReceived: !!callbacks.onTextReceived,
-          });
           logger.debug('📦 [Gemini] Processing parts array', {
             partsCount: parts.length,
             hasOnAudioReceived: !!callbacks.onAudioReceived,
@@ -565,70 +597,14 @@ export function createGeminiConnection(
           });
           
           for (const part of parts) {
-            const inlineData = (part as any).inlineData || (part as any).inline_data;
             const text = (part as any).text;
             
-            // Log text parts to debug transcript tracking
             if (text) {
               logger.info('📝 [Gemini] Text part received', {
                 textLength: text.length,
                 textPreview: text.substring(0, 100),
                 hasOnTextReceived: !!callbacks.onTextReceived,
               });
-            }
-            
-            logger.debug('🔍 [Gemini] Checking part', {
-              hasInlineData: !!inlineData,
-              hasInlineDataData: !!inlineData?.data,
-              hasText: !!text,
-              textLength: text?.length || 0,
-              inlineDataKeys: inlineData ? Object.keys(inlineData) : [],
-              mimeType: inlineData?.mimeType || inlineData?.mime_type,
-              dataLength: inlineData?.data?.length || 0,
-            });
-            logger.debug('🔍 [Gemini] Checking part', {
-              hasInlineData: !!inlineData,
-              hasInlineDataData: !!inlineData?.data,
-              hasText: !!text,
-              inlineDataKeys: inlineData ? Object.keys(inlineData) : [],
-              mimeType: inlineData?.mimeType || inlineData?.mime_type,
-              dataLength: inlineData?.data?.length || 0,
-            });
-            
-            if (inlineData?.data) {
-              // Get callback function name/identity for debugging
-              const callbackName = callbacks.onAudioReceived?.name || 'anonymous';
-              const callbackString = callbacks.onAudioReceived?.toString().substring(0, 200) || 'no-callback';
-              
-              logger.debug('🎵 [Gemini] Calling onAudioReceived callback', {
-                dataLength: inlineData.data.length,
-                mimeType: inlineData.mimeType || inlineData.mime_type || 'audio/pcm',
-                hasCallback: !!callbacks.onAudioReceived,
-                callbackType: typeof callbacks.onAudioReceived,
-                callbackName,
-                callbackPreview: callbackString,
-              });
-              logger.info('🎵 [Gemini] Calling onAudioReceived callback', {
-                dataLength: inlineData.data.length,
-                mimeType: inlineData.mimeType || inlineData.mime_type || 'audio/pcm',
-              });
-              
-              try {
-                process.stdout.write(`[gemini-connection] 📞 About to call callback - dataLength: ${inlineData.data.length}\n`);
-                callbacks.onAudioReceived(
-                  inlineData.data,
-                  inlineData.mimeType || inlineData.mime_type || 'audio/pcm'
-                );
-                process.stdout.write(`[gemini-connection] ✅ Callback returned successfully\n`);
-                logger.debug('✅ [Gemini] onAudioReceived callback completed successfully');
-              } catch (callbackError) {
-                process.stdout.write(`[gemini-connection] ❌ Callback threw error: ${callbackError instanceof Error ? callbackError.message : String(callbackError)}\n`);
-                logger.error('❌ [Gemini] Error calling onAudioReceived callback:', callbackError);
-                logger.error('❌ [Gemini] Error calling onAudioReceived callback', {
-                  error: callbackError instanceof Error ? callbackError.message : String(callbackError),
-                  stack: callbackError instanceof Error ? callbackError.stack : undefined,
-                });
-              }
             }
             
             if (text && callbacks.onTextReceived) {
@@ -666,6 +642,7 @@ export function createGeminiConnection(
       } catch (error) {
         logger.error('Error parsing Gemini message:', error);
       }
+      })();
     });
 
     geminiWs.on('error', (error) => {

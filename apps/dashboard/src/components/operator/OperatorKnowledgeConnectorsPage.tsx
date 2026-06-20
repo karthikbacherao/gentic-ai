@@ -22,12 +22,13 @@ import { PageHeader } from '@repo/ui/dashboard';
 import { genticKnowledgeConnectorsPage } from '@/cms/gentic-dashboard';
 import { vendorLabel } from '@/lib/gentic/integrations/categories';
 import { useIntegrationsOps } from '@/lib/gentic/integrations/use-integrations-ops';
+import { ConnectorsPageSkeleton } from '@/lib/ui/loading-states';
 
 export default function OperatorKnowledgeConnectorsPage() {
   const ops = useIntegrationsOps();
 
   if (ops.authLoading || ops.loading) {
-    return <Typography color="text.secondary">Loading connectors…</Typography>;
+    return <ConnectorsPageSkeleton />;
   }
 
   return (

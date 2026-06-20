@@ -24,6 +24,7 @@ import { PageHeader } from '@repo/ui/dashboard';
 import { CompiledWorkflowGraph } from '@repo/ui/components/workflow/CompiledWorkflowGraph';
 import { genticWorkflowBuilderPage } from '@/cms/gentic-dashboard';
 import { useWorkflowOps } from '@/lib/gentic/workflow/use-workflow-ops';
+import { WorkflowBuilderSkeleton } from '@/lib/ui/loading-states';
 
 function StepDetailPanel({
   step,
@@ -71,7 +72,7 @@ export default function OperatorWorkflowBuilderPage() {
   const ops = useWorkflowOps();
 
   if (ops.authLoading || ops.loading) {
-    return <Typography color="text.secondary">Loading workflow builder…</Typography>;
+    return <WorkflowBuilderSkeleton />;
   }
 
   return (

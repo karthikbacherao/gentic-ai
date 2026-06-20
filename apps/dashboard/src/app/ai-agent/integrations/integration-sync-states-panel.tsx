@@ -13,6 +13,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import Skeleton from '@mui/material/Skeleton';
 import Tooltip from '@mui/material/Tooltip';
 import { genticIntegrationsPage } from '@/cms/gentic-dashboard';
 import { vendorLabel } from '@/lib/gentic/integrations/categories';
@@ -47,9 +48,11 @@ export default function IntegrationSyncStatesPanel({
 
   if (loading) {
     return (
-      <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Loading sync cursors…
-      </Typography>
+      <Box sx={{ mb: 3 }}>
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Skeleton key={index} variant="rounded" height={40} sx={{ mb: 1 }} />
+        ))}
+      </Box>
     );
   }
 

@@ -1,11 +1,49 @@
+import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/native-audio-live';
+
 // Centralized AI model configuration for Askable Demo components
 // Update here to change the model used by the Demo Agent only
 //export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-09-2025';
 export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.0-flash-live-001';
 
-// Native audio model for the experimental native audio hook
-//export const ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-3.1-flash-live-preview';
-export const ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-12-2025';
+/** Default native-audio Live model (Sprint 1 — 2.5 until 3.1 GA in Sprint 5). */
+export const DEFAULT_ASKABLE_NATIVE_AUDIO_MODEL_ID =
+  'gemini-2.5-flash-native-audio-preview-12-2025';
+
+/** Migration target model (Sprint 4 staging / Sprint 5 production default). */
+export const TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-3.1-flash-live-preview';
+
+function readNativeAudioModelIdFromEnv(): string | undefined {
+  if (typeof process === 'undefined') {
+    return undefined;
+  }
+  const serverOverride = process.env.ASKABLE_NATIVE_AUDIO_MODEL_ID?.trim();
+  if (serverOverride) {
+    return serverOverride;
+  }
+  return process.env.NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID?.trim();
+}
+
+/**
+ * Native audio Live model id suffix (no `models/` prefix).
+ * Override via `ASKABLE_NATIVE_AUDIO_MODEL_ID` (server) or
+ * `NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID` (client/widget bundles).
+ */
+export const ASKABLE_NATIVE_AUDIO_MODEL_ID =
+  readNativeAudioModelIdFromEnv() ?? DEFAULT_ASKABLE_NATIVE_AUDIO_MODEL_ID;
+
+/** Full Gemini Live API model resource name for native audio sessions. */
+export function getNativeAudioLiveModelResource(
+  modelId: string = ASKABLE_NATIVE_AUDIO_MODEL_ID,
+): string {
+  const suffix = modelId.replace(/^models\//, '');
+  return `models/${suffix}`;
+}
+
+/** True when the active model id is the 3.1 migration target (staging validation). */
+export function isNativeAudioStaging31Model(modelId: string = ASKABLE_NATIVE_AUDIO_MODEL_ID): boolean {
+  const normalized = modelId.replace(/^models\//, '');
+  return normalized === TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID;
+}
 
 export const CONFIG_SUPPORTED_LANGUAGES = ['en', 'en-IN', 'en-US', 'en-GB', 'hi', 'ta', 'mr', 'kn', 'te', 'ml', 'bn', 'de', 'th'];
 
@@ -158,4 +196,6 @@ NO ACTIONS: You are an informational agent. You DO NOT perform actions like sett
 
 RESPONSE: If asked to perform an out-of-scope action, politely state your limitation.
 
-Example (English): "As an informational assistant, I can't set timers for you, but I can answer questions about time."`;
+Example (English): "As an informational assistant, I can't set timers for you, but I can answer questions about time."
+
+${TOOL_CALL_VOICE_UX_INSTRUCTION}`;

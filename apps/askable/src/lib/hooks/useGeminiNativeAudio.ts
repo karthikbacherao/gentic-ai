@@ -8,6 +8,8 @@ import {
   StartSensitivity,
   EndSensitivity,
 } from '@google/genai';
+import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
+import { sendLiveTextInput } from '@/lib/gemini-live/native-audio-live';
 // note: avoid Node-only imports; this hook runs in the browser
 
 // NOTE: This hook is intended for server/Node.js environments.
@@ -29,8 +31,7 @@ interface UseGeminiNativeAudioOptions {
  */
 export function useGeminiNativeAudio(options?: UseGeminiNativeAudioOptions) {
   const outputFileName = options?.outputFileName || 'audio.wav';
-  const defaultModel =
-    options?.model || 'models/gemini-2.5-flash-native-audio-preview-09-2025';
+  const defaultModel = options?.model || getNativeAudioLiveModelResource();
 
   const [status, setStatus] = useState<NativeAudioStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -279,6 +280,7 @@ export function useGeminiNativeAudio(options?: UseGeminiNativeAudioOptions) {
 
         const config = {
           responseModalities: [Modality.AUDIO],
+          thinkingConfig: { thinkingLevel: 'MINIMAL' },
           mediaResolution: MediaResolution.MEDIA_RESOLUTION_MEDIUM,
           speechConfig: {
             voiceConfig: {
@@ -302,7 +304,7 @@ export function useGeminiNativeAudio(options?: UseGeminiNativeAudioOptions) {
             triggerTokens: '25600',
             slidingWindow: { targetTokens: '12800' },
           },
-        };
+        } as any;
 
         console.debug('[useGeminiNativeAudio] Connecting live session...', { model });
         const session = await ai.live.connect({
@@ -341,9 +343,9 @@ export function useGeminiNativeAudio(options?: UseGeminiNativeAudioOptions) {
         sessionRef.current = session;
 
         if (turns && sessionRef.current) {
-          const payload = Array.isArray(turns) ? turns : [turns];
-          console.debug('[useGeminiNativeAudio] Sending initial turns');
-          await sessionRef.current.sendClientContent({ turns: payload });
+          const inputText = Array.isArray(turns) ? turns.join(' ') : turns;
+          console.debug('[useGeminiNativeAudio] Sending initial greeting via sendRealtimeInput');
+          await sendLiveTextInput(sessionRef.current, inputText);
         }
       } catch (e: any) {
         console.error('[useGeminiNativeAudio] Failed to connect', e);
@@ -364,9 +366,9 @@ export function useGeminiNativeAudio(options?: UseGeminiNativeAudioOptions) {
 
   const sendTurns = useCallback(async (turns: string | string[]) => {
     if (!sessionRef.current) return;
-    const payload = Array.isArray(turns) ? turns : [turns];
-    console.debug('[useGeminiNativeAudio] Sending turns');
-    await sessionRef.current.sendClientContent({ turns: payload });
+    const inputText = Array.isArray(turns) ? turns.join(' ') : turns;
+    console.debug('[useGeminiNativeAudio] Sending turns via sendRealtimeInput');
+    await sendLiveTextInput(sessionRef.current, inputText);
   }, []);
 
   const sendRealtimeMedia = useCallback(async (blob: Blob) => {

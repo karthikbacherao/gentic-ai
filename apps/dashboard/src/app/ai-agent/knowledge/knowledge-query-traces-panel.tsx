@@ -18,6 +18,7 @@ import Typography from '@mui/material/Typography';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { genticKnowledgeQueryTracesPanel } from '@/cms/gentic-dashboard';
 import { useQueryTracesOps } from '@/lib/gentic/observability/use-query-traces-ops';
+import { ListSkeleton } from '@/lib/ui/loading-states';
 
 function formatWhen(value: string): string {
   return new Date(value).toLocaleString();
@@ -33,9 +34,11 @@ export default function KnowledgeQueryTracesPanel() {
 
   if (ops.authLoading || ops.loading) {
     return (
-      <Typography color="text.secondary" sx={{ mt: 4 }}>
-        {genticKnowledgeQueryTracesPanel.loadingLabel}
-      </Typography>
+      <Card sx={{ mt: 4 }}>
+        <CardContent>
+          <ListSkeleton itemCount={5} itemHeight={44} />
+        </CardContent>
+      </Card>
     );
   }
 

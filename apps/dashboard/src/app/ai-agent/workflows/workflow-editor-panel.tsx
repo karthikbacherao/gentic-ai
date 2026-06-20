@@ -22,6 +22,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { genticWorkflowsPage } from '@/cms/gentic-dashboard';
 import type { WorkflowDefinition } from '@/lib/gentic/workflow/types';
 import { useWorkflowOps } from '@/lib/gentic/workflow/use-workflow-ops';
+import { ListSkeleton } from '@/lib/ui/loading-states';
 
 type WorkflowEditorPanelProps = {
   ops: ReturnType<typeof useWorkflowOps>;
@@ -102,7 +103,7 @@ export default function WorkflowEditorPanel({ ops }: WorkflowEditorPanelProps) {
             Registered workflows
           </Typography>
           <Stack spacing={1}>
-            {ops.loading && <Typography variant="body2" color="text.secondary">Loading…</Typography>}
+            {ops.loading && <ListSkeleton itemCount={3} itemHeight={56} />}
             {!ops.loading && ops.definitions.length === 0 && (
               <Typography variant="body2" color="text.secondary">No workflows yet</Typography>
             )}

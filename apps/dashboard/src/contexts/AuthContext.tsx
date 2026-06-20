@@ -103,13 +103,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
         user?: User;
-        session?: unknown;
+        session?: { access_token?: string };
       };
 
-      if (response.ok && data.user) {
+      if (response.ok && data.user && data.session?.access_token) {
         localStorage.setItem('auth', JSON.stringify(data));
         setUser(data.user);
         return { success: true };
+      }
+
+      if (response.ok && data.user && !data.session?.access_token) {
+        return {
+          success: false,
+          error: genticAuthFormCopy.emailNotConfirmed,
+        };
       }
 
       return {

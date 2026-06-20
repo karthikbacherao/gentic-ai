@@ -3,7 +3,7 @@ import React from 'react';
 import { Container, Stack, Typography, Box, Select, MenuItem, FormControl, InputLabel } from '@mui/material';
 import { Mic, MicOff } from '@mui/icons-material';
 import { useGeminiLiveText } from '@/lib/hooks/useGeminiLive';
-import { ASKABLE_DEMO_MODEL_ID, ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
+import { ASKABLE_DEMO_MODEL_ID, getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import { useGeminiLiveVoice } from '@/lib/hooks/useGeminiLiveVoice';
 import { useGeminiLiveNative } from '@/lib/hooks/useGeminiLiveNative';
 import { AppTheme } from '@repo/themes/common';
@@ -79,14 +79,14 @@ export default function AskableVoiceDemoAgent({
   const [answer, setAnswer] = React.useState<string | null>(null);
   const [hasGreeted, setHasGreeted] = React.useState<boolean>(false);
   const [selectedLanguage, setSelectedLanguage] = React.useState<string>(initialLanguage);
-  const [agentDisplayState, setAgentDisplayState] = React.useState<'Connecting...' | 'Listening' | 'Speaking' | 'Submitting email address...' | 'Done' | 'Click mic to start'>('Click mic to start');
+  const [agentDisplayState, setAgentDisplayState] = React.useState<'Connecting...' | 'Listening' | 'Speaking' | 'Handling your request...' | 'Submitting email address...' | 'Done' | 'Click mic to start'>('Click mic to start');
   const [isLanguageChanging, setIsLanguageChanging] = React.useState<boolean>(false);
 
   // Live (current) hook
   const { status: liveStatus, responseText, error: liveError, connect: liveConnect, disconnect: liveDisconnect, sendText, sendRealtimeMedia, sendAudioStreamEnd } = useGeminiLiveText(ASKABLE_DEMO_MODEL_ID, selectedLanguage);
   // Native audio hook (client-safe)
   const { status: nativeStatus, error: nativeError, connect: nativeConnect, waitForTurn, sendTurns, close: nativeClose, sendRealtimeMedia: nativeSendRealtimeMedia, sendAudioStreamEnd: nativeSendAudioStreamEnd, responseText: nativeResponseText, resumeAudio, sendInitialPrompt, stopAllPlayback, isSpeaking: nativeIsSpeaking } = useGeminiLiveNative({
-    model: `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.startsWith('models/') ? `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`.replace('models/models/', 'models/') : `models/${ASKABLE_NATIVE_AUDIO_MODEL_ID}`,
+    model: getNativeAudioLiveModelResource(),
     language: selectedLanguage,
     onDisplayStateChange: setAgentDisplayState,
     buildContext, // Pass custom context builder if provided
@@ -221,7 +221,7 @@ export default function AskableVoiceDemoAgent({
   React.useEffect(() => {
     if (ENGINE === 'native') {
       // Don't override tool call states
-      if (agentDisplayState === 'Submitting email address...' || agentDisplayState === 'Done') {
+      if (agentDisplayState === 'Handling your request...' || agentDisplayState === 'Submitting email address...' || agentDisplayState === 'Done') {
         return;
       }
       // When agent starts speaking, transition from "Connecting..." to "Speaking"
@@ -262,7 +262,7 @@ export default function AskableVoiceDemoAgent({
     } else if (stateText === 'Listening') {
       color = '#FF6B6B';
       bg = 'rgba(255, 107, 107, 0.2)';
-    } else if (stateText === 'Submitting email address...' || stateText === 'Done') {
+    } else if (stateText === 'Handling your request...' || stateText === 'Submitting email address...' || stateText === 'Done') {
       color = 'rgba(255, 255, 255, 0.7)';
       bg = 'rgba(255, 255, 255, 0.15)';
     }

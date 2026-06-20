@@ -12,7 +12,11 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     testTimeout: 30000, // Longer timeout for regression tests
-    setupFiles: [path.resolve(__dirname, './src/test-utils/setup-integration-tests.ts')],
+    hookTimeout: 180000, // DB + Redis setup (AS-PERF-2-1) can exceed default 10s
+    setupFiles: [
+      path.resolve(__dirname, './src/test-utils/setup-integration-env.ts'),
+      path.resolve(__dirname, './src/test-utils/setup-integration-tests.ts'),
+    ],
     exclude: ['**/node_modules/**', '**/dist/**', '**/__tests__/unit/**', '**/__tests__/integration/**'],
     // Run test files sequentially to avoid cross-file cleanup deleting data (e.g. agent, waitlist) before assertions
     fileParallelism: false,

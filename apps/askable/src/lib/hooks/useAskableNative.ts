@@ -10,14 +10,15 @@
 "use client";
 
 import { useCallback, useRef, useState } from 'react';
+import { GoogleGenAI, LiveServerMessage, Session } from '@google/genai';
+import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import {
-  GoogleGenAI,
-  LiveServerMessage,
-  Modality,
-  Session,
-  StartSensitivity,
-  EndSensitivity,
-} from '@google/genai';
+  buildNativeAudioConnectConfig,
+  collectInlineAudioDataFromParts,
+  getModelTurnParts,
+  NATIVE_AUDIO_WIDGET_GREETING_TEXT,
+  sendLiveTextInput,
+} from '@/lib/gemini-live/native-audio-live';
 import { logger } from '@/lib/utils/logger';
 
 type LiveNativeStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
@@ -36,15 +37,20 @@ export type UseAskableNativeOptions = {
       | 'Click mic to start',
   ) => void;
   apiKey?: string; // Ephemeral token or API key
+  /** Tenant system prompt for API-key fallback (ephemeral token embeds prompt server-side). */
+  buildContext?: () => string;
+  initialGreetingText?: string;
 };
 
 export function useAskableNative(options: UseAskableNativeOptions = {}) {
-  const model =
-    options.model || 'models/gemini-2.5-flash-native-audio-preview-09-2025';
+  const model = options.model || getNativeAudioLiveModelResource();
   const language = options.language;
   const voiceName = options.voiceName || 'Orus';
   const onDisplayStateChange = options.onDisplayStateChange;
   const apiKey = options.apiKey;
+  const buildContext = options.buildContext;
+  const initialGreetingText =
+    options.initialGreetingText ?? NATIVE_AUDIO_WIDGET_GREETING_TEXT;
 
   const [status, setStatus] = useState<LiveNativeStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -119,19 +125,16 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
 
   const handleServerMessage = useCallback(
     async (message: LiveServerMessage) => {
-      // Audio inlineData
-      const parts = message.serverContent?.modelTurn?.parts || [];
-      const inline = parts[0]?.inlineData;
+      const parts = getModelTurnParts(message);
+      const audioDataList = collectInlineAudioDataFromParts(parts);
       const wasInterrupted = !!message.serverContent?.interrupted;
 
-      // Debug logging for incoming messages (kept minimal)
       logger.debug('[useAskableNative] handleServerMessage', {
         hasParts: parts.length > 0,
-        hasAudio: !!inline?.data,
+        audioPartCount: audioDataList.length,
         interrupted: wasInterrupted,
       });
 
-      // If interrupted, immediately stop any playing audio and reset scheduler
       if (wasInterrupted && sourcesRef.current.size > 0) {
         logger.debug('[useAskableNative] Interrupted - stopping playback');
         for (const src of sourcesRef.current.values()) {
@@ -145,49 +148,41 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
         nextStartTimeRef.current = 0;
         setIsSpeaking(false);
       }
-      if (inline?.data) {
+
+      if (audioDataList.length > 0) {
         const ctx = ensureOutputContext();
         if (!ctx || !outputNodeRef.current) {
           logger.warn(
             '[useAskableNative] Audio received but output context not available',
           );
-          return;
-        }
+        } else {
+          for (const audioData of audioDataList) {
+            const int16 = b64ToInt16(audioData);
+            const audioBuf = ctx.createBuffer(1, int16.length, 24000);
+            const ch = audioBuf.getChannelData(0);
+            for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768.0;
 
-        // Decode 16-bit PCM base64 to AudioBuffer at 24k
-        const int16 = b64ToInt16(inline.data);
-        const audioBuf = ctx.createBuffer(1, int16.length, 24000);
-        const ch = audioBuf.getChannelData(0);
-        for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768.0;
-
-        logger.debug('[useAskableNative] Playing audio chunk', {
-          samples: int16.length,
-          duration: audioBuf.duration.toFixed(3) + 's',
-        });
-
-        const source = ctx.createBufferSource();
-        source.buffer = audioBuf;
-        source.connect(outputNodeRef.current);
-        nextStartTimeRef.current = Math.max(
-          nextStartTimeRef.current,
-          ctx.currentTime,
-        );
-        source.start(nextStartTimeRef.current);
-        nextStartTimeRef.current += audioBuf.duration;
-        sourcesRef.current.add(source);
-        setIsSpeaking(true);
-        source.addEventListener('ended', () => {
-          sourcesRef.current.delete(source);
-          if (sourcesRef.current.size === 0) {
-            logger.debug(
-              '[useAskableNative] All audio chunks finished playing',
+            const source = ctx.createBufferSource();
+            source.buffer = audioBuf;
+            source.connect(outputNodeRef.current);
+            nextStartTimeRef.current = Math.max(
+              nextStartTimeRef.current,
+              ctx.currentTime,
             );
-            setIsSpeaking(false);
+            source.start(nextStartTimeRef.current);
+            nextStartTimeRef.current += audioBuf.duration;
+            sourcesRef.current.add(source);
+            setIsSpeaking(true);
+            source.addEventListener('ended', () => {
+              sourcesRef.current.delete(source);
+              if (sourcesRef.current.size === 0) {
+                setIsSpeaking(false);
+              }
+            });
           }
-        });
+        }
       }
 
-      // Interrupted handling
       if (message.serverContent?.interrupted) {
         nextStartTimeRef.current = 0;
       }
@@ -224,21 +219,11 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
         // ignore and keep default
       }
 
-      const cfg: any = {
-        responseModalities: [Modality.AUDIO],
-        speechConfig: {
-          voiceConfig: { prebuiltVoiceConfig: { voiceName: effectiveVoiceName } },
-        },
-        // Simple turn detection to match live behavior
-        inputAudioTranscription: {},
-        realtimeInputConfig: {
-          automaticActivityDetection: {
-            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
-            endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
-            silenceDurationMs: 200,
-          },
-        },
-      };
+      const cfg = buildNativeAudioConnectConfig({
+        voiceName: effectiveVoiceName,
+        includeTools: false,
+        systemInstructionText: buildContext?.(),
+      }) as any;
 
       logger.debug('useAskableNative: connecting with config', {
         model,
@@ -291,7 +276,7 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
       setError(e?.message || 'Failed to open live session');
       setStatus('error');
     }
-  }, [model, language, voiceName, apiKey, ensureOutputContext, handleServerMessage]);
+  }, [apiKey, buildContext, ensureOutputContext, handleServerMessage, language, model, voiceName]);
 
   const close = useCallback(async () => {
     logger.debug('useAskableNative: closing session', {
@@ -386,26 +371,19 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
   }, [status]);
 
   const sendInitialPrompt = useCallback(async () => {
-    // For Askable widget, the system prompt is already encoded server-side in
-    // the ephemeral token; we can optionally send a tiny kick-off text turn,
-    // but keep it minimal to reduce bundle size.
     if (!sessionRef.current) return;
     if (status !== 'open') return;
     try {
-      await sessionRef.current.sendClientContent({
-        turns: [
-          'The user has just started a new conversation. Greet them briefly and naturally.',
-        ],
-      });
+      await sendLiveTextInput(sessionRef.current, initialGreetingText);
     } catch (e) {
       logger.error('[useAskableNative] sendInitialPrompt error', e);
     }
-  }, [status]);
+  }, [initialGreetingText, status]);
 
   const sendTurns = useCallback(async (turns: string | string[]) => {
     if (!sessionRef.current) return;
-    const payload = Array.isArray(turns) ? turns : [turns];
-    await sessionRef.current.sendClientContent({ turns: payload });
+    const inputText = Array.isArray(turns) ? turns.join(' ') : turns;
+    await sendLiveTextInput(sessionRef.current, inputText);
   }, []);
 
   const waitForTurn = useCallback(async () => {

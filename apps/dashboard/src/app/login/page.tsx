@@ -1,8 +1,10 @@
 'use client';
 
+import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthForm } from '@repo/ui/components/auth';
 import type { AuthFormProps } from '@repo/ui/components/auth';
+import { LoginPageSkeleton } from '@/lib/ui/loading-states';
 import { useAuth } from '@/contexts/AuthContext';
 import { mapGenticAuthError } from '@/lib/gentic/auth-errors';
 import {
@@ -13,7 +15,7 @@ import {
   showGenticAuthDemoCredentials,
 } from '@/cms/gentic-dashboard';
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { login } = useAuth();
@@ -30,7 +32,7 @@ export default function LoginPage() {
       password,
       mode === 'signup' ? name : undefined,
     );
-    if (!result.success) {
+    if (result.success === false) {
       throw new Error(mapGenticAuthError(result.error, mode));
     }
   };
@@ -50,5 +52,13 @@ export default function LoginPage() {
         router.push(genticAuthPage.postLoginPath);
       }}
     />
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoginPageSkeleton />}>
+      <LoginPageContent />
+    </Suspense>
   );
 }

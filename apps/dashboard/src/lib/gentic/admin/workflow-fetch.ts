@@ -69,16 +69,22 @@ export async function genticAdminFetch<T>(
   const json = await parseResponseJson(res);
   if (!res.ok) {
     const message =
-      typeof json.error === 'string' ? json.error : `Request failed (${res.status})`;
+      (typeof json.error === 'string' && json.error.trim()) ||
+      (typeof json.message === 'string' && json.message.trim()) ||
+      `Request failed (${res.status})`;
     const err = new Error(message) as Error & {
       dependencyIssues?: unknown;
       diagnostics?: unknown;
+      compiledGraph?: unknown;
     };
     if (Array.isArray(json.dependencyIssues)) {
       err.dependencyIssues = json.dependencyIssues;
     }
     if (Array.isArray(json.diagnostics)) {
       err.diagnostics = json.diagnostics;
+    }
+    if (json.compiledGraph !== undefined) {
+      err.compiledGraph = json.compiledGraph;
     }
     throw err;
   }

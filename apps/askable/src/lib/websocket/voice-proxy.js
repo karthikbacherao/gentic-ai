@@ -74,6 +74,36 @@ try {
   }
 }
 
+/** Shared Gemini 3.1 native-audio helpers (parity with gemini-connection.ts). */
+let nativeAudioLiveHelpers = null;
+try {
+  nativeAudioLiveHelpers = require('@/lib/gemini-live/native-audio-live');
+} catch {
+  try {
+    nativeAudioLiveHelpers = require('../gemini-live/native-audio-live');
+  } catch {
+    nativeAudioLiveHelpers = {
+      appendToolCallVoiceUxHint: (description) => description,
+      messageHasToolCall: (message) => {
+        const toolCall = message.toolCall || message.tool_call;
+        const calls = toolCall?.functionCalls || toolCall?.function_calls;
+        return Array.isArray(calls) && calls.length > 0;
+      },
+      shouldPlayModelTurnAudio: (toolInFlight, hasToolCallInMessage) =>
+        !toolInFlight && !hasToolCallInMessage,
+      executeWithVoiceToolTimeout: async (operation) => operation(),
+      NATIVE_AUDIO_TOOL_TIMEOUT_MS: 10_000,
+    };
+  }
+}
+const {
+  appendToolCallVoiceUxHint,
+  messageHasToolCall,
+  shouldPlayModelTurnAudio,
+  executeWithVoiceToolTimeout,
+  NATIVE_AUDIO_TOOL_TIMEOUT_MS,
+} = nativeAudioLiveHelpers;
+
 // Log levels: off < error < warn < info < debug < trace (trace = per-chunk verbose)
 const LOG_LEVEL_ORDER = { off: 0, error: 1, warn: 2, info: 3, debug: 4, trace: 5 };
 function getEffectiveLogLevel() {
@@ -619,6 +649,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let upstreamFirstResponsePending = false;
   let turnResponsePending = false;
   let turnHadToolCalls = false;
+  let toolInFlight = false;
   let enabledToolNames = [];
   let lastToolCallBatch = null;
   let lastToolResponseBatch = null;
@@ -1139,14 +1170,14 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           functionDeclarations: [
             {
               name: 'send_collected_data',
-              description:
+              description: appendToolCallVoiceUxHint(
                 `CRITICAL: This is the ONLY way to save lead/customer data. You MUST call this 
                  as soon as you have collected the required information (e.g. name, email or phone, 
                  and any qualifying answers). Call it IN THE SAME RESPONSE where you determine 
                  the lead is qualified — do not only say you will call it; invoke the tool immediately. 
                  If the conversation ends before you call this, all data is lost. Parameters: name, 
-                 email, phone (optional), qualifiers (string) and/or otherData for qualifying answers.
-                `,
+                 email, phone (optional), qualifiers (string) and/or otherData for qualifying answers.`,
+              ),
               parameters: {
                 type: 'OBJECT',
                 properties: {
@@ -1817,11 +1848,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
         }
 
-        // Handle tool/function calls (e.g. send_collected_data for leads agents)
+        // Handle tool/function calls before model-turn audio (Gemini 3.1 tool-first semantics)
         const toolCall = message.toolCall || message.tool_call;
         if (toolCall && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
           const functionCalls = toolCall.functionCalls || toolCall.function_calls || [];
           if (functionCalls.length > 0) {
+            toolInFlight = true;
             turnHadToolCalls = true;
             const batchStartedAt = Date.now();
             lastToolCallBatch = {
@@ -1835,8 +1867,15 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               toolNames: functionCalls.map((fc) => fc.name),
               enabledToolNames,
             });
-            // Use async IIFE to handle async tool calls
-            (async () => {
+            void (async () => {
+              PERF.measure('native-audio.tool.round_trip.ms', 'start', {
+                sessionId,
+                siteId: session.siteId,
+                model: session.model,
+                toolNames: functionCalls.map((fc) => fc.name).join(','),
+              });
+              try {
+                const handlerResult = await executeWithVoiceToolTimeout(async () => {
               const functionResponses = [];
               let isWorkflowToolName = () => false;
               try {
@@ -2271,6 +2310,21 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                 }
               }
               
+                return functionResponses;
+              }, NATIVE_AUDIO_TOOL_TIMEOUT_MS);
+
+              const functionResponses =
+                handlerResult &&
+                typeof handlerResult === 'object' &&
+                handlerResult.success === false &&
+                handlerResult.error === 'timeout'
+                  ? functionCalls.map((fc) => ({
+                      id: fc.id || fc.name,
+                      name: fc.name || 'send_collected_data',
+                      response: { success: false, error: 'timeout' },
+                    }))
+                  : handlerResult || [];
+
               // Send responses after all tool calls are processed
               if (functionResponses.length > 0 && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
                 const toolResponseMessage = {
@@ -2298,8 +2352,38 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                   elapsedMs: Date.now() - batchStartedAt,
                 });
               }
+              } catch (err) {
+                logger.error('🔧 [VoiceProxy] Tool call batch failed', {
+                  error: err?.message || String(err),
+                  sessionId,
+                  toolNames: functionCalls.map((fc) => fc.name),
+                });
+                if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+                  const fallbackResponses = functionCalls.map((fc) => ({
+                    id: fc.id || fc.name,
+                    name: fc.name || 'send_collected_data',
+                    response: { success: false, error: 'Tool handler failed' },
+                  }));
+                  geminiWs.send(
+                    JSON.stringify({ toolResponse: { functionResponses: fallbackResponses } }),
+                  );
+                }
+              } finally {
+                PERF.measure('native-audio.tool.round_trip.ms', 'end', {
+                  sessionId,
+                  siteId: session.siteId,
+                  model: session.model,
+                  toolNames: functionCalls.map((fc) => fc.name).join(','),
+                });
+                toolInFlight = false;
+              }
             })();
+            return;
           }
+        }
+
+        if (toolInFlight) {
+          return;
         }
 
         // Initial introduction prompt is sent immediately post-setup in geminiWs.on('open').
@@ -2483,8 +2567,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
            serverContentKeys: serverContent ? Object.keys(serverContent) : [],
          });
         
-        // Handle server_content with audio
-        if (parts && Array.isArray(parts)) {
+        // Handle server_content with audio (multi-part safe; skip during tool round-trip)
+        const hasToolCallInMessage = messageHasToolCall(message);
+        if (
+          parts &&
+          Array.isArray(parts) &&
+          shouldPlayModelTurnAudio(toolInFlight, hasToolCallInMessage)
+        ) {
           // Extract audio data
           for (const part of parts) {
             // Handle both camelCase and snake_case

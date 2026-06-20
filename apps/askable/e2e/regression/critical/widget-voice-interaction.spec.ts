@@ -472,7 +472,7 @@ async function sendAudioQuestion(page: any, wsUrl: string, question: string, dur
   }, { url: wsUrl, audioData: ttsAudio });
 }
 
-test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response', () => {
+test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response @staging-31', () => {
   test('should interact with widget and receive relevant agent responses', async ({ page, context, browserName }) => {
     // Increase test timeout to account for agent introduction and multiple Q&A cycles
     test.setTimeout(180000); // 3 minutes timeout

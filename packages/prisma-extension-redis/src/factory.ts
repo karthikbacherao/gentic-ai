@@ -37,5 +37,10 @@ export function createRedisClient(redisUrl: string): Redis {
   return new Redis(redisUrl, {
     maxRetriesPerRequest: 2,
     enableReadyCheck: true,
+    connectTimeout: 10_000,
+    retryStrategy: (times) => {
+      if (times > 3) return null;
+      return Math.min(times * 200, 2_000);
+    },
   });
 }

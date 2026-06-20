@@ -86,4 +86,15 @@ describe('buildVoiceSessionSystemPrompt', () => {
       }),
     );
   });
+
+  it('includes TOOL_CALL_VOICE_UX in composed voice session prompt (TC-U-12)', async () => {
+    const { TOOL_CALL_VOICE_UX_INSTRUCTION } = await import('@/lib/gemini-live/native-audio-live');
+    const prompt = await buildVoiceSessionSystemPrompt({
+      siteId: 'site-1',
+      sessionId: 'session-1',
+      userId: 'fp-abc',
+    });
+
+    expect(prompt).toContain(TOOL_CALL_VOICE_UX_INSTRUCTION);
+  });
 });

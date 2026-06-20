@@ -19,6 +19,7 @@ import Button from '@mui/material/Button';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LiveAgentPreview } from '@repo/ui/dashboard/ai-agent';
 import { genticPlaygroundPage } from '@/cms/gentic-dashboard';
+import { PlaygroundPageSkeleton } from '@/lib/ui/loading-states';
 import { useAuth } from '@/contexts/AuthContext';
 import { genticAdminFetch } from '@/lib/gentic/admin/knowledge-fetch';
 
@@ -186,7 +187,7 @@ function PlaygroundInner() {
 
 export default function PlaygroundClient() {
   return (
-    <Suspense fallback={<Typography color="text.secondary">Loading playground…</Typography>}>
+    <Suspense fallback={<PlaygroundPageSkeleton />}>
       <PlaygroundInner />
     </Suspense>
   );

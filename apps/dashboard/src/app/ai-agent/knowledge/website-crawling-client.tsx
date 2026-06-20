@@ -43,6 +43,7 @@ const crawlDepths = [1, 2, 3, 4, 5];
 import { CollectionPicker } from './collection-picker';
 import { computeWebsiteStats, mapBindingToWebsiteCrawl } from '@/lib/gentic/knowledge/map-sources';
 import { useKnowledgeOps } from '@/lib/gentic/knowledge/use-knowledge-ops';
+import { KnowledgeHubSkeleton } from '@/lib/ui/loading-states';
 
 const getStatusIcon = (status: string) => {
   switch (status) {
@@ -149,7 +150,7 @@ export default function WebsiteCrawlingClient() {
   };
 
   if (ops.authLoading || ops.loading) {
-    return <Typography color="text.secondary">Loading website sources…</Typography>;
+    return <KnowledgeHubSkeleton />;
   }
 
   return (

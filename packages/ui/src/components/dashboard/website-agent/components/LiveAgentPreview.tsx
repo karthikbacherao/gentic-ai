@@ -8,11 +8,13 @@ import CardContent from '@mui/material/CardContent';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
 import Avatar from '@mui/material/Avatar';
+import { alpha } from '@mui/material/styles';
 import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
 import SendIcon from '@mui/icons-material/Send';
-import SmartToyIcon from '@mui/icons-material/SmartToy';
+import SupportAgentIcon from '@mui/icons-material/SupportAgent';
 import PersonIcon from '@mui/icons-material/Person';
 import SettingsIcon from '@mui/icons-material/Settings';
 import PreviewIcon from '@mui/icons-material/Preview';
@@ -69,6 +71,20 @@ const demoMessages: Message[] = [
     timestamp: new Date(Date.now() - 60000),
   },
 ];
+
+const previewHeaderIconButtonSx = {
+  color: 'primary.contrastText',
+  bgcolor: 'transparent',
+  border: 'none',
+  boxShadow: 'none',
+  backgroundImage: 'none',
+  '&:hover': {
+    bgcolor: (theme) => alpha(theme.palette.primary.contrastText, 0.12),
+    border: 'none',
+    boxShadow: 'none',
+    backgroundImage: 'none',
+  },
+} as const;
 
 export default function LiveAgentPreview({
   agentId = 'demo-agent',
@@ -195,6 +211,7 @@ export default function LiveAgentPreview({
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Avatar
+            src={agentAvatar}
             sx={{ 
               width: 40, 
               height: 40, 
@@ -202,7 +219,7 @@ export default function LiveAgentPreview({
               color: 'primary.main'
             }}
           >
-            <SmartToyIcon />
+            {!agentAvatar && <SupportAgentIcon />}
           </Avatar>
           <Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
@@ -213,19 +230,23 @@ export default function LiveAgentPreview({
             </Typography>
           </Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button
+        <Box sx={{ display: 'flex', gap: 0.5 }}>
+          <IconButton
             size="small"
-            startIcon={<SettingsIcon />}
+            aria-label="Agent settings"
             onClick={onSettings}
-            sx={{ color: 'primary.contrastText', minWidth: 'auto' }}
-          />
-          <Button
+            sx={previewHeaderIconButtonSx}
+          >
+            <SettingsIcon fontSize="small" />
+          </IconButton>
+          <IconButton
             size="small"
-            startIcon={isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
+            aria-label={isFullscreen ? 'Exit fullscreen preview' : 'Fullscreen preview'}
             onClick={onToggleFullscreen}
-            sx={{ color: 'primary.contrastText', minWidth: 'auto' }}
-          />
+            sx={previewHeaderIconButtonSx}
+          >
+            {isFullscreen ? <FullscreenExitIcon fontSize="small" /> : <FullscreenIcon fontSize="small" />}
+          </IconButton>
         </Box>
       </Box>
 
@@ -251,6 +272,7 @@ export default function LiveAgentPreview({
           >
             {message.sender === 'agent' && (
               <Avatar
+                src={agentAvatar}
                 sx={{ 
                   width: 32, 
                   height: 32, 
@@ -258,7 +280,7 @@ export default function LiveAgentPreview({
                   color: 'primary.contrastText'
                 }}
               >
-                <SmartToyIcon fontSize="small" />
+                {!agentAvatar && <SupportAgentIcon fontSize="small" />}
               </Avatar>
             )}
             <Box
@@ -309,6 +331,7 @@ export default function LiveAgentPreview({
         {isTyping && (
           <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 1 }}>
             <Avatar
+              src={agentAvatar}
               sx={{ 
                 width: 32, 
                 height: 32, 
@@ -316,7 +339,7 @@ export default function LiveAgentPreview({
                 color: 'primary.contrastText'
               }}
             >
-              <SmartToyIcon fontSize="small" />
+              {!agentAvatar && <SupportAgentIcon fontSize="small" />}
             </Avatar>
             <Card
               sx={{
