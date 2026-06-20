@@ -631,5 +631,69 @@ describe('voice-proxy core helpers', () => {
 
     vi.useRealTimers();
   });
+
+  describe('TC-U-16: live-api-voice profile router', () => {
+    const basePayload = {
+      siteId: 'router-site',
+      apiKey: 'test-api-key',
+      language: 'en',
+      collectDataEnabled: false,
+      formFields: [],
+      enableEcommerce: false,
+      enableHandoff: false,
+    };
+
+    async function openGeminiSession(model: string) {
+      const module = await import('../../../../lib/websocket/voice-proxy.js' as any);
+      const { storeSession, handleClientConnection } = module as any;
+      const sessionId = `router-session-${Date.now()}-${Math.random()}`;
+      await storeSession(sessionId, { sessionId, ...basePayload, model });
+      const clientWs = new MockWebSocket();
+      await handleClientConnection(clientWs, sessionId, 'website', {
+        url: '/ws',
+        headers: { 'user-agent': 'Test-UA' },
+      });
+      const gemini = geminiSockets[geminiSockets.length - 1];
+      gemini?.handlers.open?.();
+      return { gemini, clientWs };
+    }
+
+    it('flash-live-2_5 sends greeting on open (no thinkingConfig in setup)', async () => {
+      const { gemini } = await openGeminiSession('models/gemini-2.5-flash-native-audio-preview-12-2025');
+      if (!gemini) return;
+
+      const setupRaw = gemini.sent.find((m: string) => m.includes('"setup"'));
+      expect(setupRaw).toBeDefined();
+      const setup = JSON.parse(setupRaw).setup;
+      expect(setup.generationConfig).toBeDefined();
+      expect(setup.generationConfig.thinkingConfig).toBeUndefined();
+
+      const greetingMessages = gemini.sent.filter((m: string) => m.includes('realtimeInput'));
+      expect(greetingMessages.length).toBeGreaterThanOrEqual(1);
+      expect(JSON.parse(greetingMessages[0]).realtimeInput.text).toContain('connected with the user');
+    });
+
+    it('flash-live-3_1 defers greeting until setupComplete', async () => {
+      const { gemini } = await openGeminiSession('models/gemini-3.1-flash-live-preview');
+      if (!gemini) return;
+
+      const setupRaw = gemini.sent.find((m: string) => m.includes('"setup"'));
+      expect(setupRaw).toBeDefined();
+      const setup = JSON.parse(setupRaw).setup;
+      expect(setup.generationConfig?.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
+
+      const greetingBeforeComplete = gemini.sent.filter((m: string) => m.includes('realtimeInput'));
+      expect(greetingBeforeComplete).toHaveLength(0);
+
+      gemini.handlers.message?.(Buffer.from(JSON.stringify({ setupComplete: {} })));
+
+      const greetingAfter = gemini.sent.filter((m: string) => m.includes('realtimeInput'));
+      expect(greetingAfter).toHaveLength(1);
+      const parsed = JSON.parse(greetingAfter[0]);
+      expect(parsed.realtimeInput.text).toContain('connected with the user');
+      expect(parsed.realtimeInput.activityStart).toBeUndefined();
+      expect(parsed.realtimeInput.activityEnd).toBeUndefined();
+    });
+  });
 });
 

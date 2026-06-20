@@ -16,13 +16,18 @@ describe('ASKABLE native audio model config (TC-U-01)', () => {
   });
 
   it('defaults to gemini-2.5-flash-native-audio-preview-12-2025', async () => {
+    delete process.env.ASKABLE_LIVE_API_VOICE_MODEL_ID;
     delete process.env.ASKABLE_NATIVE_AUDIO_MODEL_ID;
+    delete process.env.NEXT_PUBLIC_ASKABLE_LIVE_API_VOICE_MODEL_ID;
     delete process.env.NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID;
     vi.resetModules();
 
     const ai = await import('@/lib/config/ai');
 
     expect(ai.ASKABLE_NATIVE_AUDIO_MODEL_ID).toBe(
+      'gemini-2.5-flash-native-audio-preview-12-2025',
+    );
+    expect(ai.ASKABLE_LIVE_API_VOICE_MODEL_ID).toBe(
       'gemini-2.5-flash-native-audio-preview-12-2025',
     );
     expect(ai.DEFAULT_ASKABLE_NATIVE_AUDIO_MODEL_ID).toBe(

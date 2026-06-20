@@ -104,6 +104,44 @@ const {
   NATIVE_AUDIO_TOOL_TIMEOUT_MS,
 } = nativeAudioLiveHelpers;
 
+/** Live API voice protocol profiles (Sprint 5 — frozen 2.5 + additive 3.1). */
+let liveApiVoice = null;
+try {
+  liveApiVoice = require('@/lib/gemini-live/live-api-voice');
+} catch {
+  try {
+    liveApiVoice = require('../gemini-live/live-api-voice');
+  } catch {
+    liveApiVoice = {
+      resolveLiveApiVoiceProtocolProfile: () => 'flash-live-2_5',
+      buildVoiceProxySetupMessageForProfile: (_profile, input) => ({
+        setup: {
+          model: input.model,
+          generationConfig: { responseModalities: ['AUDIO'] },
+          systemInstruction: { parts: [{ text: input.systemInstructionText }] },
+        },
+      }),
+      buildFlashLive25VoiceProxyGreetingOnOpenMessages: ({ serverVadEnabled }) => {
+        const text = "You're now connected with the user. Start by introducing yourself.";
+        const messages = [];
+        if (serverVadEnabled) messages.push({ realtimeInput: { activityStart: {} } });
+        messages.push({ realtimeInput: { text } });
+        if (serverVadEnabled) messages.push({ realtimeInput: { activityEnd: {} } });
+        return messages;
+      },
+      buildFlashLive31VoiceProxyGreetingAfterSetupMessages: () => [
+        {
+          realtimeInput: {
+            text: "You're now connected with the user. Start by introducing yourself.",
+          },
+        },
+      ],
+      isLiveApiSetupCompleteMessage: (message) =>
+        !!(message?.setupComplete ?? message?.setup_complete),
+    };
+  }
+}
+
 // Log levels: off < error < warn < info < debug < trace (trace = per-chunk verbose)
 const LOG_LEVEL_ORDER = { off: 0, error: 1, warn: 2, info: 3, debug: 4, trace: 5 };
 function getEffectiveLogLevel() {
@@ -1109,6 +1147,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   
   let geminiWs = null;
   let setupSent = false;
+  let liveApiVoiceProfile = 'flash-live-2_5';
   let initialMessageSent = false;
   const messageQueue = []; // Queue for messages received before Gemini is ready
 
@@ -1610,102 +1649,57 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         });
       }
 
-      const setupMessage = {
-        setup: {
-          model: session.model,
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-          ...(tools && tools.length > 0 ? { tools } : {}),
-          generationConfig: {
-            // Native audio models only support AUDIO modality
-            // Text transcripts come via outputAudioTranscription instead
-            responseModalities: ['AUDIO'],
-            //inputAudioTranscription: {}, 
-            //outputAudioTranscription: {},
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: voiceName || 'Orus' },
-              },
-            },
-          },
-          // If server-side VAD is enabled we emit manual activity markers, so automatic detection must be disabled.
-          ...(SERVER_VAD_ENABLED
-            ? {
-                realtimeInputConfig: {
-                  automaticActivityDetection: {
-                    disabled: true,
-                  },
-                },
-              }
-            : {
-                realtimeInputConfig: {
-                  automaticActivityDetection: {
-                    disabled: false,
-                    startOfSpeechSensitivity: PLAYGROUND_SESSION
-                      ? mapStartSensitivityLevel(speechUnifiedLevel)
-                      : 'START_SENSITIVITY_HIGH',
-                    endOfSpeechSensitivity: PLAYGROUND_SESSION
-                      ? mapEndSensitivityLevel(speechUnifiedLevel)
-                      : 'END_SENSITIVITY_HIGH',
-                    prefixPaddingMs: aadPrefixMs,
-                    silenceDurationMs: aadSilenceMs,
-                  },
-                },
-              }),
-          /*realtime_input_config: {
-            automatic_activity_detection: {
-              //start_of_speech_sensitivity: "START_SENSITIVITY_MEDIUM",
-              //end_of_speech_sensitivity: "END_SENSITIVITY_HIGH",
-              startOfSpeechSensitivity: "START_SENSITIVITY_LOW", 
-              endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
-              // Ensure these are numbers, not strings
-              silence_duration_ms: 500, 
-              prefix_padding_ms: 20
-            }
-          },*/
-          // Enable input audio transcription to get user speech transcripts
-          // Transcription settings go here, at the same level as generation_config
-          // Place this at the root of the 'setup' object
-          /*
-          realtime_input_config: {
-            automatic_activity_detection: {
-              disabled: false, // default
-              //start_threshold: "SENSITIVITY_HIGH",
-              //end_threshold: "SENSITIVITY_HIGH",
-              prefix_padding_ms: 20,
-              silence_duration_ms: 500,
-            }
-          },
-          */
-          systemInstruction: (() => {
-            const text = buildGeminiSystemInstructionText(session, PLAYGROUND_SESSION);
-            const boundary = '\n\n\n[USER_SECTION]';
-            const splitAt = text.indexOf(boundary);
-            const systemSection = splitAt >= 0 ? text.slice(0, splitAt) : text;
-            const userSection =
-              splitAt >= 0 ? text.slice(splitAt + boundary.length - '[USER_SECTION]'.length) : '';
-            const logContext = {
-              source: 'voice_proxy',
-              phase: 'gemini_setup',
-              sessionId: session.sessionId,
-              siteId: session.siteId,
-              userId: session.fingerprint,
-              systemSectionLength: systemSection.length,
-              userSectionLength: userSection.length,
-              promptLength: text.length,
-            };
-            logger.debug('voice_session.init.system_section', {
-              ...logContext,
-              systemSection,
-            });
-            logger.debug('voice_session.init.user_section', {
-              ...logContext,
-              userSection,
-            });
-            return { parts: [{ text }] };
-          })(),
-        }
-      };
+      liveApiVoiceProfile = liveApiVoice.resolveLiveApiVoiceProtocolProfile(session.model);
+
+      const automaticActivityDetection = SERVER_VAD_ENABLED
+        ? { disabled: true }
+        : {
+            disabled: false,
+            startOfSpeechSensitivity: PLAYGROUND_SESSION
+              ? mapStartSensitivityLevel(speechUnifiedLevel)
+              : 'START_SENSITIVITY_HIGH',
+            endOfSpeechSensitivity: PLAYGROUND_SESSION
+              ? mapEndSensitivityLevel(speechUnifiedLevel)
+              : 'END_SENSITIVITY_HIGH',
+            prefixPaddingMs: aadPrefixMs,
+            silenceDurationMs: aadSilenceMs,
+          };
+
+      const systemInstructionText = (() => {
+        const text = buildGeminiSystemInstructionText(session, PLAYGROUND_SESSION);
+        const boundary = '\n\n\n[USER_SECTION]';
+        const splitAt = text.indexOf(boundary);
+        const systemSection = splitAt >= 0 ? text.slice(0, splitAt) : text;
+        const userSection =
+          splitAt >= 0 ? text.slice(splitAt + boundary.length - '[USER_SECTION]'.length) : '';
+        const logContext = {
+          source: 'voice_proxy',
+          phase: 'gemini_setup',
+          sessionId: session.sessionId,
+          siteId: session.siteId,
+          userId: session.fingerprint,
+          systemSectionLength: systemSection.length,
+          userSectionLength: userSection.length,
+          promptLength: text.length,
+        };
+        logger.debug('voice_session.init.system_section', {
+          ...logContext,
+          systemSection,
+        });
+        logger.debug('voice_session.init.user_section', {
+          ...logContext,
+          userSection,
+        });
+        return text;
+      })();
+
+      const setupMessage = liveApiVoice.buildVoiceProxySetupMessageForProfile(liveApiVoiceProfile, {
+        model: session.model,
+        voiceName: voiceName || 'Orus',
+        systemInstructionText,
+        tools,
+        automaticActivityDetection,
+      });
 /*
       // Send setup message immediately to activate Native Audio model features
       const setupMessage = {
@@ -1739,12 +1733,21 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       
       // Log setup message structure for debugging (without sensitive data)
       logger.debug('Setup message structure:', {
+        profile: liveApiVoiceProfile,
         setupKeys: Object.keys(setupMessage.setup),
-        generationConfigKeys: Object.keys(setupMessage.setup.generationConfig || {}),
+        generationConfigKeys: Object.keys(
+          setupMessage.setup.generationConfig || setupMessage.setup.generation_config || {},
+        ),
         hasRealtimeInputConfig: !!setupMessage.setup.realtimeInputConfig,
-        realtimeInputConfigKeys: setupMessage.setup.realtimeInputConfig ? Object.keys(setupMessage.setup.realtimeInputConfig) : [],
-        hasAutomaticActivityDetection: !!setupMessage.setup.realtimeInputConfig?.automaticActivityDetection,
-        automaticActivityDetectionKeys: setupMessage.setup.realtimeInputConfig?.automaticActivityDetection ? Object.keys(setupMessage.setup.realtimeInputConfig.automaticActivityDetection) : [],
+        realtimeInputConfigKeys: setupMessage.setup.realtimeInputConfig
+          ? Object.keys(setupMessage.setup.realtimeInputConfig)
+          : [],
+        hasAutomaticActivityDetection:
+          !!setupMessage.setup.realtimeInputConfig?.automaticActivityDetection,
+        automaticActivityDetectionKeys: setupMessage.setup.realtimeInputConfig
+          ?.automaticActivityDetection
+          ? Object.keys(setupMessage.setup.realtimeInputConfig.automaticActivityDetection)
+          : [],
       });
       
       geminiWs.send(setupJson);
@@ -1752,30 +1755,35 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       logger.debug('Setup message sent to Gemini', {
         messageLength: setupJson.length,
         model: setupMessage.setup.model,
-        hasSystemPrompt: !!setupMessage.setup.systemInstruction?.parts?.[0]?.text,
-        systemPromptLength: setupMessage.setup.systemInstruction?.parts?.[0]?.text?.length || 0,
+        profile: liveApiVoiceProfile,
+        hasSystemPrompt: !!(
+          setupMessage.setup.systemInstruction?.parts?.[0]?.text ||
+          setupMessage.setup.system_instruction?.parts?.[0]?.text
+        ),
+        systemPromptLength:
+          setupMessage.setup.systemInstruction?.parts?.[0]?.text?.length ||
+          setupMessage.setup.system_instruction?.parts?.[0]?.text?.length ||
+          0,
       });
 
-      // Send the initial "introduce yourself" prompt immediately after setup.
-      // Some sessions/models may not emit a first message until user audio arrives.
-      if (!initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+      // flash-live-2_5: greeting on open. flash-live-3_1: greeting after setupComplete (message handler).
+      if (
+        !initialMessageSent &&
+        geminiWs &&
+        geminiWs.readyState === WebSocket.OPEN &&
+        liveApiVoiceProfile === 'flash-live-2_5'
+      ) {
         initialMessageSent = true;
-        const initialTextMsg = JSON.stringify({
-          realtimeInput: {
-            text: "You're now connected with the user. Start by introducing yourself.",
-          },
+        const greetingMessages = liveApiVoice.buildFlashLive25VoiceProxyGreetingOnOpenMessages({
+          serverVadEnabled: SERVER_VAD_ENABLED,
         });
-        if (SERVER_VAD_ENABLED) {
-          // Manual activity markers are enabled (automatic detection disabled), so wrap text input.
-          geminiWs.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
-          geminiWs.send(initialTextMsg);
-          geminiWs.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
-        } else {
-          geminiWs.send(initialTextMsg);
+        for (const greetingMsg of greetingMessages) {
+          geminiWs.send(JSON.stringify(greetingMsg));
         }
-        logger.debug('Initial conversation message sent to Gemini (post-setup)', {
+        logger.debug('Initial conversation message sent to Gemini (post-setup, flash-live-2_5)', {
           sessionId,
-          messageLength: initialTextMsg.length,
+          messageCount: greetingMessages.length,
+          wrapWithManualActivity: SERVER_VAD_ENABLED,
         });
       }
 
@@ -1845,6 +1853,30 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               processedCount: processed,
               remainingInQueue: messageQueue.length,
             });
+          }
+        }
+
+        // flash-live-3_1: greeting only after setupComplete (never on open).
+        if (
+          liveApiVoiceProfile === 'flash-live-3_1' &&
+          setupSent &&
+          !initialMessageSent &&
+          liveApiVoice.isLiveApiSetupCompleteMessage(message) &&
+          geminiWs &&
+          geminiWs.readyState === WebSocket.OPEN
+        ) {
+          initialMessageSent = true;
+          const greetingMessages = liveApiVoice.buildFlashLive31VoiceProxyGreetingAfterSetupMessages();
+          for (const greetingMsg of greetingMessages) {
+            geminiWs.send(JSON.stringify(greetingMsg));
+          }
+          logger.debug('Initial conversation message sent to Gemini (post-setup-complete)', {
+            sessionId,
+            profile: liveApiVoiceProfile,
+            messageCount: greetingMessages.length,
+          });
+          if (messageQueue.length > 0) {
+            processMessageQueue();
           }
         }
 

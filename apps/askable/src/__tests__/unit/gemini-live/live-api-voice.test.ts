@@ -1,0 +1,190 @@
+/**
+ * Sprint 5 — Live API voice protocol profiles (TC-U-13..TC-U-15).
+ */
+
+import { describe, expect, it, vi, afterEach } from 'vitest';
+
+import {
+  DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID,
+  TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID,
+} from '@/lib/config/ai';
+import {
+  buildFlashLive25GeminiConnectionSetupMessage,
+  buildFlashLive25VoiceProxySetupMessage,
+  buildFlashLive31GeminiConnectionGreetingMessage,
+  buildFlashLive31VoiceProxyGreetingAfterSetupMessages,
+  buildFlashLive31VoiceProxySetupMessage,
+  buildGeminiConnectionSetupMessageForProfile,
+  buildVoiceProxySetupMessageForProfile,
+  isLiveApiSetupCompleteMessage,
+  resolveLiveApiVoiceProtocolProfile,
+} from '@/lib/gemini-live/live-api-voice';
+
+const baseVoiceProxyInput = {
+  model: 'models/gemini-2.5-flash-native-audio-preview-12-2025',
+  voiceName: 'Orus',
+  systemInstructionText: 'You are a helpful assistant.',
+  automaticActivityDetection: {
+    disabled: false,
+    startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
+    endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
+    prefixPaddingMs: 20,
+    silenceDurationMs: 200,
+  },
+};
+
+describe('live-api-voice (Sprint 5)', () => {
+  describe('TC-U-13: setup builders emit camelCase; 3.1 adds thinkingConfig', () => {
+    it('flash-live-2_5 voice-proxy setup matches frozen production shape', () => {
+      const { setup } = buildFlashLive25VoiceProxySetupMessage(baseVoiceProxyInput);
+
+      expect(setup).toMatchObject({
+        model: baseVoiceProxyInput.model,
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Orus' },
+            },
+          },
+        },
+        realtimeInputConfig: {
+          automaticActivityDetection: baseVoiceProxyInput.automaticActivityDetection,
+        },
+        systemInstruction: {
+          parts: [{ text: baseVoiceProxyInput.systemInstructionText }],
+        },
+      });
+      expect(setup.generationConfig).not.toHaveProperty('thinkingConfig');
+    });
+
+    it('flash-live-3_1 voice-proxy setup adds thinkingConfig MINIMAL', () => {
+      const { setup } = buildFlashLive31VoiceProxySetupMessage({
+        ...baseVoiceProxyInput,
+        model: `models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
+      });
+
+      expect(setup.generationConfig).toMatchObject({
+        responseModalities: ['AUDIO'],
+        thinkingConfig: { thinkingLevel: 'MINIMAL' },
+      });
+    });
+
+    it('router dispatches setup by profile', () => {
+      const setup25 = buildVoiceProxySetupMessageForProfile('flash-live-2_5', baseVoiceProxyInput);
+      const setup31 = buildVoiceProxySetupMessageForProfile('flash-live-3_1', {
+        ...baseVoiceProxyInput,
+        model: `models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
+      });
+
+      expect(setup25.setup.generationConfig).not.toHaveProperty('thinkingConfig');
+      expect(setup31.setup.generationConfig).toHaveProperty('thinkingConfig');
+    });
+
+    it('flash-live-2_5 gemini-connection setup uses snake_case generation_config', () => {
+      const { setup } = buildFlashLive25GeminiConnectionSetupMessage({
+        model: baseVoiceProxyInput.model,
+        voiceName: 'Orus',
+        systemInstruction: { parts: [{ text: 'prompt' }] },
+      });
+
+      expect(setup).toHaveProperty('generation_config');
+      expect(setup).toHaveProperty('system_instruction');
+      expect(setup).not.toHaveProperty('generationConfig');
+    });
+
+    it('flash-live-3_1 gemini-connection setup uses camelCase generationConfig', () => {
+      const { setup } = buildGeminiConnectionSetupMessageForProfile('flash-live-3_1', {
+        model: `models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
+        voiceName: 'Orus',
+        systemInstruction: { parts: [{ text: 'prompt' }] },
+      });
+
+      expect(setup).toHaveProperty('generationConfig');
+      expect(setup.generationConfig).toMatchObject({
+        thinkingConfig: { thinkingLevel: 'MINIMAL' },
+      });
+    });
+  });
+
+  describe('TC-U-14: 3.1 greeting is plain realtimeInput.text (no activity markers)', () => {
+    it('buildFlashLive31VoiceProxyGreetingAfterSetupMessages sends single plain text message', () => {
+      const messages = buildFlashLive31VoiceProxyGreetingAfterSetupMessages();
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toEqual({
+        realtimeInput: {
+          text: expect.stringContaining('connected with the user'),
+        },
+      });
+      expect(messages[0].realtimeInput).not.toHaveProperty('activityStart');
+      expect(messages[0].realtimeInput).not.toHaveProperty('activityEnd');
+    });
+
+    it('buildFlashLive31GeminiConnectionGreetingMessage uses camelCase realtimeInput', () => {
+      expect(buildFlashLive31GeminiConnectionGreetingMessage()).toEqual({
+        realtimeInput: {
+          text: expect.stringContaining('connected with the user'),
+        },
+      });
+    });
+  });
+
+  describe('TC-U-15: isLiveApiSetupCompleteMessage', () => {
+    it('detects setupComplete and setup_complete', () => {
+      expect(isLiveApiSetupCompleteMessage({ setupComplete: {} })).toBe(true);
+      expect(isLiveApiSetupCompleteMessage({ setup_complete: {} })).toBe(true);
+      expect(isLiveApiSetupCompleteMessage({ serverContent: {} })).toBe(false);
+    });
+  });
+
+  describe('resolveLiveApiVoiceProtocolProfile', () => {
+    it('maps 3.1 model id to flash-live-3_1', () => {
+      expect(
+        resolveLiveApiVoiceProtocolProfile(`models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`),
+      ).toBe('flash-live-3_1');
+    });
+
+    it('defaults 2.5 and unknown models to flash-live-2_5', () => {
+      expect(
+        resolveLiveApiVoiceProtocolProfile(`models/${DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID}`),
+      ).toBe('flash-live-2_5');
+      expect(resolveLiveApiVoiceProtocolProfile('models/gemini-2.5-flash')).toBe('flash-live-2_5');
+    });
+  });
+
+  describe('S5-8: env aliases in ai.ts', () => {
+    const envKeys = [
+      'ASKABLE_LIVE_API_VOICE_MODEL_ID',
+      'ASKABLE_NATIVE_AUDIO_MODEL_ID',
+      'NEXT_PUBLIC_ASKABLE_LIVE_API_VOICE_MODEL_ID',
+      'NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID',
+    ] as const;
+
+    afterEach(() => {
+      for (const key of envKeys) {
+        delete process.env[key];
+      }
+      vi.resetModules();
+    });
+
+    it('ASKABLE_LIVE_API_VOICE_MODEL_ID defaults to 2.5 when env unset', async () => {
+      for (const key of envKeys) {
+        delete process.env[key];
+      }
+      vi.resetModules();
+      const { ASKABLE_LIVE_API_VOICE_MODEL_ID, DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID } =
+        await import('@/lib/config/ai');
+      expect(ASKABLE_LIVE_API_VOICE_MODEL_ID).toBe(DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID);
+    });
+
+    it('prefers ASKABLE_LIVE_API_VOICE_MODEL_ID over legacy alias', async () => {
+      process.env.ASKABLE_LIVE_API_VOICE_MODEL_ID = 'gemini-3.1-flash-live-preview';
+      process.env.ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-12-2025';
+      vi.resetModules();
+      const { ASKABLE_LIVE_API_VOICE_MODEL_ID } = await import('@/lib/config/ai');
+      expect(ASKABLE_LIVE_API_VOICE_MODEL_ID).toBe('gemini-3.1-flash-live-preview');
+    });
+  });
+});

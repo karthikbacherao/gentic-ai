@@ -18,8 +18,23 @@ import {
   NATIVE_AUDIO_TOOL_TIMEOUT_MS,
 } from '@/lib/gemini-live/native-audio-live';
 import { forwardGeminiConnectionModelTurnAudio } from '@/lib/gemini-live/gemini-connection-audio-forward';
+import {
+  buildFlashLive25GeminiConnectionGreetingMessage,
+  buildFlashLive31GeminiConnectionGreetingMessage,
+  buildGeminiConnectionSetupMessageForProfile,
+  isLiveApiSetupCompleteMessage,
+  resolveLiveApiVoiceProtocolProfile,
+  type LiveApiVoiceProtocolProfile,
+} from '@/lib/gemini-live/live-api-voice';
 
 const logger = createLogger('gemini-connection');
+
+function getSetupSystemInstructionText(setup: Record<string, unknown>): string | undefined {
+  const instruction = (setup.systemInstruction ?? setup.system_instruction) as
+    | { parts?: Array<{ text?: string }> }
+    | undefined;
+  return instruction?.parts?.[0]?.text;
+}
 
 /** One function call from Gemini (toolCall.functionCalls[]. */
 export interface GeminiFunctionCall {
@@ -73,6 +88,7 @@ export function createGeminiConnection(
   let setupSent = false;
   let initialMessageSent = false;
   let toolInFlight = false;
+  let liveApiVoiceProfile: LiveApiVoiceProtocolProfile = 'flash-live-2_5';
   const messageQueue: string[] = [];
 
   // Helper to process queued messages
@@ -268,58 +284,25 @@ export function createGeminiConnection(
 
       const tools = toolsArray.length > 0 ? toolsArray : undefined;
 
-      // Send setup message
-      const setupMessage = {
-        setup: {
-          model: session.model,
-          generation_config: {
-            // Native audio models only support AUDIO modality
-            // Text transcripts come via output_audio_transcription instead
-            response_modalities: ['AUDIO'],
-            speech_config: {
-              voice_config: {
-                prebuilt_voice_config: { voice_name: voiceName }
-              }
-            },
-          },
-          // Enable input audio transcription to get user speech transcripts
-          // Transcription settings go here, at the same level as generation_config
-          // Place this at the root of the 'setup' object
-          input_audio_transcription: {},
-          output_audio_transcription: {},
-          realtimeInputConfig: {
-            automaticActivityDetection: {
-              disabled: false, // default
-              // Use high sensitivity for start/end of speech without importing enums from @google/genai
-              startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH' as any,
-              endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH' as any,
-              prefixPaddingMs: 20,
-              silenceDurationMs: 200,
-            }
-          },
-          /*
-          realtime_input_config: {
-            automatic_activity_detection: {
-              disabled: false, // default
-              start_of_speech_sensitivity: 0.5,
-              end_of_speech_sensitivity: 0.5,
-              prefix_padding_ms: 20,
-              silence_duration_ms: 200,
-            }
-          },*/
-          system_instruction: (() => {
-            let text = session.systemPrompt;
-            if (session.formFields && session.formFields.length > 0) {
-              const fieldList = session.formFields
-                .map((f) => `- ${f.name}${f.label ? ` (${f.label})` : ''}${f.required ? ' [required]' : ''}`)
-                .join('\n');
-              text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form. Do not ask the user to confirm — submit once all data is collected.`;
-            }
-            return { parts: [{ text }] };
-          })(),
-          ...(tools && tools.length > 0 ? { tools } : {}),
+      liveApiVoiceProfile = resolveLiveApiVoiceProtocolProfile(session.model);
+
+      const systemInstruction = (() => {
+        let text = session.systemPrompt;
+        if (session.formFields && session.formFields.length > 0) {
+          const fieldList = session.formFields
+            .map((f) => `- ${f.name}${f.label ? ` (${f.label})` : ''}${f.required ? ' [required]' : ''}`)
+            .join('\n');
+          text += `\n\n[Voice form mode] You are helping the user fill in a form by voice. The form has these fields:\n${fieldList}\n\nCRITICAL: As soon as the user gives you a value for any of these fields, you MUST call the update_form_field tool immediately with that field name and value. Call it once per field, as soon as you have the value — do not wait to collect all fields. Use the exact field names listed above (e.g. name, email, phone). When you have collected all required fields and updated them via update_form_field, call the submit_form tool once to submit the form. Do not ask the user to confirm — submit once all data is collected.`;
         }
-      };
+        return { parts: [{ text }] };
+      })();
+
+      const setupMessage = buildGeminiConnectionSetupMessageForProfile(liveApiVoiceProfile, {
+        model: session.model,
+        voiceName,
+        systemInstruction,
+        tools,
+      });
 
       const setupJson = JSON.stringify(setupMessage);
       geminiWs!.send(setupJson);
@@ -328,16 +311,18 @@ export function createGeminiConnection(
         status: 'SETUP_SENT',
         messageLength: setupJson.length,
         model: setupMessage.setup.model,
-        hasSystemPrompt: !!setupMessage.setup.system_instruction?.parts?.[0]?.text,
-        systemPromptLength: setupMessage.setup.system_instruction?.parts?.[0]?.text?.length || 0,
+        profile: liveApiVoiceProfile,
+        hasSystemPrompt: !!getSetupSystemInstructionText(setupMessage.setup),
+        systemPromptLength: getSetupSystemInstructionText(setupMessage.setup)?.length ?? 0,
         timestamp: new Date().toISOString(),
       });
       logger.info('📤 [Gemini] Setup message sent', {
         status: 'SETUP_SENT',
         messageLength: setupJson.length,
         model: setupMessage.setup.model,
-        hasSystemPrompt: !!setupMessage.setup.system_instruction?.parts?.[0]?.text,
-        systemPromptLength: setupMessage.setup.system_instruction?.parts?.[0]?.text?.length || 0,
+        profile: liveApiVoiceProfile,
+        hasSystemPrompt: !!getSetupSystemInstructionText(setupMessage.setup),
+        systemPromptLength: getSetupSystemInstructionText(setupMessage.setup)?.length ?? 0,
         timestamp: new Date().toISOString(),
       });
     });
@@ -348,6 +333,58 @@ export function createGeminiConnection(
         const rawData = data.toString();
         const message = JSON.parse(rawData);
         const msg = message as any;
+
+        // flash-live-2_5: greeting on first inbound message. flash-live-3_1: after setupComplete only.
+        if (
+          setupSent &&
+          !initialMessageSent &&
+          geminiWs &&
+          geminiWs.readyState === WebSocket.OPEN
+        ) {
+          const shouldSendGreeting =
+            liveApiVoiceProfile === 'flash-live-3_1'
+              ? isLiveApiSetupCompleteMessage(msg)
+              : true;
+
+          if (shouldSendGreeting) {
+            initialMessageSent = true;
+            logger.debug('💬 [Gemini] Sending initial conversation message', {
+              status: 'SENDING_INITIAL_MESSAGE',
+              setupConfirmed: setupSent,
+              profile: liveApiVoiceProfile,
+            });
+            logger.info('💬 [Gemini] Sending initial conversation message', {
+              status: 'SENDING_INITIAL_MESSAGE',
+              setupConfirmed: setupSent,
+              profile: liveApiVoiceProfile,
+            });
+
+            const initialMessage =
+              liveApiVoiceProfile === 'flash-live-3_1'
+                ? buildFlashLive31GeminiConnectionGreetingMessage()
+                : buildFlashLive25GeminiConnectionGreetingMessage();
+
+            const initialJson = JSON.stringify(initialMessage);
+            geminiWs.send(initialJson);
+            logger.debug('✅ [Gemini] Initial conversation message sent', {
+              status: 'INITIAL_MESSAGE_SENT',
+              profile: liveApiVoiceProfile,
+              queuedMessages: messageQueue.length,
+            });
+            logger.info('✅ [Gemini] Initial conversation message sent', {
+              status: 'INITIAL_MESSAGE_SENT',
+              profile: liveApiVoiceProfile,
+              queuedMessages: messageQueue.length,
+            });
+
+            if (messageQueue.length > 0) {
+              logger.debug('📤 [Gemini] Processing queued messages', {
+                queueSize: messageQueue.length,
+              });
+            }
+            processMessageQueue();
+          }
+        }
 
         // Handle tool/function calls before model-turn audio (3.1 blocking semantics)
         const toolCall = msg.toolCall || msg.tool_call;
@@ -485,45 +522,6 @@ export function createGeminiConnection(
           }
         }
         
-        // Send initial message after setup is confirmed (first message from Gemini)
-        if (setupSent && !initialMessageSent && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
-          initialMessageSent = true;
-          logger.debug('💬 [Gemini] Sending initial conversation message', {
-            status: 'SENDING_INITIAL_MESSAGE',
-            setupConfirmed: setupSent,
-          });
-          logger.info('💬 [Gemini] Sending initial conversation message', {
-            status: 'SENDING_INITIAL_MESSAGE',
-            setupConfirmed: setupSent,
-          });
-          
-          const initialMessage = {
-            realtime_input: {
-              text: "You're now connected with the user. Start by introducing yourself."
-            }
-          };
-          
-          const initialJson = JSON.stringify(initialMessage);
-          geminiWs.send(initialJson);
-          logger.debug('✅ [Gemini] Initial conversation message sent', {
-            status: 'INITIAL_MESSAGE_SENT',
-            message: initialMessage.realtime_input.text,
-            queuedMessages: messageQueue.length,
-          });
-          logger.info('✅ [Gemini] Initial conversation message sent', {
-            status: 'INITIAL_MESSAGE_SENT',
-            message: initialMessage.realtime_input.text,
-            queuedMessages: messageQueue.length,
-          });
-          
-          // Process queued messages after initial message
-          if (messageQueue.length > 0) {
-            logger.debug('📤 [Gemini] Processing queued messages', {
-              queueSize: messageQueue.length,
-            });
-          }
-          processMessageQueue();
-        }
         const modelTurn = serverContent?.modelTurn || serverContent?.model_turn;
         const parts = modelTurn?.parts;
         const interrupted = serverContent?.interrupted;

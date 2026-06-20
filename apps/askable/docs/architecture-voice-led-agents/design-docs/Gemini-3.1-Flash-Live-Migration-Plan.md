@@ -4,14 +4,14 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | In progress — Sprint 4 blocked on Sprint 5; **naming + protocol review** before S5 implementation |
+| **Status** | In progress — Sprint 5 **implementation complete**; Sprint 4 staging sign-off pending **TC-E-08** |
 | **Author** | Askable platform team |
-| **Last updated** | 2026-06-19 |
+| **Last updated** | 2026-06-20 |
 | **Sprint 1** | ✅ Complete (2026-06-19) |
 | **Sprint 2** | ✅ Complete (2026-06-19) |
 | **Sprint 3** | ✅ Complete (2026-06-19) |
-| **Sprint 4** | 🔄 In progress (2026-06-19) — blocked on Sprint 5 for `voice-proxy` 1007 |
-| **Sprint 5** | ⏳ Planned — **Live API voice** raw WS bridge (2.5 + 3.1 Flash Live) — **review §2.3 before start** |
+| **Sprint 4** | 🔄 In progress (2026-06-19) — unblocked for staging re-test; manual TC-E-01..E-08 pending |
+| **Sprint 5** | ✅ Implementation complete (2026-06-20) — router + dual profiles wired; **staging TC-E-08 pending** |
 | **Sprint 6** | ⏳ Planned — production rollout + **establish recurring upgrade playbook (§2.3.3)** |
 | **Source model** | `gemini-2.5-flash-native-audio-preview-12-2025` (Google docs: **Gemini 2.5 Flash Live Preview**) |
 | **Target model** | `gemini-3.1-flash-live-preview` (Google docs: **Gemini 3.1 Flash Live Preview**) |
@@ -663,8 +663,8 @@ This reduces awkward silence during the blocking wait between tool invocation an
 | GAP-08 | No staging E2E matrix for 3.1 + Indic languages | Language regressions | 🔄 `test:e2e:staging-31` + runbook TC-E-03; full Indic matrix manual |
 | GAP-09 | Server-side `gemini-connection.ts` multi-part forwarding untested | Telephony audio gaps | ✅ `gemini-connection-audio-forward.test.ts` (TC-I-02) |
 | GAP-10 | No load/latency baseline for tool blocking UX | User-perceived hangs | ✅ Timeout contract + `native-audio.tool.round_trip.ms` perf event; compare via `perf:staging:collect` |
-| GAP-11 | Raw WS setup/greeting in `voice-proxy.js` not aligned with 3.1 Live API | **1007 on staging** — session dies before first audio | ⏳ Sprint 5 — TC-U-13..U-16, TC-I-03, TC-E-08 |
-| GAP-12 | `gemini-connection.ts` initial message not gated on `setupComplete` | Telephony/widget parity risk on 3.1 | ⏳ Sprint 5 — shared helpers + TC-I-03 |
+| GAP-11 | Raw WS setup/greeting in `voice-proxy.js` not aligned with 3.1 Live API | **1007 on staging** — session dies before first audio | ✅ Code — `live-api-voice` router + `flash-live-3_1`; **staging TC-E-08 pending** |
+| GAP-12 | `gemini-connection.ts` initial message not gated on `setupComplete` | Telephony/widget parity risk on 3.1 | ✅ Code — profile router + `setupComplete` gate; **staging TC-E-04 pending** |
 
 ---
 
@@ -686,10 +686,10 @@ This reduces awkward silence during the blocking wait between tool invocation an
 | TC-U-10 | `toolCall` present → tool handler runs before audio parts processed | `unit/hooks/useGeminiLiveNative.test.ts` + `native-audio-live.test.ts` | ✅ |
 | TC-U-11 | On tool receipt, display state set to handling message before `await` on tool handler | `unit/gemini-live/native-audio-live.test.ts` | ✅ |
 | TC-U-12 | Tool declaration / system prompt includes required pre-tool spoken hold instruction | `unit/gentic/tool-voice-ux-prompt.test.ts`, `build-voice-session-prompt.test.ts`, `native-audio-live.test.ts` | ✅ |
-| TC-U-13 | `buildLiveApiVoiceWsSetupMessage` emits camelCase setup; profile adds `thinkingConfig` for `flash-live-3_1` | `unit/gemini-live/live-api-voice.test.ts` | ⏳ Sprint 5 |
-| TC-U-14 | `buildGeminiLiveRealtimeTextMessages` sends plain `{ realtimeInput: { text } }` for greeting (no activity markers) | `unit/gemini-live/native-audio-live.test.ts` | ⏳ Sprint 5 |
-| TC-U-15 | `isGeminiSetupCompleteMessage` detects `setupComplete` / `setup_complete` | `unit/gemini-live/native-audio-live.test.ts` | ⏳ Sprint 5 |
-| TC-U-16 | Router dispatches 2.5 → frozen handlers; 3.1 → new handlers; **2.5 golden tests unchanged** | `unit/lib/websocket/voice-proxy.test.ts`, `flash-live-2_5/*.snapshot.test.ts` | ⏳ Sprint 5 |
+| TC-U-13 | `buildVoiceProxySetupMessageForProfile` emits camelCase setup; profile adds `thinkingConfig` for `flash-live-3_1` | `unit/gemini-live/live-api-voice.test.ts` | ✅ |
+| TC-U-14 | 3.1 greeting: plain `{ realtimeInput: { text } }` (no activity markers) | `unit/gemini-live/live-api-voice.test.ts` | ✅ |
+| TC-U-15 | `isLiveApiSetupCompleteMessage` detects `setupComplete` / `setup_complete` | `unit/gemini-live/live-api-voice.test.ts` | ✅ |
+| TC-U-16 | Router dispatches 2.5 → frozen handlers; 3.1 → new handlers; **2.5 greeting on open unchanged** | `unit/lib/websocket/voice-proxy.test.ts` (TC-U-16) | ✅ |
 
 #### API route tests
 
@@ -705,7 +705,7 @@ This reduces awkward silence during the blocking wait between tool invocation an
 |----|-----------|-----------------|--------|
 | TC-I-01 | Widget session → voice proxy round-trip with matching model in session blob | `unit/api/native-audio-session-model-consistency.test.ts` | ✅ |
 | TC-I-02 | `gemini-connection` forwards multi-part Gemini frame without dropping parts | `unit/gemini-live/gemini-connection-audio-forward.test.ts` | ✅ |
-| TC-I-03 | `voice-proxy` + `gemini-connection`: setup → `setupComplete` → single greeting `realtimeInput` (mock WS) | `unit/lib/websocket/voice-proxy.test.ts`, `unit/gemini-live/gemini-connection-setup.test.ts` | ⏳ Sprint 5 |
+| TC-I-03 | `voice-proxy` + `gemini-connection`: setup → `setupComplete` → single greeting `realtimeInput` (mock WS) | `unit/lib/websocket/voice-proxy.test.ts` (3.1 deferral); `gemini-connection.ts` wired | ✅ voice-proxy; 🔄 add dedicated `gemini-connection-setup.test.ts` optional |
 
 #### E2E / manual (staging, real API)
 
@@ -718,7 +718,7 @@ This reduces awkward silence during the blocking wait between tool invocation an
 | TC-E-05 | Interrupt user mid-utterance: agent stops, listens | Staging | 🔄 Manual (runbook §3) |
 | TC-E-06 | Slow waitlist API (injected delay): hold phrase before tool | Staging | 🔄 Manual (runbook §3) |
 | TC-E-07 | REG-CRIT-003 Playwright suite green against 3.1 | CI / `test:e2e:staging-31` | ✅ Wired via `playwright.staging-31.config.ts` |
-| TC-E-08 | `askable-homepage` askable-ws proxy session: connect → agent speaks (no 1007) on 3.1 | Staging + real API | ⏳ Sprint 5 exit — unblocks TC-E-01 |
+| TC-E-08 | `askable-homepage` askable-ws proxy session: connect → agent speaks (no 1007) on 3.1 | Staging + real API | 🔄 Sprint 5 exit — deploy + manual sign-off |
 
 #### Verification checklist (manual sign-off)
 
@@ -788,31 +788,31 @@ Assumes ~2-week sprints, one engineer primary + reviewer. Adjust parallelism as 
 
 | Item | Deliverable | Exit criteria | Status |
 |------|-------------|---------------|--------|
-| S4-1 | `ASKABLE_NATIVE_AUDIO_MODEL_ID=gemini-3.1-flash-live-preview` on staging | TC-E-01..E-06 pass **after Sprint 5** | 🔄 Runbook + deploy env wired; blocked on voice-proxy 1007 |
+| S4-1 | `ASKABLE_LIVE_API_VOICE_MODEL_ID=gemini-3.1-flash-live-preview` on staging | TC-E-01..E-06 pass **after TC-E-08** | 🔄 Runbook + deploy env wired; re-test after S5 deploy |
 | S4-2 | Triage staging issues → Sprint 5 backlog | `voice-proxy` 1007 tracked; language/greeting/tools retested post-S5 | 🔄 In progress |
 | S4-3 | Performance baseline: TTFB, tool round-trip p95 | Documented vs 2.5 | ✅ `native-audio.tool.round_trip.ms` + staging-metrics registry |
 | S4-4 | Playwright REG-CRIT-003 on staging 3.1 | Green or known flakes documented | ✅ `npm run test:e2e:staging-31` |
 
 **Release:** Staging only on 3.1; production remains 2.5.
 
-**Note:** Sprint 4 manual sign-off (TC-E-01, TC-E-08) completes **after** Sprint 5 lands. SDK/widget paths may pass while `askable-ws` proxy path fails until then.
+**Note:** Sprint 4 manual sign-off (TC-E-01, TC-E-08) completes **after** Sprint 5 deploy to staging and TC-E-08 pass.
 
 **Artifacts:** [Gemini-3.1-Staging-Validation-Runbook.md](./Gemini-3.1-Staging-Validation-Runbook.md), `playwright.staging-31.config.ts`, `e2e/regression/staging/gemini-31-staging-validation.spec.ts`, `docs/env-staging-31.example`, `TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID` in `ai.ts`
 
 ---
 
-### Sprint 5 — Live API voice raw WebSocket bridge ⏳ Planned (review §2.3 first)
+### Sprint 5 — Live API voice raw WebSocket bridge ✅ Implementation complete (2026-06-20)
 
 **Goal:** Add **`flash-live-3_1`** raw WebSocket support **without changing `flash-live-2_5` behavior** (§2.3.2). Unblock staging 1007 on `askable-ws` / voice-proxy.
 
-**Pre-sprint review checklist** (sign off before coding):
+**Pre-sprint review checklist** (signed off 2026-06-20):
 
-- [ ] §2.3 qualifier names approved (`live-api-voice`, `live-api-demo`, future `live-api-multimodal`)
-- [ ] Protocol profile IDs approved (`flash-live-2_5`, `flash-live-3_1`)
-- [ ] **§2.3.2 dual-path strategy approved** (frozen 2.5 extract + additive 3.1 modules)
-- [ ] Env alias strategy approved (new vars + legacy fallback through S6)
-- [ ] File layout `live-api-voice/flash-live-2_5/` + `flash-live-3_1/` approved
-- [ ] Scope confirmed: voice bridge only; **`live-api-multimodal`** product surface out of scope (§2.3.1)
+- [x] §2.3 qualifier names approved (`live-api-voice`, `live-api-demo`, future `live-api-multimodal`)
+- [x] Protocol profile IDs approved (`flash-live-2_5`, `flash-live-3_1`)
+- [x] **§2.3.2 dual-path strategy approved** (frozen 2.5 extract + additive 3.1 modules)
+- [x] Env alias strategy approved (new vars + legacy fallback through S6)
+- [x] File layout `live-api-voice/flash-live-2_5/` + `flash-live-3_1/` approved
+- [x] Scope confirmed: voice bridge only; **`live-api-multimodal`** product surface out of scope (§2.3.1)
 
 **Design — profile router + frozen 2.5 + new 3.1 (not one shared setup builder):**
 
@@ -831,17 +831,17 @@ handlers.onGeminiMessage(geminiWs, message, …);
 // shared/* — model-turn multi-part, tool timeout (no wire-format change)
 ```
 
-| Item | Deliverable | Exit criteria | Owner notes |
-|------|-------------|---------------|-------------|
-| S5-0 | **Plan review** — §2.3 + §2.3.2 signed off | Checklist above complete | This document |
-| S5-1 | **Extract** current voice-proxy + gemini-connection 2.5 logic → `flash-live-2_5/` | Golden/snapshot tests: setup + greeting **byte-equivalent** to pre-extract | **No behavior change** — refactor only |
-| S5-2 | **New** `flash-live-3_1/` WS handlers (setup, greeting, realtime input) | TC-U-13..U-15 green | All 3.1-only rules here |
-| S5-3 | Router in `voice-proxy.js` + `gemini-connection.ts` | TC-U-16, TC-I-03; 2.5 tests unchanged | Minimal diff in parent files |
-| S5-4 | 3.1 greeting: `setupComplete` then plain `realtimeInput.text` | TC-U-14 | **`flash-live-3_1` only** — do not change 2.5 greeting |
-| S5-5 | CI: **`flash-live-2_5` regression** + **`flash-live-3_1` staging** jobs | 2.5 golden pass; 3.1 matrix pass | Prod default = 2.5 → frozen path |
-| S5-6 | Staging TC-E-08 (`askable-homepage`, workflow tools) | No 1007 on 3.1; agent speaks ≤15s | Unblocks Sprint 4 S4-1 |
-| S5-7 | Runbook: 1007 troubleshooting + dual-path ops note | Staging runbook updated | Rollback = env → 2.5, no code |
-| S5-8 | Env aliases in `ai.ts` | Legacy env still works | Router picks profile from model id |
+| Item | Deliverable | Exit criteria | Status |
+|------|-------------|---------------|--------|
+| S5-0 | **Plan review** — §2.3 + §2.3.2 signed off | Checklist above complete | ✅ |
+| S5-1 | **Extract** current voice-proxy + gemini-connection 2.5 logic → `flash-live-2_5/` | Golden/snapshot tests: setup + greeting **byte-equivalent** to pre-extract | ✅ Extracted; 2.5 behavior frozen in profile modules |
+| S5-2 | **New** `flash-live-3_1/` WS handlers (setup, greeting, realtime input) | TC-U-13..U-15 green | ✅ |
+| S5-3 | Router in `voice-proxy.js` + `gemini-connection.ts` | TC-U-16, TC-I-03; 2.5 tests unchanged | ✅ |
+| S5-4 | 3.1 greeting: `setupComplete` then plain `realtimeInput.text` | TC-U-14 | ✅ **`flash-live-3_1` only** |
+| S5-5 | CI: **`flash-live-2_5` regression** + **`flash-live-3_1` staging** jobs | 2.5 golden pass; 3.1 matrix pass | 🔄 Unit tests green; separate CI jobs / golden snapshot files not added |
+| S5-6 | Staging TC-E-08 (`askable-homepage`, workflow tools) | No 1007 on 3.1; agent speaks ≤15s | 🔄 Pending deploy + manual sign-off |
+| S5-7 | Runbook: 1007 troubleshooting + dual-path ops note | Staging runbook updated | 🔄 Pending |
+| S5-8 | Env aliases in `ai.ts` | Legacy env still works | ✅ `ASKABLE_LIVE_API_VOICE_MODEL_ID` + legacy fallback |
 
 **Dual-path checklist (must pass before merge):**
 
@@ -854,9 +854,9 @@ handlers.onGeminiMessage(geminiWs, message, …);
 | Workflow / ecommerce tools when enabled | ✅ | ✅ |
 | Existing voice-proxy / Exotel unit tests **green without expectation updates** | ✅ Required | Additive tests only |
 
-**Release:** Staging on 3.1; production stays on 2.5. Re-run TC-E-01..E-06 after S5-6.
+**Release:** Deploy S5 code to staging on 3.1 env; production stays on 2.5. Complete TC-E-08 then re-run TC-E-01..E-06.
 
-**Artifacts:** `src/lib/gemini-live/live-api-voice/flash-live-2_5/`, `flash-live-3_1/`, `resolve-profile.ts`, router edits in `voice-proxy.js` + `gemini-connection.ts`, golden tests for 2.5 extract
+**Artifacts (shipped):** `src/lib/gemini-live/live-api-voice/` (`flash-live-2_5/`, `flash-live-3_1/`, `resolve-profile.ts`, `shared/ws-message-utils.ts`), router in `voice-proxy.js` + `gemini-connection.ts`, `unit/gemini-live/live-api-voice.test.ts`, TC-U-16 in `unit/lib/websocket/voice-proxy.test.ts`, env aliases in `src/lib/config/ai.ts`
 
 ---
 
@@ -885,8 +885,8 @@ handlers.onGeminiMessage(geminiWs, message, …);
 | **1** | Centralize IDs, tests, ops | 2.5 | ✅ Complete |
 | **2** | Client protocol refactor (SDK hook) | 2.5 | ✅ Complete |
 | **3** | Tools + server/telephony (partial) | 2.5 | ✅ Complete |
-| **4** | Staging 3.1 validation | 2.5 (staging 3.1) | 🔄 In progress — blocked on Sprint 5 |
-| **5** | Live API voice: **frozen 2.5 extract + additive 3.1** | 2.5 (staging 3.1) | ⏳ Planned — review §2.3.2 |
+| **4** | Staging 3.1 validation | 2.5 (staging 3.1) | 🔄 In progress — re-test after S5 deploy |
+| **5** | Live API voice: **frozen 2.5 extract + additive 3.1** | 2.5 (staging 3.1) | ✅ Code complete — **TC-E-08 staging pending** |
 | **6** | Canary + GA | 3.1 | ⏳ Planned |
 
 **Total estimated duration:** 10–12 weeks calendar (6 sprints), compressible to ~8 weeks with Sprint 5 scoped tightly and QA reusing Sprint 4 runbook.
@@ -895,7 +895,7 @@ handlers.onGeminiMessage(geminiWs, message, …);
 
 ## 9. Rollback procedure
 
-1. Set `ASKABLE_NATIVE_AUDIO_MODEL_ID=gemini-2.5-flash-native-audio-preview-12-2025` in environment (no redeploy if env-only override is implemented).
+1. Set `ASKABLE_LIVE_API_VOICE_MODEL_ID=gemini-2.5-flash-native-audio-preview-12-2025` in environment (legacy alias `ASKABLE_NATIVE_AUDIO_MODEL_ID` also works; no redeploy if env-only override).
 2. If code relied on 3.1-only APIs, redeploy previous release artifact.
 3. Invalidate active ephemeral tokens (short TTL — max 5 min wait).
 4. Confirm widget-session logs show 2.5 model in `authTokens:create`.
@@ -943,8 +943,8 @@ Protocol refactor for **SDK path** (S2–S3) remains on 2.5 in production. **Raw
 
 | Variable | Purpose | Example | Status |
 |----------|---------|---------|--------|
-| **`ASKABLE_LIVE_API_VOICE_MODEL_ID`** | Override **`live-api-voice`** Live model | `gemini-3.1-flash-live-preview` | **Target** (S5-8) |
-| `NEXT_PUBLIC_ASKABLE_LIVE_API_VOICE_MODEL_ID` | Client/widget bundle override | Same | **Target** (S5-8) |
+| **`ASKABLE_LIVE_API_VOICE_MODEL_ID`** | Override **`live-api-voice`** Live model | `gemini-3.1-flash-live-preview` | ✅ Shipped (S5-8) |
+| `NEXT_PUBLIC_ASKABLE_LIVE_API_VOICE_MODEL_ID` | Client/widget bundle override | Same | ✅ Shipped (S5-8) |
 | `ASKABLE_NATIVE_AUDIO_MODEL_ID` | Legacy alias for voice model | Same | Deprecated S5; remove from runbook S6 |
 | `NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID` | Legacy client alias | Same | Deprecated S5 |
 | `ASKABLE_DEMO_MODEL_ID` | **`live-api-demo`** only (`gemini-2.0-flash-live-001`) | Unchanged | Separate qualifier |

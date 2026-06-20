@@ -5,44 +5,63 @@ import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/native-audio-l
 //export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-09-2025';
 export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.0-flash-live-001';
 
-/** Default native-audio Live model (Sprint 1 — 2.5 until 3.1 GA in Sprint 5). */
-export const DEFAULT_ASKABLE_NATIVE_AUDIO_MODEL_ID =
+/** Default Live API voice model (Sprint 1 — 2.5 until 3.1 GA in Sprint 6). */
+export const DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID =
   'gemini-2.5-flash-native-audio-preview-12-2025';
 
-/** Migration target model (Sprint 4 staging / Sprint 5 production default). */
-export const TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID = 'gemini-3.1-flash-live-preview';
+/** @deprecated Use DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID */
+export const DEFAULT_ASKABLE_NATIVE_AUDIO_MODEL_ID = DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID;
 
-function readNativeAudioModelIdFromEnv(): string | undefined {
+/** Migration target model (Sprint 4 staging / Sprint 5 production default). */
+export const TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID = 'gemini-3.1-flash-live-preview';
+
+/** @deprecated Use TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID */
+export const TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID = TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID;
+
+function readLiveApiVoiceModelIdFromEnv(): string | undefined {
   if (typeof process === 'undefined') {
     return undefined;
   }
-  const serverOverride = process.env.ASKABLE_NATIVE_AUDIO_MODEL_ID?.trim();
-  if (serverOverride) {
-    return serverOverride;
+  const liveApiVoiceOverride = process.env.ASKABLE_LIVE_API_VOICE_MODEL_ID?.trim();
+  if (liveApiVoiceOverride) {
+    return liveApiVoiceOverride;
+  }
+  const legacyServerOverride = process.env.ASKABLE_NATIVE_AUDIO_MODEL_ID?.trim();
+  if (legacyServerOverride) {
+    return legacyServerOverride;
+  }
+  const liveApiVoicePublicOverride = process.env.NEXT_PUBLIC_ASKABLE_LIVE_API_VOICE_MODEL_ID?.trim();
+  if (liveApiVoicePublicOverride) {
+    return liveApiVoicePublicOverride;
   }
   return process.env.NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID?.trim();
 }
 
 /**
- * Native audio Live model id suffix (no `models/` prefix).
- * Override via `ASKABLE_NATIVE_AUDIO_MODEL_ID` (server) or
- * `NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID` (client/widget bundles).
+ * Live API voice model id suffix (no `models/` prefix).
+ * Override via `ASKABLE_LIVE_API_VOICE_MODEL_ID` (server) or
+ * `NEXT_PUBLIC_ASKABLE_LIVE_API_VOICE_MODEL_ID` (client/widget bundles).
+ * Legacy aliases `ASKABLE_NATIVE_AUDIO_MODEL_ID` / `NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID`
+ * remain supported during transition.
  */
-export const ASKABLE_NATIVE_AUDIO_MODEL_ID =
-  readNativeAudioModelIdFromEnv() ?? DEFAULT_ASKABLE_NATIVE_AUDIO_MODEL_ID;
+export const ASKABLE_LIVE_API_VOICE_MODEL_ID =
+  readLiveApiVoiceModelIdFromEnv() ?? DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID;
+
+/** @deprecated Use ASKABLE_LIVE_API_VOICE_MODEL_ID */
+export const ASKABLE_NATIVE_AUDIO_MODEL_ID = ASKABLE_LIVE_API_VOICE_MODEL_ID;
 
 /** Full Gemini Live API model resource name for native audio sessions. */
 export function getNativeAudioLiveModelResource(
-  modelId: string = ASKABLE_NATIVE_AUDIO_MODEL_ID,
+  modelId: string = ASKABLE_LIVE_API_VOICE_MODEL_ID,
 ): string {
   const suffix = modelId.replace(/^models\//, '');
   return `models/${suffix}`;
 }
 
 /** True when the active model id is the 3.1 migration target (staging validation). */
-export function isNativeAudioStaging31Model(modelId: string = ASKABLE_NATIVE_AUDIO_MODEL_ID): boolean {
+export function isNativeAudioStaging31Model(modelId: string = ASKABLE_LIVE_API_VOICE_MODEL_ID): boolean {
   const normalized = modelId.replace(/^models\//, '');
-  return normalized === TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID;
+  return normalized === TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID;
 }
 
 export const CONFIG_SUPPORTED_LANGUAGES = ['en', 'en-IN', 'en-US', 'en-GB', 'hi', 'ta', 'mr', 'kn', 'te', 'ml', 'bn', 'de', 'th'];
