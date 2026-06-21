@@ -1,6 +1,0 @@
-session_index,session_id,turn_index,first_response_ms,turn_end_to_end_ms,success,error
-0,session_1774947914431_staging-,1,5662,13302,true,
-0,session_1774947914431_staging-,2,6398,11485,true,
-0,session_1774947914431_staging-,3,5387,9438,true,
-0,session_1774947914431_staging-,4,7168,13065,true,
-0,session_1774947914431_staging-,5,6516,10102,true,

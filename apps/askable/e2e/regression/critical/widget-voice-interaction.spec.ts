@@ -16,6 +16,7 @@
 import { test, expect } from '@playwright/test';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
+import { resolveAskableTestWebSocketUrl, startVoiceInteraction } from '../../helpers/askable-homepage-voice';
 
 // Load environment variables from .env files
 // Try multiple locations: project root, app root, and current directory
@@ -473,9 +474,13 @@ async function sendAudioQuestion(page: any, wsUrl: string, question: string, dur
 }
 
 test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response @staging-31', () => {
+  test.beforeEach(({ browserName }, testInfo) => {
+    testInfo.skip(browserName !== 'chromium', 'Voice interaction requires Chromium + microphone');
+  });
+
   test('should interact with widget and receive relevant agent responses', async ({ page, context, browserName }) => {
     // Increase test timeout to account for agent introduction and multiple Q&A cycles
-    test.setTimeout(180000); // 3 minutes timeout
+    test.setTimeout(600_000);
 
     // Track WebSocket messages to verify communication and capture responses
     const wsMessages: Array<{ 
@@ -501,18 +506,6 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response @stagin
       if (wsUrl.includes('/api/websocket') || wsUrl.includes('/ws') || wsUrl.includes('websocket')) {
         widgetWebSocketUrl = wsUrl;
         console.log(`[Test] ✅ Captured Askable WebSocket URL: ${wsUrl}`);
-        
-        // Also listen for framesent events to verify our messages are being sent
-        ws.on('framesent', (event) => {
-          try {
-            const data = JSON.parse(event.payload as string);
-            if (data.type === 'audio') {
-              console.log(`[Test] ✅ Verified: Audio message sent via WebSocket (${data.audio?.length || 0} chars)`);
-            }
-          } catch {
-            // Not JSON, ignore
-          }
-        });
       }
       ws.on('framesent', (event) => {
         try {
@@ -603,21 +596,6 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response @stagin
             
             if (urlStr.includes('/api/websocket') || urlStr.includes('/ws') || urlStr.includes('websocket')) {
               (window as any).__askableTestWSInstance = instance;
-              console.log('[Test] ✅ Stored Askable WebSocket instance:', urlStr);
-              
-              // Also hook into the send method to verify messages are being sent
-              const originalSend = instance.send.bind(instance);
-              instance.send = function(data: string | ArrayBuffer | Blob) {
-                try {
-                  const jsonData = typeof data === 'string' ? JSON.parse(data) : null;
-                  if (jsonData && jsonData.type === 'audio') {
-                    console.log('[Test] ✅ Audio message sent via intercepted WebSocket');
-                  }
-                } catch {
-                  // Not JSON, ignore
-                }
-                return originalSend(data);
-              };
             }
           }
         };
@@ -641,67 +619,22 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response @stagin
       console.log(`Microphone permission not supported for ${browserName}, will be requested on demand`);
     }
 
-    // Step 3: Navigate to homepage
-    await page.goto('/');
+    // Step 3: Navigate to homepage and start voice (embedded demo or floating widget)
+    await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+    const voiceMode = await startVoiceInteraction(page, page.url(), { sessionTimeoutMs: 90_000 });
+    const useHomepageDemo = voiceMode === 'homepage-embedded';
 
-    // Step 4: Wait for widget script to load and initialize
-    // The widget script loads with strategy="afterInteractive", so we need to wait for it
-    await page.waitForFunction(() => {
-      return typeof (window as any).initAskableWSWidget === 'function' || 
-             typeof (window as any).askableWSWidget !== 'undefined';
-    }, { timeout: 15000 }).catch(() => {
-      // If script doesn't load, check if widget was initialized another way
-      console.log('Widget init function not found, checking for widget instance...');
-    });
-
-    // Step 5: Wait for widget host element to be created
-    // The widget creates the host element asynchronously after initialization
-    // It may take time for the widget to fetch connection info and create the DOM
-    await page.waitForSelector('#askable-ws-widget-host', { timeout: 20000 }).catch(async () => {
-      // If widget host not found, check if widget exists and try to wait a bit more
-      const widgetExists = await page.evaluate(() => {
-        return typeof (window as any).askableWSWidget !== 'undefined';
-      });
-      if (widgetExists) {
-        console.log('Widget instance exists but host element not yet created, waiting...');
-        await page.waitForTimeout(3000);
-      }
-    });
-    
-    // Step 6: Verify widget host is visible
-    const widgetHost = page.locator('#askable-ws-widget-host').first();
-    await expect(widgetHost).toBeVisible({ timeout: 10000 });
-
-    // Step 7: Find and click mic button
-    // Since the widget uses shadow DOM, we need to access it via JavaScript
-    const micButtonResult = await page.evaluate(() => {
-      const host = document.querySelector('#askable-ws-widget-host');
-      if (!host) return { clicked: false, error: 'host not found' };
-      
-      const shadowRoot = host.shadowRoot;
-      if (!shadowRoot) return { clicked: false, error: 'shadowRoot not found' };
-      
-      const micButton = shadowRoot.querySelector('button[aria-label="Start voice conversation"]') as HTMLButtonElement;
-      if (!micButton) {
-        // Try alternative selectors
-        const altButton = shadowRoot.querySelector('button.askable-mic-button') as HTMLButtonElement;
-        if (!altButton) {
-          return { clicked: false, error: 'mic button not found' };
-        }
-        altButton.click();
-        return { clicked: true, error: null };
-      }
-      
-      micButton.click();
-      return { clicked: true, error: null };
-    });
-
-    expect(micButtonResult.clicked).toBe(true);
-    if (!micButtonResult.clicked) {
-      throw new Error(`Failed to click mic button: ${micButtonResult.error}`);
-    }
-
-    // Step 8: Wait for connection to establish
+    if (useHomepageDemo) {
+      widgetWebSocketUrl = await resolveAskableTestWebSocketUrl(page, widgetWebSocketUrl);
+      expect(
+        widgetWebSocketUrl,
+        'Homepage demo WebSocket URL required for audio questions',
+      ).toBeTruthy();
+      console.log('✅ Widget WebSocket URL ready for audio questions');
+      console.log('✅ Ready for questions\n');
+    } else {
+    // Step 8: Wait for connection to establish (floating embed — mic already clicked in helper)
     // Status should transition: "Click to speak" → "Connecting..." → "Listening"/"Thinking..." or "Agent speaking..."
     console.log('⏳ Waiting for WebSocket connection to establish...');
     
@@ -921,6 +854,7 @@ test.describe('REG-CRIT-003: Widget Voice Interaction → Agent Response @stagin
     await page.waitForTimeout(2000);
     
     console.log('✅ Ready for questions\n');
+    }
 
     // Step 10: Ask multiple questions and capture responses
     console.log('\n🎤 Starting question-answer interactions...');

@@ -38,7 +38,6 @@ function resolveLogLevel(): LogLevel {
   }
 
   if (envLevel === 'debug' || envLevel === 'info' || envLevel === 'warn' || envLevel === 'error' || envLevel === 'off') {
-    console.log('envLevel', envLevel);
     return envLevel;
   }
 

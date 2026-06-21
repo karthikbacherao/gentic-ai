@@ -1,8 +1,0 @@
-metric,p50,p95,p99,mean,count
-l1.api.entry_to_session_ready.ms,2577,2577,2577,2577,1
-api.entry_to_first_agent_audio_on_client.ms,7120,7120,7120,7120,1
-upstream.model.connect.ms,0,0,0,0,0
-upstream.model.response.ms,0,0,0,0,0
-conversation.response.vad_complete_to_first_audio.ms,0,0,0,0,0
-conversation.response.normal.ms,0,0,0,0,0
-conversation.response.with_tool_calls.ms,0,0,0,0,0

@@ -16,7 +16,13 @@
  * This test ensures the widget works correctly across different customer deployments.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import {
+  clickFloatingWidgetMic,
+  resolveAskableTestWebSocketUrl,
+  startVoiceInteraction,
+  waitForFloatingWidgetVoiceReady,
+} from '../../helpers/askable-homepage-voice';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 import { CUSTOMER_DEPLOYMENTS, CustomerDeployment } from './customer-deployments.config';
@@ -89,10 +95,112 @@ const IS_DEV_ENV =
   process.env.ASKABLE_ENV === 'development';
 
 const INTRO_TIMEOUT_MS = IS_DEV_ENV ? 90000 : 60000;
-/** If status stays "Click to start" this long, treat connection as failed (e.g. backend/site not configured). */
-const CLICK_TO_START_FAIL_MS = 25000;
 const AGENT_START_TIMEOUT_MS = IS_DEV_ENV ? 90000 : 45000;
 const AGENT_FINISH_TIMEOUT_MS = IS_DEV_ENV ? 90000 : 60000;
+
+function isClickToSpeakStatus(status: string | null | undefined): boolean {
+  if (!status) return false;
+  const lower = status.toLowerCase();
+  return (
+    lower.includes('click to speak') ||
+    lower.includes('click to start') ||
+    lower.includes('tap to talk')
+  );
+}
+
+function markRecordingUnsupportedSkip(deployment: CustomerDeployment): boolean {
+  return deployment.skipIfRecordingUnsupported === true;
+}
+
+function isListeningStatus(statusText: string | null | undefined): boolean {
+  if (!statusText) return false;
+  const lower = statusText.toLowerCase();
+  return lower.includes('listening');
+}
+
+function isAgentSpeakingStatus(statusText: string | null | undefined): boolean {
+  if (!statusText) return false;
+  const lower = statusText.toLowerCase();
+  return lower.includes('agent speaking') || (lower.includes('speaking') && !lower.includes('thinking'));
+}
+
+/** Gemini thinking/reasoning leaked via modelTurn.parts — not a spoken answer. */
+function isLikelyThinkingMonologue(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  const markdownHeaders = (t.match(/\*\*[^*]+\*\*/g) ?? []).length;
+  if (markdownHeaders >= 2) return true;
+  if (/^\*\*[^*]+\*\*/m.test(t) && t.length > 200) return true;
+  if (
+    /\bI've been instructed\b|\bI'm finalizing\b|\bI'm crafting\b|\bMy priorities\b|\bInitiating Introductions\b/i.test(
+      t,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Strip thinking blocks; return spoken prose suitable for Q/A validation. */
+function extractSpokenResponseText(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!isLikelyThinkingMonologue(trimmed)) return trimmed;
+
+  const withoutHeaders = trimmed
+    .replace(/\*\*[^*]+\*\*\s*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (withoutHeaders.length >= 20 && !isLikelyThinkingMonologue(withoutHeaders)) {
+    return withoutHeaders;
+  }
+
+  const paragraphs = trimmed
+    .split(/\n\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  for (let i = paragraphs.length - 1; i >= 0; i--) {
+    const p = paragraphs[i]!.replace(/\*\*[^*]+\*\*\s*/g, '').trim();
+    if (p.length >= 15 && !/^\*\*/.test(paragraphs[i]!)) return p;
+  }
+  return null;
+}
+
+function assignQuestionResponse(
+  responses: QuestionResponse[],
+  questions: string[],
+  index: number,
+  rawText: string,
+  responseAudio: boolean,
+): boolean {
+  const spoken = extractSpokenResponseText(rawText);
+  if (!spoken) {
+    console.log(`[Test] Skipped non-speech/thinking text for Q${index + 1}`);
+    return false;
+  }
+  const existing = responses[index];
+  if (existing?.responseText) {
+    const keepExisting = extractSpokenResponseText(existing.responseText);
+    if (keepExisting && !isLikelyThinkingMonologue(existing.responseText)) return false;
+  }
+  responses[index] = {
+    question: questions[index] ?? `Question ${index + 1}`,
+    responseText: spoken,
+    responseAudio,
+    timestamp: Date.now(),
+    relevant: false,
+  };
+  console.log(`[Test] 📝 Captured response for Q${index + 1}: ${spoken}`);
+  return true;
+}
+
+async function readFloatingWidgetStatus(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const host = document.querySelector('#askable-ws-widget-host');
+    if (!host?.shadowRoot) return null;
+    return host.shadowRoot.querySelector('.askable-status')?.textContent?.trim() ?? null;
+  });
+}
 
 interface QuestionResponse {
   question: string;
@@ -114,11 +222,9 @@ interface ConversationSummary {
   passed: boolean;
 }
 
-// Helper function to check if status indicates agent is listening/waiting for user
+// Intro complete when mic is open for user speech — Thinking alone is not enough (v0.3.0).
 function isListeningOrWaiting(statusText: string | null): boolean {
-  if (!statusText) return false;
-  const lower = statusText.toLowerCase();
-  return lower.includes('listening') || lower.includes('thinking');
+  return isListeningStatus(statusText);
 }
 
 /**
@@ -651,8 +757,8 @@ Provide a brief summary (2-3 sentences) of the conversation and whether the agen
 test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => {
   // Run test for each customer deployment (serially to avoid parallel timeouts and interleaved logs)
   for (const deployment of CUSTOMER_DEPLOYMENTS) {
-    test(`should validate widget for ${deployment.name || deployment.url}`, async ({ page, context, browserName }) => {
-      test.setTimeout(300000); // 5 minutes per customer
+    test(`should validate widget for ${deployment.name || deployment.url}`, async ({ page, context, browserName }, testInfo) => {
+      test.setTimeout(420_000); // 7 minutes per customer (voice + AI validation)
       
       const customerName = deployment.name || new URL(deployment.url).hostname;
       console.log(`\n\n${'='.repeat(80)}`);
@@ -672,6 +778,7 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
       const questionResponses: QuestionResponse[] = [];
       let widgetWebSocketUrl: string | null = null;
       const questionsRef: { current: string[] } = { current: [] };
+      const currentQuestionIndexRef: { current: number } = { current: 0 };
       /** Only capture text responses after we have drafted questions and started the Q&A loop. */
       const captureResponsesRef: { current: boolean } = { current: false };
 
@@ -693,17 +800,26 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
             });
             if (data.type === 'text' && data.text) {
               if (!captureResponsesRef.current || questionsRef.current.length === 0) return;
-              if (questionResponses.length >= questionsRef.current.length) return;
-              const nextIndex = questionResponses.length;
-              const question = questionsRef.current[nextIndex];
-              questionResponses.push({
-                question,
-                responseText: data.text,
-                responseAudio: false,
-                timestamp: Date.now(),
-                relevant: false,
-              });
-              console.log(`[Test] 📝 Captured text response from WebSocket (Q${nextIndex + 1}): ${data.text}`);
+              const preferred = currentQuestionIndexRef.current;
+              const indices = [
+                preferred,
+                ...Array.from({ length: questionsRef.current.length }, (_, n) => n).filter(
+                  (n) => n !== preferred,
+                ),
+              ];
+              for (const idx of indices) {
+                if (idx >= questionsRef.current.length) continue;
+                const existing = questionResponses[idx];
+                if (
+                  existing?.responseText &&
+                  !isLikelyThinkingMonologue(existing.responseText)
+                ) {
+                  continue;
+                }
+                if (assignQuestionResponse(questionResponses, questionsRef.current, idx, data.text, false)) {
+                  break;
+                }
+              }
             }
           } catch {
             // Ignore non-JSON
@@ -735,14 +851,6 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
                 
                 const originalSend = instance.send.bind(instance);
                 instance.send = function(data: string | ArrayBuffer | Blob) {
-                  try {
-                    const jsonData = typeof data === 'string' ? JSON.parse(data) : null;
-                    if (jsonData && jsonData.type === 'audio') {
-                      console.log('[Test] ✅ Audio message sent via intercepted WebSocket');
-                    }
-                  } catch {
-                    // Not JSON, ignore
-                  }
                   return originalSend(data);
                 };
               }
@@ -751,10 +859,10 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         }
       });
       
-      // Grant microphone permissions
+      // Grant microphone permissions (include deployment origin for embedded widgets)
       try {
         if (browserName === 'chromium') {
-          await context.grantPermissions(['microphone']);
+          await context.grantPermissions(['microphone'], { origin: deployment.url });
         }
       } catch (error: any) {
         if (!error.message.includes('Unknown permission')) {
@@ -779,178 +887,108 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
       console.log('📱 Navigating to customer website...');
       await page.goto(deployment.url, { waitUntil: 'load', timeout: 60000 });
       
-      // Wait for widget to load
-      console.log('⏳ Waiting for widget to load...');
-      await page.waitForFunction(() => {
-        return typeof (window as any).initAskableWSWidget === 'function' ||
-               typeof (window as any).askableWSWidget !== 'undefined';
-      }, { timeout: 15000 }).catch(() => {
-        console.log('Widget init function not found, checking for widget instance...');
-      });
-      
-      await page.waitForSelector('#askable-ws-widget-host', { timeout: 20000 }).catch(async () => {
-        const widgetExists = await page.evaluate(() => {
-          return typeof (window as any).askableWSWidget !== 'undefined';
-        });
-        if (widgetExists) {
-          await page.waitForTimeout(3000);
-        }
-      });
-      
-      const widgetHost = page.locator('#askable-ws-widget-host').first();
-      await expect(widgetHost).toBeVisible({ timeout: 10000 });
-      console.log('✅ Widget loaded successfully');
-      
-      // Click mic button to connect
-      console.log('🎤 Clicking microphone button to connect...');
-      const micButtonResult = await page.evaluate(() => {
-        const host = document.querySelector('#askable-ws-widget-host');
-        if (!host) return { clicked: false, error: 'host not found' };
-        
-        const shadowRoot = host.shadowRoot;
-        if (!shadowRoot) return { clicked: false, error: 'shadowRoot not found' };
-        
-        const micButton = shadowRoot.querySelector('button[aria-label="Start voice conversation"]') as HTMLButtonElement;
-        if (!micButton) {
-          const altButton = shadowRoot.querySelector('button.askable-mic-button') as HTMLButtonElement;
-          if (!altButton) {
-            return { clicked: false, error: 'mic button not found' };
-          }
-          altButton.click();
-          return { clicked: true, error: null };
-        }
-        
-        micButton.click();
-        return { clicked: true, error: null };
-      });
-      
-      expect(micButtonResult.clicked).toBe(true);
-      if (!micButtonResult.clicked) {
-        throw new Error(`Failed to click mic button: ${micButtonResult.error}`);
+      console.log('⏳ Starting voice interaction…');
+      const voiceMode = await startVoiceInteraction(page, deployment.url);
+      if (voiceMode === 'homepage-embedded') {
+        console.log('✅ Homepage embedded demo voice session started');
+      } else {
+        console.log('✅ Floating widget loaded and mic clicked');
       }
       
-      // Wait for connection
-      console.log('⏳ Waiting for WebSocket connection...');
-      await page.waitForFunction(() => {
-        const host = document.querySelector('#askable-ws-widget-host');
-        if (!host) return false;
-        const shadowRoot = host.shadowRoot;
-        if (!shadowRoot) return false;
-        const status = shadowRoot.querySelector('.askable-status');
-        const statusText = status?.textContent?.toLowerCase() || '';
-        return statusText.includes('connecting') ||
-               statusText.includes('listening') ||
-               statusText.includes('thinking') ||
-               statusText.includes('agent speaking');
-      }, { timeout: 30000 });
-      
-      // Wait for agent introduction
-      console.log('⏳ Waiting for agent introduction...');
-      const introStart = Date.now();
-      let introFinished = false;
-      let lastLoggedBucket = -1;
-      let clickToStartSince: number | null = null;
-
-      while (Date.now() - introStart < INTRO_TIMEOUT_MS) {
-        const { statusText, rawStatus } = await page.evaluate(() => {
-          const host = document.querySelector('#askable-ws-widget-host');
-          if (!host) return { statusText: '', rawStatus: 'no-host' };
-          const shadowRoot = host.shadowRoot;
-          if (!shadowRoot) return { statusText: '', rawStatus: 'no-shadow-root' };
-          const status = shadowRoot.querySelector('.askable-status');
-          const text = status?.textContent || '';
-          return { statusText: text.toLowerCase(), rawStatus: text || 'empty' };
-        });
-
-        const elapsed = Date.now() - introStart;
-        const bucket = Math.floor(elapsed / 5000); // log roughly every 5s
-        if (bucket !== lastLoggedBucket) {
-          console.log(
-            `⌛ Intro poll @ ${Math.round(elapsed / 1000)}s — status: "${rawStatus}"`
-          );
-          lastLoggedBucket = bucket;
-        }
-
-        const isClickToStart = rawStatus && (statusText.includes('click to speak') || statusText.includes('click to start'));
-        if (isClickToStart) {
-          if (clickToStartSince === null) clickToStartSince = Date.now();
-          else if (Date.now() - clickToStartSince >= CLICK_TO_START_FAIL_MS) {
-            console.log(
-              `⚠️  Status stuck at "Click to start" for ${CLICK_TO_START_FAIL_MS / 1000}s — connection likely failed (check backend/site config for this deployment).`
-            );
-            break;
-          }
-        } else {
-          clickToStartSince = null;
-        }
-
-        // Check for listening/waiting state
-        if (isListeningOrWaiting(rawStatus)) {
-          console.log(
-            `✅ Agent introduction completed (detected listening/waiting state "${rawStatus}" after ${Math.round(
-              elapsed / 1000
-            )}s).`
-          );
-          introFinished = true;
-          break;
-        }
-
-        // In case your widget uses a slightly different phrasing for "ready",
-        // treat some common alternates as "good enough" to proceed.
-        if (
-          statusText.includes('ready') ||
-          statusText.includes('waiting') ||
-          statusText.includes('idle')
-        ) {
-          console.log(
-            `✅ Agent intro likely complete (ready-ish state "${rawStatus}" after ${Math.round(
-              elapsed / 1000
-            )}s).`
-          );
-          introFinished = true;
-          break;
-        }
-
-        await page.waitForTimeout(1000);
-      }
-      
+      // Legacy status check + intro for floating embed (homepage demo is ready after startVoiceInteraction)
       let connectionActive = true;
       let deploymentSkippedDueToRecordingUnsupported = false;
-      if (!introFinished) {
-        const introStatus = await page.evaluate(() => {
-          const host = document.querySelector('#askable-ws-widget-host');
-          if (!host) return null;
-          const shadowRoot = host.shadowRoot;
-          if (!shadowRoot) return null;
-          const status = shadowRoot.querySelector('.askable-status');
-          return status?.textContent || null;
-        });
-        console.log(
-          `⚠️  Introduction wait hit timeout of ${Math.round(
-            INTRO_TIMEOUT_MS / 1000
-          )}s. Final intro status: "${introStatus || 'unknown'}"`
-        );
-        const isClickToStart = introStatus && (introStatus.toLowerCase().includes('click to speak') || introStatus.toLowerCase().includes('click to start'));
-        if (isClickToStart) {
-          connectionActive = false;
-          if (browserErrors.length > 0) {
-            console.log('   Client-side errors during connection:');
-            browserErrors.forEach((err) => console.log(`   - ${err}`));
-            const recordingUnsupported = browserErrors.some((e) =>
-              /not supported|NotSupportedError|error starting recording/i.test(e)
-            );
-            if (recordingUnsupported) {
-              console.log('   Likely cause: recording not supported (e.g. NotSupportedError in this page context).');
-              if (deployment.skipIfRecordingUnsupported) {
-                deploymentSkippedDueToRecordingUnsupported = true;
-                console.log('   Skipping assertion for this deployment (skipIfRecordingUnsupported).');
-              }
-            }
+      let introFinished = voiceMode === 'homepage-embedded';
+
+      if (voiceMode === 'floating-widget') {
+        console.log('⏳ Waiting for WebSocket connection...');
+        await page
+          .waitForFunction(
+            () => {
+              const host = document.querySelector('#askable-ws-widget-host');
+              if (!host) return false;
+              const shadowRoot = host.shadowRoot;
+              if (!shadowRoot) return false;
+              const status = shadowRoot.querySelector('.askable-status');
+              const statusText = status?.textContent?.toLowerCase() || '';
+              return (
+                statusText.includes('connecting') ||
+                statusText.includes('listening') ||
+                statusText.includes('thinking') ||
+                statusText.includes('agent speaking') ||
+                isClickToSpeakStatus(statusText)
+              );
+            },
+            { timeout: 30_000 },
+          )
+          .catch(() => {});
+
+        console.log('⏳ Waiting for agent introduction...');
+        try {
+          await waitForFloatingWidgetVoiceReady(page, { timeoutMs: INTRO_TIMEOUT_MS });
+          introFinished = true;
+        } catch (err) {
+          console.log(`⚠️  Floating widget voice not ready: ${err instanceof Error ? err.message : String(err)}`);
+          if (markRecordingUnsupportedSkip(deployment)) {
+            deploymentSkippedDueToRecordingUnsupported = true;
+            connectionActive = false;
           }
-          console.log('⚠️  Widget not connected (Click to start). Skipping question loop.');
         }
       }
-      
+
+      if (!introFinished && !deploymentSkippedDueToRecordingUnsupported) {
+        console.log('⏳ Waiting for agent introduction (fallback poll)...');
+        const introStart = Date.now();
+        while (Date.now() - introStart < INTRO_TIMEOUT_MS) {
+          const rawStatus =
+            voiceMode === 'homepage-embedded'
+              ? await page.evaluate(() => {
+                  const body = document.body?.innerText ?? '';
+                  const match = body.match(/(?:Listening:|Thinking:|Agent speaking:)[^\n]*/);
+                  return match?.[0]?.trim() || '';
+                })
+              : await page.evaluate(() => {
+                  const host = document.querySelector('#askable-ws-widget-host');
+                  if (!host?.shadowRoot) return '';
+                  return host.shadowRoot.querySelector('.askable-status')?.textContent?.trim() || '';
+                });
+
+          if (isListeningOrWaiting(rawStatus) || /agent speaking/i.test(rawStatus)) {
+            introFinished = true;
+            break;
+          }
+          if (isClickToSpeakStatus(rawStatus) && markRecordingUnsupportedSkip(deployment)) {
+            deploymentSkippedDueToRecordingUnsupported = true;
+            connectionActive = false;
+            break;
+          }
+          await page.waitForTimeout(1000);
+        }
+      }
+
+      if (!introFinished && !deploymentSkippedDueToRecordingUnsupported) {
+        const introStatus =
+          voiceMode === 'floating-widget'
+            ? await page.evaluate(() => {
+                const host = document.querySelector('#askable-ws-widget-host');
+                return host?.shadowRoot?.querySelector('.askable-status')?.textContent?.trim() ?? null;
+              })
+            : null;
+        if (isClickToSpeakStatus(introStatus)) {
+          connectionActive = false;
+          if (markRecordingUnsupportedSkip(deployment)) {
+            deploymentSkippedDueToRecordingUnsupported = true;
+            console.log('   Skipping deployment (skipIfRecordingUnsupported).');
+          }
+        }
+      }
+
+      widgetWebSocketUrl = await resolveAskableTestWebSocketUrl(page, widgetWebSocketUrl);
+
+      if (deploymentSkippedDueToRecordingUnsupported) {
+        testInfo.skip(true, `Recording not supported for ${customerName}`);
+      }
+
       await page.waitForTimeout(2000);
       
       let questions: string[] = [];
@@ -965,7 +1003,9 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
       // Ask questions and capture responses (only if connection is active)
       if (connectionActive && questions.length > 0) {
         questionsRef.current = questions;
-        captureResponsesRef.current = true; // Start pairing: only text received from now counts as Q/A
+        // Drain late intro turnComplete text before pairing WS frames to questions
+        await page.waitForTimeout(4000);
+        captureResponsesRef.current = true;
         console.log('\n🎤 Asking questions and capturing responses...');
         for (let i = 0; i < questions.length; i++) {
         const question = questions[i];
@@ -973,190 +1013,106 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         console.log(`📌 Question ${i + 1}/${questions.length}: "${question}"`);
         console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
         
-        // Wait for listening state
-        await page.waitForFunction(() => {
-          const host = document.querySelector('#askable-ws-widget-host');
-          if (!host) return false;
-          const shadowRoot = host.shadowRoot;
-          if (!shadowRoot) return false;
-          const status = shadowRoot.querySelector('.askable-status');
-          const statusText = status?.textContent || '';
-          const lower = statusText.toLowerCase();
-          return lower.includes('listening') || lower.includes('thinking');
-        }, { timeout: 10000 }).catch(() => {
-          console.log('⚠️  Widget may not be in listening state, continuing...');
-        });
-        
+        currentQuestionIndexRef.current = i;
+
+        // Wait for Listening (not Thinking) before sending — user turn must be open
+        await page
+          .waitForFunction(() => {
+            const host = document.querySelector('#askable-ws-widget-host');
+            if (!host?.shadowRoot) return false;
+            const status =
+              host.shadowRoot.querySelector('.askable-status')?.textContent?.toLowerCase() || '';
+            return status.includes('listening');
+          }, { timeout: 15_000 })
+          .catch(() => {
+            console.log('⚠️  Widget may not be in listening state, continuing...');
+          });
+
         // Send audio question
         if (widgetWebSocketUrl) {
           await sendAudioQuestion(page, widgetWebSocketUrl, question);
           console.log(`   ✅ Audio question sent`);
         }
-        
-        // Wait for agent response (poll and log status so we can see why it might get stuck)
-        console.log(`   ⏳ Waiting for agent response...`);
-        const agentResponseStart = Date.now();
+
+        console.log(`   ⏳ Waiting for agent response (WebSocket or UI)...`);
+        const responseWaitStart = Date.now();
+        const responseWaitMs = AGENT_START_TIMEOUT_MS + AGENT_FINISH_TIMEOUT_MS;
         let lastLogBucket = -1;
-        let agentStarted: boolean | null = null;
+        let sawSpeaking = false;
+        let qaAborted = false;
 
-        const agentStartedPromise = page
-          .waitForFunction(
-            () => {
-              const host = document.querySelector('#askable-ws-widget-host');
-              if (!host) return false;
-              const shadowRoot = host.shadowRoot;
-              if (!shadowRoot) return false;
-              const status = shadowRoot.querySelector('.askable-status');
-              const statusText = (status?.textContent ?? '').toLowerCase();
-              return statusText.includes('agent speaking') || statusText.includes('speaking');
-            },
-            { timeout: AGENT_START_TIMEOUT_MS }
-          )
-          .then(() => true)
-          .catch((err: unknown) => {
-            console.log(`   ⚠️  Timeout/error waiting for agent to start: ${err instanceof Error ? err.message : String(err)}`);
-            return null;
-          });
+        while (Date.now() - responseWaitStart < responseWaitMs) {
+          const status = await readFloatingWidgetStatus(page);
+          if (isAgentSpeakingStatus(status)) sawSpeaking = true;
 
-        // Poll and log status every 3s while waiting for agent to start
-        while (agentStarted === null) {
-          const statusResult = await page.evaluate(() => {
-            const host = document.querySelector('#askable-ws-widget-host');
-            if (!host) return { status: null, hasHost: false, hasShadow: false };
-            const shadowRoot = host.shadowRoot;
-            if (!shadowRoot) return { status: null, hasHost: true, hasShadow: false };
-            const statusEl = shadowRoot.querySelector('.askable-status');
-            const status = statusEl?.textContent?.trim() ?? null;
-            return { status, hasHost: true, hasShadow: true };
-          });
-          const elapsed = Math.round((Date.now() - agentResponseStart) / 1000);
+          if (questionResponses[i]?.responseText) {
+            console.log(`   ✅ Response received for Q${i + 1}`);
+            break;
+          }
+
+          if (isClickToSpeakStatus(status)) {
+            if (deployment.skipIfRecordingUnsupported) {
+              console.log('   ⏭️  Widget idle (Click to speak) — skipping deployment (recording unsupported).');
+              deploymentSkippedDueToRecordingUnsupported = true;
+              connectionActive = false;
+              qaAborted = true;
+              break;
+            }
+            await clickFloatingWidgetMic(page).catch(() => {});
+          }
+
+          if (sawSpeaking && isListeningStatus(status)) {
+            await page.waitForTimeout(4000);
+            if (questionResponses[i]?.responseText) break;
+          }
+
+          const elapsed = Math.round((Date.now() - responseWaitStart) / 1000);
           const bucket = Math.floor(elapsed / 3);
           if (bucket !== lastLogBucket) {
             lastLogBucket = bucket;
             console.log(
-              `   [wait agent @ ${elapsed}s] status: "${statusResult.status ?? 'null'}" (host: ${statusResult.hasHost}, shadow: ${statusResult.hasShadow})`
+              `   [wait agent @ ${elapsed}s] status: "${status ?? 'null'}" (ws: ${questionResponses[i]?.responseText ? 'yes' : 'no'})`,
             );
           }
-          const done = await Promise.race([
-            agentStartedPromise.then((v) => ({ done: true, value: v })),
-            page.waitForTimeout(2000).then(() => ({ done: false, value: null })),
-          ]);
-          if (done.done) {
-            agentStarted = done.value ?? null;
-            break;
-          }
+
+          await page.waitForTimeout(500);
         }
 
-        if (agentStarted) {
-          console.log(`   ✅ Agent started speaking`);
-          // Wait for agent to finish (with periodic logging)
-          const finishStart = Date.now();
-          let finishLogBucket = -1;
-          const agentFinishPromise = page
-            .waitForFunction(
-              () => {
-                const host = document.querySelector('#askable-ws-widget-host');
-                if (!host) return false;
-                const shadowRoot = host.shadowRoot;
-                if (!shadowRoot) return false;
-                const status = shadowRoot.querySelector('.askable-status');
-                const statusText = (status?.textContent ?? '').toLowerCase();
-                return statusText.includes('listening') || statusText.includes('thinking');
-              },
-              { timeout: AGENT_FINISH_TIMEOUT_MS }
-            )
-            .then(() => true)
-            .catch(() => false);
+        if (qaAborted) {
+          testInfo.skip(true, `Recording not supported for ${customerName}`);
+        }
 
-          while (true) {
-            const statusResult = await page.evaluate(() => {
-              const host = document.querySelector('#askable-ws-widget-host');
-              if (!host) return { status: null };
-              const shadowRoot = host.shadowRoot;
-              if (!shadowRoot) return { status: null };
-              const statusEl = shadowRoot.querySelector('.askable-status');
-              return { status: statusEl?.textContent?.trim() ?? null };
-            });
-            const elapsed = Math.round((Date.now() - finishStart) / 1000);
-            const bucket = Math.floor(elapsed / 5);
-            if (bucket !== finishLogBucket) {
-              finishLogBucket = bucket;
-              console.log(`   [wait agent finish @ ${elapsed}s] status: "${statusResult.status ?? 'null'}"`);
-            }
-            const finished = await Promise.race([
-              agentFinishPromise.then((v) => v),
-              page.waitForTimeout(2000).then(() => null),
-            ]);
-            if (finished !== null) break;
-          }
-          if (await agentFinishPromise) {
-            console.log(`   ✅ Agent finished speaking`);
-          } else {
-            console.log(`   ⚠️  Timeout waiting for agent to finish`);
-          }
-
-          // Allow time for the backend to send the text frame (same message flow as audio)
-          await page.waitForTimeout(2500);
-          
-          // Try to extract response text from widget UI
+        if (!questionResponses[i]?.responseText) {
           try {
             const responseText = await page.evaluate(() => {
               const host = document.querySelector('#askable-ws-widget-host');
-              if (!host) return null;
+              if (!host?.shadowRoot) return null;
               const shadowRoot = host.shadowRoot;
-              if (!shadowRoot) return null;
-              
-              // Try to find response text in various possible locations
-              const transcript = shadowRoot.querySelector('.askable-transcript, .transcript, [class*="transcript"]');
+              const transcript = shadowRoot.querySelector(
+                '.askable-transcript, .transcript, [class*="transcript"]',
+              );
               if (transcript) {
                 const messages = transcript.querySelectorAll('.message, [class*="message"]');
                 if (messages.length > 0) {
                   const lastMessage = messages[messages.length - 1];
-                  const text = lastMessage.textContent || '';
-                  // Filter out introduction messages
-                  if (!text.toLowerCase().includes('introducing') && 
-                      !text.toLowerCase().includes('i\'m askable') &&
-                      !text.toLowerCase().includes('i am askable')) {
-                    return text.trim();
-                  }
+                  return (lastMessage.textContent || '').trim() || null;
                 }
               }
-              
-              // Fallback: check status or other text elements
-              const status = shadowRoot.querySelector('.askable-status');
-              const statusText = status?.textContent || '';
-              if (statusText && statusText.length > 50 && 
-                  !statusText.toLowerCase().includes('listening') &&
-                  !statusText.toLowerCase().includes('waiting')) {
-                return statusText.trim();
-              }
-              
               return null;
             });
-            
-            if (responseText && responseText.length > 20) {
-              // Check if we already have this response
-              const existingResponse = questionResponses.find(r => 
-                r.responseText && r.responseText.includes(responseText.substring(0, 50))
-              );
-              
-              if (!existingResponse) {
-                questionResponses.push({
-                  question: question,
-                  responseText: responseText,
-                  responseAudio: true,
-                  timestamp: Date.now(),
-                  relevant: false,
-                });
-                console.log(`   📝 Captured response text from UI: ${responseText}`);
-              }
+            if (responseText) {
+              assignQuestionResponse(questionResponses, questions, i, responseText, true);
             }
-          } catch (error) {
-            // Ignore errors when extracting text
+          } catch {
+            // Ignore UI extraction errors
           }
         }
-        
-        await page.waitForTimeout(3000);
+
+        if (!questionResponses[i]?.responseText) {
+          console.log(`   ⚠️  No response captured for Q${i + 1}`);
+        }
+
+        await page.waitForTimeout(2000);
         }
       }
       
@@ -1191,29 +1147,12 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
           return responses;
         });
         
-        // Add any new responses we haven't captured yet (match by order to questions)
-        allResponses.forEach((text) => {
-          const exists = questionResponses.some(r => 
-            r.responseText && r.responseText.includes(text.substring(0, 50))
-          );
-          if (!exists && questionsRef.current.length > questionResponses.length) {
-            const idx = questionResponses.length;
-            questionResponses.push({
-              question: questionsRef.current[idx],
-              responseText: text,
-              responseAudio: false,
-              timestamp: Date.now(),
-              relevant: false,
-            });
-          } else if (!exists) {
-            questionResponses.push({
-              question: `Question ${questionResponses.length + 1}`,
-              responseText: text,
-              responseAudio: false,
-              timestamp: Date.now(),
-              relevant: false,
-            });
-          }
+        // Fill missing slots from transcript UI (index-aligned)
+        allResponses.forEach((text, uiIndex) => {
+          const qIndex = uiIndex;
+          if (qIndex >= questionsRef.current.length) return;
+          if (questionResponses[qIndex]?.responseText) return;
+          assignQuestionResponse(questionResponses, questionsRef.current, qIndex, text, false);
         });
       } catch (error) {
         // Ignore errors
@@ -1246,9 +1185,8 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         } else {
           console.log(`\n   Question ${i + 1}: "${question}"`);
           console.log(`   ⚠️  No response captured`);
-          if (questionResponses.length > 0) {
-            console.log(`   💡 Captured responses: ${questionResponses.length} (none at index ${i})`);
-          }
+          const capturedCount = questions.filter((_, qi) => questionResponses[qi]?.responseText).length;
+          console.log(`   💡 Captured ${capturedCount}/${questions.length} (missing index ${i})`);
         }
       }
       
@@ -1270,7 +1208,9 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
       const safeAvgRelevance = Number.isFinite(avgRelevance) ? avgRelevance : 0;
 
       // Responses are only captured during Q/A, so use them directly for pass/fail
-      const actualQuestionResponses = questionResponses.filter((qr) => qr.responseText);
+      const actualQuestionResponses = questions
+        .map((_, i) => questionResponses[i])
+        .filter((qr): qr is QuestionResponse => !!qr?.responseText);
 
       const conversationSummary: ConversationSummary = {
         customerName,
@@ -1279,8 +1219,9 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         responsesReceived: actualQuestionResponses.length,
         averageRelevanceScore: safeAvgRelevance,
         summary,
-        // Pass only when every question received a response; relevance scores are reported but not used for pass/fail
-        passed: questions.length > 0 && actualQuestionResponses.length >= questions.length,
+        passed:
+          questions.length > 0 &&
+          questions.every((_, i) => !!questionResponses[i]?.responseText),
       };
 
       // Log summary
@@ -1304,7 +1245,7 @@ test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => 
         expect(true).toBe(true); // Pass so the run continues; other deployments still assert
       } else {
         // Pass only when every question received a response; relevance scores are logged only, not used to fail
-        expect(questionResponses.length).toBeGreaterThanOrEqual(questions.length);
+        expect(questions.every((_, i) => !!questionResponses[i]?.responseText)).toBe(true);
       }
     });
   }

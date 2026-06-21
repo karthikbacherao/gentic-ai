@@ -84,10 +84,6 @@ vi.mock('@/lib/admin/knowledge-wm-registration', () => ({
   })),
 }));
 
-vi.mock('@repo/prisma-extension-redis', () => ({
-  invalidateModelCache: vi.fn(() => Promise.resolve()),
-}));
-
 function jsonRequest(url: string, body: unknown, method = 'POST'): NextRequest {
   return new NextRequest(url, {
     method,

@@ -16,6 +16,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'happy-dom',
+    exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
     globals: true,
     setupFiles: [path.resolve(__dirname, './src/test-utils/setup-tests.ts')],
     coverage: {

@@ -1,17 +1,9 @@
 import path from 'node:path';
-import { config as loadEnv } from 'dotenv';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { loadIntegrationEnv } from './src/test-utils/load-integration-env';
 
-// Load .env before any test or setup runs so UPSTASH_REDIS_URL, DATABASE_URL, etc.
-// are set when modules like lib/redis or websocket/voice-proxy read process.env at import time.
-// Mirror the pattern from vitest.integration.config.mts.
-[path.resolve(__dirname), process.cwd()].forEach((root) => {
-  const base = { quiet: true as const };
-  loadEnv({ ...base, path: path.join(root, '.env') });
-  loadEnv({ ...base, path: path.join(root, '.env.local'), override: true });
-  loadEnv({ ...base, path: path.join(root, '.env.test'), override: true });
-});
+loadIntegrationEnv();
 
 /**
  * Vitest configuration for combined integration + regression tests

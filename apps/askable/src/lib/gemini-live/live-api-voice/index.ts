@@ -34,6 +34,14 @@ export {
   shouldSendFlashLive31GeminiConnectionGreetingOnSetupComplete,
 } from './flash-live-3_1/gemini-connection-greeting';
 
+export {
+  buildGeminiConnectionAudioMessageForProfile,
+  buildGeminiConnectionAudioStreamEndMessageForProfile,
+  buildGeminiConnectionTextMessageForProfile,
+  canSendGeminiConnectionRealtimeInput,
+  type GeminiConnectionRealtimeInputGate,
+} from './shared/gemini-connection-realtime-input';
+
 import type { GeminiConnectionWsSetupInput, LiveApiVoiceProtocolProfile, VoiceProxyWsSetupInput } from './types';
 import { buildFlashLive25GeminiConnectionSetupMessage } from './flash-live-2_5/gemini-connection-setup';
 import { buildFlashLive31GeminiConnectionSetupMessage } from './flash-live-3_1/gemini-connection-setup';

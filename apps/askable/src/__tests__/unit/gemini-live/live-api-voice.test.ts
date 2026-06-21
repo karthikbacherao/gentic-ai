@@ -187,4 +187,45 @@ describe('live-api-voice (Sprint 5)', () => {
       expect(ASKABLE_LIVE_API_VOICE_MODEL_ID).toBe('gemini-3.1-flash-live-preview');
     });
   });
+
+  describe('TC-U-17: gemini-connection realtime input wire format (telephony path)', () => {
+    it('flash-live-2_5 uses snake_case media_chunks', async () => {
+      const { buildGeminiConnectionAudioMessageForProfile } = await import(
+        '@/lib/gemini-live/live-api-voice'
+      );
+      expect(
+        buildGeminiConnectionAudioMessageForProfile('flash-live-2_5', 'abc', 16000),
+      ).toEqual({
+        realtime_input: {
+          media_chunks: [{ mime_type: 'audio/pcm;rate=16000', data: 'abc' }],
+        },
+      });
+    });
+
+    it('flash-live-3_1 uses camelCase realtimeInput.audio', async () => {
+      const {
+        buildGeminiConnectionAudioMessageForProfile,
+        canSendGeminiConnectionRealtimeInput,
+      } = await import('@/lib/gemini-live/live-api-voice');
+      expect(
+        buildGeminiConnectionAudioMessageForProfile('flash-live-3_1', 'abc', 16000),
+      ).toEqual({
+        realtimeInput: {
+          audio: { data: 'abc', mimeType: 'audio/pcm;rate=16000' },
+        },
+      });
+      expect(
+        canSendGeminiConnectionRealtimeInput('flash-live-3_1', {
+          setupSent: true,
+          initialMessageSent: false,
+        }),
+      ).toBe(false);
+      expect(
+        canSendGeminiConnectionRealtimeInput('flash-live-3_1', {
+          setupSent: true,
+          initialMessageSent: true,
+        }),
+      ).toBe(true);
+    });
+  });
 });

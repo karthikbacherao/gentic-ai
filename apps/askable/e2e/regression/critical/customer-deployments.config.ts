@@ -23,17 +23,17 @@ export interface CustomerDeployment {
     name: 'The Mentors Web',
   }, */
 export const CUSTOMER_DEPLOYMENTS: CustomerDeployment[] = [ 
-	{
-    url: 'https://askable.gentic.in',
-    description: 'Askable is an AI-powered customer support and sales assistant platform. It helps businesses provide instant, intelligent responses to customer inquiries 24/7 using voice AI technology.',
-    name: 'Askable Homepage',
-  },
-/*
-	{
+  {
     url: 'https://www.gentic.in',
     description: 'Gentic provides workforce automation and management software solutions for businesses, enhancing productivity and operational efficiency through smart scheduling, reporting, and analytics tools.',
-    name: 'Gentic Homepage',
+    name: 'Gentic Website',
     skipIfRecordingUnsupported: true, // Widget can hit NotSupportedError when starting recording (e.g. context/iframe)
+  },
+/*
+  {
+    url: 'https://www.gentic.in',
+    description: 'Askable is an AI-powered customer support and sales assistant platform. It helps businesses provide instant, intelligent responses to customer inquiries 24/7 using voice AI technology.',
+    name: 'Askable Homepage',
   },
  {
     url: 'https://vvgc.org',

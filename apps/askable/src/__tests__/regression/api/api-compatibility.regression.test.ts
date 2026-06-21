@@ -22,6 +22,7 @@ import { GET as dashboardSessionGET } from '@/app/api/auth/session/route';
 import { POST as conversationSummarizePOST } from '@/app/api/conversations/summarize/route';
 import { POST as customerDemoPOST } from '@/app/api/create-customer-demo/route';
 import { getTestPrisma, TEST_TENANT_IDS } from '@/test-utils/setup-integration-tests';
+import { withDbRetry } from '@/test-utils/test-database';
 
 describe('API Compatibility Regression Tests (v0.1)', () => {
   const testPrisma = getTestPrisma();
@@ -31,7 +32,8 @@ describe('API Compatibility Regression Tests (v0.1)', () => {
   const testEmail = `regression-api-${runId}@example.com`;
 
   beforeAll(async () => {
-    await testPrisma.askbAgent.upsert({
+    await withDbRetry('seed regression-api agent', async () => {
+      await testPrisma.askbAgent.upsert({
       where: { id: testSiteId },
       create: {
         id: testSiteId,
@@ -55,6 +57,7 @@ describe('API Compatibility Regression Tests (v0.1)', () => {
           allowedDomains: ['localhost:3000', '127.0.0.1'],
         },
       },
+    });
     });
   });
 

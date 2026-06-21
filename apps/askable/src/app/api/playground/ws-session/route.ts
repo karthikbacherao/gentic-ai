@@ -281,6 +281,7 @@ export async function POST(request: NextRequest) {
         language: finalLanguage,
         widgetVersionBase: widgetVersionBase ?? null,
         vadMode,
+        enableWorkflowTools: sessionInfo.enableWorkflowTools === true,
       }),
       origin
     );

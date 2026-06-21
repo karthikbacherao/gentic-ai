@@ -18,7 +18,8 @@
  * - GOOGLE_GENERATIVE_AI_API_KEY or GEMINI_API_KEY (Gemini voice + validation)
  * - GOOGLE_CLOUD_TTS_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY (TTS input audio)
  * - DATABASE_URL or TEST_DATABASE_URL
- * - WORKFLOW_MANAGER_BASE_URL (enables workflow tools on the dev server)
+ * - WORKFLOW_MANAGER_BASE_URL on the **dev server** (apps/askable/.env.local or .env.test + restart npm run dev)
+ *   — exporting it only for the Playwright command does not enable workflow tools in voice-proxy.
  * - App + ws-server running (npm run dev); Playwright baseURL localhost:3000
  *
  * Optional:
@@ -26,22 +27,15 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import * as dotenv from 'dotenv';
-import * as path from 'path';
-import { getTestPrisma } from '../../../src/test-utils/test-database';
+import { loadIntegrationEnv } from '../../../src/test-utils/load-integration-env';
+import {
+  disconnectTestPrisma,
+  ensureTestDatabaseReady,
+  getTestPrisma,
+  withDbRetry,
+} from '../../../src/test-utils/test-database';
 
-const envPaths = [
-  path.resolve(process.cwd(), '.env'),
-  path.resolve(process.cwd(), '../../.env'),
-  path.resolve(process.cwd(), '../../../.env'),
-  path.resolve(process.cwd(), '../../../../.env'),
-];
-
-for (const basePath of envPaths) {
-  dotenv.config({ path: path.resolve(basePath, '.env.development') });
-  dotenv.config({ path: path.resolve(basePath, '.env') });
-  dotenv.config({ path: path.resolve(basePath, '.env.test') });
-}
+loadIntegrationEnv();
 
 const hasGeminiKey = Boolean(
   process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim(),
@@ -50,18 +44,33 @@ const hasDatabase = Boolean(
   process.env.TEST_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim(),
 );
 const agentId = process.env.WAVE3_E2E_AGENT_ID?.trim() ?? '';
+const hasWorkflowManager = Boolean(process.env.WORKFLOW_MANAGER_BASE_URL?.trim());
 const run =
   process.env.WAVE3_E2E === '1' &&
   Boolean(agentId) &&
   hasGeminiKey &&
   hasDatabase &&
-  Boolean(process.env.WORKFLOW_MANAGER_BASE_URL?.trim());
+  hasWorkflowManager;
+
+const wave3SkipReasons = [
+  process.env.WAVE3_E2E !== '1' && 'WAVE3_E2E=1',
+  !agentId && 'WAVE3_E2E_AGENT_ID',
+  !hasGeminiKey && 'GOOGLE_GENERATIVE_AI_API_KEY or GEMINI_API_KEY',
+  !hasDatabase && 'DATABASE_URL or TEST_DATABASE_URL (check apps/askable/.env.test)',
+  !hasWorkflowManager && 'WORKFLOW_MANAGER_BASE_URL',
+].filter((reason): reason is string => Boolean(reason));
+
+if (process.env.WAVE3_E2E === '1' && !run) {
+  console.log(`[wave3-e2e] Skipped — missing: ${wave3SkipReasons.join(', ')}`);
+}
 
 const IS_DEV_ENV =
   process.env.NODE_ENV === 'development' || process.env.ASKABLE_ENV === 'development';
 const INTRO_TIMEOUT_MS = Number(process.env.WAVE3_E2E_INTRO_TIMEOUT_MS) || (IS_DEV_ENV ? 90_000 : 60_000);
 const SESSION_API_TIMEOUT_MS = Number(process.env.WAVE3_E2E_SESSION_TIMEOUT_MS) || 90_000;
-const SCHEDULE_DB_POLL_MS = Number(process.env.WAVE3_E2E_DB_POLL_MS) || 90_000;
+const SCHEDULE_DB_POLL_MS = Number(process.env.WAVE3_E2E_DB_POLL_MS) || (IS_DEV_ENV ? 180_000 : 90_000);
+const POST_VOICE_TOOL_WAIT_MS =
+  Number(process.env.WAVE3_E2E_POST_VOICE_WAIT_MS) || (IS_DEV_ENV ? 120_000 : 90_000);
 
 function logStep(message: string): void {
   const ts = new Date().toISOString().slice(11, 19);
@@ -81,8 +90,9 @@ const E2E_WORKFLOW_VERSION = '1.0.0';
 
 /** Ensure a published TENANT workflow exists for voice schedule_workflow (WM reads shared DB). */
 async function ensureE2eWorkflowDefinition(tenantId: string): Promise<void> {
-  const prisma = getTestPrisma();
-  const compiledGraphJson = {
+  await withDbRetry('ensure workflow definition', async () => {
+    const prisma = getTestPrisma();
+    const compiledGraphJson = {
     schemaVersion: 1,
     compilerVersion: 'wave3-e2e',
     inputFormat: 'markdown',
@@ -126,6 +136,7 @@ async function ensureE2eWorkflowDefinition(tenantId: string): Promise<void> {
     },
   });
   logStep(`Ensured workflow ${E2E_WORKFLOW_KEY}@${E2E_WORKFLOW_VERSION} for tenant ${tenantId}`);
+  });
 }
 
 function userFacingAgentText(transcripts: string[]): string {
@@ -141,7 +152,7 @@ function userFacingAgentText(transcripts: string[]): string {
 }
 
 /** Click Start session and wait for the real POST /api/playground/ws-session (often 10–20s on dev). */
-async function startPlaygroundVoiceSession(page: Page): Promise<void> {
+async function startPlaygroundVoiceSession(page: Page): Promise<{ enableWorkflowTools: boolean }> {
   const startButton = page.getByRole('button', { name: /Start session|Start voice/i }).first();
   await expect(startButton).toBeVisible({ timeout: 15_000 });
 
@@ -171,6 +182,15 @@ async function startPlaygroundVoiceSession(page: Page): Promise<void> {
           'Ensure Redis is running and Next + ws-server are up (npm run dev).',
       );
     }
+    const sessionJson = (await sessionResponse.json()) as { enableWorkflowTools?: boolean };
+    logStep(`ws-session enableWorkflowTools=${sessionJson.enableWorkflowTools === true}`);
+    if (sessionJson.enableWorkflowTools !== true) {
+      throw new Error(
+        'Playground session has enableWorkflowTools=false on the dev server. ' +
+          'Set WORKFLOW_MANAGER_BASE_URL=http://127.0.0.1:3020 in apps/askable/.env.local (or .env.test), ' +
+          'restart npm run dev, and ensure workflow-manager is running.',
+      );
+    }
   } finally {
     clearInterval(progress);
   }
@@ -180,6 +200,7 @@ async function startPlaygroundVoiceSession(page: Page): Promise<void> {
     { timeout: 30_000 },
   );
   logStep('Playground session id visible in UI');
+  return { enableWorkflowTools: true };
 }
 
 /** Playground exposes session state in the MUI Chip (not shadow DOM). */
@@ -391,23 +412,26 @@ async function waitForScheduleAfterVoice(
   },
   deadlineMs: number,
 ): Promise<{ id: string; taskDescription: string | null } | null> {
-  const prisma = getTestPrisma();
   const started = Date.now();
   let attempt = 0;
   while (Date.now() - started < deadlineMs) {
     attempt += 1;
-    const row = await prisma.askbTaskSchedule.findFirst({
-      where: {
-        tenantId,
-        workflowDefinitionKey: opts.workflowDefinitionKey,
-        createdAt: { gte: opts.createdAfter },
-        ...(opts.descriptionHint
-          ? { taskDescription: { contains: opts.descriptionHint, mode: 'insensitive' } }
-          : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true, taskDescription: true },
+    const row = await withDbRetry('poll schedule row', async () => {
+      const prisma = getTestPrisma();
+      return prisma.askbTaskSchedule.findFirst({
+        where: {
+          tenantId,
+          workflowDefinitionKey: opts.workflowDefinitionKey,
+          createdAt: { gte: opts.createdAfter },
+          ...(opts.descriptionHint
+            ? { taskDescription: { contains: opts.descriptionHint, mode: 'insensitive' } }
+            : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, taskDescription: true },
+      });
     });
+
     if (row) return row;
 
     const chip = await readPlaygroundChip(page);
@@ -422,23 +446,29 @@ async function waitForScheduleAfterVoice(
 test.describe('REG-FEAT-WAVE3-001: Voice schedule_workflow → AskbTaskSchedule', () => {
   test.skip(
     !run,
-    'Set WAVE3_E2E=1, WAVE3_E2E_AGENT_ID, Gemini key, DATABASE_URL, and WORKFLOW_MANAGER_BASE_URL',
+    wave3SkipReasons.length > 0
+      ? `Missing: ${wave3SkipReasons.join(', ')}`
+      : 'Set WAVE3_E2E=1, WAVE3_E2E_AGENT_ID, Gemini key, DATABASE_URL, and WORKFLOW_MANAGER_BASE_URL',
   );
 
   test('schedules a workflow via voice and persists AskbTaskSchedule', async ({ page, context, browserName }) => {
-    test.setTimeout(420_000);
+    test.setTimeout(600_000);
 
-    const prisma = getTestPrisma();
-    const agent = await prisma.askbAgent.findUnique({
-      where: { id: agentId },
-      select: { id: true, tenantId: true, status: true, configuration: true },
+    await ensureTestDatabaseReady();
+
+    const agent = await withDbRetry('load agent', async () => {
+      const prisma = getTestPrisma();
+      return prisma.askbAgent.findUnique({
+        where: { id: agentId },
+        select: { id: true, tenantId: true, status: true, configuration: true },
+      });
     });
     expect(agent, `Agent ${agentId} not found in database`).toBeTruthy();
     const tenantId = agent!.tenantId;
 
     const config = (agent!.configuration ?? {}) as Record<string, unknown>;
     if (config.enableWorkflowTools === false) {
-      test.skip(true, 'Agent has enableWorkflowTools=false');
+      test.skip(true, 'Agent has enableWorkflowTools=false in DB configuration');
     }
 
     await ensureE2eWorkflowDefinition(tenantId);
@@ -450,9 +480,12 @@ test.describe('REG-FEAT-WAVE3-001: Voice schedule_workflow → AskbTaskSchedule'
     const scheduleVoiceCommand =
       `Please schedule workflow ${E2E_WORKFLOW_KEY} to run once at ${runAtIso}. ` +
       `Set the task description to ${descriptionHint}. Schedule kind is ONCE.`;
+    const listWorkflowsCommand =
+      'Please list all workflows available for this tenant using your workflow tools.';
 
     let widgetWebSocketUrl: string | null = null;
     const textTranscripts: string[] = [];
+    const toolEvents: string[] = [];
 
     page.on('websocket', (ws) => {
       const url = ws.url();
@@ -462,10 +495,27 @@ test.describe('REG-FEAT-WAVE3-001: Voice schedule_workflow → AskbTaskSchedule'
       }
       ws.on('framereceived', (event) => {
         try {
-          const data = JSON.parse(event.payload as string) as { type?: string; text?: string };
+          const payload = event.payload as string;
+          const data = JSON.parse(payload) as {
+            type?: string;
+            text?: string;
+            toolCall?: { functionCalls?: Array<{ name?: string }> };
+            tool_call?: { function_calls?: Array<{ name?: string }> };
+          };
           if (data.type === 'text' && data.text?.trim()) {
             textTranscripts.push(data.text.trim());
             console.log(`[Test] Agent text: ${data.text.slice(0, 160)}${data.text.length > 160 ? '…' : ''}`);
+          }
+          const calls = data.toolCall?.functionCalls ?? data.tool_call?.function_calls ?? [];
+          for (const call of calls) {
+            if (call.name) {
+              const line = `toolCall:${call.name}`;
+              toolEvents.push(line);
+              console.log(`[Test] ${line}`);
+            }
+          }
+          if (/schedule_workflow|schedule_task/i.test(payload)) {
+            toolEvents.push(`frame:${payload.slice(0, 200)}`);
           }
         } catch {
           // ignore non-JSON frames
@@ -515,7 +565,6 @@ test.describe('REG-FEAT-WAVE3-001: Voice schedule_workflow → AskbTaskSchedule'
 
       await startPlaygroundVoiceSession(page);
 
-      // Mic auto-starts after session; wait for WebSocket if not captured yet.
       if (!widgetWebSocketUrl) {
         const wsDeadline = Date.now() + 30_000;
         while (!widgetWebSocketUrl && Date.now() < wsDeadline) {
@@ -535,12 +584,29 @@ test.describe('REG-FEAT-WAVE3-001: Voice schedule_workflow → AskbTaskSchedule'
       expect(widgetWebSocketUrl, 'WebSocket URL was not captured').toBeTruthy();
       const wsUrl = widgetWebSocketUrl!;
 
+      logStep('Priming workflow tools with list_tenant_workflows voice command…');
+      const listSent = await sendAudioQuestion(page, wsUrl, listWorkflowsCommand);
+      expect(listSent, 'Failed to send list_workflows TTS audio').toBe(true);
+      await waitForPlaygroundChip(
+        page,
+        (chip) => chip.toLowerCase() === 'listening',
+        POST_VOICE_TOOL_WAIT_MS,
+        'after-list-workflows',
+      );
+
       logStep('Sending schedule_workflow voice command…');
       const voiceSentAt = new Date();
       const audioSent = await sendAudioQuestion(page, wsUrl, scheduleVoiceCommand);
       expect(audioSent, 'Failed to send TTS audio over WebSocket').toBe(true);
 
-      // Primary assertion: newest schedule for this workflow after voice (description may be STT-mangled).
+      logStep(`Waiting up to ${POST_VOICE_TOOL_WAIT_MS / 1000}s for agent to finish schedule tool call…`);
+      await waitForPlaygroundChip(
+        page,
+        (chip) => chip.toLowerCase() === 'listening' || chip.toLowerCase().includes('speaking'),
+        POST_VOICE_TOOL_WAIT_MS,
+        'after-schedule-voice',
+      );
+
       logStep(
         `Polling DB for ${E2E_WORKFLOW_KEY} schedule after ${voiceSentAt.toISOString()} (hint "${descriptionHint}")…`,
       );
@@ -553,9 +619,12 @@ test.describe('REG-FEAT-WAVE3-001: Voice schedule_workflow → AskbTaskSchedule'
         },
         SCHEDULE_DB_POLL_MS,
       );
+
+      const debugContext =
+        `toolEvents=[${toolEvents.join('; ')}] transcripts=[${textTranscripts.slice(-5).join(' | ')}]`;
       expect(
         scheduleRow,
-        `No AskbTaskSchedule for ${E2E_WORKFLOW_KEY} within ${SCHEDULE_DB_POLL_MS / 1000}s`,
+        `No AskbTaskSchedule for ${E2E_WORKFLOW_KEY} within ${SCHEDULE_DB_POLL_MS / 1000}s. ${debugContext}`,
       ).toBeTruthy();
       logStep(`✅ Schedule persisted: ${scheduleRow!.id}`);
       scheduleRowId = scheduleRow!.id;
@@ -567,17 +636,24 @@ test.describe('REG-FEAT-WAVE3-001: Voice schedule_workflow → AskbTaskSchedule'
         logStep(`Gemini ack (informational): ${geminiCheck.relevant} — ${geminiCheck.reason}`);
       }
 
-      const fullRow = await prisma.askbTaskSchedule.findUnique({ where: { id: scheduleRow!.id } });
+      const fullRow = await withDbRetry('load schedule row', async () => {
+        const prisma = getTestPrisma();
+        return prisma.askbTaskSchedule.findUnique({ where: { id: scheduleRow!.id } });
+      });
       expect(fullRow?.status).toBe('ACTIVE');
       expect(fullRow?.scheduleKind).toBe('ONCE');
       expect(fullRow?.workflowDefinitionKey).toBeTruthy();
       expect(fullRow?.nextRunAt).toBeTruthy();
     } finally {
       if (scheduleRowId && process.env.WAVE3_E2E_KEEP_DATA !== '1') {
-        await prisma.askbTaskSchedule.delete({ where: { id: scheduleRowId } }).catch(() => {
+        await withDbRetry('cleanup schedule row', async () => {
+          const prisma = getTestPrisma();
+          await prisma.askbTaskSchedule.delete({ where: { id: scheduleRowId! } });
+        }).catch(() => {
           /* row may already be removed */
         });
       }
+      await disconnectTestPrisma();
     }
   });
 });

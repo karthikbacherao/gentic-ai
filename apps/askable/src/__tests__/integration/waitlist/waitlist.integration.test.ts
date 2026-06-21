@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/waitlist/route';
 import { getTestPrisma, TEST_TENANT_IDS } from '@/test-utils/setup-integration-tests';
@@ -16,11 +16,6 @@ import { getTestPrisma, TEST_TENANT_IDS } from '@/test-utils/setup-integration-t
 describe('Waitlist API Integration Tests (IT-1)', () => {
   const testPrisma = getTestPrisma();
   const testEmail = `test-${Date.now()}@example.com`;
-
-  beforeAll(async () => {
-    // Ensure test database is connected
-    await testPrisma.$connect();
-  });
 
   afterAll(async () => {
     // Clean up test data

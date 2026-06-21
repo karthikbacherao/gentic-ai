@@ -1,4 +1,23 @@
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { loadIntegrationEnv, resolveE2eServerDatabaseUrl } from './src/test-utils/load-integration-env';
+
+loadIntegrationEnv();
+const e2eDatabaseUrl = resolveE2eServerDatabaseUrl();
+const isProdE2eTarget = process.env.PLAYWRIGHT_E2E_TARGET === 'production';
+/** Stale dev on :3000 often uses a different DATABASE_URL — opt in with PLAYWRIGHT_REUSE_SERVER=1. */
+const reuseDevServer = !isProdE2eTarget && process.env.PLAYWRIGHT_REUSE_SERVER === '1' && !process.env.CI;
+
+function buildE2eWebServerEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    ...(e2eDatabaseUrl ? { DATABASE_URL: e2eDatabaseUrl, DIRECT_URL: e2eDatabaseUrl } : {}),
+    PRISMA_REDIS_CACHE: 'false',
+  };
+}
+const e2eBaseURL =
+  process.env.PLAYWRIGHT_TEST_BASE_URL ||
+  (isProdE2eTarget ? 'https://askable.gentic.in' : 'http://localhost:3000');
 
 const versionId = process.env.VERSION_ID;
 const runTimestamp = Date.now();
@@ -15,11 +34,17 @@ if (versionId) process.env.PLAYWRIGHT_VERSION_ID = versionId;
  */
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
+  /** Stagehand specs import @browserbasehq/stagehand (zod/v3 export conflict under Playwright). Use npm run test:e2e:stagehand. */
+  testIgnore: ['**/*stagehand*.spec.ts', '**/regression/staging/**'],
+
+  /** Opt-in via npm run test:e2e:staging-31 — not the default local/CI regression suite. */
+  grepInvert: /@staging-31/,
 
   outputDir: testResultsDir,
 
-  /* Run tests in files in parallel */
-  fullyParallel: true,
+  /* Voice E2E shares one Next + WS dev server; parallel workers cause navigation/session timeouts. */
+  fullyParallel: false,
 
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
@@ -27,8 +52,7 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
 
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
+  workers: Number(process.env.PLAYWRIGHT_WORKERS ?? 1),
 
   reporter: [['html', { outputFolder: 'playwright-report-current' }]],
   globalTeardown: './e2e/playwright-teardown.ts',
@@ -36,7 +60,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
+    baseURL: e2eBaseURL,
     
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
@@ -52,7 +76,15 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: {
+          args: [
+            '--use-fake-ui-for-media-stream',
+            '--use-fake-device-for-media-stream',
+          ],
+        },
+      },
     },
 
     {
@@ -76,12 +108,16 @@ export default defineConfig({
     // },
   ],
 
-  /* Run your local dev server before starting the tests */
-  webServer: {
-    command: 'npm run dev:next',
-    url: 'http://localhost:3000',
-    //reuseExistingServer: !process.env.CI,
-		reuseExistingServer: true,
-    timeout: 120 * 1000,
-  },
+  /* Run your local dev server before starting the tests (skipped for production E2E). */
+  ...(isProdE2eTarget
+    ? {}
+    : {
+        webServer: {
+          command: 'npm run test:e2e:seed-homepage-agent && npm run dev',
+          url: 'http://localhost:3000',
+          reuseExistingServer: reuseDevServer,
+          timeout: 120 * 1000,
+          env: buildE2eWebServerEnv(),
+        },
+      }),
 });

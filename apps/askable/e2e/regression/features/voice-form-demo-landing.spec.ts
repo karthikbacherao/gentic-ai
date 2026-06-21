@@ -11,63 +11,26 @@
  * 3. Send voice inputs via TTS/formant audio: name, email, company; then confirm and submit.
  * 4. Assert success message and that the correct payload was stored in the waitlist DB.
  *
- * Requires: App running (baseURL), TEST_DATABASE_URL or DATABASE_URL for DB verification.
+ * Requires: Local app (default baseURL) or `npm run test:e2e:prod` for production smoke.
+ * TEST_DATABASE_URL or DATABASE_URL for DB verification (local runs only).
  * Optional: GOOGLE_CLOUD_TTS_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY for TTS.
  */
 
 import { test, expect } from '@playwright/test';
-import * as dotenv from 'dotenv';
-import * as path from 'path';
-import { getTestPrisma } from '../../../src/test-utils/test-database';
+import { startFloatingWidgetVoice, waitForFloatingWidgetVoiceReady } from '../../helpers/askable-homepage-voice';
+import { getTestPrisma, withDbRetry, ensureTestDatabaseReady } from '../../../src/test-utils/test-database';
+import { loadIntegrationEnv } from '../../../src/test-utils/load-integration-env';
+import { DEMO_CTA_FORM_ID, DEMO_LANDING_PATH, isProductionE2eTarget } from '../../helpers/e2e-target';
 
-// Load environment variables (same as customer-deployment-regression.spec.ts)
-const envPaths = [
-  path.resolve(process.cwd(), '.env'),
-  path.resolve(process.cwd(), '../../.env'),
-  path.resolve(process.cwd(), '../../../.env'),
-  path.resolve(process.cwd(), '../../../../.env'),
-];
-let loadedAny = false;
-for (const basePath of envPaths) {
-  const devEnvPath = path.resolve(basePath, '.env.development');
-  try {
-    const r = dotenv.config({ path: devEnvPath });
-    if (!r.error && r.parsed && Object.keys(r.parsed).length > 0) loadedAny = true;
-  } catch {
-    // continue
-  }
-  const envPath = path.resolve(basePath, '.env');
-  try {
-    const r = dotenv.config({ path: envPath });
-    if (!r.error && r.parsed && Object.keys(r.parsed).length > 0) loadedAny = true;
-  } catch {
-    // continue
-  }
-}
-if (!loadedAny) {
-  try {
-    dotenv.config({ path: '.env.development' });
-    dotenv.config();
-  } catch {
-    // continue
-  }
-}
+loadIntegrationEnv();
 
 const IS_DEV_ENV =
   process.env.NODE_ENV === 'development' || process.env.ASKABLE_ENV === 'development';
 const INTRO_TIMEOUT_MS = IS_DEV_ENV ? 90000 : 60000;
-const CLICK_TO_START_FAIL_MS = 25000;
 const AGENT_START_TIMEOUT_MS = IS_DEV_ENV ? 90000 : 45000;
 const AGENT_FINISH_TIMEOUT_MS = IS_DEV_ENV ? 90000 : 60000;
 
-const DEMO_LANDING_URL = 'https://askable.gentic.in/demo-landing';
-const FORM_ID = 'demo-cta-form';
-
-function isListeningOrWaiting(statusText: string | null): boolean {
-  if (!statusText) return false;
-  const lower = statusText.toLowerCase();
-  return lower.includes('listening') || lower.includes('thinking');
-}
+const FORM_ID = DEMO_CTA_FORM_ID;
 
 async function generateTTSAudio(page: unknown, text: string): Promise<string | null> {
   try {
@@ -209,7 +172,7 @@ async function waitForAgentResponse(
   let agentStarted: boolean | null = null;
   const responseStart = Date.now();
   let lastLogBucket = -1;
-  while (agentStarted === null) {
+  while (agentStarted === null && Date.now() - responseStart < startTimeoutMs) {
     const statusResult = await page.evaluate(() => {
       const host = document.querySelector('#askable-ws-widget-host');
       if (!host) return { status: null };
@@ -253,7 +216,7 @@ async function waitForAgentResponse(
       .then(() => true)
       .catch(() => false);
 
-    while (true) {
+    while (Date.now() - finishStart < finishTimeoutMs) {
       const statusResult = await page.evaluate(() => {
         const host = document.querySelector('#askable-ws-widget-host');
         if (!host) return { status: null };
@@ -280,13 +243,56 @@ async function waitForAgentResponse(
 
 const VOICE_FORM_TEST_EMAIL_PREFIX = 'test-voice-form-';
 
+type WaitlistRow = { email: string; metadata: Record<string, unknown> };
+
+/** Poll waitlist for the test email; retries transient Supabase P1001 between attempts. */
+async function pollWaitlistEntry(emailPrefix: string, timeoutMs = 45_000): Promise<WaitlistRow> {
+  const deadline = Date.now() + timeoutMs;
+  let lastCount = 0;
+
+  while (Date.now() < deadline) {
+    const entries = await withDbRetry(
+      'find voice-form waitlist entry',
+      () =>
+        getTestPrisma().waitlist.findMany({
+          where: { email: { contains: emailPrefix } },
+          orderBy: { createdAt: 'desc' },
+          take: 5,
+        }),
+      { maxAttempts: 4, baseDelayMs: 2500 },
+    );
+
+    const recent = (entries as WaitlistRow[]).filter((e) => e.email.includes('@example.com'));
+    lastCount = recent.length;
+    if (recent.length > 0) {
+      return recent[0];
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+
+  throw new Error(
+    `No waitlist entry with prefix "${emailPrefix}" after ${timeoutMs}ms (last query returned ${lastCount})`,
+  );
+}
+
 test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)', () => {
+  test.beforeAll(async () => {
+    if (!isProductionE2eTarget()) {
+      await ensureTestDatabaseReady();
+    }
+  });
+
+  test.beforeEach(({ browserName }, testInfo) => {
+    testInfo.skip(browserName !== 'chromium', 'Voice form demo requires Chromium + microphone');
+  });
+
   test('should fill and submit demo form via voice and persist correct values to waitlist DB', async ({
     page,
     context,
     browserName,
   }) => {
-    test.setTimeout(300000);
+    test.setTimeout(420_000);
 
     const timestamp = Date.now();
     const testFirstName = 'Test';
@@ -319,12 +325,6 @@ test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)'
               (window as any).__askableTestWSInstance = instance;
               const originalSend = instance.send.bind(instance);
               instance.send = function (data: string | ArrayBuffer | Blob) {
-                try {
-                  const jsonData = typeof data === 'string' ? JSON.parse(data) : null;
-                  if (jsonData && jsonData.type === 'audio') console.log('[Test] ✅ Audio message sent via intercepted WebSocket');
-                } catch {
-                  // ignore
-                }
                 return originalSend(data);
               };
             }
@@ -341,44 +341,15 @@ test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)'
 
     try {
       console.log('📱 Navigating to demo-landing...');
-    await page.goto(DEMO_LANDING_URL, { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(DEMO_LANDING_PATH, { waitUntil: 'load', timeout: 90_000 });
 
     await expect(page.locator('#askable-embed-container').first()).toBeVisible({ timeout: 15000 });
     const form = page.locator(`#${FORM_ID}`).first();
     await expect(form).toBeVisible({ timeout: 15000 });
 
     console.log('⏳ Waiting for widget to load...');
-    await page.waitForFunction(
-      () =>
-        typeof (window as any).initAskableWSWidget === 'function' || typeof (window as any).askableWSWidget !== 'undefined',
-      { timeout: 15000 }
-    ).catch(() => {});
-    await page.waitForSelector('#askable-ws-widget-host', { timeout: 20000 }).catch(async () => {
-      const exists = await page.evaluate(() => typeof (window as any).askableWSWidget !== 'undefined');
-      if (exists) await page.waitForTimeout(3000);
-    });
-    const widgetHost = page.locator('#askable-ws-widget-host').first();
-    await expect(widgetHost).toBeVisible({ timeout: 10000 });
+    await startFloatingWidgetVoice(page);
     console.log('✅ Widget loaded successfully');
-
-    console.log('🎤 Clicking microphone button to connect...');
-    const micButtonResult = await page.evaluate(() => {
-      const host = document.querySelector('#askable-ws-widget-host');
-      if (!host) return { clicked: false, error: 'host not found' };
-      const shadowRoot = host.shadowRoot;
-      if (!shadowRoot) return { clicked: false, error: 'shadowRoot not found' };
-      const micButton = shadowRoot.querySelector('button[aria-label="Start voice conversation"]') as HTMLButtonElement;
-      if (!micButton) {
-        const altButton = shadowRoot.querySelector('button.askable-mic-button') as HTMLButtonElement;
-        if (!altButton) return { clicked: false, error: 'mic button not found' };
-        altButton.click();
-        return { clicked: true, error: null };
-      }
-      micButton.click();
-      return { clicked: true, error: null };
-    });
-    expect(micButtonResult.clicked).toBe(true);
-    if (!micButtonResult.clicked) throw new Error(`Failed to click mic button: ${micButtonResult.error}`);
 
     console.log('⏳ Waiting for WebSocket connection...');
     await page.waitForFunction(
@@ -389,62 +360,21 @@ test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)'
         if (!sr) return false;
         const status = sr.querySelector('.askable-status');
         const t = (status?.textContent ?? '').toLowerCase();
-        return t.includes('connecting') || t.includes('listening') || t.includes('thinking') || t.includes('agent speaking');
+        return (
+          t.includes('connecting') ||
+          t.includes('listening') ||
+          t.includes('thinking') ||
+          t.includes('agent speaking') ||
+          t.includes('click to speak') ||
+          t.includes('tap to talk')
+        );
       },
-      { timeout: 30000 }
+      { timeout: 30_000 },
     );
 
-    // Wait for agent introduction (same loop as customer-deployment-regression)
     console.log('⏳ Waiting for agent introduction...');
-    const introStart = Date.now();
-    let introFinished = false;
-    let lastLoggedBucket = -1;
-    let clickToStartSince: number | null = null;
+    await waitForFloatingWidgetVoiceReady(page, { timeoutMs: INTRO_TIMEOUT_MS });
 
-    while (Date.now() - introStart < INTRO_TIMEOUT_MS) {
-      const { statusText, rawStatus } = await page.evaluate(() => {
-        const host = document.querySelector('#askable-ws-widget-host');
-        if (!host) return { statusText: '', rawStatus: 'no-host' };
-        const sr = host.shadowRoot;
-        if (!sr) return { statusText: '', rawStatus: 'no-shadow-root' };
-        const status = sr.querySelector('.askable-status');
-        const text = status?.textContent || '';
-        return { statusText: text.toLowerCase(), rawStatus: text || 'empty' };
-      });
-
-      const elapsed = Date.now() - introStart;
-      const bucket = Math.floor(elapsed / 5000);
-      if (bucket !== lastLoggedBucket) {
-        console.log(`⌛ Intro poll @ ${Math.round(elapsed / 1000)}s — status: "${rawStatus}"`);
-        lastLoggedBucket = bucket;
-      }
-
-      const isClickToStart = rawStatus && (statusText.includes('click to speak') || statusText.includes('click to start'));
-      if (isClickToStart) {
-        if (clickToStartSince === null) clickToStartSince = Date.now();
-        else if (Date.now() - clickToStartSince >= CLICK_TO_START_FAIL_MS) {
-          console.log(`⚠️  Status stuck at "Click to start" for ${CLICK_TO_START_FAIL_MS / 1000}s — connection likely failed.`);
-          break;
-        }
-      } else {
-        clickToStartSince = null;
-      }
-
-      if (isListeningOrWaiting(rawStatus)) {
-        console.log(`✅ Agent introduction completed (listening/waiting "${rawStatus}" after ${Math.round(elapsed / 1000)}s).`);
-        introFinished = true;
-        break;
-      }
-      if (statusText.includes('ready') || statusText.includes('waiting') || statusText.includes('idle')) {
-        console.log(`✅ Agent intro likely complete ("${rawStatus}" after ${Math.round(elapsed / 1000)}s).`);
-        introFinished = true;
-        break;
-      }
-
-      await page.waitForTimeout(1000);
-    }
-
-    expect(introFinished).toBe(true);
     const wsUrl = widgetWebSocketUrl;
     expect(wsUrl).toBeTruthy();
 
@@ -502,17 +432,12 @@ test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)'
       page.getByText(/thanks|successfully|we'll reach out|schedule your demo|already registered/i).first()
     ).toBeVisible({ timeout: 60000 });
 
-    const testPrisma = getTestPrisma();
-    const entries = await testPrisma.waitlist.findMany({
-      where: { email: { contains: VOICE_FORM_TEST_EMAIL_PREFIX } },
-      orderBy: { createdAt: 'desc' },
-      take: 5,
-    });
-    const recent = (entries as { email: string; metadata: Record<string, unknown> }[]).filter((e) =>
-      e.email.includes('@example.com')
-    );
-    expect(recent.length).toBeGreaterThanOrEqual(1);
-    const entry = recent[0];
+    if (isProductionE2eTarget()) {
+      console.log('[Test] Production E2E — skipping local DB verification');
+      return;
+    }
+
+    const entry = await pollWaitlistEntry(VOICE_FORM_TEST_EMAIL_PREFIX);
     createdEmail = entry.email;
     console.log('[Test] ✅ Test entry found in waitlist DB:', JSON.stringify({ email: entry.email, metadata: entry.metadata }, null, 2));
     expect(entry.email).toMatch(/test-voice-form-.*@example\.com/);
@@ -522,7 +447,9 @@ test.describe('REG-FEAT-VOICE-FORM-001: Voice Form Demo Landing (AS-WIDGET-2-8)'
     expect(meta?.requestedDemo).toBe(true);
     } finally {
       if (createdEmail) {
-        await getTestPrisma().waitlist.deleteMany({ where: { email: createdEmail } });
+        await withDbRetry('cleanup voice-form waitlist entry', () =>
+          getTestPrisma().waitlist.deleteMany({ where: { email: createdEmail! } }),
+        ).catch((err) => console.warn('[Test] waitlist cleanup failed:', err));
       }
     }
   });

@@ -22,6 +22,10 @@ import {
   buildFlashLive25GeminiConnectionGreetingMessage,
   buildFlashLive31GeminiConnectionGreetingMessage,
   buildGeminiConnectionSetupMessageForProfile,
+  buildGeminiConnectionAudioMessageForProfile,
+  buildGeminiConnectionTextMessageForProfile,
+  buildGeminiConnectionAudioStreamEndMessageForProfile,
+  canSendGeminiConnectionRealtimeInput,
   isLiveApiSetupCompleteMessage,
   resolveLiveApiVoiceProtocolProfile,
   type LiveApiVoiceProtocolProfile,
@@ -93,10 +97,17 @@ export function createGeminiConnection(
 
   // Helper to process queued messages
   const processMessageQueue = () => {
-    if (!geminiWs || geminiWs.readyState !== WebSocket.OPEN) {
+    if (
+      !geminiWs ||
+      geminiWs.readyState !== WebSocket.OPEN ||
+      !canSendGeminiConnectionRealtimeInput(liveApiVoiceProfile, {
+        setupSent,
+        initialMessageSent,
+      })
+    ) {
       return;
     }
-    
+
     while (messageQueue.length > 0) {
       const queuedMessage = messageQueue.shift();
       if (queuedMessage && geminiWs && geminiWs.readyState === WebSocket.OPEN) {
@@ -690,42 +701,45 @@ export function createGeminiConnection(
   // Return connection interface
   return {
     sendAudio: (audioData: string, sampleRate: number = 16000) => {
-      // Use snake_case format to match voice-proxy.js (which works)
-      const realtimeInput = {
-        realtime_input: {
-          media_chunks: [
-            {
-              mime_type: `audio/pcm;rate=${sampleRate}`, // snake_case to match working implementation
-              data: audioData,
-            },
-          ],
-        },
-      };
-      
-      const inputJson = JSON.stringify(realtimeInput);
-      
-      if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+      const inputJson = JSON.stringify(
+        buildGeminiConnectionAudioMessageForProfile(liveApiVoiceProfile, audioData, sampleRate),
+      );
+
+      if (
+        geminiWs &&
+        geminiWs.readyState === WebSocket.OPEN &&
+        canSendGeminiConnectionRealtimeInput(liveApiVoiceProfile, {
+          setupSent,
+          initialMessageSent,
+        })
+      ) {
         geminiWs.send(inputJson);
         logger.debug('Audio sent to Gemini');
       } else {
         messageQueue.push(inputJson);
         logger.debug('Queued audio message for Gemini', {
           queueSize: messageQueue.length,
+          profile: liveApiVoiceProfile,
+          setupSent,
+          initialMessageSent,
         });
         processMessageQueue();
       }
     },
 
     sendText: (text: string) => {
-      const textInput = {
-        realtime_input: {
-          text: text,
-        },
-      };
-      
-      const inputJson = JSON.stringify(textInput);
-      
-      if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+      const inputJson = JSON.stringify(
+        buildGeminiConnectionTextMessageForProfile(liveApiVoiceProfile, text),
+      );
+
+      if (
+        geminiWs &&
+        geminiWs.readyState === WebSocket.OPEN &&
+        canSendGeminiConnectionRealtimeInput(liveApiVoiceProfile, {
+          setupSent,
+          initialMessageSent,
+        })
+      ) {
         geminiWs.send(inputJson);
         logger.debug('Text sent to Gemini');
       } else {
@@ -735,15 +749,18 @@ export function createGeminiConnection(
     },
 
     sendAudioStreamEnd: () => {
-      const endMessage = {
-        realtime_input: {
-          audio_stream_end: true,
-        },
-      };
-      
-      const inputJson = JSON.stringify(endMessage);
-      
-      if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+      const inputJson = JSON.stringify(
+        buildGeminiConnectionAudioStreamEndMessageForProfile(liveApiVoiceProfile),
+      );
+
+      if (
+        geminiWs &&
+        geminiWs.readyState === WebSocket.OPEN &&
+        canSendGeminiConnectionRealtimeInput(liveApiVoiceProfile, {
+          setupSent,
+          initialMessageSent,
+        })
+      ) {
         geminiWs.send(inputJson);
         logger.debug('Audio stream end sent to Gemini');
       } else {

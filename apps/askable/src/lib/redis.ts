@@ -2,10 +2,6 @@ import Redis from 'ioredis'
 
 import { isNextProductionBuild } from '@/lib/next-build'
 
-const redisHost = process.env.REDIS_HOST ?? '127.0.0.1'
-const redisPort = Number(process.env.REDIS_PORT ?? 6379)
-const redisPassword = process.env.REDIS_PASSWORD
-
 /** Shared across API routes; matches voice-proxy.js so behavior stays consistent. */
 const redisConnectionOptions = {
   connectTimeout: 10_000,
@@ -13,12 +9,25 @@ const redisConnectionOptions = {
   retryStrategy: (times: number) => Math.min(times * 50, 2000),
 } as const
 
-const redis = new Redis({
-  ...redisConnectionOptions,
-  host: redisHost,
-  port: Number.isNaN(redisPort) ? 6379 : redisPort,
-  ...(redisPassword ? { password: redisPassword } : {}),
-})
+function createRedisClient(): Redis {
+  const redisUrl = process.env.REDIS_URL?.trim()
+  if (redisUrl) {
+    return new Redis(redisUrl, { ...redisConnectionOptions, maxRetriesPerRequest: 2 })
+  }
+
+  const redisHost = process.env.REDIS_HOST ?? '127.0.0.1'
+  const redisPort = Number(process.env.REDIS_PORT ?? 6379)
+  const redisPassword = process.env.REDIS_PASSWORD
+
+  return new Redis({
+    ...redisConnectionOptions,
+    host: redisHost,
+    port: Number.isNaN(redisPort) ? 6379 : redisPort,
+    ...(redisPassword ? { password: redisPassword } : {}),
+  })
+}
+
+const redis = createRedisClient()
 
 if (!isNextProductionBuild()) {
   redis.on('error', (error) => {

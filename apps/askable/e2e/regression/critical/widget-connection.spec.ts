@@ -1,68 +1,54 @@
 /**
  * E2E Critical Path Regression Test: Widget Load → WebSocket Connection
- * 
+ *
  * Test ID: REG-CRIT-002
  * See: docs/v0.1/regression-test-plan-v0.1.md
- * 
- * This test verifies widget loads and establishes WebSocket connection.
+ *
+ * Homepage v2 uses embedded AskableDemo ("Talk to Askable"), not the floating embed widget.
  */
 
 import { test, expect } from '@playwright/test';
 
 test.describe('REG-CRIT-002: Widget Load → WebSocket Connection → Session Creation', () => {
-  test('should load widget and establish connection', async ({ page }) => {
-    // Step 1: Load page with widget
-    // Note: Adjust URL based on test page setup
+  test.beforeEach(({ browserName }, testInfo) => {
+    testInfo.skip(browserName !== 'chromium', 'Voice session requires Chromium + microphone');
+  });
+
+  test('should load widget and establish connection', async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await context.grantPermissions(['microphone']);
+
+    let widgetWebSocketUrl: string | null = null;
+    page.on('websocket', (ws) => {
+      widgetWebSocketUrl = ws.url();
+    });
+
+    const wsSessionPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/playground/ws-session') && res.request().method() === 'POST',
+      { timeout: 90_000 },
+    );
+
     await page.goto('/');
-    
-    // Step 2: Wait for widget to load
-    // Look for widget container or mic button
-    const widgetContainer = page.locator('[data-askable-widget], [data-testid="askable-widget"]').first();
-    await expect(widgetContainer).toBeVisible({ timeout: 10000 }).catch(() => {
-      // Widget might not be on homepage, try to find mic button directly
-      console.log('Widget container not found, looking for mic button');
-    });
-    
-    // Step 3: Find and click mic button
-    const micButton = page.locator('[data-askable-mic-button], button[aria-label*="mic"], button[aria-label*="voice"]').first();
-    
-    if (await micButton.isVisible({ timeout: 5000 }).catch(() => false)) {
-      // Step 4: Click mic button to initiate connection
-      await micButton.click();
-      
-      // Step 5: Verify connection status transitions
-      // Look for status indicator showing "Connecting" or "Listening"
-      const statusIndicator = page.locator('[data-askable-status], [data-testid="connection-status"]').first();
-      
-      if (await statusIndicator.isVisible({ timeout: 5000 }).catch(() => false)) {
-        // Wait for status to change from "Connecting" to "Listening"
-        await expect(statusIndicator).toContainText(/connecting|listening/i, { timeout: 30000 });
-      }
-      
-      // Step 6: Verify WebSocket connection established
-      // Check network requests for WebSocket upgrade
-      const wsRequests = await page.evaluate(() => {
-        return (window as any).__wsConnections || [];
-      });
-      
-      // Note: WebSocket verification might require custom setup
-      // This is a placeholder for the actual implementation
-    } else {
-      console.log('Mic button not found - widget might not be loaded on this page');
-    }
-    
-    // Verify no critical JavaScript errors
-    const errors: string[] = [];
-    page.on('pageerror', (error) => {
-      if (!error.message.includes('favicon')) {
-        errors.push(error.message);
-      }
-    });
-    
-    await page.waitForTimeout(2000);
-    
-    if (errors.length > 0) {
-      console.log('Page errors detected:', errors);
+    await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+
+    const talkButton = page.getByRole('button', { name: /Talk to Askable/i });
+    await expect(talkButton).toBeVisible({ timeout: 15_000 });
+    await talkButton.click();
+
+    const wsSessionResponse = await wsSessionPromise;
+    expect(wsSessionResponse.ok(), `ws-session failed (${wsSessionResponse.status()})`).toBe(true);
+
+    const sessionBody = (await wsSessionResponse.json()) as { wsUrl?: string; sessionId?: string };
+    expect(sessionBody.wsUrl, 'ws-session should return wsUrl').toBeTruthy();
+    expect(sessionBody.sessionId, 'ws-session should return sessionId').toBeTruthy();
+    expect(sessionBody.wsUrl!).toMatch(/\/api\/voice\/ws|\/ws/i);
+
+    await expect(
+      page.getByText(/Listening:|Thinking:|Agent speaking:/i).first(),
+    ).toBeVisible({ timeout: 90_000 });
+
+    if (widgetWebSocketUrl) {
+      expect(widgetWebSocketUrl).toMatch(/\/ws|websocket/i);
     }
   });
 });
