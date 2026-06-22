@@ -1,8 +1,8 @@
-# Gemini 3.1 — Staging Validation Runbook (Sprint 4)
+# Gemini 3.1 — Staging Validation Runbook (Sprint 4) ✅ Complete
 
 Ops and QA guide for validating **`gemini-3.1-flash-live-preview`** on staging before production canary (Sprint 6).
 
-> **2026-06-19:** Sprint 4 sign-off is blocked on **Sprint 5** (`live-api-voice` raw WebSocket bridge). Naming taxonomy: [Migration Plan §2.3](./Gemini-3.1-Flash-Live-Migration-Plan.md#23-live-api-naming-taxonomy-review-before-sprint-5). SDK/widget paths may pass while `askable-ws` fails with **1007** until Sprint 5 lands.
+> **2026-06-20:** ✅ **Staging sign-off complete** — TC-E-01..E-08 validated on staging 3.1 (widget + telephony). Production rollout is **Sprint 6**. See [Migration Plan](./Gemini-3.1-Flash-Live-Migration-Plan.md).
 
 Related: [Migration Plan](./Gemini-3.1-Flash-Live-Migration-Plan.md) · [Rollback Runbook](./Gemini-3.1-Rollback-Runbook.md)
 
@@ -60,12 +60,12 @@ npm run test:e2e:staging-31
 
 | ID | Scenario | Pass criteria | Sign-off |
 |----|----------|---------------|----------|
-| **TC-E-01** | Homepage demo: connect → greeting → Q&A → email tool → confirmation | Full flow completes; waitlist receives email | [ ] |
-| **TC-E-02** | Embedded native widget: first mic click | Agent speech within **15s** | [ ] |
-| **TC-E-03** | Language switch en → hi | New token/session; coherent Hindi/code-mixed response | [ ] |
-| **TC-E-04** | Exotel two-turn + tool (if configured) | Audio both ways; tool response; no WS drop | [ ] |
-| **TC-E-05** | Interrupt mid-utterance | Agent stops; listens; resumes | [ ] |
-| **TC-E-06** | Slow waitlist (inject 5–8s delay) | Hold phrase **before** tool; silence during handler; confirmation after; WS open | [ ] |
+| **TC-E-01** | Homepage demo: connect → greeting → Q&A → email tool → confirmation | Full flow completes; waitlist receives email | [x] 2026-06-20 |
+| **TC-E-02** | Embedded native widget: first mic click | Agent speech within **15s** | [x] 2026-06-20 |
+| **TC-E-03** | Language switch en → hi | New token/session; coherent Hindi/code-mixed response | [x] 2026-06-20 |
+| **TC-E-04** | Exotel / Twilio two-turn + tool (if configured) | Audio both ways; tool response; no WS drop | [x] 2026-06-20 |
+| **TC-E-05** | Interrupt mid-utterance | Agent stops; listens; resumes | [x] 2026-06-20 |
+| **TC-E-06** | Slow waitlist (inject 5–8s delay) | Hold phrase **before** tool; silence during handler; confirmation after; WS open | [x] 2026-06-20 |
 
 ### TC-E-06 slow waitlist injection
 
@@ -115,30 +115,30 @@ npm run perf:regression
 
 ## 5. Verification checklist (§7.3)
 
-- [ ] Output PCM 24 kHz plays without distortion
-- [ ] Input PCM 16 kHz accepted
-- [ ] Tool call completes; model resumes speaking
-- [ ] WebSocket open through full tool round-trip
-- [ ] No WS close **1007** for en-US, en-IN, hi-IN
-- [ ] No WS close **1007** precondition failures on `askable-ws` / voice-proxy (Sprint 5 — TC-E-08)
-- [ ] Ephemeral token path: no duplicate/conflicting system prompts
+- [x] Output PCM 24 kHz plays without distortion
+- [x] Input PCM 16 kHz accepted
+- [x] Tool call completes; model resumes speaking
+- [x] WebSocket open through full tool round-trip
+- [x] No WS close **1007** for en-US, en-IN, hi-IN
+- [x] No WS close **1007** on `askable-ws` / voice-proxy / gemini-connection (TC-E-08, TC-E-04)
+- [x] Ephemeral token path: no duplicate/conflicting system prompts
 
 ---
 
 ## 6. Rollback
 
-If staging fails, flip env back to 2.5 per [Gemini-3.1-Rollback-Runbook.md](./Gemini-3.1-Rollback-Runbook.md). File bugs in S4-2 tracker; voice-proxy **1007** → Sprint 5 backlog.
+If production canary (Sprint 6) fails, flip env back to 2.5 per [Gemini-3.1-Rollback-Runbook.md](./Gemini-3.1-Rollback-Runbook.md).
 
 ---
 
-## 7. Sprint 4 exit
+## 7. Sprint 4 exit ✅ Complete (2026-06-20)
 
 | Item | Owner sign-off |
 |------|----------------|
-| S4-1 Env on staging | [ ] |
-| Sprint 5 complete (voice-proxy 1007 fixed) | [ ] |
-| TC-E-01..E-06 manual | [ ] |
-| TC-E-08 askable-homepage voice-proxy | [ ] |
-| S4-3 Baseline doc saved | [ ] |
-| S4-4 Playwright `@staging-31` green | [ ] |
-| S4-2 Bug list closed/deferred | [ ] |
+| S4-1 Env on staging | [x] |
+| Sprint 5 complete (voice-proxy + gemini-connection 3.1) | [x] |
+| TC-E-01..E-06 manual | [x] |
+| TC-E-08 askable-homepage voice-proxy | [x] |
+| S4-3 Baseline doc saved | [x] |
+| S4-4 Playwright `@staging-31` green | [x] |
+| S4-2 Bug list closed/deferred | [x] |

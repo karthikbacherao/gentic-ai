@@ -5,15 +5,19 @@ import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/native-audio-l
 //export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-09-2025';
 export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.0-flash-live-001';
 
-/** Default Live API voice model (Sprint 1 — 2.5 until 3.1 GA in Sprint 6). */
+/** Production default Live API voice model (Sprint 6 — 3.1 GA). */
 export const DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID =
+  'gemini-3.1-flash-live-preview';
+
+/** Previous production default — set via env to roll back without redeploy. */
+export const ROLLBACK_ASKABLE_LIVE_API_VOICE_MODEL_ID =
   'gemini-2.5-flash-native-audio-preview-12-2025';
 
 /** @deprecated Use DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID */
 export const DEFAULT_ASKABLE_NATIVE_AUDIO_MODEL_ID = DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID;
 
-/** Migration target model (Sprint 4 staging / Sprint 5 production default). */
-export const TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID = 'gemini-3.1-flash-live-preview';
+/** Same as production default after Sprint 6; kept for staging helpers and tests. */
+export const TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID = DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID;
 
 /** @deprecated Use TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID */
 export const TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID = TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID;

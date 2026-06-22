@@ -9,7 +9,6 @@ export default defineConfig({
   }),
   minify: true,
   sourcemap: false,
-  clean: true,
   treeshake: true,
   // Mark Node.js built-ins as external to avoid bundling them
   external: ['stream', 'http', 'https', 'url', 'zlib', 'crypto', 'fs', 'fs/promises'],

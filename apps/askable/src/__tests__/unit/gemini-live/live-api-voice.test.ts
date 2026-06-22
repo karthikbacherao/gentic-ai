@@ -6,6 +6,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 
 import {
   DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID,
+  ROLLBACK_ASKABLE_LIVE_API_VOICE_MODEL_ID,
   TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID,
 } from '@/lib/config/ai';
 import {
@@ -140,15 +141,15 @@ describe('live-api-voice (Sprint 5)', () => {
   });
 
   describe('resolveLiveApiVoiceProtocolProfile', () => {
-    it('maps 3.1 model id to flash-live-3_1', () => {
+    it('maps default and 3.1 model id to flash-live-3_1; rollback 2.5 to flash-live-2_5', () => {
       expect(
         resolveLiveApiVoiceProtocolProfile(`models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`),
       ).toBe('flash-live-3_1');
-    });
-
-    it('defaults 2.5 and unknown models to flash-live-2_5', () => {
       expect(
         resolveLiveApiVoiceProtocolProfile(`models/${DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID}`),
+      ).toBe('flash-live-3_1');
+      expect(
+        resolveLiveApiVoiceProtocolProfile(`models/${ROLLBACK_ASKABLE_LIVE_API_VOICE_MODEL_ID}`),
       ).toBe('flash-live-2_5');
       expect(resolveLiveApiVoiceProtocolProfile('models/gemini-2.5-flash')).toBe('flash-live-2_5');
     });
@@ -169,7 +170,7 @@ describe('live-api-voice (Sprint 5)', () => {
       vi.resetModules();
     });
 
-    it('ASKABLE_LIVE_API_VOICE_MODEL_ID defaults to 2.5 when env unset', async () => {
+    it('ASKABLE_LIVE_API_VOICE_MODEL_ID defaults to 3.1 when env unset', async () => {
       for (const key of envKeys) {
         delete process.env[key];
       }

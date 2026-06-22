@@ -68,7 +68,7 @@
     "perf:compare": "npm run perf:build && node scripts/perf/dist/cli.js compare"
   },
   "dependencies": {
-    "@google/genai": "^1.19.0",
+    "@google/genai": "^2.8.0",
     "@mui/x-charts": "^9.0.2",
     "@next/third-parties": "^16.0.7",
     "@prisma/client": "^6.13.0",

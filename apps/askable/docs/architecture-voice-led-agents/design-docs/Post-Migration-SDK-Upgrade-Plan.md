@@ -4,8 +4,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | Draft |
-| **Prerequisite** | [Gemini 3.1 Flash Live migration](./Gemini-3.1-Flash-Live-Migration-Plan.md) complete and stable in production |
+| **Status** | In progress — Steps 1–4 complete (CI automated); staging smoke pending |
+| **Prerequisite** | ✅ [Gemini 3.1 Flash Live migration](./Gemini-3.1-Flash-Live-Migration-Plan.md) complete (production default 3.1) |
+| **Last updated** | 2026-06-20 |
+| **Installed** | `@google/genai@2.9.0` (was `^1.19.0`; caret `^2.8.0` resolves to latest 2.x) |
 | **Current (Askable)** | `@google/genai` `^1.19.0` |
 | **Target** | `@google/genai` `^2.8.0` |
 | **Scope** | `apps/askable` (optional: align `onboarding-agent`, `onboard-voice-agent`) |
@@ -25,18 +27,29 @@
 
 ## Quick plan
 
-| Step | Action | Owner hint |
-|------|--------|------------|
-| 1 | Bump `apps/askable/package.json` → `"@google/genai": "^2.8.0"`; run install at repo root | Platform |
-| 2 | `npm run typecheck` + `npm run test:unit` in `apps/askable` | Dev |
-| 3 | Rebuild all widget bundles (`widget-build:*` scripts) | Dev |
-| 4 | Compare widget JS size before/after (`public/askable-native.js`, etc.) | Dev |
-| 5 | Staging smoke on **3.1 model** (unchanged model ID) | QA |
-| 6 | Production deploy; monitor 48h | Ops |
+| Step | Action | Status |
+|------|--------|--------|
+| 1 | Bump `apps/askable/package.json` → `"@google/genai": "^2.8.0"`; run install at repo root | ✅ |
+| 2 | `npm run typecheck` + `npm run test:unit` in `apps/askable` | ✅ No SDK-related code changes required |
+| 3 | Rebuild all widget bundles (`widget-build:*` scripts) | ✅ |
+| 4 | Compare widget JS size before/after | ✅ See [bundle sizes](#widget-bundle-sizes-post-upgrade) below |
+| 5 | Staging smoke on **3.1 model** (unchanged model ID) | ⏳ QA |
+| 6 | Production deploy; monitor 48h | ⏳ Ops |
 
-**Code changes expected:** Minimal to none if types/API surface unchanged. Fix any TypeScript or import breaks if the SDK tightened types.
+**Code changes:** `package.json` bump only (+ widget-session test expectation aligned to 3.1 default). No Live hook or SDK import breaks with v2.8.0.
 
 **Rollback:** Revert `package.json` + lockfile; redeploy previous artifact. Model stays on 3.1.
+
+### Widget bundle sizes (post-upgrade)
+
+| Bundle | Size (bytes) | Notes |
+|--------|-------------|--------|
+| `askable-native.js` | 590,594 | `@google/genai` 2.9.0 bundled |
+| `askable.js` | 591,661 | Rebuilt OK |
+| `askable-live.js` | 351,368 | Rebuilt OK (run `widget-build:askable-live` **last** — `clean: true` wipes `public/`) |
+| `widget.js` | 357,278 | No SDK |
+
+Record pre-upgrade baseline from prior release artifact if comparing >10% growth before production deploy.
 
 ---
 
@@ -65,11 +78,11 @@
 
 ### Automated (CI — must pass before staging)
 
-- [ ] `npm run typecheck` (askable)
-- [ ] `npm run test:unit`
+- [x] `npm run typecheck` (askable)
+- [x] `npm run test:unit`
 - [ ] `npm run test:integration`
 - [ ] `npm run test:regression`
-- [ ] All `widget-build:*` scripts complete without error
+- [x] All `widget-build:*` scripts complete without error
 
 ### Staging smoke — Live / voice (real API, model = 3.1)
 

@@ -206,7 +206,7 @@ describe('POST /api/askable/widget-session', () => {
     const [, fetchInit] = fetchMock.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(String(fetchInit.body));
     expect(body.config.liveConnectConstraints.model).toBe(
-      'models/gemini-2.5-flash-native-audio-preview-12-2025',
+      'models/gemini-3.1-flash-live-preview',
     );
   });
 
