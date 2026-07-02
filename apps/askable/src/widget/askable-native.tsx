@@ -21,7 +21,7 @@ import { createRoot, Root } from 'react-dom/client';
 import { useGeminiLiveNative } from '@/lib/hooks/useGeminiLiveNative';
 import { useGeminiLiveVoice } from '@/lib/hooks/useGeminiLiveVoice';
 import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
-import { NATIVE_AUDIO_WIDGET_GREETING_TEXT } from '@/lib/gemini-live/native-audio-live';
+import { LIVE_AUDIO_WIDGET_GREETING_TEXT } from '@/lib/gemini-live/live-audio';
 import { logger } from '@/lib/utils/logger';
 
 interface AskableWidgetConfig {
@@ -88,7 +88,7 @@ export function AskableNativeWidgetComponent(props: AskableNativeWidgetComponent
     language,
     apiKey,
     buildContext: systemPrompt ? () => systemPrompt : undefined,
-    initialGreetingText: NATIVE_AUDIO_WIDGET_GREETING_TEXT,
+    initialGreetingText: LIVE_AUDIO_WIDGET_GREETING_TEXT,
     onDisplayStateChange: setDisplayState,
   });
 

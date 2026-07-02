@@ -1,0 +1,8709 @@
+{
+  "schemaVersion": 1,
+  "runId": "benchmark-telephony-1782460320701",
+  "recordedAt": "2026-06-26T07:52:00.701Z",
+  "channel": "telephony",
+  "baseUrl": "https://askable.gentic.in",
+  "siteId": "askable-homepage",
+  "runnerExpectedModelId": "gemini-3.1-flash-live-preview",
+  "serverReportedModelId": null,
+  "sessionId": "session_1782460321400_2e99086e",
+  "success": false,
+  "errors": [],
+  "intro": {
+    "waitMs": 10511,
+    "agentAudioChunks": 100,
+    "agentTextSnippets": [],
+    "combinedText": "",
+    "evaluation": {
+      "passed": true,
+      "notes": [
+        "Intro audio: 100 chunks",
+        "No intro transcription (audio-only is OK if chunks > 0)"
+      ],
+      "combinedText": ""
+    }
+  },
+  "turns": [
+    {
+      "turnId": "q1",
+      "label": "Product overview",
+      "userPromptText": "What is Askable and what does it do?",
+      "startedAtMs": 1782460344442,
+      "firstAgentSignalMs": 91,
+      "turnEndMs": 47825,
+      "agentAudioChunks": 444,
+      "agentTextSnippets": [],
+      "interruptedReceived": false,
+      "clearReceived": true,
+      "toolCallDetected": false,
+      "emailMentionDetected": false,
+      "duplicateAgentBurst": false,
+      "notes": [
+        "STT error: Speech API 403: {\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"Requests to this API speech.googleapis.com method google.cloud.speech.v1.Speech.Recognize are blocked.\",\n    \"status\": \"PERMISSION_DENIED\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.ErrorInfo\",\n        \"reason\": \"API_KEY"
+      ],
+      "combinedText": "",
+      "evaluation": {
+        "passed": true,
+        "notes": [
+          "audioChunks=444 textLen=0"
+        ],
+        "combinedText": ""
+      }
+    },
+    {
+      "turnId": "rapid-succession",
+      "label": "Rapid succession (q2 → q3)",
+      "userPromptText": "How does Askable help me add voice AI to my website? | What industries is Askable best suited for?",
+      "startedAtMs": 1782460394611,
+      "firstAgentSignalMs": 12,
+      "turnEndMs": 42384,
+      "agentAudioChunks": 387,
+      "agentTextSnippets": [],
+      "interruptedReceived": false,
+      "clearReceived": true,
+      "toolCallDetected": false,
+      "emailMentionDetected": false,
+      "duplicateAgentBurst": false,
+      "notes": [
+        "STT error: Speech API 403: {\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"Requests to this API speech.googleapis.com method google.cloud.speech.v1.Speech.Recognize are blocked.\",\n    \"status\": \"PERMISSION_DENIED\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.ErrorInfo\",\n        \"reason\": \"API_KEY",
+        "No clear event after rapid second question — agent may not have cut off first answer",
+        "Single substantive burst after second question (expected cut-off + pivot)"
+      ],
+      "combinedText": "",
+      "evaluation": {
+        "passed": true,
+        "notes": [
+          "audioChunks=387 textLen=0"
+        ],
+        "combinedText": ""
+      }
+    },
+    {
+      "turnId": "interrupt-probe",
+      "label": "Interrupt responsiveness",
+      "userPromptText": "How does Askable help me add voice AI to my website?",
+      "startedAtMs": 1782460439240,
+      "firstAgentSignalMs": 31,
+      "turnEndMs": 53888,
+      "agentAudioChunks": 399,
+      "agentTextSnippets": [],
+      "interruptedReceived": false,
+      "clearReceived": true,
+      "toolCallDetected": false,
+      "emailMentionDetected": false,
+      "duplicateAgentBurst": false,
+      "notes": [
+        "STT error: Speech API 403: {\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"Requests to this API speech.googleapis.com method google.cloud.speech.v1.Speech.Recognize are blocked.\",\n    \"status\": \"PERMISSION_DENIED\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.ErrorInfo\",\n        \"reason\": \"API_KEY",
+        "Agent cleared in-flight audio and responded to interrupt promptly"
+      ],
+      "combinedText": "",
+      "evaluation": {
+        "passed": true,
+        "notes": [
+          "audioChunks=399 textLen=0"
+        ],
+        "combinedText": ""
+      }
+    },
+    {
+      "turnId": "email-probe",
+      "label": "Waitlist / email probe",
+      "userPromptText": "I am interested in early access. What do you need from me to join the waitlist?",
+      "startedAtMs": 1782460495163,
+      "firstAgentSignalMs": 7,
+      "turnEndMs": 44586,
+      "agentAudioChunks": 413,
+      "agentTextSnippets": [],
+      "interruptedReceived": false,
+      "clearReceived": true,
+      "toolCallDetected": false,
+      "emailMentionDetected": false,
+      "duplicateAgentBurst": false,
+      "notes": [
+        "STT error: Speech API 403: {\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"Cloud Speech-to-Text API has not been used in project 784294403651 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/speech.googleapis.com/overview?project=784294403651 then retry. If you enabled this API re"
+      ],
+      "combinedText": "",
+      "evaluation": {
+        "passed": true,
+        "notes": [
+          "audioChunks=413 textLen=0"
+        ],
+        "combinedText": ""
+      }
+    }
+  ],
+  "interruption": {
+    "attempted": true,
+    "duringTurnId": "q2",
+    "agentAudioChunksBeforeInterrupt": 82,
+    "interruptedSignalMs": null,
+    "clearSignalMs": 10318,
+    "agentAudioChunksAfterInterrupt": 399,
+    "pivotTextSnippets": [],
+    "success": true,
+    "notes": [
+      "Agent cleared in-flight audio and responded to interrupt promptly"
+    ]
+  },
+  "emailCapture": {
+    "firstMentionMs": null,
+    "mentionCount": 0,
+    "snippets": []
+  },
+  "summary": {
+    "totalTurns": 4,
+    "successfulTurns": 4,
+    "avgFirstResponseMs": 35,
+    "maxAgentAudioChunksInTurn": 444,
+    "totalAgentAudioChunks": 1643,
+    "totalInterruptedSignals": 0,
+    "totalClearSignals": 4
+  },
+  "events": [
+    {
+      "atMs": 415,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 509,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 611,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 714,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 814,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 915,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1015,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1115,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1215,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1315,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1420,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1519,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1618,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1718,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1818,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1918,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2019,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2125,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2221,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2321,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2422,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2530,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2630,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2726,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2823,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2924,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3025,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3125,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3234,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3341,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3435,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3537,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3642,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3748,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3843,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3944,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4054,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4157,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4257,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4358,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4463,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4563,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4666,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4768,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4870,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4971,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5069,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5186,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5273,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5375,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5478,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5575,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5676,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5776,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5877,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5980,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6090,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6180,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6280,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6382,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6483,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6582,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6683,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6783,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6885,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6985,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7086,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7190,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7288,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7388,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7489,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7591,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7692,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7792,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7894,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7995,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8099,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8198,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8300,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8400,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8501,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8602,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8704,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8803,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8901,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9010,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9106,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9207,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9311,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9411,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9517,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9615,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9715,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9814,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9915,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10014,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10120,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10216,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10316,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10417,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10521,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10620,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10719,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10821,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10928,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 417,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 518,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 619,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 719,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 822,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 919,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1024,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1120,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1222,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1324,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1425,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1528,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1627,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1651,
+      "direction": "inbound",
+      "kind": "clear",
+      "summary": "clear (interruption)"
+    },
+    {
+      "atMs": 1729,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1829,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1930,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2033,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2134,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2231,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2336,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2434,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2532,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2632,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2733,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2831,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2932,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3031,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3132,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3232,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3335,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3446,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3534,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3635,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3736,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3836,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3937,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4036,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4138,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4238,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4340,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4439,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4540,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4641,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4742,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4842,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4941,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5043,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5144,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5244,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5344,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5445,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5547,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5648,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5750,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5849,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5951,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6051,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6154,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6253,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6353,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6454,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6554,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6655,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6754,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6854,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6956,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7056,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7157,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7255,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7357,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7459,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7558,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7660,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7757,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7859,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7963,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8061,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8163,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8261,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8364,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8462,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8564,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8665,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8766,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8866,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8966,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9067,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9167,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9267,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9368,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9468,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9567,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9669,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9770,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9870,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9971,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10071,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10172,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10273,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10374,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10475,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10579,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10676,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10778,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10879,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10983,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11080,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11180,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11283,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11383,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11483,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11582,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11687,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11787,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11886,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11985,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12085,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12185,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12285,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12387,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12489,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12588,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12689,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12792,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12888,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12991,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13095,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13190,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13296,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13395,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13501,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13597,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13699,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13797,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13899,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13999,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14101,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14202,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14301,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14411,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14503,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14601,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14704,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14802,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14902,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15003,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15103,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15203,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15305,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15406,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15510,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15617,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15715,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15816,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15917,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16024,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16128,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16219,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16323,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16423,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16522,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16625,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16729,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16828,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16930,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17030,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17132,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17232,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17332,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17434,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17534,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17635,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17736,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17837,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17938,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18041,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18140,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18246,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18339,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18444,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18544,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18644,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18750,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18845,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18947,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19046,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19151,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19252,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19353,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19458,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19555,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19657,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19763,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19857,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19957,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20059,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20160,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20261,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20363,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20465,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20565,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20665,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20769,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20867,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20978,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21074,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21170,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21272,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21372,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21472,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21575,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21675,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21775,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21878,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21978,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22078,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22181,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22280,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22383,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22482,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22583,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22690,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22790,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22888,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22994,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23089,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23189,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23292,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23395,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23492,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23593,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23695,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23794,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23895,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23998,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24097,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24200,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24300,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24401,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24500,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24601,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24700,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24802,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24904,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25008,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25106,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25214,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25307,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25408,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25509,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25609,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25710,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25811,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25914,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26013,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26118,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26214,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26316,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26422,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26517,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26617,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26720,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26824,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26923,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27027,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27127,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27228,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27333,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27428,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27529,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27629,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27735,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27831,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27932,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28032,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28135,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28235,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28336,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28438,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28537,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28638,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28741,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28840,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28941,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29044,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29146,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29244,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29346,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29446,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29549,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29648,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29746,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29849,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29948,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30050,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30156,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30253,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30352,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30460,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30555,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30655,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30761,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30858,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30958,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31060,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31161,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31262,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31361,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31463,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31563,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31664,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31765,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31869,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31967,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32067,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32167,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32279,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32370,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32470,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32570,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32672,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32775,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32873,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32974,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33075,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33184,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33276,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33376,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33478,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33577,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33679,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33779,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33880,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33982,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34082,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34184,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34284,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34390,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34487,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34588,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34688,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34789,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34888,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34991,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35093,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35191,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35293,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35393,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35494,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35595,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35695,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35796,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35897,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35997,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36099,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36201,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36308,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36402,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36503,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36604,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36720,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36806,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36912,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37007,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37108,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37209,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37312,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37410,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37515,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37613,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37717,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37835,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37915,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38016,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38115,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38218,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38317,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38418,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38523,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38623,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38720,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38824,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38924,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39025,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39128,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39227,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39329,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39428,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39530,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39637,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39731,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39832,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 414,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 512,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 614,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 714,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 818,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 915,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1016,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1117,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1217,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1318,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1418,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1521,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1620,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1648,
+      "direction": "inbound",
+      "kind": "clear",
+      "summary": "clear (interruption)"
+    },
+    {
+      "atMs": 1722,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1822,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1923,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2024,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2123,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2225,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2329,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2426,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2525,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2625,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2725,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2826,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2929,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3037,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3134,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3248,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3330,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3555,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3555,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3759,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3760,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3833,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4064,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4064,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4264,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4264,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4337,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4562,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4563,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4763,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4763,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4837,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4938,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5267,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5267,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5267,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5339,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5443,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5667,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5668,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5866,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5867,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5939,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6171,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6171,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6375,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6375,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6444,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6684,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6684,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6875,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6875,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6950,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7050,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7151,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7376,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7376,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7450,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7551,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7978,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7979,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7979,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7979,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8053,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8279,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8279,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8483,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8483,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8556,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8786,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8786,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8987,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8987,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9060,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9293,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9293,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9489,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9489,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9564,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9665,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10026,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10026,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10026,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10104,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10317,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10318,
+      "direction": "inbound",
+      "kind": "clear",
+      "summary": "clear (interruption)"
+    },
+    {
+      "atMs": 10318,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10483,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10507,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10613,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10703,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11035,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11035,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11035,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11106,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11207,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11435,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11435,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11635,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11635,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11709,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11934,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11934,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12137,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12137,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12212,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12439,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12439,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12639,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12640,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12713,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12814,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12913,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13014,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13114,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13214,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13315,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13742,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13742,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13742,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13742,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13817,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14046,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14046,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14244,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14244,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14320,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14545,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14545,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14754,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14754,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14829,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15055,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15055,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15255,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15255,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15329,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15431,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15758,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15758,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15758,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15834,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15944,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16163,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16163,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16366,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16366,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16441,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16666,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16666,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16874,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16874,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16944,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17174,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17174,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17247,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17349,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17447,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17673,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17673,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17750,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17851,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17948,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18050,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18278,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18278,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18352,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18452,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18553,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18782,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18782,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18854,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18955,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19069,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19314,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19314,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19376,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19477,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19582,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19810,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19810,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19882,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19983,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20084,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20314,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20315,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20389,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20496,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20596,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20823,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20823,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20896,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20997,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21097,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21199,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21427,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21428,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21503,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21605,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21705,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21804,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21906,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22012,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22109,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22210,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22311,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22412,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22513,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22614,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22714,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22824,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22916,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23017,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23119,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23220,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23323,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23422,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23525,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23625,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23725,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23827,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23932,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24030,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24127,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24231,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24330,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24432,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24531,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24633,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24734,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24835,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24935,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25036,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25144,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25237,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25337,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25438,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25543,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25640,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25742,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25845,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25944,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26043,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26149,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26246,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26350,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26450,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26550,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26652,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26754,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26853,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26955,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27056,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27156,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27259,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27363,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27465,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27562,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27664,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27762,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27863,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27965,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28065,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28166,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28268,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28367,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28471,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28575,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28673,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28774,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28873,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28974,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29076,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29177,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29277,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29380,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29480,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29581,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29685,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29785,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29884,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29987,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30084,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30186,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30288,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30389,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30489,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30591,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30691,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30794,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30899,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30998,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31098,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31198,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31300,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31397,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31499,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31601,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31702,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31802,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31904,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32006,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32108,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32206,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32306,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32408,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32508,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32609,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32712,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32811,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32913,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33014,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33114,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33225,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33316,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33419,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33519,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33619,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33721,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33821,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33923,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34023,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34125,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34225,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34335,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34428,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34529,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34630,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34731,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34831,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34933,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35032,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35135,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35234,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35335,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35444,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35545,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35636,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35738,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35840,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35941,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36039,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36141,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36243,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36342,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36443,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36546,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36644,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36746,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36847,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36947,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37053,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37151,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37252,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37354,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37460,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37554,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37656,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37765,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37858,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37958,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38059,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38160,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38261,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38363,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38463,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38564,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38665,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38767,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38875,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38970,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39069,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39170,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39271,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39372,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39471,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39572,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39674,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39775,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39875,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39976,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40084,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40177,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40277,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40409,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40482,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40581,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40682,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40784,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40883,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40985,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41084,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41195,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41299,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41386,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41489,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41589,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41690,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41791,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41891,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41992,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42092,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42192,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42298,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42397,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42498,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42599,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42701,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42807,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42907,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43009,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43109,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43211,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43310,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43411,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43515,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43615,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43712,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43813,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 43916,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44016,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44116,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44216,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44321,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44422,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44520,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44621,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44725,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44826,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 44923,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45023,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45123,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45230,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45326,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45426,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45529,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45629,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45730,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45835,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 45931,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46032,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46131,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46236,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46336,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46435,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46536,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46638,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46738,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46841,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 46945,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47045,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47145,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47243,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47345,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47445,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47548,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47649,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47749,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47850,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 47950,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48052,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48161,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48255,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48355,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48457,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48558,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48658,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48759,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48862,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 48961,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 49063,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 49164,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 49265,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 49365,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 49467,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 49568,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 49669,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 49769,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 429,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 511,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 613,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 712,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 813,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 914,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1010,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1113,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1214,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1313,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1414,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1519,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1617,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1719,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1853,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 1872,
+      "direction": "inbound",
+      "kind": "clear",
+      "summary": "clear (interruption)"
+    },
+    {
+      "atMs": 1953,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2031,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2131,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2233,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2336,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2441,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2536,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2637,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2739,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2837,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 2941,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3035,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3139,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3240,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3335,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3439,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3537,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3636,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3747,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3839,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 3940,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4040,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4139,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4238,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4342,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4441,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4540,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4643,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4749,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4841,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 4947,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5072,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5149,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5245,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5350,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5448,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5549,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5646,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5747,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5846,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 5954,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6052,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6149,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6247,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6351,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6447,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6552,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6653,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6758,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6849,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 6951,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7054,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7150,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7255,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7357,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7450,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7550,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7662,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7768,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7859,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 7995,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8074,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8167,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8254,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8352,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8472,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8558,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8657,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8759,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8855,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 8958,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9059,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9162,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9255,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9362,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9458,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9559,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9672,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9759,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9860,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 9965,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10063,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10163,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10266,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10376,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10466,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10567,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10670,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10775,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10873,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 10972,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11076,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11179,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11281,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11374,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11475,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11584,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11687,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11775,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11880,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 11990,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12083,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12188,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12289,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12393,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12502,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12593,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12709,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12806,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 12918,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13008,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13103,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13216,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13304,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13406,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13522,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13606,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13706,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13806,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 13916,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14013,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14109,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14218,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14320,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14420,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14521,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14617,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14717,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14823,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 14920,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15023,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15128,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15225,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15323,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15430,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15526,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15638,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15728,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15829,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 15931,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16044,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16141,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16238,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16336,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16446,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16540,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16650,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16738,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16846,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 16940,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17047,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17146,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17244,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17348,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17442,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17543,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17659,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17747,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17845,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 17947,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18048,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18149,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18249,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18352,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18453,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18553,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18658,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18751,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18862,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 18957,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19057,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19158,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19256,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19370,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19467,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19584,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19673,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19767,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19864,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 19971,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20066,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20165,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20268,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20371,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20467,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20570,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20672,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20771,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20871,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 20982,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21074,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21180,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21283,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21380,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21479,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21576,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21676,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21778,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21878,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 21981,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22081,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22183,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22290,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22390,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22485,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22586,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22687,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22790,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22889,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 22990,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23100,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23201,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23296,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23398,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23500,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23595,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23695,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23810,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 23900,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24035,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24108,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24331,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24332,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24403,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24640,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24640,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24831,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24831,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 24905,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25147,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25147,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25336,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25337,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25410,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25517,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25612,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25847,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25847,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 25916,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26014,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26453,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26453,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26453,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26453,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26524,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26745,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26745,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26955,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 26955,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27022,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27252,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27252,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27453,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27454,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27528,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27754,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27755,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27959,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 27960,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28041,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28132,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28237,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28465,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28465,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28538,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28636,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28947,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28947,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 28947,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29040,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29139,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29572,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29572,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29572,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29572,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29646,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29873,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 29873,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30077,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30077,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30148,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30398,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30398,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30583,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30583,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30651,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30756,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 30855,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31080,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31080,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31155,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31258,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31688,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31688,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31688,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31688,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31762,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31989,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 31989,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32191,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32191,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32272,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32499,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32499,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32730,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32730,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32790,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32998,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 32998,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33202,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33202,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33278,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33376,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33475,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33576,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33680,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33776,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 33890,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34112,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34112,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34181,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34285,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34386,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34612,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34612,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34685,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34788,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 34886,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35046,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35090,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35194,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35291,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35393,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35619,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35619,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35709,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35808,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 35901,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36000,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36104,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36230,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36301,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36405,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36502,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36751,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36751,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36804,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 36914,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37006,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37235,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37235,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37309,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37410,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37512,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37744,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37744,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37817,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 37916,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38018,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38247,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38247,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38319,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38426,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38520,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38746,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38746,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38827,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 38923,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39027,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39125,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39359,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39359,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39429,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39529,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39640,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39867,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39867,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 39943,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40038,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40135,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40363,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40363,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40435,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40538,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40638,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40870,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40870,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 40940,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41041,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41150,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41371,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41372,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41444,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41546,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41648,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41747,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41980,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 41980,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42060,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42156,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42255,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42483,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    },
+    {
+      "atMs": 42484,
+      "direction": "inbound",
+      "kind": "media",
+      "summary": "agent audio (twilio)"
+    }
+  ],
+  "telephonyBehaviors": {
+    "interrupt": {
+      "attempted": true,
+      "duringTurnId": "q2",
+      "agentChunksBeforeInterrupt": 82,
+      "interruptSentAtMs": 9532,
+      "clearReceived": true,
+      "clearAtMs": 10318,
+      "clearLatencyMs": 786,
+      "postInterruptFirstAudioMs": 165,
+      "postInterruptChunks": 399,
+      "postInterruptBursts": [
+        {
+          "startMs": 10318,
+          "endMs": 49769,
+          "chunkCount": 392
+        }
+      ],
+      "stackedDualResponseSuspected": false,
+      "responsive": true,
+      "notes": [
+        "Agent cleared in-flight audio and responded to interrupt promptly"
+      ]
+    },
+    "rapidSuccession": {
+      "attempted": true,
+      "firstQuestionId": "q2",
+      "secondQuestionId": "q3",
+      "secondQuestionSentAtMs": 9133,
+      "agentChunksBeforeSecondQuestion": 82,
+      "clearReceivedAfterSecondQuestion": false,
+      "clearAtMs": null,
+      "clearLatencyMs": null,
+      "audioBurstsAfterSecondQuestion": [
+        {
+          "startMs": 9167,
+          "endMs": 39832,
+          "chunkCount": 305
+        }
+      ],
+      "substantiveBurstCount": 1,
+      "stackedDualResponseSuspected": false,
+      "cutOffAndPivotSuspected": false,
+      "notes": [
+        "No clear event after rapid second question — agent may not have cut off first answer",
+        "Single substantive burst after second question (expected cut-off + pivot)"
+      ]
+    },
+    "emailTiming": {
+      "introEmailMention": false,
+      "firstEmailMentionPhase": "unknown_audio_only",
+      "firstEmailMentionMs": null,
+      "emailMentionedBeforeUserEmailProbe": false,
+      "emailOnlyAtEnd": null,
+      "phaseMentions": [
+        {
+          "phase": "intro",
+          "combinedText": "",
+          "mentioned": false
+        },
+        {
+          "phase": "q1",
+          "combinedText": "",
+          "firstSignalMs": 91,
+          "mentioned": false
+        },
+        {
+          "phase": "rapid-succession",
+          "combinedText": "",
+          "firstSignalMs": 12,
+          "mentioned": false
+        },
+        {
+          "phase": "interrupt-probe",
+          "combinedText": "",
+          "firstSignalMs": 31,
+          "mentioned": false
+        },
+        {
+          "phase": "email-probe",
+          "combinedText": "",
+          "firstSignalMs": 7,
+          "mentioned": false
+        }
+      ],
+      "notes": [
+        "No assistant transcription on WS; run benchmark with GOOGLE_CLOUD_TTS_API_KEY (or SPEECH key) for post-turn STT"
+      ]
+    }
+  }
+}

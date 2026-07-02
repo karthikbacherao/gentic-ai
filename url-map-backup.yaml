@@ -1,0 +1,19 @@
+defaultService: regions/us-central1/backendServices/askable-app-internal-backend
+name: askable-app-internal-map
+hostRules:
+- hosts:
+  - app.internal
+  pathMatcher: app-matcher
+- hosts:
+  - wm.internal
+  pathMatcher: wm-matcher
+- hosts:
+  - knowledge.internal
+  pathMatcher: knowledge-matcher
+pathMatchers:
+- defaultService: regions/us-central1/backendServices/askable-app-internal-backend
+  name: app-matcher
+- defaultService: regions/us-central1/backendServices/askable-wm-internal-backend
+  name: wm-matcher
+- defaultService: regions/us-central1/backendServices/knowledge-source-internal-backend
+  name: knowledge-matcher

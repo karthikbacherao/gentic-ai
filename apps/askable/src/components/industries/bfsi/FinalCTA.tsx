@@ -17,6 +17,7 @@ import {
   Send,
   Rocket,
 } from '@mui/icons-material';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
 export default function FinalCTA() {
   const theme = useTheme();
@@ -71,6 +72,7 @@ export default function FinalCTA() {
       const data = await response.json();
 
       if (response.ok) {
+        reportLeadFormConversion();
         setSnackbar({
           open: true,
           message: 'Successfully requested your 3-Year ROI Projection! We\'ll be in touch soon.',

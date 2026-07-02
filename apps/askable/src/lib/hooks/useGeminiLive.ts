@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { GoogleGenAI, Modality, StartSensitivity, EndSensitivity, Type } from '@google/genai';
 import { ASKABLE_DEMO_MODEL_ID, ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
 import { useConversationTracker, generateSessionId, getVisitorInfo } from '@/lib/conversation-tracker';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
@@ -121,6 +122,7 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       const data = await response.json();
       
       if (response.ok) {
+        reportLeadFormConversion();
         return {
           success: true,
           message: data.message || 'Successfully joined the waitlist!',

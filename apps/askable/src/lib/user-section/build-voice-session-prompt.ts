@@ -16,7 +16,7 @@ import { reportSystemPromptSizing } from '@/prompts/report-system-sizing';
 import { buildAgentSessionUserSection } from './build-agent-session-user-section';
 import { fetchAgentPromptContext } from './fetch-agent-prompt-context';
 import { logVoiceSessionPromptDebug } from './log-voice-session-prompt-debug';
-import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/native-audio-live';
+import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/live-audio';
 
 const logger = createLogger('voice-session-prompt');
 

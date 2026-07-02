@@ -16,6 +16,7 @@ import {
   Email,
   Send,
 } from '@mui/icons-material';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
 export default function WaitlistSignup() {
   const theme = useTheme();
@@ -37,6 +38,7 @@ export default function WaitlistSignup() {
       });
 
       if (response.ok) {
+        reportLeadFormConversion();
         setSnackbar({
           open: true,
           message: 'Successfully joined the waitlist! We\'ll be in touch soon.',

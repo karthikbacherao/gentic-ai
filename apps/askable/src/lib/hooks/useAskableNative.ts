@@ -13,12 +13,12 @@ import { useCallback, useRef, useState } from 'react';
 import { GoogleGenAI, LiveServerMessage, Session } from '@google/genai';
 import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import {
-  buildNativeAudioConnectConfig,
+  buildLiveAudioConnectConfig,
   collectInlineAudioDataFromParts,
   getModelTurnParts,
-  NATIVE_AUDIO_WIDGET_GREETING_TEXT,
+  LIVE_AUDIO_WIDGET_GREETING_TEXT,
   sendLiveTextInput,
-} from '@/lib/gemini-live/native-audio-live';
+} from '@/lib/gemini-live/live-audio';
 import { logger } from '@/lib/utils/logger';
 
 type LiveNativeStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
@@ -50,7 +50,7 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
   const apiKey = options.apiKey;
   const buildContext = options.buildContext;
   const initialGreetingText =
-    options.initialGreetingText ?? NATIVE_AUDIO_WIDGET_GREETING_TEXT;
+    options.initialGreetingText ?? LIVE_AUDIO_WIDGET_GREETING_TEXT;
 
   const [status, setStatus] = useState<LiveNativeStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -219,7 +219,7 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
         // ignore and keep default
       }
 
-      const cfg = buildNativeAudioConnectConfig({
+      const cfg = buildLiveAudioConnectConfig({
         voiceName: effectiveVoiceName,
         includeTools: false,
         systemInstructionText: buildContext?.(),

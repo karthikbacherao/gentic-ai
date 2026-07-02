@@ -10,6 +10,7 @@ import {
   Stack,
   Snackbar,
 } from '@mui/material';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
 const DEMO_SOURCE = 'demo-landing';
 
@@ -48,6 +49,7 @@ export default function DemoSignupForm() {
       });
       const data = await response.json();
       if (response.ok) {
+        reportLeadFormConversion();
         setMessage(data.message || 'Thanks! We’ll reach out to schedule your demo.');
         setIsError(false);
         form.reset();

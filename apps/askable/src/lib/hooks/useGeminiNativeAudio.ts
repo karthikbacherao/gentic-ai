@@ -9,7 +9,7 @@ import {
   EndSensitivity,
 } from '@google/genai';
 import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
-import { sendLiveTextInput } from '@/lib/gemini-live/native-audio-live';
+import { sendLiveTextInput } from '@/lib/gemini-live/live-audio';
 // note: avoid Node-only imports; this hook runs in the browser
 
 // NOTE: This hook is intended for server/Node.js environments.

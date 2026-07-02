@@ -40,6 +40,59 @@ alias agent-runtime-kube-restart-all='agent-runtime-kube-restart-super; agent-ru
 
 alias agent-runtime-kube-rollout-all='kubectl rollout status deploy/agent-runtime-super -n gentic-super; kubectl rollout status deploy/agent-runtime-system -n gentic-system; kubectl rollout status statefulset/agent-runtime-nats -n gentic-system; kubectl rollout status deploy/agent-runtime-worker -n gentic-workers; kubectl rollout status deploy/agent-runtime-wm-dispatch-bridge -n gentic-workers'
 
+# --- Stop / start all workloads (pause KEDA + scale NATS) ---
+
+agent-runtime-kube-stop-all() {
+  echo "Pausing KEDA ScaledObjects (scale deployments to 0)..."
+  kubectl annotate scaledobject agent-runtime-super -n gentic-super \
+    autoscaling.keda.sh/paused=true autoscaling.keda.sh/paused-replicas=0 --overwrite
+  kubectl annotate scaledobject agent-runtime-system -n gentic-system \
+    autoscaling.keda.sh/paused=true autoscaling.keda.sh/paused-replicas=0 --overwrite
+  kubectl annotate scaledobject agent-runtime-worker -n gentic-workers \
+    autoscaling.keda.sh/paused=true autoscaling.keda.sh/paused-replicas=0 --overwrite
+  kubectl annotate scaledobject agent-runtime-wm-dispatch-bridge -n gentic-workers \
+    autoscaling.keda.sh/paused=true autoscaling.keda.sh/paused-replicas=0 --overwrite
+  echo "Scaling NATS to 0..."
+  kubectl scale statefulset/agent-runtime-nats -n gentic-system --replicas=0
+  echo "Stopped: super, system, worker, bridge (KEDA paused), NATS"
+}
+
+agent-runtime-kube-start-all() {
+  echo "Starting NATS..."
+  kubectl scale statefulset/agent-runtime-nats -n gentic-system --replicas=1
+  kubectl rollout status statefulset/agent-runtime-nats -n gentic-system --timeout=180s
+  echo "Resuming KEDA ScaledObjects (restores min replicas from spec)..."
+  kubectl annotate scaledobject agent-runtime-super -n gentic-super \
+    autoscaling.keda.sh/paused- autoscaling.keda.sh/paused-replicas- 2>/dev/null || true
+  kubectl annotate scaledobject agent-runtime-system -n gentic-system \
+    autoscaling.keda.sh/paused- autoscaling.keda.sh/paused-replicas- 2>/dev/null || true
+  kubectl annotate scaledobject agent-runtime-worker -n gentic-workers \
+    autoscaling.keda.sh/paused- autoscaling.keda.sh/paused-replicas- 2>/dev/null || true
+  kubectl annotate scaledobject agent-runtime-wm-dispatch-bridge -n gentic-workers \
+    autoscaling.keda.sh/paused- autoscaling.keda.sh/paused-replicas- 2>/dev/null || true
+  agent-runtime-kube-rollout-all
+}
+
+# --- GKE cluster stop / start (saves control-plane + node cost; ~5–10 min each way) ---
+# Override: export GENTIC_GKE_CLUSTER=... GENTIC_GKE_REGION=... GENTIC_GCP_PROJECT=...
+
+agent-runtime-gke-stop() {
+  local cluster="${GENTIC_GKE_CLUSTER:-gentic-cluster}"
+  local region="${GENTIC_GKE_REGION:-us-central1}"
+  local project="${GENTIC_GCP_PROJECT:-gentic-451209}"
+  gcloud container clusters stop "${cluster}" --region="${region}" --project="${project}"
+}
+
+agent-runtime-gke-start() {
+  local cluster="${GENTIC_GKE_CLUSTER:-gentic-cluster}"
+  local region="${GENTIC_GKE_REGION:-us-central1}"
+  local project="${GENTIC_GCP_PROJECT:-gentic-451209}"
+  gcloud container clusters start "${cluster}" --region="${region}" --project="${project}"
+  echo "Waiting for API server..."
+  kubectl cluster-info
+  agent-runtime-kube-start-all
+}
+
 # --- Logs (snapshot) ---
 
 alias agent-runtime-kube-logs-super='kubectl logs -n gentic-super deploy/agent-runtime-super --tail=120'

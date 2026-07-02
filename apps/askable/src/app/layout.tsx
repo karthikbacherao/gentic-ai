@@ -1,15 +1,17 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import ClientThemeProvider from '../components/ClientThemeProvider';
 import { AuthProvider } from '../contexts/AuthContext';
 import StructuredData from '../components/StructuredData';
 import { GoogleTagManager } from '@next/third-parties/google'
 import { GoogleAnalytics } from '@next/third-parties/google'
 
-// set App GTM and GA id
-const gtmId="GTM-P6JKX3BB";
+// set App GTM, GA, and Google Ads ids
+const gtmId = "GTM-P6JKX3BB";
 //const gaId="G-QL0BGLSCGP"; 
-const gaId="G-VERXP2E4Q5";
+const gaId = "G-VERXP2E4Q5";
+const googleAdsId = "AW-18270508663";
 //const gaId = settings.gaId;
 
 import { homepageMetadata } from './page-metadata';
@@ -99,8 +101,21 @@ export default function RootLayout({
             {children}
           </AuthProvider>
         </ClientThemeProvider>
-				<GoogleTagManager gtmId={gtmId} />
-      	<GoogleAnalytics gaId={gaId} />
+        <GoogleTagManager gtmId={gtmId} />
+        <GoogleAnalytics gaId={gaId} />
+        <Script
+          async
+          src={`https://www.googletagmanager.com/gtag/js?id=${googleAdsId}`}
+          strategy="afterInteractive"
+        />
+        <Script id="google-ads-gtag" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', '${googleAdsId}');
+          `}
+        </Script>
       </body>
     </html>
   );

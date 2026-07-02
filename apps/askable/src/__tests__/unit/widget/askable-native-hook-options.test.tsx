@@ -27,7 +27,7 @@ vi.mock('@/lib/utils/logger', () => ({
 }));
 
 import { AskableNativeWidgetComponent } from '@/widget/askable-native';
-import { NATIVE_AUDIO_WIDGET_GREETING_TEXT } from '@/lib/gemini-live/native-audio-live';
+import { LIVE_AUDIO_WIDGET_GREETING_TEXT } from '@/lib/gemini-live/live-audio';
 
 const defaultHookReturn = {
   status: 'idle' as const,
@@ -65,7 +65,7 @@ describe('AskableNativeWidgetComponent (GAP-07)', () => {
     };
 
     expect(options.apiKey).toBe('ephemeral-token');
-    expect(options.initialGreetingText).toBe(NATIVE_AUDIO_WIDGET_GREETING_TEXT);
+    expect(options.initialGreetingText).toBe(LIVE_AUDIO_WIDGET_GREETING_TEXT);
     expect(options.buildContext).toBeTypeOf('function');
     expect(options.buildContext?.('en')).toBe('TENANT_SYSTEM_PROMPT_FROM_SERVER');
   });

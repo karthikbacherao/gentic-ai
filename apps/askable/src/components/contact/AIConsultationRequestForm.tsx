@@ -15,6 +15,7 @@ import {
   Typography,
 } from '@mui/material';
 import { askableContactPageContent } from '@/cms/askable-contact';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
 export default function AIConsultationRequestForm() {
   const content = askableContactPageContent.consultationForm;
@@ -65,6 +66,7 @@ export default function AIConsultationRequestForm() {
       }
 
       setMessage(content.successMessage);
+      reportLeadFormConversion();
       setFullName('');
       setWorkEmail('');
       setCompanyWebsite('');

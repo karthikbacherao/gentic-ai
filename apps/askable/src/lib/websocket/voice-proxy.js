@@ -74,15 +74,15 @@ try {
   }
 }
 
-/** Shared Gemini 3.1 native-audio helpers (parity with gemini-connection.ts). */
-let nativeAudioLiveHelpers = null;
+/** Shared Gemini 3.1 live-audio helpers (parity with gemini-connection.ts). */
+let liveAudioHelpers = null;
 try {
-  nativeAudioLiveHelpers = require('@/lib/gemini-live/native-audio-live');
+  liveAudioHelpers = require('@/lib/gemini-live/live-audio');
 } catch {
   try {
-    nativeAudioLiveHelpers = require('../gemini-live/native-audio-live');
+    liveAudioHelpers = require('../gemini-live/live-audio');
   } catch {
-    nativeAudioLiveHelpers = {
+    liveAudioHelpers = {
       appendToolCallVoiceUxHint: (description) => description,
       messageHasToolCall: (message) => {
         const toolCall = message.toolCall || message.tool_call;
@@ -92,7 +92,7 @@ try {
       shouldPlayModelTurnAudio: (toolInFlight, hasToolCallInMessage) =>
         !toolInFlight && !hasToolCallInMessage,
       executeWithVoiceToolTimeout: async (operation) => operation(),
-      NATIVE_AUDIO_TOOL_TIMEOUT_MS: 10_000,
+      LIVE_AUDIO_TOOL_TIMEOUT_MS: 10_000,
     };
   }
 }
@@ -101,8 +101,8 @@ const {
   messageHasToolCall,
   shouldPlayModelTurnAudio,
   executeWithVoiceToolTimeout,
-  NATIVE_AUDIO_TOOL_TIMEOUT_MS,
-} = nativeAudioLiveHelpers;
+  LIVE_AUDIO_TOOL_TIMEOUT_MS,
+} = liveAudioHelpers;
 
 /** Live API voice protocol profiles (Sprint 5 — frozen 2.5 + additive 3.1). */
 let liveApiVoice = null;
@@ -2343,7 +2343,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               }
               
                 return functionResponses;
-              }, NATIVE_AUDIO_TOOL_TIMEOUT_MS);
+              }, LIVE_AUDIO_TOOL_TIMEOUT_MS);
 
               const functionResponses =
                 handlerResult &&

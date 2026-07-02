@@ -8,18 +8,18 @@ import { useCallback, useRef, useState } from 'react';
 import { GoogleGenAI, LiveServerMessage, Session } from '@google/genai';
 import { ASKABLE_AGENT_SYSTEM_PROMPT, getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import {
-  buildNativeAudioConnectConfig,
+  buildLiveAudioConnectConfig,
   collectInlineAudioDataFromParts,
   collectTextFromParts,
   getModelTurnParts,
-  handleNativeAudioFunctionCalls,
+  handleLiveAudioFunctionCalls,
   messageHasToolCall,
-  NATIVE_AUDIO_GREETING_TEXT,
-  NativeAudioDisplayState,
+  LIVE_AUDIO_GREETING_TEXT,
+  LiveAudioDisplayState,
   sendLiveTextInput,
   shouldPlayModelTurnAudio,
   submitUserEmailToWaitlist,
-} from '@/lib/gemini-live/native-audio-live';
+} from '@/lib/gemini-live/live-audio';
 import { logger } from '@/lib/utils/logger';
 import { useConversationTracker, generateSessionId, getVisitorInfo } from '@/lib/conversation-tracker';
 
@@ -30,7 +30,7 @@ export type UseGeminiLiveNativeOptions = {
   languageCode?: string;
   voiceName?: string;
   language?: string; // e.g., 'en', 'hi', 'ta' etc. (maps to BCP-47 like useGeminiLive)
-  onDisplayStateChange?: (state: NativeAudioDisplayState) => void;
+  onDisplayStateChange?: (state: LiveAudioDisplayState) => void;
   buildContext?: (languageShort?: string) => string; // Optional custom context builder
   /** Greeting nudge sent via sendRealtimeInput after connect (defaults to demo greeting). */
   initialGreetingText?: string;
@@ -48,7 +48,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
   const voiceName = options.voiceName || 'Orus';
   const onDisplayStateChange = options.onDisplayStateChange;
   const customBuildContext = options.buildContext;
-  const initialGreetingText = options.initialGreetingText ?? NATIVE_AUDIO_GREETING_TEXT;
+  const initialGreetingText = options.initialGreetingText ?? LIVE_AUDIO_GREETING_TEXT;
   const apiKey = options.apiKey; // Optional API key override for ephemeral tokens
   const agentId = options.agentId;
   const tenantId = options.tenantId;
@@ -457,7 +457,7 @@ export function useGeminiLiveNative(options: UseGeminiLiveNativeOptions = {}) {
 
     logger.debug('Tool call received', { count: functionCalls.length });
 
-    const results = await handleNativeAudioFunctionCalls({
+    const results = await handleLiveAudioFunctionCalls({
       functionCalls,
       submitEmail: submitUserEmailToWaitlist,
       onDisplayStateChange,
@@ -736,7 +736,7 @@ IMPORTANT: When the user provides their email address, you MUST use the postUser
         // Fallback to provided/default voiceName on any parsing issues
       }
 
-      const cfg = buildNativeAudioConnectConfig({
+      const cfg = buildLiveAudioConnectConfig({
         voiceName: effectiveVoiceName,
         includeTools: true,
         systemInstructionText: resolveConnectSystemInstruction(language),

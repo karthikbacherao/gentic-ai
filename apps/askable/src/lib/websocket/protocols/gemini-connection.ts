@@ -15,8 +15,8 @@ import {
   appendToolCallVoiceUxHint,
   executeWithVoiceToolTimeout,
   messageHasToolCall,
-  NATIVE_AUDIO_TOOL_TIMEOUT_MS,
-} from '@/lib/gemini-live/native-audio-live';
+  LIVE_AUDIO_TOOL_TIMEOUT_MS,
+} from '@/lib/gemini-live/live-audio';
 import { forwardGeminiConnectionModelTurnAudio } from '@/lib/gemini-live/gemini-connection-audio-forward';
 import {
   buildFlashLive25GeminiConnectionGreetingMessage,
@@ -436,7 +436,7 @@ export function createGeminiConnection(
             try {
               const handlerResult = await executeWithVoiceToolTimeout(
                 () => callbacks.onToolCall!(functionCalls),
-                NATIVE_AUDIO_TOOL_TIMEOUT_MS,
+                LIVE_AUDIO_TOOL_TIMEOUT_MS,
               );
               const functionResponses: GeminiFunctionResponse[] =
                 handlerResult &&

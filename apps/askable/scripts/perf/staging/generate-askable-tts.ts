@@ -10,6 +10,10 @@ const QUESTIONS = [
   'How quickly can I get an Askable voice agent live on my site?',
 ];
 
+/** Short barge-in clip for telephony/website interrupt benchmarks. */
+export const INTERRUPT_QUESTION =
+  'Actually, stop — can you just tell me about pricing instead?';
+
 function getApiKey(): string | null {
   return (
     process.env.GOOGLE_CLOUD_TTS_API_KEY ||
@@ -129,6 +133,15 @@ async function main(): Promise<void> {
       bytes: pcmBytes.length,
     });
   }
+
+  process.stdout.write('[perf-tts] generating interrupt pivot clip\n');
+  const interruptBase64 = await synthesizeLinear16(INTERRUPT_QUESTION, apiKey);
+  const interruptPcm = Buffer.from(interruptBase64, 'base64');
+  await fs.writeFile(path.join(outDir, 'askable-interrupt.linear16.b64'), interruptBase64, 'utf8');
+  await fs.writeFile(
+    path.join(outDir, 'askable-interrupt.wav'),
+    buildWavFromPcm16(interruptPcm, 16000),
+  );
 
   await fs.writeFile(
     path.join(outDir, 'manifest.json'),

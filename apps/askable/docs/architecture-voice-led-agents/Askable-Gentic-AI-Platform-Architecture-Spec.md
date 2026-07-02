@@ -3,7 +3,9 @@
 |--------|--------|
 | **Author** | Karthik Bacherao |
 | **Date** | April 30, 2026 |
-| **Status** | Draft |
+| **Version** | **1.0** |
+| **Status** | **Approved** |
+| **Approved** | June 23, 2026 |
 | **Audience** | Architects, principal engineers, security and compliance reviewers, product and platform leads |
 
 ## Scope summary
@@ -31,6 +33,10 @@
 13. **Part B9 - Multimodal orchestration and voice-led interaction model**  
 14. **Part C - Architecture requirements and other considerations**  
 15. **Part D - Evolution, risks, and appendices**
+
+#### ARCH1. Platform architecture specification
+
+This document is the **approved canonical architecture** for the Askable by Gentic AI platform. Downstream design documents, build plans, and ADRs **must not** contradict it without an explicit ADR and coordinated updates to dependent specs. Changes after approval require a **version bump** in **Document history** and reviewer sign-off.
 
 ---
 
@@ -817,3 +823,10 @@ The platform must evolve through versioned contracts for agent definitions, work
 | `assets/Gentic-Workflow-Architecture-2a50c6f4-6c88-4dbc-a396-551cf3073d1b.png` | Workflow definition-to-execution lifecycle (durability, orchestration, interruptions) |
 | `assets/B6-agent-orchestration-373f4ff4-2158-4718-b545-899770a98826.png` | B6 workflow orchestration runtime architecture (phases, scheduling, durable execution) |
 | `assets/B7-agent-execution-runtime-aecc1a07-8152-465a-a148-9c00118e3c46.png` | B7 execution runtime architecture (control/data planes, guardrails, pod isolation) |
+
+### Document history
+
+| Version | Date | Notes |
+|---------|------|--------|
+| 0.1 | 2026-04-30 | Initial draft — Parts A–D, subsystem boundaries B1–B9, cross-cutting requirements |
+| **1.0** | **2026-06-23** | **Approved** — canonical platform architecture; normative for Phase 1 design docs and build plan |

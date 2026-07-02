@@ -10,6 +10,7 @@ import {
   Stack,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
 const StyledTextField = styled(TextField)(({ theme }) => ({
   '& .MuiOutlinedInput-root': {
@@ -77,6 +78,7 @@ export const WaitlistForm: React.FC<WaitlistFormProps> = ({
       const data = await response.json();
 
       if (response.ok) {
+        reportLeadFormConversion();
         setMessage(data.message || 'Successfully joined the waitlist!');
         setIsError(false);
         setEmail('');

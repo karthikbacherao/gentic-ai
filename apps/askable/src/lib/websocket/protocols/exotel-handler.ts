@@ -161,6 +161,23 @@ export function isConversationClosureMessage(agentText: string): boolean {
   return closurePhrases.some((phrase) => text.includes(phrase));
 }
 
+/** Forward Gemini transcripts to telephony WS clients (benchmarks, debug tooling). */
+export function sendTelephonyTranscriptToClient(
+  clientWs: WebSocket,
+  role: 'assistant' | 'user',
+  text: string,
+): void {
+  const trimmed = text?.trim();
+  if (!trimmed || clientWs.readyState !== WebSocket.OPEN) return;
+
+  const payload =
+    role === 'assistant'
+      ? { type: 'text', text: trimmed, role: 'assistant' }
+      : { type: 'userTranscript', text: trimmed, role: 'user' };
+
+  clientWs.send(JSON.stringify(payload));
+}
+
 // 🧪 QUICK TEST: Pre-recorded audio "Hello" base64 string (legacy support for μ-law)
 // Replace this with your actual "Hello" audio sample if you have one
 // Format: 8kHz, 16-bit PCM (raw/slin) preferred, or legacy 8-bit μ-law (PCMU/G.711)
@@ -1984,33 +2001,42 @@ export async function handleExotelConnection(
       }
     },
     onTextReceived: (text: string) => {
-      // Exotel doesn't have a text message type
-      logger.debug('💬 [Exotel] Text from Gemini', { textLength: text.length });
-      
-      // Track assistant responses for call summary
       if (text && text.trim()) {
+        const trimmed = text.trim();
+        logger.info('💬 [Exotel] Assistant transcript', {
+          textLength: trimmed.length,
+          textPreview: trimmed.slice(0, 160),
+          sessionId: currentSession?.sessionId,
+        });
+        sendTelephonyTranscriptToClient(clientWs, 'assistant', trimmed);
         conversationTranscript.push({
           role: 'assistant',
-          content: text.trim(),
+          content: trimmed,
         });
         logger.debug('📝 [Exotel] Added assistant message to transcript', {
-          textLength: text.length,
+          textLength: trimmed.length,
           transcriptLength: conversationTranscript.length,
         });
       }
     },
     onUserInput: (text: string) => {
-      // Track user speech transcription for call summary
       if (text && text.trim()) {
+        const trimmed = text.trim();
+        logger.info('🎤 [Exotel] User transcript', {
+          textLength: trimmed.length,
+          textPreview: trimmed.slice(0, 160),
+          sessionId: currentSession?.sessionId,
+        });
+        sendTelephonyTranscriptToClient(clientWs, 'user', trimmed);
         conversationTranscript.push({
           role: 'user',
-          content: text.trim(),
+          content: trimmed,
         });
         logger.debug('📝 [Exotel] Added user message to transcript', {
-          textLength: text.length,
+          textLength: trimmed.length,
           transcriptLength: conversationTranscript.length,
         });
-        
+
         // Reset no-response timeout since user is responding
         resetNoResponseTimeout();
       }
@@ -2865,6 +2891,8 @@ export async function handleExotelConnection(
                 
                 // Reset silence timer - user is still speaking
                 resetSilenceTimer();
+                // Inbound audio counts as user activity (transcription may arrive later).
+                resetNoResponseTimeout();
                 
                 if (rawMessageCounter <= 5 || rawMessageCounter % 50 === 0) {
                   logger.debug('📤 [Exotel] Audio sent to Gemini successfully', {

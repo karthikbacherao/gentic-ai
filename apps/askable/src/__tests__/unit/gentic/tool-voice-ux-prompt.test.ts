@@ -8,9 +8,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
-import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/native-audio-live';
+import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/live-audio';
 
-describe('native audio tool-call voice UX prompts (TC-U-12)', () => {
+describe('live audio tool-call voice UX prompts (TC-U-12)', () => {
   it('ASKABLE_AGENT_SYSTEM_PROMPT includes TOOL_CALL_VOICE_UX block', () => {
     expect(ASKABLE_AGENT_SYSTEM_PROMPT).toContain('[TOOL_CALL_VOICE_UX]');
     expect(ASKABLE_AGENT_SYSTEM_PROMPT).toContain(TOOL_CALL_VOICE_UX_INSTRUCTION);

@@ -12,7 +12,7 @@ import {
   getModelTurnPartsFromWsMessage,
   messageHasToolCall,
   shouldPlayModelTurnAudio,
-} from './native-audio-live';
+} from './live-audio';
 
 export type GeminiConnectionAudioCallbacks = {
   onAudioReceived: (audioData: string, mimeType: string) => void;

@@ -2,9 +2,9 @@
  * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
  * All rights reserved.
  *
- * @module askable/gemini-live/native-audio-live
+ * @module askable/gemini-live/live-audio
  *
- * Shared Gemini Live native-audio protocol helpers: multi-part turn parsing,
+ * Shared Gemini Live audio protocol helpers: multi-part turn parsing,
  * connect config (thinkingLevel minimal), and 3.1-compatible text input.
  */
 
@@ -14,17 +14,18 @@ import {
   StartSensitivity,
   Type,
 } from '@google/genai';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
-/** Greeting nudge for demo / homepage native audio (sent via sendRealtimeInput). */
-export const NATIVE_AUDIO_GREETING_TEXT =
+/** Greeting nudge for demo / homepage live audio (sent via sendRealtimeInput). */
+export const LIVE_AUDIO_GREETING_TEXT =
   "You're now connected with the user. Start by introducing yourself.";
 
 /** Shorter greeting nudge for embedded widgets (system prompt from server/token). */
-export const NATIVE_AUDIO_WIDGET_GREETING_TEXT =
+export const LIVE_AUDIO_WIDGET_GREETING_TEXT =
   'The user has just started a new conversation. Greet them briefly and naturally.';
 
 /** Max wait for voice tool handlers (Gemini 3.1 blocking semantics). */
-export const NATIVE_AUDIO_TOOL_TIMEOUT_MS = 10_000;
+export const LIVE_AUDIO_TOOL_TIMEOUT_MS = 10_000;
 
 /** System-prompt block: agent must speak a hold phrase before every tool call. */
 export const TOOL_CALL_VOICE_UX_INSTRUCTION = `[TOOL_CALL_VOICE_UX]
@@ -40,7 +41,7 @@ export function appendToolCallVoiceUxHint(description: string): string {
   return `${description.trim()} ${SUBMIT_USER_EMAIL_TOOL_HOLD_HINT}`;
 }
 
-export type NativeAudioDisplayState =
+export type LiveAudioDisplayState =
   | 'Connecting...'
   | 'Listening'
   | 'Speaking'
@@ -53,7 +54,7 @@ export type WaitlistSubmitResult =
   | { success: true; message?: string; id?: string }
   | { success: false; error: string };
 
-export type NativeAudioFunctionCall = {
+export type LiveAudioFunctionCall = {
   id: string;
   name: string;
   args?: Record<string, unknown>;
@@ -123,7 +124,7 @@ export function getServerContentFlags(message: {
   };
 }
 
-export type BuildNativeAudioConnectConfigInput = {
+export type BuildLiveAudioConnectConfigInput = {
   voiceName: string;
   /** Include waitlist tool declarations (demo agent). */
   includeTools?: boolean;
@@ -132,11 +133,11 @@ export type BuildNativeAudioConnectConfigInput = {
 };
 
 /**
- * Shared Live connect config for native-audio hooks.
+ * Shared Live connect config for live-audio hooks.
  * Uses thinkingLevel minimal for low-latency voice (3.1-ready; compatible with 2.5).
  */
-export function buildNativeAudioConnectConfig(
-  input: BuildNativeAudioConnectConfigInput,
+export function buildLiveAudioConnectConfig(
+  input: BuildLiveAudioConnectConfigInput,
 ): Record<string, unknown> {
   const cfg: Record<string, unknown> = {
     responseModalities: [Modality.AUDIO],
@@ -194,7 +195,7 @@ export function buildNativeAudioConnectConfig(
 /** Race an async operation against a voice-tool timeout. */
 export async function executeWithVoiceToolTimeout<T>(
   operation: () => Promise<T>,
-  timeoutMs: number = NATIVE_AUDIO_TOOL_TIMEOUT_MS,
+  timeoutMs: number = LIVE_AUDIO_TOOL_TIMEOUT_MS,
 ): Promise<T | { success: false; error: 'timeout' }> {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -209,13 +210,13 @@ export async function executeWithVoiceToolTimeout<T>(
   }
 }
 
-/** POST /api/waitlist with voice-tool timeout (demo native-audio path). */
+/** POST /api/waitlist with voice-tool timeout (demo live-audio path). */
 export async function submitUserEmailToWaitlist(
   email: string,
   options?: { timeoutMs?: number; fetchFn?: typeof fetch },
 ): Promise<WaitlistSubmitResult> {
   const fetchFn = options?.fetchFn ?? fetch;
-  const timeoutMs = options?.timeoutMs ?? NATIVE_AUDIO_TOOL_TIMEOUT_MS;
+  const timeoutMs = options?.timeoutMs ?? LIVE_AUDIO_TOOL_TIMEOUT_MS;
 
   const result = await executeWithVoiceToolTimeout(async () => {
     const response = await fetchFn('/api/waitlist', {
@@ -225,6 +226,7 @@ export async function submitUserEmailToWaitlist(
     });
     const data = (await response.json()) as { message?: string; id?: string; error?: string };
     if (response.ok) {
+      reportLeadFormConversion();
       return {
         success: true as const,
         message: data.message || 'Successfully joined the waitlist!',
@@ -243,26 +245,26 @@ export async function submitUserEmailToWaitlist(
   return { success: false, error: 'Network error. Please try again.' };
 }
 
-export type NativeAudioToolHandlerResult = {
+export type LiveAudioToolHandlerResult = {
   name: string;
   email?: string;
   result: WaitlistSubmitResult;
 };
 
 /**
- * Handle native-audio demo tool calls with blocking UX (3.1-ready).
+ * Handle live-audio demo tool calls with blocking UX (3.1-ready).
  * Sets display state before awaiting handlers; always sends toolResponse.
  */
-export async function handleNativeAudioFunctionCalls(input: {
-  functionCalls: NativeAudioFunctionCall[];
+export async function handleLiveAudioFunctionCalls(input: {
+  functionCalls: LiveAudioFunctionCall[];
   submitEmail: (email: string) => Promise<WaitlistSubmitResult>;
-  onDisplayStateChange?: (state: NativeAudioDisplayState) => void;
+  onDisplayStateChange?: (state: LiveAudioDisplayState) => void;
   sendToolResponse: (payload: {
     functionResponses: Array<{ id: string; name: string; response: unknown }>;
   }) => void | Promise<void>;
   isSessionOpen?: () => boolean;
   toolInFlightRef?: { current: boolean };
-}): Promise<NativeAudioToolHandlerResult[]> {
+}): Promise<LiveAudioToolHandlerResult[]> {
   const {
     functionCalls,
     submitEmail,
@@ -281,7 +283,7 @@ export async function handleNativeAudioFunctionCalls(input: {
   }
   onDisplayStateChange?.('Handling your request...');
 
-  const handlerResults: NativeAudioToolHandlerResult[] = [];
+  const handlerResults: LiveAudioToolHandlerResult[] = [];
   const responses: Array<{ id: string; name: string; response: unknown }> = [];
 
   try {

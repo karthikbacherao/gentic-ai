@@ -48,18 +48,18 @@ vi.mock('@/lib/conversation-tracker', () => ({
   getVisitorInfo: () => ({ userAgent: 'vitest' }),
 }));
 
-const handleNativeAudioFunctionCallsMock = vi.fn();
+const handleLiveAudioFunctionCallsMock = vi.fn();
 
-vi.mock('@/lib/gemini-live/native-audio-live', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/gemini-live/native-audio-live')>();
+vi.mock('@/lib/gemini-live/live-audio', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/gemini-live/live-audio')>();
   return {
     ...actual,
-    handleNativeAudioFunctionCalls: (...args: unknown[]) => handleNativeAudioFunctionCallsMock(...args),
+    handleLiveAudioFunctionCalls: (...args: unknown[]) => handleLiveAudioFunctionCallsMock(...args),
   };
 });
 
 import { useGeminiLiveNative } from '@/lib/hooks/useGeminiLiveNative';
-import { NATIVE_AUDIO_GREETING_TEXT } from '@/lib/gemini-live/native-audio-live';
+import { LIVE_AUDIO_GREETING_TEXT } from '@/lib/gemini-live/live-audio';
 
 function pcmBase64(samples = 4): string {
   const buf = new Int16Array(samples);
@@ -76,7 +76,7 @@ describe('useGeminiLiveNative (TC-U-03–U-06, TC-U-10)', () => {
     vi.clearAllMocks();
     createBufferSourceCallCount = 0;
     process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY = 'test-api-key';
-    handleNativeAudioFunctionCallsMock.mockResolvedValue([]);
+    handleLiveAudioFunctionCallsMock.mockResolvedValue([]);
 
     class MockAudioContext {
       currentTime = 0;
@@ -202,7 +202,7 @@ describe('useGeminiLiveNative (TC-U-03–U-06, TC-U-10)', () => {
       });
 
       expect(liveMocks.session.sendRealtimeInput).toHaveBeenCalledWith({
-        text: NATIVE_AUDIO_GREETING_TEXT,
+        text: LIVE_AUDIO_GREETING_TEXT,
       });
     });
   });
@@ -224,7 +224,7 @@ describe('useGeminiLiveNative (TC-U-03–U-06, TC-U-10)', () => {
         });
       });
 
-      expect(handleNativeAudioFunctionCallsMock).toHaveBeenCalled();
+      expect(handleLiveAudioFunctionCallsMock).toHaveBeenCalled();
       expect(createBufferSourceCallCount).toBe(0);
       expect(hook.result.current.isSpeaking).toBe(false);
     });

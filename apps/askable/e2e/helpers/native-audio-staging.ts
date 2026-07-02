@@ -6,6 +6,7 @@
  */
 
 export const STAGING_31_MODEL_ID = 'gemini-3.1-flash-live-preview';
+export const STAGING_25_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-12-2025';
 
 export function readConfiguredNativeAudioModelId(): string {
   return (

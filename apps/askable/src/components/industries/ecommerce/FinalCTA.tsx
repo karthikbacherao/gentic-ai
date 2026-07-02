@@ -16,6 +16,7 @@ import {
 import {
   Send,
 } from '@mui/icons-material';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
 export default function FinalCTA() {
   const theme = useTheme();
@@ -65,6 +66,7 @@ export default function FinalCTA() {
       const data = await response.json();
 
       if (response.ok) {
+        reportLeadFormConversion();
         setSnackbar({
           open: true,
           message: 'Successfully booked your demo! We\'ll be in touch soon.',

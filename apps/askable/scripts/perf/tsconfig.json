@@ -9,6 +9,6 @@
     "esModuleInterop": true,
     "resolveJsonModule": true
   },
-  "include": ["./**/*.ts"],
+  "include": ["./**/*.ts", "../../e2e/helpers/voice-model-benchmark*.ts"],
   "exclude": ["**/*.test.ts"]
 }

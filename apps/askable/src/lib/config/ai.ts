@@ -1,4 +1,4 @@
-import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/native-audio-live';
+import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/live-audio';
 
 // Centralized AI model configuration for Askable Demo components
 // Update here to change the model used by the Demo Agent only

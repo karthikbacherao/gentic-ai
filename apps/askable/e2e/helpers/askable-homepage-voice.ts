@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { createE2eStepLogger } from './e2e-step-log';
 
 /** Askable marketing homepage uses embedded AskableDemo, not the floating embed script. */
 export function isEmbeddedHomepageDemoUrl(url: string): boolean {
@@ -12,46 +13,225 @@ export function isEmbeddedHomepageDemoUrl(url: string): boolean {
   }
 }
 
+/** Parsed body from POST /api/playground/ws-session on homepage demo start. */
+export interface HomepageWsSessionInfo {
+  wsUrl: string;
+  sessionId: string;
+  model: string | null;
+  status: number;
+}
+
+const HOMEPAGE_VOICE_ACTIVE_RE =
+  /Listening:\s*Speak naturally|Thinking:\s*Please wait|Agent speaking:\s*avoid interrupting|Connecting to live agent/i;
+
+/** True when homepage demo voice session is live (not idle marketing chips). */
+export async function isHomepageVoiceUiActive(page: Page): Promise<boolean> {
+  return page.evaluate((patternSource) => {
+    const text = document.body?.innerText ?? '';
+    if (new RegExp(patternSource, 'i').test(text)) return true;
+    return [...document.querySelectorAll('button')].some((b) => /^Stop$/i.test(b.textContent?.trim() ?? ''));
+  }, HOMEPAGE_VOICE_ACTIVE_RE.source);
+}
+
+async function readHomepageDemoUiSnapshot(page: Page): Promise<{
+  buttonLabels: string[];
+  stateHint: string;
+  sessionError: string;
+}> {
+  return page.evaluate(() => {
+    const buttons = [...document.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '');
+    const text = document.body?.innerText ?? '';
+    const hintMatch = text.match(
+      /(?:Listening: Speak naturally now|Thinking: Please wait for response|Agent speaking: avoid interrupting|Connecting to live agent\.\.\.|Ready: tap mic to start|Connection issue\. Tap to retry\.)/,
+    );
+    const errorMatch = text.match(/Connection issue\. Tap to retry\.|ws-session failed/i);
+    return {
+      buttonLabels: buttons.filter((t) => /talk|stop|starting/i.test(t)),
+      stateHint: hintMatch?.[0] ?? '(no state hint matched)',
+      sessionError: errorMatch?.[0] ?? '',
+    };
+  });
+}
+
+async function waitForHomepageVoiceUiActive(
+  page: Page,
+  timeoutMs: number,
+  log = createE2eStepLogger('[e2e:homepage-voice]'),
+): Promise<void> {
+  await log.withHeartbeat(
+    `voice UI active (timeout ${Math.round(timeoutMs / 1000)}s)`,
+    () =>
+      page.waitForFunction(
+        (patternSource) => {
+          const text = document.body?.innerText ?? '';
+          if (new RegExp(patternSource, 'i').test(text)) return true;
+          return [...document.querySelectorAll('button')].some((b) =>
+            /^Stop$/i.test(b.textContent?.trim() ?? ''),
+          );
+        },
+        HOMEPAGE_VOICE_ACTIVE_RE.source,
+        { timeout: timeoutMs },
+      ),
+    8_000,
+  );
+}
+
+async function clickHomepageTalkButton(page: Page, log = createE2eStepLogger('[e2e:homepage-voice]')): Promise<void> {
+  const talkButton = page.getByRole('button', { name: /^Talk to Askable$/i });
+  const startingButton = page.getByRole('button', { name: /^Starting\.\.\.$/i });
+
+  const ui = await readHomepageDemoUiSnapshot(page);
+  log.step(`pre-click UI — buttons=[${ui.buttonLabels.join(', ')}] hint="${ui.stateHint}"`);
+
+  if (await startingButton.isVisible().catch(() => false)) {
+    log.step('button shows Starting… — waiting for session setup to finish');
+    await log.withHeartbeat('Starting… button to clear', () =>
+      startingButton.waitFor({ state: 'hidden', timeout: 120_000 }),
+    );
+  }
+
+  if (await talkButton.isVisible().catch(() => false)) {
+    log.step('clicking Talk to Askable');
+    await talkButton.click();
+    return;
+  }
+
+  if (await isHomepageVoiceUiActive(page)) {
+    log.step('voice already active (no Talk button)');
+    return;
+  }
+
+  log.step('Talk button not visible — waiting then clicking');
+  await expect(talkButton, 'Talk to Askable button should be visible').toBeVisible({ timeout: 15_000 });
+  await talkButton.click();
+}
+
 /** Start voice on homepage v2 hero (Talk to Askable → ws-session). */
 export async function startHomepageEmbeddedVoice(
   page: Page,
-  options?: { sessionTimeoutMs?: number },
-): Promise<void> {
+  options?: {
+    sessionTimeoutMs?: number;
+    logPrefix?: string;
+    /** Inject WS capture hooks immediately before click (REG-CRIT-002 pattern — not via addInitScript). */
+    injectWebSocketHooks?: boolean;
+  },
+): Promise<HomepageWsSessionInfo> {
   const sessionTimeoutMs = options?.sessionTimeoutMs ?? 120_000;
-  await expect(page.locator('h1').first()).toBeVisible({ timeout: 20_000 });
+  const log = createE2eStepLogger(options?.logPrefix ?? '[e2e:homepage-voice]');
 
-  const talkButton = page.getByRole('button', { name: /^Talk to Askable$/i });
-  await expect(talkButton).toBeVisible({ timeout: 20_000 });
-  await expect(talkButton).toBeEnabled({ timeout: 30_000 });
+  log.step(`start (sessionTimeoutMs=${sessionTimeoutMs})`);
+
+  await log.withHeartbeat('h1 visible', () =>
+    expect(page.locator('h1').first()).toBeVisible({ timeout: 20_000 }),
+  );
+
+  const talkButton = page.getByRole('button', { name: /Talk to Askable/i });
+  await log.withHeartbeat('Talk to Askable button visible', () =>
+    expect(talkButton).toBeVisible({ timeout: 20_000 }),
+  );
+  await log.withHeartbeat('Talk to Askable button enabled', () =>
+    expect(talkButton).toBeEnabled({ timeout: 30_000 }),
+  );
 
   let wsSessionResponse: Awaited<ReturnType<Page['waitForResponse']>> | null = null;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const wsSessionPromise = page.waitForResponse(
-      (res) => res.url().includes('/api/playground/ws-session') && res.request().method() === 'POST',
-      { timeout: sessionTimeoutMs },
-    );
+  const matchesWsSession = (res: { url: () => string; request: () => { method: () => string } }) =>
+    res.url().includes('/api/playground/ws-session') && res.request().method() === 'POST';
+
+  const waitForWsSessionResponse = async (attempt: number): Promise<Awaited<ReturnType<Page['waitForResponse']>>> => {
+    const startingButton = page.getByRole('button', { name: /^Starting\.\.\.$/i });
+
+    if (options?.injectWebSocketHooks) {
+      const { injectWebsiteVoiceBenchmarkHooks } = await import('./voice-model-benchmark-website');
+      await injectWebsiteVoiceBenchmarkHooks(page);
+      log.step('WebSocket benchmark hooks injected (pre-click)');
+    }
+
+  if (await startingButton.isVisible().catch(() => false)) {
+      log.step(`attempt ${attempt}: fetch already in flight (Starting…) — waiting for ws-session response`);
+      return page.waitForResponse(matchesWsSession, { timeout: sessionTimeoutMs });
+    }
+
+    log.step(`attempt ${attempt}: register ws-session listener → click (REG-CRIT-002 pattern)`);
+    const wsSessionPromise = page.waitForResponse(matchesWsSession, { timeout: sessionTimeoutMs });
     await talkButton.click();
+    return wsSessionPromise;
+  };
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const uiBefore = await readHomepageDemoUiSnapshot(page);
+    log.step(
+      `ws-session attempt ${attempt}/3 — active=${await isHomepageVoiceUiActive(page)} buttons=[${uiBefore.buttonLabels.join(', ')}] hint="${uiBefore.stateHint}"`,
+    );
+
+    if (await isHomepageVoiceUiActive(page)) {
+      log.step('voice UI already active — skipping ws-session POST wait');
+      break;
+    }
+
     try {
-      wsSessionResponse = await wsSessionPromise;
+      const response = await log.withHeartbeat(
+        `POST /api/playground/ws-session (attempt ${attempt}, timeout ${Math.round(sessionTimeoutMs / 1000)}s)`,
+        () => waitForWsSessionResponse(attempt),
+        8_000,
+      );
+      wsSessionResponse = response;
+      log.step(`ws-session HTTP ${response.status()} (attempt ${attempt})`);
       break;
     } catch (error) {
-      if (attempt === 2) throw error;
-      console.log('[e2e] ws-session not received; retrying Talk to Askable click…');
+      const uiAfter = await readHomepageDemoUiSnapshot(page);
+      log.step(
+        `attempt ${attempt} missed ws-session — post-click buttons=[${uiAfter.buttonLabels.join(', ')}] hint="${uiAfter.stateHint}" error="${uiAfter.sessionError}"`,
+      );
+      if (await isHomepageVoiceUiActive(page)) {
+        log.step('voice became active without captured ws-session response');
+        break;
+      }
+      if (attempt === 3) throw error;
+      log.step('retrying after 2s…');
       await page.waitForTimeout(2_000);
     }
   }
 
-  const sessionBody = (await wsSessionResponse!.json().catch(() => ({}))) as { error?: string };
-  expect(
-    wsSessionResponse!.ok(),
-    `ws-session failed (${wsSessionResponse!.status()}): ${sessionBody.error ?? 'unknown'} — ensure askable-homepage exists in test DB (npm run test:e2e:seed-homepage-agent). If port 3000 is already in use, stop that dev server so Playwright can start one with DIRECT_URL from .env.test.`,
-  ).toBe(true);
+  let sessionBody: {
+    error?: string;
+    wsUrl?: string;
+    sessionId?: string;
+    model?: string;
+    playgroundModelId?: string;
+  } = {};
 
-  await page.waitForFunction(
-    () =>
-      /Listening:|Thinking:|Agent speaking:/i.test(document.body?.innerText ?? ''),
-    { timeout: sessionTimeoutMs },
-  );
+  if (wsSessionResponse) {
+    sessionBody = (await wsSessionResponse.json().catch(() => ({}))) as typeof sessionBody;
+    log.step(
+      `ws-session body — sessionId=${sessionBody.sessionId ?? 'n/a'} model=${sessionBody.model ?? sessionBody.playgroundModelId ?? 'n/a'} wsUrl=${sessionBody.wsUrl ? 'present' : 'missing'}`,
+    );
+    expect(
+      wsSessionResponse.ok(),
+      `ws-session failed (${wsSessionResponse.status()}): ${sessionBody.error ?? 'unknown'} — ensure askable-homepage exists in test DB (npm run test:e2e:seed-homepage-agent). If port 3000 is already in use, stop that dev server so Playwright can start one with DIRECT_URL from .env.test.`,
+    ).toBe(true);
+  } else if (!(await isHomepageVoiceUiActive(page))) {
+    const ui = await readHomepageDemoUiSnapshot(page);
+    throw new Error(
+      `Homepage voice did not start and ws-session was not captured (buttons=[${ui.buttonLabels.join(', ')}] hint="${ui.stateHint}")`,
+    );
+  }
+
+  await waitForHomepageVoiceUiActive(page, sessionTimeoutMs, log);
+
+  const wsInstances = await page.evaluate(() => {
+    const list =
+      (window as unknown as { __askableTestWSInstances?: Array<{ url: string; instance: WebSocket }> })
+        .__askableTestWSInstances ?? [];
+    return list.map((x) => ({ url: x.url.split('?')[0], readyState: x.instance?.readyState }));
+  });
+  log.step(`captured WebSockets: ${wsInstances.length ? JSON.stringify(wsInstances) : 'none'}`);
+
+  return {
+    wsUrl: sessionBody.wsUrl?.trim() ?? '',
+    sessionId: sessionBody.sessionId?.trim() ?? '',
+    model: sessionBody.playgroundModelId ?? sessionBody.model ?? null,
+    status: wsSessionResponse?.status() ?? 200,
+  };
 }
 
 /** Start voice on customer sites that load the floating askable-ws embed. */

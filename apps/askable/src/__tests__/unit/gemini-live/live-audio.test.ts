@@ -2,30 +2,30 @@
  * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
  * All rights reserved.
  *
- * Unit tests for native-audio Live protocol helpers (TC-U-03–TC-U-12, GAP-10).
+ * Unit tests for live-audio Live protocol helpers (TC-U-03–TC-U-12, GAP-10).
  */
 
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  buildNativeAudioConnectConfig,
+  buildLiveAudioConnectConfig,
   collectInlineAudioDataFromParts,
   collectTextFromParts,
   executeWithVoiceToolTimeout,
   getModelTurnParts,
   getModelTurnPartsFromWsMessage,
   getServerContentFlags,
-  handleNativeAudioFunctionCalls,
+  handleLiveAudioFunctionCalls,
   messageHasToolCall,
-  NATIVE_AUDIO_GREETING_TEXT,
-  NATIVE_AUDIO_TOOL_TIMEOUT_MS,
+  LIVE_AUDIO_GREETING_TEXT,
+  LIVE_AUDIO_TOOL_TIMEOUT_MS,
   sendLiveTextInput,
   shouldPlayModelTurnAudio,
   SUBMIT_USER_EMAIL_TOOL_HOLD_HINT,
   submitUserEmailToWaitlist,
-} from '@/lib/gemini-live/native-audio-live';
+} from '@/lib/gemini-live/live-audio';
 
-describe('native-audio-live utilities (Sprint 2)', () => {
+describe('live-audio utilities (Sprint 2)', () => {
   describe('TC-U-03: multi-part audio extraction', () => {
     it('collects inline audio from all parts, not just parts[0]', () => {
       const parts = [
@@ -77,10 +77,10 @@ describe('native-audio-live utilities (Sprint 2)', () => {
   describe('TC-U-06: live text via sendRealtimeInput', () => {
     it('sendLiveTextInput uses sendRealtimeInput with text field', async () => {
       const sendRealtimeInput = vi.fn().mockResolvedValue(undefined);
-      await sendLiveTextInput({ sendRealtimeInput }, NATIVE_AUDIO_GREETING_TEXT);
+      await sendLiveTextInput({ sendRealtimeInput }, LIVE_AUDIO_GREETING_TEXT);
 
       expect(sendRealtimeInput).toHaveBeenCalledWith({
-        text: NATIVE_AUDIO_GREETING_TEXT,
+        text: LIVE_AUDIO_GREETING_TEXT,
       });
     });
 
@@ -93,7 +93,7 @@ describe('native-audio-live utilities (Sprint 2)', () => {
 
   describe('TC-U-07: connect config thinkingLevel', () => {
     it('sets thinkingLevel minimal and omits thinkingBudget', () => {
-      const cfg = buildNativeAudioConnectConfig({ voiceName: 'Orus', includeTools: true });
+      const cfg = buildLiveAudioConnectConfig({ voiceName: 'Orus', includeTools: true });
 
       expect(cfg.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
       expect(cfg).not.toHaveProperty('thinkingBudget');
@@ -101,7 +101,7 @@ describe('native-audio-live utilities (Sprint 2)', () => {
     });
 
     it('includes systemInstruction when provided', () => {
-      const cfg = buildNativeAudioConnectConfig({
+      const cfg = buildLiveAudioConnectConfig({
         voiceName: 'Aoede',
         systemInstructionText: 'You are a helpful agent.',
       });
@@ -122,7 +122,7 @@ describe('native-audio-live utilities (Sprint 2)', () => {
         id: 'wl_1',
       });
 
-      await handleNativeAudioFunctionCalls({
+      await handleLiveAudioFunctionCalls({
         functionCalls: [{ id: 'fc-1', name: 'submit_user_email', args: { email: 'a@b.com' } }],
         submitEmail,
         onDisplayStateChange: (s) => displayStates.push(s),
@@ -219,7 +219,7 @@ describe('native-audio-live utilities (Sprint 2)', () => {
       const displayStates: string[] = [];
       const sendToolResponse = vi.fn().mockResolvedValue(undefined);
 
-      const pending = handleNativeAudioFunctionCalls({
+      const pending = handleLiveAudioFunctionCalls({
         functionCalls: [{ id: 'fc-2', name: 'submit_user_email', args: { email: 'x@y.com' } }],
         submitEmail,
         onDisplayStateChange: (s) => displayStates.push(s),
@@ -239,7 +239,7 @@ describe('native-audio-live utilities (Sprint 2)', () => {
 
   describe('TC-U-12: tool declaration hold phrase', () => {
     it('submit_user_email description includes spoken hold instruction', () => {
-      const cfg = buildNativeAudioConnectConfig({ voiceName: 'Orus', includeTools: true });
+      const cfg = buildLiveAudioConnectConfig({ voiceName: 'Orus', includeTools: true });
       const tools = cfg.tools as Array<{ functionDeclarations: Array<{ description: string }> }>;
       const description = tools[0].functionDeclarations[0].description;
       expect(description).toContain(SUBMIT_USER_EMAIL_TOOL_HOLD_HINT);
@@ -247,9 +247,9 @@ describe('native-audio-live utilities (Sprint 2)', () => {
   });
 
   describe('GAP-10: tool blocking timeout contract', () => {
-    it('NATIVE_AUDIO_TOOL_TIMEOUT_MS stays within voice UX recommendation (8–15s)', () => {
-      expect(NATIVE_AUDIO_TOOL_TIMEOUT_MS).toBeGreaterThanOrEqual(8000);
-      expect(NATIVE_AUDIO_TOOL_TIMEOUT_MS).toBeLessThanOrEqual(15000);
+    it('LIVE_AUDIO_TOOL_TIMEOUT_MS stays within voice UX recommendation (8–15s)', () => {
+      expect(LIVE_AUDIO_TOOL_TIMEOUT_MS).toBeGreaterThanOrEqual(8000);
+      expect(LIVE_AUDIO_TOOL_TIMEOUT_MS).toBeLessThanOrEqual(15000);
     });
 
     it('slow waitlist handler resolves with timeout error before hanging', async () => {

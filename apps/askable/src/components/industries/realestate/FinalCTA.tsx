@@ -15,6 +15,7 @@ import {
 import {
   Send,
 } from '@mui/icons-material';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
 export default function FinalCTA() {
   const theme = useTheme();
@@ -59,6 +60,7 @@ export default function FinalCTA() {
       const data = await response.json();
 
       if (response.ok) {
+        reportLeadFormConversion();
         setSnackbar({
           open: true,
           message: 'Successfully requested your Personalized ROI Analysis! A specialist will reach out within 4 business hours.',

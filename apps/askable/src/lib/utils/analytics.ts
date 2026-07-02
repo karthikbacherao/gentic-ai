@@ -12,9 +12,32 @@ declare global {
     gtag?: (
       command: 'event' | 'config' | 'set' | 'js',
       targetId: string,
-      config?: Record<string, any>
+      config?: Record<string, unknown>
     ) => void;
   }
+}
+
+const GOOGLE_ADS_LEAD_FORM_CONVERSION = 'AW-18270508663/7v8TCJfftskcEPesh4hE';
+
+/**
+ * Fire Google Ads "Submit lead form" conversion when a lead form is successfully submitted.
+ */
+export function reportLeadFormConversion(onComplete?: () => void): void {
+  if (typeof window === 'undefined') {
+    onComplete?.();
+    return;
+  }
+
+  if (window.gtag) {
+    window.gtag('event', 'conversion', {
+      send_to: GOOGLE_ADS_LEAD_FORM_CONVERSION,
+      event_callback: onComplete,
+    });
+    return;
+  }
+
+  console.warn('[Analytics] gtag not available for lead form conversion');
+  onComplete?.();
 }
 
 /**

@@ -36,7 +36,7 @@ export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
   /** Stagehand specs import @browserbasehq/stagehand (zod/v3 export conflict under Playwright). Use npm run test:e2e:stagehand. */
-  testIgnore: ['**/*stagehand*.spec.ts', '**/regression/staging/**'],
+  testIgnore: ['**/*stagehand*.spec.ts', '**/regression/staging/**', '**/regression/production/**'],
 
   /** Opt-in via npm run test:e2e:staging-31 — not the default local/CI regression suite. */
   grepInvert: /@staging-31/,
