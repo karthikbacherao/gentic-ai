@@ -27,3 +27,34 @@ export function workflowManagerAuthHeaders(): Record<string, string> {
   }
   return headers;
 }
+
+export function askableBaseUrl(): string {
+  return (
+    process.env.ASKABLE_BASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_ASKABLE_BASE_URL?.trim() ||
+    'http://localhost:3000'
+  ).replace(/\/+$/, '');
+}
+
+export function askableWidgetBaseUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_ASKABLE_WIDGET_BASE_URL?.trim() ||
+    process.env.ASKABLE_BASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_ASKABLE_BASE_URL?.trim() ||
+    'http://localhost:3000'
+  ).replace(/\/+$/, '');
+}
+
+export function askableInternalAuthHeaders(
+  extras: Record<string, string> = {},
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...extras,
+  };
+  const token = process.env.ASKABLE_INTERNAL_SERVICE_TOKEN?.trim();
+  if (token) {
+    headers['X-Askable-Internal-Token'] = token;
+  }
+  return headers;
+}

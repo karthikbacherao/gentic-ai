@@ -379,10 +379,11 @@ export const genticPlaygroundPage = {
   subtitle: 'Preview and test agents from your tenant before deploying to production surfaces.',
   defaultDescription: 'Gentic operator agent preview.',
   emptyAgents: 'Create an agent first, then return here to preview it.',
-  selectAgent: 'Select an agent to start a live chat session.',
-  chatEmptyState: 'Send a message to test this agent with Gemini using its saved configuration.',
-  chatNote:
-    'Text chat uses the agent configuration and Gemini. Voice and widget testing remain on the Askable playground when deployed.',
+  selectAgent: 'Select an agent to start a live preview session.',
+  wsMultiNote:
+    'Live preview uses askable-ws-multi over the Live API (text, attachments, workflow status, screen share). Voice mode reconnects via dashboard session API.',
+  /** CMS default; set false in deployment to disable ws-multi preview. */
+  wsMultiEnabled: true,
   widgetEmbedNote: 'For full voice / widget session controls, use the Askable playground:',
 } as const;
 

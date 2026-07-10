@@ -1,0 +1,68 @@
+/**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ */
+
+import * as React from 'react';
+import {
+  AskableWsMultiVoiceTransport,
+  type AskableWsMultiVoiceState,
+} from './askable-ws-multi-audio-worklet';
+
+type AskableWsMultiVoicePaneProps = {
+  language: string;
+  wsUrl: string;
+  sessionId: string;
+};
+
+/**
+ * Voice sub-mode shell with dedicated audio worklet transport (P2-T10).
+ */
+export function AskableWsMultiVoicePane({ language, wsUrl, sessionId }: AskableWsMultiVoicePaneProps) {
+  const micApiRef = React.useRef<{ handleMicClick: () => void; disconnect: () => void } | null>(null);
+  const [voiceState, setVoiceState] = React.useState<AskableWsMultiVoiceState | null>(null);
+
+  const isRecording = voiceState?.isRecording === true;
+  const isSpeaking = voiceState?.isSpeaking === true;
+  const isConnected = voiceState?.isConnected === true;
+
+  const statusLabel = (() => {
+    if (!isConnected) return 'Connecting…';
+    if (isRecording) return 'Listening';
+    if (isSpeaking) return 'Agent speaking';
+    return voiceState?.displayState || 'Connected';
+  })();
+
+  return (
+    <div className="voice-pane" data-testid="awm-voice-pane">
+      <div className="status-line" style={{ fontWeight: 600 }}>
+        Voice session
+      </div>
+      <button
+        type="button"
+        className={`mic-btn${isRecording ? ' recording' : ''}`}
+        data-testid="awm-voice-mic-btn"
+        aria-label={isRecording ? 'Stop listening' : 'Start listening'}
+        onClick={() => micApiRef.current?.handleMicClick()}
+      >
+        {isRecording ? 'Stop' : 'Mic'}
+      </button>
+      <div className="status-line">{statusLabel}</div>
+      <div className="status-line">Session: {sessionId.slice(0, 20)}…</div>
+      <div className="status-line" style={{ maxWidth: 280, textAlign: 'center' }}>
+        Voice capture and playback routed through {new URL(wsUrl).host}.
+      </div>
+      <AskableWsMultiVoiceTransport
+        key={sessionId}
+        language={language}
+        wsUrl={wsUrl}
+        sessionId={sessionId}
+        keepConnectionOnMicStop
+        onStateChange={setVoiceState}
+        onMicApiReady={(api) => {
+          micApiRef.current = api;
+        }}
+      />
+    </div>
+  );
+}

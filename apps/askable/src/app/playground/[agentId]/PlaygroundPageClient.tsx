@@ -28,6 +28,8 @@ import MicIcon from '@mui/icons-material/Mic';
 import MicOffIcon from '@mui/icons-material/MicOff';
 import { VoiceOrb } from '@repo/ui/components/VoiceOrb';
 import { AskableWSWidgetComponent, type WidgetState } from '@/widget/askable-ws';
+import { AskableWSMultiWidget } from '@/widget/askable-ws-multi';
+import { askableWsMultiWidgetCms } from '@/cms/askable-ws-multi-widget';
 import { CONFIG_SUPPORTED_LANGUAGES } from '@/lib/config/ai';
 
 const AGENT_KINDS = [
@@ -148,6 +150,9 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
 
   const [summaryEmail, setSummaryEmail] = React.useState('');
   const [widgetVersionPath, setWidgetVersionPath] = React.useState<string>(WIDGET_VERSION_OPTIONS[0].path);
+  const [previewSurface, setPreviewSurface] = React.useState<'voice-legacy' | 'ws-multi'>('ws-multi');
+  const [wsMultiThemeId, setWsMultiThemeId] = React.useState<string>(askableWsMultiWidgetCms.defaultThemeId);
+  const [wsMultiCustomCss, setWsMultiCustomCss] = React.useState('');
 
   const [wsUrl, setWsUrl] = React.useState('');
   const [sessionId, setSessionId] = React.useState('');
@@ -217,6 +222,13 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
             continueAfterFalseInterruption,
             pauseCommitMs,
             summaryEmail: summaryEmail.trim() || undefined,
+            ...(previewSurface === 'ws-multi'
+              ? {
+                  widgetType: 'askable-ws-multi',
+                  mode: 'live-api-text',
+                  layout: 'panel',
+                }
+              : {}),
           },
         }),
       });
@@ -262,6 +274,7 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
     continueAfterFalseInterruption,
     pauseCommitMs,
     summaryEmail,
+    previewSurface,
   ]);
 
   const handleVoiceButtonClick = React.useCallback(async () => {
@@ -757,6 +770,57 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
           <Divider sx={{ my: 2 }} />
 
           <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+            Preview surface
+          </Typography>
+          <FormControl fullWidth size="small" sx={{ mb: 2 }}>
+            <InputLabel id="preview-surface">Preview</InputLabel>
+            <Select
+              labelId="preview-surface"
+              label="Preview"
+              value={previewSurface}
+              onChange={(e: SelectChangeEvent) =>
+                setPreviewSurface(e.target.value as 'voice-legacy' | 'ws-multi')
+              }
+            >
+              <MenuItem value="ws-multi">askable-ws-multi (text panel)</MenuItem>
+              <MenuItem value="voice-legacy">askable-ws (voice orb)</MenuItem>
+            </Select>
+          </FormControl>
+
+          <Divider sx={{ my: 2 }} />
+
+          <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+            Widget theme
+          </Typography>
+          <FormControl fullWidth size="small" sx={{ mb: 2 }} disabled={previewSurface !== 'ws-multi'}>
+            <InputLabel id="ws-multi-theme">Theme</InputLabel>
+            <Select
+              labelId="ws-multi-theme"
+              label="Theme"
+              value={wsMultiThemeId}
+              onChange={(e: SelectChangeEvent) => setWsMultiThemeId(e.target.value)}
+            >
+              {askableWsMultiWidgetCms.themes.map((theme) => (
+                <MenuItem key={theme.id} value={theme.id}>
+                  {theme.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <TextField
+            fullWidth
+            size="small"
+            multiline
+            minRows={3}
+            label="Custom CSS"
+            value={wsMultiCustomCss}
+            onChange={(e) => setWsMultiCustomCss(e.target.value)}
+            disabled={previewSurface !== 'ws-multi' || wsMultiThemeId !== 'custom'}
+            helperText="Used when theme is Custom CSS — same pattern as dashboard General settings."
+            sx={{ mb: 2 }}
+          />
+
+          <Typography variant="subtitle1" fontWeight={600} gutterBottom>
             Conversation summary
           </Typography>
           <TextField
@@ -780,7 +844,42 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
         </Paper>
       </Stack>
 
-      {wsUrl && sessionId ? (
+      {previewSurface === 'ws-multi' ? (
+        <AskableWSMultiWidget
+          key={`${wsMultiThemeId}:${wsMultiCustomCss.length}`}
+          siteId={connectionAgentId.trim() || routeAgentId}
+          language={language}
+          layout="panel"
+          defaultInteractionMode="text"
+          enableAttachments
+          enableWorkflowStatus
+          enableLiveVideo
+          themeId={wsMultiThemeId}
+          customCss={wsMultiThemeId === 'custom' ? wsMultiCustomCss : undefined}
+          playgroundExtras={{
+            language,
+            voiceName,
+            widgetVersionBase: widgetVersionPath,
+            agentKind,
+            agentVersionLabel: agentVersionLabel.trim(),
+            agentIdLabel: agentIdLabel.trim(),
+            voiceGender,
+            voiceStyle,
+            multilingual,
+            thinkingDepth,
+            vadMode,
+            enableNr,
+            userSpeechSensitivity,
+            allowInterruptions,
+            interruptionSensitivity,
+            continueAfterFalseInterruption,
+            pauseCommitMs,
+            summaryEmail: summaryEmail.trim() || undefined,
+          }}
+        />
+      ) : null}
+
+      {previewSurface === 'voice-legacy' && wsUrl && sessionId ? (
         <AskableWSWidgetComponent
           key={sessionId}
           language={language}

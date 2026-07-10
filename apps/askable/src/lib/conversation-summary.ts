@@ -390,6 +390,46 @@ export async function getLiveLeadsByAgentId(agentId: string, limit: number = 30)
 }
 
 /**
+ * Redis key for live multimodal chat session metadata (text-primary sessions).
+ * Pattern: conversation:live:chat:agent:{agentId}:{sessionId}
+ */
+export function getLiveChatConversationKey(agentId: string, sessionId: string): string {
+  return `conversation:live:chat:agent:${agentId.trim()}:${sessionId.trim()}`;
+}
+
+/**
+ * Store live chat session marker when a multimodal text session starts or updates.
+ */
+export async function storeLiveChatSessionMarker(
+  agentId: string,
+  sessionId: string,
+  metadata: Record<string, unknown> = {},
+): Promise<void> {
+  try {
+    if (!agentId?.trim() || !sessionId?.trim()) return;
+    const key = getLiveChatConversationKey(agentId, sessionId);
+    await redis.set(
+      key,
+      JSON.stringify({
+        sessionId: sessionId.trim(),
+        agentId: agentId.trim(),
+        qualifier: 'live-api-multimodal',
+        timestamp: Date.now(),
+        ...metadata,
+      }),
+      'EX',
+      3600,
+    );
+  } catch (error) {
+    logger.warn('Failed to store live chat session marker', {
+      error: error instanceof Error ? error.message : String(error),
+      agentId,
+      sessionId,
+    });
+  }
+}
+
+/**
  * Store live lead data when send_collected_data is called (so leads panel can show real-time data).
  * Call from voice-proxy or website-handler when tool is executed.
  */

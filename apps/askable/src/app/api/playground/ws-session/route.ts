@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkQuota, incrementQuota } from '@/lib/redis';
 import { getResolvedVoiceName, validateOrigin } from '@/lib/db/agentConfig';
 import { getConnectionPathAgentConfig } from '@/lib/db/connection-path-agent-config';
-import { ASKABLE_NATIVE_AUDIO_MODEL_ID } from '@/lib/config/ai';
+import { ASKABLE_LIVE_API_VOICE_MODEL_ID, ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID } from '@/lib/config/ai';
 import { storeSession } from '@/lib/websocket/session-storage';
 import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
+import { buildMultimodalSessionSystemPrompt } from '@/lib/user-section/build-multimodal-session-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
 import type { SessionInfo } from '@/lib/websocket/protocols/types';
 
@@ -31,9 +32,24 @@ function normSensitivity(v: unknown): Sensitivity | undefined {
   return undefined;
 }
 
+function isInternalServiceMint(request: NextRequest): boolean {
+  const expected = process.env.ASKABLE_INTERNAL_SERVICE_TOKEN?.trim();
+  if (!expected) {
+    return false;
+  }
+  const token = request.headers.get('x-askable-internal-token');
+  return Boolean(token && token === expected);
+}
+
+function resolveInternalSessionSource(request: NextRequest): string {
+  const source = request.headers.get('x-askable-session-source')?.trim();
+  return source || 'playground';
+}
+
 /**
  * POST /api/playground/ws-session
  * Same security model as /api/voice/proxy (origin + quota), plus playground-only session fields for voice-proxy.js.
+ * Trusted internal callers (dashboard BFF) may pass `X-Askable-Internal-Token` to skip origin/quota checks.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -41,6 +57,8 @@ export async function POST(request: NextRequest) {
     const { siteId, fingerprint, language, playground } = body;
 
     const origin = request.headers.get('origin');
+    const internalMint = isInternalServiceMint(request);
+    const sessionSource = internalMint ? resolveInternalSessionSource(request) : 'playground';
 
     if (!siteId) {
       return addCorsHeaders(NextResponse.json({ error: 'siteId is required' }, { status: 400 }), origin);
@@ -48,7 +66,7 @@ export async function POST(request: NextRequest) {
     if (!fingerprint) {
       return addCorsHeaders(NextResponse.json({ error: 'fingerprint is required' }, { status: 400 }), origin);
     }
-    if (!origin) {
+    if (!internalMint && !origin) {
       const response = NextResponse.json({ error: 'Origin header is required' }, { status: 400 });
       response.headers.set('Access-Control-Allow-Origin', '*');
       response.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -61,23 +79,27 @@ export async function POST(request: NextRequest) {
       return addCorsHeaders(NextResponse.json({ error: 'Agent not found or inactive' }, { status: 404 }), origin);
     }
 
-    if (!validateOrigin(origin, agentConfig.allowedDomains || [])) {
+    if (!internalMint && !validateOrigin(origin, agentConfig.allowedDomains || [])) {
       return addCorsHeaders(NextResponse.json({ error: 'Origin not allowed' }, { status: 403 }), origin);
     }
 
     const isLocalOrigin =
-      origin.startsWith('http://localhost') ||
-      origin.startsWith('http://127.0.0.1') ||
-      origin.startsWith('http://0.0.0.0') ||
-      origin.includes('localhost') ||
-      origin.includes('127.0.0.1');
+      !internalMint &&
+      Boolean(
+        origin?.startsWith('http://localhost') ||
+          origin?.startsWith('http://127.0.0.1') ||
+          origin?.startsWith('http://0.0.0.0') ||
+          origin?.includes('localhost') ||
+          origin?.includes('127.0.0.1'),
+      );
 
     const allowBypassEnv =
+      internalMint ||
       process.env.ASKABLE_WIDGET_BYPASS_QUOTA === 'true' ||
       process.env.NODE_ENV === 'development' ||
       process.env.NODE_ENV !== 'production';
 
-    const shouldBypassQuota = Boolean(isLocalOrigin && allowBypassEnv);
+    const shouldBypassQuota = internalMint || Boolean(isLocalOrigin && allowBypassEnv);
 
     if (!shouldBypassQuota) {
       const hasQuota = await checkQuota(fingerprint);
@@ -100,14 +122,32 @@ export async function POST(request: NextRequest) {
 
     const sessionId = `session_${Date.now()}_${fingerprint.substring(0, 8)}`;
 
-    const enhancedSystemPrompt = await buildVoiceSessionSystemPrompt({
-      siteId,
-      sessionId,
-      userId: fingerprint,
-      leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
-      preSalesConfig: agentConfig.preSalesConfig ?? undefined,
-      mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'playground' },
-    });
+    const mode = typeof pg.mode === 'string' ? pg.mode.trim() : undefined;
+    const isMultimodalTextMode = mode === 'live-api-text';
+    const widgetType =
+      typeof pg.widgetType === 'string' && pg.widgetType.trim()
+        ? pg.widgetType.trim()
+        : isMultimodalTextMode
+          ? 'askable-ws-multi'
+          : 'askable-ws';
+
+    const enhancedSystemPrompt = isMultimodalTextMode
+      ? await buildMultimodalSessionSystemPrompt({
+          siteId,
+          sessionId,
+          userId: fingerprint,
+          leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
+          preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+          mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: sessionSource },
+        })
+      : await buildVoiceSessionSystemPrompt({
+          siteId,
+          sessionId,
+          userId: fingerprint,
+          leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
+          preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+          mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: sessionSource },
+        });
 
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     if (!apiKey) {
@@ -124,7 +164,9 @@ export async function POST(request: NextRequest) {
       voiceName = pg.voiceName.trim();
     }
 
-    const modelSuffix = ASKABLE_NATIVE_AUDIO_MODEL_ID;
+    const modelSuffix = isMultimodalTextMode
+      ? ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID
+      : ASKABLE_LIVE_API_VOICE_MODEL_ID;
 
     const summaryRaw = typeof pg.summaryEmail === 'string' ? pg.summaryEmail.trim() : '';
     const playgroundSummaryEmail = summaryRaw && isValidSummaryEmail(summaryRaw) ? summaryRaw : undefined;
@@ -244,11 +286,26 @@ export async function POST(request: NextRequest) {
           ? pg.thinkingDepth
           : 'balanced',
       playgroundSummaryEmail,
+      qualifier: isMultimodalTextMode ? 'live-api-multimodal' : 'live-api-voice',
+      widgetType,
+      textModeSuppressAudio: isMultimodalTextMode
+        ? pg.textModeSuppressAudio !== false && pg.textModeSuppressAudio !== 'false'
+        : undefined,
     };
 
     await storeSession(sessionId, sessionInfo);
 
-    const protocol = origin.startsWith('https') ? 'wss' : 'ws';
+    if (isMultimodalTextMode) {
+      const { storeLiveChatSessionMarker } = await import('@/lib/conversation-summary');
+      await storeLiveChatSessionMarker(siteId, sessionId, {
+        widgetType,
+        mode: 'live-api-text',
+      });
+    }
+
+    const forwardedProto = request.headers.get('x-forwarded-proto');
+    const protocol =
+      origin?.startsWith('https') || forwardedProto === 'https' ? 'wss' : 'ws';
     const host = request.headers.get('host') || 'localhost:3000';
     const hostname = host.split(':')[0];
     const wsHostname = process.env.WS_HOSTNAME || process.env.WEBSOCKET_HOSTNAME;
@@ -279,6 +336,9 @@ export async function POST(request: NextRequest) {
         token,
         model: sessionInfo.model,
         language: finalLanguage,
+        qualifier: sessionInfo.qualifier,
+        widgetType: sessionInfo.widgetType,
+        mode: isMultimodalTextMode ? 'live-api-text' : 'live-api-voice',
         widgetVersionBase: widgetVersionBase ?? null,
         vadMode,
         enableWorkflowTools: sessionInfo.enableWorkflowTools === true,

@@ -23,6 +23,8 @@
     "./mods/": "./src/mods/",
     "./utils/": "./src/utils/",
     "./hooks/": "./src/hooks/",
+    "./widget/askable-ws-multi-themes": "./src/widget/askable-ws-multi-themes.ts",
+    "./widget/askable-ws-multi-session-mint": "./src/widget/askable-ws-multi-session-mint.ts",
     "./services": "./src/services/index.ts",
     "./services/": "./src/services/",
     "./services/*": "./src/services/*",

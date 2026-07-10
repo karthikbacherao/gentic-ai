@@ -142,6 +142,15 @@ export interface SessionInfo {
   playgroundUserSpeechSensitivity?: 'high' | 'medium' | 'low';
   /** Playground: ms of pause before an utterance is committed (silence / end-of-speech tuning). */
   playgroundPauseCommitMs?: number;
+
+  /**
+   * Live API session qualifier — `live-api-voice` (default) or `live-api-multimodal` (text-primary).
+   */
+  qualifier?: 'live-api-voice' | 'live-api-multimodal';
+  /** Widget type that created this session (e.g. `askable-ws`, `askable-ws-multi`). */
+  widgetType?: string;
+  /** When true (default for multimodal text), client suppresses agent audio playback. */
+  textModeSuppressAudio?: boolean;
 }
 
 // Exotel Protocol Types

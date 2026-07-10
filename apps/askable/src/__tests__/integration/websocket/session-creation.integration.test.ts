@@ -2,9 +2,12 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vites
 import { NextRequest } from 'next/server';
 import { POST as widgetSessionPOST } from '@/app/api/askable/widget-session/route';
 import { POST as voiceProxyPOST } from '@/app/api/voice/proxy/route';
+import { POST as playgroundWsSessionPOST } from '@/app/api/playground/ws-session/route';
 import { getTestPrisma, TEST_TENANT_IDS } from '@/test-utils/setup-integration-tests';
 import { getSession } from '@/lib/websocket/session-storage';
 import { verifyWebSocketToken } from '@/lib/jwt';
+import { getLiveChatConversationKey } from '@/lib/conversation-summary';
+import redis from '@/lib/redis';
 
 /**
  * Integration tests for WebSocket Session Creation (IT-2)
@@ -690,6 +693,88 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
         console.warn('Session not found in Redis - Redis may not be available in test environment');
       }
       // Actual expiration testing would require time manipulation or waiting
+    });
+  });
+
+  describe('P0-I02 / P1-I04: Playground ws-session multimodal vs voice', () => {
+    it('P0-I02: voice playground session unchanged when mode is omitted', async () => {
+      const request = new NextRequest('http://localhost:3000/api/playground/ws-session', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: testOrigin,
+        },
+        body: JSON.stringify({
+          siteId: testSiteId,
+          fingerprint: `${testFingerprint}-voice`,
+          playground: { widgetType: 'askable-ws' },
+        }),
+      });
+
+      const response = await playgroundWsSessionPOST(request);
+      const data = await response.json();
+
+      if (response.status !== 200) {
+        console.warn('playground ws-session voice returned non-200:', response.status, data);
+        return;
+      }
+
+      expect(data.wsUrl).toBeDefined();
+      expect(data.mode).toBe('live-api-voice');
+      expect(data.qualifier).toBe('live-api-voice');
+
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const session = await getSession(data.sessionId);
+      if (session) {
+        expect(session.qualifier).toBe('live-api-voice');
+        expect(session.widgetType).toBe('askable-ws');
+      }
+    });
+
+    it('P1-I04: multimodal playground session stores qualifier and chat marker', async () => {
+      const request = new NextRequest('http://localhost:3000/api/playground/ws-session', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: testOrigin,
+        },
+        body: JSON.stringify({
+          siteId: testSiteId,
+          fingerprint: `${testFingerprint}-mm`,
+          playground: {
+            widgetType: 'askable-ws-multi',
+            mode: 'live-api-text',
+          },
+        }),
+      });
+
+      const response = await playgroundWsSessionPOST(request);
+      const data = await response.json();
+
+      if (response.status !== 200) {
+        console.warn('playground ws-session multimodal returned non-200:', response.status, data);
+        return;
+      }
+
+      expect(data.wsUrl).toBeDefined();
+      expect(data.mode).toBe('live-api-text');
+      expect(data.qualifier).toBe('live-api-multimodal');
+      expect(data.widgetType).toBe('askable-ws-multi');
+
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const session = await getSession(data.sessionId);
+      if (session) {
+        expect(session.qualifier).toBe('live-api-multimodal');
+        expect(session.textModeSuppressAudio).toBe(true);
+      }
+
+      const chatKey = getLiveChatConversationKey(testSiteId, data.sessionId);
+      const marker = await redis.get(chatKey);
+      if (marker) {
+        const parsed = JSON.parse(marker) as { qualifier?: string; mode?: string };
+        expect(parsed.qualifier).toBe('live-api-multimodal');
+        expect(parsed.mode).toBe('live-api-text');
+      }
     });
   });
 });

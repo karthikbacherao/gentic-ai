@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+/**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ *
+ * Unit tests — voice-proxy core helpers and live-api-multimodal text path parity.
+ */
+
 // Mock ioredis so tests don't hit the real network
 vi.mock('ioredis', () => {
   class MockRedis {
@@ -55,6 +62,9 @@ class MockWebSocket {
   readyState = 1;
   closedWith: { code?: number; reason?: string } | null = null;
   sentMessages: string[] = [];
+  upgradeReq = {
+    headers: { host: 'localhost:3000', 'x-forwarded-proto': 'http' },
+  };
   private handlers: Record<string, (...args: any[]) => void> = {};
 
   on(event: string, handler: (...args: any[]) => void) {
@@ -69,6 +79,10 @@ class MockWebSocket {
 
   send(message: string) {
     this.sentMessages.push(message);
+  }
+
+  emitClientMessage(payload: Record<string, unknown>) {
+    void this.handlers.message?.(JSON.stringify(payload));
   }
 }
 
@@ -693,6 +707,145 @@ describe('voice-proxy core helpers', () => {
       expect(parsed.realtimeInput.text).toContain('connected with the user');
       expect(parsed.realtimeInput.activityStart).toBeUndefined();
       expect(parsed.realtimeInput.activityEnd).toBeUndefined();
+    });
+  });
+
+  describe('P1-I01–I03: live-api-multimodal text path (unit parity)', () => {
+    const multimodalBase = {
+      siteId: 'mm-site',
+      apiKey: 'test-api-key',
+      language: 'en',
+      systemPrompt: 'You are a helpful assistant.',
+      collectDataEnabled: false,
+      formFields: [],
+      enableEcommerce: false,
+      enableHandoff: false,
+      qualifier: 'live-api-multimodal',
+      textModeSuppressAudio: true,
+    };
+
+    async function openMultimodalSession(extra: Record<string, unknown> = {}) {
+      const module = await import('../../../../lib/websocket/voice-proxy.js' as any);
+      const { storeSession, handleClientConnection } = module as any;
+      const sessionId = `mm-${Date.now()}-${Math.random()}`;
+      await storeSession(sessionId, {
+        sessionId,
+        ...multimodalBase,
+        model: 'models/gemini-3.1-flash-live-preview',
+        ...extra,
+      });
+      const clientWs = new MockWebSocket();
+      await handleClientConnection(clientWs, sessionId, 'website', {
+        url: '/ws',
+        headers: { 'user-agent': 'Test-UA' },
+      });
+      let gemini = geminiSockets[geminiSockets.length - 1];
+      for (let attempt = 0; !gemini && attempt < 20; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        gemini = geminiSockets[geminiSockets.length - 1];
+      }
+      gemini?.handlers.open?.();
+      gemini?.handlers.message?.(Buffer.from(JSON.stringify({ setupComplete: {} })));
+      return { clientWs, gemini, sessionId };
+    }
+
+    function parseClient(sent: string[]) {
+      return sent.map((m) => JSON.parse(m));
+    }
+
+    it('P1-I01: forwards client text and streams text_delta/text without audio', async () => {
+      const { clientWs, gemini } = await openMultimodalSession();
+      if (!gemini) return;
+
+      clientWs.emitClientMessage({ type: 'text', text: 'Hello', turnId: 'u1' });
+      await Promise.resolve();
+
+      const toGemini = gemini.sent.find((m: string) => {
+        try {
+          return JSON.parse(m).realtimeInput?.text === 'Hello';
+        } catch {
+          return false;
+        }
+      });
+      expect(toGemini).toBeDefined();
+
+      gemini.handlers.message?.(
+        Buffer.from(
+          JSON.stringify({
+            serverContent: { outputAudioTranscription: { text: 'Hi there' } },
+          }),
+        ),
+      );
+      gemini.handlers.message?.(
+        Buffer.from(JSON.stringify({ serverContent: { turnComplete: true } })),
+      );
+      await Promise.resolve();
+
+      const outbound = parseClient(clientWs.sentMessages);
+      expect(outbound.some((m) => m.type === 'text_delta')).toBe(true);
+      expect(outbound.some((m) => m.type === 'text' && m.text === 'Hi there')).toBe(true);
+      expect(outbound.some((m) => m.type === 'audio')).toBe(false);
+
+      // P1-I06: session end triggers summarize API with user/agent transcript turns
+      const originalFetch = (globalThis as { fetch?: typeof fetch }).fetch;
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, summaryId: 'summary-stub', summary: 'ok' }),
+      });
+      (globalThis as { fetch: typeof fetch }).fetch = fetchMock as typeof fetch;
+      try {
+        clientWs.close();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(fetchMock).toHaveBeenCalled();
+        const summarizeCall = fetchMock.mock.calls.find((call) =>
+          String(call[0]).includes('/api/conversations/summarize'),
+        );
+        expect(summarizeCall).toBeDefined();
+        const body = JSON.parse(String((summarizeCall![1] as RequestInit).body)) as {
+          transcript: Array<{ role: string; content: string }>;
+        };
+        expect(body.transcript.some((t) => t.role === 'user' && t.content.includes('Hello'))).toBe(
+          true,
+        );
+        expect(body.transcript.some((t) => t.role === 'assistant')).toBe(true);
+      } finally {
+        (globalThis as { fetch?: typeof fetch }).fetch = originalFetch;
+      }
+    });
+
+    it('P1-I03: voice session ignores client text', async () => {
+      const module = await import('../../../../lib/websocket/voice-proxy.js' as any);
+      const { storeSession, handleClientConnection } = module as any;
+      const sessionId = `voice-ignore-text-${Date.now()}`;
+      await storeSession(sessionId, {
+        sessionId,
+        siteId: 'voice-site',
+        apiKey: 'test-api-key',
+        model: 'models/gemini-3.1-flash-live-preview',
+        language: 'en',
+        systemPrompt: 'Voice only.',
+        qualifier: 'live-api-voice',
+        collectDataEnabled: false,
+        formFields: [],
+        enableEcommerce: false,
+        enableHandoff: false,
+      });
+      const clientWs = new MockWebSocket();
+      await handleClientConnection(clientWs, sessionId, 'website', {
+        url: '/ws',
+        headers: { 'user-agent': 'Test-UA' },
+      });
+      const gemini = geminiSockets[geminiSockets.length - 1];
+      if (!gemini) return;
+      gemini.handlers.open?.();
+      gemini.handlers.message?.(Buffer.from(JSON.stringify({ setupComplete: {} })));
+      const before = gemini.sent.length;
+
+      clientWs.emitClientMessage({ type: 'text', text: 'ignored', turnId: 'x' });
+      await Promise.resolve();
+
+      expect(gemini.sent.length).toBe(before);
+      expect(clientWs.closedWith).toBeNull();
     });
   });
 });

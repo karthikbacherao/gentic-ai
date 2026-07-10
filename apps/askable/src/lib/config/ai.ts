@@ -54,6 +54,29 @@ export const ASKABLE_LIVE_API_VOICE_MODEL_ID =
 /** @deprecated Use ASKABLE_LIVE_API_VOICE_MODEL_ID */
 export const ASKABLE_NATIVE_AUDIO_MODEL_ID = ASKABLE_LIVE_API_VOICE_MODEL_ID;
 
+/** Production default Live API multimodal model (text-primary sessions). */
+export const DEFAULT_ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID =
+  'gemini-3.1-flash-live-preview';
+
+function readLiveApiMultimodalModelIdFromEnv(): string | undefined {
+  if (typeof process === 'undefined') {
+    return undefined;
+  }
+  const serverOverride = process.env.ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID?.trim();
+  if (serverOverride) {
+    return serverOverride;
+  }
+  return process.env.NEXT_PUBLIC_ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID?.trim();
+}
+
+/**
+ * Live API multimodal model id suffix (no `models/` prefix).
+ * Override via `ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID` (server) or
+ * `NEXT_PUBLIC_ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID` (widget labels).
+ */
+export const ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID =
+  readLiveApiMultimodalModelIdFromEnv() ?? DEFAULT_ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID;
+
 /** Full Gemini Live API model resource name for native audio sessions. */
 export function getNativeAudioLiveModelResource(
   modelId: string = ASKABLE_LIVE_API_VOICE_MODEL_ID,

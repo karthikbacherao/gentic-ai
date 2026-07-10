@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:unit": "vitest run --config vitest.config.mts src/__tests__/unit",
+    "test:integration": "vitest run --config vitest.config.mts src/__tests__/integration",
     "test:e2e": "playwright test",
     "post-update": "echo \"codesandbox preview only, need an update\" && pnpm update --latest"
   },
@@ -42,6 +44,7 @@
     "@types/react-dom": "^19.0.0",
     "eslint": "latest",
     "eslint-config-next": "^15.4.2",
-    "typescript": "latest"
+    "typescript": "latest",
+    "vitest": "^4.1.10"
   }
 }

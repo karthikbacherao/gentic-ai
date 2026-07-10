@@ -330,16 +330,4 @@ export async function handleLiveAudioFunctionCalls(input: {
   }
 }
 
-/** Send live conversation text via sendRealtimeInput (3.1-compatible path). */
-export async function sendLiveTextInput(
-  session: {
-    sendRealtimeInput: (input: { text: string }) => void | Promise<void>;
-  },
-  text: string,
-): Promise<void> {
-  const trimmed = text.trim();
-  if (!trimmed) {
-    return;
-  }
-  await session.sendRealtimeInput({ text: trimmed });
-}
+export { sendLiveTextInput } from './live-api-common';

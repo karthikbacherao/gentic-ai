@@ -142,6 +142,105 @@ try {
   }
 }
 
+/** Shared Live API common helpers (setupComplete gate, text/video realtimeInput builders). */
+let liveApiCommon = null;
+try {
+  liveApiCommon = require('@/lib/gemini-live/live-api-common');
+} catch {
+  try {
+    liveApiCommon = require('../gemini-live/live-api-common');
+  } catch {
+    liveApiCommon = {
+      isLiveApiSetupCompleteMessage: (message) =>
+        !!(message?.setupComplete ?? message?.setup_complete),
+      buildLiveTextRealtimeInputMessage: (text) => ({ realtimeInput: { text: text.trim() } }),
+    };
+  }
+}
+
+/** Live API multimodal protocol profiles (text-primary sessions). */
+let liveApiMultimodal = null;
+try {
+  liveApiMultimodal = require('@/lib/gemini-live/live-api-multimodal');
+} catch {
+  try {
+    liveApiMultimodal = require('../gemini-live/live-api-multimodal');
+  } catch {
+    liveApiMultimodal = null;
+  }
+}
+
+let qualifierRouter = null;
+try {
+  qualifierRouter = require('./protocols/qualifier-router.ts');
+} catch {
+  try {
+    qualifierRouter = require('./protocols/qualifier-router');
+  } catch {
+    qualifierRouter = {
+      isMultimodalSession: (session) => session?.qualifier === 'live-api-multimodal',
+      shouldHandleClientText: (session) => session?.qualifier === 'live-api-multimodal',
+      shouldSuppressAgentAudio: (session) =>
+        session?.qualifier === 'live-api-multimodal' && session?.textModeSuppressAudio !== false,
+    };
+  }
+}
+
+let chatHandler = null;
+try {
+  chatHandler = require('./protocols/chat-handler.ts');
+} catch {
+  try {
+    chatHandler = require('./protocols/chat-handler');
+  } catch {
+    chatHandler = null;
+  }
+}
+
+let workflowStatusBridge = null;
+try {
+  workflowStatusBridge = require('./protocols/workflow-status-bridge.ts');
+} catch {
+  try {
+    workflowStatusBridge = require('./protocols/workflow-status-bridge');
+  } catch {
+    workflowStatusBridge = null;
+  }
+}
+
+let turnEnvelopeMod = null;
+let multimodalSessionEventsMod = null;
+let multimodalPerfMod = null;
+try {
+  turnEnvelopeMod = require('@/lib/multimodal/turn-envelope');
+  multimodalSessionEventsMod = require('@/lib/multimodal/multimodal-session-events');
+  multimodalPerfMod = require('@/lib/multimodal/multimodal-perf');
+} catch {
+  // optional in lightweight unit test contexts
+}
+
+let attachmentHandler = null;
+try {
+  attachmentHandler = require('./protocols/attachment-handler.ts');
+} catch {
+  try {
+    attachmentHandler = require('./protocols/attachment-handler');
+  } catch {
+    attachmentHandler = null;
+  }
+}
+
+let videoStreamHandler = null;
+try {
+  videoStreamHandler = require('./protocols/video-stream-handler.ts');
+} catch {
+  try {
+    videoStreamHandler = require('./protocols/video-stream-handler');
+  } catch {
+    videoStreamHandler = null;
+  }
+}
+
 // Log levels: off < error < warn < info < debug < trace (trace = per-chunk verbose)
 const LOG_LEVEL_ORDER = { off: 0, error: 1, warn: 2, info: 3, debug: 4, trace: 5 };
 function getEffectiveLogLevel() {
@@ -484,7 +583,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   logger.debug('Client connected:', {
     sessionId,
     siteId: session.siteId,
+    qualifier: session.qualifier || 'live-api-voice',
   });
+
+  const isMultimodalSession =
+    qualifierRouter?.isMultimodalSession?.(session) ?? session.qualifier === 'live-api-multimodal';
+  const suppressAgentAudio =
+    qualifierRouter?.shouldSuppressAgentAudio?.(session) ??
+    (isMultimodalSession && session.textModeSuppressAudio !== false);
+  const shouldHandleClientText =
+    qualifierRouter?.shouldHandleClientText?.(session) ?? isMultimodalSession;
 
   // Conversation tracking for summary generation
   const conversationTranscript = [];
@@ -494,6 +602,52 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let collectedData = null;
   // AS-W-2-6: Workflow/actions taken (e.g. sales callback initiated) for summary
   const actionsTaken = [];
+  // P2-I07: attachment metadata for summary payload (ephemeral, no binary content).
+  const attachmentMetadata = [];
+  let activeUserTurnEnvelope = null;
+  let activeAssistantTurnEnvelope = null;
+  let textFirstTokenPerfStarted = false;
+  const attachmentUploadPerfStarted = new Set();
+  let videoFramePerfWindow = { frames: 0, windowStartMs: Date.now() };
+
+  function wrapWsOutbound(message, envelope) {
+    if (!envelope || !turnEnvelopeMod?.withTurnEnvelope) {
+      return message;
+    }
+    return turnEnvelopeMod.withTurnEnvelope(message, envelope);
+  }
+
+  function sendWsJson(clientWsRef, message, envelope) {
+    if (clientWsRef.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    try {
+      clientWsRef.send(JSON.stringify(wrapWsOutbound(message, envelope)));
+    } catch (sendErr) {
+      logger.debug('Could not send WS message (ignored):', sendErr?.message);
+    }
+  }
+
+  function recordMultimodalEvent(type, payload, envelope) {
+    if (!multimodalSessionEventsMod?.appendMultimodalSessionEvent) {
+      return;
+    }
+    void multimodalSessionEventsMod.appendMultimodalSessionEvent(sessionId, {
+      type,
+      turnId: envelope?.turnId,
+      traceCorrelationId: envelope?.traceCorrelationId,
+      inputModality: envelope?.inputModality,
+      payload,
+    });
+  }
+
+  function resolveAttachmentModality(mimeType) {
+    const mime = String(mimeType || '').toLowerCase();
+    if (mime.startsWith('image/')) return 'image';
+    if (mime.startsWith('audio/')) return 'audio';
+    if (mime.startsWith('video/')) return 'video';
+    return 'image';
+  }
 
   // Buffer for user input chunks (transcriptions come in chunks, need to combine on turn completion)
   let userInputBuffer = '';
@@ -502,6 +656,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   // Buffer for assistant output chunks (for consolidated logging per turn)
   let assistantOutputBuffer = '';
   let turnStartTime = Date.now();
+  /** Multimodal text mode: streams assistant transcription as text_delta / text. */
+  let assistantTranscriptionAggregator = null;
   let bargeInGuardUntilMs = 0;
   /** True while agent TTS is streaming to the client (playground interruption gating). */
   let agentPlayingAudio = false;
@@ -681,6 +837,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let noAgentResponseAfterSilenceTimer = null; // Fires if agent doesn't respond within 30s after silence timeout
   let maxSessionDurationTimer = null;
   let hasReceivedAnyAudioFromClient = false;
+  let hasReceivedAnyTextFromClient = false;
   let agentFinishedSpeaking = false;
   let agentIntroComplete = false;
   let agentSpeakingNotificationSent = false; // Track if we've notified client that agent is speaking
@@ -691,6 +848,15 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
   let enabledToolNames = [];
   let lastToolCallBatch = null;
   let lastToolResponseBatch = null;
+  const workflowPollStopFns = [];
+  const attachmentAssembler =
+    attachmentHandler?.AttachmentChunkAssembler && isMultimodalSession
+      ? new attachmentHandler.AttachmentChunkAssembler()
+      : null;
+  const liveVideoStreamHandler =
+    videoStreamHandler?.VideoStreamSessionHandler && isMultimodalSession
+      ? new videoStreamHandler.VideoStreamSessionHandler({ maxFps: 1 })
+      : null;
   const connectionStartTime = Date.now();
   let sessionEndedEventSent = false; // Ensure session_end analytics is emitted at most once
 
@@ -796,6 +962,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           apiKey: session.apiKey, // Pass API key for summary generation
           collectedData: collectedData || undefined,
           actionsTaken: actionsTaken.length ? actionsTaken : undefined,
+          attachmentMetadata: attachmentMetadata.length ? attachmentMetadata : undefined,
           summaryEmailRecipient:
             session.playgroundSummaryEmail && String(session.playgroundSummaryEmail).trim()
               ? String(session.playgroundSummaryEmail).trim()
@@ -917,6 +1084,13 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       clearTimeout(maxSessionDurationTimer);
       maxSessionDurationTimer = null;
     }
+    for (const stopPoll of workflowPollStopFns.splice(0, workflowPollStopFns.length)) {
+      try {
+        stopPoll();
+      } catch {
+        // ignore
+      }
+    }
   };
 
   // Helper to emit a single session_end analytics event per session, regardless of path.
@@ -964,7 +1138,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     sendSessionEndAnalytics(reason);
 
     clearAllWebsiteTimers();
-    if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+    if (!summaryGenerated && (conversationTranscript.length > 0 || attachmentMetadata.length > 0) && session.apiKey) {
       triggerSummaryGeneration();
     }
     if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
@@ -1653,7 +1827,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
       const automaticActivityDetection = SERVER_VAD_ENABLED
         ? { disabled: true }
-        : {
+        : isMultimodalSession
+          ? { disabled: true }
+          : {
             disabled: false,
             startOfSpeechSensitivity: PLAYGROUND_SESSION
               ? mapStartSensitivityLevel(speechUnifiedLevel)
@@ -1693,13 +1869,24 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         return text;
       })();
 
-      const setupMessage = liveApiVoice.buildVoiceProxySetupMessageForProfile(liveApiVoiceProfile, {
-        model: session.model,
-        voiceName: voiceName || 'Orus',
-        systemInstructionText,
-        tools,
-        automaticActivityDetection,
-      });
+      const setupMessage = isMultimodalSession && liveApiMultimodal
+        ? liveApiMultimodal.buildMultimodalWsSetupMessageForProfile(
+            liveApiMultimodal.resolveLiveApiMultimodalProfile(session.model),
+            {
+              model: session.model,
+              voiceName: voiceName || 'Orus',
+              systemInstructionText,
+              tools,
+              disableAutomaticActivityDetection: true,
+            },
+          )
+        : liveApiVoice.buildVoiceProxySetupMessageForProfile(liveApiVoiceProfile, {
+            model: session.model,
+            voiceName: voiceName || 'Orus',
+            systemInstructionText,
+            tools,
+            automaticActivityDetection,
+          });
 /*
       // Send setup message immediately to activate Native Audio model features
       const setupMessage = {
@@ -1818,7 +2005,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       });
       noResponseFromUserTimer = setTimeout(() => {
         noResponseFromUserTimer = null;
-        if (!hasReceivedAnyAudioFromClient) {
+        if (!hasReceivedAnyAudioFromClient && !(isMultimodalSession && hasReceivedAnyTextFromClient)) {
           logger.warn('⏰ [VoiceProxy] No user speech within timeout - disconnecting', {
             sessionId,
             timeoutMs: NO_RESPONSE_TIMEOUT_MS,
@@ -1856,17 +2043,24 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
         }
 
-        // flash-live-3_1: greeting only after setupComplete (never on open).
+        // flash-live-3_1 / multimodal: greeting only after setupComplete (never on open).
+        const setupComplete =
+          liveApiCommon?.isLiveApiSetupCompleteMessage?.(message) ??
+          liveApiVoice.isLiveApiSetupCompleteMessage(message);
         if (
-          liveApiVoiceProfile === 'flash-live-3_1' &&
+          (liveApiVoiceProfile === 'flash-live-3_1' || isMultimodalSession) &&
           setupSent &&
           !initialMessageSent &&
-          liveApiVoice.isLiveApiSetupCompleteMessage(message) &&
+          setupComplete &&
           geminiWs &&
           geminiWs.readyState === WebSocket.OPEN
         ) {
           initialMessageSent = true;
-          const greetingMessages = liveApiVoice.buildFlashLive31VoiceProxyGreetingAfterSetupMessages();
+          const greetingMessages = isMultimodalSession && liveApiMultimodal
+            ? liveApiMultimodal.buildMultimodalGreetingAfterSetupMessagesForProfile(
+                liveApiMultimodal.resolveLiveApiMultimodalProfile(session.model),
+              )
+            : liveApiVoice.buildFlashLive31VoiceProxyGreetingAfterSetupMessages();
           for (const greetingMsg of greetingMessages) {
             geminiWs.send(JSON.stringify(greetingMsg));
           }
@@ -2225,6 +2419,107 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                     );
                     if (workflowResponse) {
                       functionResponses.push(workflowResponse);
+                      if (isMultimodalSession && fc.name === 'start_workflow' && clientWs.readyState === WebSocket.OPEN) {
+                        const workflowId =
+                          (workflowResponse.response && workflowResponse.response.workflowId) ||
+                          (workflowResponse.response && workflowResponse.response.instanceId) ||
+                          fc.args?.workflowId ||
+                          fc.id ||
+                          'workflow';
+                        const workflowEnvelope = activeUserTurnEnvelope
+                          ? {
+                              ...activeUserTurnEnvelope,
+                              inputModality: 'workflow',
+                            }
+                          : turnEnvelopeMod?.createTurnEnvelope?.({
+                              turnId: chatHandler?.createTurnId?.('workflow') || `workflow_${Date.now()}`,
+                              inputModality: 'workflow',
+                              channelType: 'chat',
+                            });
+                        const safeEmitStatus = (statusMsg) => {
+                          try {
+                            const payload = workflowEnvelope
+                              ? wrapWsOutbound(statusMsg, workflowEnvelope)
+                              : statusMsg;
+                            clientWs.send(JSON.stringify(payload));
+                            recordMultimodalEvent(
+                              'workflow_status',
+                              {
+                                workflowId: String(workflowId),
+                                status: payload.status,
+                                message: payload.message,
+                                progress: payload.progress,
+                              },
+                              workflowEnvelope,
+                            );
+                          } catch (statusErr) {
+                            logger.debug('Could not send workflow_status (ignored):', statusErr?.message);
+                          }
+                        };
+                        const wmBaseUrl = process.env.WORKFLOW_MANAGER_BASE_URL || process.env.WM_API_BASE_URL;
+                        const wmRedisUrl =
+                          process.env.WORKFLOW_MANAGER_REDIS_URL?.trim() ||
+                          process.env.REDIS_URL?.trim();
+                        if (
+                          wmRedisUrl &&
+                          workflowStatusBridge?.subscribeWorkflowStatusFromRedis &&
+                          redis
+                        ) {
+                          try {
+                            const stopRedis = workflowStatusBridge.subscribeWorkflowStatusFromRedis({
+                              redis,
+                              instanceId: String(workflowId),
+                              consumerName: `voice-proxy-${sessionId}`,
+                              onStatus: safeEmitStatus,
+                              envelope: workflowEnvelope,
+                              maxReads: 180,
+                            });
+                            workflowPollStopFns.push(stopRedis);
+                          } catch (redisErr) {
+                            logger.warn('Workflow Redis subscriber failed; falling back to HTTP poll', {
+                              sessionId,
+                              workflowId: String(workflowId),
+                              error: redisErr?.message || String(redisErr),
+                            });
+                          }
+                        }
+                        if (
+                          !workflowPollStopFns.length &&
+                          wmBaseUrl &&
+                          workflowStatusBridge?.createHttpWorkflowPollClient &&
+                          workflowStatusBridge?.scheduleWorkflowStatusPoll
+                        ) {
+                          try {
+                            const pollClient = workflowStatusBridge.createHttpWorkflowPollClient({
+                              baseUrl: wmBaseUrl,
+                            });
+                            const stopPoll = workflowStatusBridge.scheduleWorkflowStatusPoll(
+                              String(workflowId),
+                              pollClient,
+                              safeEmitStatus,
+                              { intervalMs: 1000, maxPolls: 180, coalesceMs: 500 },
+                            );
+                            workflowPollStopFns.push(stopPoll);
+                          } catch (pollErr) {
+                            logger.warn('Workflow status poll setup failed; falling back to stub', {
+                              sessionId,
+                              workflowId: String(workflowId),
+                              error: pollErr?.message || String(pollErr),
+                            });
+                            workflowStatusBridge?.emitStubWorkflowStatus?.(
+                              String(workflowId),
+                              safeEmitStatus,
+                              workflowEnvelope,
+                            );
+                          }
+                        } else if (!workflowPollStopFns.length) {
+                          workflowStatusBridge?.emitStubWorkflowStatus?.(
+                            String(workflowId),
+                            safeEmitStatus,
+                            workflowEnvelope,
+                          );
+                        }
+                      }
                     }
                   } catch (workflowErr) {
                     logger.error('🔧 [VoiceProxy] Workflow tool call failed', {
@@ -2474,8 +2769,23 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           
           // Send one text message per turn to client (full buffered assistant response)
           const fullTurnText = assistantOutputBuffer.trim();
-          /* remove this block of code to disable sending text messages to client */
-          if (fullTurnText && clientWs.readyState === WebSocket.OPEN) {
+          if (isMultimodalSession && assistantTranscriptionAggregator && chatHandler) {
+            const completeMsg = assistantTranscriptionAggregator.completeTurn();
+            if (completeMsg) {
+              sendWsJson(clientWs, completeMsg, activeAssistantTurnEnvelope);
+              recordMultimodalEvent(
+                'assistant_text',
+                { textLength: completeMsg.text.length },
+                activeAssistantTurnEnvelope,
+              );
+            }
+            if (completeMsg?.text) {
+              conversationTranscript.push({ role: 'assistant', content: completeMsg.text });
+            }
+            assistantTranscriptionAggregator = null;
+            activeAssistantTurnEnvelope = null;
+            activeUserTurnEnvelope = null;
+          } else if (!isMultimodalSession && fullTurnText && clientWs.readyState === WebSocket.OPEN) {
             try {
               clientWs.send(JSON.stringify({ type: 'text', text: fullTurnText }));
             } catch (e) {
@@ -2539,23 +2849,64 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
         }
         
-        // 2. Handle output transcription (AI response transcription) - camelCase format from Gemini
-        const outputTranscription = serverContent?.outputTranscription || serverContent?.output_transcription;
-        if (outputTranscription?.text) {
-          const assistantText = outputTranscription.text;
+        // 2. Handle output transcription (AI response transcription)
+        const assistantTranscriptionText =
+          chatHandler?.extractAssistantTranscriptionText?.(serverContent) ??
+          (() => {
+            const outputTranscription =
+              serverContent?.outputAudioTranscription ||
+              serverContent?.output_audio_transcription ||
+              serverContent?.outputTranscription ||
+              serverContent?.output_transcription;
+            return outputTranscription?.text || null;
+          })();
+
+        if (assistantTranscriptionText) {
+          const assistantText = assistantTranscriptionText;
           // Agent responded (text) - cancel agent response timeout
           if (noAgentResponseAfterSilenceTimer) {
             clearTimeout(noAgentResponseAfterSilenceTimer);
             noAgentResponseAfterSilenceTimer = null;
             logger.debug('🔊 [VoiceProxy] Agent responded with text, cancelled agent response timeout', { sessionId });
           }
-          // Track assistant responses for conversation summary (buffer; send one per turn on turnComplete)
-          if (assistantText && assistantText.trim()) {
-            assistantOutputBuffer += assistantText.trim() + ' ';
-            conversationTranscript.push({
-              role: 'assistant',
-              content: assistantText.trim(),
-            });
+
+          if (isMultimodalSession && chatHandler?.TranscriptionAggregator) {
+            if (!assistantTranscriptionAggregator) {
+              assistantTranscriptionAggregator = new chatHandler.TranscriptionAggregator(
+                chatHandler.createTurnId('assistant'),
+              );
+            }
+            const deltaMsg = assistantTranscriptionAggregator.appendChunk(assistantText);
+            if (deltaMsg && clientWs.readyState === WebSocket.OPEN) {
+              if (!textFirstTokenPerfStarted) {
+                textFirstTokenPerfStarted = true;
+                multimodalPerfMod?.endTextFirstTokenMeasure?.({
+                  sessionId,
+                  siteId: session.siteId,
+                  tenantId: session.tenantId,
+                  traceCorrelationId: activeAssistantTurnEnvelope?.traceCorrelationId,
+                  turnId: deltaMsg.turnId,
+                });
+                recordMultimodalEvent(
+                  'assistant_text_delta',
+                  { textLength: deltaMsg.text.length },
+                  activeAssistantTurnEnvelope,
+                );
+              }
+              sendWsJson(clientWs, deltaMsg, activeAssistantTurnEnvelope);
+            }
+          }
+
+          // Track assistant responses for conversation summary
+          if (assistantText && String(assistantText).trim()) {
+            const trimmed = String(assistantText).trim();
+            assistantOutputBuffer += trimmed + ' ';
+            if (!isMultimodalSession) {
+              conversationTranscript.push({
+                role: 'assistant',
+                content: trimmed,
+              });
+            }
           }
         }
         
@@ -2635,10 +2986,16 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                 logger.debug('🔊 [VoiceProxy] Agent responded, cancelled agent response timeout', { sessionId });
               }
               agentFinishedSpeaking = false;
-              agentPlayingAudio = true;
+              if (!suppressAgentAudio) {
+                agentPlayingAudio = true;
+              }
 
               // Notify client that agent is speaking (first audio chunk only) so widget stops recording
-              if (!agentSpeakingNotificationSent && clientWs.readyState === WebSocket.OPEN) {
+              if (
+                !suppressAgentAudio &&
+                !agentSpeakingNotificationSent &&
+                clientWs.readyState === WebSocket.OPEN
+              ) {
                 try {
                   clientWs.send(JSON.stringify({
                     type: 'agent_speaking',
@@ -2650,27 +3007,29 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                 }
               }
 
-              // Forward audio to client
-              const audioMessage = {
-                type: 'audio',
-                data: inlineData.data,
-                mimeType: inlineData.mimeType || inlineData.mime_type || 'audio/pcm',
-              };
-              
-              // Disabled verbose logging - uncomment for debugging
-              logger.trace('Forwarding audio to client', {
-                dataLength: audioMessage.data.length,
-                mimeType: audioMessage.mimeType,
-              });
-              
-              if (clientWs.readyState === WebSocket.OPEN) {
-                clientWs.send(JSON.stringify(audioMessage));
+              // Forward audio to client (skipped when multimodal text mode suppresses audio)
+              if (!suppressAgentAudio) {
+                const audioMessage = {
+                  type: 'audio',
+                  data: inlineData.data,
+                  mimeType: inlineData.mimeType || inlineData.mime_type || 'audio/pcm',
+                };
+                
                 // Disabled verbose logging - uncomment for debugging
-                logger.trace('Audio message sent to client');
-              } else {
-                logger.warn('Client WebSocket not open, cannot send audio', {
-                  readyState: clientWs.readyState,
+                logger.trace('Forwarding audio to client', {
+                  dataLength: audioMessage.data.length,
+                  mimeType: audioMessage.mimeType,
                 });
+                
+                if (clientWs.readyState === WebSocket.OPEN) {
+                  clientWs.send(JSON.stringify(audioMessage));
+                  // Disabled verbose logging - uncomment for debugging
+                  logger.trace('Audio message sent to client');
+                } else {
+                  logger.warn('Client WebSocket not open, cannot send audio', {
+                    readyState: clientWs.readyState,
+                  });
+                }
               }
             }
           }
@@ -2690,7 +3049,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         }
 
         // Handle text responses from model turn parts (e.g. intro); one full response per turn is sent on turnComplete
-        if (parts && Array.isArray(parts)) {
+        if (!isMultimodalSession && parts && Array.isArray(parts)) {
           const textParts = parts
             .filter((p) => p.text)
             .map((p) => p.text)
@@ -2723,7 +3082,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       });
       
       // Generate conversation summary on Gemini error if we have conversation data
-      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+      if (!summaryGenerated && (conversationTranscript.length > 0 || attachmentMetadata.length > 0) && session.apiKey) {
         logger.info('📝 [VoiceProxy] Gemini error, triggering summary generation', {
           sessionId,
           transcriptLength: conversationTranscript.length,
@@ -2763,7 +3122,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       });
       
       // Generate conversation summary when Gemini connection closes (if not already generated)
-      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+      if (!summaryGenerated && (conversationTranscript.length > 0 || attachmentMetadata.length > 0) && session.apiKey) {
         logger.info('📝 [VoiceProxy] Gemini closed, triggering summary generation', {
           sessionId,
           transcriptLength: conversationTranscript.length,
@@ -2796,6 +3155,336 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         
         // Prepare message to send to Gemini
         let messageToSend = null;
+
+        // Handle text messages from client (multimodal sessions only)
+        if (message.type === 'text') {
+          if (!shouldHandleClientText) {
+            logger.trace('Ignoring client text on voice session', { sessionId, type: message.type });
+            return;
+          }
+          const parsed = chatHandler?.parseClientTextMessage?.(message);
+          if (!parsed) {
+            logger.trace('Ignoring malformed client text message', { sessionId });
+            return;
+          }
+          hasReceivedAnyTextFromClient = true;
+          if (noResponseFromUserTimer) {
+            clearTimeout(noResponseFromUserTimer);
+            noResponseFromUserTimer = null;
+          }
+          activeUserTurnEnvelope = turnEnvelopeMod?.createTurnEnvelope?.({
+            turnId: parsed.turnId,
+            inputModality: 'text',
+            channelType: 'chat',
+          }) ?? null;
+          activeAssistantTurnEnvelope = activeUserTurnEnvelope
+            ? turnEnvelopeMod?.createTurnEnvelope?.({
+                turnId: chatHandler.createTurnId('assistant'),
+                inputModality: 'text',
+                channelType: 'chat',
+                traceCorrelationId: activeUserTurnEnvelope.traceCorrelationId,
+              })
+            : null;
+          textFirstTokenPerfStarted = false;
+          multimodalPerfMod?.startTextFirstTokenMeasure?.({
+            sessionId,
+            siteId: session.siteId,
+            tenantId: session.tenantId,
+            traceCorrelationId: activeUserTurnEnvelope?.traceCorrelationId,
+            turnId: parsed.turnId,
+          });
+          recordMultimodalEvent(
+            'user_text',
+            { textLength: parsed.text.length, preview: parsed.text.slice(0, 160) },
+            activeUserTurnEnvelope,
+          );
+          conversationTranscript.push({ role: 'user', content: parsed.text });
+          const textRealtimeInput =
+            liveApiCommon?.buildLiveTextRealtimeInputMessage?.(parsed.text) ?? {
+              realtimeInput: { text: parsed.text },
+            };
+          messageToSend = JSON.stringify(textRealtimeInput);
+          logger.debug('💬 [VoiceProxy] Prepared client text for Gemini', {
+            sessionId,
+            turnId: parsed.turnId,
+            textLength: parsed.text.length,
+          });
+        }
+
+        // Handle live video stream frames (multimodal sessions only).
+        if (
+          message.type === 'video_stream_start' ||
+          message.type === 'video_frame' ||
+          message.type === 'video_stream_end'
+        ) {
+          if (!isMultimodalSession || !liveVideoStreamHandler) {
+            logger.warn('📹 [VoiceProxy] Live video rejected — not a multimodal session', {
+              sessionId,
+              messageType: message.type,
+              qualifier: session?.qualifier,
+              isMultimodalSession,
+              hasHandler: Boolean(liveVideoStreamHandler),
+            });
+            if (clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(
+                JSON.stringify({
+                  type: 'error',
+                  message: 'Live video is only supported for multimodal sessions',
+                }),
+              );
+            }
+            return;
+          }
+
+          let result = null;
+          if (message.type === 'video_stream_start') {
+            const parsed = videoStreamHandler?.parseVideoStreamStartMessage?.(message);
+            if (!parsed) {
+              logger.warn('📹 [VoiceProxy] Invalid video_stream_start payload', {
+                sessionId,
+                source: message.source,
+                turnId: message.turnId,
+              });
+              return;
+            }
+            logger.info('📹 [VoiceProxy] Live video stream start', {
+              sessionId,
+              source: parsed.source,
+              turnId: parsed.turnId,
+            });
+            result = liveVideoStreamHandler.handleStart(parsed);
+          } else if (message.type === 'video_frame') {
+            const parsed = videoStreamHandler?.parseVideoFrameMessage?.(message);
+            if (!parsed) {
+              logger.warn('📹 [VoiceProxy] Invalid video_frame payload', {
+                sessionId,
+                source: message.source,
+                sequence: message.sequence,
+                mimeType: message.mimeType,
+                dataChars: typeof message.data === 'string' ? message.data.length : 0,
+              });
+              return;
+            }
+            result = liveVideoStreamHandler.handleFrame(parsed, Date.now());
+          } else {
+            const parsed = videoStreamHandler?.parseVideoStreamEndMessage?.(message);
+            if (!parsed) {
+              logger.warn('📹 [VoiceProxy] Invalid video_stream_end payload', {
+                sessionId,
+                source: message.source,
+              });
+              return;
+            }
+            logger.info('📹 [VoiceProxy] Live video stream end', {
+              sessionId,
+              source: parsed.source,
+            });
+            result = liveVideoStreamHandler.handleEnd(parsed);
+          }
+
+          if (!result?.ok) {
+            logger.warn('📹 [VoiceProxy] Live video handler rejected message', {
+              sessionId,
+              messageType: message.type,
+              reason: result?.reason,
+              source: message.source,
+              sequence: message.sequence,
+            });
+            if (clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(
+                JSON.stringify({
+                  type: 'error',
+                  message: result?.reason || 'Invalid live video stream message',
+                }),
+              );
+            }
+            return;
+          }
+
+          if (result.geminiMessages?.length) {
+            const geminiReady =
+              geminiWs &&
+              geminiWs.readyState === WebSocket.OPEN &&
+              setupSent;
+            for (const realtimeMessage of result.geminiMessages) {
+              logger.info('📹 [VoiceProxy] Forwarding live video frame to Gemini', {
+                sessionId,
+                source: message.source,
+                sequence: message.sequence,
+                dataChars: typeof message.data === 'string' ? message.data.length : 0,
+                geminiReady,
+                setupSent,
+                initialMessageSent,
+                queueSizeBefore: messageQueue.length,
+              });
+              sendGeminiMessageOrQueue(realtimeMessage);
+            }
+            if (message.type === 'video_frame') {
+              videoFramePerfWindow.frames += 1;
+              const elapsedMs = Date.now() - videoFramePerfWindow.windowStartMs;
+              if (elapsedMs >= 1000) {
+                const fps =
+                  elapsedMs > 0 ? Number(((videoFramePerfWindow.frames * 1000) / elapsedMs).toFixed(2)) : 0;
+                multimodalPerfMod?.logVideoFrameFps?.({
+                  sessionId,
+                  siteId: session.siteId,
+                  tenantId: session.tenantId,
+                  source: message.source,
+                  fps,
+                });
+                videoFramePerfWindow = { frames: 0, windowStartMs: Date.now() };
+              }
+            }
+          } else if (message.type === 'video_frame') {
+            logger.debug('📹 [VoiceProxy] Live video frame dropped by throttle', {
+              sessionId,
+              source: message.source,
+              sequence: message.sequence,
+            });
+          }
+          if (result.outbound?.length && clientWs.readyState === WebSocket.OPEN) {
+            for (const outbound of result.outbound) {
+              logger.debug('📹 [VoiceProxy] Live video outbound to client', {
+                sessionId,
+                outboundType: outbound.type,
+                source: outbound.source,
+                maxFps: outbound.maxFps,
+              });
+              clientWs.send(JSON.stringify(outbound));
+            }
+          }
+          return;
+        }
+
+        // Handle chunked attachment uploads (multimodal sessions only).
+        if (message.type === 'attachment_chunk') {
+          if (!isMultimodalSession || !attachmentAssembler) {
+            if (clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(
+                JSON.stringify({
+                  type: 'attachment_rejected',
+                  attachmentId: message.attachmentId,
+                  reason: 'Attachments are only supported for multimodal sessions',
+                }),
+              );
+            }
+            return;
+          }
+
+          const result = attachmentAssembler.acceptChunk(message);
+          if (result.status === 'pending') {
+            if (!attachmentUploadPerfStarted.has(message.attachmentId)) {
+              attachmentUploadPerfStarted.add(message.attachmentId);
+              multimodalPerfMod?.startAttachmentUploadMeasure?.({
+                sessionId,
+                siteId: session.siteId,
+                tenantId: session.tenantId,
+                attachmentId: message.attachmentId,
+              });
+            }
+            logger.trace('📎 [VoiceProxy] Attachment chunk buffered', {
+              sessionId,
+              attachmentId: message.attachmentId,
+              receivedChunks: result.receivedChunks,
+              chunkTotal: result.chunkTotal,
+            });
+            return;
+          }
+
+          if (result.status === 'rejected') {
+            logger.warn('📎 [VoiceProxy] Attachment rejected', {
+              sessionId,
+              attachmentId: message.attachmentId,
+              reason: result.reason,
+            });
+            if (clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(
+                JSON.stringify({
+                  type: 'attachment_rejected',
+                  attachmentId: message.attachmentId,
+                  reason: result.reason,
+                }),
+              );
+            }
+            return;
+          }
+
+          logger.info('📎 [VoiceProxy] Attachment accepted', {
+            sessionId,
+            attachmentId: result.attachment.attachmentId,
+            mimeType: result.attachment.mimeType,
+            sizeBytes: result.attachment.sizeBytes,
+          });
+          attachmentMetadata.push({
+            attachmentId: result.attachment.attachmentId,
+            fileName: result.attachment.fileName,
+            mimeType: result.attachment.mimeType,
+            sizeBytes: result.attachment.sizeBytes,
+            timestamp: Date.now(),
+          });
+          const attachmentEnvelope = turnEnvelopeMod?.createTurnEnvelope?.({
+            turnId:
+              typeof message.turnId === 'string' && message.turnId.trim()
+                ? message.turnId.trim()
+                : chatHandler?.createTurnId?.('attachment') || `attachment_${Date.now()}`,
+            inputModality: resolveAttachmentModality(result.attachment.mimeType),
+            channelType: 'chat',
+          });
+          multimodalPerfMod?.endAttachmentUploadMeasure?.({
+            sessionId,
+            siteId: session.siteId,
+            tenantId: session.tenantId,
+            attachmentId: result.attachment.attachmentId,
+            traceCorrelationId: attachmentEnvelope?.traceCorrelationId,
+            turnId: attachmentEnvelope?.turnId,
+          });
+          if (clientWs.readyState === WebSocket.OPEN) {
+            sendWsJson(
+              clientWs,
+              {
+                type: 'attachment_accepted',
+                attachmentId: result.attachment.attachmentId,
+                fileName: result.attachment.fileName,
+                mimeType: result.attachment.mimeType,
+                sizeBytes: result.attachment.sizeBytes,
+              },
+              attachmentEnvelope,
+            );
+          }
+          recordMultimodalEvent(
+            'attachment_accepted',
+            {
+              attachmentId: result.attachment.attachmentId,
+              fileName: result.attachment.fileName,
+              mimeType: result.attachment.mimeType,
+              sizeBytes: result.attachment.sizeBytes,
+            },
+            attachmentEnvelope,
+          );
+          try {
+            const attachmentPlan = liveApiMultimodal?.buildFlashLive31AttachmentForwardPlan?.(
+              result.attachment,
+            );
+            if (attachmentPlan?.realtimeMessages?.length) {
+              for (const realtimeMessage of attachmentPlan.realtimeMessages) {
+                sendGeminiMessageOrQueue(realtimeMessage);
+              }
+              logger.debug('📎 [VoiceProxy] Forwarded attachment to Gemini', {
+                sessionId,
+                attachmentId: result.attachment.attachmentId,
+                kind: attachmentPlan.kind,
+                messageCount: attachmentPlan.realtimeMessages.length,
+              });
+            }
+          } catch (forwardErr) {
+            logger.warn('📎 [VoiceProxy] Attachment forwarding failed (continuing)', {
+              sessionId,
+              attachmentId: result.attachment.attachmentId,
+              error: forwardErr?.message || String(forwardErr),
+            });
+          }
+          return;
+        }
         
         // Handle audio chunks from client
         if (message.type === 'audio' && message.audio) {
@@ -2937,11 +3626,27 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         
         // Send immediately if Gemini is ready, otherwise queue it
         if (messageToSend) {
-          if (geminiWs && geminiWs.readyState === WebSocket.OPEN && setupSent) {
-            // Gemini is ready and setup is sent - send immediately
-            const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
+          const requiresGreetingGate =
+            liveApiVoiceProfile === 'flash-live-3_1' || isMultimodalSession;
+          const geminiRealtimeReady =
+            geminiWs &&
+            geminiWs.readyState === WebSocket.OPEN &&
+            setupSent &&
+            (!requiresGreetingGate || initialMessageSent);
+          if (geminiRealtimeReady) {
+            const messageType =
+              message.type === 'audio'
+                ? 'audio chunk'
+                : message.type === 'audioStreamEnd'
+                  ? 'audio stream end'
+                  : message.type === 'text'
+                    ? 'text'
+                    : 'unknown';
             if (message.type === 'audio') {
               startUpstreamFirstResponseMeasure();
+            }
+            if (message.type === 'text') {
+              startTurnResponseMeasure('clientText');
             }
             logger.trace('📤 [VoiceProxy] Sending message to Gemini', {
               sessionId,
@@ -2958,7 +3663,14 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           } else {
             // Queue message for later
             messageQueue.push(messageToSend);
-            const messageType = message.type === 'audio' ? 'audio chunk' : message.type === 'audioStreamEnd' ? 'audio stream end' : 'unknown';
+            const messageType =
+              message.type === 'audio'
+                ? 'audio chunk'
+                : message.type === 'audioStreamEnd'
+                  ? 'audio stream end'
+                  : message.type === 'text'
+                    ? 'text'
+                    : 'unknown';
             logger.trace('Queued message for Gemini (not ready yet)', {
               sessionId,
               messageType,
@@ -2992,7 +3704,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       sendSessionEndAnalytics('Client disconnected');
       
       // Generate conversation summary when client disconnects (if not already generated)
-      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+      if (!summaryGenerated && (conversationTranscript.length > 0 || attachmentMetadata.length > 0) && session.apiKey) {
         logger.info('📝 [VoiceProxy] Client disconnected, triggering summary generation', {
           sessionId,
           transcriptLength: conversationTranscript.length,
@@ -3012,7 +3724,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       sendSessionEndAnalytics('Client WebSocket error');
       
       // Generate conversation summary on error if we have conversation data
-      if (!summaryGenerated && conversationTranscript.length > 0 && session.apiKey) {
+      if (!summaryGenerated && (conversationTranscript.length > 0 || attachmentMetadata.length > 0) && session.apiKey) {
         logger.info('📝 [VoiceProxy] Client error, triggering summary generation', {
           sessionId,
           transcriptLength: conversationTranscript.length,

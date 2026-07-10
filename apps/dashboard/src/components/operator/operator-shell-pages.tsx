@@ -24,7 +24,7 @@ import {
   UsageTracking,
 } from '@repo/ui/dashboard/ai-agent';
 import { Book, ContactSupport as ContactSupportIcon, HelpCenter, School } from '@mui/icons-material';
-import PlaygroundLiveChat from '@/components/operator/PlaygroundLiveChat';
+import PlaygroundWsMultiEmbed from '@/components/operator/PlaygroundWsMultiEmbed';
 import OperatorShellLoading from '@/components/operator/OperatorShellLoading';
 import {
   genticAnalyticsPage,
@@ -351,13 +351,9 @@ function PlaygroundPreviewInner() {
       agents={agents.map((a) => ({ id: a.id, name: a.name, status: a.status }))}
       onAgentChange={handleAgentChange}
       statusChip={selected?.status}
-      embedNote={genticPlaygroundPage.chatNote}
+      embedNote={genticPlaygroundPage.wsMultiNote}
       widgetEmbedUrl={widgetEmbedUrl || undefined}
-      previewPanel={
-        selected ? (
-          <PlaygroundLiveChat agentId={selected.id} agentName={selected.name} />
-        ) : undefined
-      }
+      previewPanel={selected ? <PlaygroundWsMultiEmbed agentId={selected.id} /> : undefined}
     />
   );
 }
