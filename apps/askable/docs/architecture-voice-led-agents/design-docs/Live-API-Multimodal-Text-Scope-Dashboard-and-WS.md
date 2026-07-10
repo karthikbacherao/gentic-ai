@@ -1,10 +1,11 @@
 # Live API Multimodal Text — Scoped Implementation Plan
 
 **Qualifier:** `live-api-multimodal` (text-primary + multimodal inputs)  
-**Status:** Phase 0 ✅ · Phase 1 ✅ · Phase 2 ✅ · Phase 3 ✅ · Phases 4–5 ⏳  
-**Last updated:** 2026-07-10 (Phase 3 live video / screen share — local playground sign-off)  
+**Status:** Phase 0 ✅ · Phase 1 ✅ · Phase 2 ✅ · Phase 3 ✅ · Phase 4 ✅ · Phase 5 ✅  
+**Last updated:** 2026-07-10 (Phases 0–5 complete — dashboard embed, observability, session replay)  
 **Related:** [Gemini 3.1 Flash Live Migration Plan](./Gemini-3.1-Flash-Live-Migration-Plan.md) §2.3, [B9 Multimodal Orchestration](./B9-Multimodal-Orchestration-and-Interaction-Model-Design.md)  
-**Implementation plan:** [Live-API-Multimodal-Implementation-Plan.md](./Live-API-Multimodal-Implementation-Plan.md) — per-phase task tables, unit tests, integration tests, E2E
+**Implementation plan:** [Live-API-Multimodal-Implementation-Plan.md](./Live-API-Multimodal-Implementation-Plan.md) — per-phase task tables, unit tests, integration tests, E2E  
+**Feature README:** [Live-API-Multimodal-README.md](../Live-API-Multimodal-README.md) — quick start, architecture, configuration, testing
 
 ---
 

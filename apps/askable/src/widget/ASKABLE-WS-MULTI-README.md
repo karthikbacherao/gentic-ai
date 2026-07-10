@@ -2,6 +2,8 @@
 
 Server-proxied Live API multimodal widget (`live-api-multimodal` qualifier).
 
+**Feature overview:** [Live-API-Multimodal-README.md](../../docs/architecture-voice-led-agents/Live-API-Multimodal-README.md) — architecture, local dev, configuration, testing.
+
 ## Session creation
 
 `POST /api/playground/ws-session`
@@ -102,4 +104,4 @@ Text ↔ voice requires a **new WS session** with the appropriate qualifier (`li
 | 4 | Dashboard operator playground embed | ✅ |
 | 5 | Turn envelopes, perf events, session replay API | ✅ |
 
-See [Live-API-Multimodal-Implementation-Plan.md](../../docs/architecture-voice-led-agents/design-docs/Live-API-Multimodal-Implementation-Plan.md).
+See [Live-API-Multimodal-README.md](../../docs/architecture-voice-led-agents/Live-API-Multimodal-README.md) and [Live-API-Multimodal-Implementation-Plan.md](../../docs/architecture-voice-led-agents/design-docs/Live-API-Multimodal-Implementation-Plan.md).

@@ -2,6 +2,7 @@
 
 **Status:** Phase 0 ✅ · Phase 1 ✅ · Phase 2 ✅ · Phase 3 ✅ · Phase 4 ✅ · Phase 5 ✅  
 **Last updated:** 2026-07-10 (Phase 5 complete — turn envelopes, perf events, session replay API, WM Redis subscriber)  
+**Feature README:** [Live-API-Multimodal-README.md](../Live-API-Multimodal-README.md)  
 **Parent scope:** [Live-API-Multimodal-Text-Scope-Dashboard-and-WS.md](./Live-API-Multimodal-Text-Scope-Dashboard-and-WS.md)  
 **Related:** [Gemini 3.1 Flash Live Migration Plan](./Gemini-3.1-Flash-Live-Migration-Plan.md) §2.3
 
