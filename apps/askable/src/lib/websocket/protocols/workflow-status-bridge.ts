@@ -7,13 +7,14 @@
  * Bridges workflow manager HTTP poll / Redis completion stream to client `workflow_status` WS events.
  */
 
-import type Redis from 'ioredis';
-import type { WorkflowCompletionEnvelope } from '@repo/lib/gentic/wm/workflow-completion-message';
 import {
   ackWmCompletionMessages,
   readWmCompletionGroupMessages,
   WM_COMPLETION_CONSUMER_GROUP,
-} from '@repo/lib/gentic/wm/redis-completion-consumer';
+  type WorkflowCompletionEnvelope,
+} from '@repo/lib/gentic/wm';
+
+type WmRedisClient = Parameters<typeof readWmCompletionGroupMessages>[0];
 import type { TurnEnvelope } from '@/lib/multimodal/turn-envelope';
 import { withTurnEnvelope } from '@/lib/multimodal/turn-envelope';
 
@@ -211,7 +212,7 @@ export function mapCompletionEnvelopeToWorkflowStatus(
  */
 export function subscribeWorkflowStatusFromRedis(
   params: {
-    redis: Redis;
+    redis: WmRedisClient;
     instanceId: string;
     consumerName: string;
     onStatus: (message: WorkflowStatusOutboundMessage) => void;

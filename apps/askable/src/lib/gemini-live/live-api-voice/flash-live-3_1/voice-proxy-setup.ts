@@ -2,6 +2,7 @@
  * Flash Live 3.1 voice-proxy setup — thinkingConfig + Live API camelCase.
  */
 
+import { applyLiveSessionContinuityToSetup } from '../../live-api-common-session-continuity';
 import type { VoiceProxyWsSetupInput } from '../types';
 
 export function buildFlashLive31VoiceProxySetupMessage(
@@ -33,6 +34,8 @@ export function buildFlashLive31VoiceProxySetupMessage(
   if (input.tools && input.tools.length > 0) {
     setup.tools = input.tools;
   }
+
+  applyLiveSessionContinuityToSetup(setup, input);
 
   return { setup };
 }

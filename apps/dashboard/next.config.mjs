@@ -55,6 +55,28 @@ const nextConfig = {
       { source: '/skills/:path*', destination: '/agents/skills', permanent: false },
     ];
   },
+  async headers() {
+    return [
+      {
+        source: '/playground',
+        headers: [
+          {
+            key: 'Permissions-Policy',
+            value: 'microphone=*, camera=*, display-capture=*',
+          },
+        ],
+      },
+      {
+        source: '/playground/:path*',
+        headers: [
+          {
+            key: 'Permissions-Policy',
+            value: 'microphone=*, camera=*, display-capture=*',
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

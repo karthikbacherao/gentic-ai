@@ -100,7 +100,7 @@ const createLogger = (prefix) => {
 
 const logger = createLogger('ws-server');
 
-// In production, use WS_PORT if set, otherwise default to 8081
+// In production, use WS_PORT if set, otherwise default to 8080
 // In development, default to 3001
 const defaultPort = process.env.NODE_ENV === 'production' ? 8080 : 3001;
 const port = parseInt(process.env.WS_PORT || defaultPort.toString(), 10);

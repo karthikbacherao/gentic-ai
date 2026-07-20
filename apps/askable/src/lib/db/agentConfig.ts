@@ -1,5 +1,9 @@
 import prisma from '@repo/database';
 import { buildSystemPromptFromConfig, hasPromptBuilderFields, parsePromptBuilderConfig } from '@/lib/prompts/build-from-config';
+import type { AgentSessionPolicy } from '@/lib/websocket/session-policy';
+import { normalizeSessionPolicy } from '@/lib/websocket/session-policy';
+
+export type { AgentSessionPolicy, SessionIdleBehavior } from '@/lib/websocket/session-policy';
 
 /** Status text keys for askable-ws widget; values are shown in the status area. */
 export interface WidgetStatusTexts {
@@ -129,6 +133,8 @@ export interface AgentConfig {
   allowedDomains?: string[];
   tenantId: string;
   userId: string;
+  /** Website Live API idle / resume / hard-end policy (normalized). */
+  sessionPolicy?: AgentSessionPolicy;
   /**
    * When true, enables server-side VAD in the WS proxy (`voice-proxy.js`).
    * This will disable Gemini automatic activity detection and instead emit manual
@@ -480,6 +486,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
     const knowledgeGraphTenantId = readOptionalConfigString(config, 'knowledgeGraphTenantId');
     const knowledgeCollectionId = readOptionalConfigString(config, 'knowledgeCollectionId');
     const knowledgeGraphUserId = readOptionalConfigString(config, 'knowledgeGraphUserId');
+    const sessionPolicy = normalizeSessionPolicy(config.sessionPolicy);
 
     return {
       systemPrompt,
@@ -490,6 +497,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       knowledgeGraphTenantId,
       knowledgeCollectionId,
       knowledgeGraphUserId,
+      sessionPolicy,
       serverVadEnabled: serverVadEnabled === true,
       serverNREnabled: serverNREnabled === true,
       widgetUi,

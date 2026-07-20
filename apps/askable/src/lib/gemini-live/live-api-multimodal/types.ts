@@ -14,6 +14,9 @@ export type MultimodalWsSetupInput = {
   tools?: Array<{ functionDeclarations: unknown[] }>;
   /** When true, disable Gemini automatic activity detection (text-primary sessions). */
   disableAutomaticActivityDetection?: boolean;
+  enableSessionResumption?: boolean;
+  resumptionHandle?: string;
+  enableContextWindowCompression?: boolean;
 };
 
 export type MultimodalGreetingInput = {

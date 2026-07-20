@@ -5,6 +5,9 @@
 
 export type WsMultiConnectionStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
+/** Conversation lifecycle independent of raw socket status. */
+export type WsMultiSessionLifecycle = 'active' | 'idle' | 'ended';
+
 export type WsMultiChatRole = 'user' | 'assistant';
 
 export type WsMultiChatMessage = {
@@ -43,13 +46,17 @@ export type WsMultiInboundMessage =
       progress?: number;
     }
   | { type: 'error'; message?: string }
-  | { type: 'session_ended'; reason?: string };
+  | { type: 'session_ended'; reason?: string; canResume?: boolean }
+  | { type: 'session_idle'; reason?: string; canResume?: boolean; resumeUntilMs?: number }
+  | { type: 'session_resumed'; method?: 'resumption_handle' | 'transcript_replay' | 'fresh' };
 
 export type WsMultiReducerState = {
   messages: WsMultiChatMessage[];
   workflows: WsMultiWorkflowStatus[];
   activeAssistantTurnId: string | null;
   lastError: string | null;
+  sessionLifecycle: WsMultiSessionLifecycle;
+  resumeUntilMs: number | null;
 };
 
 export const initialWsMultiReducerState: WsMultiReducerState = {
@@ -57,4 +64,6 @@ export const initialWsMultiReducerState: WsMultiReducerState = {
   workflows: [],
   activeAssistantTurnId: null,
   lastError: null,
+  sessionLifecycle: 'active',
+  resumeUntilMs: null,
 };

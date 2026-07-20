@@ -9,6 +9,7 @@ import type { LiveVideoSource, VideoFrameOutboundMessage } from '@repo/lib/hooks
 import {
   LIVE_VIDEO_FRAME_INTERVAL_MS,
   LiveVideoCaptureController,
+  formatLiveVideoCaptureError,
 } from './askable-ws-multi-video-capture';
 
 type AskableWsMultiLiveVideoPanelProps = {
@@ -133,7 +134,7 @@ export function AskableWsMultiLiveVideoPanel({
           }
         }, LIVE_VIDEO_FRAME_INTERVAL_MS);
       } catch (captureError) {
-        const message = captureError instanceof Error ? captureError.message : 'Live video capture failed';
+        const message = formatLiveVideoCaptureError(captureError, source);
         awmLiveVideoDebug('capture error', { source, message });
         setError(message);
       }

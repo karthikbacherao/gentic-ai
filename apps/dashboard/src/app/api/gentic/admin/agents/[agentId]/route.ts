@@ -7,6 +7,7 @@ import {
   isGenticAuthFailure,
   requireGenticAdminSession,
 } from '@/lib/gentic/admin/route-auth';
+import { withNormalizedSessionPolicy } from '@/lib/gentic/agents/agent-config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -98,7 +99,11 @@ export async function PATCH(
 
   const configPatch =
     parsed.data.configuration && Object.keys(parsed.data.configuration).length > 0
-      ? bumpConfigurationVersion(priorConfig, parsed.data.configuration, auth.userId)
+      ? bumpConfigurationVersion(
+          priorConfig,
+          withNormalizedSessionPolicy(parsed.data.configuration),
+          auth.userId,
+        )
       : undefined;
 
   const updated = await prisma.askbAgent.update({

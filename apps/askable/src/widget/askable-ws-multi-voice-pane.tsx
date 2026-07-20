@@ -27,10 +27,26 @@ export function AskableWsMultiVoicePane({ language, wsUrl, sessionId }: AskableW
   const isConnected = voiceState?.isConnected === true;
 
   const statusLabel = (() => {
-    if (!isConnected) return 'Connecting…';
+    const display = voiceState?.displayState?.trim();
+    if (display?.includes('Paused')) {
+      return display;
+    }
+    if (display === 'Connecting...' || display === 'Connecting…') {
+      return display;
+    }
+    if (display === 'Connection error' || display === 'Session ended') {
+      return display;
+    }
+    if (!isConnected) {
+      // Socket is lazy — only opens on mic tap. Avoid implying an in-progress connect.
+      if (!display || display === 'Click to start' || display === 'Disconnected') {
+        return 'Tap mic to connect';
+      }
+      return display;
+    }
     if (isRecording) return 'Listening';
     if (isSpeaking) return 'Agent speaking';
-    return voiceState?.displayState || 'Connected';
+    return display || 'Connected';
   })();
 
   return (
@@ -42,7 +58,7 @@ export function AskableWsMultiVoicePane({ language, wsUrl, sessionId }: AskableW
         type="button"
         className={`mic-btn${isRecording ? ' recording' : ''}`}
         data-testid="awm-voice-mic-btn"
-        aria-label={isRecording ? 'Stop listening' : 'Start listening'}
+        aria-label={isRecording ? 'Stop listening' : 'Tap to connect'}
         onClick={() => micApiRef.current?.handleMicClick()}
       >
         {isRecording ? 'Stop' : 'Mic'}

@@ -360,12 +360,36 @@ export async function ingestVoiceConversationSummaryToAgentMem(input: {
   }
 }
 
+export type VoiceAgentMemMergeSource =
+  | 'voice_proxy'
+  | 'playground'
+  | 'dashboard'
+  | 'multimodal_proxy';
+
 export type VoiceAgentMemMergeContext = {
   siteId: string;
   fingerprintSample?: string;
-  /** `'voice_proxy'` = widget POST `/api/voice/proxy`; `'playground'` = `/api/playground/ws-session`. */
-  source?: 'voice_proxy' | 'playground';
+  /** Session mint path — used for prompt debug / AgentMem logging. */
+  source?: VoiceAgentMemMergeSource;
 };
+
+const VOICE_AGENT_MEM_MERGE_SOURCES = new Set<VoiceAgentMemMergeSource>([
+  'voice_proxy',
+  'playground',
+  'dashboard',
+  'multimodal_proxy',
+]);
+
+export function normalizeVoiceAgentMemMergeSource(
+  value: string | null | undefined,
+  fallback: VoiceAgentMemMergeSource = 'playground',
+): VoiceAgentMemMergeSource {
+  const trimmed = value?.trim();
+  if (trimmed && VOICE_AGENT_MEM_MERGE_SOURCES.has(trimmed as VoiceAgentMemMergeSource)) {
+    return trimmed as VoiceAgentMemMergeSource;
+  }
+  return fallback;
+}
 
 /**
  * @deprecated Use {@link buildVoiceSessionSystemPrompt} from `@/lib/user-section/build-voice-session-prompt`.

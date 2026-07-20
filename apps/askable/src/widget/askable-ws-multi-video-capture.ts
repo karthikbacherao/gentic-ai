@@ -7,6 +7,30 @@
 
 export type LiveVideoSource = 'camera' | 'screen';
 
+export function formatLiveVideoCaptureError(error: unknown, source: LiveVideoSource): string {
+  const name = error instanceof DOMException ? error.name : '';
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (name === 'NotAllowedError' || /permission denied/i.test(message)) {
+    if (source === 'camera') {
+      return 'Camera access was denied. Allow camera for this site in your browser, and check macOS System Settings → Privacy & Security → Camera.';
+    }
+    return 'Screen share was denied. Choose a window or screen in the browser prompt.';
+  }
+  if (name === 'NotFoundError') {
+    return source === 'camera' ? 'No camera was found on this device.' : 'Screen capture is not available.';
+  }
+  if (name === 'NotReadableError') {
+    return source === 'camera'
+      ? 'Camera is in use by another app. Close other apps using the camera and try again.'
+      : 'Screen capture failed. Try sharing a different window.';
+  }
+  if (name === 'OverconstrainedError') {
+    return 'Camera does not support the requested resolution. Try another camera or browser.';
+  }
+  return message || 'Live video capture failed';
+}
+
 export const LIVE_VIDEO_MAX_FPS = 1;
 export const LIVE_VIDEO_FRAME_INTERVAL_MS = 1000;
 export const LIVE_VIDEO_JPEG_MAX_BYTES = 512 * 1024;
@@ -101,7 +125,11 @@ export class LiveVideoCaptureController {
     const stream =
       source === 'camera'
         ? await navigator.mediaDevices.getUserMedia({
-            video: { width: LIVE_VIDEO_CAPTURE_WIDTH, height: LIVE_VIDEO_CAPTURE_HEIGHT },
+            video: {
+              width: { ideal: LIVE_VIDEO_CAPTURE_WIDTH },
+              height: { ideal: LIVE_VIDEO_CAPTURE_HEIGHT },
+              facingMode: 'user',
+            },
             audio: false,
           })
         : await navigator.mediaDevices.getDisplayMedia({

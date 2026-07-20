@@ -20,6 +20,12 @@ export type VoiceProxyWsSetupInput = {
   systemInstructionText: string;
   tools?: Array<{ functionDeclarations: unknown[] }>;
   automaticActivityDetection: AutomaticActivityDetectionConfig;
+  /** When true, request/attach Gemini Live session resumption. */
+  enableSessionResumption?: boolean;
+  /** Existing resumption handle for reconnect (omit on first connect). */
+  resumptionHandle?: string;
+  /** When true, enable context window compression. */
+  enableContextWindowCompression?: boolean;
 };
 
 export type GeminiConnectionWsSetupInput = {
@@ -27,4 +33,7 @@ export type GeminiConnectionWsSetupInput = {
   voiceName: string;
   systemInstruction: { parts: Array<{ text: string }> };
   tools?: Array<{ functionDeclarations: unknown[] }>;
+  enableSessionResumption?: boolean;
+  resumptionHandle?: string;
+  enableContextWindowCompression?: boolean;
 };

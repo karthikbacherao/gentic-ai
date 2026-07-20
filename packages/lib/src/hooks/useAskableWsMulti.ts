@@ -19,9 +19,15 @@ import {
   initialWsMultiReducerState,
   type WsMultiConnectionStatus,
   type WsMultiReducerState,
+  type WsMultiSessionLifecycle,
 } from './askable-ws-multi-types';
 
-export type { WsMultiChatMessage, WsMultiWorkflowStatus, WsMultiConnectionStatus } from './askable-ws-multi-types';
+export type {
+  WsMultiChatMessage,
+  WsMultiWorkflowStatus,
+  WsMultiConnectionStatus,
+  WsMultiSessionLifecycle,
+} from './askable-ws-multi-types';
 export { parseWsMultiInboundMessage, reduceWsMultiInboundMessage, appendUserMessage } from './askable-ws-multi-reducer';
 
 export type UseAskableWsMultiOptions = {
@@ -39,6 +45,7 @@ export type UseAskableWsMultiOptions = {
   };
   onConnectionChange?: (connected: boolean) => void;
   onSessionEnded?: (reason?: string) => void;
+  onSessionIdle?: (reason?: string) => void;
 };
 
 export type LiveVideoSource = 'camera' | 'screen';
@@ -102,6 +109,8 @@ function normalizeWsUrl(wsUrl: string): string {
   return url.toString();
 }
 
+const RESUME_TIMEOUT_MS = 30_000;
+
 export function useAskableWsMulti(options: UseAskableWsMultiOptions) {
   const {
     wsUrl,
@@ -111,6 +120,7 @@ export function useAskableWsMulti(options: UseAskableWsMultiOptions) {
     e2eSeedWorkflowStatus,
     onConnectionChange,
     onSessionEnded,
+    onSessionIdle,
   } = options;
   const [status, setStatus] = useState<WsMultiConnectionStatus>('idle');
   const [liveVideo, setLiveVideo] = useState<WsMultiLiveVideoState>({
@@ -119,74 +129,212 @@ export function useAskableWsMulti(options: UseAskableWsMultiOptions) {
   });
   const [state, dispatch] = useReducer(wsMultiReducer, initialWsMultiReducerState);
   const wsRef = useRef<WebSocket | null>(null);
+  const wsUrlRef = useRef(wsUrl);
+  const lifecycleRef = useRef<WsMultiSessionLifecycle>(state.sessionLifecycle);
   const videoFrameSendStatsRef = useRef({ sent: 0, failed: 0, lastSequence: 0 });
   const onConnectionChangeRef = useRef(onConnectionChange);
   const onSessionEndedRef = useRef(onSessionEnded);
+  const onSessionIdleRef = useRef(onSessionIdle);
+  const resumeWaitersRef = useRef<Array<(ok: boolean) => void>>([]);
+  const connectingRef = useRef(false);
 
+  wsUrlRef.current = wsUrl;
+  lifecycleRef.current = state.sessionLifecycle;
   onConnectionChangeRef.current = onConnectionChange;
   onSessionEndedRef.current = onSessionEnded;
+  onSessionIdleRef.current = onSessionIdle;
+
+  const resolveResumeWaiters = useCallback((ok: boolean) => {
+    const waiters = resumeWaitersRef.current;
+    resumeWaitersRef.current = [];
+    for (const resolve of waiters) {
+      resolve(ok);
+    }
+  }, []);
 
   const disconnect = useCallback(() => {
     const ws = wsRef.current;
     wsRef.current = null;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    connectingRef.current = false;
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
       ws.close();
     }
     setStatus('closed');
     onConnectionChangeRef.current?.(false);
-  }, []);
+    resolveResumeWaiters(false);
+  }, [resolveResumeWaiters]);
 
   const resetConversation = useCallback(() => {
     dispatch({ type: 'reset' });
   }, []);
 
-  const handleInbound = useCallback((raw: unknown) => {
-    if (raw && typeof raw === 'object') {
-      const record = raw as Record<string, unknown>;
-      if (
-        record.type === 'video_stream_ack' &&
-        (record.source === 'camera' || record.source === 'screen')
-      ) {
-        awmLiveVideoDebug('server ack: video_stream_ack', { source: record.source });
-        setLiveVideo((prev) => ({ ...prev, activeSource: record.source as LiveVideoSource }));
-        return;
-      }
-      if (record.type === 'video_stream_throttle' && typeof record.maxFps === 'number') {
-        awmLiveVideoDebug('server throttle notice', {
-          source: record.source,
-          maxFps: record.maxFps,
-        });
-        setLiveVideo((prev) => ({ ...prev, throttleMaxFps: record.maxFps as number }));
-        return;
-      }
-      if (record.type === 'error' && typeof record.message === 'string') {
-        const msg = record.message;
-        if (msg.toLowerCase().includes('video') || msg.toLowerCase().includes('live')) {
-          awmLiveVideoDebug('server error (live video)', { message: msg });
+  const handleInbound = useCallback(
+    (raw: unknown) => {
+      if (raw && typeof raw === 'object') {
+        const record = raw as Record<string, unknown>;
+        if (
+          record.type === 'video_stream_ack' &&
+          (record.source === 'camera' || record.source === 'screen')
+        ) {
+          awmLiveVideoDebug('server ack: video_stream_ack', { source: record.source });
+          setLiveVideo((prev) => ({ ...prev, activeSource: record.source as LiveVideoSource }));
+          return;
+        }
+        if (record.type === 'video_stream_throttle' && typeof record.maxFps === 'number') {
+          awmLiveVideoDebug('server throttle notice', {
+            source: record.source,
+            maxFps: record.maxFps,
+          });
+          setLiveVideo((prev) => ({ ...prev, throttleMaxFps: record.maxFps as number }));
+          return;
+        }
+        if (record.type === 'error' && typeof record.message === 'string') {
+          const msg = record.message;
+          if (msg.toLowerCase().includes('video') || msg.toLowerCase().includes('live')) {
+            awmLiveVideoDebug('server error (live video)', { message: msg });
+          }
         }
       }
+
+      const parsed = parseWsMultiInboundMessage(raw);
+      if (!parsed) {
+        return;
+      }
+      dispatch({ type: 'inbound', message: parsed });
+      if (parsed.type === 'session_idle') {
+        onSessionIdleRef.current?.(parsed.reason);
+      }
+      if (parsed.type === 'session_ended' && parsed.canResume !== true) {
+        onSessionEndedRef.current?.(parsed.reason);
+      }
+      if (parsed.type === 'session_resumed') {
+        resolveResumeWaiters(true);
+      }
+    },
+    [resolveResumeWaiters],
+  );
+
+  const attachSocketHandlers = useCallback(
+    (ws: WebSocket, cancelled: () => boolean) => {
+      ws.onopen = () => {
+        if (cancelled()) return;
+        connectingRef.current = false;
+        setStatus('open');
+        onConnectionChangeRef.current?.(true);
+        // Fresh connect without idle resume still unblocks send waiters.
+        if (lifecycleRef.current !== 'idle') {
+          resolveResumeWaiters(true);
+        }
+      };
+
+      ws.onmessage = (event) => {
+        if (cancelled()) return;
+        try {
+          const payload = JSON.parse(String(event.data));
+          handleInbound(payload);
+        } catch {
+          // ignore malformed frames
+        }
+      };
+
+      ws.onerror = () => {
+        if (cancelled()) return;
+        setStatus('error');
+        dispatch({
+          type: 'inbound',
+          message: { type: 'error', message: 'WebSocket connection error' },
+        });
+      };
+
+      ws.onclose = () => {
+        if (cancelled()) return;
+        if (wsRef.current === ws) {
+          wsRef.current = null;
+        }
+        connectingRef.current = false;
+        setStatus('closed');
+        onConnectionChangeRef.current?.(false);
+      };
+    },
+    [handleInbound, resolveResumeWaiters],
+  );
+
+  const resumeSession = useCallback(async (): Promise<boolean> => {
+    if (e2eMockTransport) {
+      setStatus('open');
+      dispatch({ type: 'inbound', message: { type: 'session_resumed', method: 'fresh' } });
+      return true;
     }
 
-    const parsed = parseWsMultiInboundMessage(raw);
-    if (!parsed) {
-      return;
+    const url = wsUrlRef.current;
+    if (!url) {
+      return false;
     }
-    dispatch({ type: 'inbound', message: parsed });
-    if (parsed.type === 'session_ended') {
-      onSessionEndedRef.current?.(parsed.reason);
+    if (lifecycleRef.current === 'ended') {
+      return false;
     }
-  }, []);
+
+    const existing = wsRef.current;
+    if (existing && existing.readyState === WebSocket.OPEN) {
+      return true;
+    }
+
+    if (connectingRef.current) {
+      return new Promise((resolve) => {
+        resumeWaitersRef.current.push(resolve);
+        setTimeout(() => resolve(false), RESUME_TIMEOUT_MS);
+      });
+    }
+
+    connectingRef.current = true;
+    setStatus('connecting');
+
+    const waitPromise = new Promise<boolean>((resolve) => {
+      resumeWaitersRef.current.push(resolve);
+      setTimeout(() => resolve(false), RESUME_TIMEOUT_MS);
+    });
+
+    let cancelled = false;
+    const ws = new WebSocket(normalizeWsUrl(url));
+    wsRef.current = ws;
+    attachSocketHandlers(ws, () => cancelled);
+
+    const ok = await waitPromise;
+    if (!ok && wsRef.current === ws) {
+      cancelled = true;
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+      wsRef.current = null;
+      connectingRef.current = false;
+    }
+    return ok;
+  }, [attachSocketHandlers, e2eMockTransport]);
 
   const sendText = useCallback(
-    (text: string, turnId?: string) => {
+    async (text: string, turnId?: string): Promise<boolean> => {
       const trimmed = text.trim();
       if (!trimmed) {
         return false;
       }
-      const ws = wsRef.current;
+      if (lifecycleRef.current === 'ended') {
+        return false;
+      }
+
+      let ws = wsRef.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        const resumed = await resumeSession();
+        if (!resumed) {
+          return false;
+        }
+        ws = wsRef.current;
+      }
       if (!ws || ws.readyState !== WebSocket.OPEN) {
         return false;
       }
+
       const resolvedTurnId = turnId || createTurnId('user');
       dispatch({ type: 'append_user', text: trimmed, turnId: resolvedTurnId });
       ws.send(
@@ -198,7 +346,7 @@ export function useAskableWsMulti(options: UseAskableWsMultiOptions) {
       );
       return true;
     },
-    [],
+    [resumeSession],
   );
 
   const sendWsPayload = useCallback((payload: Record<string, unknown>) => {
@@ -286,24 +434,27 @@ export function useAskableWsMulti(options: UseAskableWsMultiOptions) {
     [e2eMockTransport, sendWsPayload],
   );
 
-  const sendAttachmentChunk = useCallback((payload: AttachmentChunkOutboundMessage) => {
-    if (e2eMockTransport) {
-      handleInbound({
-        type: 'attachment_accepted',
-        attachmentId: payload.attachmentId,
-        fileName: payload.fileName,
-        mimeType: payload.mimeType,
-        sizeBytes: payload.sizeBytes,
-      });
+  const sendAttachmentChunk = useCallback(
+    (payload: AttachmentChunkOutboundMessage) => {
+      if (e2eMockTransport) {
+        handleInbound({
+          type: 'attachment_accepted',
+          attachmentId: payload.attachmentId,
+          fileName: payload.fileName,
+          mimeType: payload.mimeType,
+          sizeBytes: payload.sizeBytes,
+        });
+        return true;
+      }
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        return false;
+      }
+      ws.send(JSON.stringify(payload));
       return true;
-    }
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      return false;
-    }
-    ws.send(JSON.stringify(payload));
-    return true;
-  }, [e2eMockTransport, handleInbound]);
+    },
+    [e2eMockTransport, handleInbound],
+  );
 
   useEffect(() => {
     if (!enabled || !wsUrl) {
@@ -329,54 +480,22 @@ export function useAskableWsMulti(options: UseAskableWsMultiOptions) {
       };
     }
 
+    // Soft-idle: do not auto-reconnect; wait for sendText / resumeSession.
+    if (lifecycleRef.current === 'idle' || lifecycleRef.current === 'ended') {
+      return undefined;
+    }
+
     let cancelled = false;
     setStatus('connecting');
+    connectingRef.current = true;
 
     const ws = new WebSocket(normalizeWsUrl(wsUrl));
     wsRef.current = ws;
-
-    ws.onopen = () => {
-      if (cancelled) {
-        return;
-      }
-      setStatus('open');
-      onConnectionChangeRef.current?.(true);
-    };
-
-    ws.onmessage = (event) => {
-      if (cancelled) {
-        return;
-      }
-      try {
-        const payload = JSON.parse(String(event.data));
-        handleInbound(payload);
-      } catch {
-        // ignore malformed frames
-      }
-    };
-
-    ws.onerror = () => {
-      if (cancelled) {
-        return;
-      }
-      setStatus('error');
-      dispatch({
-        type: 'inbound',
-        message: { type: 'error', message: 'WebSocket connection error' },
-      });
-    };
-
-    ws.onclose = () => {
-      if (cancelled) {
-        return;
-      }
-      wsRef.current = null;
-      setStatus('closed');
-      onConnectionChangeRef.current?.(false);
-    };
+    attachSocketHandlers(ws, () => cancelled);
 
     return () => {
       cancelled = true;
+      connectingRef.current = false;
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
         ws.close();
       }
@@ -384,10 +503,23 @@ export function useAskableWsMulti(options: UseAskableWsMultiOptions) {
         wsRef.current = null;
       }
     };
-  }, [wsUrl, sessionId, enabled, e2eMockTransport, e2eSeedWorkflowStatus, disconnect, handleInbound]);
+  }, [
+    wsUrl,
+    sessionId,
+    enabled,
+    e2eMockTransport,
+    e2eSeedWorkflowStatus,
+    disconnect,
+    handleInbound,
+    attachSocketHandlers,
+  ]);
+
+  const canSend = state.sessionLifecycle !== 'ended';
 
   return {
     status,
+    sessionLifecycle: state.sessionLifecycle,
+    resumeUntilMs: state.resumeUntilMs,
     messages: state.messages,
     workflows: state.workflows,
     liveVideo,
@@ -395,7 +527,9 @@ export function useAskableWsMulti(options: UseAskableWsMultiOptions) {
     lastError: state.lastError,
     isConnected: status === 'open',
     isStreaming: state.activeAssistantTurnId !== null,
+    canSend,
     sendText,
+    resumeSession,
     sendAttachmentChunk,
     sendVideoStreamStart,
     sendVideoFrame,

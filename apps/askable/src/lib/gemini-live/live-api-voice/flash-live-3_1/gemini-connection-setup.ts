@@ -2,6 +2,7 @@
  * Flash Live 3.1 gemini-connection setup — camelCase + thinkingConfig.
  */
 
+import { applyLiveSessionContinuityToSetup } from '../../live-api-common-session-continuity';
 import type { GeminiConnectionWsSetupInput } from '../types';
 
 export function buildFlashLive31GeminiConnectionSetupMessage(
@@ -37,6 +38,8 @@ export function buildFlashLive31GeminiConnectionSetupMessage(
   if (input.tools && input.tools.length > 0) {
     setup.tools = input.tools;
   }
+
+  applyLiveSessionContinuityToSetup(setup, input);
 
   return { setup };
 }

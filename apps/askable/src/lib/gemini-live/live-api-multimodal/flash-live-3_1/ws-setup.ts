@@ -7,6 +7,7 @@
  * Flash Live 3.1 multimodal WS setup — AUDIO + outputAudioTranscription for text-mode UI.
  */
 
+import { applyLiveSessionContinuityToSetup } from '../../live-api-common-session-continuity';
 import type { MultimodalWsSetupInput } from '../types';
 
 export function buildFlashLive31MultimodalWsSetupMessage(
@@ -46,6 +47,8 @@ export function buildFlashLive31MultimodalWsSetupMessage(
   if (input.tools && input.tools.length > 0) {
     setup.tools = input.tools;
   }
+
+  applyLiveSessionContinuityToSetup(setup, input);
 
   return { setup };
 }

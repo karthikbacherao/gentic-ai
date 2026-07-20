@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { resolveLiveVideoSourceTransition } from '@/widget/askable-ws-multi-video-capture';
+import { resolveLiveVideoSourceTransition, formatLiveVideoCaptureError } from '@/widget/askable-ws-multi-video-capture';
 
 describe('askable-ws-multi live video (Phase 3)', () => {
   it('P3-U05: starting screen while camera is active requires stopping camera first', () => {
@@ -20,5 +20,11 @@ describe('askable-ws-multi live video (Phase 3)', () => {
     const transition = resolveLiveVideoSourceTransition(null, 'camera');
     expect(transition.shouldStopCurrent).toBe(false);
     expect(transition.nextSource).toBe('camera');
+  });
+
+  it('maps camera permission denial to actionable guidance', () => {
+    const message = formatLiveVideoCaptureError(new DOMException('Permission denied', 'NotAllowedError'), 'camera');
+    expect(message).toMatch(/Camera access was denied/i);
+    expect(message).toMatch(/System Settings/i);
   });
 });

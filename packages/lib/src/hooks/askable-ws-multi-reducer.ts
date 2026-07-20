@@ -127,10 +127,26 @@ export function reduceWsMultiInboundMessage(
         ...state,
         lastError: message.message || 'WebSocket error',
       };
+    case 'session_idle':
+      return {
+        ...state,
+        activeAssistantTurnId: null,
+        sessionLifecycle: 'idle',
+        resumeUntilMs:
+          typeof message.resumeUntilMs === 'number' ? message.resumeUntilMs : state.resumeUntilMs,
+        lastError: null,
+      };
+    case 'session_resumed':
+      return {
+        ...state,
+        sessionLifecycle: 'active',
+        lastError: null,
+      };
     case 'session_ended':
       return {
         ...state,
         activeAssistantTurnId: null,
+        sessionLifecycle: message.canResume === true ? 'idle' : 'ended',
         lastError: message.reason || null,
       };
     default:
@@ -197,10 +213,29 @@ export function parseWsMultiInboundMessage(raw: unknown): WsMultiInboundMessage 
       message: typeof record.message === 'string' ? record.message : undefined,
     };
   }
+  if (type === 'session_idle') {
+    return {
+      type: 'session_idle',
+      reason: typeof record.reason === 'string' ? record.reason : undefined,
+      canResume: record.canResume !== false,
+      resumeUntilMs: typeof record.resumeUntilMs === 'number' ? record.resumeUntilMs : undefined,
+    };
+  }
+  if (type === 'session_resumed') {
+    const method = record.method;
+    return {
+      type: 'session_resumed',
+      method:
+        method === 'resumption_handle' || method === 'transcript_replay' || method === 'fresh'
+          ? method
+          : undefined,
+    };
+  }
   if (type === 'session_ended') {
     return {
       type: 'session_ended',
       reason: typeof record.reason === 'string' ? record.reason : undefined,
+      canResume: record.canResume === true,
     };
   }
   return null;

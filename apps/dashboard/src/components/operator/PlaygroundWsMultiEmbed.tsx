@@ -83,6 +83,8 @@ export default function PlaygroundWsMultiEmbed({ agentId }: PlaygroundWsMultiEmb
           enableWorkflowStatus: true,
           enableLiveVideo: true,
           embed: true,
+          operatorEmbed: true,
+          startCollapsed: false,
           embedContainer: `#${containerId}`,
           fingerprint,
         });
@@ -133,7 +135,7 @@ export default function PlaygroundWsMultiEmbed({ agentId }: PlaygroundWsMultiEmb
           {error}
         </Alert>
       ) : null}
-      <Box id={containerId} sx={{ minHeight: loading ? 0 : 480, height: '100%' }} />
+      <Box id={containerId} sx={{ minHeight: loading ? 0 : 480, height: '100%', width: '100%' }} />
     </Box>
   );
 }

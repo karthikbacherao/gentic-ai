@@ -112,7 +112,7 @@ const nextConfig = {
       },
       {
         key: 'Permissions-Policy',
-        value: 'microphone=*, camera=(), geolocation=()',
+        value: 'microphone=*, camera=*, display-capture=*, geolocation=()',
       },
     ];
 
@@ -191,6 +191,22 @@ const nextConfig = {
           ...securityHeaders,
         ],
       },
+			{
+        source: '/askable-ws-multi.js',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: widgetCSP,
+          },
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=0, must-revalidate',
+          },
+          ...corsHeaders,
+          ...securityHeaders,
+        ],
+      },
+
       {
         source: '/askable.js',
         headers: [

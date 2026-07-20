@@ -2,6 +2,8 @@
  * Protocol Types and Interfaces
  */
 
+import type { AgentSessionPolicy, SessionLifecycleStatus } from '../session-policy';
+
 export type ProtocolType = 'website' | 'exotel' | 'twilio';
 
 /** Collected lead/customer data from send_collected_data tool (phone, email, name, qualifiers as string, otherData). */
@@ -151,6 +153,25 @@ export interface SessionInfo {
   widgetType?: string;
   /** When true (default for multimodal text), client suppresses agent audio playback. */
   textModeSuppressAudio?: boolean;
+
+  /** Normalized idle / resume / hard-end policy (from agent config ± playground override). */
+  sessionPolicy?: AgentSessionPolicy;
+  /** Conversation lifecycle for idle/resume. */
+  lifecycleStatus?: SessionLifecycleStatus;
+  /** Soft-idle timestamp (ms). */
+  idleAt?: number;
+  /** Soft-idle reason. */
+  idleReason?: string;
+  /** Absolute ms until which resume is allowed. */
+  resumeUntil?: number;
+  /** Gemini Live session resumption handle (if received). */
+  resumptionHandle?: string;
+  /** When the resumption handle was last updated (ms). */
+  resumptionUpdatedAt?: number;
+  /** Persisted transcript snapshot for idle resume / replay. */
+  conversationSnapshot?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  /** Wall-clock conversation start (ms) — used for hardEndTimeoutMs across reconnects. */
+  conversationStartedAt?: number;
 }
 
 // Exotel Protocol Types

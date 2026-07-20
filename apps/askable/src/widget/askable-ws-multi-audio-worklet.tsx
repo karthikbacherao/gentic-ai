@@ -50,7 +50,7 @@ export function AskableWsMultiVoiceTransport({
   const [isRecording, setIsRecording] = React.useState(false);
   const [isSpeaking, setIsSpeaking] = React.useState(false);
   const [isConnected, setIsConnected] = React.useState(false);
-  const [displayState, setDisplayState] = React.useState('Click to start');
+  const [displayState, setDisplayState] = React.useState('Tap mic to connect');
 
   const wsRef = React.useRef<WebSocket | null>(null);
   const audioContextRef = React.useRef<AudioContext | null>(null);
@@ -193,17 +193,39 @@ export function AskableWsMultiVoiceTransport({
             publishState({ isSpeaking: true, displayState: 'Agent speaking...' });
           } else if (message.type === 'interrupted' && message.stopAudio) {
             stopAllPlayback();
+          } else if (message.type === 'session_idle') {
+            stopAllPlayback();
+            resamplerRef.current?.stop();
+            resamplerRef.current = null;
+            setIsRecording(false);
+            setIsConnected(false);
+            setDisplayState('Paused — tap mic to continue');
+            publishState({
+              isRecording: false,
+              isConnected: false,
+              displayState: 'Paused — tap mic to continue',
+            });
+          } else if (message.type === 'session_resumed') {
+            setIsConnected(true);
+            setDisplayState('Connected');
+            publishState({
+              isConnected: true,
+              displayState: 'Connected',
+            });
           } else if (message.type === 'session_ended') {
             stopAllPlayback();
             resamplerRef.current?.stop();
             resamplerRef.current = null;
             setIsRecording(false);
             setIsConnected(false);
-            setDisplayState('Session ended');
+            setDisplayState(
+              message.canResume === true ? 'Paused — tap mic to continue' : 'Session ended',
+            );
             publishState({
               isRecording: false,
               isConnected: false,
-              displayState: 'Session ended',
+              displayState:
+                message.canResume === true ? 'Paused — tap mic to continue' : 'Session ended',
             });
           }
         } catch {
@@ -258,8 +280,8 @@ export function AskableWsMultiVoiceTransport({
         wsRef.current.close();
         wsRef.current = null;
         setIsConnected(false);
-        setDisplayState('Click to start');
-        publishState({ isConnected: false, displayState: 'Click to start' });
+        setDisplayState('Tap mic to connect');
+        publishState({ isConnected: false, displayState: 'Tap mic to connect' });
       } else {
         setDisplayState('Connected');
         publishState({ displayState: 'Connected' });
@@ -302,6 +324,15 @@ export function AskableWsMultiVoiceTransport({
   React.useEffect(() => {
     onMicApiReady?.({ handleMicClick, disconnect });
   }, [disconnect, handleMicClick, onMicApiReady]);
+
+  React.useEffect(() => {
+    publishState({
+      isRecording: false,
+      isSpeaking: false,
+      isConnected: false,
+      displayState: 'Tap mic to connect',
+    });
+  }, [publishState]);
 
   React.useEffect(() => {
     return () => {

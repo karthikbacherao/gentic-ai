@@ -7,6 +7,13 @@
  */
 
 export const askableWsMultiBaseStyles = `
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+}
 :host, * { box-sizing: border-box; }
 .shell {
   font-family: var(--awm-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);

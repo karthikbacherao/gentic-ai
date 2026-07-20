@@ -1,5 +1,7 @@
 /**
- * WebSocket Proxy Server for Gemini Native Audio (JavaScript version)
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ *
+ *  WebSocket Proxy Server for Gemini Native Audio (JavaScript version)
  * 
  * This module handles WebSocket connections from clients and proxies them
  * to Google Gemini's WebSocket API, keeping the system prompt and API key
@@ -195,6 +197,40 @@ try {
   } catch {
     chatHandler = null;
   }
+}
+
+let sessionIdleHelpers = null;
+try {
+  sessionIdleHelpers = require('./voice-proxy-session-idle');
+} catch {
+  sessionIdleHelpers = {
+    DEFAULT_SESSION_POLICY: {
+      idleTimeoutMs: 300000,
+      hardEndTimeoutMs: 1800000,
+      resumeWindowMs: 3600000,
+      idleBehavior: 'pause',
+      enableSessionResumption: true,
+      enableContextWindowCompression: true,
+      resumeReplayMaxTurns: 12,
+    },
+    resolveSessionPolicyFromSession: () => ({
+      idleTimeoutMs: 300000,
+      hardEndTimeoutMs: 1800000,
+      resumeWindowMs: 3600000,
+      idleBehavior: 'pause',
+      enableSessionResumption: true,
+      enableContextWindowCompression: true,
+      resumeReplayMaxTurns: 12,
+    }),
+    shouldSoftIdle: () => true,
+    canResumeSession: () => true,
+    isResumeExpired: () => false,
+    buildTranscriptReplayClientContents: () => [],
+    extractResumptionHandle: () => null,
+    resolveSessionRedisTtlSeconds: () => 3600,
+    SESSION_RESUME_NUDGE_TEXT:
+      'The user is continuing a paused conversation. Continue naturally from prior context; do not re-introduce yourself unless asked.',
+  };
 }
 
 let workflowStatusBridge = null;
@@ -396,12 +432,21 @@ const redis = isUnitTestEnv
 async function storeSession(sessionId, info) {
   try {
     const key = `askable:ws:session:${sessionId}`;
-    // Store for 1 hour
-    await redis.set(key, JSON.stringify(info), 'EX', 3600);
+    const policy = sessionIdleHelpers.resolveSessionPolicyFromSession(info);
+    const ttl = sessionIdleHelpers.resolveSessionRedisTtlSeconds(policy);
+    await redis.set(key, JSON.stringify(info), 'EX', ttl);
   } catch (error) {
     logger.error('Error storing session in Redis:', error);
     throw error;
   }
+}
+
+async function updateSessionFields(sessionId, updates) {
+  const existing = await getSession(sessionId);
+  if (!existing) return null;
+  const merged = { ...existing, ...updates };
+  await storeSession(sessionId, merged);
+  return merged;
 }
 
 /**
@@ -580,10 +625,60 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     return;
   }
 
+  if (session.lifecycleStatus === 'ended') {
+    logger.warn('Rejecting reconnect to ended session', { sessionId });
+    try {
+      clientWs.send(
+        JSON.stringify({
+          type: 'session_ended',
+          reason: 'Session ended',
+          canResume: false,
+        }),
+      );
+    } catch {
+      // ignore
+    }
+    clientWs.close(1008, 'Session ended');
+    return;
+  }
+
+  if (sessionIdleHelpers.isResumeExpired(session)) {
+    logger.warn('Resume window expired for idle session', { sessionId });
+    await updateSessionFields(sessionId, { lifecycleStatus: 'ended' });
+    try {
+      clientWs.send(
+        JSON.stringify({
+          type: 'session_ended',
+          reason: 'Resume window expired',
+          canResume: false,
+        }),
+      );
+    } catch {
+      // ignore
+    }
+    clientWs.close(1008, 'Resume window expired');
+    return;
+  }
+
+  const sessionPolicy = sessionIdleHelpers.resolveSessionPolicyFromSession(session);
+  const isResumeConnection = session.lifecycleStatus === 'idle';
+  let resumeMethod = isResumeConnection
+    ? sessionPolicy.enableSessionResumption && session.resumptionHandle
+      ? 'resumption_handle'
+      : Array.isArray(session.conversationSnapshot) && session.conversationSnapshot.length > 0
+        ? 'transcript_replay'
+        : 'fresh'
+    : null;
+  let resumptionHandle = session.resumptionHandle || null;
+  let resumptionUpdatedAt = session.resumptionUpdatedAt || null;
+
   logger.debug('Client connected:', {
     sessionId,
     siteId: session.siteId,
     qualifier: session.qualifier || 'live-api-voice',
+    lifecycleStatus: session.lifecycleStatus || 'active',
+    isResumeConnection,
+    resumeMethod,
   });
 
   const isMultimodalSession =
@@ -595,8 +690,26 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     qualifierRouter?.shouldHandleClientText?.(session) ?? isMultimodalSession;
 
   // Conversation tracking for summary generation
-  const conversationTranscript = [];
-  const startTimestamp = Date.now();
+  const conversationTranscript = Array.isArray(session.conversationSnapshot)
+    ? session.conversationSnapshot.map((m) => ({ role: m.role, content: m.content }))
+    : [];
+  const startTimestamp =
+    typeof session.conversationStartedAt === 'number' && Number.isFinite(session.conversationStartedAt)
+      ? session.conversationStartedAt
+      : Date.now();
+  if (!session.conversationStartedAt) {
+    void updateSessionFields(sessionId, {
+      conversationStartedAt: startTimestamp,
+      lifecycleStatus: 'active',
+      sessionPolicy,
+    });
+  } else if (isResumeConnection) {
+    void updateSessionFields(sessionId, {
+      lifecycleStatus: 'active',
+      idleAt: undefined,
+      idleReason: undefined,
+    });
+  }
   let summaryGenerated = false;
   // Collected lead/customer data from send_collected_data tool (when agent has collectDataEnabled)
   let collectedData = null;
@@ -816,19 +929,22 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     ? Math.max(silenceTailMs, 1100)
     : silenceTailMs;
 
-  // No-response: how long we wait before treating the session as idle / timed out.
-  // Historically this was 30s, which is too aggressive for long intros / slow models.
-  // Now we always allow up to 120s, regardless of env, to avoid spurious disconnects.
-  const NO_RESPONSE_TIMEOUT_MS = 120000; // 2 minutes for both dev and prod
+  // No-response / hard-end: from agent sessionPolicy (defaults: 5m idle, 30m hard end).
+  const NO_RESPONSE_TIMEOUT_MS = sessionPolicy.idleTimeoutMs;
+  const MAX_SESSION_DURATION_MS = Math.max(
+    0,
+    sessionPolicy.hardEndTimeoutMs - (Date.now() - startTimestamp),
+  );
 
   logger.debug('⏱️ [VoiceProxy] Configured no-response timeout', {
     sessionId,
     isDevEnv: IS_DEV_ENV,
     silenceTimeoutMs: SILENCE_TIMEOUT_MS,
     noResponseTimeoutMs: NO_RESPONSE_TIMEOUT_MS,
+    hardEndTimeoutMs: sessionPolicy.hardEndTimeoutMs,
+    idleBehavior: sessionPolicy.idleBehavior,
+    isResumeConnection,
   });
-
-  const MAX_SESSION_DURATION_MS = 10 * 60 * 1000; // 10 minutes max per session
 
   let silenceTimer = null;
   let lastAudioReceivedTime = null;
@@ -1138,6 +1254,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
     sendSessionEndAnalytics(reason);
 
     clearAllWebsiteTimers();
+    void updateSessionFields(sessionId, {
+      lifecycleStatus: 'ended',
+      conversationSnapshot: conversationTranscript.slice(-80),
+    });
     if (!summaryGenerated && (conversationTranscript.length > 0 || attachmentMetadata.length > 0) && session.apiKey) {
       triggerSummaryGeneration();
     }
@@ -1154,6 +1274,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           JSON.stringify({
             type: 'session_ended',
             reason: reason || 'Session ended',
+            canResume: false,
           }),
         );
       } catch (e) {
@@ -1161,6 +1282,66 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       }
       clientWs.close(1000, reason && reason.length <= 120 ? reason : 'Session ended');
     }
+  };
+
+  /** Soft idle: close Gemini + client WS, keep Redis conversation for resume. */
+  const enterIdleState = (reason) => {
+    if (!sessionIdleHelpers.shouldSoftIdle(sessionPolicy)) {
+      terminateWebsiteSession(reason);
+      return;
+    }
+
+    const now = Date.now();
+    const resumeUntil = now + sessionPolicy.resumeWindowMs;
+
+    logger.info('💤 [VoiceProxy] Entering soft idle', {
+      reason,
+      sessionId,
+      resumeUntil,
+      transcriptLength: conversationTranscript.length,
+      hasResumptionHandle: !!resumptionHandle,
+    });
+
+    clearAllWebsiteTimers();
+
+    void updateSessionFields(sessionId, {
+      lifecycleStatus: 'idle',
+      idleAt: now,
+      idleReason: reason || 'idle',
+      resumeUntil,
+      conversationSnapshot: conversationTranscript.slice(-80),
+      resumptionHandle: resumptionHandle || undefined,
+      resumptionUpdatedAt: resumptionUpdatedAt || undefined,
+      sessionPolicy,
+    });
+
+    if (geminiWs && geminiWs.readyState === WebSocket.OPEN) {
+      try {
+        geminiWs.close();
+      } catch (e) {
+        logger.debug('Gemini close on idle (ignored):', e?.message);
+      }
+    }
+
+    if (clientWs.readyState === WebSocket.OPEN) {
+      try {
+        clientWs.send(
+          JSON.stringify({
+            type: 'session_idle',
+            reason: reason || 'Session idle',
+            canResume: true,
+            resumeUntilMs: resumeUntil,
+          }),
+        );
+      } catch (e) {
+        logger.debug('Could not send session_idle (ignored):', e?.message);
+      }
+      clientWs.close(1000, 'idle');
+    }
+  };
+
+  const handleUserSilenceTimeout = (reason) => {
+    enterIdleState(reason || 'No user response - session idle');
   };
 
   // Reset silence timer: after SILENCE_TIMEOUT_MS with no audio from client, send audioStreamEnd to Gemini.
@@ -1265,11 +1446,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       });
       noResponseAfterAgentTimer = setTimeout(() => {
         noResponseAfterAgentTimer = null;
-        logger.warn('⏰ [VoiceProxy] No user response after agent - disconnecting', {
+        logger.warn('⏰ [VoiceProxy] No user response after agent - idle/end', {
           sessionId,
           timeoutMs: NO_RESPONSE_TIMEOUT_MS,
         });
-        terminateWebsiteSession('No user response - session ended');
+        handleUserSilenceTimeout('No user response - session idle');
       }, NO_RESPONSE_TIMEOUT_MS);
     }
   };
@@ -1878,6 +2059,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               systemInstructionText,
               tools,
               disableAutomaticActivityDetection: true,
+              enableSessionResumption: sessionPolicy.enableSessionResumption,
+              resumptionHandle:
+                isResumeConnection && resumeMethod === 'resumption_handle'
+                  ? resumptionHandle
+                  : undefined,
+              enableContextWindowCompression: sessionPolicy.enableContextWindowCompression,
             },
           )
         : liveApiVoice.buildVoiceProxySetupMessageForProfile(liveApiVoiceProfile, {
@@ -1886,6 +2073,12 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             systemInstructionText,
             tools,
             automaticActivityDetection,
+            enableSessionResumption: sessionPolicy.enableSessionResumption,
+            resumptionHandle:
+              isResumeConnection && resumeMethod === 'resumption_handle'
+                ? resumptionHandle
+                : undefined,
+            enableContextWindowCompression: sessionPolicy.enableContextWindowCompression,
           });
 /*
       // Send setup message immediately to activate Native Audio model features
@@ -1961,17 +2154,59 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         liveApiVoiceProfile === 'flash-live-2_5'
       ) {
         initialMessageSent = true;
-        const greetingMessages = liveApiVoice.buildFlashLive25VoiceProxyGreetingOnOpenMessages({
-          serverVadEnabled: SERVER_VAD_ENABLED,
-        });
-        for (const greetingMsg of greetingMessages) {
-          geminiWs.send(JSON.stringify(greetingMsg));
+        if (isResumeConnection) {
+          const replayTurns = sessionIdleHelpers.buildTranscriptReplayClientContents(
+            conversationTranscript,
+            sessionPolicy.resumeReplayMaxTurns,
+          );
+          for (const turn of replayTurns) {
+            try {
+              geminiWs.send(
+                JSON.stringify({
+                  clientContent: { turns: [turn], turnComplete: true },
+                }),
+              );
+            } catch {
+              // ignore
+            }
+          }
+          if (replayTurns.length > 0 && resumeMethod === 'fresh') {
+            resumeMethod = 'transcript_replay';
+          }
+          try {
+            geminiWs.send(
+              JSON.stringify({
+                realtimeInput: { text: sessionIdleHelpers.SESSION_RESUME_NUDGE_TEXT },
+              }),
+            );
+          } catch {
+            // ignore
+          }
+          if (clientWs.readyState === WebSocket.OPEN) {
+            try {
+              clientWs.send(
+                JSON.stringify({
+                  type: 'session_resumed',
+                  method: resumeMethod || 'transcript_replay',
+                }),
+              );
+            } catch {
+              // ignore
+            }
+          }
+        } else {
+          const greetingMessages = liveApiVoice.buildFlashLive25VoiceProxyGreetingOnOpenMessages({
+            serverVadEnabled: SERVER_VAD_ENABLED,
+          });
+          for (const greetingMsg of greetingMessages) {
+            geminiWs.send(JSON.stringify(greetingMsg));
+          }
+          logger.debug('Initial conversation message sent to Gemini (post-setup, flash-live-2_5)', {
+            sessionId,
+            messageCount: greetingMessages.length,
+            wrapWithManualActivity: SERVER_VAD_ENABLED,
+          });
         }
-        logger.debug('Initial conversation message sent to Gemini (post-setup, flash-live-2_5)', {
-          sessionId,
-          messageCount: greetingMessages.length,
-          wrapWithManualActivity: SERVER_VAD_ENABLED,
-        });
       }
 
       // Process any queued messages immediately after setup is sent
@@ -2006,22 +2241,26 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
       noResponseFromUserTimer = setTimeout(() => {
         noResponseFromUserTimer = null;
         if (!hasReceivedAnyAudioFromClient && !(isMultimodalSession && hasReceivedAnyTextFromClient)) {
-          logger.warn('⏰ [VoiceProxy] No user speech within timeout - disconnecting', {
+          logger.warn('⏰ [VoiceProxy] No user speech within timeout - idle/end', {
             sessionId,
             timeoutMs: NO_RESPONSE_TIMEOUT_MS,
           });
-          terminateWebsiteSession('No user response - session ended');
+          handleUserSilenceTimeout('No user response - session idle');
         }
       }, NO_RESPONSE_TIMEOUT_MS);
 
-      maxSessionDurationTimer = setTimeout(() => {
-        maxSessionDurationTimer = null;
-        logger.warn('⏰ [VoiceProxy] Max session duration exceeded - disconnecting', {
-          sessionId,
-          maxDurationMs: MAX_SESSION_DURATION_MS,
-        });
+      if (MAX_SESSION_DURATION_MS > 0) {
+        maxSessionDurationTimer = setTimeout(() => {
+          maxSessionDurationTimer = null;
+          logger.warn('⏰ [VoiceProxy] Max session duration exceeded - disconnecting', {
+            sessionId,
+            maxDurationMs: sessionPolicy.hardEndTimeoutMs,
+          });
+          terminateWebsiteSession('Max session duration exceeded');
+        }, MAX_SESSION_DURATION_MS);
+      } else if (MAX_SESSION_DURATION_MS <= 0 && sessionPolicy.hardEndTimeoutMs > 0) {
         terminateWebsiteSession('Max session duration exceeded');
-      }, MAX_SESSION_DURATION_MS);
+      }
     });
 
     geminiWs.on('message', (data) => {
@@ -2056,22 +2295,92 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           geminiWs.readyState === WebSocket.OPEN
         ) {
           initialMessageSent = true;
-          const greetingMessages = isMultimodalSession && liveApiMultimodal
-            ? liveApiMultimodal.buildMultimodalGreetingAfterSetupMessagesForProfile(
-                liveApiMultimodal.resolveLiveApiMultimodalProfile(session.model),
-              )
-            : liveApiVoice.buildFlashLive31VoiceProxyGreetingAfterSetupMessages();
-          for (const greetingMsg of greetingMessages) {
-            geminiWs.send(JSON.stringify(greetingMsg));
+
+          if (isResumeConnection) {
+            // Transcript replay fallback when resumption handle was not used.
+            if (resumeMethod === 'transcript_replay' || resumeMethod === 'fresh') {
+              const replayTurns = sessionIdleHelpers.buildTranscriptReplayClientContents(
+                conversationTranscript,
+                sessionPolicy.resumeReplayMaxTurns,
+              );
+              for (const turn of replayTurns) {
+                try {
+                  geminiWs.send(
+                    JSON.stringify({
+                      clientContent: {
+                        turns: [turn],
+                        turnComplete: true,
+                      },
+                    }),
+                  );
+                } catch (replayErr) {
+                  logger.debug('Resume replay turn failed (ignored):', replayErr?.message);
+                }
+              }
+              if (resumeMethod === 'fresh' && replayTurns.length > 0) {
+                resumeMethod = 'transcript_replay';
+              }
+            }
+
+            try {
+              geminiWs.send(
+                JSON.stringify({
+                  realtimeInput: {
+                    text: sessionIdleHelpers.SESSION_RESUME_NUDGE_TEXT,
+                  },
+                }),
+              );
+            } catch (nudgeErr) {
+              logger.debug('Resume nudge failed (ignored):', nudgeErr?.message);
+            }
+
+            if (clientWs.readyState === WebSocket.OPEN) {
+              try {
+                clientWs.send(
+                  JSON.stringify({
+                    type: 'session_resumed',
+                    method: resumeMethod || 'fresh',
+                  }),
+                );
+              } catch (e) {
+                logger.debug('Could not send session_resumed (ignored):', e?.message);
+              }
+            }
+
+            logger.info('🔄 [VoiceProxy] Session resumed after idle', {
+              sessionId,
+              method: resumeMethod,
+            });
+          } else {
+            const greetingMessages = isMultimodalSession && liveApiMultimodal
+              ? liveApiMultimodal.buildMultimodalGreetingAfterSetupMessagesForProfile(
+                  liveApiMultimodal.resolveLiveApiMultimodalProfile(session.model),
+                )
+              : liveApiVoice.buildFlashLive31VoiceProxyGreetingAfterSetupMessages();
+            for (const greetingMsg of greetingMessages) {
+              geminiWs.send(JSON.stringify(greetingMsg));
+            }
+            logger.debug('Initial conversation message sent to Gemini (post-setup-complete)', {
+              sessionId,
+              profile: liveApiVoiceProfile,
+              messageCount: greetingMessages.length,
+            });
           }
-          logger.debug('Initial conversation message sent to Gemini (post-setup-complete)', {
-            sessionId,
-            profile: liveApiVoiceProfile,
-            messageCount: greetingMessages.length,
-          });
+
           if (messageQueue.length > 0) {
             processMessageQueue();
           }
+        }
+
+        // Persist Gemini session resumption handles for soft-idle reconnect.
+        const nextResumptionHandle = sessionIdleHelpers.extractResumptionHandle(message);
+        if (nextResumptionHandle) {
+          resumptionHandle = nextResumptionHandle;
+          resumptionUpdatedAt = Date.now();
+          void updateSessionFields(sessionId, {
+            resumptionHandle,
+            resumptionUpdatedAt,
+          });
         }
 
         // Handle tool/function calls before model-turn audio (Gemini 3.1 tool-first semantics)
@@ -3172,6 +3481,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             clearTimeout(noResponseFromUserTimer);
             noResponseFromUserTimer = null;
           }
+          resetNoResponseAfterAgentTimeout();
           activeUserTurnEnvelope = turnEnvelopeMod?.createTurnEnvelope?.({
             turnId: parsed.turnId,
             inputModality: 'text',

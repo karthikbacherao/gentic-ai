@@ -73,7 +73,7 @@ export class AttachmentChunkAssembler {
       { mimeType: chunk.mimeType, sizeBytes: chunk.sizeBytes, fileName: chunk.fileName },
       { maxBytes: this.options.maxBytes },
     );
-    if (!validation.ok) {
+    if (validation.ok === false) {
       return { status: 'rejected', reason: validation.reason };
     }
 

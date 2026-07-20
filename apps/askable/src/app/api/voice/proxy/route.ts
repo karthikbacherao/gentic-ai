@@ -8,6 +8,8 @@ import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-se
 import { generateWebSocketToken } from '@/lib/jwt';
 import type { SessionInfo } from '@/lib/websocket/protocols/types';
 import { PERF } from '@/lib/perf/perf-instrumentation';
+import { buildVoiceWebSocketUrl } from '@/lib/websocket/build-voice-ws-url';
+import { normalizeSessionPolicy } from '@/lib/websocket/session-policy';
 
 export const runtime = 'nodejs';
 
@@ -255,6 +257,9 @@ export async function POST(request: NextRequest) {
         return undefined;
       })(),
       formFields: formFields?.length ? formFields : undefined,
+      sessionPolicy: agentConfig.sessionPolicy ?? normalizeSessionPolicy(undefined),
+      lifecycleStatus: 'active',
+      conversationStartedAt: Date.now(),
     } satisfies SessionInfo;
     PERF.measure('voice_proxy.l4.session_store.ms', 'start', { sessionId, siteId });
     await storeSession(sessionId, sessionInfo);
@@ -264,30 +269,14 @@ export async function POST(request: NextRequest) {
     // The WebSocket connection will be established via /api/voice/ws
     // In production, use separate WebSocket hostname (askable-ws.gentic.in)
     // In development, use WS_PORT if set (for separate WebSocket server)
-    const protocol = origin.startsWith('https') ? 'wss' : 'ws';
-    const host = request.headers.get('host') || 'localhost:3000';
-    const hostname = host.split(':')[0];
-    const wsHostname = process.env.WS_HOSTNAME || process.env.WEBSOCKET_HOSTNAME;
-    const isProduction = process.env.NODE_ENV === 'production';
-    const useSeparateWsServer = process.env.WS_PORT && !isProduction;
-
     PERF.measure('voice_proxy.l2.ws_url_build.ms', 'start');
-    let wsUrl: string;
-    if (useSeparateWsServer) {
-      const wsPort = process.env.WS_PORT;
-      wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
-    } else if (isProduction) {
-      const wsHost = wsHostname || 'askable-ws.gentic.in';
-      wsUrl = `wss://${wsHost}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
-    } else {
-      const hostPort = host.includes(':') ? host.split(':')[1] : null;
-      const isStandardPort = hostPort === '80' || hostPort === '443' || !hostPort;
-      if (isStandardPort) {
-        wsUrl = `${protocol}://${hostname}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
-      } else {
-        wsUrl = `${protocol}://${hostname}:${hostPort}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
-      }
-    }
+    const wsUrl = buildVoiceWebSocketUrl({
+      sessionId,
+      token,
+      requestHost: request.headers.get('host'),
+      requestOrigin: origin,
+      forwardedProto: request.headers.get('x-forwarded-proto'),
+    });
     PERF.measure('voice_proxy.l2.ws_url_build.ms', 'end', { sessionId, siteId });
 
     // Widget UI config from agent (color, status texts); used by askable-ws widget

@@ -37,6 +37,12 @@ Run after deploying multimodal sessions with `enableLiveVideo` to staging.
 
 ## Debug logging (troubleshooting)
 
+**Camera shows "Permission denied" but screen share works**
+
+- Askable previously sent `Permissions-Policy: camera=()` on all pages, which blocks `getUserMedia` while `getDisplayMedia` (screen) still works. Ensure `next.config.js` allows `camera=*` on playground routes and restart `npm run dev`.
+- On macOS, also allow your browser under **System Settings → Privacy & Security → Camera**.
+- Reset the site permission in the browser (lock icon → Camera → Allow).
+
 **Browser** — enabled in development, or:
 
 ```js

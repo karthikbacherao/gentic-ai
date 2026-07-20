@@ -40,6 +40,15 @@ Voice-only sessions remain unchanged (`qualifier: "live-api-voice"`, `askable-ws
 | `text` | `{ type, text, turnId, traceCorrelationId?, inputModality? }` | Turn complete |
 | `workflow_status` | `{ type, workflowId, status, message?, progress? }` | Workflow execution updates |
 | `audio` | `{ type, data, mimeType }` | Suppressed when `textModeSuppressAudio` (default true) |
+| `session_idle` | `{ type, reason, canResume: true, resumeUntilMs? }` | Soft idle — Gemini closed; send text / tap mic to resume |
+| `session_resumed` | `{ type, method }` | `resumption_handle` \| `transcript_replay` \| `fresh` |
+| `session_ended` | `{ type, reason, canResume: false }` | Hard end — mint a new session |
+
+## Idle / resume
+
+Silence no longer hard-kills the conversation by default. After `sessionPolicy.idleTimeoutMs` (default **5 min**), the proxy sends `session_idle`, closes Gemini, and keeps the Redis session. The next text send (or mic tap) reconnects to the same `sessionId` and resumes via Gemini session resumption or transcript replay.
+
+Configure per agent on `configuration.sessionPolicy` (see [Live-API-Session-Idle-Resume-Design.md](../../docs/architecture-voice-led-agents/design-docs/Live-API-Session-Idle-Resume-Design.md)). Playground may override via `playground.sessionPolicy`. Set `idleBehavior: "end"` for legacy terminate-on-silence.
 
 ## Model
 
@@ -59,6 +68,31 @@ Widget supports Gentic dashboard theme presets via CSS variables on `.shell[data
 | `custom` | Dashboard base + operator CSS | standard |
 
 ### Embed attributes
+
+**Split pane (recommended)** — only a script tag; the widget wraps `body` content in a left column and creates `#askable-ws-multi-panel` on the right. Your app bar stays in the left pane.
+
+```html
+<script
+  src="/askable-ws-multi.js"
+  data-widget="askable-ws-multi"
+  data-site-id="your-site-id"
+  data-api-base-url="http://localhost:3000"
+  data-embed="true"
+  data-enable-live-video="true"
+></script>
+```
+
+**Overlay (default without `data-embed`)** — fixed dock over the page; use `data-panel-top-offset` if an app bar overlaps the header.
+
+| Attribute | Purpose |
+|-----------|---------|
+| `data-embed="true"` | Auto split-pane: wrap body + create Askable panel column |
+| `data-embed-container` | Optional override selector for panel column (dashboard preview) |
+| `data-panel-top-offset` | Top offset for overlay dock only (px) |
+| `data-enable-live-video` | Enable camera / screen share toolbar |
+| `data-start-collapsed` | `true`/`false` — force FAB-only or expanded start (auto FAB on small screens) |
+
+On viewports below the panel breakpoint (~900px), `data-embed="true"` shows a floating chat FAB (session starts when tapped) and opens fullscreen when expanded. No extra attributes are required for mobile — only ensure the agent’s `allowedDomains` includes the host origin.
 
 ```html
 <script

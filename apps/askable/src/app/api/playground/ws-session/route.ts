@@ -8,6 +8,12 @@ import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-se
 import { buildMultimodalSessionSystemPrompt } from '@/lib/user-section/build-multimodal-session-prompt';
 import { generateWebSocketToken } from '@/lib/jwt';
 import type { SessionInfo } from '@/lib/websocket/protocols/types';
+import {
+  normalizeVoiceAgentMemMergeSource,
+  type VoiceAgentMemMergeSource,
+} from '@/lib/voice-agent-mem';
+import { buildVoiceWebSocketUrl } from '@/lib/websocket/build-voice-ws-url';
+import { mergeSessionPolicy, normalizeSessionPolicy } from '@/lib/websocket/session-policy';
 
 export const runtime = 'nodejs';
 
@@ -41,9 +47,11 @@ function isInternalServiceMint(request: NextRequest): boolean {
   return Boolean(token && token === expected);
 }
 
-function resolveInternalSessionSource(request: NextRequest): string {
-  const source = request.headers.get('x-askable-session-source')?.trim();
-  return source || 'playground';
+function resolveInternalSessionSource(request: NextRequest): VoiceAgentMemMergeSource {
+  return normalizeVoiceAgentMemMergeSource(
+    request.headers.get('x-askable-session-source'),
+    'playground',
+  );
 }
 
 /**
@@ -58,7 +66,9 @@ export async function POST(request: NextRequest) {
 
     const origin = request.headers.get('origin');
     const internalMint = isInternalServiceMint(request);
-    const sessionSource = internalMint ? resolveInternalSessionSource(request) : 'playground';
+    const sessionSource: VoiceAgentMemMergeSource = internalMint
+      ? resolveInternalSessionSource(request)
+      : 'playground';
 
     if (!siteId) {
       return addCorsHeaders(NextResponse.json({ error: 'siteId is required' }, { status: 400 }), origin);
@@ -291,6 +301,12 @@ export async function POST(request: NextRequest) {
       textModeSuppressAudio: isMultimodalTextMode
         ? pg.textModeSuppressAudio !== false && pg.textModeSuppressAudio !== 'false'
         : undefined,
+      sessionPolicy: mergeSessionPolicy(
+        agentConfig.sessionPolicy ?? normalizeSessionPolicy(undefined),
+        pg.sessionPolicy,
+      ),
+      lifecycleStatus: 'active',
+      conversationStartedAt: Date.now(),
     };
 
     await storeSession(sessionId, sessionInfo);
@@ -303,31 +319,13 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const forwardedProto = request.headers.get('x-forwarded-proto');
-    const protocol =
-      origin?.startsWith('https') || forwardedProto === 'https' ? 'wss' : 'ws';
-    const host = request.headers.get('host') || 'localhost:3000';
-    const hostname = host.split(':')[0];
-    const wsHostname = process.env.WS_HOSTNAME || process.env.WEBSOCKET_HOSTNAME;
-    const isProduction = process.env.NODE_ENV === 'production';
-    const useSeparateWsServer = process.env.WS_PORT && !isProduction;
-
-    let wsUrl: string;
-    if (useSeparateWsServer) {
-      const wsPort = process.env.WS_PORT;
-      wsUrl = `${protocol}://${hostname}:${wsPort}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
-    } else if (isProduction) {
-      const wsHost = wsHostname || 'askable-ws.gentic.in';
-      wsUrl = `wss://${wsHost}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
-    } else {
-      const hostPort = host.includes(':') ? host.split(':')[1] : null;
-      const isStandardPort = hostPort === '80' || hostPort === '443' || !hostPort;
-      if (isStandardPort) {
-        wsUrl = `${protocol}://${hostname}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
-      } else {
-        wsUrl = `${protocol}://${hostname}:${hostPort}/api/voice/ws?sessionId=${sessionId}&protocol=website&token=${encodeURIComponent(token)}`;
-      }
-    }
+    const wsUrl = buildVoiceWebSocketUrl({
+      sessionId,
+      token,
+      requestHost: request.headers.get('host'),
+      requestOrigin: origin,
+      forwardedProto: request.headers.get('x-forwarded-proto'),
+    });
 
     return addCorsHeaders(
       NextResponse.json({

@@ -71,18 +71,96 @@ export function writeStoredLayout(layout: AskableWsMultiLayout): void {
   window.localStorage.setItem('askable-ws-multi-layout', layout);
 }
 
+export type AskableWsMultiEffectiveLayout =
+  | 'panel-dock'
+  | 'panel-split'
+  | 'panel-fullscreen'
+  | 'chat-floating';
+
+export function resolveEmbedSplitMode(config: {
+  embed?: boolean;
+  embedContainer?: string;
+}): boolean {
+  if (config.embed === false) {
+    return false;
+  }
+  if (config.embed === true) {
+    return true;
+  }
+  if (config.embedContainer && config.embedContainer !== 'auto') {
+    return true;
+  }
+  return false;
+}
+
 export function resolveEffectivePanelLayout(
   layout: AskableWsMultiLayout,
   viewportWidth: number,
   breakpointPx: number,
-): 'panel-dock' | 'panel-fullscreen' | 'chat-floating' {
+  embedSplit = false,
+): AskableWsMultiEffectiveLayout {
   if (layout === 'chat') {
     return 'chat-floating';
   }
-  return viewportWidth >= breakpointPx ? 'panel-dock' : 'panel-fullscreen';
+  if (viewportWidth >= breakpointPx) {
+    return embedSplit ? 'panel-split' : 'panel-dock';
+  }
+  return 'panel-fullscreen';
+}
+
+/** Split column is visible only for expanded panel layout on large screens. */
+export function isSplitPaneColumnActive(params: {
+  embedSplit: boolean;
+  layout: AskableWsMultiLayout;
+  collapsed: boolean;
+  viewportWidth: number;
+  panelBreakpointPx: number;
+}): boolean {
+  return (
+    params.embedSplit &&
+    params.layout === 'panel' &&
+    !params.collapsed &&
+    params.viewportWidth >= params.panelBreakpointPx
+  );
 }
 
 export function resolvePanelDockWidthPx(viewportWidth: number): number {
   const vwWidth = Math.round(viewportWidth * 0.2);
   return Math.min(480, Math.max(320, vwWidth));
+}
+
+export type ResolveInitialCollapsedOptions = {
+  /** Dashboard / operator embeds always start expanded with an active session. */
+  operatorEmbed?: boolean;
+};
+
+/** Panel layout on narrow viewports starts collapsed (FAB) unless explicitly overridden. */
+export function resolveInitialCollapsed(
+  layout: AskableWsMultiLayout,
+  panelBreakpointPx: number,
+  startCollapsed?: boolean,
+  options?: ResolveInitialCollapsedOptions,
+): boolean {
+  if (startCollapsed === true) {
+    return true;
+  }
+  if (startCollapsed === false || options?.operatorEmbed) {
+    return false;
+  }
+  if (layout !== 'panel') {
+    return false;
+  }
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  return window.innerWidth < panelBreakpointPx;
+}
+
+export function shouldDeferSessionStart(
+  layout: AskableWsMultiLayout,
+  panelBreakpointPx: number,
+  startCollapsed?: boolean,
+  options?: ResolveInitialCollapsedOptions,
+): boolean {
+  return resolveInitialCollapsed(layout, panelBreakpointPx, startCollapsed, options);
 }

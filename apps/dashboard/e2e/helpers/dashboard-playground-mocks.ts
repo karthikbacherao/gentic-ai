@@ -282,13 +282,13 @@ export async function installDashboardPlaygroundWsMockTransport(
       return new OriginalWebSocket(url, protocols);
     } as unknown as typeof WebSocket;
 
-    PatchedWebSocket.CONNECTING = OriginalWebSocket.CONNECTING;
-    PatchedWebSocket.OPEN = OriginalWebSocket.OPEN;
-    PatchedWebSocket.CLOSING = OriginalWebSocket.CLOSING;
-    PatchedWebSocket.CLOSED = OriginalWebSocket.CLOSED;
-    PatchedWebSocket.prototype = OriginalWebSocket.prototype;
-
-    window.WebSocket = PatchedWebSocket;
+    window.WebSocket = Object.assign(PatchedWebSocket, {
+      CONNECTING: OriginalWebSocket.CONNECTING,
+      OPEN: OriginalWebSocket.OPEN,
+      CLOSING: OriginalWebSocket.CLOSING,
+      CLOSED: OriginalWebSocket.CLOSED,
+      prototype: OriginalWebSocket.prototype,
+    }) as typeof WebSocket;
   }, options);
 }
 
