@@ -148,6 +148,10 @@ export async function PATCH(
       ...(typeof configuration.agentContext === 'string' && configuration.agentContext.trim() && {
         agentContext: configuration.agentContext.trim(),
       }),
+      // Omit to use the environment-backed default; persist explicit per-agent opt-outs.
+      ...(typeof configuration.serverVadEnabled === 'boolean' && {
+        serverVadEnabled: configuration.serverVadEnabled,
+      }),
     };
 
     if (hasPromptBuilderFields) {

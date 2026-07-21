@@ -777,7 +777,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
 
   // --- Simple server-side VAD (RMS-based) ---
   // Playground: toggling "automatic detection" forces Gemini auto vs server VAD.
-  // Otherwise: use agent session.serverVadEnabled only.
+  // Otherwise: use the resolved agent setting (default-on unless disabled by
+  // agent configuration or ASKABLE_SERVER_VAD_DEFAULT_ENABLED=false).
   const PLAYGROUND_SESSION = session.isPlaygroundSession === true;
   const geminiAutoForPlayground =
     session.playgroundGeminiAutomaticDetection === false ? false : true;

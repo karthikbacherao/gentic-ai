@@ -1,4 +1,5 @@
 import prisma from '@repo/database';
+import { resolveServerVadEnabled } from '@/lib/config/server-vad';
 import { buildSystemPromptFromConfig, hasPromptBuilderFields, parsePromptBuilderConfig } from '@/lib/prompts/build-from-config';
 import type { AgentSessionPolicy } from '@/lib/websocket/session-policy';
 import { normalizeSessionPolicy } from '@/lib/websocket/session-policy';
@@ -136,9 +137,10 @@ export interface AgentConfig {
   /** Website Live API idle / resume / hard-end policy (normalized). */
   sessionPolicy?: AgentSessionPolicy;
   /**
-   * When true, enables server-side VAD in the WS proxy (`voice-proxy.js`).
-   * This will disable Gemini automatic activity detection and instead emit manual
-   * activityStart/activityEnd/audioStreamEnd markers based on audio RMS.
+   * Enables server-side VAD in the website WS proxy (`voice-proxy.js`).
+   * Defaults to true (controlled by ASKABLE_SERVER_VAD_DEFAULT_ENABLED) and can
+   * be explicitly disabled per agent. Server VAD disables Gemini automatic
+   * activity detection and emits manual activity markers based on audio RMS.
    */
   serverVadEnabled?: boolean;
   /**
@@ -322,11 +324,8 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         }
       : undefined;
 
-    // Server-side VAD (opt-in)
-    const serverVadEnabled =
-      config?.serverVadEnabled === true ||
-      config?.serverVADEnabled === true ||
-      config?.serverVad === true;
+    // Website server-side VAD defaults on; canonical or legacy agent config can override it.
+    const serverVadEnabled = resolveServerVadEnabled(config);
 
     // Server-side noise reduction (opt-in)
     const serverNREnabled =
@@ -498,7 +497,7 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       knowledgeCollectionId,
       knowledgeGraphUserId,
       sessionPolicy,
-      serverVadEnabled: serverVadEnabled === true,
+      serverVadEnabled,
       serverNREnabled: serverNREnabled === true,
       widgetUi,
       collectDataEnabled: !!collectDataEnabled,

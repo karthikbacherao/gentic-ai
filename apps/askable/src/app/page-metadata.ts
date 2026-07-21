@@ -5,7 +5,7 @@ import { createAskablePageMetadata } from '@/lib/utils/seo';
  * Homepage metadata
  */
 export const homepageMetadata: Metadata = createAskablePageMetadata({
-  title: 'AI Voice Agents for Website & Phone Support | Askable',
+  title: 'AI Voice Agents for Sales & Support | Askable',
   description: 'Launch intelligent AI voice agents for your website and phone lines. Automate support, qualify leads, and speak multiple languages 24/7 across all industries.',
   pathName: '/',
 }, {
@@ -37,7 +37,7 @@ export const homepageMetadata: Metadata = createAskablePageMetadata({
  * BFSI Industry metadata
  */
 export const bfsiMetadata: Metadata = createAskablePageMetadata({
-  title: 'AI Voice Assistant for BFSI & Financial Services | Askable',
+  title: 'AI Voice Agents for BFSI & Financial Services | Askable',
   description: 'Transform BFSI customer service with Askable\'s secure AI voice assistant. Automate compliance queries, provide financial guidance, and reduce costs 24/7.',
   pathName: '/industries/bfsi',
 }, {
@@ -61,7 +61,7 @@ export const bfsiMetadata: Metadata = createAskablePageMetadata({
  * E-commerce Industry metadata
  */
 export const ecommerceMetadata: Metadata = createAskablePageMetadata({
-  title: 'AI Voice Assistant for E-commerce & Retail | Askable',
+  title: 'AI Voice Agents for E-commerce & Retail | Askable',
   description: 'Boost e-commerce sales with Askable\'s AI voice assistant. Automate product recommendations, order tracking, and cart abandonment recovery 24/7.',
   pathName: '/industries/ecommerce',
 }, {
@@ -85,7 +85,7 @@ export const ecommerceMetadata: Metadata = createAskablePageMetadata({
  * Travel Industry metadata
  */
 export const travelMetadata: Metadata = createAskablePageMetadata({
-  title: 'AI Voice Assistant for Travel & Tourism | Askable',
+  title: 'AI Voice Agents for Travel & Tourism | Askable',
   description: 'Provide instant travel assistance with Askable. Our AI voice agent handles booking support, real-time updates, and multilingual customer service 24/7.',
   pathName: '/industries/travel',
 }, {
@@ -109,7 +109,7 @@ export const travelMetadata: Metadata = createAskablePageMetadata({
  * Real Estate Industry metadata
  */
 export const realEstateMetadata: Metadata = createAskablePageMetadata({
-  title: 'AI Voice Assistant for Real Estate | Askable',
+  title: 'AI Voice Agents for Real Estate | Askable',
   description: 'Qualify real estate leads instantly with Askable\'s AI voice assistant. Automate property inquiries, schedule viewings, and convert more visitors 24/7.',
   pathName: '/industries/realestate',
 }, {
