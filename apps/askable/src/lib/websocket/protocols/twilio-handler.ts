@@ -7,8 +7,35 @@ import {
   mapExotelToInternalEvent,
   isConversationClosureMessage,
 } from './exotel-handler';
+import { reportTwilioWsPhoneCallLead } from '@/lib/utils/ga4-measurement-protocol';
 
 const logger = createLogger('twilio-protocol');
+
+function reportLeadFromTwilioStart(
+  startPayload: Record<string, unknown> | undefined,
+  session: SessionInfo | null,
+  phoneNumberFromUrl?: string | null,
+): void {
+  const start =
+    startPayload && typeof startPayload === 'object'
+      ? (startPayload as {
+          call_sid?: string;
+          callSid?: string;
+          stream_sid?: string;
+          streamSid?: string;
+          from?: string;
+          to?: string;
+        })
+      : undefined;
+
+  reportTwilioWsPhoneCallLead({
+    callSid: start?.call_sid || start?.callSid || null,
+    streamSid: start?.stream_sid || start?.streamSid || null,
+    from: start?.from || phoneNumberFromUrl || null,
+    to: start?.to || null,
+    sessionId: session?.sessionId || null,
+  });
+}
 
 function tryParseJson(input: WebSocket.RawData): any | null {
   try {
@@ -238,9 +265,11 @@ export async function handleTwilioConnection(
           streamSid: syntheticStart.stream_sid,
           callSid: syntheticStart.start.call_sid,
         });
+        reportLeadFromTwilioStart(syntheticStart.start, session, phoneNumberFromUrl);
         listener(toTextPayload(syntheticStart), ...rest);
       } else if (exotelShape?.event === 'start') {
         startForwarded = true;
+        reportLeadFromTwilioStart(exotelShape.start, session, phoneNumberFromUrl);
       }
 
       listener(toTextPayload(exotelShape), ...rest);

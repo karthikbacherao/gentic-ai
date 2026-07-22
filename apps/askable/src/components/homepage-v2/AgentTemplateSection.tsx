@@ -20,6 +20,7 @@ import IntegrationInstructionsRoundedIcon from '@mui/icons-material/IntegrationI
 import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded';
 import type { HomepageV2Option } from './version';
 import { askableHomepageV2Links } from '@/cms/askable-homepage-v2';
+import { trackPhoneCallLead } from '@/lib/utils/analytics';
 
 type AgentTemplateSectionProps = {
   option: HomepageV2Option;
@@ -172,6 +173,7 @@ export default function AgentTemplateSection({ option }: AgentTemplateSectionPro
     const phoneNumber = isIndia
       ? askableHomepageV2Links.phone.askableSales.india
       : askableHomepageV2Links.phone.askableSales.us;
+    trackPhoneCallLead('agent_template', { method: 'tel', region: isIndia ? 'in' : 'us' });
     window.location.href = `tel:${phoneNumber}`;
   }, []);
 

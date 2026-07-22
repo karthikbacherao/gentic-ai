@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Avatar, Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
+import { Avatar, Box, Card, CardContent, Stack, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { askableHomepageV2Links } from '@/cms/askable-homepage-v2';
+import BookDemoCtaButton from '@/components/book-demo/BookDemoCtaButton';
 
 export default function BookFounderDemo() {
   return (
@@ -45,9 +45,8 @@ export default function BookFounderDemo() {
               </Typography>
             </Box>
           </Stack>
-          <Button
-            component="a"
-            href={askableHomepageV2Links.ctas.homepage.bookFounderDemo}
+          <BookDemoCtaButton
+            source="final_cta"
             variant="contained"
             sx={{
               textTransform: 'none',
@@ -58,9 +57,7 @@ export default function BookFounderDemo() {
               color: '#4338ca',
               '&:hover': { bgcolor: '#eef2ff' },
             }}
-          >
-            Book Founder Demo
-          </Button>
+          />
         </Stack>
       </CardContent>
     </Card>

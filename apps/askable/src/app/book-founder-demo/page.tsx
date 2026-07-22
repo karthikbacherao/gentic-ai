@@ -1,6 +1,13 @@
-import { redirect } from 'next/navigation';
+import type { Metadata } from 'next';
+import BookDemoView from '@/components/book-demo/BookDemoView';
+import { askableBookDemoCms } from '@/cms/askable-book-demo';
 
-export default function BookFounderDemoRedirectPage() {
-  redirect('https://calendar.app.google/6B7qimdCDFTEFrPF8');
+export const metadata: Metadata = {
+  title: `${askableBookDemoCms.title} | Askable`,
+  description: askableBookDemoCms.metaDescription,
+  robots: { index: true, follow: true },
+};
+
+export default function BookFounderDemoPage() {
+  return <BookDemoView />;
 }
-

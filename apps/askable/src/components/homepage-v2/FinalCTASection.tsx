@@ -14,6 +14,7 @@ import {
 import { alpha } from '@mui/material/styles';
 import BookFounderDemo from './BookFounderDemo';
 import { askableHomepageV2Links } from '@/cms/askable-homepage-v2';
+import { reportLeadFormConversion } from '@/lib/utils/analytics';
 
 export default function FinalCTASection() {
   const [email, setEmail] = React.useState('');
@@ -42,6 +43,7 @@ export default function FinalCTASection() {
       if (!response.ok) {
         throw new Error(data?.error || 'Unable to submit right now.');
       }
+      reportLeadFormConversion();
       setMessage('Thanks. We will contact you shortly to take the next step.');
       setIsError(false);
       setEmail('');

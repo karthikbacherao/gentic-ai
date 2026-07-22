@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import type { HomepageV2Option } from './version';
 import { askableHomepageV2Links } from '@/cms/askable-homepage-v2';
+import { trackBookDemoClick, trackPhoneCallLead } from '@/lib/utils/analytics';
 
 type ImmediateEngagementSectionProps = {
   option: HomepageV2Option;
@@ -231,6 +232,11 @@ export default function ImmediateEngagementSection({ option, mode = 'demo' }: Im
                       <Button
                         variant="outlined"
                         href={isContact ? '/book-founder-demo' : '/exotel/test-call'}
+                        onClick={() => {
+                          if (isContact) {
+                            trackBookDemoClick('immediate_engagement');
+                          }
+                        }}
                         sx={{
                           textTransform: 'none',
                           width: 'fit-content',
@@ -244,6 +250,7 @@ export default function ImmediateEngagementSection({ option, mode = 'demo' }: Im
                     <Button
                       variant="outlined"
                       href={`tel:${dialPhoneNumber}`}
+                      onClick={() => trackPhoneCallLead('immediate_engagement', { method: 'tel' })}
                       sx={{
                         textTransform: 'none',
                         width: 'fit-content',

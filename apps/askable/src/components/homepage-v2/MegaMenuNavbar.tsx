@@ -26,6 +26,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import { alpha } from '@mui/material/styles';
 import { AnimatePresence, motion } from 'framer-motion';
 import { askableHomepageV2Links } from '@/cms/askable-homepage-v2';
+import { trackBookDemoClick } from '@/lib/utils/analytics';
 import {
   Activity,
   BookOpen,
@@ -559,6 +560,7 @@ export default function MegaMenuNavbar() {
                     href={CTA_BOOK_FOUNDER_HREF}
                     variant="outlined"
                     size="medium"
+                    onClick={() => trackBookDemoClick('navbar')}
                     sx={{
                       textTransform: 'none',
                       fontWeight: 700,
@@ -591,6 +593,7 @@ export default function MegaMenuNavbar() {
                     href={CTA_BOOK_FOUNDER_HREF}
                     variant="outlined"
                     size="small"
+                    onClick={() => trackBookDemoClick('navbar')}
                     sx={{
                       textTransform: 'none',
                       fontWeight: 700,
@@ -602,7 +605,7 @@ export default function MegaMenuNavbar() {
                     }}
                   >
                     Book Founder Demo
-                </Button>
+                  </Button>
               </Stack>
               )}
             </Stack>
@@ -774,7 +777,10 @@ export default function MegaMenuNavbar() {
                 variant="outlined"
                 fullWidth
                 sx={{ textTransform: 'none', fontWeight: 700 }}
-                onClick={() => setMobileOpen(false)}
+                onClick={() => {
+                  trackBookDemoClick('navbar');
+                  setMobileOpen(false);
+                }}
               >
                 Book Founder Demo
               </Button>

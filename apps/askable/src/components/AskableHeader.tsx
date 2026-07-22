@@ -7,8 +7,8 @@ import {
   Typography,
   Box,
   Container,
-  Button,
 } from '@mui/material';
+import BookDemoCtaButton from '@/components/book-demo/BookDemoCtaButton';
 
 export default function AskableHeader() {
   return (
@@ -39,11 +39,9 @@ export default function AskableHeader() {
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <Button
+            <BookDemoCtaButton
+              source="header"
               variant="contained"
-              href="https://calendar.app.google/6B7qimdCDFTEFrPF8"
-              target="_blank"
-              rel="noopener noreferrer"
               sx={{
                 backgroundColor: 'white',
                 color: '#667eea',
@@ -60,9 +58,7 @@ export default function AskableHeader() {
                 },
                 transition: 'all 0.3s ease',
               }}
-            >
-              Book a Demo
-            </Button>
+            />
           </Box>
         </Toolbar>
       </Container>

@@ -11,6 +11,7 @@ import { GoogleAnalytics } from '@next/third-parties/google'
 const gtmId = "GTM-P6JKX3BB";
 //const gaId="G-QL0BGLSCGP"; 
 const gaId = "G-VERXP2E4Q5";
+const gaIdSecondary = "G-CP6FGJENZR";
 const googleAdsId = "AW-18270508663";
 //const gaId = settings.gaId;
 
@@ -103,6 +104,7 @@ export default function RootLayout({
         </ClientThemeProvider>
         <GoogleTagManager gtmId={gtmId} />
         <GoogleAnalytics gaId={gaId} />
+        <GoogleAnalytics gaId={gaIdSecondary} />
         <Script
           async
           src={`https://www.googletagmanager.com/gtag/js?id=${googleAdsId}`}

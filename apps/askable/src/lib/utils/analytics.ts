@@ -1,6 +1,6 @@
 /**
  * Google Analytics event tracking utilities for customer demos
- * 
+ *
  * Tracks events with customer_demo and session_id for filtering
  */
 
@@ -11,16 +11,32 @@ declare global {
   interface Window {
     gtag?: (
       command: 'event' | 'config' | 'set' | 'js',
-      targetId: string,
+      targetId: string | Date,
       config?: Record<string, unknown>
     ) => void;
+    /** Google Ads lead-form conversion helper (email / waitlist signup). */
+    gtag_report_conversion?: (url?: string) => boolean;
   }
 }
 
+/** Google Ads "Submit lead form" conversion for customer email signups. */
 const GOOGLE_ADS_LEAD_FORM_CONVERSION = 'AW-18270508663/7v8TCJfftskcEPesh4hE';
 
 /**
- * Fire Google Ads "Submit lead form" conversion when a lead form is successfully submitted.
+ * Google Ads snippet-compatible helper. Optional `url` navigates after the conversion fires.
+ */
+export function gtagReportConversion(url?: string): boolean {
+  reportLeadFormConversion(() => {
+    if (typeof url !== 'undefined' && url) {
+      window.location.href = url;
+    }
+  });
+  return false;
+}
+
+/**
+ * Fire Google Ads "Submit lead form" conversion when a lead/email form is successfully submitted.
+ * Matches the Ads snippet: gtag('event', 'conversion', { send_to: 'AW-…/…' }).
  */
 export function reportLeadFormConversion(onComplete?: () => void): void {
   if (typeof window === 'undefined') {
@@ -28,16 +44,35 @@ export function reportLeadFormConversion(onComplete?: () => void): void {
     return;
   }
 
-  if (window.gtag) {
+  window.gtag_report_conversion = gtagReportConversion;
+
+  const fire = (): boolean => {
+    if (!window.gtag) {
+      return false;
+    }
     window.gtag('event', 'conversion', {
       send_to: GOOGLE_ADS_LEAD_FORM_CONVERSION,
       event_callback: onComplete,
     });
+    return true;
+  };
+
+  if (fire()) {
     return;
   }
 
-  console.warn('[Analytics] gtag not available for lead form conversion');
-  onComplete?.();
+  // gtag may still be loading; retry briefly so signup conversions are not dropped.
+  let attempts = 0;
+  const timer = window.setInterval(() => {
+    attempts += 1;
+    if (fire() || attempts >= 20) {
+      window.clearInterval(timer);
+      if (attempts >= 20) {
+        console.warn('[Analytics] gtag not available for lead form conversion');
+        onComplete?.();
+      }
+    }
+  }, 100);
 }
 
 /**
@@ -181,6 +216,69 @@ export function trackDemoClose(): void {
   
   trackEvent('demo_close', {
     session_duration_seconds: sessionDuration,
+  });
+}
+
+export type BookDemoClickSource =
+  | 'navbar'
+  | 'hero'
+  | 'final_cta'
+  | 'header'
+  | 'immediate_engagement'
+  | 'book_demo_page'
+  | 'unknown';
+
+/** CTA click before navigating to /book-founder-demo. */
+export function trackBookDemoClick(source: BookDemoClickSource = 'unknown'): void {
+  trackEvent('book_demo_click', {
+    book_demo_source: source,
+  });
+}
+
+/** Fired when the on-domain book-demo page mounts. */
+export function trackBookDemoPageView(): void {
+  trackEvent('book_demo_page_view', {
+    booking_provider: 'calendly',
+  });
+}
+
+/**
+ * Fired when Calendly posts calendly.event_scheduled.
+ * GA / Ads conversion event: ads_conversion_book_appointment
+ * Optional Ads send_to via NEXT_PUBLIC_GOOGLE_ADS_BOOK_DEMO_CONVERSION.
+ */
+export function trackBookDemoScheduled(payload?: Record<string, unknown>): void {
+  trackEvent('ads_conversion_book_appointment', {
+    booking_provider: 'calendly',
+    ...payload,
+  });
+
+  const adsSendTo = process.env.NEXT_PUBLIC_GOOGLE_ADS_BOOK_DEMO_CONVERSION?.trim();
+  if (!adsSendTo || typeof window === 'undefined' || !window.gtag) {
+    return;
+  }
+  window.gtag('event', 'conversion', { send_to: adsSendTo });
+}
+
+export type PhoneCallLeadSource =
+  | 'instant_callback'
+  | 'tel_link'
+  | 'agent_template'
+  | 'agents_page'
+  | 'immediate_engagement'
+  | 'unknown';
+
+/**
+ * GA / Ads conversion when a visitor requests a callback or initiates a phone call lead.
+ * Event name: ads_conversion_phone_call_lead
+ */
+export function trackPhoneCallLead(
+  source: PhoneCallLeadSource = 'unknown',
+  payload?: Record<string, unknown>,
+): void {
+  trackEvent('ads_conversion_phone_call_lead', {
+    phone_call_source: source,
+    ...payload,
   });
 }
 

@@ -27,6 +27,7 @@ import MegaMenuNavbar from '@/components/homepage-v2/MegaMenuNavbar';
 import HomepageV3Footer from '@/components/homepage-v3/HomepageV3Footer';
 import { askableHomepageV2Links } from '@/cms/askable-homepage-v2';
 import { askableHomepageV3Footer, askableHomepageV3Nav } from '@/cms/askable-homepage-v3';
+import { trackPhoneCallLead } from '@/lib/utils/analytics';
 
 type Channel = 'website' | 'telephony';
 type UseCase = 'support' | 'sales' | 'scheduling' | 'faq' | 'reception' | 'real-estate';
@@ -190,6 +191,7 @@ export default function AgentsPageV2() {
     const phoneNumber = isIndia
       ? askableHomepageV2Links.phone.askableSales.india
       : askableHomepageV2Links.phone.askableSales.us;
+    trackPhoneCallLead('agents_page', { method: 'tel', region: isIndia ? 'in' : 'us' });
     window.location.href = `tel:${phoneNumber}`;
   }, []);
 

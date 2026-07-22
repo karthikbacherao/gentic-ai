@@ -306,7 +306,7 @@ export default function AskableDemo({ forcedAgentId, autoStart = false }: Askabl
         <Stack spacing={0.75} alignItems="flex-start">
           <Chip
             icon={<GraphicEqRoundedIcon sx={{ fontSize: 16 }} />}
-            label={isIndiaExperience ? 'Agent: Askable India (Hindi)' : 'Agent: Askable Global (English)'}
+            label={isIndiaExperience ? 'Agent: Askable Global (English)' : 'Agent: Askable Global (English)'}
             size="small"
             sx={{
               bgcolor: alpha('#ffffff', 0.72),

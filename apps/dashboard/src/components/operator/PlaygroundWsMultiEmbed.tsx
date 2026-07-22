@@ -39,7 +39,8 @@ export default function PlaygroundWsMultiEmbed({ agentId }: PlaygroundWsMultiEmb
   const bootstrapRef = React.useRef<AskableWsMultiBootstrap | null>(null);
 
   const widgetScriptUrl = `${
-    process.env.NEXT_PUBLIC_ASKABLE_WIDGET_BASE_URL?.trim() || 'http://localhost:3000'
+    process.env.NEXT_PUBLIC_ASKABLE_WIDGET_BASE_URL?.trim() ||
+    (process.env.NODE_ENV === 'production' ? 'https://askable.gentic.in' : 'http://localhost:3000')
   }/askable-ws-multi.js`;
 
   React.useEffect(() => {

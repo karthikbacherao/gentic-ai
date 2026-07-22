@@ -9,6 +9,7 @@ import AnnouncementBar, { announcementDiscountPreset, announcementLaunchPreset }
 import AskableDemo from '../AskableDemo';
 import MegaMenuNavbar from '../MegaMenuNavbar';
 import { askableHomepageV2Links } from '@/cms/askable-homepage-v2';
+import BookDemoCtaButton from '@/components/book-demo/BookDemoCtaButton';
 
 /** Set to 'launch', 'discount', or null to hide the announcement bar. */
 const HERO_ANNOUNCEMENT: 'launch' | 'discount' | null = null;
@@ -120,9 +121,12 @@ export default function HeroV2() {
                   <Button variant="contained" size="large" href={heroCtas.tryAgentDemo} sx={{ textTransform: 'none', flex: 1 }}>
                     Try Agent Demo
                   </Button>
-                  <Button variant="outlined" size="large" href={heroCtas.bookFounderDemo} sx={{ textTransform: 'none', flex: 1, color: 'white', borderColor: 'white' }}>
-                    Book Founder Demo
-                  </Button>
+                  <BookDemoCtaButton
+                    source="hero"
+                    variant="outlined"
+                    size="large"
+                    sx={{ textTransform: 'none', flex: 1, color: 'white', borderColor: 'white' }}
+                  />
                 </Stack>
                 <Button variant="outlined" size="large" href={heroCtas.getInstantCallback} fullWidth sx={{ textTransform: 'none', color: 'white', borderColor: 'white' }}>
                   Get instant callback

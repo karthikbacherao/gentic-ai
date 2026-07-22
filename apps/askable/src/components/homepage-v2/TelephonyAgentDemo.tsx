@@ -17,6 +17,7 @@ import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded';
 import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded';
 import CallRoundedIcon from '@mui/icons-material/CallRounded';
+import { trackPhoneCallLead } from '@/lib/utils/analytics';
 
 export type TelephonyDemoVariant = 'gradient' | 'bordered';
 
@@ -83,6 +84,7 @@ export default function TelephonyAgentDemo({
       setSubmitted(true);
       setPhone('');
       emitTelephonyMetric('cta_success', { variant });
+      trackPhoneCallLead('instant_callback', { telephony_variant: variant });
     } catch {
       setError('We could not schedule your callback right now. Please try again.');
       emitTelephonyMetric('cta_error', { variant });
