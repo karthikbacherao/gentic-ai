@@ -18,17 +18,19 @@ export const askableBookDemoCms = {
     role: 'Founder, Askable by Gentic AI',
   },
   /**
-   * Inline Calendly event URL, e.g. https://calendly.com/your-org/founder-demo
-   * Prefer NEXT_PUBLIC_CALENDLY_BOOKING_URL in deployment env.
+   * Inline Calendly event/profile URL, e.g. https://calendly.com/your-org/founder-demo
+   * Overridden by NEXT_PUBLIC_CALENDLY_BOOKING_URL when set at runtime (server) or build time.
    */
-  calendlyBookingUrl: '',
+  calendlyBookingUrl: 'https://calendly.com/karthik-gentic',
   /** Used when Calendly is not configured yet, or as open-in-new-tab fallback. */
   fallbackBookingUrl: 'https://calendar.app.google/6B7qimdCDFTEFrPF8',
   fallbackCtaLabel: 'Open calendar in a new tab',
-  embedMinHeightPx: 720,
+  /** Calendly docs recommend >= 700px; profile pages need a bit more. */
+  embedMinHeightPx: 900,
   supportNote: 'Prefer email instead? Use Contact us on the homepage and we will follow up.',
 } as const;
 
+/** Prefer env, then CMS default. Call from a Server Component so Cloud Run runtime env works. */
 export function resolveCalendlyBookingUrl(): string {
   const fromEnv = process.env.NEXT_PUBLIC_CALENDLY_BOOKING_URL?.trim();
   if (fromEnv) {

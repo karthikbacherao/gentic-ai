@@ -22,6 +22,18 @@ declare global {
 /** Google Ads "Submit lead form" conversion for customer email signups. */
 const GOOGLE_ADS_LEAD_FORM_CONVERSION = 'AW-18270508663/7v8TCJfftskcEPesh4hE';
 
+/** GA4 / Ads custom event name for lead form submit (DebugView + linked conversions). */
+const GA_LEAD_FORM_EVENT = 'ads_conversion_submit_lead_form';
+
+function pushDataLayer(payload: Record<string, unknown>): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  const w = window as Window & { dataLayer?: unknown[] };
+  w.dataLayer = w.dataLayer || [];
+  w.dataLayer.push(payload);
+}
+
 /**
  * Google Ads snippet-compatible helper. Optional `url` navigates after the conversion fires.
  */
@@ -35,8 +47,9 @@ export function gtagReportConversion(url?: string): boolean {
 }
 
 /**
- * Fire Google Ads "Submit lead form" conversion when a lead/email form is successfully submitted.
- * Matches the Ads snippet: gtag('event', 'conversion', { send_to: 'AW-…/…' }).
+ * Fire Google Ads lead-form conversion + a named GA4 event on successful email signup.
+ * - Ads: gtag('event', 'conversion', { send_to: 'AW-…/…' })
+ * - GA4: gtag('event', 'ads_conversion_submit_lead_form', …) for DebugView / event-based conversions
  */
 export function reportLeadFormConversion(onComplete?: () => void): void {
   if (typeof window === 'undefined') {
@@ -50,9 +63,28 @@ export function reportLeadFormConversion(onComplete?: () => void): void {
     if (!window.gtag) {
       return false;
     }
+
+    // Named GA4 event (visible in DebugView / realtime).
+    window.gtag('event', GA_LEAD_FORM_EVENT, {
+      customer_demo: getCustomerDemoFromPath(),
+      page_path: window.location.pathname,
+    });
+
+    // Google Ads conversion (requires gtag('config', 'AW-…') in layout).
     window.gtag('event', 'conversion', {
       send_to: GOOGLE_ADS_LEAD_FORM_CONVERSION,
       event_callback: onComplete,
+    });
+
+    pushDataLayer({
+      event: GA_LEAD_FORM_EVENT,
+      customer_demo: getCustomerDemoFromPath(),
+      page_path: window.location.pathname,
+    });
+
+    console.log('[Analytics] Lead form conversion fired', {
+      gaEvent: GA_LEAD_FORM_EVENT,
+      adsSendTo: GOOGLE_ADS_LEAD_FORM_CONVERSION,
     });
     return true;
   };
@@ -152,18 +184,21 @@ export function trackEvent(
   };
 
   console.log('[Analytics] Tracking event:', eventName, eventData);
-  
-  // Use gtag directly
-  /*
+
+  // Prefer gtag (works with <GoogleAnalytics> / Ads config). GTM push is optional.
   if (window.gtag) {
     window.gtag('event', eventName, eventData);
   } else {
-    console.warn('[Analytics] gtag not available');
-  }*/
-  
-  // Alternative: Use sendGAEvent (commented out for now)
-  // sendGAEvent('event', eventName, eventData);
-  sendGTMEvent(eventData);
+    console.warn('[Analytics] gtag not available', { eventName });
+  }
+
+  try {
+    sendGTMEvent(eventData);
+  } catch {
+    // GTM may be disabled in layout — ignore.
+  }
+
+  pushDataLayer(eventData);
 }
 
 /**
@@ -244,8 +279,9 @@ export function trackBookDemoPageView(): void {
 
 /**
  * Fired when Calendly posts calendly.event_scheduled.
- * GA / Ads conversion event: ads_conversion_book_appointment
- * Optional Ads send_to via NEXT_PUBLIC_GOOGLE_ADS_BOOK_DEMO_CONVERSION.
+ * Aligned with lead form: named GA4 event + optional Ads send_to conversion.
+ * Set NEXT_PUBLIC_GOOGLE_ADS_BOOK_DEMO_CONVERSION=AW-…/label for Ads snippet conversions
+ * (or use a GA4 event-based conversion on ads_conversion_book_appointment).
  */
 export function trackBookDemoScheduled(payload?: Record<string, unknown>): void {
   trackEvent('ads_conversion_book_appointment', {
@@ -253,11 +289,16 @@ export function trackBookDemoScheduled(payload?: Record<string, unknown>): void 
     ...payload,
   });
 
+  if (typeof window === 'undefined' || !window.gtag) {
+    return;
+  }
+
   const adsSendTo = process.env.NEXT_PUBLIC_GOOGLE_ADS_BOOK_DEMO_CONVERSION?.trim();
-  if (!adsSendTo || typeof window === 'undefined' || !window.gtag) {
+  if (!adsSendTo) {
     return;
   }
   window.gtag('event', 'conversion', { send_to: adsSendTo });
+  console.log('[Analytics] Book demo Ads conversion fired', { adsSendTo });
 }
 
 export type PhoneCallLeadSource =
@@ -269,8 +310,9 @@ export type PhoneCallLeadSource =
   | 'unknown';
 
 /**
- * GA / Ads conversion when a visitor requests a callback or initiates a phone call lead.
- * Event name: ads_conversion_phone_call_lead
+ * Phone / callback lead — aligned with lead form + book demo.
+ * GA4 event: ads_conversion_phone_call_lead
+ * Optional Ads: NEXT_PUBLIC_GOOGLE_ADS_PHONE_CALL_CONVERSION=AW-…/label
  */
 export function trackPhoneCallLead(
   source: PhoneCallLeadSource = 'unknown',
@@ -280,5 +322,16 @@ export function trackPhoneCallLead(
     phone_call_source: source,
     ...payload,
   });
+
+  if (typeof window === 'undefined' || !window.gtag) {
+    return;
+  }
+
+  const adsSendTo = process.env.NEXT_PUBLIC_GOOGLE_ADS_PHONE_CALL_CONVERSION?.trim();
+  if (!adsSendTo) {
+    return;
+  }
+  window.gtag('event', 'conversion', { send_to: adsSendTo });
+  console.log('[Analytics] Phone call Ads conversion fired', { adsSendTo, source });
 }
 

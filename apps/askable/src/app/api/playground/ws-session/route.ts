@@ -156,6 +156,8 @@ export async function POST(request: NextRequest) {
           userId: fingerprint,
           leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
           preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+          enableHandoff: agentConfig.enableHandoff === true,
+          handoffConfig: agentConfig.handoffConfig ?? undefined,
           mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: sessionSource },
         });
 
@@ -246,28 +248,14 @@ export async function POST(request: NextRequest) {
               enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout === true,
             }
           : undefined,
-      enableHandoff:
-        agentConfig.enableHandoff === true ||
-        (agentConfig.preSalesConfig?.outcomes?.includes('transfer_to_agent') &&
-          !!agentConfig.preSalesConfig.transferConfig?.handoffPhoneNumbers?.length),
-      handoffConfig: (() => {
-        if (agentConfig.enableHandoff && agentConfig.handoffConfig) {
-          return {
+      enableHandoff: agentConfig.enableHandoff === true,
+      handoffConfig: agentConfig.handoffConfig
+        ? {
             handoffPhoneNumbers: agentConfig.handoffConfig.handoffPhoneNumbers,
             qualificationConfig: agentConfig.handoffConfig.qualificationConfig,
-          };
-        }
-        if (
-          agentConfig.preSalesConfig?.outcomes?.includes('transfer_to_agent') &&
-          agentConfig.preSalesConfig.transferConfig?.handoffPhoneNumbers?.length
-        ) {
-          return {
-            handoffPhoneNumbers: agentConfig.preSalesConfig.transferConfig.handoffPhoneNumbers,
-            qualificationConfig: agentConfig.preSalesConfig.transferConfig.qualificationConfig,
-          };
-        }
-        return undefined;
-      })(),
+            telephonyProvider: agentConfig.handoffConfig.telephonyProvider ?? 'twilio',
+          }
+        : undefined,
       isPlaygroundSession: true,
       playgroundGeminiAutomaticDetection: geminiAuto,
       playgroundSpeechStartSensitivity: userSpeechSensitivity,

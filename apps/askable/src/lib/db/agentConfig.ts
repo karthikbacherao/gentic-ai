@@ -42,12 +42,18 @@ export interface HandoffQualificationConfig {
   minAnswers?: number;
 }
 
-/** Handoff config for sales handoff (AS-W-2-6): qualification + phone numbers. */
+/** Handoff config for sales handoff (AS-W-2-6 / AS-W-2-6-C): qualification + phone numbers + provider. */
 export interface HandoffConfig {
   /** Guidelines and questions for phone agents before transfer. */
   qualificationConfig?: HandoffQualificationConfig;
-  /** Phone numbers for sales/support (Exotel format). First available or round-robin can be used. */
+  /** Phone numbers for sales/support (E.164). First number used until routing ships. */
   handoffPhoneNumbers?: string[];
+  /**
+   * Telephony stack for website/widget callbacks.
+   * Default / auto → Twilio (HANDOFF_DEFAULT_PROVIDER, default twilio).
+   * Inbound warm transfer follows the live protocol (Exotel vs Twilio Media Stream).
+   */
+  telephonyProvider?: 'exotel' | 'twilio' | 'auto';
 }
 
 /** AS-WS-2-8: LeadsQual agent config — qualifying questions and guidelines before marking lead as MQL. */
@@ -366,11 +372,18 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
         ? config.summaryEmailRecipients.trim()
         : undefined;
 
-    // AS-W-2-6: sales handoff (enableHandoff + handoffConfig)
-    const enableHandoff = config?.enableHandoff === true;
+    // AS-W-2-6 / AS-W-2-6-C: sales handoff (enableHandoff + handoffConfig; agentUx.handoffEnabled maps in APIs)
+    const agentUx = asConfigRecord(config.agentUx);
+    const enableHandoffFlag =
+      config?.enableHandoff === true || agentUx?.handoffEnabled === true;
     const rawHandoff = asConfigRecord(config.handoffConfig);
     const rawHandoffQual = rawHandoff ? asConfigRecord(rawHandoff.qualificationConfig) : undefined;
-    const handoffConfig: HandoffConfig | undefined = rawHandoff
+    const telephonyProviderRaw = rawHandoff?.telephonyProvider;
+    const telephonyProvider =
+      telephonyProviderRaw === 'exotel' || telephonyProviderRaw === 'twilio' || telephonyProviderRaw === 'auto'
+        ? telephonyProviderRaw
+        : ('twilio' as const);
+    const handoffConfigParsed: HandoffConfig | undefined = rawHandoff
       ? {
           qualificationConfig: rawHandoffQual
             ? {
@@ -386,8 +399,11 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
           handoffPhoneNumbers: Array.isArray(rawHandoff.handoffPhoneNumbers)
             ? rawHandoff.handoffPhoneNumbers.filter((p: unknown) => typeof p === 'string')
             : undefined,
+          telephonyProvider,
         }
-      : undefined;
+      : enableHandoffFlag
+        ? { telephonyProvider: 'twilio' }
+        : undefined;
 
     // Voice: explicit name or voiceParameters (gender, multilingual); future: more characteristics
     const voice = asConfigRecord(config.voice);
@@ -487,6 +503,22 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
     const knowledgeGraphUserId = readOptionalConfigString(config, 'knowledgeGraphUserId');
     const sessionPolicy = normalizeSessionPolicy(config.sessionPolicy);
 
+    const preSalesTransferPhones =
+      preSalesConfig?.outcomes?.includes('transfer_to_agent') &&
+      (preSalesConfig.transferConfig?.handoffPhoneNumbers?.length ?? 0) > 0;
+    const effectiveEnableHandoff = enableHandoffFlag || !!preSalesTransferPhones;
+    // Prefer top-level handoffConfig; fall back to PreSales transferConfig phones.
+    const effectiveHandoffConfig: HandoffConfig | undefined = (() => {
+      if (handoffConfigParsed?.handoffPhoneNumbers?.length) return handoffConfigParsed;
+      if (preSalesConfig?.transferConfig?.handoffPhoneNumbers?.length) {
+        return {
+          ...preSalesConfig.transferConfig,
+          telephonyProvider: handoffConfigParsed?.telephonyProvider ?? 'twilio',
+        };
+      }
+      return effectiveEnableHandoff ? handoffConfigParsed : undefined;
+    })();
+
     return {
       systemPrompt,
       languageCode,
@@ -505,8 +537,8 @@ export async function getAgentConfigBySiteId(siteId: string): Promise<AgentConfi
       enableWorkflowTools,
       eCommerce,
       summaryEmailRecipients,
-      enableHandoff: !!enableHandoff,
-      handoffConfig: enableHandoff ? handoffConfig : undefined,
+      enableHandoff: !!effectiveEnableHandoff,
+      handoffConfig: effectiveEnableHandoff ? effectiveHandoffConfig : undefined,
       voiceName: voiceName || undefined,
       voiceParameters,
       leadsQualConfig: leadsQualConfig ?? undefined,

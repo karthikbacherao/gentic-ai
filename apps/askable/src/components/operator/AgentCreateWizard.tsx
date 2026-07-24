@@ -154,6 +154,7 @@ export function AgentCreateWizard() {
   const [brandName, setBrandName] = React.useState('');
   const [businessContext, setBusinessContext] = React.useState('');
   const [handoffEnabled, setHandoffEnabled] = React.useState(false);
+  const [handoffPhone, setHandoffPhone] = React.useState('');
   const [roleUx, setRoleUx] = React.useState<Record<string, boolean | string>>({});
   const [industryUx, setIndustryUx] = React.useState<Record<string, boolean | string>>({});
   const [knowledgeCollectionId, setKnowledgeCollectionId] = React.useState('');
@@ -281,7 +282,21 @@ export function AgentCreateWizard() {
         agentUx: {
           brandName: brandName.trim() || undefined,
           handoffEnabled,
+          ...(handoffPhone.trim() ? { handoffPhoneNumbers: [handoffPhone.trim()] } : {}),
         },
+        enableHandoff: handoffEnabled,
+        ...(handoffEnabled
+          ? {
+              handoffConfig: {
+                telephonyProvider: 'twilio' as const,
+                handoffPhoneNumbers: handoffPhone.trim() ? [handoffPhone.trim()] : [],
+                qualificationConfig: {
+                  guidelines:
+                    'Hand off when the user asks for a human or shows clear frustration/agitation after you tried to help. Website: request_sales_callback with E.164 phone. Phone: transfer_to_agent with a short summary in the same turn.',
+                },
+              },
+            }
+          : {}),
         businessContext: businessContext.trim() || undefined,
         knowledgeCollectionId: knowledgeCollectionId || undefined,
         knowledgeGraphTenantId: tenantId,
@@ -520,6 +535,18 @@ export function AgentCreateWizard() {
               <Typography variant="caption" color="text.secondary" display="block" sx={{ pl: 4 }}>
                 {AGENT_IDENTITY_FIELD_COPY.handoffEnabled.usageExplanation}
               </Typography>
+              {handoffEnabled && (
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Handoff phone (E.164)"
+                  placeholder="+918197991999"
+                  value={handoffPhone}
+                  onChange={(e) => setHandoffPhone(e.target.value)}
+                  sx={{ mt: 1, pl: 4, maxWidth: 360 }}
+                  helperText="Human agent number for Twilio callbacks and warm transfers (default provider: Twilio)."
+                />
+              )}
             </Box>
 
             {role && roleUxFields.length > 0 && (

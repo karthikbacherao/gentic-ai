@@ -250,6 +250,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       configPayload.systemPrompt = configuration.systemPrompt.trim();
     }
 
+    // AS-W-2-6-C: persist enableHandoff + handoffConfig (maps agentUx.handoffEnabled)
+    {
+      const { parseAndNormalizeHandoffConfig } = await import('@/lib/handoff/persist-config');
+      const handoffFields = parseAndNormalizeHandoffConfig(configuration as Record<string, unknown>);
+      if (handoffFields.enableHandoff !== undefined) {
+        configPayload.enableHandoff = handoffFields.enableHandoff;
+      }
+      if (handoffFields.handoffConfig) {
+        configPayload.handoffConfig = handoffFields.handoffConfig;
+      }
+    }
+
     if (typeNormalized === 'leads-qual' || typeNormalized === 'leads') {
       configPayload.collectDataEnabled = true;
       if (configuration.leadsQualConfig && typeof configuration.leadsQualConfig === 'object') {
@@ -312,9 +324,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                 handoffPhoneNumbers: Array.isArray((presales.transferConfig as Record<string, unknown>).handoffPhoneNumbers)
                   ? ((presales.transferConfig as Record<string, unknown>).handoffPhoneNumbers as unknown[]).filter((p: unknown) => typeof p === 'string')
                   : undefined,
+                telephonyProvider: 'twilio',
               }
             : undefined,
       };
+      // Mirror PreSales transfer phones into top-level handoff so post-call APIs work.
+      const transferPhones = (configPayload.preSalesConfig as { transferConfig?: { handoffPhoneNumbers?: string[] } })
+        ?.transferConfig?.handoffPhoneNumbers;
+      if (validOutcomes.includes('transfer_to_agent') && transferPhones?.length) {
+        configPayload.enableHandoff = true;
+        if (!configPayload.handoffConfig) {
+          configPayload.handoffConfig = {
+            telephonyProvider: 'twilio',
+            handoffPhoneNumbers: transferPhones,
+          };
+        }
+      }
     }
 
     // Create the agent (Prisma Json type accepts object)

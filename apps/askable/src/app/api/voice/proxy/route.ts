@@ -192,6 +192,8 @@ export async function POST(request: NextRequest) {
       userId: fingerprint,
       leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
       preSalesConfig: agentConfig.preSalesConfig ?? undefined,
+      enableHandoff: agentConfig.enableHandoff === true,
+      handoffConfig: agentConfig.handoffConfig ?? undefined,
       mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'voice_proxy' },
     });
     PERF.measure('voice_proxy.l3.prompt_build.ms', 'end');
@@ -236,26 +238,15 @@ export async function POST(request: NextRequest) {
             enableBeginCheckout: agentConfig.eCommerce.enableBeginCheckout === true,
           }
         : undefined,
-      // AS-WS-2-9: PreSales with transfer_to_agent uses preSalesConfig.transferConfig for handoff
-      enableHandoff:
-        agentConfig.enableHandoff === true ||
-        (agentConfig.preSalesConfig?.outcomes?.includes('transfer_to_agent') &&
-          !!agentConfig.preSalesConfig.transferConfig?.handoffPhoneNumbers?.length),
-      handoffConfig: (() => {
-        if (agentConfig.enableHandoff && agentConfig.handoffConfig) {
-          return {
+      // AS-WS-2-9 / AS-W-2-6-C: enableHandoff resolved in getAgentConfigBySiteId (incl. PreSales)
+      enableHandoff: agentConfig.enableHandoff === true,
+      handoffConfig: agentConfig.handoffConfig
+        ? {
             handoffPhoneNumbers: agentConfig.handoffConfig.handoffPhoneNumbers,
             qualificationConfig: agentConfig.handoffConfig.qualificationConfig,
-          };
-        }
-        if (agentConfig.preSalesConfig?.outcomes?.includes('transfer_to_agent') && agentConfig.preSalesConfig.transferConfig?.handoffPhoneNumbers?.length) {
-          return {
-            handoffPhoneNumbers: agentConfig.preSalesConfig.transferConfig.handoffPhoneNumbers,
-            qualificationConfig: agentConfig.preSalesConfig.transferConfig.qualificationConfig,
-          };
-        }
-        return undefined;
-      })(),
+            telephonyProvider: agentConfig.handoffConfig.telephonyProvider ?? 'twilio',
+          }
+        : undefined,
       formFields: formFields?.length ? formFields : undefined,
       sessionPolicy: agentConfig.sessionPolicy ?? normalizeSessionPolicy(undefined),
       lifecycleStatus: 'active',

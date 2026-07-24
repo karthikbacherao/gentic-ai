@@ -13,14 +13,17 @@ import { alpha } from '@mui/material/styles';
 import Link from 'next/link';
 import {
   askableBookDemoCms,
-  resolveCalendlyBookingUrl,
 } from '@/cms/askable-book-demo';
 import { trackBookDemoClick, trackBookDemoPageView } from '@/lib/utils/analytics';
 import CalendlyEmbed from './CalendlyEmbed';
 
-export default function BookDemoView() {
-  const calendlyUrl = resolveCalendlyBookingUrl();
-  const hasCalendly = Boolean(calendlyUrl);
+type BookDemoViewProps = {
+  /** Resolved on the server so Cloud Run runtime env works. */
+  calendlyUrl?: string;
+};
+
+export default function BookDemoView({ calendlyUrl = '' }: BookDemoViewProps) {
+  const hasCalendly = Boolean(calendlyUrl.trim());
 
   React.useEffect(() => {
     trackBookDemoPageView();

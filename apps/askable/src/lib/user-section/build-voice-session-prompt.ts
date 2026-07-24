@@ -7,7 +7,7 @@
  * Session-init system prompt: hierarchical System Section + User Section (KG + Mem) + legacy supplements.
  */
 
-import type { LeadsQualConfig, PreSalesConfig } from '@/lib/db/agentConfig';
+import type { HandoffConfig, LeadsQualConfig, PreSalesConfig } from '@/lib/db/agentConfig';
 import { createLogger } from '@/lib/utils/logger';
 import { buildLegacyUserSupplements } from '@/lib/utils/system-prompt';
 import { sanitizeVoiceMemUserId, type VoiceAgentMemMergeContext } from '@/lib/voice-agent-mem';
@@ -27,6 +27,8 @@ export interface BuildVoiceSessionSystemPromptParams {
   leadsQualConfig?: LeadsQualConfig | null;
   preSalesConfig?: PreSalesConfig | null;
   presalesContext?: string | null;
+  enableHandoff?: boolean;
+  handoffConfig?: HandoffConfig | null;
   mergeCtx?: VoiceAgentMemMergeContext;
 }
 
@@ -58,6 +60,8 @@ export async function buildVoiceSessionSystemPrompt(
     leadsQualConfig: params.leadsQualConfig,
     preSalesConfig: params.preSalesConfig,
     presalesContext: params.presalesContext,
+    enableHandoff: params.enableHandoff,
+    handoffConfig: params.handoffConfig,
   });
 
   const userSection = await buildAgentSessionUserSection({

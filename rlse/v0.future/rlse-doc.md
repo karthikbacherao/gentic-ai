@@ -105,6 +105,7 @@ You can organize future items by domain (WS server, widget, dashboard, performan
 | AS-PERF-3-5 | Performance | `apps/askable/askable-performance.md` | Deferred from v0.3.0 | Performance Budgets — define and enforce budgets for bundles/load times. |
 | AS-PERF-3-6 | Performance | `apps/askable/askable-performance.md` | Deferred from v0.3.0 | DB Latency Optimisation for call setup path (Exotel) — bring DB reads to ≤300ms, target 5–10ms in-zone. |
 | AS-WS-3-8 | WS Server | `rlse/v1.future/design-docs/askable-ws-server-vad-turn-end.md` | Backlog candidate | Improved barge-in behavior and speaker voice isolation - VAD-driven user turn end for serverVad mode; disable proxy time-based silence timer; route VAD `audioStreamEnd` to `silence_detected` + no-agent-response timeout. |
+| AS-W-2-6-C / AS-WS-2-6-C | WS / Telephony | [`feature-as-w-2-6-handoff-completion-twilio.md`](./feature-as-w-2-6-handoff-completion-twilio.md) · [design](./design-docs/feature-as-w-2-6-handoff-completion-twilio-design.md) | <span style="color:green">**Dev complete (Phases 0–2)**</span>; Phase 3 optional open | Twilio default handoff; API/UI/`[HANDOFF]`/CLI done. Remaining: groups/sticky, CRM, frustration heuristic, marketing copy honesty. |
 
 ---
 

@@ -267,13 +267,18 @@ export function createGeminiConnection(
             {
               name: 'transfer_to_agent',
               description:
-                'Call when the caller wants to speak to a human agent and you are transferring the call. Use this before the call is transferred so the system records handoff outcome and can pass a whisper to the agent.',
+                'Call when the caller wants to speak to a human agent, or shows clear frustration/agitation and needs a human, and you are transferring the call. Use this before the call is transferred so the system records handoff outcome and can pass a whisper to the agent.',
               parameters: {
                 type: 'OBJECT',
                 properties: {
                   summary: {
                     type: 'STRING',
-                    description: 'Short summary for the human agent (e.g. caller intent, key details, product interest).',
+                    description: 'Short summary for the human agent (e.g. caller intent, frustration reason, key details, product interest).',
+                  },
+                  qualifyingResults: {
+                    type: 'OBJECT',
+                    description:
+                      'Optional map of qualifying question answers collected (e.g. { "budget": "10-20k", "timeline": "this month" }).',
                   },
                 },
                 required: [] as string[],

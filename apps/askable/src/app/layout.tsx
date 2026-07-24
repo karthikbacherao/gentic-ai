@@ -102,22 +102,23 @@ export default function RootLayout({
             {children}
           </AuthProvider>
         </ClientThemeProvider>
-        <GoogleTagManager gtmId={gtmId} />
-        <GoogleAnalytics gaId={gaId} />
+        {/*
+          Load gtag.js once (secondary GA4), then config Ads on the same gtag.
+          Do not mount multiple <GoogleAnalytics> — they share Script ids and overwrite each other.
+          GTM is optional; enable only if container tags are the source of truth (avoid double-counting).
+        */}
         <GoogleAnalytics gaId={gaIdSecondary} />
-        <Script
-          async
-          src={`https://www.googletagmanager.com/gtag/js?id=${googleAdsId}`}
-          strategy="afterInteractive"
-        />
-        <Script id="google-ads-gtag" strategy="afterInteractive">
+        <Script id="gtag-ads-config" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
             gtag('config', '${googleAdsId}');
           `}
         </Script>
+        {/* Optional: re-enable if GTM owns tags instead of hard-coded gtag
+        <GoogleTagManager gtmId={gtmId} />
+        <GoogleAnalytics gaId={gaId} />
+        */}
       </body>
     </html>
   );

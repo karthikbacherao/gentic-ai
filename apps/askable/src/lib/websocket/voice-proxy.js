@@ -2467,6 +2467,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
                         salesPhone,
                         tenantId: session.siteId,
                         userId: 'system',
+                        handoffConfig: session.handoffConfig,
                         context: { name: args.name, sessionId: sessionId, agentId: session.siteId },
                       });
                       actionsTaken.push(actionDescription);

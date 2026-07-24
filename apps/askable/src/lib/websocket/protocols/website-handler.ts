@@ -360,6 +360,7 @@ export async function handleWebsiteConnection(
                 salesPhone,
                 tenantId: session.siteId,
                 userId: 'system',
+                handoffConfig: session.handoffConfig,
                 context: { name: args.name, sessionId: session.sessionId, agentId: session.siteId },
               });
               actionsTaken.push(actionDescription);

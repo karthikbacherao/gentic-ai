@@ -30,13 +30,15 @@ export async function runInitiateSalesCallbackWorkflow(
   const result = await executeInitiateSalesCallback(workflow.id, data);
   await updateWorkflowStatus(workflow.id, result.success ? WorkflowStatus.COMPLETED : WorkflowStatus.FAILED);
 
+  const providerLabel = result.provider ?? 'telephony';
   const actionDescription = result.success
-    ? 'Sales callback initiated via Exotel (customer and sales agent connected).'
+    ? `Sales callback initiated via ${providerLabel} (customer and sales agent connected).`
     : `Sales callback requested but failed: ${result.error ?? 'unknown'}.`;
   logger.info('Initiate sales callback workflow finished', {
     workflowId: workflow.id,
     customerPhone: data.customerPhone,
     salesPhone: data.salesPhone,
+    provider: result.provider,
   });
   return { workflowId: workflow.id, actionDescription };
 }

@@ -146,3 +146,4 @@ No Exotel call is active yet on the website side; the handoff is “callback lat
 - apps/askable/src/lib/db/agentConfig.ts (AgentConfig)
 - apps/askable/src/lib/websocket/protocols/types.ts (SessionInfo)
 - apps/askable/src/lib/workflow/workflow-manager.ts
+- **Completion / Twilio + remaining gaps:** [`rlse/v0.future/design-docs/feature-as-w-2-6-handoff-completion-twilio-design.md`](../../v0.future/design-docs/feature-as-w-2-6-handoff-completion-twilio-design.md) (AS-W-2-6-C) — **Dev complete Phases 0–2** (Twilio default); Phase 3 optional

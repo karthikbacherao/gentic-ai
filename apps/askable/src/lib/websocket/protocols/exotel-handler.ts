@@ -35,6 +35,7 @@ import { getTelephonySetupAgentConfig } from '@/lib/db/telephony-agent-config';
 import { storeSession, updateSession } from '../session-storage';
 import { runInitiateSalesCallbackWorkflow } from '@/lib/workflow/sales-handoff';
 import { buildVoiceSessionSystemPrompt } from '@/lib/user-section/build-voice-session-prompt';
+import { getTwilioHandoffAdapter, buildWhisperText } from '@/lib/handoff';
 import { resample } from 'wave-resampler';
 import { normalizePhoneNumber, storeCallSidToPhoneMapping, getPhoneNumberFromCallSid } from '@/lib/phone';
 import { handleEcommerceToolCall } from '@/lib/ecommerce/tool-handlers';
@@ -2119,6 +2120,7 @@ export async function handleExotelConnection(
                 salesPhone,
                 tenantId: currentSession.siteId,
                 userId: 'system',
+                handoffConfig: currentSession.handoffConfig,
                 context: { name: args.name, sessionId: currentSession.sessionId, agentId: currentSession.siteId },
               });
               const updated = await updateSession(currentSession.sessionId, {
@@ -2143,20 +2145,67 @@ export async function handleExotelConnection(
             }
           }
         } else if (fc.name === 'transfer_to_agent' && currentSession?.enableHandoff) {
-          const args = (fc.args || {}) as { summary?: string };
+          const args = (fc.args || {}) as {
+            summary?: string;
+            qualifyingResults?: Record<string, string>;
+          };
           const summary = typeof args.summary === 'string' ? args.summary.trim() : undefined;
+          const qualifyingResults =
+            args.qualifyingResults && typeof args.qualifyingResults === 'object'
+              ? Object.fromEntries(
+                  Object.entries(args.qualifyingResults).filter(
+                    ([, v]) => typeof v === 'string' && v.trim().length > 0,
+                  ) as [string, string][],
+                )
+              : undefined;
           try {
             const updated = await updateSession(currentSession.sessionId, {
               handoffData: {
                 outcome: 'handoff',
                 workflowExecuted: [...(currentSession.handoffData?.workflowExecuted ?? []), 'Transferred to agent'],
                 ...(summary && { handoffSummary: summary }),
+                ...(qualifyingResults && Object.keys(qualifyingResults).length > 0
+                  ? { qualifyingResults }
+                  : {}),
               },
             });
             if (updated) currentSession = updated;
+
+            // Twilio Media Stream: Call Update to Dial+whisper before closing AI leg.
+            // Exotel: post-VoiceBot flow polls /api/exotel/handoff-config after we close.
+            if (telephonyProvider === 'twilio' && callSid && currentSession) {
+              const salesPhoneRaw = currentSession.handoffConfig?.handoffPhoneNumbers?.[0];
+              if (salesPhoneRaw) {
+                const whisperText = buildWhisperText(
+                  currentSession.handoffData?.handoffSummary ?? summary,
+                  currentSession.handoffData?.qualifyingResults ?? qualifyingResults,
+                );
+                const transferResult = await getTwilioHandoffAdapter().executeWarmTransfer?.({
+                  callSid,
+                  sessionId: currentSession.sessionId,
+                  siteId: currentSession.siteId,
+                  salesPhoneE164: salesPhoneRaw,
+                  whisperText,
+                });
+                if (transferResult && !transferResult.ok) {
+                  logger.error('📞 [Twilio] warm transfer Call Update failed', {
+                    error: transferResult.error,
+                    sessionId: currentSession.sessionId,
+                    callSid,
+                  });
+                } else {
+                  logger.info('📞 [Twilio] warm transfer Call Update requested', {
+                    sessionId: currentSession.sessionId,
+                    callSid,
+                  });
+                }
+              }
+            }
+
             logger.info('📞 [Exotel] transfer_to_agent executed: handoff outcome set, will trigger summary and close', {
               sessionId: currentSession?.sessionId,
               hasSummary: !!summary,
+              telephonyProvider,
             });
             responses.push({ id: fc.id, name: fc.name, response: { success: true, message: 'Transfer to agent recorded. Connecting you now.' } });
             setImmediate(() => triggerSummaryAndCloseHandoff('Handoff: transfer to agent'));
@@ -2463,7 +2512,7 @@ export async function handleExotelConnection(
             const startMsg = message as any;
             // Use stream_sid from nested start object if available, otherwise use top-level
             streamSid = startMsg.start?.stream_sid || startMsg.stream_sid;
-            const callSid = startMsg.start?.call_sid || null;
+            callSid = startMsg.start?.call_sid || callSid;
             startTimestamp = Date.now();
             sequenceNumber = 0;
             mediaChunkCounter = 0;

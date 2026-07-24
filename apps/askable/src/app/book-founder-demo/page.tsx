@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import BookDemoView from '@/components/book-demo/BookDemoView';
-import { askableBookDemoCms } from '@/cms/askable-book-demo';
+import { askableBookDemoCms, resolveCalendlyBookingUrl } from '@/cms/askable-book-demo';
 
 export const metadata: Metadata = {
   title: `${askableBookDemoCms.title} | Askable`,
@@ -9,5 +9,8 @@ export const metadata: Metadata = {
 };
 
 export default function BookFounderDemoPage() {
-  return <BookDemoView />;
+  // Resolve on the server so Cloud Run runtime NEXT_PUBLIC_* is available
+  // (client bundles only see values present at next build time).
+  const calendlyUrl = resolveCalendlyBookingUrl();
+  return <BookDemoView calendlyUrl={calendlyUrl} />;
 }

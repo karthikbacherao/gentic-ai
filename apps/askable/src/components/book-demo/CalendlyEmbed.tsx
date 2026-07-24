@@ -7,13 +7,18 @@ import { trackBookDemoScheduled } from '@/lib/utils/analytics';
 
 type CalendlyEmbedProps = {
   url: string;
+  /** Initial embed height; Calendly may grow further when resize is enabled. */
   minHeightPx?: number;
 };
 
 declare global {
   interface Window {
     Calendly?: {
-      initInlineWidget: (options: { url: string; parentElement: HTMLElement }) => void;
+      initInlineWidget: (options: {
+        url: string;
+        parentElement: HTMLElement;
+        resize?: boolean;
+      }) => void;
     };
   }
 }
@@ -27,7 +32,7 @@ function isCalendlyOrigin(origin: string): boolean {
   }
 }
 
-export default function CalendlyEmbed({ url, minHeightPx = 720 }: CalendlyEmbedProps) {
+export default function CalendlyEmbed({ url, minHeightPx = 750 }: CalendlyEmbedProps) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const scheduledRef = React.useRef(false);
   const [scriptReady, setScriptReady] = React.useState(false);
@@ -60,6 +65,7 @@ export default function CalendlyEmbed({ url, minHeightPx = 720 }: CalendlyEmbedP
     window.Calendly.initInlineWidget({
       url,
       parentElement: containerRef.current,
+      resize: true,
     });
   }, [scriptReady, url]);
 
@@ -74,13 +80,22 @@ export default function CalendlyEmbed({ url, minHeightPx = 720 }: CalendlyEmbedP
         ref={containerRef}
         className="calendly-inline-widget"
         data-url={url}
+        data-resize="true"
         sx={{
           width: '100%',
           minWidth: 320,
+          // Calendly requires an explicit height on the parent; minHeight alone leaves
+          // a tall empty box with a short iframe at the top.
+          height: minHeightPx,
           minHeight: minHeightPx,
           borderRadius: 2,
-          overflow: 'hidden',
+          overflow: 'visible',
           bgcolor: '#fff',
+          '& iframe': {
+            width: '100% !important',
+            height: '100% !important',
+            minHeight: `${minHeightPx}px !important`,
+          },
         }}
       />
       {!scriptReady ? (

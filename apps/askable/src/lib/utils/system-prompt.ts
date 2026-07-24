@@ -1,11 +1,15 @@
 import { ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
-import { ECommerceConfig, LeadsQualConfig, PreSalesConfig } from '@/lib/db/agentConfig';
+import { ECommerceConfig, HandoffConfig, LeadsQualConfig, PreSalesConfig } from '@/lib/db/agentConfig';
+import { buildHandoffPromptBlock } from '@/lib/handoff/prompt';
 
 /** Legacy user-section supplements not yet owned by the User Section builder. */
 export interface LegacyUserSupplementInput {
   leadsQualConfig?: LeadsQualConfig | null;
   preSalesConfig?: PreSalesConfig | null;
   presalesContext?: string | null;
+  /** When set, injects [HANDOFF] block (AS-W-2-6-C). */
+  handoffConfig?: HandoffConfig | null;
+  enableHandoff?: boolean;
 }
 
 /**
@@ -45,7 +49,11 @@ export function buildSystemSectionAndGuardrails(): string {
  */
 export function buildLegacyUserSupplements(input: LegacyUserSupplementInput): string {
   const parts: string[] = [];
-  const { leadsQualConfig, preSalesConfig, presalesContext } = input;
+  const { leadsQualConfig, preSalesConfig, presalesContext, handoffConfig, enableHandoff } = input;
+
+  if (enableHandoff || (handoffConfig?.handoffPhoneNumbers?.length ?? 0) > 0) {
+    parts.push(buildHandoffPromptBlock(handoffConfig));
+  }
 
   if (leadsQualConfig && (leadsQualConfig.qualifyingQuestions?.length || leadsQualConfig.guidelines)) {
     const leadsQualParts: string[] = [
@@ -212,6 +220,8 @@ export function buildFullSystemPrompt(
   leadsQualConfig?: LeadsQualConfig | null,
   preSalesConfig?: PreSalesConfig | null,
   presalesContext?: string | null,
+  handoffConfig?: HandoffConfig | null,
+  enableHandoff?: boolean,
 ): string {
   const userSectionParts: string[] = [];
 
@@ -281,7 +291,13 @@ export function buildFullSystemPrompt(
     userSectionParts.push(ecommerceInstructions.join('\n'));
   }
 
-  const supplements = buildLegacyUserSupplements({ leadsQualConfig, preSalesConfig, presalesContext });
+  const supplements = buildLegacyUserSupplements({
+    leadsQualConfig,
+    preSalesConfig,
+    presalesContext,
+    handoffConfig,
+    enableHandoff,
+  });
   if (supplements) {
     userSectionParts.push(supplements);
   }

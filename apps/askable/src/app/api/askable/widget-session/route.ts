@@ -481,6 +481,8 @@ export async function POST(request: NextRequest) {
       leadsQualConfig: agentConfig.leadsQualConfig ?? undefined,
       preSalesConfig: agentConfig.preSalesConfig ?? undefined,
       presalesContext: presalesContextValue ?? undefined,
+      enableHandoff: agentConfig.enableHandoff === true,
+      handoffConfig: agentConfig.handoffConfig ?? undefined,
       mergeCtx: { siteId, fingerprintSample: fingerprint.slice(0, 12), source: 'voice_proxy' },
     });
     console.log('[widget-session] ✅ Enhanced prompt created:', {

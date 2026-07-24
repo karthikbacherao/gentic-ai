@@ -83,10 +83,11 @@ export interface SessionInfo {
   handoffData?: HandoffData;
   /** AS-W-2-6: when true, handoff flows (callback / transfer) are enabled for this session. */
   enableHandoff?: boolean;
-  /** AS-W-2-6: handoff config (phone numbers, qualification) for this session. */
+  /** AS-W-2-6: handoff config (phone numbers, qualification, provider) for this session. */
   handoffConfig?: {
     handoffPhoneNumbers?: string[];
     qualificationConfig?: { guidelines?: string; questions?: string[]; minAnswers?: number };
+    telephonyProvider?: 'exotel' | 'twilio' | 'auto';
   };
   /** Resolved Gemini prebuilt voice name (e.g. Orus, Aoede, Puck) from agent voiceParameters/voiceName. */
   voiceName?: string;

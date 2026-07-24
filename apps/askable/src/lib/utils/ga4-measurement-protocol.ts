@@ -7,7 +7,7 @@ import { createLogger } from '@/lib/utils/logger';
 
 const logger = createLogger('ga4-mp');
 
-const DEFAULT_MEASUREMENT_ID = 'G-VERXP2E4Q5';
+const DEFAULT_MEASUREMENT_ID = 'G-CP6FGJENZR';
 
 export type Ga4MpEventParams = Record<string, string | number | boolean | undefined>;
 
@@ -123,7 +123,6 @@ export function reportTwilioWsPhoneCallLead(input: {
       call_sid: callSid || undefined,
       stream_sid: input.streamSid || undefined,
       session_id: input.sessionId || undefined,
-      // Avoid sending raw phone numbers to GA by default — only region-ish length signal.
       has_from: Boolean(input.from),
       has_to: Boolean(input.to),
     },
