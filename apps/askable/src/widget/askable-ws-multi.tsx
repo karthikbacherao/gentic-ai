@@ -20,6 +20,7 @@ import {
   readStoredLayout,
   resolveInitialCollapsed,
   resolveEmbedSplitMode,
+  resolveActiveEmbedSplit,
   shouldDeferSessionStart,
   writeStoredLayout,
 } from './askable-ws-multi-session';
@@ -110,9 +111,10 @@ export function AskableWSMultiWidget(props: AskableWSMultiWidgetProps) {
   const [interactionMode, setInteractionMode] = React.useState<AskableWsMultiInteractionMode>(
     props.defaultInteractionMode || cms.defaultInteractionMode,
   );
-  const embedSplit = resolveEmbedSplitMode({
+  const embedSplit = resolveActiveEmbedSplit({
     embed: props.embed,
     embedContainer: props.embedContainer,
+    panelBreakpointPx,
   });
   const [collapsed, setCollapsed] = React.useState(() =>
     resolveInitialCollapsed(initialLayout, panelBreakpointPx, props.startCollapsed, {
@@ -412,7 +414,15 @@ export class AskableWSMultiWidgetBootstrap {
   mount(wsUrl?: string, sessionId?: string, fingerprint?: string): void {
     const { createRoot } = require('react-dom/client') as typeof import('react-dom/client');
 
-    const embedSplit = resolveEmbedSplitMode(this.config);
+    const panelBreakpointPx =
+      this.config.panelBreakpointPx ??
+      askableWsMultiWidgetCms.panelBreakpointPx ??
+      DEFAULT_PANEL_BREAKPOINT_PX;
+    const embedSplit = resolveActiveEmbedSplit({
+      embed: this.config.embed,
+      embedContainer: this.config.embedContainer,
+      panelBreakpointPx,
+    });
     const container = resolveEmbedContainer(this.config);
 
     this.hostElement = document.createElement('div');
@@ -458,7 +468,8 @@ export class AskableWSMultiWidgetBootstrap {
         panelBreakpointPx: this.config.panelBreakpointPx,
         panelTopOffsetPx: this.config.panelTopOffsetPx,
         startCollapsed: this.config.startCollapsed,
-        embed: this.config.embed,
+        // Pass the viewport-resolved embed flag so React never assumes split DOM on mobile.
+        embed: embedSplit,
         embedContainer: this.config.embedContainer,
         operatorEmbed: this.config.operatorEmbed,
         themeId: this.config.themeId ?? askableWsMultiWidgetCms.defaultThemeId,
@@ -499,7 +510,10 @@ function resolveEmbedContainer(config: AskableWsMultiWidgetConfig): HTMLElement 
         return custom;
       }
     }
-    return ensureSplitPaneDom(panelBreakpointPx);
+    // Option 1: skip auto split-pane DOM on narrow viewports (iOS FAB clipping).
+    if (resolveActiveEmbedSplit({ ...config, panelBreakpointPx })) {
+      return ensureSplitPaneDom(panelBreakpointPx);
+    }
   }
 
   if (config.embedContainer && config.embedContainer !== 'auto') {

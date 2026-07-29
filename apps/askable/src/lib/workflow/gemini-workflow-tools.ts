@@ -47,8 +47,9 @@ export function buildWorkflowTools(session: SessionInfo): Array<{ functionDeclar
                 description: 'Natural-language description of what to run; used to match a workflow when definitionKey is omitted.',
               },
               payloadJson: {
-                type: 'OBJECT',
-                description: 'Optional JSON payload merged into the workflow input.',
+                type: 'STRING',
+                description:
+                  'Optional JSON object as a string, merged into the workflow input (e.g. {"source":"voice"}).',
               },
             },
             required: [],
@@ -84,7 +85,10 @@ export function buildWorkflowTools(session: SessionInfo): Array<{ functionDeclar
                 type: 'STRING',
                 description: 'IANA timezone, e.g. Asia/Kolkata. Defaults to UTC.',
               },
-              payloadJson: { type: 'OBJECT', description: 'Optional JSON payload for the workflow input.' },
+              payloadJson: {
+                type: 'STRING',
+                description: 'Optional JSON object as a string for the workflow input.',
+              },
             },
             required: ['scheduleKind'],
           },
@@ -114,7 +118,10 @@ export function buildWorkflowTools(session: SessionInfo): Array<{ functionDeclar
               runAt: { type: 'STRING' },
               cronExpression: { type: 'STRING' },
               timeZone: { type: 'STRING' },
-              payloadJson: { type: 'OBJECT' },
+              payloadJson: {
+                type: 'STRING',
+                description: 'Optional JSON object as a string for the workflow input.',
+              },
             },
             required: ['scheduleKind'],
           },

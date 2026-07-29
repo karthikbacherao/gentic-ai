@@ -286,9 +286,11 @@ function buildFullSystemPrompt(
   if (leadsQualConfig && (leadsQualConfig.qualifyingQuestions?.length || leadsQualConfig.guidelines)) {
     const leadsQualParts: string[] = [
       '[LEADS_QUAL]',
-      'You are a lead qualification agent. You MUST ask the following qualifying questions during the conversation, in a natural order. Collect the user\'s answers before marking them as qualified (MQL).',
+      'You are a lead qualification agent. During the conversation, ask the following qualifying questions in a natural order. Do NOT open by asking for email or phone — help and qualify first.',
       '',
-      'CRITICAL - When the lead is qualified: As soon as you have collected the required answers and determined the lead is qualified, you MUST call the send_collected_data tool IN THAT SAME RESPONSE. Do not say "I will call the tool" or "the next step is to call send_collected_data" — you must actually invoke the tool. Call send_collected_data first (with name, email, phone, and qualifiers/otherData containing the qualifying answers), then you may continue speaking. If you do not call the tool, the data is lost when the conversation ends.',
+      'Contact details are optional. Do not push for email or phone at the start. Only after the visitor shows genuine intent (or per the guidelines below), you may offer a follow-up and ask for one preferred contact (phone OR email — never demand both). If they decline or are just browsing, do not ask again; keep helping.',
+      '',
+      'CRITICAL - When the lead is qualified: call send_collected_data IN THAT SAME RESPONSE with the qualifying answers you have (in otherData/qualifiers). Include name/email/phone only if the visitor actually provided them — do not invent missing fields or delay the tool to solicit contact. If you do not call the tool, collected data is lost when the conversation ends.',
       '',
     ];
     if (leadsQualConfig.qualifyingQuestions?.length) {
@@ -301,7 +303,7 @@ function buildFullSystemPrompt(
         : leadsQualConfig.qualifyingQuestions.length;
       leadsQualParts.push(
         '',
-        `You must collect at least ${minAnswers} answer(s) before considering the lead qualified. As soon as the lead is qualified, call send_collected_data immediately in your next turn with all collected data (name, email, phone, and answers in otherData or qualifiers). Do not defer the tool call.`,
+        `You must collect at least ${minAnswers} answer(s) before considering the lead qualified. As soon as the lead is qualified, call send_collected_data immediately in your next turn with the answers (and any contact details already volunteered). Do not defer the tool call to ask for email first.`,
       );
     }
     if (leadsQualConfig.guidelines?.trim()) {

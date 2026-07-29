@@ -18,6 +18,7 @@ Completes AS-W-2-6 beyond the Exotel MVP: Twilio website callback and phone warm
 | 1 | UI phone field, qualifyingResults, CLI | Done |
 | 2 | Twilio callback + warm transfer (default provider) | Done |
 | 3 | Groups/sticky, CRM, frustration heuristic, marketing copy honesty | Not started |
+| — | In-browser voice to sales (Twilio Voice JS) | Deferred |
 
 ## Acceptance criteria (high level)
 
@@ -37,7 +38,14 @@ Completes AS-W-2-6 beyond the Exotel MVP: Twilio website callback and phone warm
 
 ```bash
 cd apps/askable
+
+# Development DB (default)
 npx tsx scripts/enable-agent-handoff.ts --agent askable-homepage --phone +918197991999 --provider twilio
+
+# Production DB
+npx tsx scripts/enable-agent-handoff.ts --env production --confirm-prod \
+  --agent askable-homepage --phone +918197991999 --provider twilio
+
 npx tsx scripts/enable-agent-handoff.ts --agent askable-sales --phone +918197991999 --provider twilio \
   --create-if-missing --clone-from askable-homepage --name "Askable Sales" --type sales
 ```

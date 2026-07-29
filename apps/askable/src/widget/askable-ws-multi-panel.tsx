@@ -10,7 +10,12 @@ import {
   PANEL_WIDTH_CSS_VAR,
   type AskableWsMultiLayout,
 } from './askable-ws-multi.types';
-import { resolveEffectivePanelLayout, isSplitPaneColumnActive } from './askable-ws-multi-session';
+import {
+  resolveEffectivePanelLayout,
+  isSplitPaneColumnActive,
+  readVisualViewportBox,
+  resolveFloatingChatFrame,
+} from './askable-ws-multi-session';
 import { setSplitPaneColumnExpanded } from './askable-ws-multi-split-dom';
 
 type AskableWsMultiPanelShellProps = {
@@ -23,6 +28,8 @@ type AskableWsMultiPanelShellProps = {
   children: React.ReactNode;
 };
 
+const SAFE_BOTTOM = 'env(safe-area-inset-bottom, 0px)';
+
 export function AskableWsMultiPanelShell({
   layout,
   panelBreakpointPx = DEFAULT_PANEL_BREAKPOINT_PX,
@@ -32,16 +39,25 @@ export function AskableWsMultiPanelShell({
   onToggleCollapse,
   children,
 }: AskableWsMultiPanelShellProps) {
-  const [viewportWidth, setViewportWidth] = React.useState(
-    typeof window !== 'undefined' ? window.innerWidth : 1200,
-  );
+  const [viewport, setViewport] = React.useState(readVisualViewportBox);
 
   React.useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const sync = () => setViewport(readVisualViewportBox());
+    sync();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', sync);
+    vv?.addEventListener('scroll', sync);
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', sync);
+    return () => {
+      vv?.removeEventListener('resize', sync);
+      vv?.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('orientationchange', sync);
+    };
   }, []);
 
+  const viewportWidth = viewport.width;
   const splitColumnActive = isSplitPaneColumnActive({
     embedSplit,
     layout,
@@ -63,9 +79,16 @@ export function AskableWsMultiPanelShell({
   const panelOffsetStyle = {
     [PANEL_TOP_OFFSET_CSS_VAR]: `${topOffset}px`,
   } as React.CSSProperties;
-  const panelVerticalStyle: React.CSSProperties = {
-    top: `var(${PANEL_TOP_OFFSET_CSS_VAR}, 0px)`,
-    height: `calc(100vh - var(${PANEL_TOP_OFFSET_CSS_VAR}, 0px))`,
+
+  // Pin to the visible visual viewport (avoids iOS 100vh clipping the composer).
+  const visibleTop = viewport.offsetTop + topOffset;
+  const visibleHeight = Math.max(160, viewport.height - topOffset);
+  const flexShellStyle: React.CSSProperties = {
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    minHeight: 0,
+    boxSizing: 'border-box',
   };
 
   React.useEffect(() => {
@@ -97,9 +120,10 @@ export function AskableWsMultiPanelShell({
   }, [usePanelDock, usePanelSplit, collapsed, viewportWidth]);
 
   if (collapsed) {
+    const fabBottom = `calc(20px + ${SAFE_BOTTOM})`;
     const fabPositionStyle: React.CSSProperties = splitColumnActive
       ? { position: 'absolute', right: 20, bottom: 20, zIndex: 1, pointerEvents: 'auto' }
-      : { position: 'fixed', right: 20, bottom: 20, zIndex: 10001, pointerEvents: 'auto' };
+      : { position: 'fixed', right: 20, bottom: fabBottom, zIndex: 10001, pointerEvents: 'auto' };
 
     return (
       <div
@@ -138,59 +162,61 @@ export function AskableWsMultiPanelShell({
     );
   }
 
+  const floatingFrame = resolveFloatingChatFrame(viewport.width, viewport.height, panelBreakpointPx);
+
   const style: React.CSSProperties = usePanelSplit
     ? {
         position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
         flex: '1 1 auto',
         width: '100%',
         height: '100%',
-        minHeight: 0,
-        overflow: 'hidden',
         background: 'var(--awm-bg, #fff)',
         pointerEvents: 'auto',
+        ...flexShellStyle,
       }
     : usePanelDock
       ? {
           position: 'fixed',
+          top: visibleTop,
           right: 0,
           width: `clamp(320px, 20vw, 480px)`,
+          height: visibleHeight,
           zIndex: 11000,
           boxShadow: 'none',
           borderLeft: '2px solid var(--awm-border, #e5e7eb)',
           background: 'var(--awm-bg, #fff)',
           pointerEvents: 'auto',
           ...panelOffsetStyle,
-          ...panelVerticalStyle,
+          ...flexShellStyle,
         }
       : useFullScreen
         ? {
             position: 'fixed',
-            left: 0,
-            right: 0,
-            bottom: 0,
+            left: viewport.offsetLeft,
+            top: visibleTop,
+            width: viewport.width,
+            height: visibleHeight,
             zIndex: 11000,
             background: 'var(--awm-bg, #fff)',
             pointerEvents: 'auto',
             ...panelOffsetStyle,
-            ...panelVerticalStyle,
+            ...flexShellStyle,
           }
         : {
             position: 'fixed',
-            bottom: 20,
+            bottom: `calc(20px + ${SAFE_BOTTOM})`,
             right: 20,
-            width: 380,
-            height: 560,
-            maxWidth: '50vw',
-            maxHeight: '80vh',
+            width: floatingFrame.width,
+            height: floatingFrame.height,
+            maxWidth: floatingFrame.maxWidth,
+            maxHeight: floatingFrame.maxHeight,
             zIndex: 10000,
             borderRadius: 'var(--awm-radius-lg, 16px)',
-            overflow: 'hidden',
             boxShadow: 'var(--awm-shadow, 0 12px 40px rgba(0,0,0,0.18))',
             border: '1px solid var(--awm-border, #e5e7eb)',
             background: 'var(--awm-bg, #fff)',
             pointerEvents: 'auto',
+            ...flexShellStyle,
           };
 
   return (

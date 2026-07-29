@@ -20,7 +20,7 @@ This document defines the **completion plan** so handoff is a first-class, multi
 3. **Advanced items** (optional phase) — agent groups / sticky routing, CRM status, optional frustration heuristics. — **Not started**
 4. **Docs honesty** — stop claiming groups / sticky / CRM / auto-sentiment until implemented. — **Pending marketing copy cleanup**
 
-**Non-goals (this completion):** SIP trunks outside Twilio/Exotel; full contact-center ACD; replacing Exotel (Exotel remains supported).
+**Non-goals (this completion):** SIP trunks outside Twilio/Exotel; full contact-center ACD; replacing Exotel (Exotel remains supported); **in-browser voice-to-sales** (Twilio Voice JS softphone in the widget) — deferred; website path remains `request_sales_callback` for now.
 
 ---
 
@@ -44,6 +44,7 @@ This document defines the **completion plan** so handoff is a first-class, multi
 | Agent groups / round-robin / sticky | Not started | Phase 3 |
 | Live CRM handoff status | Not started | Phase 3 |
 | Frustration auto-escalation engine | Prompt-only | `[HANDOFF]` shipped; heuristic optional Phase 3 |
+| In-browser voice to sales | Deferred | Future; keep `request_sales_callback` for website |
 
 ---
 
@@ -408,19 +409,34 @@ If simple `<Dial><Number>` proves weak (hold music, multi-party), migrate warm t
 17. Frustration heuristic (D3).
 18. Update release notes / CMS claims to match reality.
 
+### Later — In-browser voice to sales (deferred)
+
+Not in current scope. Website remains phone callback via `request_sales_callback`. Revisit with Twilio Voice JS / TwiML App when ready.
+
 </details>
 
 ---
 
 ## Testing plan
 
-| Layer | Cases |
-|-------|--------|
-| Unit | `isHandoffEnabled`; E.164 validation on API; TwiML builders (handoff / no_handoff / whisper); prompt contains `[HANDOFF]` when enabled |
-| Integration | create/update agent persists `enableHandoff` + phones; PreSales-only transfer passes handoff-config; qualifyingResults merge |
-| Twilio mocked | Call Update URL invoked on `transfer_to_agent`; callback create Call with correct Url params |
-| E2E / manual staging | Widget callback (Twilio + Exotel); inbound Twilio transfer; inbound Exotel transfer; decline path; frustration + “I want a human” script |
-| Regression | Existing Exotel handoff tests green; voice-proxy website callback unchanged when provider=exotel |
+| Layer | Cases | Location |
+|-------|--------|----------|
+| Unit | enable helpers, whisper, `[HANDOFF]` prompt, persist-config, public URL skip localhost | `src/__tests__/unit/lib/handoff/` |
+| Unit | Twilio adapter (mocked REST): callback Url, Call Update, missing creds | `src/__tests__/unit/lib/handoff/twilio-adapter.test.ts` |
+| Unit | TwiML routes: sales-callback, handoff, whisper | `src/__tests__/unit/api/twilio-handoff-twiml.test.ts` |
+| Unit | Exotel handoff-config JSON/exoML/no_handoff | `src/__tests__/unit/api/exotel-handoff-config.test.ts` |
+| Unit | create-agent persists enableHandoff / agentUx / PreSales mirror | `src/__tests__/unit/api/create-agent-handoff.test.ts` |
+| Integration | Agent + Redis session → handoff-config JSON/exoML/decline | `src/__tests__/integration/handoff/handoff.integration.test.ts` |
+| Integration | create-agent persists handoff; getAgentConfigBySiteId reads it | `src/__tests__/integration/handoff/create-agent-handoff.integration.test.ts` |
+
+```bash
+# Unit
+npx vitest run src/__tests__/unit/lib/handoff/ src/__tests__/unit/api/twilio-handoff-twiml.test.ts \
+  src/__tests__/unit/api/exotel-handoff-config.test.ts src/__tests__/unit/api/create-agent-handoff.test.ts
+
+# Integration (requires vitest.integration.config.mts + DB/Redis)
+npm run test:integration -- src/__tests__/integration/handoff/
+```
 
 Artifacts: `apps/askable/test-results/<version>/feature-as-w-2-6-c/`.
 
@@ -508,11 +524,19 @@ Phases 0–2 acceptance (1–8) are **met** in code. Criterion 9 (marketing copy
 ```bash
 cd apps/askable
 
+# Development DB (default)
 npx tsx scripts/enable-agent-handoff.ts \
   --agent askable-homepage \
   --phone +918197991999 \
   --provider auto \
   --frustration
+
+# Production DB
+npx tsx scripts/enable-agent-handoff.ts \
+  --env production --confirm-prod \
+  --agent askable-homepage \
+  --phone +918197991999 \
+  --provider twilio
 
 npx tsx scripts/enable-agent-handoff.ts \
   --agent askable-sales \

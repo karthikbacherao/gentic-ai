@@ -20,6 +20,7 @@ describe('buildFullSystemPrompt with preSalesConfig (AS-WS-2-9)', () => {
     expect(prompt).toContain('Sales Qualified Lead');
     expect(prompt).toContain('schedule_call');
     expect(prompt).toContain('transfer_to_agent');
+    expect(prompt).toContain('request_sales_callback');
   });
 
   it('includes workflow steps when preSalesConfig.workflows is provided', () => {

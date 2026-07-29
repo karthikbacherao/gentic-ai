@@ -81,5 +81,7 @@ describe('buildFullSystemPrompt with leadsQualConfig (AS-WS-2-8)', () => {
     expect(prompt).toContain('CRITICAL');
     expect(prompt).toContain('send_collected_data');
     expect(prompt).toMatch(/same response|IN THAT SAME RESPONSE/i);
+    expect(prompt).toContain('Do NOT open by asking for email or phone');
+    expect(prompt).toContain('Contact details are optional');
   });
 });

@@ -209,7 +209,10 @@ export default function AskableDemo({ forcedAgentId, autoStart = false }: Askabl
           language,
           playground: {
             language,
-            voiceName: isIndiaExperience ? 'Kore' : 'Orus',
+            // Do not override voiceName — use the agent's configured voice
+            // (e.g. Aoede). Hardcoding Orus/Kore made askable-sales sound male
+            // despite voiceName=Aoede in agent config.
+            // voiceName: isIndiaExperience ? 'Kore' : 'Orus',
             agentKind: 'Homepage demo',
             agentVersionLabel: 'homepage-v2-demo',
             agentIdLabel: agentId,

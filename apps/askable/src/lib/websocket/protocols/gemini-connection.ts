@@ -171,7 +171,7 @@ export function createGeminiConnection(
             {
               name: 'send_collected_data',
               description: appendToolCallVoiceUxHint(
-                'CRITICAL: Submit the lead or customer data you have collected (name, email, phone, qualifiers, otherData). You MUST call this IN THE SAME RESPONSE where you determine the lead is qualified — do not only say you will call it; invoke the tool immediately. If the conversation ends before you call this, all data is lost. Call as soon as you have the required information.',
+                'Save lead/customer data you already have. Call this when the lead is qualified — include qualifying answers in otherData/qualifiers. name/email/phone are optional and should only be included if the visitor volunteered them; do not delay this tool to solicit contact details. Call it IN THE SAME RESPONSE when qualified.',
               ),
               parameters: {
                 type: 'OBJECT',

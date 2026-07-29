@@ -38,6 +38,18 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
   return undefined;
 }
 
+/** Accept object or JSON string (Gemini Live prefers STRING schema for nested payloads). */
+function asPayloadRecord(value: unknown): Record<string, unknown> {
+  if (typeof value === 'string' && value.trim()) {
+    try {
+      return asRecord(JSON.parse(value)) ?? {};
+    } catch {
+      return {};
+    }
+  }
+  return asRecord(value) ?? {};
+}
+
 function parseRunAt(value: unknown): Date | undefined {
   if (typeof value !== 'string' || !value.trim()) return undefined;
   const d = new Date(value);
@@ -97,7 +109,7 @@ export async function handleWorkflowToolCall(
           (typeof argRecord.definitionVersion === 'string' && argRecord.definitionVersion.trim()) ||
           resolved.definition.definitionVersion;
 
-        const payloadJson = asRecord(argRecord.payloadJson) ?? {};
+        const payloadJson = asPayloadRecord(argRecord.payloadJson);
         const started = await startWorkflowInstance({
           tenantId: ctx.tenantId,
           userId: ctx.userId,
@@ -162,7 +174,7 @@ export async function handleWorkflowToolCall(
           runAt: parseRunAt(argRecord.runAt),
           timeZone: typeof argRecord.timeZone === 'string' ? argRecord.timeZone : 'UTC',
           payloadJson: {
-            ...(asRecord(argRecord.payloadJson) ?? {}),
+            ...asPayloadRecord(argRecord.payloadJson),
             sessionId: ctx.sessionId,
             agentId: ctx.agentId,
           },

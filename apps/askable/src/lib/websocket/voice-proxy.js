@@ -1566,12 +1566,10 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             {
               name: 'send_collected_data',
               description: appendToolCallVoiceUxHint(
-                `CRITICAL: This is the ONLY way to save lead/customer data. You MUST call this 
-                 as soon as you have collected the required information (e.g. name, email or phone, 
-                 and any qualifying answers). Call it IN THE SAME RESPONSE where you determine 
-                 the lead is qualified — do not only say you will call it; invoke the tool immediately. 
-                 If the conversation ends before you call this, all data is lost. Parameters: name, 
-                 email, phone (optional), qualifiers (string) and/or otherData for qualifying answers.`,
+                `Save lead/customer data you already have. Call this when the lead is qualified — ` +
+                  `include qualifying answers in otherData/qualifiers. name/email/phone are optional ` +
+                  `and should only be included if the visitor volunteered them; do not delay this tool ` +
+                  `to solicit contact details. Call it IN THE SAME RESPONSE when qualified.`,
               ),
               parameters: {
                 type: 'OBJECT',
@@ -1853,35 +1851,29 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         }
       }
 
-      // AS-W-2-6: Sales handoff – request_sales_callback (website: collect phone, initiate callback via Exotel)
+      // AS-W-2-6: Sales handoff – request_sales_callback (website phone callback)
       if (session.enableHandoff && session.handoffConfig?.handoffPhoneNumbers?.length) {
+          const collectDataNote = session.collectDataEnabled
+            ? ' If send_collected_data is available, call it in the SAME turn with name/phone when you have them, but do NOT delay or skip request_sales_callback waiting for it.'
+            : '';
           toolsArray.push({
             functionDeclarations: [
               {
                 name: 'request_sales_callback',
-                description: `
-                  TRIGGER: Use ONLY when a user explicitly requests a callback.
-                  VALIDATION: You MUST collect the full phone number. 
-                  If a user gives a local number (e.g., "81979..."), you MUST ask: 
-                  "Could you please provide the country code as well?" 
-                  Do not invoke this tool until the '+' and country code are confirmed.
-                  CRITICAL: This tool is LOCKED until 'send_collected_data' has been successfully called. 
-                  You MUST first collect the user's name and contact info and call 'send_collected_data' 
-                  to save their profile. ONLY after that tool returns success can you call this 
-                  request_sales_callback tool.
-                `,
+                description:
+                  'Use when the user wants a callback from a sales or support agent, or agrees to be called. Collect the full phone number including country code (E.164, e.g. +918197991999). If they give only local digits, ask for the country code, then call this tool in the SAME turn once you have + and country code. Tell them they will receive a callback shortly. Never claim you scheduled a callback without invoking this tool.' +
+                  collectDataNote,
                 parameters: {
                   type: 'OBJECT',
                   properties: {
                     phone: {
                       type: 'STRING',
-                      // Enforces E.164: Starts with +, followed by 10-15 digits.
-                      pattern: '^\\+[1-9]\\d{1,14}$', 
-                      description: 'Customer phone in E.164 format (e.g., +918197991999). MUST include + and country code.',
+                      description:
+                        'Customer phone in E.164 format (e.g. +918197991999). MUST include + and country code.',
                     },
-                    name: { 
-                      type: 'STRING', 
-                      description: 'Optional customer name if provided.' 
+                    name: {
+                      type: 'STRING',
+                      description: 'Optional customer name if provided.',
                     },
                   },
                   required: ['phone'],
@@ -3104,6 +3096,14 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
             }
           }
 
+          if (agentSpeakingNotificationSent && clientWs.readyState === WebSocket.OPEN) {
+            try {
+              clientWs.send(JSON.stringify({ type: 'agent_audio_end' }));
+            } catch (e) {
+              logger.debug('Could not send agent_audio_end (ignored):', e?.message);
+            }
+          }
+
           // Reset for next turn
           assistantOutputBuffer = '';
           turnStartTime = Date.now();
@@ -3828,7 +3828,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
           // Don't reset no-response timeout here - only reset when actual speech transcription is received
           // resetNoResponseAfterAgentTimeout(); // Moved to transcription handler below
-          // Optional server-side VAD: emits activityStart/activityEnd/audioStreamEnd and gates forwarding until start.
+          // Optional server-side VAD: emits activityStart/activityEnd and gates forwarding until start.
           if (serverVad) {
             const now = Date.now();
             const canStartUserSpeech = PLAYGROUND_SESSION
@@ -3851,11 +3851,8 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               for (const m of vadRes.emit) {
                 sendGeminiMessageOrQueue(m);
 
-                // If VAD decides the user is done speaking, replicate the behavior
-                // of the time-based silence timer:
-                // - notify the widget to transition to "Thinking..."
-                // - start the "no agent response after silence" disconnect timer
-                if (m?.realtimeInput?.audioStreamEnd === true) {
+                // User finished speaking (manual VAD → activityEnd). Start "waiting for agent" timer.
+                if (m?.realtimeInput?.activityEnd) {
                   if (
                     hasReceivedAnyAudioFromClient &&
                     agentFinishedSpeaking &&
@@ -3923,17 +3920,29 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         if (message.type === 'audioStreamEnd') {
           clearSilenceTimer();
           if (serverVad) {
+            // Manual VAD mode: only activityEnd — never audioStreamEnd mid-session
+            // (Gemini Live rejects audioStreamEnd when automaticActivityDetection.disabled).
             const endMarkers = serverVad.onClientAudioStreamEnd();
             for (const m of endMarkers) sendGeminiMessageOrQueue(m);
+            if (
+              endMarkers.some((m) => m?.realtimeInput?.activityEnd) &&
+              hasReceivedAnyAudioFromClient &&
+              agentFinishedSpeaking &&
+              geminiWs &&
+              geminiWs.readyState === WebSocket.OPEN &&
+              setupSent
+            ) {
+              handleNoAgentResponseAfterSilence({ source: 'serverVad' });
+            }
+          } else {
+            const endMessage = {
+              realtimeInput: {
+                audioStreamEnd: true,
+              },
+            };
+            messageToSend = JSON.stringify(endMessage);
+            logger.trace('Prepared audio stream end message for Gemini');
           }
-          const endMessage = {
-            realtimeInput: {
-              audioStreamEnd: true,
-            },
-          };
-          
-          messageToSend = JSON.stringify(endMessage);
-          logger.trace('Prepared audio stream end message for Gemini');
         }
         
         // Send immediately if Gemini is ready, otherwise queue it

@@ -112,3 +112,35 @@ describe('persist-config', () => {
     expect((parsed.handoffConfig?.handoffPhoneNumbers as string[])[0]).toMatch(/^\+91/);
   });
 });
+
+describe('public base URL for Twilio', () => {
+  it('skips localhost and falls back to askable.gentic.in', async () => {
+    const prev = {
+      HANDOFF_PUBLIC_BASE_URL: process.env.HANDOFF_PUBLIC_BASE_URL,
+      NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+      API_URL: process.env.API_URL,
+      ASKABLE_BASE_URL: process.env.ASKABLE_BASE_URL,
+      NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+      NEXT_PUBLIC_TWILIO_API_URL: process.env.NEXT_PUBLIC_TWILIO_API_URL,
+      TWILIO_TWIML_BASE_URL: process.env.TWILIO_TWIML_BASE_URL,
+    };
+    delete process.env.HANDOFF_PUBLIC_BASE_URL;
+    delete process.env.TWILIO_TWIML_BASE_URL;
+    delete process.env.NEXT_PUBLIC_TWILIO_API_URL;
+    delete process.env.ASKABLE_BASE_URL;
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    process.env.NEXT_PUBLIC_API_URL = 'http://localhost:3000';
+    process.env.API_URL = 'http://localhost:3000';
+
+    const { getAskablePublicBaseUrl, resolveAskablePublicBaseUrlForTwilio } = await import(
+      '@/lib/handoff/public-base-url'
+    );
+    expect(getAskablePublicBaseUrl()).toBe('https://askable.gentic.in');
+    expect(resolveAskablePublicBaseUrlForTwilio().skippedLocalhost).toBe(true);
+
+    for (const [k, v] of Object.entries(prev)) {
+      if (v !== undefined) process.env[k] = v;
+      else delete process.env[k];
+    }
+  });
+});

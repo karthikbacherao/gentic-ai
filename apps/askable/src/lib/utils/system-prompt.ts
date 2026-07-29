@@ -58,9 +58,11 @@ export function buildLegacyUserSupplements(input: LegacyUserSupplementInput): st
   if (leadsQualConfig && (leadsQualConfig.qualifyingQuestions?.length || leadsQualConfig.guidelines)) {
     const leadsQualParts: string[] = [
       '[LEADS_QUAL]',
-      'You are a lead qualification agent. You MUST ask the following qualifying questions during the conversation, in a natural order. Collect the user\'s answers before marking them as qualified (MQL).',
+      'You are a lead qualification agent. During the conversation, ask the following qualifying questions in a natural order. Do NOT open by asking for email or phone — help and qualify first.',
       '',
-      'CRITICAL - When the lead is qualified: As soon as you have collected the required answers and determined the lead is qualified, you MUST call the send_collected_data tool IN THAT SAME RESPONSE. Do not say "I will call the tool" or "the next step is to call send_collected_data" — you must actually invoke the tool. Call send_collected_data first (with name, email, phone, and qualifiers/otherData containing the qualifying answers), then you may continue speaking. If you do not call the tool, the data is lost when the conversation ends.',
+      'Contact details are optional. Do not push for email or phone at the start. Only after the visitor shows genuine intent (or per the guidelines below), you may offer a follow-up and ask for one preferred contact (phone OR email — never demand both). If they decline or are just browsing, do not ask again; keep helping.',
+      '',
+      'CRITICAL - When the lead is qualified: call send_collected_data IN THAT SAME RESPONSE with the qualifying answers you have (in otherData/qualifiers). Include name/email/phone only if the visitor actually provided them — do not invent missing fields or delay the tool to solicit contact. If you do not call the tool, collected data is lost when the conversation ends.',
       '',
     ];
     if (leadsQualConfig.qualifyingQuestions?.length) {
@@ -74,7 +76,7 @@ export function buildLegacyUserSupplements(input: LegacyUserSupplementInput): st
           : leadsQualConfig.qualifyingQuestions.length;
       leadsQualParts.push(
         '',
-        `You must collect at least ${minAnswers} answer(s) before considering the lead qualified. As soon as the lead is qualified, call send_collected_data immediately in your next turn with all collected data (name, email, phone, and answers in otherData or qualifiers). Do not defer the tool call.`,
+        `You must collect at least ${minAnswers} answer(s) before considering the lead qualified. As soon as the lead is qualified, call send_collected_data immediately in your next turn with the answers (and any contact details already volunteered). Do not defer the tool call to ask for email first.`,
       );
     }
     if (leadsQualConfig.guidelines?.trim()) {
@@ -103,16 +105,22 @@ export function buildLegacyUserSupplements(input: LegacyUserSupplementInput): st
     }
     presalesParts.push('Allowed outcomes (you MUST complete one when appropriate):');
     if (preSalesConfig.outcomes.includes('schedule_call')) {
-      presalesParts.push('- schedule_call: When the lead is ready, offer to schedule a time for a real sales agent to call. Use the schedule_call tool when they agree.');
+      presalesParts.push(
+        '- schedule_call: When the lead is ready to book a time for a human to call them back, collect their full E.164 phone number and call request_sales_callback in the SAME turn (there is no separate schedule_call tool on the website voice path). Tell them they will receive a callback shortly.',
+      );
     }
     if (preSalesConfig.outcomes.includes('transfer_to_agent')) {
-      presalesParts.push('- transfer_to_agent / request_sales_callback: When the lead wants to speak to a human or says they are available for a call, you MUST collect their phone number (if not already known), then call the tool. Do NOT end the conversation without calling the tool.');
+      presalesParts.push(
+        '- transfer_to_agent / request_sales_callback: When the lead wants to speak to a human or says they are available for a call, you MUST collect their phone number (if not already known), then call request_sales_callback (website) or transfer_to_agent (live phone). Do NOT end the conversation without calling the tool.',
+      );
     }
     presalesParts.push('');
     presalesParts.push(
-      'CRITICAL - When the lead agrees to transfer or says they are available for a call: (1) If you do not have their phone number, ask for it now (full number with country/area code). (2) You MUST call request_sales_callback (with the phone number) or transfer_to_agent (with a short summary for the human) IN THAT SAME RESPONSE. Do not say goodbye or end the conversation until you have invoked the tool. Do not say "I will transfer you" without actually calling the tool.',
+      'CRITICAL - When the lead agrees to transfer or says they are available for a call: (1) If you do not have their phone number, ask for it now (full number with country/area code). (2) You MUST call request_sales_callback (website/widget) or transfer_to_agent (live phone) IN THAT SAME RESPONSE. Do not say goodbye or end the conversation until you have invoked the tool. Do not say "I will transfer you" without actually calling the tool.',
     );
-    presalesParts.push('Complete the workflow steps first, then trigger the appropriate outcome tool. Do not invent outcomes; only use schedule_call or transfer_to_agent/request_sales_callback as configured.');
+    presalesParts.push(
+      'Complete the workflow steps first, then trigger the appropriate outcome tool. Do not invent tools; on website voice use request_sales_callback for callback/schedule outcomes.',
+    );
     parts.push(presalesParts.join('\n'));
   }
 

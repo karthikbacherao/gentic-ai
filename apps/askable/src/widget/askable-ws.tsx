@@ -1,17 +1,26 @@
 'use client';
 
 /**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ *
+ * This file is proprietary and confidential. Unauthorized copying,
+ * modification, distribution, or use of this file, via any medium, is
+ * strictly prohibited without prior written permission from
+ * Cogentic Cognitive Solutions Pvt Ltd.
+ *
  * Askable Voice AI Widget (WebSocket Proxy)
- * 
+ *
  * A secure WebSocket-based widget that connects to a backend proxy
  * which handles the connection to Google Gemini, keeping API keys
  * and system prompts hidden on the server.
- * 
+ *
  * Features:
  * - Audio capture and resampling to 16kHz PCM
  * - WebSocket communication with backend proxy
  * - Audio playback at 24kHz
  * - Fingerprinting and domain validation
+ * - Optional agent-audio hooks for avatar / external renderers
  */
 
 import * as React from 'react';
@@ -403,12 +412,32 @@ export function AskableWSWidgetComponent(props: {
   sessionId: string;
   onStateChange?: (state: WidgetState) => void;
   onMicApiReady?: (api: { handleMicClick: () => void; disconnect: () => void }) => void;
+  /** Receives Gemini PCM16 output before optional local playback. */
+  onAgentAudioChunk?: (base64Data: string, sampleRate: number) => void;
+  onAgentAudioEnd?: () => void;
+  onAgentInterrupt?: () => void;
+  /** Disable local playback when another renderer (such as Protoface) owns audio output. */
+  playAgentAudio?: boolean;
   onDisplayUrl?: (payload: DisplayUrlPayload | null) => void;
   onFormFieldUpdate?: OnFormFieldUpdate;
   onFormSubmit?: OnFormSubmit;
   initialConnected?: boolean;
 }) {
-  const { language, wsUrl, sessionId, onStateChange, onMicApiReady, onDisplayUrl, onFormFieldUpdate, onFormSubmit, initialConnected = false } = props;
+  const {
+    language,
+    wsUrl,
+    sessionId,
+    onStateChange,
+    onMicApiReady,
+    onAgentAudioChunk,
+    onAgentAudioEnd,
+    onAgentInterrupt,
+    playAgentAudio = true,
+    onDisplayUrl,
+    onFormFieldUpdate,
+    onFormSubmit,
+    initialConnected = false,
+  } = props;
   const onFormFieldUpdateRef = useRef(onFormFieldUpdate);
   onFormFieldUpdateRef.current = onFormFieldUpdate;
   const onFormSubmitRef = useRef(onFormSubmit);
@@ -428,6 +457,10 @@ export function AskableWSWidgetComponent(props: {
   const willStartRecordingRef = useRef<boolean>(false); // Track if we're about to start recording
   const onStateChangeRef = useRef(onStateChange); // Store callback ref early for use in callbacks
   const onDisplayUrlRef = useRef(onDisplayUrl);
+  const onAgentAudioChunkRef = useRef(onAgentAudioChunk);
+  const onAgentAudioEndRef = useRef(onAgentAudioEnd);
+  const onAgentInterruptRef = useRef(onAgentInterrupt);
+  const playAgentAudioRef = useRef(playAgentAudio);
   const connectionTimeoutRef = useRef<number | null>(null); // Track WebSocket connection timeout
 
   // Initialize output audio context (24kHz)
@@ -591,7 +624,15 @@ export function AskableWSWidgetComponent(props: {
           }
 
           if (message.type === 'audio' && message.data) {
-            playAudioChunk(message.data);
+            const mimeType = typeof message.mimeType === 'string' ? message.mimeType : '';
+            const rateMatch = mimeType.match(/rate=(\d+)/);
+            const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+            onAgentAudioChunkRef.current?.(message.data, sampleRate);
+            if (playAgentAudioRef.current) {
+              playAudioChunk(message.data);
+            }
+          } else if (message.type === 'agent_audio_end') {
+            onAgentAudioEndRef.current?.();
           } else if (message.type === 'silence_detected') {
             // Server detected silence (750ms) - keep recording active, just update display state
             // Don't stop recording - user can continue speaking without clicking mic again
@@ -605,6 +646,7 @@ export function AskableWSWidgetComponent(props: {
             setDisplayState('Agent speaking...');
           } else if (message.type === 'interrupted' && message.stopAudio) {
             stopAllPlayback();
+            onAgentInterruptRef.current?.();
           } else if (message.type === 'text') {
             logger.debug('Text response:', message.text);
           } else if (message.type === 'error') {
@@ -964,6 +1006,12 @@ export function AskableWSWidgetComponent(props: {
   useEffect(() => {
     onDisplayUrlRef.current = onDisplayUrl;
   }, [onDisplayUrl]);
+  useEffect(() => {
+    onAgentAudioChunkRef.current = onAgentAudioChunk;
+    onAgentAudioEndRef.current = onAgentAudioEnd;
+    onAgentInterruptRef.current = onAgentInterrupt;
+    playAgentAudioRef.current = playAgentAudio;
+  }, [onAgentAudioChunk, onAgentAudioEnd, onAgentInterrupt, playAgentAudio]);
 
   // Update state - force update when recording starts to ensure UI transitions properly
   useEffect(() => {

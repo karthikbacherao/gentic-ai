@@ -3,16 +3,20 @@
  * Default telephony provider: Twilio.
  *
  * From apps/askable:
+ *   # Development DB (default — .env.development)
  *   npx tsx scripts/enable-agent-handoff.ts --agent askable-homepage --phone +918197991999
- *   npx tsx scripts/enable-agent-handoff.ts --agent askable-sales --phone +918197991999 --create-if-missing --clone-from askable-homepage --name "Askable Sales" --type sales
+ *
+ *   # Production DB (.env.production) — requires --confirm-prod
+ *   # Redis cache is disabled for this CLI (avoids local ETIMEDOUT to prod Redis).
+ *   npx tsx scripts/enable-agent-handoff.ts --env production --confirm-prod \
+ *     --agent askable-homepage --phone +918197991999 --provider twilio
+ *
+ *   npx tsx scripts/enable-agent-handoff.ts --agent askable-sales --phone +918197991999 \
+ *     --create-if-missing --clone-from askable-homepage --name "Askable Sales" --type sales
  */
 
 import path from 'path';
 import { config } from 'dotenv';
-
-config({ path: path.join(__dirname, '..', '.env') });
-config({ path: path.join(__dirname, '..', '.env.local') });
-config({ path: path.join(__dirname, '..', '.env.development') });
 
 function arg(name: string): string | undefined {
   const idx = process.argv.indexOf(`--${name}`);
@@ -26,6 +30,50 @@ function hasFlag(name: string): boolean {
   return process.argv.includes(`--${name}`);
 }
 
+type TargetEnv = 'development' | 'staging' | 'production' | 'test';
+
+function resolveTargetEnv(): TargetEnv {
+  if (hasFlag('production') || hasFlag('prod')) return 'production';
+  const raw = (arg('env') || 'development').trim().toLowerCase();
+  if (raw === 'prod') return 'production';
+  if (raw === 'development' || raw === 'staging' || raw === 'production' || raw === 'test') {
+    return raw;
+  }
+  console.error(`Unknown --env "${raw}". Use development | staging | production | test.`);
+  process.exit(1);
+}
+
+function loadEnvForTarget(target: TargetEnv): void {
+  const root = path.join(__dirname, '..');
+  // Base files first (non-override), then target file with override so DATABASE_URL wins.
+  config({ path: path.join(root, '.env') });
+  config({ path: path.join(root, '.env.local') });
+  const targetFile =
+    target === 'development'
+      ? '.env.development'
+      : target === 'staging'
+        ? '.env.staging'
+        : target === 'production'
+          ? '.env.production'
+          : '.env.test';
+  const result = config({ path: path.join(root, targetFile), override: true });
+  if (result.error) {
+    console.error(`Failed to load ${targetFile}:`, result.error.message);
+    process.exit(1);
+  }
+}
+
+function dbHostHint(url: string | undefined): string {
+  if (!url) return '(DATABASE_URL missing)';
+  try {
+    const u = new URL(url);
+    const user = decodeURIComponent(u.username || '');
+    return `${user}@${u.hostname}${u.port ? `:${u.port}` : ''}/${(u.pathname || '/').replace(/^\//, '') || 'postgres'}`;
+  } catch {
+    return '(unparseable DATABASE_URL)';
+  }
+}
+
 const FRUSTRATION_GUIDELINES = [
   'Human handoff is available. Use it when:',
   '(1) the user explicitly asks for a human, person, sales/support agent, or manager;',
@@ -36,6 +84,19 @@ const FRUSTRATION_GUIDELINES = [
   'If resolved without a human, call decline_handoff before ending.',
   'Never claim you transferred without invoking the tool.',
 ].join(' ');
+
+const targetEnv = resolveTargetEnv();
+loadEnvForTarget(targetEnv);
+
+// CLI scripts must not pull in prod Redis (unreachable from laptops → ETIMEDOUT spam).
+process.env.PRISMA_REDIS_CACHE = 'false';
+delete process.env.REDIS_URL;
+delete process.env.ASKABLE_AGENT_MEM_REDIS_URL;
+delete process.env.AGENT_MEM_REDIS_URL;
+// Keep DATABASE_URL from the target env file as-is.
+// Do NOT swap in DIRECT_URL for production: db.gentic.in:5432 with user `postgres`
+// fails with "FATAL: Tenant or user not found"; the pooler URL (:6543, postgres.postgres)
+// is the working app connection string.
 
 async function main() {
   const agentId = arg('agent');
@@ -49,10 +110,32 @@ async function main() {
 
   if (!agentId || !phoneRaw) {
     console.error(
-      'Usage: npx tsx scripts/enable-agent-handoff.ts --agent <id> --phone <+E164> [--provider twilio|exotel|auto] [--create-if-missing --clone-from askable-homepage] [--name "..."] [--type sales]',
+      [
+        'Usage:',
+        '  npx tsx scripts/enable-agent-handoff.ts --agent <id> --phone <+E164>',
+        '    [--provider twilio|exotel|auto]',
+        '    [--env development|staging|production|test]   # default: development',
+        '    [--confirm-prod]                              # required when --env production',
+        '    [--create-if-missing --clone-from askable-homepage] [--name "..."] [--type sales]',
+        '',
+        'Production example:',
+        '  npx tsx scripts/enable-agent-handoff.ts --env production --confirm-prod \\',
+        '    --agent askable-homepage --phone +918197991999 --provider twilio',
+      ].join('\n'),
     );
     process.exit(1);
   }
+
+  if (targetEnv === 'production' && !hasFlag('confirm-prod')) {
+    console.error(
+      'Refusing to write production DB without --confirm-prod.\n' +
+        'Example: --env production --confirm-prod --agent askable-homepage --phone +918197991999',
+    );
+    process.exit(1);
+  }
+
+  console.log(`Target env: ${targetEnv}`);
+  console.log(`DATABASE_URL host: ${dbHostHint(process.env.DATABASE_URL)}`);
 
   const { default: prisma } = await import('@repo/database');
   const { formatPhoneToE164 } = await import('../src/lib/phone');
@@ -102,7 +185,9 @@ async function main() {
       telephonyProvider: provider,
       handoffPhoneNumbers: [phone],
       qualificationConfig: {
-        guidelines: frustration ? FRUSTRATION_GUIDELINES : 'Offer handoff for high-intent leads and explicit human requests.',
+        guidelines: frustration
+          ? FRUSTRATION_GUIDELINES
+          : 'Offer handoff for high-intent leads and explicit human requests.',
         questions: [
           'What do you need help with most right now?',
           'Is this urgent (need someone now) or can we schedule a callback?',
@@ -111,7 +196,8 @@ async function main() {
       },
     },
     agentUx: {
-      ...(((agent.configuration as Record<string, unknown>)?.agentUx as Record<string, unknown>) || {}),
+      ...(((agent.configuration as Record<string, unknown>)?.agentUx as Record<string, unknown>) ||
+        {}),
       handoffEnabled: true,
       handoffPhoneNumbers: [phone],
     },
@@ -126,14 +212,22 @@ async function main() {
     },
   });
 
-  console.log(JSON.stringify({
-    ok: true,
-    agentId,
-    enableHandoff: true,
-    phone,
-    telephonyProvider: provider,
-    note: 'Default callback provider is Twilio unless --provider exotel|auto',
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        env: targetEnv,
+        dbHost: dbHostHint(process.env.DATABASE_URL),
+        agentId,
+        enableHandoff: true,
+        phone,
+        telephonyProvider: provider,
+        note: 'Default callback provider is Twilio unless --provider exotel|auto',
+      },
+      null,
+      2,
+    ),
+  );
 
   await prisma.$disconnect();
 }

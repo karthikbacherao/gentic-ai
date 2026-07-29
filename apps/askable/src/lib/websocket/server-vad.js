@@ -4,10 +4,14 @@
  * Goals:
  * - Cheap RMS-based detection (no DSP deps)
  * - Robust vs steady noise: adaptive noise floor + hysteresis + debounced start
- * - Emit manual activity markers + end-of-stream marker for Gemini v1beta WS:
+ * - Emit manual activity markers for Gemini v1beta WS when automatic VAD is disabled:
  *   - realtimeInput.activityStart
  *   - realtimeInput.activityEnd
- *   - realtimeInput.audioStreamEnd
+ *
+ * Do NOT emit realtimeInput.audioStreamEnd in this mode. Gemini Live docs:
+ * when automaticActivityDetection.disabled=true, interrupt the stream with activityEnd only;
+ * sending audioStreamEnd then continuing with activityStart/audio causes 1007
+ * "Precondition check failed."
  *
  * Tuning: "more aggressive" vs "less aggressive"
  * - More aggressive (fewer false positives, but may miss short/quiet utterances):
@@ -188,11 +192,11 @@ function createServerVad(options = {}) {
           activityActive = false;
           preRoll.length = 0;
 
+          // Manual VAD: activityEnd only (never audioStreamEnd mid-session).
           emit.push({ realtimeInput: { activityEnd: {} } });
-          emit.push({ realtimeInput: { audioStreamEnd: true } });
 
           if (log?.debug) {
-            log.debug('🔇 [VoiceProxy][VAD] Sent activityEnd + audioStreamEnd to Gemini (silence window)', {
+            log.debug('🔇 [VoiceProxy][VAD] Sent activityEnd to Gemini (silence window)', {
               sessionId,
               rms,
               continueThreshold,

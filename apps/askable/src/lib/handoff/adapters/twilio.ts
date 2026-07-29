@@ -1,6 +1,6 @@
 import { createLogger } from '@/lib/utils/logger';
 import { formatPhoneToE164 } from '@/lib/phone';
-import { getAskablePublicBaseUrl } from '../public-base-url';
+import { resolveAskablePublicBaseUrlForTwilio } from '../public-base-url';
 import type {
   HandoffExecuteCallbackInput,
   HandoffExecuteResult,
@@ -50,6 +50,18 @@ async function twilioFormPost(
   return { ok: res.ok, status: res.status, payload, raw };
 }
 
+function resolveTwimlBase(): { base: string } {
+  const resolved = resolveAskablePublicBaseUrlForTwilio();
+  if (resolved.skippedLocalhost) {
+    logger.warn('Twilio TwiML base skipped localhost/private API_URL; using public base', {
+      base: resolved.base,
+      source: resolved.source,
+      hint: 'Set HANDOFF_PUBLIC_BASE_URL to your public HTTPS origin (ngrok or https://askable.gentic.in)',
+    });
+  }
+  return { base: resolved.base };
+}
+
 export const twilioHandoffAdapter: HandoffTelephonyAdapter = {
   provider: 'twilio',
 
@@ -59,9 +71,9 @@ export const twilioHandoffAdapter: HandoffTelephonyAdapter = {
       return { ok: false, provider: 'twilio', error: creds.error };
     }
 
+    const { base } = resolveTwimlBase();
     const customerPhone = formatPhoneToE164(input.customerPhoneE164) || input.customerPhoneE164;
     const salesPhone = formatPhoneToE164(input.salesPhoneE164) || input.salesPhoneE164;
-    const base = getAskablePublicBaseUrl();
     const twimlUrl = new URL(`${base}/api/twilio/sales-callback-twiml`);
     twimlUrl.searchParams.set('customer', customerPhone);
     if (input.sessionId) twimlUrl.searchParams.set('sessionId', input.sessionId);
@@ -82,6 +94,7 @@ export const twilioHandoffAdapter: HandoffTelephonyAdapter = {
         logger.error('Twilio sales callback create failed', {
           status: result.status,
           payload: result.payload,
+          twimlUrl: twimlUrl.toString(),
         });
         return {
           ok: false,
@@ -96,6 +109,7 @@ export const twilioHandoffAdapter: HandoffTelephonyAdapter = {
         callSid: sid,
         salesPhone: salesPhone.slice(0, 6) + '…',
         customerPhone: customerPhone.slice(0, 6) + '…',
+        twimlBase: base,
       });
       return { ok: true, provider: 'twilio', providerRef: sid };
     } catch (error) {
@@ -113,7 +127,7 @@ export const twilioHandoffAdapter: HandoffTelephonyAdapter = {
       return { ok: false, provider: 'twilio', error: creds.error };
     }
 
-    const base = getAskablePublicBaseUrl();
+    const { base } = resolveTwimlBase();
     const twimlUrl = new URL(`${base}/api/twilio/handoff-twiml`);
     twimlUrl.searchParams.set('sessionId', input.sessionId);
     twimlUrl.searchParams.set('siteId', input.siteId);
@@ -134,6 +148,7 @@ export const twilioHandoffAdapter: HandoffTelephonyAdapter = {
           status: result.status,
           callSid: input.callSid,
           payload: result.payload,
+          twimlUrl: twimlUrl.toString(),
         });
         return {
           ok: false,
@@ -148,6 +163,7 @@ export const twilioHandoffAdapter: HandoffTelephonyAdapter = {
         callSid: input.callSid,
         siteId: input.siteId,
         sessionId: input.sessionId,
+        twimlBase: base,
       });
       return { ok: true, provider: 'twilio', providerRef: input.callSid };
     } catch (error) {

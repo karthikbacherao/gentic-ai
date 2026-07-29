@@ -21,8 +21,10 @@ export const askableWsMultiBaseStyles = `
   background: var(--awm-bg, #ffffff);
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   height: 100%;
   min-height: 0;
+  width: 100%;
 }
 .header {
   display: flex;
@@ -201,6 +203,8 @@ export const askableWsMultiBaseStyles = `
 .composer {
   border-top: 1px solid var(--awm-border, #e5e7eb);
   padding: var(--awm-space-sm, 10px) var(--awm-space-md, 12px);
+  padding-bottom: calc(var(--awm-space-sm, 10px) + env(safe-area-inset-bottom, 0px));
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--awm-space-sm, 8px);
@@ -391,7 +395,7 @@ export const askableWsMultiBaseStyles = `
 .widget-fab {
   position: fixed;
   right: 20px;
-  bottom: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   z-index: 10001;
   width: 46px;
   height: 46px;

@@ -14,6 +14,7 @@ export {
 } from '@repo/lib/widget/askable-ws-multi-session-mint';
 
 import type { AskableWsMultiLayout, AskableWsMultiInteractionMode } from './askable-ws-multi.types';
+import { DEFAULT_PANEL_BREAKPOINT_PX } from './askable-ws-multi.types';
 
 export async function generateWidgetFingerprint(): Promise<string> {
   const components: string[] = [];
@@ -77,6 +78,79 @@ export type AskableWsMultiEffectiveLayout =
   | 'panel-fullscreen'
   | 'chat-floating';
 
+export type AskableVisualViewportBox = {
+  width: number;
+  height: number;
+  offsetTop: number;
+  offsetLeft: number;
+};
+
+/** Visible viewport box — prefer visualViewport (iOS Safari URL bar / keyboard safe). */
+export function readVisualViewportBox(): AskableVisualViewportBox {
+  if (typeof window === 'undefined') {
+    return { width: 1200, height: 800, offsetTop: 0, offsetLeft: 0 };
+  }
+  const vv = window.visualViewport;
+  if (vv && vv.width > 0 && vv.height > 0) {
+    return {
+      width: Math.round(vv.width),
+      height: Math.round(vv.height),
+      offsetTop: Math.round(vv.offsetTop),
+      offsetLeft: Math.round(vv.offsetLeft),
+    };
+  }
+  return {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    offsetTop: 0,
+    offsetLeft: 0,
+  };
+}
+
+/** Prefer matchMedia; falls back to innerWidth / visualViewport (more reliable on iOS). */
+export function isNarrowViewport(panelBreakpointPx = DEFAULT_PANEL_BREAKPOINT_PX): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  const mobileMax = panelBreakpointPx - 1;
+  try {
+    if (window.matchMedia(`(max-width: ${mobileMax}px)`).matches) {
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return readVisualViewportBox().width < panelBreakpointPx;
+}
+
+/** Floating chat frame; ~75% viewport width on small screens. */
+export function resolveFloatingChatFrame(
+  viewportWidth: number,
+  viewportHeight: number,
+  panelBreakpointPx = DEFAULT_PANEL_BREAKPOINT_PX,
+): { width: number; height: number; maxWidth: number; maxHeight: number } {
+  if (viewportWidth < panelBreakpointPx) {
+    const width = Math.round(viewportWidth * 0.75);
+    const maxHeight = Math.round(viewportHeight * 0.8);
+    return {
+      width,
+      maxWidth: width,
+      height: Math.min(560, Math.round(viewportHeight * 0.7)),
+      maxHeight,
+    };
+  }
+  return {
+    width: 380,
+    maxWidth: Math.round(viewportWidth * 0.5),
+    height: 560,
+    maxHeight: Math.round(viewportHeight * 0.8),
+  };
+}
+
+/**
+ * Whether the script/config requests split-pane embed (ignores viewport).
+ * Use {@link resolveActiveEmbedSplit} for mount/React — that skips auto-split on mobile.
+ */
 export function resolveEmbedSplitMode(config: {
   embed?: boolean;
   embedContainer?: string;
@@ -91,6 +165,40 @@ export function resolveEmbedSplitMode(config: {
     return true;
   }
   return false;
+}
+
+/**
+ * Option 1 mobile fix: do not use auto-created split DOM on narrow viewports.
+ * Custom embedContainer (dashboard operator) still counts as active embed split.
+ */
+export function resolveActiveEmbedSplit(config: {
+  embed?: boolean;
+  embedContainer?: string;
+  panelBreakpointPx?: number;
+}): boolean {
+  if (!resolveEmbedSplitMode(config)) {
+    return false;
+  }
+  if (config.embedContainer && config.embedContainer !== 'auto') {
+    return true;
+  }
+  const breakpointPx = config.panelBreakpointPx ?? DEFAULT_PANEL_BREAKPOINT_PX;
+  return !isNarrowViewport(breakpointPx);
+}
+
+/** True when config wants embed but we must skip ensureSplitPaneDom (mobile auto-embed). */
+export function shouldSkipAutoSplitPaneDom(config: {
+  embed?: boolean;
+  embedContainer?: string;
+  panelBreakpointPx?: number;
+}): boolean {
+  if (!resolveEmbedSplitMode(config)) {
+    return false;
+  }
+  if (config.embedContainer && config.embedContainer !== 'auto') {
+    return false;
+  }
+  return isNarrowViewport(config.panelBreakpointPx ?? DEFAULT_PANEL_BREAKPOINT_PX);
 }
 
 export function resolveEffectivePanelLayout(
@@ -153,7 +261,7 @@ export function resolveInitialCollapsed(
   if (typeof window === 'undefined') {
     return false;
   }
-  return window.innerWidth < panelBreakpointPx;
+  return isNarrowViewport(panelBreakpointPx);
 }
 
 export function shouldDeferSessionStart(

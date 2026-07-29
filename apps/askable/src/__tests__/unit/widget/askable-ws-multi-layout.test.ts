@@ -5,12 +5,45 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  resolveActiveEmbedSplit,
   resolveEffectivePanelLayout,
   resolveEmbedSplitMode,
+  resolveFloatingChatFrame,
   resolveInitialCollapsed,
   isSplitPaneColumnActive,
   resolvePanelDockWidthPx,
+  shouldSkipAutoSplitPaneDom,
 } from '@/widget/askable-ws-multi-session';
+
+function setViewportWidth(width: number): () => void {
+  const originalInnerWidth = window.innerWidth;
+  const originalMatchMedia = window.matchMedia;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  window.matchMedia = ((query: string) => {
+    const maxMatch = /max-width:\s*(\d+)px/.exec(query);
+    const minMatch = /min-width:\s*(\d+)px/.exec(query);
+    let matches = false;
+    if (maxMatch) {
+      matches = width <= Number(maxMatch[1]);
+    } else if (minMatch) {
+      matches = width >= Number(minMatch[1]);
+    }
+    return {
+      matches,
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    } as MediaQueryList;
+  }) as typeof window.matchMedia;
+  return () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
+    window.matchMedia = originalMatchMedia;
+  };
+}
 
 describe('askable-ws-multi layout (P2-U07)', () => {
   it('uses panel dock on large screens', () => {
@@ -29,21 +62,20 @@ describe('askable-ws-multi layout (P2-U07)', () => {
   });
 
   it('starts panel layout collapsed on small screens by default', () => {
-    const originalInnerWidth = window.innerWidth;
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
+    const restoreNarrow = setViewportWidth(375);
     expect(resolveInitialCollapsed('panel', 900, undefined)).toBe(true);
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 });
+    restoreNarrow();
+    const restoreWide = setViewportWidth(1200);
     expect(resolveInitialCollapsed('panel', 900, undefined)).toBe(false);
     expect(resolveInitialCollapsed('panel', 900, false)).toBe(false);
     expect(resolveInitialCollapsed('chat', 375, undefined)).toBe(false);
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
+    restoreWide();
   });
 
   it('keeps operator embed expanded on small screens', () => {
-    const originalInnerWidth = window.innerWidth;
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
+    const restore = setViewportWidth(375);
     expect(resolveInitialCollapsed('panel', 900, undefined, { operatorEmbed: true })).toBe(false);
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
+    restore();
   });
 
   it('enables split embed when embed or embed container is set', () => {
@@ -52,6 +84,50 @@ describe('askable-ws-multi layout (P2-U07)', () => {
     expect(resolveEmbedSplitMode({ embed: true, embedContainer: '#askable-panel' })).toBe(true);
     expect(resolveEmbedSplitMode({ embed: false })).toBe(false);
     expect(resolveEmbedSplitMode({ embed: false, embedContainer: '#askable-panel' })).toBe(false);
+  });
+
+  it('skips auto split on narrow viewports (option 1 mobile FAB)', () => {
+    const restore = setViewportWidth(375);
+    expect(resolveActiveEmbedSplit({ embed: true, panelBreakpointPx: 900 })).toBe(false);
+    expect(shouldSkipAutoSplitPaneDom({ embed: true, panelBreakpointPx: 900 })).toBe(true);
+    // Custom operator container still uses embed split on mobile.
+    expect(
+      resolveActiveEmbedSplit({
+        embed: true,
+        embedContainer: '#askable-panel',
+        panelBreakpointPx: 900,
+      }),
+    ).toBe(true);
+    expect(
+      shouldSkipAutoSplitPaneDom({
+        embed: true,
+        embedContainer: '#askable-panel',
+        panelBreakpointPx: 900,
+      }),
+    ).toBe(false);
+    restore();
+  });
+
+  it('keeps auto split on wide viewports when embed is true', () => {
+    const restore = setViewportWidth(1200);
+    expect(resolveActiveEmbedSplit({ embed: true, panelBreakpointPx: 900 })).toBe(true);
+    expect(shouldSkipAutoSplitPaneDom({ embed: true, panelBreakpointPx: 900 })).toBe(false);
+    restore();
+  });
+
+  it('sizes floating chat to ~75% width on small screens', () => {
+    expect(resolveFloatingChatFrame(390, 700, 900)).toEqual({
+      width: 293,
+      maxWidth: 293,
+      height: 490,
+      maxHeight: 560,
+    });
+    expect(resolveFloatingChatFrame(1280, 900, 900)).toEqual({
+      width: 380,
+      maxWidth: 640,
+      height: 560,
+      maxHeight: 720,
+    });
   });
 
   it('activates split column only for expanded panel on large screens', () => {
