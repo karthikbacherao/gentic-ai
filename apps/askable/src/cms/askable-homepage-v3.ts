@@ -255,6 +255,11 @@ export const askableHomepageV3PricingPreview = {
       popular: false,
     },
   ],
+  avatarAddOn: {
+    line: 'Want a face with the voice? Custom avatar for + $0.01/min',
+    ctaLabel: 'Contact us',
+    ctaHref: '/contact',
+  },
   ctaLabel: 'See Full Pricing & ROI Breakdowns',
   ctaHref: '/pricing',
 } as const;

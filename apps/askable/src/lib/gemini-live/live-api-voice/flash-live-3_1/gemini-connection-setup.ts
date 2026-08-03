@@ -19,6 +19,7 @@ export function buildFlashLive31GeminiConnectionSetupMessage(
       },
       thinkingConfig: {
         thinkingLevel: 'MINIMAL',
+        includeThoughts: false,
       },
     },
     inputAudioTranscription: {},

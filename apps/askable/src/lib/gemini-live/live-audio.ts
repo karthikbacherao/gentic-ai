@@ -62,6 +62,8 @@ export type LiveAudioFunctionCall = {
 
 export type ModelTurnPart = {
   text?: string;
+  /** Gemini thought summary — must not be shown in customer-facing chat. */
+  thought?: boolean;
   inlineData?: { data?: string; mimeType?: string };
 };
 
@@ -107,9 +109,10 @@ export function collectInlineAudioDataFromParts(parts: ModelTurnPart[]): string[
     .filter((data): data is string => typeof data === 'string' && data.length > 0);
 }
 
-/** Concatenate text segments from all parts in order. */
+/** Concatenate non-thought text segments from all parts in order. */
 export function collectTextFromParts(parts: ModelTurnPart[]): string {
   return parts
+    .filter((part) => part.thought !== true)
     .map((part) => part.text)
     .filter((text): text is string => typeof text === 'string' && text.length > 0)
     .join('');
@@ -146,6 +149,7 @@ export function buildLiveAudioConnectConfig(
     },
     thinkingConfig: {
       thinkingLevel: 'MINIMAL',
+      includeThoughts: false,
     },
     inputAudioTranscription: {},
     outputAudioTranscription: {},

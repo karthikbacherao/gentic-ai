@@ -163,10 +163,34 @@ export default function HomepageV3PricingPreview({ content }: HomepageV3PricingP
           })}
         </Grid>
 
+        <Stack spacing={1.5} alignItems="center" sx={{ mb: 3 }}>
+          <Typography
+            variant="body1"
+            sx={{ fontWeight: 700, color: 'text.primary', textAlign: 'center' }}
+          >
+            {content.avatarAddOn.line}
+          </Typography>
+          <Button
+            component={NextLink}
+            href={content.avatarAddOn.ctaHref}
+            variant="contained"
+            size="large"
+            sx={{
+              textTransform: 'none',
+              fontWeight: 900,
+              px: 4,
+              py: 1.25,
+              borderRadius: 2,
+            }}
+          >
+            {content.avatarAddOn.ctaLabel}
+          </Button>
+        </Stack>
+
         <Button
           component={NextLink}
           href={content.ctaHref}
-          variant="contained"
+          variant="outlined"
           size="large"
           sx={{
             textTransform: 'none',
@@ -174,7 +198,6 @@ export default function HomepageV3PricingPreview({ content }: HomepageV3PricingP
             px: 4,
             py: 1.5,
             borderRadius: 2,
-            boxShadow: (theme) => `0 12px 32px ${alpha(theme.palette.primary.main, 0.35)}`,
           }}
         >
           {content.ctaLabel}

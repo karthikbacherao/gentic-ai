@@ -51,6 +51,23 @@ describe('chat-handler (Phase 1)', () => {
       const delta = agg.appendChunk('Hi there');
       expect(delta).toEqual({ type: 'text_delta', text: ' there', turnId: 'assistant_2' });
     });
+
+    it('suppresses Thoughts/Decisions and completes with Response only', () => {
+      const agg = new TranscriptionAggregator('assistant_3');
+      expect(
+        agg.appendChunk('**Thoughts**\nPlan the greeting.\n\n**Decisions**\nBe brief.\n\n'),
+      ).toBeNull();
+      expect(agg.appendChunk('**Response**\nHello there!')).toEqual({
+        type: 'text_delta',
+        text: 'Hello there!',
+        turnId: 'assistant_3',
+      });
+      expect(agg.completeTurn()).toEqual({
+        type: 'text',
+        text: 'Hello there!',
+        turnId: 'assistant_3',
+      });
+    });
   });
 
   it('extractAssistantTranscriptionText reads outputAudioTranscription', () => {

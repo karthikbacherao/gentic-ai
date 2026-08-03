@@ -21,6 +21,7 @@ export function buildFlashLive31VoiceProxySetupMessage(
       },
       thinkingConfig: {
         thinkingLevel: 'MINIMAL',
+        includeThoughts: false,
       },
     },
     realtimeInputConfig: {

@@ -177,11 +177,16 @@ export default function AvatarDemoClient({ agentId, avatarId }: AvatarDemoClient
             thinkingDepth: 'balanced',
             vadMode: 'server_auto',
             enableNr: true,
-            userSpeechSensitivity: 'high',
+            // Avatar speech reaches the speakers later than the proxy's own turn timing
+            // (relay round trip + Protoface render), so keep server VAD closer to the
+            // website widget defaults and hold the barge-in guard longer. Aggressive
+            // playground tuning made the avatar's own audio and room noise open new
+            // user turns mid-sentence.
+            userSpeechSensitivity: 'medium',
             allowInterruptions: true,
-            interruptionSensitivity: 55,
+            interruptionSensitivity: 20,
             continueAfterFalseInterruption: true,
-            pauseCommitMs: 700,
+            pauseCommitMs: 1100,
           },
         }),
       });

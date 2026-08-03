@@ -76,6 +76,23 @@ export default function PricingUsageGrid({ content }: Props) {
             );
           })}
         </Grid>
+
+        <Stack spacing={1.5} alignItems="center" sx={{ mt: 4 }}>
+          <Typography
+            variant="body1"
+            sx={{ fontWeight: 700, color: 'text.primary', textAlign: 'center' }}
+          >
+            {content.avatarAddOn.line}
+          </Typography>
+          <Button
+            variant="contained"
+            component={NextLink}
+            href={content.avatarAddOn.ctaHref}
+            sx={{ textTransform: 'none', fontWeight: 800, px: 3 }}
+          >
+            {content.avatarAddOn.ctaLabel}
+          </Button>
+        </Stack>
       </Container>
     </Box>
   );

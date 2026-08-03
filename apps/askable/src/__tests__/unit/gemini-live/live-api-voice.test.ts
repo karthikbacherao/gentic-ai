@@ -69,7 +69,7 @@ describe('live-api-voice (Sprint 5)', () => {
 
       expect(setup.generationConfig).toMatchObject({
         responseModalities: ['AUDIO'],
-        thinkingConfig: { thinkingLevel: 'MINIMAL' },
+        thinkingConfig: { thinkingLevel: 'MINIMAL', includeThoughts: false },
       });
     });
 
@@ -105,7 +105,7 @@ describe('live-api-voice (Sprint 5)', () => {
 
       expect(setup).toHaveProperty('generationConfig');
       expect(setup.generationConfig).toMatchObject({
-        thinkingConfig: { thinkingLevel: 'MINIMAL' },
+        thinkingConfig: { thinkingLevel: 'MINIMAL', includeThoughts: false },
       });
     });
   });

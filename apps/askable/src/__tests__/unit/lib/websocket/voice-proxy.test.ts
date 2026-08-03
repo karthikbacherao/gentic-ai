@@ -694,7 +694,10 @@ describe('voice-proxy core helpers', () => {
       const setupRaw = gemini.sent.find((m: string) => m.includes('"setup"'));
       expect(setupRaw).toBeDefined();
       const setup = JSON.parse(setupRaw).setup;
-      expect(setup.generationConfig?.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
+      expect(setup.generationConfig?.thinkingConfig).toEqual({
+        thinkingLevel: 'MINIMAL',
+        includeThoughts: false,
+      });
 
       const greetingBeforeComplete = gemini.sent.filter((m: string) => m.includes('realtimeInput'));
       expect(greetingBeforeComplete).toHaveLength(0);

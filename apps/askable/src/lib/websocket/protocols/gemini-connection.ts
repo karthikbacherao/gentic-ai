@@ -17,6 +17,10 @@ import {
   messageHasToolCall,
   LIVE_AUDIO_TOOL_TIMEOUT_MS,
 } from '@/lib/gemini-live/live-audio';
+import {
+  extractVisibleAssistantResponse,
+  isThoughtPart,
+} from '@/lib/chat/extract-visible-response';
 import { forwardGeminiConnectionModelTurnAudio } from '@/lib/gemini-live/gemini-connection-audio-forward';
 import {
   buildFlashLive25GeminiConnectionGreetingMessage,
@@ -611,6 +615,16 @@ export function createGeminiConnection(
           });
           
           for (const part of parts) {
+            if (isThoughtPart(part as { thought?: boolean })) {
+              logger.debug('🧠 [Gemini] Skipping thought part (not user-facing)', {
+                textPreview:
+                  typeof (part as { text?: string }).text === 'string'
+                    ? (part as { text?: string }).text!.substring(0, 80)
+                    : undefined,
+              });
+              continue;
+            }
+
             const text = (part as any).text;
             
             if (text) {
@@ -622,11 +636,18 @@ export function createGeminiConnection(
             }
             
             if (text && callbacks.onTextReceived) {
+              const visible = extractVisibleAssistantResponse(text);
+              if (!visible) {
+                logger.debug('🧠 [Gemini] Skipping non-visible deliberation text part', {
+                  textPreview: text.substring(0, 80),
+                });
+                continue;
+              }
               logger.info('📤 [Gemini] Calling onTextReceived callback', {
-                textLength: text.length,
-                textPreview: text.substring(0, 100),
+                textLength: visible.length,
+                textPreview: visible.substring(0, 100),
               });
-              callbacks.onTextReceived(text);
+              callbacks.onTextReceived(visible);
             } else if (text && !callbacks.onTextReceived) {
               logger.warn('⚠️ [Gemini] Text received but onTextReceived callback not provided', {
                 textLength: text.length,

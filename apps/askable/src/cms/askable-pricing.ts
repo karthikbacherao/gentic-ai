@@ -40,6 +40,11 @@ export const askablePricingPageContent = {
         recommended: false,
       },
     ],
+    avatarAddOn: {
+      line: 'Want a face with the voice? Custom avatar for + $0.01/min',
+      ctaLabel: 'Contact us',
+      ctaHref: '/contact',
+    },
   },
   matrix: {
     title: 'Feature Transparency Matrix',

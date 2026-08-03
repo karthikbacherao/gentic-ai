@@ -280,7 +280,7 @@ export function useGeminiNativeAudio(options?: UseGeminiNativeAudioOptions) {
 
         const config = {
           responseModalities: [Modality.AUDIO],
-          thinkingConfig: { thinkingLevel: 'MINIMAL' },
+          thinkingConfig: { thinkingLevel: 'MINIMAL', includeThoughts: false },
           mediaResolution: MediaResolution.MEDIA_RESOLUTION_MEDIUM,
           speechConfig: {
             voiceConfig: {

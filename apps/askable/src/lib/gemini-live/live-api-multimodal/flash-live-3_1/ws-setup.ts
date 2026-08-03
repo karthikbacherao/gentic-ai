@@ -26,6 +26,7 @@ export function buildFlashLive31MultimodalWsSetupMessage(
       },
       thinkingConfig: {
         thinkingLevel: 'MINIMAL',
+        includeThoughts: false,
       },
     },
     realtimeInputConfig: {

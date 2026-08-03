@@ -3224,7 +3224,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         // 3. Handle text parts in model_turn.parts (alternative format for some versions)
         const modelTurnParts = serverContent?.modelTurn?.parts || serverContent?.model_turn?.parts;
         if (modelTurnParts && Array.isArray(modelTurnParts)) {
-          const textPart = modelTurnParts.find(p => p.text);
+          const textPart = modelTurnParts.find(p => p.text && p.thought !== true);
           if (textPart?.text) {
             const assistantText = textPart.text;
             // Agent responded (text) - cancel agent response timeout
@@ -3362,7 +3362,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         // Handle text responses from model turn parts (e.g. intro); one full response per turn is sent on turnComplete
         if (!isMultimodalSession && parts && Array.isArray(parts)) {
           const textParts = parts
-            .filter((p) => p.text)
+            .filter((p) => p.text && p.thought !== true)
             .map((p) => p.text)
             .join('');
           

@@ -7,6 +7,11 @@
  * Client text message parsing and assistant transcription streaming for multimodal sessions.
  */
 
+import {
+  extractVisibleAssistantResponse,
+  isLikelyThinkingMonologue,
+} from '@/lib/chat/extract-visible-response';
+
 export type ClientTextInboundMessage = {
   type: 'text';
   text: string;
@@ -89,7 +94,7 @@ export function extractAssistantTranscriptionText(
  */
 export class TranscriptionAggregator {
   private buffer = '';
-  private lastSentLength = 0;
+  private lastSentVisibleLength = 0;
 
   constructor(private readonly turnId: string) {}
 
@@ -97,42 +102,49 @@ export class TranscriptionAggregator {
     return this.turnId;
   }
 
-  /** Append a transcription chunk; returns a delta message when new text is available. */
+  /** Append a transcription chunk; returns a delta message when new visible text is available. */
   appendChunk(chunkText: string): ClientTextDeltaOutboundMessage | null {
     const chunk = typeof chunkText === 'string' ? chunkText : '';
     if (!chunk) {
       return null;
     }
 
-    let delta = '';
     if (this.buffer && chunk.startsWith(this.buffer)) {
-      delta = chunk.slice(this.buffer.length);
       this.buffer = chunk;
     } else if (this.buffer && this.buffer.endsWith(chunk)) {
       return null;
     } else {
-      delta = chunk;
       this.buffer += chunk;
     }
 
+    // Suppress mid-turn thought/decision monologues; finalize with sanitized text on completeTurn.
+    if (isLikelyThinkingMonologue(this.buffer)) {
+      return null;
+    }
+
+    const visible = extractVisibleAssistantResponse(this.buffer) || this.buffer.trim();
+    if (!visible || visible.length <= this.lastSentVisibleLength) {
+      return null;
+    }
+    const delta = visible.slice(this.lastSentVisibleLength);
+    this.lastSentVisibleLength = visible.length;
     if (!delta) {
       return null;
     }
-    this.lastSentLength = this.buffer.length;
     return { type: 'text_delta', text: delta, turnId: this.turnId };
   }
 
-  /** Finalize the turn and return the complete text message. */
+  /** Finalize the turn and return the complete visible text message. */
   completeTurn(): ClientTextCompleteOutboundMessage | null {
-    const full = this.buffer.trim();
-    if (!full) {
+    const visible = extractVisibleAssistantResponse(this.buffer);
+    if (!visible) {
       return null;
     }
-    return { type: 'text', text: full, turnId: this.turnId };
+    return { type: 'text', text: visible, turnId: this.turnId };
   }
 
   reset(): void {
     this.buffer = '';
-    this.lastSentLength = 0;
+    this.lastSentVisibleLength = 0;
   }
 }

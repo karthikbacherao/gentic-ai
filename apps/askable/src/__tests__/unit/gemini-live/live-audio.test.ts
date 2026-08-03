@@ -63,6 +63,15 @@ describe('live-audio utilities (Sprint 2)', () => {
 
       expect(collectTextFromParts(parts)).toBe('Hello world');
     });
+
+    it('skips Gemini thought parts', () => {
+      expect(
+        collectTextFromParts([
+          { thought: true, text: 'internal plan' },
+          { text: 'Hello' },
+        ]),
+      ).toBe('Hello');
+    });
   });
 
   describe('TC-U-05: interrupt flags', () => {
@@ -95,7 +104,7 @@ describe('live-audio utilities (Sprint 2)', () => {
     it('sets thinkingLevel minimal and omits thinkingBudget', () => {
       const cfg = buildLiveAudioConnectConfig({ voiceName: 'Orus', includeTools: true });
 
-      expect(cfg.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
+      expect(cfg.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL', includeThoughts: false });
       expect(cfg).not.toHaveProperty('thinkingBudget');
       expect(cfg.realtimeInputConfig).toBeDefined();
     });

@@ -108,6 +108,7 @@ Control signals:
 | Dev demo gate | Not on by default in production | `NODE_ENV !== 'production'` or `ENABLE_PROTOFACE_DEV_DEMO` |
 | Strict Mode double-mount | Can open-then-close Askable WS if mic auto-start is eager | Deferred mic start in `AvatarDemoClient` (cancel on cleanup) |
 | Playground session auth | Anonymous headless runs may 404 `ws-session` for some site ids | Phase 2: mint avatar sessions via widget-session / agent-scoped APIs |
+| Avatar audio lags proxy turn timing | Server barge-in guard starts at Gemini `turnComplete`, so the avatar's own tail audio / room noise can open a new user turn | Demo requests conservative server VAD tuning (`medium` sensitivity, `pauseCommitMs` 1100, low `interruptionSensitivity`); Phase 2 should make the guard latency-aware |
 | No per-agent avatar in Phase 1 | All demos share `PROTOFACE_DEFAULT_AVATAR_ID` | Phase 2 agent config |
 
 **Abstraction rule:** keep Protoface session minting and media send behind `lib/protoface/*` so a future native websocket or LiveKit path can replace the relay without rewriting Askable voice.
