@@ -73,7 +73,7 @@ export default function HeroV2() {
                 sx={{ width: 'fit-content', fontWeight: 600, bgcolor: 'rgba(255,255,255,0.16)', color: 'white', border: '1px solid rgba(255,255,255,0.35)' }}
               />
               <Typography component="h1" variant="h2" sx={{ fontWeight: 800, lineHeight: 1.1, maxWidth: 760, fontSize: { xs: theme.typography.h3.fontSize, md: theme.typography.h2.fontSize } }}>
-                Grow revenue and cut response costs with voice-led AI agents
+                Askable by Gentic AI: grow revenue and cut response costs with voice-led AI agents
               </Typography>
               <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
                 <Chip

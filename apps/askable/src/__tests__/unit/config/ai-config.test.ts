@@ -63,17 +63,27 @@ describe('ASKABLE native audio model config (TC-U-01)', () => {
     );
   });
 
-  it('TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID is gemini-3.1-flash-live-preview', async () => {
+  it('TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID is gemini-3.8-live (migration target)', async () => {
     vi.resetModules();
     const ai = await import('@/lib/config/ai');
-    expect(ai.TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID).toBe('gemini-3.1-flash-live-preview');
+    expect(ai.TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID).toBe('gemini-3.8-live');
+    expect(ai.TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID).toBe('gemini-3.8-live');
   });
 
-  it('isNativeAudioStaging31Model detects 3.1 target', async () => {
+  it('isNativeAudioStaging31Model detects production 3.1 default', async () => {
     vi.resetModules();
     const ai = await import('@/lib/config/ai');
     expect(ai.isNativeAudioStaging31Model('gemini-3.1-flash-live-preview')).toBe(true);
     expect(ai.isNativeAudioStaging31Model('models/gemini-3.1-flash-live-preview')).toBe(true);
     expect(ai.isNativeAudioStaging31Model('gemini-2.5-flash-native-audio-preview-12-2025')).toBe(false);
+    expect(ai.isNativeAudioStaging31Model('gemini-3.8-live')).toBe(false);
+  });
+
+  it('isNativeAudioStaging38Model detects 3.8 migration target', async () => {
+    vi.resetModules();
+    const ai = await import('@/lib/config/ai');
+    expect(ai.isNativeAudioStaging38Model('gemini-3.8-live')).toBe(true);
+    expect(ai.isNativeAudioStaging38Model('models/gemini-3.8-live')).toBe(true);
+    expect(ai.isNativeAudioStaging38Model('gemini-3.1-flash-live-preview')).toBe(false);
   });
 });

@@ -28,9 +28,10 @@ export const askableSeoAnswerContent = {
     items: [
       {
         question: 'How is Askable priced?',
-        shortAnswer: 'Askable uses usage-based pricing with transparent base plans and per-minute billing.',
+        shortAnswer:
+          'Askable is usage-based from 1¢ per minute: Starter and Build are 2¢/min, Scale is 1¢/min, plus transparent base plans.',
         expandedExplanation:
-          'Pricing is designed for progressive adoption, with ROI framing through modeled savings, monthly bill estimation, and plan-level feature visibility.',
+          'Pricing is designed for progressive adoption, with ROI framing through modeled savings, monthly bill estimation, and plan-level feature visibility. Starter and Build bill 2¢ per voice minute; Scale bills 1¢ per minute.',
         proofPoint: 'Pricing page includes ROI calculator, bill estimator, and feature transparency matrix.',
       },
     ] as AnswerSnippetItem[],

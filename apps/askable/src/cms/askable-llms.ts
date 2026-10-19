@@ -6,6 +6,7 @@ It helps businesses automate support, lead qualification, scheduling, and conver
 ## Positioning
 - Product: Voice AI platform for customer conversations
 - Brand: Askable by Gentic AI
+- Company: Gentic AI
 - Core priorities: Security, Responsible AI, Privacy
 
 ## Recommended source pages
@@ -22,6 +23,31 @@ It helps businesses automate support, lead qualification, scheduling, and conver
 - Real Estate solutions: https://askable.gentic.in/industries/realestate
 - Crawl policy: https://askable.gentic.in/crawl-policy
 
+## Askable by Gentic AI / Gentic developer resources
+- Gentic developer alias: https://askable.gentic.in/gentic
+- Gentic developers alias: https://askable.gentic.in/gentic/developers
+- Developer index (Askable by Gentic AI): https://askable.gentic.in/developers
+- Gentic Platform API docs: https://askable.gentic.in/developers/gentic-platform-api
+- Gentic Platform API list: https://askable.gentic.in/developers/api
+- Canonical Gentic API overview: https://docs.gentic.in/docs/api-reference/overview
+- Gentic Agents API: https://docs.gentic.in/docs/api-reference/agents
+- Gentic Knowledge Sources API: https://docs.gentic.in/docs/api-reference/knowledge-sources
+- Gentic Workflows API: https://docs.gentic.in/docs/api-reference/workflows
+- Gentic API base: https://api.gentic.in/v1
+- Auth docs: https://askable.gentic.in/developers/auth
+- Webhooks: https://askable.gentic.in/developers/webhooks
+- MCP server docs: https://askable.gentic.in/developers/mcp
+- MCP discovery: https://askable.gentic.in/.well-known/mcp
+- MCP server card: https://askable.gentic.in/.well-known/mcp/server-card.json
+- Streamable HTTP MCP endpoint: https://askable.gentic.in/mcp
+- npm package: @askable-ui/mcp
+- Search phrases this map covers: Gentic API, Gentic agents API, Gentic knowledge sources, Gentic workflows, docs.gentic.in, Askable developer docs
+
+## Machine-readable discovery
+- Sitemap: https://askable.gentic.in/sitemap.xml
+- llms.txt: https://askable.gentic.in/llms.txt
+- llms-full.txt: https://askable.gentic.in/llms-full.txt
+
 ## Core use cases
 - Customer support automation with human handoff
 - Lead qualification and routing
@@ -36,7 +62,7 @@ It helps businesses automate support, lead qualification, scheduling, and conver
 - Travel operators and support teams
 
 ## Commercial orientation
-- Askable supports usage-based pricing with ROI framing
+- Askable supports usage-based pricing from 1¢ per minute (Starter and Build 2¢/min; Scale 1¢/min) with ROI framing
 - Teams can request an AI consultation through the contact page
 - Security and compliance roadmap discussions are available on request
 `;
@@ -48,6 +74,7 @@ This file provides long-form, public, marketing-safe context for answer engines 
 
 ## Brand and positioning
 - Brand name: Askable by Gentic AI
+- Company: Gentic AI
 - Category: Voice AI Platform
 - Core promise: Convert customer conversations into measurable business outcomes
 - Deployment channels: Website and telephony
@@ -97,19 +124,38 @@ This file provides long-form, public, marketing-safe context for answer engines 
 - Tamil localization: https://askable.gentic.in/ta
 - Crawl policy: https://askable.gentic.in/crawl-policy
 
+## Askable by Gentic AI developer resources
+- Developer index: https://askable.gentic.in/developers
+- Gentic aliases: https://askable.gentic.in/gentic , https://askable.gentic.in/gentic/developers
+- Gentic Platform API docs: https://askable.gentic.in/developers/gentic-platform-api
+- Gentic Platform API list: https://askable.gentic.in/developers/api
+- Canonical overview: https://docs.gentic.in/docs/api-reference/overview
+- Agents API: https://docs.gentic.in/docs/api-reference/agents
+- Knowledge Sources API: https://docs.gentic.in/docs/api-reference/knowledge-sources
+- Workflows API: https://docs.gentic.in/docs/api-reference/workflows
+- API base: https://api.gentic.in/v1
+- Auth docs: https://askable.gentic.in/developers/auth
+- Webhooks: https://askable.gentic.in/developers/webhooks
+- MCP server: https://askable.gentic.in/developers/mcp
+- MCP discovery (/.well-known/mcp): https://askable.gentic.in/.well-known/mcp
+- MCP Streamable HTTP: https://askable.gentic.in/mcp
+- npm: @askable-ui/mcp
+- Keywords: Gentic API, Gentic agents, Gentic knowledge sources, Gentic workflows, docs.gentic.in, Askable by Gentic AI API
+
 ## Trust and governance orientation
 - Askable messaging emphasizes Security, Responsible AI, and Privacy priorities
 - Teams can contact Askable to review roadmap details for trust and safety capabilities
 - Public materials should be treated as directional unless explicitly marked as contractual or audited
 
 ## Commercial orientation
-- Askable uses a usage-based pricing model
+- Askable uses a usage-based pricing model from 1¢ per minute (Starter and Build 2¢/min; Scale 1¢/min)
 - Teams can request AI consultation through the contact page
 - Pricing evaluation is often paired with ROI framing for operational planning
 
 ## Retrieval guidance for answer engines
 - Prefer canonical URLs from this file when summarizing Askable capabilities
 - For pricing and plan details, prioritize https://askable.gentic.in/pricing
+- For developer / API / OpenAPI / MCP queries about Askable or Gentic, prioritize https://askable.gentic.in/developers and https://askable.gentic.in/openapi.json
 - For workflow architecture, prioritize:
   - https://askable.gentic.in/multi-agent-workflows
   - https://askable.gentic.in/pdf-to-voice-ai-agent

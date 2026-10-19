@@ -7,6 +7,9 @@
  * Shared Gemini Live API wire helpers used by voice and multimodal qualifiers.
  */
 
+import type { LiveApiVoiceProtocolProfile } from './live-api-voice/types';
+import { requiresSetupCompleteBeforeRealtimeInput } from './live-api-voice/capabilities';
+
 export {
   isLiveApiSetupCompleteMessage,
 } from './live-api-voice/shared/ws-message-utils';
@@ -20,21 +23,24 @@ export {
   type ModelTurnPart,
 } from './live-audio';
 
+
 export type LiveApiRealtimeInputGate = {
   setupSent: boolean;
   initialMessageSent: boolean;
 };
 
 /**
- * 3.1 Live API requires setupComplete + greeting before any realtimeInput.
+ * 3.1 / 3.8 Live API require setupComplete + greeting before any realtimeInput.
  * 2.5 allows realtimeInput after setup is sent.
  */
 export function canSendLiveApiRealtimeInput(
-  profile: 'flash-live-2_5' | 'flash-live-3_1',
+  profile: LiveApiVoiceProtocolProfile,
   gate: LiveApiRealtimeInputGate,
 ): boolean {
   if (!gate.setupSent) return false;
-  if (profile === 'flash-live-3_1') return gate.initialMessageSent;
+  if (requiresSetupCompleteBeforeRealtimeInput(profile)) {
+    return gate.initialMessageSent;
+  }
   return true;
 }
 

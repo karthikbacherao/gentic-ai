@@ -46,8 +46,8 @@ export interface AuditTrail {
 export class DatabaseService {
   private prisma: PrismaClient;
 
-  constructor() {
-    this.prisma = prisma;
+  constructor(client?: PrismaClient) {
+    this.prisma = client ?? prisma;
   }
 
   /**

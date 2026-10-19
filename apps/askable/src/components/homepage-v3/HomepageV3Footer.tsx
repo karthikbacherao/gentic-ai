@@ -13,16 +13,24 @@ export type HomepageV3FooterProps = {
   brandLabel: string;
   brandSubscript?: string;
   links: FooterLinks;
+  /** Optional agent/SSR subscript content rendered inside the dark footer. */
+  children?: React.ReactNode;
 };
 
-export default function HomepageV3Footer({ columns, brandLabel, brandSubscript, links }: HomepageV3FooterProps) {
+export default function HomepageV3Footer({
+  columns,
+  brandLabel,
+  brandSubscript,
+  links,
+  children,
+}: HomepageV3FooterProps) {
   return (
     <Box
       component="footer"
       sx={(theme) => ({
         py: { xs: 4, md: 6 },
         mt: 0,
-        bgcolor: theme.palette.mode === 'dark' ? 'grey.950' : 'grey.900',
+        bgcolor: theme.palette.mode === 'dark' ? '#0a0a0a' : '#212121',
         color: alpha('#fff', 0.9),
         borderTop: `1px solid ${alpha(theme.palette.divider, 0.3)}`,
       })}
@@ -44,7 +52,7 @@ export default function HomepageV3Footer({ columns, brandLabel, brandSubscript, 
               ) : null}
             </Stack>
             <Typography variant="body2" sx={{ color: alpha('#fff', 0.72), lineHeight: 1.6 }}>
-              Voice AI agents for support, booking, and sales. Built for scale with transparent pricing.
+              Voice AI agents for support, booking, and sales. Built for scale with transparent pricing from 1¢ per minute.
             </Typography>
             <Typography variant="caption" sx={{ color: alpha('#fff', 0.66), lineHeight: 1.5 }}>
               We take security seriously. Contact us for our latest security audits and data processing agreements.
@@ -123,6 +131,18 @@ export default function HomepageV3Footer({ columns, brandLabel, brandSubscript, 
         <Typography variant="caption" sx={{ display: 'block', mt: 0.7, color: alpha('#fff', 0.5) }}>
           Last updated: {new Date(links.lastUpdated).toLocaleString()}
         </Typography>
+
+        {children ? (
+          <Box
+            sx={{
+              mt: 2.5,
+              pt: 2,
+              borderTop: `1px solid ${alpha('#fff', 0.1)}`,
+            }}
+          >
+            {children}
+          </Box>
+        ) : null}
       </Container>
     </Box>
   );

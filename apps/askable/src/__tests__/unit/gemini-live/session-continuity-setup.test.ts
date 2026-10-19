@@ -9,7 +9,9 @@ import {
   applyLiveSessionContinuityToSetup,
 } from '@/lib/gemini-live/live-api-common-session-continuity';
 import { buildFlashLive31VoiceProxySetupMessage } from '@/lib/gemini-live/live-api-voice/flash-live-3_1/voice-proxy-setup';
+import { buildFlashLive38VoiceProxySetupMessage } from '@/lib/gemini-live/live-api-voice/flash-live-3_8/voice-proxy-setup';
 import { buildFlashLive31MultimodalWsSetupMessage } from '@/lib/gemini-live/live-api-multimodal/flash-live-3_1/ws-setup';
+import { buildFlashLive38MultimodalWsSetupMessage } from '@/lib/gemini-live/live-api-multimodal/flash-live-3_8/ws-setup';
 
 describe('applyLiveSessionContinuityToSetup', () => {
   it('adds empty sessionResumption on first connect', () => {
@@ -57,5 +59,33 @@ describe('Live setup builders include continuity flags', () => {
       enableContextWindowCompression: true,
     });
     expect(setup.sessionResumption).toEqual({ handle: 'h1' });
+  });
+
+  it('voice-proxy 3.8 setup (no thinkingConfig + continuity)', () => {
+    const { setup } = buildFlashLive38VoiceProxySetupMessage({
+      model: 'models/gemini-3.8-live',
+      voiceName: 'Orus',
+      systemInstructionText: 'You are helpful.',
+      automaticActivityDetection: { disabled: false },
+      enableSessionResumption: true,
+      enableContextWindowCompression: true,
+    });
+    expect(setup.sessionResumption).toEqual({});
+    expect(setup.contextWindowCompression).toEqual({ slidingWindow: {} });
+    expect(setup.generationConfig).not.toHaveProperty('thinkingConfig');
+  });
+
+  it('multimodal 3.8 setup (no thinkingConfig + continuity)', () => {
+    const { setup } = buildFlashLive38MultimodalWsSetupMessage({
+      model: 'models/gemini-3.8-live',
+      voiceName: 'Orus',
+      systemInstructionText: 'You are helpful.',
+      disableAutomaticActivityDetection: true,
+      enableSessionResumption: true,
+      resumptionHandle: 'h1',
+      enableContextWindowCompression: true,
+    });
+    expect(setup.sessionResumption).toEqual({ handle: 'h1' });
+    expect(setup.generationConfig).not.toHaveProperty('thinkingConfig');
   });
 });

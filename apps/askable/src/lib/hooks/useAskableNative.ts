@@ -19,6 +19,7 @@ import {
   LIVE_AUDIO_WIDGET_GREETING_TEXT,
   sendLiveTextInput,
 } from '@/lib/gemini-live/live-audio';
+import { isFlashLive38Model } from '@/lib/gemini-live/live-api-voice';
 import { logger } from '@/lib/utils/logger';
 
 type LiveNativeStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
@@ -219,10 +220,13 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
         // ignore and keep default
       }
 
+      const is38 = isFlashLive38Model(model);
       const cfg = buildLiveAudioConnectConfig({
         voiceName: effectiveVoiceName,
         includeTools: false,
         systemInstructionText: buildContext?.(),
+        omitThinkingConfig: is38,
+        applyFlashLive38ToolBehaviors: is38,
       }) as any;
 
       logger.debug('useAskableNative: connecting with config', {

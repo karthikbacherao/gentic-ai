@@ -26,6 +26,7 @@ Askable provides multiple ways to integrate voice AI into your applications:
   - Exotel flow setup guide
 
 ### Additional Documentation
+- **[Platform API](./docs/platform/Gentic-Platform-API.md)** - Tenant access tokens and platform services for extracted Gentic apps
 - **[ASKABLE-WS-README.md](./src/widget/ASKABLE-WS-README.md)** - WebSocket widget detailed documentation
 - **[EXOTEL_AUDIO_FIX_PLAN.md](./EXOTEL_AUDIO_FIX_PLAN.md)** - Exotel audio handling technical details
 - **[TROUBLESHOOTING.md](./src/app/api/askable/TROUBLESHOOTING.md)** - API troubleshooting guide

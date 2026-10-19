@@ -2139,7 +2139,7 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           0,
       });
 
-      // flash-live-2_5: greeting on open. flash-live-3_1: greeting after setupComplete (message handler).
+      // flash-live-2_5: greeting on open. flash-live-3_1 / 3_8: greeting after setupComplete (message handler).
       if (
         !initialMessageSent &&
         geminiWs &&
@@ -2275,12 +2275,17 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
           }
         }
 
-        // flash-live-3_1 / multimodal: greeting only after setupComplete (never on open).
+        // flash-live-3_1 / 3_8 / multimodal: greeting only after setupComplete (never on open).
         const setupComplete =
           liveApiCommon?.isLiveApiSetupCompleteMessage?.(message) ??
           liveApiVoice.isLiveApiSetupCompleteMessage(message);
+        const requiresSetupCompleteGate =
+          (typeof liveApiVoice.requiresSetupCompleteBeforeRealtimeInput === 'function'
+            ? liveApiVoice.requiresSetupCompleteBeforeRealtimeInput(liveApiVoiceProfile)
+            : liveApiVoiceProfile === 'flash-live-3_1' || liveApiVoiceProfile === 'flash-live-3_8') ||
+          isMultimodalSession;
         if (
-          (liveApiVoiceProfile === 'flash-live-3_1' || isMultimodalSession) &&
+          requiresSetupCompleteGate &&
           setupSent &&
           !initialMessageSent &&
           setupComplete &&
@@ -2349,7 +2354,9 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
               ? liveApiMultimodal.buildMultimodalGreetingAfterSetupMessagesForProfile(
                   liveApiMultimodal.resolveLiveApiMultimodalProfile(session.model),
                 )
-              : liveApiVoice.buildFlashLive31VoiceProxyGreetingAfterSetupMessages();
+              : typeof liveApiVoice.buildVoiceProxyGreetingAfterSetupMessagesForProfile === 'function'
+                ? liveApiVoice.buildVoiceProxyGreetingAfterSetupMessagesForProfile(liveApiVoiceProfile)
+                : liveApiVoice.buildFlashLive31VoiceProxyGreetingAfterSetupMessages();
             for (const greetingMsg of greetingMessages) {
               geminiWs.send(JSON.stringify(greetingMsg));
             }
@@ -3948,7 +3955,11 @@ async function handleClientConnection(clientWs, sessionId, protocol, req) {
         // Send immediately if Gemini is ready, otherwise queue it
         if (messageToSend) {
           const requiresGreetingGate =
-            liveApiVoiceProfile === 'flash-live-3_1' || isMultimodalSession;
+            (typeof liveApiVoice.requiresSetupCompleteBeforeRealtimeInput === 'function'
+              ? liveApiVoice.requiresSetupCompleteBeforeRealtimeInput(liveApiVoiceProfile)
+              : liveApiVoiceProfile === 'flash-live-3_1' ||
+                liveApiVoiceProfile === 'flash-live-3_8') ||
+            isMultimodalSession;
           const geminiRealtimeReady =
             geminiWs &&
             geminiWs.readyState === WebSocket.OPEN &&

@@ -25,9 +25,7 @@ import HomepageV3DeploymentProcess from '@/components/homepage-v3/HomepageV3Depl
 import HomepageV3Footer from '@/components/homepage-v3/HomepageV3Footer';
 import HomepageV3PricingPreview from '@/components/homepage-v3/HomepageV3PricingPreview';
 import TrustSecuritySafetySection from './TrustSecuritySafetySection';
-import AnswerSnippetBlock from '@/components/seo/AnswerSnippetBlock';
-import GlossaryDefinitionBlock from '@/components/seo/GlossaryDefinitionBlock';
-import { askableSeoAnswerContent } from '@/cms/askable-seo-answer-content';
+import HomepageSsrContent from '@/components/homepage-v2/HomepageSsrContent';
 
 type HomepageV2Props = {
   option: HomepageV2Option;
@@ -54,17 +52,15 @@ export default function HomepageV2({ option }: HomepageV2Props) {
       <HomepageV3DeploymentProcess content={askableHomepageV3Deployment} />
       <HomepageV3PricingPreview content={askableHomepageV3PricingPreview} />
       <TrustSecuritySafetySection />
-{/*
-      <AnswerSnippetBlock title={askableSeoAnswerContent.homepage.title} items={askableSeoAnswerContent.homepage.items} />
-      <GlossaryDefinitionBlock title={askableSeoAnswerContent.glossary.title} items={askableSeoAnswerContent.glossary.items} />
-*/}
       <FinalCTASection />
       <HomepageV3Footer
         columns={askableHomepageV3Nav.megaMenu}
         brandLabel={askableHomepageV3Nav.brandLabel}
         brandSubscript={askableHomepageV3Nav.brandSubscript}
         links={askableHomepageV3Footer}
-      />
+      >
+        <HomepageSsrContent />
+      </HomepageV3Footer>
     </Box>
   );
 }

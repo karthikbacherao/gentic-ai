@@ -5,7 +5,7 @@
  * @module askable/gemini-live/live-api-multimodal/types
  */
 
-export type LiveApiMultimodalProtocolProfile = 'flash-live-3_1';
+export type LiveApiMultimodalProtocolProfile = 'flash-live-3_1' | 'flash-live-3_8';
 
 export type MultimodalWsSetupInput = {
   model: string;

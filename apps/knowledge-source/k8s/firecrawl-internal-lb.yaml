@@ -3,7 +3,7 @@
 # Cloud Run knowledge-source cannot reach ClusterIP or *.svc.cluster.local.
 # Apply this alongside the existing ClusterIP service (firecrawl-firecrawl-api).
 #
-#   kubectl apply -f apps/knowledge-source/k8s/firecrawl-internal-lb.yaml
+#   ./scripts/gke/create-internal-load-balancers.sh
 #   kubectl get svc -n firecrawl firecrawl-api-internal -w
 #
 # Use the INTERNAL-IP (10.128.x.x) on knowledge-source Cloud Run:
@@ -24,6 +24,8 @@ metadata:
     networking.gke.io/load-balancer-type: "Internal"
 spec:
   type: LoadBalancer
+  # Reserved in default VPC (us-central1). Recreate via scripts/gke/create-internal-load-balancers.sh
+  loadBalancerIP: 10.128.0.36
   selector:
     app: firecrawl-api
   ports:

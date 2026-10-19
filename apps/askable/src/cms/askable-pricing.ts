@@ -9,7 +9,7 @@ export const askablePricingPageContent = {
   },
   pricing: {
     title: 'Usage-Based Pricing',
-    subtitle: 'Transparent tiers built for SMEs and high-volume teams.',
+    subtitle: 'From 1¢ per minute. Transparent tiers built for SMEs and high-volume teams.',
     annualDiscountPct: 20,
     tiers: [
       {
@@ -17,7 +17,7 @@ export const askablePricingPageContent = {
         name: 'Starter',
         tagline: 'For Inviduals and Startups.',
         baseMonthly: 0,
-        perMinute: 0.03,
+        perMinute: 0.02,
         features: ['10 free minutes', 'Website/PDF Ingestion', 'CRM Integration'],
         recommended: false,
       },
@@ -26,7 +26,7 @@ export const askablePricingPageContent = {
         name: 'Build',
         tagline: 'The SME Standard.',
         baseMonthly: 299,
-        perMinute: 0.03,
+        perMinute: 0.02,
         features: ['Full feature access', 'Advanced Data Collection', '24/7 support'],
         recommended: true,
       },
@@ -35,7 +35,7 @@ export const askablePricingPageContent = {
         name: 'Scale',
         tagline: 'For High-Volume Brands.',
         baseMonthly: 499,
-        perMinute: 0.02,
+        perMinute: 0.01,
         features: ['Custom Workflows', 'Custom Guardrails', 'Dedicated Account Manager'],
         recommended: false,
       },
@@ -80,7 +80,7 @@ export const askablePricingPageContent = {
     items: [
       {
         q: 'How is Askable priced?',
-        a: 'Askable uses usage-based pricing with transparent base plans and per-minute billing. Pricing supports progressive adoption with ROI modeling and plan-level feature visibility.',
+        a: 'Askable uses usage-based pricing from 1¢ per minute. Starter and Build are 2¢/min; Scale is 1¢/min, plus transparent base plans. Pricing supports progressive adoption with ROI modeling and plan-level feature visibility.',
       },
       {
         q: 'Is my business data used to train public models?',

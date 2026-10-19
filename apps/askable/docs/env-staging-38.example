@@ -1,0 +1,20 @@
+# Sprint 3 — local/staging Gemini 3.8 Live validation
+# Copy to apps/askable/.env.local and fill secrets.
+# Production default remains gemini-3.1-flash-live-preview until Sprint 4 GA.
+
+ASKABLE_LIVE_API_VOICE_MODEL_ID=gemini-3.8-live
+NEXT_PUBLIC_ASKABLE_LIVE_API_VOICE_MODEL_ID=gemini-3.8-live
+ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID=gemini-3.8-live
+NEXT_PUBLIC_ASKABLE_LIVE_API_MULTIMODAL_MODEL_ID=gemini-3.8-live
+
+# Legacy aliases (optional)
+# ASKABLE_NATIVE_AUDIO_MODEL_ID=gemini-3.8-live
+# NEXT_PUBLIC_ASKABLE_NATIVE_AUDIO_MODEL_ID=gemini-3.8-live
+
+GOOGLE_GENERATIVE_AI_API_KEY=
+GCP_PROJECT_ID=
+
+ASKABLE_PERF_INSTRUMENTATION=1
+ASKABLE_PERF_EVENT_FILE=/tmp/askable-perf-events-38.jsonl
+
+PLAYWRIGHT_TEST_BASE_URL=http://localhost:3000

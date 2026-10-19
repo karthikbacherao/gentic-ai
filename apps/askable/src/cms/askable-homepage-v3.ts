@@ -49,7 +49,7 @@ export const askableHomepageV3MegaMenu: HomepageV3MegaColumn[] = [
     id: 'company',
     label: 'Company',
     items: [
-      { label: 'Pricing', href: '/pricing', description: 'Usage-based, no surprises.' },
+      { label: 'Pricing', href: '/pricing', description: 'From 1¢/min. No surprises.' },
       { label: 'Security', href: '/trust-security-safety', description: 'Audits, DPA, roadmap.' },
       { label: 'Methodology', href: '/methodology', description: 'ROI and benchmark assumptions.' },
       { label: 'About Us', href: 'https://www.gentic.in', description: 'Team & mission.' },
@@ -221,9 +221,9 @@ export const askableHomepageV3Deployment = {
 /** Pricing preview (section 7) */
 export const askableHomepageV3PricingPreview = {
   title: 'Pricing preview',
-  subtitle: 'Usage-based tiers — no enterprise gatekeeping. See full math on the pricing page.',
+  subtitle: 'From 1¢ per minute — Starter and Build at 2¢/min, Scale at 1¢/min. See full math on the pricing page.',
   trustBadge: 'No Hidden Fees',
-  usageLabel: 'Usage-based',
+  usageLabel: 'From 1¢/min',
   billingToggle: { monthly: 'Monthly', annual: 'Annual' },
   annualDiscountPct: 15,
   tiers: [
@@ -231,7 +231,7 @@ export const askableHomepageV3PricingPreview = {
       id: 'starter',
       name: 'Starter',
       priceMonthly: 0,
-      perMinute: 0.03,
+      perMinute: 0.02,
       blurb: 'Inviduals & Startups',
       bullets: ['Sandbox minutes', 'Web embed', 'CRM Integration'],
       popular: false,
@@ -240,7 +240,7 @@ export const askableHomepageV3PricingPreview = {
       id: 'build',
       name: 'Build',
       priceMonthly: 299,
-      perMinute: 0.03,
+      perMinute: 0.02,
       blurb: 'The standard SME choice',
       bullets: ['Production SLAs', 'Advanced Data Collection', 'Analytics'],
       popular: true,
@@ -249,7 +249,7 @@ export const askableHomepageV3PricingPreview = {
       id: 'scale',
       name: 'Scale',
       priceMonthly: 499,
-      perMinute: 0.02,
+      perMinute: 0.01,
       blurb: 'Includes custom workflows',
       bullets: ['Dedicated success', 'Higher concurrency', 'Custom workflows'],
       popular: false,

@@ -1,0 +1,68 @@
+// Gentic Starter Prisma schema.
+// Tables live in a dedicated Postgres schema (default gentic_starter) so this
+// app is isolated from Askable/Dashboard tables on a shared database.
+// Row-level isolation still uses tenantId + userId on every record.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  schemas   = ["gentic_starter"]
+}
+
+/// Tenant-scoped login identity. Unique per (tenantId, email) and (tenantId, userId).
+model StarterUser {
+  id           String           @id @default(cuid())
+  tenantId     String
+  userId       String
+  email        String
+  name         String
+  passwordHash String
+  role         String           @default("admin")
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  sessions     StarterSession[]
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@map("users")
+  @@schema("gentic_starter")
+}
+
+/// Browser session token, always bound to tenantId.
+model StarterSession {
+  id        String      @id @default(cuid())
+  tenantId  String
+  userId    String
+  userPk    String
+  token     String      @unique
+  expiresAt DateTime
+  createdAt DateTime    @default(now())
+  user      StarterUser @relation(fields: [userPk], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId])
+  @@map("sessions")
+  @@schema("gentic_starter")
+}
+
+/// Sample domain records. tenantId + userId isolate rows inside this app schema.
+model StarterItem {
+  id        String   @id
+  tenantId  String
+  userId    String
+  title     String
+  status    String   @default("open")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([tenantId, userId])
+  @@map("items")
+  @@schema("gentic_starter")
+}

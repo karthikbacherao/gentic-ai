@@ -7,6 +7,8 @@ metadata:
     networking.gke.io/load-balancer-type: "Internal"
 spec:
   type: LoadBalancer
+  # Reserved in default VPC (us-central1). Recreate via scripts/gke/create-internal-load-balancers.sh
+  loadBalancerIP: 10.128.0.16
   selector:
     app: agent-runtime-super
   ports:

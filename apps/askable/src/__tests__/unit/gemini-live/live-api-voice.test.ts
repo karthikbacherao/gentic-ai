@@ -10,14 +10,17 @@ import {
   TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID,
 } from '@/lib/config/ai';
 import {
+  applyFlashLive38ToolBehaviors,
   buildFlashLive25GeminiConnectionSetupMessage,
   buildFlashLive25VoiceProxySetupMessage,
   buildFlashLive31GeminiConnectionGreetingMessage,
   buildFlashLive31VoiceProxyGreetingAfterSetupMessages,
   buildFlashLive31VoiceProxySetupMessage,
+  buildFlashLive38VoiceProxySetupMessage,
   buildGeminiConnectionSetupMessageForProfile,
   buildVoiceProxySetupMessageForProfile,
   isLiveApiSetupCompleteMessage,
+  requiresSetupCompleteBeforeRealtimeInput,
   resolveLiveApiVoiceProtocolProfile,
 } from '@/lib/gemini-live/live-api-voice';
 
@@ -64,7 +67,7 @@ describe('live-api-voice (Sprint 5)', () => {
     it('flash-live-3_1 voice-proxy setup adds thinkingConfig MINIMAL', () => {
       const { setup } = buildFlashLive31VoiceProxySetupMessage({
         ...baseVoiceProxyInput,
-        model: `models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
+        model: `models/${DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
       });
 
       expect(setup.generationConfig).toMatchObject({
@@ -77,7 +80,7 @@ describe('live-api-voice (Sprint 5)', () => {
       const setup25 = buildVoiceProxySetupMessageForProfile('flash-live-2_5', baseVoiceProxyInput);
       const setup31 = buildVoiceProxySetupMessageForProfile('flash-live-3_1', {
         ...baseVoiceProxyInput,
-        model: `models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
+        model: `models/${DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
       });
 
       expect(setup25.setup.generationConfig).not.toHaveProperty('thinkingConfig');
@@ -98,7 +101,7 @@ describe('live-api-voice (Sprint 5)', () => {
 
     it('flash-live-3_1 gemini-connection setup uses camelCase generationConfig', () => {
       const { setup } = buildGeminiConnectionSetupMessageForProfile('flash-live-3_1', {
-        model: `models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
+        model: `models/${DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
         voiceName: 'Orus',
         systemInstruction: { parts: [{ text: 'prompt' }] },
       });
@@ -141,10 +144,10 @@ describe('live-api-voice (Sprint 5)', () => {
   });
 
   describe('resolveLiveApiVoiceProtocolProfile', () => {
-    it('maps default and 3.1 model id to flash-live-3_1; rollback 2.5 to flash-live-2_5', () => {
+    it('maps 3.8 target, 3.1 default, and 2.5 rollback to their profiles', () => {
       expect(
         resolveLiveApiVoiceProtocolProfile(`models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`),
-      ).toBe('flash-live-3_1');
+      ).toBe('flash-live-3_8');
       expect(
         resolveLiveApiVoiceProtocolProfile(`models/${DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID}`),
       ).toBe('flash-live-3_1');
@@ -152,6 +155,70 @@ describe('live-api-voice (Sprint 5)', () => {
         resolveLiveApiVoiceProtocolProfile(`models/${ROLLBACK_ASKABLE_LIVE_API_VOICE_MODEL_ID}`),
       ).toBe('flash-live-2_5');
       expect(resolveLiveApiVoiceProtocolProfile('models/gemini-2.5-flash')).toBe('flash-live-2_5');
+      expect(resolveLiveApiVoiceProtocolProfile('models/gemini-3.8-live')).toBe('flash-live-3_8');
+      expect(requiresSetupCompleteBeforeRealtimeInput('flash-live-3_8')).toBe(true);
+      expect(requiresSetupCompleteBeforeRealtimeInput('flash-live-3_1')).toBe(true);
+      expect(requiresSetupCompleteBeforeRealtimeInput('flash-live-2_5')).toBe(false);
+    });
+  });
+
+  describe('TC-U-38: flash-live-3_8 setup omits thinkingConfig; tools get behaviors', () => {
+    it('voice-proxy setup has no thinkingConfig', () => {
+      const { setup } = buildFlashLive38VoiceProxySetupMessage({
+        ...baseVoiceProxyInput,
+        model: `models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
+      });
+      expect(setup.generationConfig).toMatchObject({
+        responseModalities: ['AUDIO'],
+      });
+      expect(setup.generationConfig).not.toHaveProperty('thinkingConfig');
+    });
+
+    it('router dispatches 3.8 setup without thinkingConfig', () => {
+      const { setup } = buildVoiceProxySetupMessageForProfile('flash-live-3_8', {
+        ...baseVoiceProxyInput,
+        model: `models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
+        tools: [
+          {
+            functionDeclarations: [
+              { name: 'submit_user_email' },
+              { name: 'lookup_catalog' },
+            ],
+          },
+        ],
+      });
+      expect(setup.generationConfig).not.toHaveProperty('thinkingConfig');
+      const decls = (setup.tools as Array<{ functionDeclarations: Array<{ name: string; behavior?: string }> }>)[0]
+        .functionDeclarations;
+      expect(decls.find((d) => d.name === 'submit_user_email')?.behavior).toBe('BLOCKING');
+      expect(decls.find((d) => d.name === 'lookup_catalog')?.behavior).toBe('NON_BLOCKING');
+    });
+
+    it('applyFlashLive38ToolBehaviors marks critical tools BLOCKING', () => {
+      const tools = applyFlashLive38ToolBehaviors([
+        {
+          functionDeclarations: [
+            { name: 'submit_user_email' },
+            { name: 'send_collected_data' },
+            { name: 'search_kb' },
+          ],
+        },
+      ]);
+      expect(tools?.[0].functionDeclarations.map((d) => [d.name, d.behavior])).toEqual([
+        ['submit_user_email', 'BLOCKING'],
+        ['send_collected_data', 'BLOCKING'],
+        ['search_kb', 'NON_BLOCKING'],
+      ]);
+    });
+
+    it('gemini-connection 3.8 setup uses camelCase without thinkingConfig', () => {
+      const { setup } = buildGeminiConnectionSetupMessageForProfile('flash-live-3_8', {
+        model: `models/${TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID}`,
+        voiceName: 'Orus',
+        systemInstruction: { parts: [{ text: 'prompt' }] },
+      });
+      expect(setup).toHaveProperty('generationConfig');
+      expect(setup.generationConfig).not.toHaveProperty('thinkingConfig');
     });
   });
 
@@ -223,6 +290,32 @@ describe('live-api-voice (Sprint 5)', () => {
       ).toBe(false);
       expect(
         canSendGeminiConnectionRealtimeInput('flash-live-3_1', {
+          setupSent: true,
+          initialMessageSent: true,
+        }),
+      ).toBe(true);
+    });
+
+    it('flash-live-3_8 uses camelCase realtimeInput.audio and setupComplete gate', async () => {
+      const {
+        buildGeminiConnectionAudioMessageForProfile,
+        canSendGeminiConnectionRealtimeInput,
+      } = await import('@/lib/gemini-live/live-api-voice');
+      expect(
+        buildGeminiConnectionAudioMessageForProfile('flash-live-3_8', 'abc', 16000),
+      ).toEqual({
+        realtimeInput: {
+          audio: { data: 'abc', mimeType: 'audio/pcm;rate=16000' },
+        },
+      });
+      expect(
+        canSendGeminiConnectionRealtimeInput('flash-live-3_8', {
+          setupSent: true,
+          initialMessageSent: false,
+        }),
+      ).toBe(false);
+      expect(
+        canSendGeminiConnectionRealtimeInput('flash-live-3_8', {
           setupSent: true,
           initialMessageSent: true,
         }),

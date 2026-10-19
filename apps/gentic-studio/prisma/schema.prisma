@@ -1,0 +1,195 @@
+// Gentic Studio Prisma schema — orchestrator state only.
+// Generated product apps get their own Prisma schemas on the shared DB.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  schemas   = ["gentic_studio"]
+}
+
+/// Studio project for an agent-native app build.
+model StudioProject {
+  id                   String            @id @default(cuid())
+  tenantId             String
+  userId               String
+  title                String
+  pitch                String
+  tier                 String
+  slug                 String
+  githubRepo           String?
+  githubUrl            String?
+  pgSchema             String
+  stage                String            @default("intake")
+  status               String            @default("draft")
+  platformAccessToken     String?
+  platformTenantId        String?
+  /// Vercel project id after publish
+  vercelProjectId         String?
+  /// Latest production deployment id (for progress polling)
+  vercelDeploymentId      String?
+  /// Deployment-specific URL (*.vercel.app preview host)
+  vercelDeploymentUrl     String?
+  /// Canonical product URL (usually https://{slug}.vercel.app)
+  vercelAppUrl            String?
+  /// QUEUED | BUILDING | READY | ERROR | …
+  vercelDeploymentStatus  String?
+  /// When true, Studio runs a daily Recursive Self Improvement release cycle at 8:00.
+  recursiveSelfImprovement Boolean  @default(false)
+  /// IANA timezone for the daily 8:00 RSI trigger (default UTC).
+  rsiTimezone             String    @default("UTC")
+  /// Monotonic release counter for RSI versions (v1, v2, …).
+  rsiReleaseVersion       Int       @default(0)
+  /// idle | running | failed — last RSI cycle state
+  rsiStatus               String?
+  rsiLastError            String?
+  rsiLastRunAt            DateTime?
+  /// Next scheduled 8:00 RSI tick (UTC instant).
+  rsiNextRunAt            DateTime?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+  answers              StudioAnswer[]
+  artifacts            StudioArtifact[]
+  agentRuns            StudioAgentRun[]
+  buildTasks           StudioBuildTask[]
+  features             StudioFeature[]
+  rsiReleases          StudioRsiRelease[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, userId])
+  @@index([recursiveSelfImprovement, rsiNextRunAt])
+  @@map("projects")
+  @@schema("gentic_studio")
+}
+
+model StudioAnswer {
+  id         String        @id @default(cuid())
+  tenantId   String
+  userId     String
+  projectId  String
+  questionId String
+  choiceId   String?
+  freeText   String?
+  createdAt  DateTime      @default(now())
+  project    StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, projectId])
+  @@map("answers")
+  @@schema("gentic_studio")
+}
+
+model StudioArtifact {
+  id        String        @id @default(cuid())
+  tenantId  String
+  userId    String
+  projectId String
+  kind      String
+  path      String
+  content   String
+  commitSha String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  project   StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, projectId, kind])
+  @@map("artifacts")
+  @@schema("gentic_studio")
+}
+
+model StudioAgentRun {
+  id            String        @id @default(cuid())
+  tenantId      String
+  userId        String
+  projectId     String
+  stage         String
+  cursorAgentId String?
+  runId         String?
+  status        String        @default("pending")
+  promptHash    String?
+  error         String?
+  prUrl         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  project       StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, projectId, stage])
+  @@map("agent_runs")
+  @@schema("gentic_studio")
+}
+
+model StudioBuildTask {
+  id            String        @id @default(cuid())
+  tenantId      String
+  userId        String
+  projectId     String
+  taskKey       String
+  title         String
+  ownerAgent    String?
+  status        String        @default("pending")
+  sortOrder     Int           @default(0)
+  agentRunId    String?
+  prUrl         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  project       StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, taskKey])
+  @@index([tenantId, projectId])
+  @@map("build_tasks")
+  @@schema("gentic_studio")
+}
+
+/// Product backlog feature for Recursive Self Improvement daily releases.
+model StudioFeature {
+  id          String        @id @default(cuid())
+  tenantId    String
+  userId      String
+  projectId   String
+  featureKey  String
+  title       String
+  description String        @default("")
+  /// pending | selected | in_progress | done | deferred
+  status      String        @default("pending")
+  priority    Int           @default(0)
+  sortOrder   Int           @default(0)
+  releaseId   String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  project     StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, featureKey])
+  @@index([tenantId, projectId, status])
+  @@map("features")
+  @@schema("gentic_studio")
+}
+
+/// One Recursive Self Improvement daily release attempt.
+model StudioRsiRelease {
+  id            String        @id @default(cuid())
+  tenantId      String
+  userId        String
+  projectId     String
+  version       Int
+  /// pending | running | finished | failed
+  status        String        @default("pending")
+  featureKeys   String        @default("[]")
+  releaseDocPath String?
+  agentRunId    String?
+  prUrl         String?
+  error         String?
+  startedAt     DateTime      @default(now())
+  finishedAt    DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  project       StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, version])
+  @@index([tenantId, projectId])
+  @@map("rsi_releases")
+  @@schema("gentic_studio")
+}

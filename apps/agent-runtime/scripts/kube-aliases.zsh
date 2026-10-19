@@ -41,6 +41,9 @@ alias agent-runtime-kube-restart-all='agent-runtime-kube-restart-super; agent-ru
 alias agent-runtime-kube-rollout-all='kubectl rollout status deploy/agent-runtime-super -n gentic-super; kubectl rollout status deploy/agent-runtime-system -n gentic-system; kubectl rollout status statefulset/agent-runtime-nats -n gentic-system; kubectl rollout status deploy/agent-runtime-worker -n gentic-workers; kubectl rollout status deploy/agent-runtime-wm-dispatch-bridge -n gentic-workers'
 
 # --- Stop / start all workloads (pause KEDA + scale NATS) ---
+# Drop stale aliases if this file was sourced when these were aliases.
+unalias agent-runtime-kube-stop-all agent-runtime-kube-start-all \
+  agent-runtime-gke-stop agent-runtime-gke-start 2>/dev/null || true
 
 agent-runtime-kube-stop-all() {
   echo "Pausing KEDA ScaledObjects (scale deployments to 0)..."
@@ -71,6 +74,30 @@ agent-runtime-kube-start-all() {
   kubectl annotate scaledobject agent-runtime-wm-dispatch-bridge -n gentic-workers \
     autoscaling.keda.sh/paused- autoscaling.keda.sh/paused-replicas- 2>/dev/null || true
   agent-runtime-kube-rollout-all
+}
+
+# --- Internal LoadBalancers (super .16, Firecrawl .36, Askable Cloud Run .21) ---
+# Does not touch NAT, supabase-ip, or the proxy-only subnet.
+
+_agent_runtime_repo_root() {
+  local here="${${(%):-%x}:A:h}"
+  echo "${here}/../../.."
+}
+
+agent-runtime-ilb-delete() {
+  "$(_agent_runtime_repo_root)/scripts/gke/delete-internal-load-balancers.sh"
+}
+
+agent-runtime-ilb-create() {
+  "$(_agent_runtime_repo_root)/scripts/gke/create-internal-load-balancers.sh"
+}
+
+agent-runtime-keda-delete() {
+  "$(_agent_runtime_repo_root)/scripts/gke/delete-keda.sh"
+}
+
+agent-runtime-keda-install() {
+  "$(_agent_runtime_repo_root)/scripts/gke/install-keda.sh"
 }
 
 # --- GKE cluster stop / start (saves control-plane + node cost; ~5–10 min each way) ---

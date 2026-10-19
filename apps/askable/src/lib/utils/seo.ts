@@ -129,8 +129,19 @@ export function getAskableOrganizationSchema() {
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "Askable by Gentic AI",
+    "legalName": "Gentic AI",
     "url": "https://askable.gentic.in",
     "logo": "https://askable.gentic.in/favicon.svg",
+    "email": "karthik.bacherao@gentic.in",
+    "telephone": ["+91 80 47362840", "+1 213 423 5583"],
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "91springboard",
+      "addressLocality": "Bengaluru",
+      "addressRegion": "Karnataka",
+      "postalCode": "560048",
+      "addressCountry": "IN",
+    },
     "contactPoint": [
       {
         "@type": "ContactPoint",
@@ -178,13 +189,19 @@ export function getAskableSoftwareApplicationSchema() {
   return {
     "@type": "SoftwareApplication",
     "name": "Askable by Gentic AI",
+    "description":
+      "Askable by Gentic AI is a voice AI platform for website and telephony agents that automate sales, customer support, lead qualification, and multilingual conversations.",
+    "url": "https://askable.gentic.in",
     "applicationCategory": "BusinessApplication",
+    "applicationSubCategory": "Conversational AI / Voice AI Platform",
     "operatingSystem": "Web Browser",
     "offers": {
       "@type": "Offer",
+      "url": "https://askable.gentic.in/pricing",
       "price": "0",
       "priceCurrency": "INR",
-      "description": "Free trial available",
+      "description": "Usage-based pricing from 1¢ per minute. Free trial available.",
+      "availability": "https://schema.org/InStock",
     },
     "creator": {
       "@type": "Organization",
@@ -201,15 +218,6 @@ export function getAskableSoftwareApplicationSchema() {
       "Product Detailing",
       "Sales Assistance",
     ],
-    /*
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": "4.8",
-      "ratingCount": "150",
-      "bestRating": "5",
-      "worstRating": "1",
-    },
-    */
   };
 }
 

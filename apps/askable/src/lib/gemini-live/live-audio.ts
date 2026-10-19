@@ -133,11 +133,20 @@ export type BuildLiveAudioConnectConfigInput = {
   includeTools?: boolean;
   /** Optional system instruction text applied at connect. */
   systemInstructionText?: string;
+  /**
+   * When true, omit thinkingConfig (required for Gemini 3.8 Live).
+   * Default false keeps 3.1 `thinkingLevel: MINIMAL`.
+   */
+  omitThinkingConfig?: boolean;
+  /**
+   * When true, apply 3.8 tool behavior defaults (BLOCKING for critical tools).
+   */
+  applyFlashLive38ToolBehaviors?: boolean;
 };
 
 /**
  * Shared Live connect config for live-audio hooks.
- * Uses thinkingLevel minimal for low-latency voice (3.1-ready; compatible with 2.5).
+ * 3.1: thinkingLevel minimal. 3.8: omit thinkingConfig (`omitThinkingConfig: true`).
  */
 export function buildLiveAudioConnectConfig(
   input: BuildLiveAudioConnectConfigInput,
@@ -146,10 +155,6 @@ export function buildLiveAudioConnectConfig(
     responseModalities: [Modality.AUDIO],
     speechConfig: {
       voiceConfig: { prebuiltVoiceConfig: { voiceName: input.voiceName } },
-    },
-    thinkingConfig: {
-      thinkingLevel: 'MINIMAL',
-      includeThoughts: false,
     },
     inputAudioTranscription: {},
     outputAudioTranscription: {},
@@ -162,6 +167,13 @@ export function buildLiveAudioConnectConfig(
     },
   };
 
+  if (!input.omitThinkingConfig) {
+    cfg.thinkingConfig = {
+      thinkingLevel: 'MINIMAL',
+      includeThoughts: false,
+    };
+  }
+
   if (input.systemInstructionText?.trim()) {
     cfg.systemInstruction = {
       parts: [{ text: input.systemInstructionText.trim() }],
@@ -169,7 +181,7 @@ export function buildLiveAudioConnectConfig(
   }
 
   if (input.includeTools) {
-    cfg.tools = [
+    const tools: Array<{ functionDeclarations: unknown[] }> = [
       {
         functionDeclarations: [
           {
@@ -191,6 +203,19 @@ export function buildLiveAudioConnectConfig(
         ],
       },
     ];
+    if (input.applyFlashLive38ToolBehaviors) {
+      // Lazy import avoided: callers that need 3.8 behaviors pass the flag and
+      // we apply BLOCKING inline for the known critical tool.
+      const decls = tools[0].functionDeclarations as Array<Record<string, unknown>>;
+      for (const decl of decls) {
+        if (decl.name === 'submit_user_email') {
+          decl.behavior = 'BLOCKING';
+        } else if (!decl.behavior) {
+          decl.behavior = 'NON_BLOCKING';
+        }
+      }
+    }
+    cfg.tools = tools;
   }
 
   return cfg;

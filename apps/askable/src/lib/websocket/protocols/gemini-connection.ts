@@ -23,14 +23,14 @@ import {
 } from '@/lib/chat/extract-visible-response';
 import { forwardGeminiConnectionModelTurnAudio } from '@/lib/gemini-live/gemini-connection-audio-forward';
 import {
-  buildFlashLive25GeminiConnectionGreetingMessage,
-  buildFlashLive31GeminiConnectionGreetingMessage,
+  buildGeminiConnectionGreetingMessageForProfile,
   buildGeminiConnectionSetupMessageForProfile,
   buildGeminiConnectionAudioMessageForProfile,
   buildGeminiConnectionTextMessageForProfile,
   buildGeminiConnectionAudioStreamEndMessageForProfile,
   canSendGeminiConnectionRealtimeInput,
   isLiveApiSetupCompleteMessage,
+  requiresSetupCompleteBeforeRealtimeInput,
   resolveLiveApiVoiceProtocolProfile,
   type LiveApiVoiceProtocolProfile,
 } from '@/lib/gemini-live/live-api-voice';
@@ -354,17 +354,17 @@ export function createGeminiConnection(
         const message = JSON.parse(rawData);
         const msg = message as any;
 
-        // flash-live-2_5: greeting on first inbound message. flash-live-3_1: after setupComplete only.
+        // flash-live-2_5: greeting on first inbound message.
+        // flash-live-3_1 / 3_8: after setupComplete only.
         if (
           setupSent &&
           !initialMessageSent &&
           geminiWs &&
           geminiWs.readyState === WebSocket.OPEN
         ) {
-          const shouldSendGreeting =
-            liveApiVoiceProfile === 'flash-live-3_1'
-              ? isLiveApiSetupCompleteMessage(msg)
-              : true;
+          const shouldSendGreeting = requiresSetupCompleteBeforeRealtimeInput(liveApiVoiceProfile)
+            ? isLiveApiSetupCompleteMessage(msg)
+            : true;
 
           if (shouldSendGreeting) {
             initialMessageSent = true;
@@ -380,9 +380,7 @@ export function createGeminiConnection(
             });
 
             const initialMessage =
-              liveApiVoiceProfile === 'flash-live-3_1'
-                ? buildFlashLive31GeminiConnectionGreetingMessage()
-                : buildFlashLive25GeminiConnectionGreetingMessage();
+              buildGeminiConnectionGreetingMessageForProfile(liveApiVoiceProfile);
 
             const initialJson = JSON.stringify(initialMessage);
             geminiWs.send(initialJson);

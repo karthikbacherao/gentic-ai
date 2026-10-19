@@ -38,3 +38,7 @@ gcdep-ks-askable() {
 gcdep-dashboard() {
   _gcdep dashboard
 }
+
+gcdep-studio() {
+  _gcdep gentic-studio
+}

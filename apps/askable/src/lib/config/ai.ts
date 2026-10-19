@@ -5,19 +5,22 @@ import { TOOL_CALL_VOICE_UX_INSTRUCTION } from '@/lib/gemini-live/live-audio';
 //export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.5-flash-native-audio-preview-09-2025';
 export const ASKABLE_DEMO_MODEL_ID = 'gemini-2.0-flash-live-001';
 
-/** Production default Live API voice model (Sprint 6 — 3.1 GA). */
+/** Production default Live API voice model (Sprint 6 — 3.1 GA; 3.8 via env until GA). */
 export const DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID =
   'gemini-3.1-flash-live-preview';
 
-/** Previous production default — set via env to roll back without redeploy. */
+/**
+ * Env-only rollback while production is still on 3.1.
+ * After 3.8 GA, this becomes `gemini-3.1-flash-live-preview` and 2.5 is removed.
+ */
 export const ROLLBACK_ASKABLE_LIVE_API_VOICE_MODEL_ID =
   'gemini-2.5-flash-native-audio-preview-12-2025';
 
 /** @deprecated Use DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID */
 export const DEFAULT_ASKABLE_NATIVE_AUDIO_MODEL_ID = DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID;
 
-/** Same as production default after Sprint 6; kept for staging helpers and tests. */
-export const TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID = DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID;
+/** Staging / migration target — Gemini 3.8 Live (Sprint 1+). */
+export const TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID = 'gemini-3.8-live';
 
 /** @deprecated Use TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID */
 export const TARGET_ASKABLE_NATIVE_AUDIO_MODEL_ID = TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID;
@@ -85,8 +88,14 @@ export function getNativeAudioLiveModelResource(
   return `models/${suffix}`;
 }
 
-/** True when the active model id is the 3.1 migration target (staging validation). */
+/** True when the active model id is Gemini 3.1 Flash Live (current production / rollback). */
 export function isNativeAudioStaging31Model(modelId: string = ASKABLE_LIVE_API_VOICE_MODEL_ID): boolean {
+  const normalized = modelId.replace(/^models\//, '');
+  return normalized === DEFAULT_ASKABLE_LIVE_API_VOICE_MODEL_ID;
+}
+
+/** True when the active model id is the 3.8 migration target (staging validation). */
+export function isNativeAudioStaging38Model(modelId: string = ASKABLE_LIVE_API_VOICE_MODEL_ID): boolean {
   const normalized = modelId.replace(/^models\//, '');
   return normalized === TARGET_ASKABLE_LIVE_API_VOICE_MODEL_ID;
 }

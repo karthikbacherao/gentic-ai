@@ -7,7 +7,7 @@ import { stackGap } from './spacing';
 
 export type ROICalculatorProps = {
   variant?: HomepageV3SpacingVariant;
-  /** Default blended Askable usage $/minute */
+  /** Default Askable usage $/minute (Build / Starter rate: 2¢) */
   defaultAskablePerMinute?: number;
   /** Default monthly platform fee (Build tier anchor) */
   defaultMonthlyPlatformUsd?: number;
@@ -20,7 +20,7 @@ function clamp(n: number, min: number, max: number) {
 
 export default function ROICalculator({
   variant = 'standard',
-  defaultAskablePerMinute = 0.12,
+  defaultAskablePerMinute = 0.02,
   defaultMonthlyPlatformUsd = 299,
   sx,
 }: ROICalculatorProps) {
@@ -121,8 +121,8 @@ export default function ROICalculator({
                 Askable usage: ${askablePerMinute.toFixed(2)} / minute
               </Typography>
               <Slider
-                min={0.08}
-                max={0.2}
+                min={0.01}
+                max={0.05}
                 step={0.01}
                 value={askablePerMinute}
                 onChange={(_, v) => setAskablePerMinute(v as number)}

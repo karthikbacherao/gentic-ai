@@ -8,7 +8,8 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
 export const metadata: Metadata = createAskablePageMetadata({
   title: 'Askable Pricing & ROI',
-  description: 'Interactive ROI calculator, transparent usage-based pricing, and security FAQ for Askable.',
+  description:
+    'From 1¢ per minute. Starter and Build at 2¢/min, Scale at 1¢/min — plus transparent base plans, ROI calculator, and security FAQ for Askable.',
   pathName: '/pricing',
 }).metadata;
 

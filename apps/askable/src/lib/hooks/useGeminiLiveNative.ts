@@ -20,6 +20,7 @@ import {
   shouldPlayModelTurnAudio,
   submitUserEmailToWaitlist,
 } from '@/lib/gemini-live/live-audio';
+import { isFlashLive38Model } from '@/lib/gemini-live/live-api-voice';
 import { logger } from '@/lib/utils/logger';
 import { useConversationTracker, generateSessionId, getVisitorInfo } from '@/lib/conversation-tracker';
 
@@ -736,10 +737,13 @@ IMPORTANT: When the user provides their email address, you MUST use the postUser
         // Fallback to provided/default voiceName on any parsing issues
       }
 
+      const is38 = isFlashLive38Model(model);
       const cfg = buildLiveAudioConnectConfig({
         voiceName: effectiveVoiceName,
         includeTools: true,
         systemInstructionText: resolveConnectSystemInstruction(language),
+        omitThinkingConfig: is38,
+        applyFlashLive38ToolBehaviors: is38,
       }) as any;
 
       try {

@@ -42,4 +42,13 @@ I've been instructed to be helpful.`),
     expect(isThoughtPart({ thought: true, text: 'internal' })).toBe(true);
     expect(isThoughtPart({ text: 'hello' })).toBe(false);
   });
+
+  it('strips plan: numbered steps and keeps the spoken reply', () => {
+    const raw =
+      'plan:\n1. Respond with "Hi there!"\n2. Ask "What can I help you with today?" to encourage the user to state their query.Hi there! What can I help you with today?';
+    expect(isLikelyThinkingMonologue(raw.slice(0, 40))).toBe(true);
+    expect(extractVisibleAssistantResponse(raw)).toBe(
+      'Hi there! What can I help you with today?',
+    );
+  });
 });

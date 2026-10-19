@@ -1,9 +1,12 @@
 /**
  * @module askable/gemini-live/live-api-voice/types
- * Live API voice protocol profiles (Flash Live 2.5 vs 3.1).
+ * Live API voice protocol profiles (Flash Live 2.5 / 3.1 / 3.8).
  */
 
-export type LiveApiVoiceProtocolProfile = 'flash-live-2_5' | 'flash-live-3_1';
+export type LiveApiVoiceProtocolProfile =
+  | 'flash-live-2_5'
+  | 'flash-live-3_1'
+  | 'flash-live-3_8';
 
 export type AutomaticActivityDetectionConfig = {
   disabled: boolean;

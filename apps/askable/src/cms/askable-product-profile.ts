@@ -21,7 +21,7 @@ export const askableProductProfile = {
     'Website and telephony voice agents',
     'Multilingual conversation support',
     'Lead qualification and routing workflows',
-    'Usage-based pricing with ROI framing',
+    'Usage-based pricing from 1¢ per minute with ROI framing',
   ],
   targetIndustries: ['BFSI', 'Real Estate', 'E-commerce', 'Travel'],
   seo: {
