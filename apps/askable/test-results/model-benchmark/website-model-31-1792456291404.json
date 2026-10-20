@@ -1,0 +1,1012 @@
+{
+  "schemaVersion": 1,
+  "runId": "benchmark-website-1792456253226",
+  "recordedAt": "2026-10-20T00:30:53.226Z",
+  "channel": "website",
+  "baseUrl": "http://localhost:3000",
+  "siteId": "askable-homepage",
+  "runnerExpectedModelId": "gemini-3.1-flash-live-preview",
+  "serverReportedModelId": "models/gemini-3.8-live",
+  "sessionId": "session_1792456258613_benchmar",
+  "success": true,
+  "errors": [],
+  "intro": {
+    "waitMs": 1112,
+    "firstAgentSignalMs": 1107,
+    "agentAudioChunks": 24,
+    "agentTextSnippets": [
+      "Hello! I'm your customer support assistant, here to help you with any questions or issues you may have. How can I assist you today?"
+    ],
+    "combinedText": "Hello! I'm your customer support assistant, here to help you with any questions or issues you may have. How can I assist you today?",
+    "evaluation": {
+      "passed": true,
+      "notes": [
+        "Intro audio: 24 chunks",
+        "Intro text: 131 chars"
+      ],
+      "combinedText": "Hello! I'm your customer support assistant, here to help you with any questions or issues you may have. How can I assist you today?"
+    }
+  },
+  "turns": [
+    {
+      "turnId": "q1",
+      "label": "Product overview",
+      "userPromptText": "What is Askable and what does it do?",
+      "startedAtMs": 1792456264835,
+      "firstAgentSignalMs": 2095,
+      "turnEndMs": 5226,
+      "agentAudioChunks": 26,
+      "agentTextSnippets": [
+        "I'm sorry, I don't have information on that topic. I'm here to help you with customer support questions for our services. Is there anything else I can assist you with?"
+      ],
+      "interruptedReceived": true,
+      "clearReceived": false,
+      "toolCallDetected": false,
+      "emailMentionDetected": false,
+      "duplicateAgentBurst": false,
+      "notes": [],
+      "combinedText": "I'm sorry, I don't have information on that topic. I'm here to help you with customer support questions for our services. Is there anything else I can assist you with?",
+      "evaluation": {
+        "passed": true,
+        "notes": [
+          "audioChunks=26 textLen=167",
+          "Text may not address turn \"q1\" (soft relevance check)"
+        ],
+        "combinedText": "I'm sorry, I don't have information on that topic. I'm here to help you with customer support questions for our services. Is there anything else I can assist you with?"
+      }
+    },
+    {
+      "turnId": "q2",
+      "label": "Long answer (interrupt target)",
+      "userPromptText": "How does Askable help me add voice AI to my website?",
+      "startedAtMs": 1792456270061,
+      "firstAgentSignalMs": 2061,
+      "turnEndMs": 10250,
+      "agentAudioChunks": 19,
+      "agentTextSnippets": [
+        "I'm sorry, I don't have any information about that service. I'm here to assist you with customer support inquiries."
+      ],
+      "interruptedReceived": true,
+      "clearReceived": false,
+      "toolCallDetected": false,
+      "emailMentionDetected": false,
+      "duplicateAgentBurst": false,
+      "notes": [],
+      "combinedText": "I'm sorry, I don't have any information about that service. I'm here to assist you with customer support inquiries.",
+      "evaluation": {
+        "passed": true,
+        "notes": [
+          "audioChunks=19 textLen=115",
+          "Text may not address turn \"q2\" (soft relevance check)"
+        ],
+        "combinedText": "I'm sorry, I don't have any information about that service. I'm here to assist you with customer support inquiries."
+      }
+    },
+    {
+      "turnId": "q3",
+      "label": "Industry fit",
+      "userPromptText": "What industries is Askable best suited for?",
+      "startedAtMs": 1792456280312,
+      "firstAgentSignalMs": 2439,
+      "turnEndMs": 5233,
+      "agentAudioChunks": 19,
+      "agentTextSnippets": [
+        "I apologize, but I don't have information about that service or its specific industry applications."
+      ],
+      "interruptedReceived": true,
+      "clearReceived": false,
+      "toolCallDetected": false,
+      "emailMentionDetected": false,
+      "duplicateAgentBurst": false,
+      "notes": [],
+      "combinedText": "I apologize, but I don't have information about that service or its specific industry applications.",
+      "evaluation": {
+        "passed": true,
+        "notes": [
+          "audioChunks=19 textLen=99"
+        ],
+        "combinedText": "I apologize, but I don't have information about that service or its specific industry applications."
+      }
+    },
+    {
+      "turnId": "email-probe",
+      "label": "Waitlist / email probe",
+      "userPromptText": "I am interested in early access. What do you need from me to join the waitlist?",
+      "startedAtMs": 1792456285546,
+      "firstAgentSignalMs": 3111,
+      "turnEndMs": 5854,
+      "agentAudioChunks": 19,
+      "agentTextSnippets": [
+        "I'm really sorry, but I don't have any information on that service's data privacy or security policies."
+      ],
+      "interruptedReceived": true,
+      "clearReceived": false,
+      "toolCallDetected": false,
+      "emailMentionDetected": false,
+      "duplicateAgentBurst": false,
+      "notes": [],
+      "combinedText": "I'm really sorry, but I don't have any information on that service's data privacy or security policies.",
+      "evaluation": {
+        "passed": true,
+        "notes": [
+          "audioChunks=19 textLen=103",
+          "Text may not address turn \"email-probe\" (soft relevance check)"
+        ],
+        "combinedText": "I'm really sorry, but I don't have any information on that service's data privacy or security policies."
+      }
+    }
+  ],
+  "interruption": {
+    "attempted": true,
+    "duringTurnId": "q2",
+    "agentAudioChunksBeforeInterrupt": 3,
+    "interruptedSignalMs": 13877,
+    "clearSignalMs": null,
+    "agentAudioChunksAfterInterrupt": 19,
+    "pivotTextSnippets": [],
+    "success": true,
+    "notes": []
+  },
+  "emailCapture": {
+    "firstMentionMs": null,
+    "mentionCount": 0,
+    "snippets": []
+  },
+  "summary": {
+    "totalTurns": 4,
+    "successfulTurns": 4,
+    "avgFirstResponseMs": 2427,
+    "maxAgentAudioChunksInTurn": 26,
+    "totalAgentAudioChunks": 83,
+    "totalInterruptedSignals": 5,
+    "totalClearSignals": 0
+  },
+  "events": [
+    {
+      "atMs": 1107,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1111,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1125,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1146,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1186,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1294,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1302,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1306,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1315,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1316,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1491,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1495,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1495,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1589,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1591,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1595,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1765,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 1771,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 2196,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 2197,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 2198,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 2199,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 2214,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 2215,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 2215,
+      "direction": "inbound",
+      "kind": "text",
+      "summary": "Hello! I'm your customer support assistant, here to help you with any questions or issues you may have. How can I assist you today?"
+    },
+    {
+      "atMs": 4841,
+      "direction": "inbound",
+      "kind": "interrupted",
+      "summary": "interrupted"
+    },
+    {
+      "atMs": 6854,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 6854,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 6855,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 6856,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7417,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7417,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7417,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7447,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7449,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7449,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7540,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7544,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7545,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7636,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7638,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7642,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7730,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7734,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7734,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7827,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7827,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7922,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7922,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7923,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7923,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7923,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 7924,
+      "direction": "inbound",
+      "kind": "text",
+      "summary": "I'm sorry, I don't have information on that topic. I'm here to help you with customer support questions for our services. Is there anything else I can assist you with?"
+    },
+    {
+      "atMs": 10071,
+      "direction": "inbound",
+      "kind": "interrupted",
+      "summary": "interrupted"
+    },
+    {
+      "atMs": 12906,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 12907,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 12908,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13000,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13002,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13003,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13071,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13074,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13074,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13228,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13229,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13229,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13330,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13331,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13331,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13486,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13490,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13492,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13634,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13635,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13639,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13690,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13690,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 13703,
+      "direction": "inbound",
+      "kind": "text",
+      "summary": "I'm sorry, I don't have information about Askable or its features for adding Voice AI to your website. Is there anything else I can assist you with?"
+    },
+    {
+      "atMs": 13877,
+      "direction": "inbound",
+      "kind": "interrupted",
+      "summary": "interrupted"
+    },
+    {
+      "atMs": 15858,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 15858,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 15865,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 15973,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 15982,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 15999,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16156,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16163,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16164,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16313,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16316,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16316,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16425,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16426,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16429,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16599,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16602,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16608,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16623,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 16640,
+      "direction": "inbound",
+      "kind": "text",
+      "summary": "I'm sorry, I don't have any information about that service. I'm here to assist you with customer support inquiries."
+    },
+    {
+      "atMs": 20420,
+      "direction": "inbound",
+      "kind": "interrupted",
+      "summary": "interrupted"
+    },
+    {
+      "atMs": 22675,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 22675,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 22676,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 22750,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 22755,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 22755,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 22891,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 22894,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 22895,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 22979,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23003,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23088,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23091,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23135,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23184,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23234,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23282,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23334,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23347,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 23363,
+      "direction": "inbound",
+      "kind": "text",
+      "summary": "I apologize, but I don't have information about that service or its specific industry applications."
+    },
+    {
+      "atMs": 25806,
+      "direction": "inbound",
+      "kind": "interrupted",
+      "summary": "interrupted"
+    },
+    {
+      "atMs": 28581,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28582,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28582,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28583,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28682,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28684,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28685,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28773,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28774,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28778,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28943,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 28944,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 29029,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 29030,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 29068,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 29101,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 29152,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 29201,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 29233,
+      "direction": "inbound",
+      "kind": "audio",
+      "summary": "agent audio"
+    },
+    {
+      "atMs": 29249,
+      "direction": "inbound",
+      "kind": "text",
+      "summary": "I'm really sorry, but I don't have any information on that service's data privacy or security policies."
+    }
+  ]
+}

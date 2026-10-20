@@ -150,9 +150,11 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
 
   const [summaryEmail, setSummaryEmail] = React.useState('');
   const [widgetVersionPath, setWidgetVersionPath] = React.useState<string>(WIDGET_VERSION_OPTIONS[0].path);
-  const [previewSurface, setPreviewSurface] = React.useState<'voice-legacy' | 'ws-multi'>('ws-multi');
+  /** Default voice-legacy: outer "Start voice" CTA wires micApiRef for askable-ws. */
+  const [previewSurface, setPreviewSurface] = React.useState<'voice-legacy' | 'ws-multi'>('voice-legacy');
   const [wsMultiThemeId, setWsMultiThemeId] = React.useState<string>(askableWsMultiWidgetCms.defaultThemeId);
   const [wsMultiCustomCss, setWsMultiCustomCss] = React.useState('');
+  const [wsMultiRequestedMode, setWsMultiRequestedMode] = React.useState<'text' | 'voice' | null>(null);
 
   const [wsUrl, setWsUrl] = React.useState('');
   const [sessionId, setSessionId] = React.useState('');
@@ -283,6 +285,18 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
       micApiRef.current?.handleMicClick();
       return;
     }
+
+    // ws-multi owns its own session mint; outer applyConfiguration does not drive its mic.
+    if (previewSurface === 'ws-multi') {
+      pendingMicAfterSessionRef.current = true;
+      setWsMultiRequestedMode('voice');
+      if (micApiRef.current) {
+        pendingMicAfterSessionRef.current = false;
+        micApiRef.current.handleMicClick();
+      }
+      return;
+    }
+
     if (!wsUrl) {
       const ok = await applyConfiguration();
       if (ok) {
@@ -291,10 +305,11 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
       return;
     }
     micApiRef.current?.handleMicClick();
-  }, [applying, wsUrl, widgetState?.isRecording, applyConfiguration]);
+  }, [applying, wsUrl, widgetState?.isRecording, applyConfiguration, previewSurface]);
 
   const handleDisconnect = React.useCallback(() => {
     pendingMicAfterSessionRef.current = false;
+    setWsMultiRequestedMode(null);
     micApiRef.current?.disconnect();
     setWsUrl('');
     setSessionId('');
@@ -778,9 +793,18 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
               labelId="preview-surface"
               label="Preview"
               value={previewSurface}
-              onChange={(e: SelectChangeEvent) =>
-                setPreviewSurface(e.target.value as 'voice-legacy' | 'ws-multi')
-              }
+              onChange={(e: SelectChangeEvent) => {
+                const next = e.target.value as 'voice-legacy' | 'ws-multi';
+                setPreviewSurface(next);
+                setWsMultiRequestedMode(null);
+                pendingMicAfterSessionRef.current = false;
+                micApiRef.current = null;
+                setWidgetState(null);
+                if (next === 'ws-multi') {
+                  setWsUrl('');
+                  setSessionId('');
+                }
+              }}
             >
               <MenuItem value="ws-multi">askable-ws-multi (text panel)</MenuItem>
               <MenuItem value="voice-legacy">askable-ws (voice orb)</MenuItem>
@@ -851,6 +875,8 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
           language={language}
           layout="panel"
           defaultInteractionMode="text"
+          operatorEmbed
+          requestInteractionMode={wsMultiRequestedMode}
           enableAttachments
           enableWorkflowStatus
           enableLiveVideo
@@ -875,6 +901,32 @@ export function PlaygroundPageClient({ routeAgentId, embedded = false }: Playgro
             continueAfterFalseInterruption,
             pauseCommitMs,
             summaryEmail: summaryEmail.trim() || undefined,
+          }}
+          onMicApiReady={(api) => {
+            micApiRef.current = api;
+            if (pendingMicAfterSessionRef.current) {
+              pendingMicAfterSessionRef.current = false;
+              queueMicrotask(() => {
+                void api.handleMicClick();
+              });
+            }
+          }}
+          onVoiceStateChange={(state) => {
+            if (!state) {
+              setWidgetState(null);
+              return;
+            }
+            setWidgetState({
+              isRecording: state.isRecording,
+              isSpeaking: state.isSpeaking,
+              isConnected: state.isConnected,
+              displayState: state.displayState as WidgetState['displayState'],
+              language,
+            });
+          }}
+          onSessionChange={(session) => {
+            setWsUrl(session.wsUrl);
+            setSessionId(session.sessionId);
           }}
         />
       ) : null}

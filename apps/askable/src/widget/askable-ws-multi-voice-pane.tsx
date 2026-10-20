@@ -13,14 +13,30 @@ type AskableWsMultiVoicePaneProps = {
   language: string;
   wsUrl: string;
   sessionId: string;
+  onMicApiReady?: (api: { handleMicClick: () => void; disconnect: () => void }) => void;
+  onStateChange?: (state: AskableWsMultiVoiceState | null) => void;
 };
 
 /**
  * Voice sub-mode shell with dedicated audio worklet transport (P2-T10).
  */
-export function AskableWsMultiVoicePane({ language, wsUrl, sessionId }: AskableWsMultiVoicePaneProps) {
+export function AskableWsMultiVoicePane({
+  language,
+  wsUrl,
+  sessionId,
+  onMicApiReady,
+  onStateChange,
+}: AskableWsMultiVoicePaneProps) {
   const micApiRef = React.useRef<{ handleMicClick: () => void; disconnect: () => void } | null>(null);
   const [voiceState, setVoiceState] = React.useState<AskableWsMultiVoiceState | null>(null);
+
+  const handleVoiceStateChange = React.useCallback(
+    (state: AskableWsMultiVoiceState) => {
+      setVoiceState(state);
+      onStateChange?.(state);
+    },
+    [onStateChange],
+  );
 
   const isRecording = voiceState?.isRecording === true;
   const isSpeaking = voiceState?.isSpeaking === true;
@@ -74,9 +90,10 @@ export function AskableWsMultiVoicePane({ language, wsUrl, sessionId }: AskableW
         wsUrl={wsUrl}
         sessionId={sessionId}
         keepConnectionOnMicStop
-        onStateChange={setVoiceState}
+        onStateChange={handleVoiceStateChange}
         onMicApiReady={(api) => {
           micApiRef.current = api;
+          onMicApiReady?.(api);
         }}
       />
     </div>

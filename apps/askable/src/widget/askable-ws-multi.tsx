@@ -73,6 +73,19 @@ export type AskableWSMultiWidgetProps = {
   onLayoutChange?: (layout: AskableWsMultiLayout) => void;
   onInteractionModeChange?: (mode: AskableWsMultiInteractionMode) => void;
   onThemeChange?: (themeId: string) => void;
+  /** Bubble voice-pane mic controls to host (e.g. dashboard playground Start voice). */
+  onMicApiReady?: (api: { handleMicClick: () => void; disconnect: () => void }) => void;
+  onVoiceStateChange?: (state: {
+    isRecording: boolean;
+    isSpeaking: boolean;
+    isConnected: boolean;
+    displayState: string;
+  } | null) => void;
+  /**
+   * When set, switch into this interaction mode (and mint a matching session).
+   * Used by playground "Start voice" while preview surface is ws-multi.
+   */
+  requestInteractionMode?: AskableWsMultiInteractionMode | null;
 };
 
 function statusLabel(
@@ -252,15 +265,27 @@ export function AskableWSMultiWidget(props: AskableWSMultiWidgetProps) {
     props.onLayoutChange?.(next);
   };
 
-  const handleModeToggle = async (next: AskableWsMultiInteractionMode) => {
-    if (next === interactionMode) {
+  const onInteractionModeChange = props.onInteractionModeChange;
+  const handleModeToggle = React.useCallback(
+    async (next: AskableWsMultiInteractionMode) => {
+      if (next === interactionMode) {
+        return;
+      }
+      setInteractionMode(next);
+      onInteractionModeChange?.(next);
+      setSession(null);
+      await startSession(next);
+    },
+    [interactionMode, onInteractionModeChange, startSession],
+  );
+
+  React.useEffect(() => {
+    const requested = props.requestInteractionMode;
+    if (!requested || requested === interactionMode || bootstrapping) {
       return;
     }
-    setInteractionMode(next);
-    props.onInteractionModeChange?.(next);
-    setSession(null);
-    await startSession(next);
-  };
+    void handleModeToggle(requested);
+  }, [props.requestInteractionMode, interactionMode, bootstrapping, handleModeToggle]);
 
   const shell = (
     <>
@@ -338,6 +363,19 @@ export function AskableWSMultiWidget(props: AskableWSMultiWidgetProps) {
             language={props.language || 'en'}
             wsUrl={session.wsUrl}
             sessionId={session.sessionId}
+            onMicApiReady={props.onMicApiReady}
+            onStateChange={(state) => {
+              if (!state) {
+                props.onVoiceStateChange?.(null);
+                return;
+              }
+              props.onVoiceStateChange?.({
+                isRecording: state.isRecording,
+                isSpeaking: state.isSpeaking,
+                isConnected: state.isConnected,
+                displayState: state.displayState,
+              });
+            }}
           />
         ) : (
           <div className="voice-pane">
