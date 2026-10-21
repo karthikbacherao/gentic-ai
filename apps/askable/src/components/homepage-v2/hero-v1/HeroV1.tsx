@@ -73,7 +73,7 @@ export default function HeroV1() {
                 sx={{ width: 'fit-content', fontWeight: 600, bgcolor: 'rgba(255,255,255,0.16)', color: 'white', border: '1px solid rgba(255,255,255,0.35)' }}
               />
               <Typography component="h1" variant="h2" sx={{ fontWeight: 800, lineHeight: 1.1, maxWidth: 760, fontSize: { xs: theme.typography.h3.fontSize, md: theme.typography.h2.fontSize } }}>
-                Askable by Gentic AI: launch AI voice agents for sales and customer support
+                Launch AI voice agents for sales and customer support in minutes
               </Typography>
               <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
                 <Chip
