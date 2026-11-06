@@ -1,0 +1,41 @@
+import { APP_PG_SCHEMA, APP_TENANT_ID, resolveAppTenantId } from '@/lib/constants';
+
+export type DbMode = 'memory' | 'prisma';
+
+export type DbConfig = {
+  mode: DbMode;
+  databaseUrl?: string;
+  directUrl?: string;
+  schemaName: string;
+  appTenantId: string;
+};
+
+function readEnv(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value && value.length > 0 ? value : undefined;
+}
+
+export function getConfiguredSchemaName(): string {
+  return readEnv('STARTUP_STUDIO_PG_SCHEMA') || APP_PG_SCHEMA;
+}
+
+export function getDbMode(): DbMode {
+  const explicit = readEnv('STARTUP_STUDIO_DB_MODE');
+  if (explicit === 'memory' || explicit === 'prisma') {
+    return explicit;
+  }
+  return readEnv('DATABASE_URL') ? 'prisma' : 'memory';
+}
+
+export function getDbConfig(): DbConfig {
+  const databaseUrl = readEnv('DATABASE_URL');
+  const directUrl = readEnv('DIRECT_URL') || databaseUrl;
+
+  return {
+    mode: getDbMode(),
+    databaseUrl,
+    directUrl,
+    schemaName: getConfiguredSchemaName(),
+    appTenantId: resolveAppTenantId() || APP_TENANT_ID,
+  };
+}

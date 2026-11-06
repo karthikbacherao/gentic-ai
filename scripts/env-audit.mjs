@@ -36,6 +36,10 @@ const APPS = {
     dir: 'apps/workflow-manager',
     aliases: ['wm', 'workflow'],
   },
+  'startup-studio': {
+    dir: 'apps/startup-studio',
+    aliases: ['launchos', 'startup'],
+  },
 }
 
 /** Keys expected non-empty in production .env.production (committed baseline). */
@@ -66,6 +70,14 @@ const REQUIRED_PROD = {
     'DATABASE_URL',
     'WORKFLOW_MANAGER_REDIS_URL',
     'WORKFLOW_MANAGER_API_TOKEN',
+  ],
+  'startup-studio': [
+    'DATABASE_URL',
+    'DIRECT_URL',
+    'NEXT_PUBLIC_SITE_URL',
+    'NEXT_PUBLIC_APP_TENANT_ID',
+    'STARTUP_STUDIO_DB_MODE',
+    'STARTUP_STUDIO_PG_SCHEMA',
   ],
 }
 

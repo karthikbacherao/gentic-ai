@@ -42,3 +42,63 @@ gcdep-dashboard() {
 gcdep-studio() {
   _gcdep gentic-studio
 }
+
+gcdep-startup-studio() {
+  _gcdep startup-studio
+}
+
+gcdep-launchos() {
+  _gcdep startup-studio
+}
+
+# ---------------------------------------------------------------------------
+# Cloud Run env updaters (gcloud --flags-file YAML from .env.production)
+# Same pattern as askable-dash-update-env for dashboard-app.
+# ---------------------------------------------------------------------------
+
+_gentic_cloud_run_update_env_from_file() {
+  local app_rel=$1
+  local service=$2
+  local env_file_name=${3:-.env.production}
+  local app_dir="$_GENTIC_REPO_ROOT/$app_rel"
+  local env_file="$app_dir/$env_file_name"
+  local project="${GCP_PROJECT_ID:-gentic-451209}"
+  local region="${GCP_REGION:-us-central1}"
+  local tmp_yaml
+  tmp_yaml="$(mktemp "${TMPDIR:-/tmp}/gentic-env.XXXXXX.yaml")"
+
+  if [[ ! -f "$env_file" ]]; then
+    echo "ERROR: missing $env_file" >&2
+    return 1
+  fi
+
+  echo "--set-env-vars:" >"$tmp_yaml"
+  grep -v '^[[:space:]]*#' "$env_file" | grep -v '^[[:space:]]*$' | while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" == *=* ]] || continue
+    local key="${line%%=*}"
+    key="$(echo "$key" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+    local value="${line#*=}"
+    value="$(echo "$value" | sed "s/^[[:space:]]*//;s/[[:space:]]*$//;s/^['\"]//;s/['\"]$//")"
+    value="${value//\"/\\\"}"
+    echo "  ${key}: \"${value}\"" >>"$tmp_yaml"
+  done
+
+  echo "==> Updating $service from $env_file (project=$project region=$region)"
+  gcloud run services update "$service" \
+    --project="$project" \
+    --region="$region" \
+    --flags-file="$tmp_yaml"
+  rm -f "$tmp_yaml"
+}
+
+askable-dash-update-env() {
+  _gentic_cloud_run_update_env_from_file "apps/dashboard" "dashboard-app" ".env.production"
+}
+
+startup-studio-update-env() {
+  _gentic_cloud_run_update_env_from_file "apps/startup-studio" "${CLOUD_RUN_SERVICE:-startup-studio}" ".env.production"
+}
+
+launchos-update-env() {
+  startup-studio-update-env
+}

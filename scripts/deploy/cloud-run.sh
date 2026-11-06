@@ -10,7 +10,7 @@
 # Usage:
 #   ./scripts/deploy/cloud-run.sh <service>
 #
-# Services: askable | askable-ws | askable-wm | askable-mem | knowledge-source | dashboard | gentic-studio
+# Services: askable | askable-ws | askable-wm | askable-mem | knowledge-source | dashboard | gentic-studio | startup-studio
 #
 # Env overrides: GCP_PROJECT_ID, GCP_REGION, REDIS_HOST, REDIS_PORT, DATABASE_URL, SUPABASE_*,
 #                CLOUD_BUILD_TIMEOUT (default 3600s), CLOUD_RUN_IMAGE_TAG (default latest)
@@ -38,11 +38,14 @@ Services:
   knowledge-source | ks → knowledge-source-app
   dashboard | dash   → dashboard-app
   gentic-studio | studio → gentic-studio
+  startup-studio | launchos → startup-studio
 
 Examples:
   REDIS_HOST=10.0.0.5 ./scripts/deploy/cloud-run.sh askable
   ./scripts/deploy/cloud-run.sh gentic-studio
+  ./scripts/deploy/cloud-run.sh startup-studio
   source scripts/deploy/gcdep.sh && gcdep-studio
+  source scripts/deploy/gcdep.sh && gcdep-startup-studio
 EOF
 }
 
@@ -222,6 +225,25 @@ deploy_cloud_run() {
     fi
   fi
 
+  if [[ "$service_key" == "startup-studio" ]]; then
+    add_env_if_set DATABASE_URL "${DATABASE_URL:-}"
+    add_env_if_set DIRECT_URL "${DIRECT_URL:-}"
+    add_build_env_if_set NEXT_PUBLIC_SITE_URL "${NEXT_PUBLIC_SITE_URL:-https://launchos.gentic.in}"
+    add_env_if_set NEXT_PUBLIC_SITE_URL "${NEXT_PUBLIC_SITE_URL:-https://launchos.gentic.in}"
+    add_build_env_if_set NEXT_PUBLIC_APP_TENANT_ID "${NEXT_PUBLIC_APP_TENANT_ID:-gentic-startup-studio}"
+    add_env_if_set NEXT_PUBLIC_APP_TENANT_ID "${NEXT_PUBLIC_APP_TENANT_ID:-gentic-startup-studio}"
+    add_env_if_set STARTUP_STUDIO_PG_SCHEMA "${STARTUP_STUDIO_PG_SCHEMA:-gentic_startup_studio}"
+    if [[ -n "${DATABASE_URL:-}" ]]; then
+      add_env_if_set STARTUP_STUDIO_DB_MODE "${STARTUP_STUDIO_DB_MODE:-prisma}"
+      if [[ "${STARTUP_STUDIO_DB_MODE:-prisma}" == "memory" ]]; then
+        echo "WARN: [startup-studio] STARTUP_STUDIO_DB_MODE=memory with DATABASE_URL — waitlist will not persist across instances." >&2
+      fi
+    else
+      add_env_if_set STARTUP_STUDIO_DB_MODE "${STARTUP_STUDIO_DB_MODE:-memory}"
+      echo "WARN: [startup-studio] No DATABASE_URL — using STARTUP_STUDIO_DB_MODE=memory (waitlist will not persist)." >&2
+    fi
+  fi
+
   local build_env_str="" runtime_env_str=""
   if ((${#BUILD_ENV[@]} > 0)); then
     build_env_str="$(join_csv "${BUILD_ENV[@]}")"
@@ -362,6 +384,9 @@ case "$SERVICE" in
   gentic-studio|studio)
     # Next.js + Prisma needs >256Mi; standalone image still benefits from 1Gi.
     deploy_cloud_run gentic-studio apps/gentic-studio/Dockerfile gentic-studio 600s 0 0 '1Gi' '1'
+    ;;
+  startup-studio|launchos)
+    deploy_cloud_run startup-studio apps/startup-studio/Dockerfile startup-studio 300s 0 0 '512Mi' '1'
     ;;
   -h|--help|help)
     usage

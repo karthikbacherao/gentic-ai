@@ -1,0 +1,71 @@
+// LaunchOS / Startup Studio Prisma schema.
+// Tables live in dedicated Postgres schema gentic_startup_studio so this
+// experimentation landing page is isolated from Askable/Dashboard/Starter on a shared DB.
+// Multi-tenancy uses tenantId on every record (default: gentic-startup-studio).
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  schemas   = ["gentic_startup_studio"]
+}
+
+/// Priority-access waitlist signup for LaunchOS validation.
+/// Captures email + optional 3-question qualifier survey for founder ICP analysis.
+model StartupStudioWaitlist {
+  id                String    @id @default(cuid())
+  tenantId          String
+  /// Optional anonymous browser session correlating funnel events to this lead.
+  sessionId         String?
+  email             String
+  /// pending | qualified | confirmed
+  status            String    @default("pending")
+  /// Survey Q1: Technical | Domain Insider | Growth | Serial Founder
+  background        String?
+  /// Survey Q2: Ideation | Validating Problem | Building MVP | Post-Launch
+  stage             String?
+  /// Survey Q3: Customer Interviews | Scope Creep | Finding Initial Users
+  bottleneck        String?
+  surveyCompletedAt DateTime?
+  source            String?   @default("landing")
+  /// Extra attribution: referrer, utm, userAgent, etc.
+  metadata          Json?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, sessionId])
+  @@index([createdAt])
+  @@map("waitlist")
+  @@schema("gentic_startup_studio")
+}
+
+/// Anonymous funnel / engagement events for measurable landing-page decisions.
+model StartupStudioEvent {
+  id         String   @id @default(cuid())
+  tenantId   String
+  /// Client-generated anonymous session id (localStorage / cookie).
+  sessionId  String?
+  /// High-level type: page_view | cta_click | email_submit | survey_step | survey_complete | section_view
+  eventType  String
+  eventName  String
+  path       String?
+  referrer   String?
+  userAgent  String?
+  properties Json?
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, eventType])
+  @@index([tenantId, sessionId])
+  @@index([tenantId, createdAt])
+  @@index([eventName])
+  @@map("events")
+  @@schema("gentic_startup_studio")
+}
