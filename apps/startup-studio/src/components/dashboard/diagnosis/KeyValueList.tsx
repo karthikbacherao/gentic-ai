@@ -1,6 +1,13 @@
 'use client';
 
 import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
 export function KeyValueList({
@@ -19,18 +26,28 @@ export function KeyValueList({
           {title}
         </Typography>
       ) : null}
-      <Box component="dl" sx={{ m: 0, display: 'grid', gap: 1 }}>
-        {items.map((item) => (
-          <Box key={item.id} sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
-            <Typography component="dt" id={`${item.id}-label`} variant="body2" color="text.secondary">
-              {item.label}
-            </Typography>
-            <Typography component="dd" id={item.id} variant="body2" fontWeight={600} sx={{ m: 0 }}>
-              {item.value}
-            </Typography>
-          </Box>
-        ))}
-      </Box>
+      <TableContainer component={Paper} variant="outlined">
+        <Table size="small" aria-label={title || 'Details'}>
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ fontWeight: 700, width: '36%' }}>Field</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Value</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {items.map((item) => (
+              <TableRow key={item.id} hover>
+                <TableCell id={`${item.id}-label`} sx={{ color: 'text.secondary' }}>
+                  {item.label}
+                </TableCell>
+                <TableCell id={item.id} sx={{ fontWeight: 600 }}>
+                  {item.value}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
     </Box>
   );
 }

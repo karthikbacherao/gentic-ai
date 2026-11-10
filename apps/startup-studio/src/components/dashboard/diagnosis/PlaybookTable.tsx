@@ -1,6 +1,13 @@
 'use client';
 
 import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
 export type PlaybookRow = {
@@ -41,51 +48,28 @@ export function PlaybookTable({
           {title}
         </Typography>
       ) : null}
-      <Box
-        sx={{
-          display: { xs: 'flex', md: 'grid' },
-          flexDirection: 'column',
-          gridTemplateColumns: { md: '1.1fr 1.2fr 1.7fr' },
-          gap: 1,
-        }}
-      >
-        <Box
-          sx={{ display: { xs: 'none', md: 'contents' }, typography: 'caption', color: 'text.secondary' }}
-        >
-          <Typography variant="caption" fontWeight={700}>
-            Gap
-          </Typography>
-          <Typography variant="caption" fontWeight={700}>
-            Channel
-          </Typography>
-          <Typography variant="caption" fontWeight={700}>
-            Action
-          </Typography>
-        </Box>
-        {rows.map((row) => (
-          <Box
-            key={row.id}
-            id={row.id}
-            sx={{
-              display: { xs: 'flex', md: 'contents' },
-              flexDirection: 'column',
-              gap: 0.5,
-              p: { xs: 1.5, md: 0 },
-              border: { xs: '1px solid', md: 'none' },
-              borderColor: 'divider',
-              borderRadius: 1.5,
-            }}
-          >
-            <Typography variant="body2" fontWeight={700}>
-              {row.gap}
-            </Typography>
-            <Typography variant="body2">{row.channel}</Typography>
-            <Typography variant="body2" color="text.secondary">
-              {row.action}
-            </Typography>
-          </Box>
-        ))}
-      </Box>
+      <TableContainer component={Paper} variant="outlined">
+        <Table size="small" aria-label={title || 'Mitigation playbook'}>
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ fontWeight: 700 }}>Gap</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Channel</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>Action</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id} id={row.id} hover>
+                <TableCell sx={{ fontWeight: 700, verticalAlign: 'top' }}>{row.gap}</TableCell>
+                <TableCell sx={{ verticalAlign: 'top' }}>{row.channel}</TableCell>
+                <TableCell sx={{ color: 'text.secondary', verticalAlign: 'top' }}>
+                  {row.action}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
     </Box>
   );
 }

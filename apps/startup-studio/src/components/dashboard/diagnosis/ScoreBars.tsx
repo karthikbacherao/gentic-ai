@@ -2,6 +2,7 @@
 
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import { BarChart } from '@mui/x-charts/BarChart';
 
 export type ScoreBarItem = {
   id: string;
@@ -26,6 +27,12 @@ export function ScoreBars({
   title?: string;
   items: ScoreBarItem[];
 }) {
+  const labels = items.map((item) => item.label);
+  const values = items.map((item) => item.value);
+  const colors = items.map((item) => BAND_COLOR[item.band || ''] || '#64748b');
+  const max = Math.max(10, ...items.map((item) => item.max ?? 10));
+  const height = Math.max(220, items.length * 44);
+
   return (
     <Box id={id} sx={{ mb: 2 }}>
       {title ? (
@@ -33,35 +40,54 @@ export function ScoreBars({
           {title}
         </Typography>
       ) : null}
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-        {items.map((item) => {
-          const max = item.max ?? 10;
-          const pct = Math.min(100, Math.max(0, (item.value / max) * 100));
-          const color = BAND_COLOR[item.band || ''] || '#64748b';
-          return (
-            <Box key={item.id} id={item.id}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                <Typography variant="body2" fontWeight={600}>
-                  {item.label}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {item.value.toFixed(1)} / {max}
-                  {item.band ? ` · ${item.band}` : ''}
-                </Typography>
-              </Box>
-              <Box
-                sx={{
-                  height: 10,
-                  borderRadius: 999,
-                  bgcolor: 'grey.200',
-                  overflow: 'hidden',
-                }}
-              >
-                <Box sx={{ width: `${pct}%`, height: '100%', bgcolor: color }} />
-              </Box>
-            </Box>
-          );
-        })}
+      <BarChart
+        height={height}
+        layout="horizontal"
+        hideLegend
+        margin={{ left: 8, right: 24, top: 8, bottom: 8 }}
+        yAxis={[
+          {
+            data: labels,
+            width: 128,
+            scaleType: 'band',
+          },
+        ]}
+        xAxis={[
+          {
+            min: 0,
+            max,
+            label: 'Verified score',
+          },
+        ]}
+        series={[
+          {
+            id: 'verified',
+            data: values,
+            label: 'Verified',
+          },
+        ]}
+        // Per-bar colors via CSS on bars is limited; use a single brand color with band captions below.
+        colors={['#6366f1']}
+        grid={{ vertical: true }}
+      />
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 0.5 }}>
+        {items.map((item, index) => (
+          <Typography key={item.id} id={item.id} variant="caption" color="text.secondary">
+            <Box
+              component="span"
+              sx={{
+                display: 'inline-block',
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                bgcolor: colors[index],
+                mr: 0.75,
+              }}
+            />
+            {item.label}: {item.value.toFixed(1)}
+            {item.band ? ` · ${item.band}` : ''}
+          </Typography>
+        ))}
       </Box>
     </Box>
   );
