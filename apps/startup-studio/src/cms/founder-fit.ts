@@ -403,8 +403,10 @@ export const mindsetFormCopy = {
   },
   saveDraftLabel: 'Save draft',
   continueDiagnosisLabel: 'Continue to diagnosis',
+  continueReportLabel: 'Continue to report',
   lockLabel: 'Complete Mindset & Archetype',
   acknowledgeLabel: 'I understand these guardrails',
+  reportTitle: 'Stage 2: Mindset & Archetype Report',
 } as const;
 
 export const mindsetAnchorOptions = {
@@ -827,6 +829,7 @@ export const fmfFormCopy = {
   saveDraftLabel: 'Save draft',
   continueLabel: 'Continue',
   continueDiagnosisLabel: 'Continue to diagnosis',
+  continueReportLabel: 'Continue to report',
   lockLabel: 'Lock Phase 1',
   redRemediationTitle: 'Red light — Ideation blocked',
   redRemediationBody:

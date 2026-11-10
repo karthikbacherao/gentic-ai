@@ -7,6 +7,7 @@ import FormGroup from '@mui/material/FormGroup';
 import FormHelperText from '@mui/material/FormHelperText';
 import Typography from '@mui/material/Typography';
 import { launchOsColors } from '@/theme';
+import { optionLabelTextSx, optionRowSx } from './optionRowSx';
 
 type Option = { value: string; label: string };
 
@@ -87,24 +88,24 @@ export function LabeledCheckboxGroup({
           return (
             <FormControlLabel
               key={option.value}
+              disableTypography
               control={
                 <Checkbox
                   id={`${id}-${option.value}`}
+                  size="small"
                   checked={selected}
                   onChange={() => toggle(option.value)}
                   disabled={disabled}
-                  sx={{ p: 0.75, ml: 0.25, mr: 0.5 }}
+                  disableRipple
+                  centerRipple={false}
                 />
               }
               label={
                 <Typography
-                  variant="body2"
+                  component="span"
                   sx={{
+                    ...optionLabelTextSx,
                     fontWeight: selected ? 600 : 500,
-                    lineHeight: 1.5,
-                    py: 0.25,
-                    whiteSpace: 'normal',
-                    wordBreak: 'break-word',
                     opacity: disabled ? 0.6 : 1,
                   }}
                 >
@@ -112,20 +113,9 @@ export function LabeledCheckboxGroup({
                 </Typography>
               }
               sx={{
-                alignItems: 'flex-start',
-                m: 0,
-                width: '100%',
-                py: 1.25,
-                pl: 1,
-                pr: 1.5,
-                borderRadius: 2,
-                border: '1px solid',
+                ...optionRowSx,
                 borderColor: selected ? 'primary.main' : 'divider',
                 bgcolor: selected ? launchOsColors.primarySoft : 'background.paper',
-                '& .MuiFormControlLabel-label': {
-                  width: '100%',
-                  ml: 0,
-                },
                 '&:hover': {
                   borderColor: disabled ? 'divider' : selected ? 'primary.main' : 'grey.400',
                   bgcolor: disabled

@@ -4,20 +4,14 @@ import { fmfFormCopy, founderFitIds } from '@/cms/founder-fit';
 import { Callout } from '@/components/dashboard/diagnosis/Callout';
 import { DiagnosisLayout } from '@/components/dashboard/diagnosis/DiagnosisLayout';
 import { NfxScoreRow } from '@/components/dashboard/diagnosis/NfxScoreRow';
-import { FmfSynthesisReport } from '@/components/founder-fit/FmfSynthesisReport';
 import { FMF_MATRIX_QUADRANTS } from '@/lib/founder-fit/scoring/matrix';
 import type { Phase1MasterResult } from '@/lib/founder-fit/scoring/phase1-master';
 
 type Props = {
   master: Phase1MasterResult;
-  domainAnchors: {
-    broadIndustry?: string;
-    buyerClass?: string;
-    primaryValueVector?: string;
-  };
 };
 
-export function FmfDiagnosis({ master, domainAnchors }: Props) {
+export function FmfDiagnosis({ master }: Props) {
   const ids = founderFitIds.section('fmf');
   const tone =
     master.gate === 'green' ? 'success' : master.gate === 'yellow' ? 'warning' : 'error';
@@ -73,12 +67,6 @@ export function FmfDiagnosis({ master, domainAnchors }: Props) {
         compositeValue={`${master.nfx.composite} / 5 → ${master.nfx.fmfPercent}%`}
       />
 
-      <FmfSynthesisReport
-        id={`${ids.diagnosis}-report`}
-        master={master}
-        domainAnchors={domainAnchors}
-      />
-
       {master.gate === 'red' ? (
         <Callout
           id={`${ids.diagnosis}-red-callout`}
@@ -92,7 +80,7 @@ export function FmfDiagnosis({ master, domainAnchors }: Props) {
           id={`${ids.diagnosis}-unlock-callout`}
           tone={master.gate === 'green' ? 'success' : 'warning'}
           title={master.gate === 'green' ? 'Ready to unlock Ideation' : 'Conditional unlock'}
-          body={fmfFormCopy.unlockedIdeationHint}
+          body="Continue to the FMF Synthesis report, then lock Phase 1 to unlock Ideation when eligible."
         />
       )}
     </DiagnosisLayout>

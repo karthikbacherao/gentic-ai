@@ -64,13 +64,13 @@ const FACTOR_ROWS = [
 
 export function ExplainerIkigai({ id, ariaLabel, caption }: Props) {
   return (
-    <Box id={id} sx={{ width: '100%', maxWidth: 640 }}>
+    <Box id={id} sx={{ width: '100%', maxWidth: 720 }}>
       <Box
         role="img"
         aria-label={ariaLabel}
         sx={{
           width: '100%',
-          maxWidth: 420,
+          maxWidth: 540,
           mx: 'auto',
           mb: 2,
         }}

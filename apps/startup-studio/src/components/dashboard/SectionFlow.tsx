@@ -31,7 +31,9 @@ import { CapabilityDiagnosis } from '@/components/founder-fit/CapabilityDiagnosi
 import { CapabilityPassionForm } from '@/components/founder-fit/CapabilityPassionForm';
 import { FmfDiagnosis } from '@/components/founder-fit/FmfDiagnosis';
 import { FmfSynthesisForm } from '@/components/founder-fit/FmfSynthesisForm';
+import { FmfSynthesisReport } from '@/components/founder-fit/FmfSynthesisReport';
 import { MindsetArchetypeForm } from '@/components/founder-fit/MindsetArchetypeForm';
+import { MindsetArchetypeReport } from '@/components/founder-fit/MindsetArchetypeReport';
 import { MindsetDiagnosis } from '@/components/founder-fit/MindsetDiagnosis';
 import { ProfileAmbitionForm } from '@/components/founder-fit/ProfileAmbitionForm';
 import { ProfileDiagnosis } from '@/components/founder-fit/ProfileDiagnosis';
@@ -73,11 +75,16 @@ import { scoreArchetype } from '@/lib/founder-fit/scoring/archetype';
 import { scoreCompetencies } from '@/lib/founder-fit/scoring/competency';
 import { buildPhase1Master } from '@/lib/founder-fit/scoring/phase1-master';
 
-export type SectionScreen = 'explainer' | 'form' | 'diagnosis';
+export type SectionScreen = 'explainer' | 'form' | 'diagnosis' | 'report';
 
 type Props = {
   initialSectionId?: FounderFitSectionId;
   initialScreen?: SectionScreen;
+};
+
+type SaveDraftOptions = {
+  /** When false, back/nav saves do not disable Continue. Default true. */
+  trackSaving?: boolean;
 };
 
 export function SectionFlow({
@@ -173,7 +180,12 @@ export function SectionFlow({
           setSectionId('fmf');
           setScreen('form');
           setFmfPage(nextScreen);
-        } else if (nextScreen === 'explainer' || nextScreen === 'form' || nextScreen === 'diagnosis') {
+        } else if (
+          nextScreen === 'explainer' ||
+          nextScreen === 'form' ||
+          nextScreen === 'diagnosis' ||
+          nextScreen === 'report'
+        ) {
           setScreen(nextScreen);
           if (nextScreen === 'form') {
             if (step === 'capability') setCapabilityPage('self_eval');
@@ -196,6 +208,17 @@ export function SectionFlow({
     }
   }, [profileLocked, profileDraft, probes.length]);
 
+  const skipScrollOnHydrate = React.useRef(true);
+  React.useEffect(() => {
+    if (loadingState) return;
+    if (skipScrollOnHydrate.current) {
+      skipScrollOnHydrate.current = false;
+      return;
+    }
+    // Continue / Back / stepper page changes should start at the top of the new view.
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [sectionId, screen, profilePage, capabilityPage, fmfPage, loadingState]);
+
   const goNextSection = () => {
     const next = founderFitStepper.sections[sectionIndex + 1];
     if (!next) return;
@@ -212,8 +235,35 @@ export function SectionFlow({
     return false;
   };
 
-  async function saveProfileDraft(nextScreen: string = screen === 'form' ? profilePage : screen) {
-    setSaving(true);
+  const canVisitSection = (targetIndex: number) => {
+    if (targetIndex <= sectionIndex) return true;
+    return founderFitStepper.sections
+      .slice(0, targetIndex)
+      .every((section) => sectionComplete(section.id));
+  };
+
+  const landingScreenForSection = (id: FounderFitSectionId): SectionScreen => {
+    if (id === 'profile') return profileLocked ? 'diagnosis' : 'explainer';
+    if (id === 'mindset') return mindsetLocked ? 'report' : 'explainer';
+    if (id === 'capability') return capabilityLocked ? 'diagnosis' : 'explainer';
+    if (id === 'fmf') return phase1Locked ? 'report' : 'explainer';
+    return 'explainer';
+  };
+
+  function goToSection(targetId: FounderFitSectionId) {
+    const targetIndex = founderFitStepper.sections.findIndex((s) => s.id === targetId);
+    if (targetIndex < 0 || !canVisitSection(targetIndex)) return;
+    setSectionId(targetId);
+    setScreen(landingScreenForSection(targetId));
+    setError(null);
+  }
+
+  async function saveProfileDraft(
+    nextScreen: string = screen === 'form' ? profilePage : screen,
+    options: SaveDraftOptions = {},
+  ) {
+    const trackSaving = options.trackSaving !== false;
+    if (trackSaving) setSaving(true);
     setError(null);
     try {
       const response = await fetch('/api/founder-fit/steps/profile', {
@@ -232,7 +282,7 @@ export function SectionFlow({
       setError('Network error while saving draft');
       return false;
     } finally {
-      setSaving(false);
+      if (trackSaving) setSaving(false);
     }
   }
 
@@ -267,7 +317,7 @@ export function SectionFlow({
     if (profilePageIndex > 0) {
       const prev = PROFILE_FORM_PAGE_IDS[profilePageIndex - 1];
       setProfilePage(prev);
-      void saveProfileDraft(prev);
+      void saveProfileDraft(prev, { trackSaving: false });
       return;
     }
     setScreen('explainer');
@@ -304,8 +354,12 @@ export function SectionFlow({
     }
   }
 
-  async function saveMindsetDraft(nextScreen: SectionScreen = screen) {
-    setSaving(true);
+  async function saveMindsetDraft(
+    nextScreen: SectionScreen = screen,
+    options: SaveDraftOptions = {},
+  ) {
+    const trackSaving = options.trackSaving !== false;
+    if (trackSaving) setSaving(true);
     setError(null);
     try {
       const draft = {
@@ -329,7 +383,7 @@ export function SectionFlow({
       setError('Network error while saving mindset draft');
       return false;
     } finally {
-      setSaving(false);
+      if (trackSaving) setSaving(false);
     }
   }
 
@@ -399,8 +453,10 @@ export function SectionFlow({
 
   async function saveCapabilityDraft(
     nextScreen: string = screen === 'form' ? capabilityPage : screen,
+    options: SaveDraftOptions = {},
   ) {
-    setSaving(true);
+    const trackSaving = options.trackSaving !== false;
+    if (trackSaving) setSaving(true);
     setError(null);
     try {
       const response = await fetch('/api/founder-fit/steps/capability', {
@@ -419,7 +475,7 @@ export function SectionFlow({
       setError('Network error while saving capability draft');
       return false;
     } finally {
-      setSaving(false);
+      if (trackSaving) setSaving(false);
     }
   }
 
@@ -454,7 +510,7 @@ export function SectionFlow({
     if (capabilityPageIndex > 0) {
       const prev = CAPABILITY_FORM_PAGE_IDS[capabilityPageIndex - 1];
       setCapabilityPage(prev);
-      void saveCapabilityDraft(prev);
+      void saveCapabilityDraft(prev, { trackSaving: false });
       return;
     }
     setScreen('explainer');
@@ -500,8 +556,12 @@ export function SectionFlow({
     return scoreCompetencies({ draft: parsed.data, stage1: profileDraft });
   }, [capabilityDraft, profileDraft]);
 
-  async function saveFmfDraft(nextScreen: string = screen === 'form' ? fmfPage : screen) {
-    setSaving(true);
+  async function saveFmfDraft(
+    nextScreen: string = screen === 'form' ? fmfPage : screen,
+    options: SaveDraftOptions = {},
+  ) {
+    const trackSaving = options.trackSaving !== false;
+    if (trackSaving) setSaving(true);
     setError(null);
     try {
       const response = await fetch('/api/founder-fit/steps/fmf', {
@@ -520,7 +580,7 @@ export function SectionFlow({
       setError('Network error while saving FMF draft');
       return false;
     } finally {
-      setSaving(false);
+      if (trackSaving) setSaving(false);
     }
   }
 
@@ -555,10 +615,22 @@ export function SectionFlow({
     if (fmfPageIndex > 0) {
       const prev = FMF_FORM_PAGE_IDS[fmfPageIndex - 1];
       setFmfPage(prev);
-      void saveFmfDraft(prev);
+      void saveFmfDraft(prev, { trackSaving: false });
       return;
     }
     setScreen('explainer');
+  }
+
+  async function continueMindsetFromDiagnosis() {
+    const saved = await saveMindsetDraft('report');
+    if (!saved) return;
+    setScreen('report');
+  }
+
+  async function continueFmfFromDiagnosis() {
+    const saved = await saveFmfDraft('report');
+    if (!saved) return;
+    setScreen('report');
   }
 
   async function lockPhase1() {
@@ -690,19 +762,44 @@ export function SectionFlow({
           {founderFitStepper.sections.map((section, index) => {
             const active = section.id === sectionId;
             const complete = index < sectionIndex || sectionComplete(section.id);
+            const reachable = canVisitSection(index);
             return (
               <Box
                 key={section.id}
                 id={dashboardIds.stepper.step(section.id)}
+                component={reachable ? 'button' : 'span'}
+                type={reachable ? 'button' : undefined}
                 aria-current={active ? 'step' : undefined}
+                aria-disabled={!reachable}
+                onClick={
+                  reachable
+                    ? () => goToSection(section.id as FounderFitSectionId)
+                    : undefined
+                }
                 sx={{
+                  appearance: 'none',
+                  border: 0,
                   px: 1.5,
                   py: 0.75,
                   borderRadius: 999,
-                  bgcolor: active ? 'primary.main' : complete ? 'rgba(99,102,241,0.12)' : 'grey.100',
-                  color: active ? 'primary.contrastText' : 'text.primary',
+                  bgcolor: active
+                    ? 'primary.main'
+                    : complete
+                      ? 'rgba(99,102,241,0.12)'
+                      : 'grey.100',
+                  color: active
+                    ? 'primary.contrastText'
+                    : reachable
+                      ? 'text.primary'
+                      : 'text.disabled',
                   typography: 'body2',
                   fontWeight: active ? 700 : 500,
+                  cursor: reachable ? 'pointer' : 'default',
+                  '&:hover': reachable
+                    ? {
+                        bgcolor: active ? 'primary.dark' : 'rgba(99,102,241,0.2)',
+                      }
+                    : undefined,
                 }}
               >
                 {index + 1}. {section.label}
@@ -726,8 +823,10 @@ export function SectionFlow({
           >
             {profileFormPages.map((page, index) => {
               const active = screen === 'form' && page.id === profilePage;
-              const complete = index < profilePageIndex || screen === 'diagnosis';
-              const reachable = index <= profilePageIndex || screen === 'diagnosis';
+              const complete =
+                index < profilePageIndex || screen === 'diagnosis' || screen === 'report';
+              const reachable =
+                index <= profilePageIndex || screen === 'diagnosis' || screen === 'report';
               return (
                 <React.Fragment key={page.id}>
                   {index > 0 ? (
@@ -751,7 +850,7 @@ export function SectionFlow({
                             setError(null);
                             setProfilePage(page.id);
                             setScreen('form');
-                            void saveProfileDraft(page.id);
+                            void saveProfileDraft(page.id, { trackSaving: false });
                           }
                         : undefined
                     }
@@ -769,6 +868,66 @@ export function SectionFlow({
                         : complete
                           ? 'success.main'
                           : 'text.secondary',
+                      '&:hover': reachable ? { color: 'primary.main' } : undefined,
+                    }}
+                  >
+                    {index + 1}. {page.label}
+                  </Box>
+                </React.Fragment>
+              );
+            })}
+          </Box>
+        ) : null}
+
+        {sectionId === 'mindset' && (screen === 'diagnosis' || screen === 'report') ? (
+          <Box
+            component="nav"
+            aria-label="Mindset diagnosis pages"
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: 0.75,
+              rowGap: 0.5,
+              mt: 1.25,
+            }}
+          >
+            {(
+              [
+                { id: 'diagnosis' as const, label: 'Diagnosis' },
+                { id: 'report' as const, label: 'Report' },
+              ] as const
+            ).map((page, index) => {
+              const active = screen === page.id;
+              const reachable = screen === 'report' || page.id === 'diagnosis' || mindsetLocked;
+              return (
+                <React.Fragment key={page.id}>
+                  {index > 0 ? (
+                    <Typography
+                      component="span"
+                      variant="caption"
+                      color="text.disabled"
+                      aria-hidden
+                      sx={{ userSelect: 'none' }}
+                    >
+                      &gt;
+                    </Typography>
+                  ) : null}
+                  <Box
+                    component={reachable ? 'button' : 'span'}
+                    type={reachable ? 'button' : undefined}
+                    aria-current={active ? 'step' : undefined}
+                    onClick={reachable ? () => setScreen(page.id) : undefined}
+                    sx={{
+                      appearance: 'none',
+                      border: 0,
+                      background: 'none',
+                      p: 0,
+                      m: 0,
+                      cursor: reachable ? 'pointer' : 'default',
+                      typography: 'caption',
+                      fontWeight: active ? 700 : 500,
+                      color: active ? 'primary.main' : 'text.secondary',
                       '&:hover': reachable ? { color: 'primary.main' } : undefined,
                     }}
                   >
@@ -795,8 +954,10 @@ export function SectionFlow({
           >
             {capabilityFormPages.map((page, index) => {
               const active = screen === 'form' && page.id === capabilityPage;
-              const complete = index < capabilityPageIndex || screen === 'diagnosis';
-              const reachable = index <= capabilityPageIndex || screen === 'diagnosis';
+              const complete =
+                index < capabilityPageIndex || screen === 'diagnosis' || screen === 'report';
+              const reachable =
+                index <= capabilityPageIndex || screen === 'diagnosis' || screen === 'report';
               return (
                 <React.Fragment key={page.id}>
                   {index > 0 ? (
@@ -820,7 +981,7 @@ export function SectionFlow({
                             setError(null);
                             setCapabilityPage(page.id);
                             setScreen('form');
-                            void saveCapabilityDraft(page.id);
+                            void saveCapabilityDraft(page.id, { trackSaving: false });
                           }
                         : undefined
                     }
@@ -849,7 +1010,7 @@ export function SectionFlow({
           </Box>
         ) : null}
 
-        {sectionId === 'fmf' && screen !== 'explainer' ? (
+        {sectionId === 'fmf' && screen === 'form' ? (
           <Box
             component="nav"
             aria-label="FMF domain anchor pages"
@@ -863,9 +1024,9 @@ export function SectionFlow({
             }}
           >
             {fmfFormPages.map((page, index) => {
-              const active = screen === 'form' && page.id === fmfPage;
-              const complete = index < fmfPageIndex || screen === 'diagnosis';
-              const reachable = index <= fmfPageIndex || screen === 'diagnosis';
+              const active = page.id === fmfPage;
+              const complete = index < fmfPageIndex;
+              const reachable = index <= fmfPageIndex;
               return (
                 <React.Fragment key={page.id}>
                   {index > 0 ? (
@@ -889,7 +1050,7 @@ export function SectionFlow({
                             setError(null);
                             setFmfPage(page.id);
                             setScreen('form');
-                            void saveFmfDraft(page.id);
+                            void saveFmfDraft(page.id, { trackSaving: false });
                           }
                         : undefined
                     }
@@ -907,6 +1068,66 @@ export function SectionFlow({
                         : complete
                           ? 'success.main'
                           : 'text.secondary',
+                      '&:hover': reachable ? { color: 'primary.main' } : undefined,
+                    }}
+                  >
+                    {index + 1}. {page.label}
+                  </Box>
+                </React.Fragment>
+              );
+            })}
+          </Box>
+        ) : null}
+
+        {sectionId === 'fmf' && (screen === 'diagnosis' || screen === 'report') ? (
+          <Box
+            component="nav"
+            aria-label="FMF diagnosis pages"
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: 0.75,
+              rowGap: 0.5,
+              mt: 1.25,
+            }}
+          >
+            {(
+              [
+                { id: 'diagnosis' as const, label: 'Diagnosis' },
+                { id: 'report' as const, label: 'Report' },
+              ] as const
+            ).map((page, index) => {
+              const active = screen === page.id;
+              const reachable = screen === 'report' || page.id === 'diagnosis' || phase1Locked;
+              return (
+                <React.Fragment key={page.id}>
+                  {index > 0 ? (
+                    <Typography
+                      component="span"
+                      variant="caption"
+                      color="text.disabled"
+                      aria-hidden
+                      sx={{ userSelect: 'none' }}
+                    >
+                      &gt;
+                    </Typography>
+                  ) : null}
+                  <Box
+                    component={reachable ? 'button' : 'span'}
+                    type={reachable ? 'button' : undefined}
+                    aria-current={active ? 'step' : undefined}
+                    onClick={reachable ? () => setScreen(page.id) : undefined}
+                    sx={{
+                      appearance: 'none',
+                      border: 0,
+                      background: 'none',
+                      p: 0,
+                      m: 0,
+                      cursor: reachable ? 'pointer' : 'default',
+                      typography: 'caption',
+                      fontWeight: active ? 700 : 500,
+                      color: active ? 'primary.main' : 'text.secondary',
                       '&:hover': reachable ? { color: 'primary.main' } : undefined,
                     }}
                   >
@@ -968,16 +1189,13 @@ export function SectionFlow({
               sectionIndex > 0
                 ? () => {
                     const prev = founderFitStepper.sections[sectionIndex - 1];
-                    setSectionId(prev.id as FounderFitSectionId);
-                    if (prev.id === 'profile' && profileLocked) setScreen('diagnosis');
-                    else if (prev.id === 'mindset' && mindsetLocked) setScreen('diagnosis');
-                    else if (prev.id === 'capability' && capabilityLocked) setScreen('diagnosis');
-                    else if (prev.id === 'fmf' && phase1Locked) setScreen('diagnosis');
-                    else {
+                    goToSection(prev.id as FounderFitSectionId);
+                    if (!sectionComplete(prev.id)) {
                       setScreen('form');
                       if (prev.id === 'profile') setProfilePage('scope');
                       if (prev.id === 'capability') setCapabilityPage('ikigai');
                       if (prev.id === 'fmf') setFmfPage('value');
+                      if (prev.id === 'mindset') setScreen('form');
                     }
                   }
                 : undefined
@@ -1012,7 +1230,7 @@ export function SectionFlow({
             <Button
               id={ids.continue}
               variant="contained"
-              disabled={saving || profileLocked}
+              disabled={saving}
               onClick={() => continueProfilePage()}
             >
               {profilePage === 'scope'
@@ -1048,7 +1266,7 @@ export function SectionFlow({
             <Button
               id={ids.continue}
               variant="contained"
-              disabled={saving || mindsetLocked || !profileLocked}
+              disabled={saving || !profileLocked}
               onClick={() => continueMindsetToDiagnosis()}
             >
               {mindsetFormCopy.continueDiagnosisLabel}
@@ -1082,7 +1300,7 @@ export function SectionFlow({
             <Button
               id={ids.continue}
               variant="contained"
-              disabled={saving || capabilityLocked || !mindsetLocked}
+              disabled={saving || !mindsetLocked}
               onClick={() => continueCapabilityPage()}
             >
               {capabilityPage === 'ikigai'
@@ -1120,11 +1338,7 @@ export function SectionFlow({
               id={ids.continue}
               type="button"
               variant="contained"
-              disabled={
-                saving ||
-                phase1Locked ||
-                Boolean(validateFmfFormPage(fmfPage, fmfDraft))
-              }
+              disabled={saving || Boolean(validateFmfFormPage(fmfPage, fmfDraft))}
               onClick={() => continueFmfPage()}
             >
               {fmfPage === 'value'
@@ -1147,7 +1361,6 @@ export function SectionFlow({
             <Button
               id={ids.back}
               variant="outlined"
-              disabled={profileLocked}
               onClick={() => {
                 setProfilePage('scope');
                 setScreen('form');
@@ -1158,10 +1371,16 @@ export function SectionFlow({
             <Button
               id={ids.continue}
               variant="contained"
-              disabled={saving || profileLocked}
-              onClick={() => lockProfile()}
+              disabled={saving}
+              onClick={() => {
+                if (profileLocked) {
+                  goNextSection();
+                  return;
+                }
+                void lockProfile();
+              }}
             >
-              {profileLocked ? 'Profile locked' : profileFormCopy.lockLabel}
+              {profileLocked ? 'Continue to Mindset' : profileFormCopy.lockLabel}
             </Button>
           </Stack>
         </>
@@ -1170,14 +1389,7 @@ export function SectionFlow({
       {screen === 'diagnosis' && sectionId === 'mindset' ? (
         <>
           {mindsetScore ? (
-            <MindsetDiagnosis
-              score={mindsetScore}
-              acknowledged={Boolean(mindsetDraft.acknowledged)}
-              onAcknowledgeChange={(next) => {
-                setMindsetDraft({ ...mindsetDraft, acknowledged: next });
-                setError(null);
-              }}
-            />
+            <MindsetDiagnosis score={mindsetScore} />
           ) : (
             <Alert severity="warning">Complete all anchors and probes to see diagnosis.</Alert>
           )}
@@ -1187,21 +1399,63 @@ export function SectionFlow({
             </Alert>
           ) : null}
           <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
-            <Button
-              id={ids.back}
-              variant="outlined"
-              disabled={mindsetLocked}
-              onClick={() => setScreen('form')}
-            >
+            <Button id={ids.back} variant="outlined" onClick={() => setScreen('form')}>
               Back
             </Button>
             <Button
               id={ids.continue}
               variant="contained"
-              disabled={saving || mindsetLocked || !mindsetScore}
-              onClick={() => lockMindset()}
+              disabled={saving || !mindsetScore}
+              onClick={() => {
+                if (mindsetLocked) {
+                  setScreen('report');
+                  return;
+                }
+                void continueMindsetFromDiagnosis();
+              }}
             >
-              {mindsetLocked ? 'Mindset locked' : mindsetFormCopy.lockLabel}
+              {mindsetFormCopy.continueReportLabel}
+            </Button>
+          </Stack>
+        </>
+      ) : null}
+
+      {screen === 'report' && sectionId === 'mindset' ? (
+        <>
+          {mindsetScore ? (
+            <MindsetArchetypeReport
+              score={mindsetScore}
+              acknowledged={Boolean(mindsetDraft.acknowledged)}
+              onAcknowledgeChange={(next) => {
+                setMindsetDraft({ ...mindsetDraft, acknowledged: next });
+                setError(null);
+              }}
+            />
+          ) : (
+            <Alert severity="warning">Complete all anchors and probes to see the report.</Alert>
+          )}
+          {error ? (
+            <Alert id={ids.error} severity="error" sx={{ mt: 2 }}>
+              {error}
+            </Alert>
+          ) : null}
+          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
+            <Button id={ids.back} variant="outlined" onClick={() => setScreen('diagnosis')}>
+              Back
+            </Button>
+            <Button
+              id={ids.continue}
+              variant="contained"
+              disabled={saving || !mindsetScore}
+              onClick={() => {
+                if (mindsetLocked) {
+                  goNextSection();
+                  return;
+                }
+                void lockMindset();
+              }}
+            >
+              {mindsetLocked ? 'Continue to Capability' : mindsetFormCopy.lockLabel}
             </Button>
           </Stack>
         </>
@@ -1249,7 +1503,6 @@ export function SectionFlow({
             <Button
               id={ids.back}
               variant="outlined"
-              disabled={capabilityLocked}
               onClick={() => {
                 setCapabilityPage('ikigai');
                 setScreen('form');
@@ -1260,10 +1513,16 @@ export function SectionFlow({
             <Button
               id={ids.continue}
               variant="contained"
-              disabled={saving || capabilityLocked || !capabilityScore}
-              onClick={() => lockCapability()}
+              disabled={saving || !capabilityScore}
+              onClick={() => {
+                if (capabilityLocked) {
+                  goNextSection();
+                  return;
+                }
+                void lockCapability();
+              }}
             >
-              {capabilityLocked ? 'Capability locked' : capabilityFormCopy.lockLabel}
+              {capabilityLocked ? 'Continue to FMF' : capabilityFormCopy.lockLabel}
             </Button>
           </Stack>
         </>
@@ -1272,12 +1531,61 @@ export function SectionFlow({
       {screen === 'diagnosis' && sectionId === 'fmf' ? (
         <>
           {fmfMaster ? (
-            <FmfDiagnosis master={fmfMaster} domainAnchors={fmfDraft.anchors} />
+            <FmfDiagnosis master={fmfMaster} />
           ) : (
             <Alert severity="warning">
               {fmfPreview.blockers.length
                 ? fmfPreview.blockers.join(' ')
                 : 'Complete domain anchors and prior stages to preview FMF diagnosis.'}
+            </Alert>
+          )}
+          {error ? (
+            <Alert id={ids.error} severity="error" sx={{ mt: 2 }}>
+              {error}
+            </Alert>
+          ) : null}
+          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
+            <Button
+              id={ids.back}
+              variant="outlined"
+              onClick={() => {
+                setFmfPage('value');
+                setScreen('form');
+              }}
+            >
+              Back
+            </Button>
+            <Button
+              id={ids.continue}
+              variant="contained"
+              disabled={saving || !fmfMaster}
+              onClick={() => {
+                if (phase1Locked) {
+                  setScreen('report');
+                  return;
+                }
+                void continueFmfFromDiagnosis();
+              }}
+            >
+              {fmfFormCopy.continueReportLabel}
+            </Button>
+          </Stack>
+        </>
+      ) : null}
+
+      {screen === 'report' && sectionId === 'fmf' ? (
+        <>
+          {fmfMaster ? (
+            <FmfSynthesisReport
+              id={`${ids.diagnosis}-report`}
+              master={fmfMaster}
+              domainAnchors={fmfDraft.anchors}
+            />
+          ) : (
+            <Alert severity="warning">
+              {fmfPreview.blockers.length
+                ? fmfPreview.blockers.join(' ')
+                : 'Complete domain anchors and prior stages to preview the FMF report.'}
             </Alert>
           )}
           {error ? (
@@ -1291,22 +1599,17 @@ export function SectionFlow({
             </Alert>
           ) : null}
           <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
-            <Button
-              id={ids.back}
-              variant="outlined"
-              disabled={phase1Locked}
-              onClick={() => {
-                setFmfPage('value');
-                setScreen('form');
-              }}
-            >
+            <Button id={ids.back} variant="outlined" onClick={() => setScreen('diagnosis')}>
               Back
             </Button>
             <Button
               id={ids.continue}
               variant="contained"
-              disabled={saving || phase1Locked || !fmfMaster}
-              onClick={() => lockPhase1()}
+              disabled={saving || !fmfMaster || (phase1Locked && !ideationUnlocked)}
+              onClick={() => {
+                if (phase1Locked) return;
+                void lockPhase1();
+              }}
             >
               {phase1Locked ? 'Phase 1 locked' : fmfFormCopy.lockLabel}
             </Button>
