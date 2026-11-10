@@ -11,6 +11,7 @@ import {
 } from '@/lib/founder-fit/artifacts/stage1-schema';
 import {
   STAGE2_ARTIFACT_KEY,
+  coerceStage2Draft,
   emptyStage2Draft,
   type Stage2MindsetComplete,
   type Stage2MindsetDraft,
@@ -165,11 +166,26 @@ export async function POST(request: NextRequest) {
   ]);
 
   const stage1 = extractDraft<Stage1ProfileDraft>(a1?.payload, emptyStage1Draft);
-  const stage2 = extractDraft<Stage2MindsetDraft>(a2?.payload, emptyStage2Draft) as Stage2MindsetComplete;
+  const stage2Draft = coerceStage2Draft(
+    extractDraft<Stage2MindsetDraft>(a2?.payload, emptyStage2Draft),
+  );
   const stage3 = extractDraft<Stage3CapabilityDraft>(
     a3?.payload,
     emptyStage3Draft,
   ) as Stage3CapabilityComplete;
+
+  // Align selectedProbeIds to locked answers so regenerated probe sets cannot break Phase 1 lock.
+  const lockedProbeIds =
+    stage2Draft.probeAnswers?.length === 5
+      ? stage2Draft.probeAnswers.map((row) => row.probeId)
+      : stage2Draft.selectedProbeIds || [];
+  const stage2 = {
+    ...stage2Draft,
+    selectedProbeIds: lockedProbeIds,
+    probeAnswers: (stage2Draft.probeAnswers || []).filter((row) =>
+      lockedProbeIds.includes(row.probeId),
+    ),
+  } as Stage2MindsetComplete;
 
   const master = buildPhase1Master({
     stage1,

@@ -12,7 +12,10 @@ export function buildStage3LockedPayload(
 ) {
   return {
     stage_3_capability_passion: {
-      verified_competencies: score.rows.map((row) => ({
+      verified_competencies: Object.fromEntries(
+        score.rows.map((row) => [row.id, row.verified]),
+      ),
+      verified_competency_details: score.rows.map((row) => ({
         id: row.id,
         self: row.self,
         resume_signal: row.resumeSignal,
@@ -20,9 +23,32 @@ export function buildStage3LockedPayload(
         verified: row.verified,
         band: row.band,
       })),
-      classified_capabilities: score.classified,
-      assigned_mitigation_playbook: score.playbook,
-      ikigai_passion_synthesis: draft.ikigai,
+      classified_capabilities: {
+        superpowers: score.classified.superpowers.map(
+          (id) =>
+            `${id} (Verified Score: ${score.rows.find((row) => row.id === id)?.verified ?? 0})`,
+        ),
+        core_strengths: score.classified.core.map(
+          (id) =>
+            `${id} (Verified Score: ${score.rows.find((row) => row.id === id)?.verified ?? 0})`,
+        ),
+        execution_gaps: score.classified.gaps.map(
+          (id) =>
+            `${id} (Verified Score: ${score.rows.find((row) => row.id === id)?.verified ?? 0})`,
+        ),
+      },
+      assigned_mitigation_playbook: score.playbook.map((row) => ({
+        gap: row.gap,
+        agent_delegation: row.agent,
+        fractional_advisory: row.fractional,
+        cofounder_recruitment: row.cofounder,
+        founder_upskilling: row.upskill,
+      })),
+      ikigai_passion_synthesis: {
+        zero_capital_domain: draft.ikigai.zeroCapitalProblem,
+        zero_income_resilience_domain: draft.ikigai.zeroIncomeResilience,
+        effortless_work_area: draft.ikigai.effortlessWork,
+      },
       diagnostic_summary: score.diagnosticSummary,
     },
   };

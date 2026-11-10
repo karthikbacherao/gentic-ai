@@ -9,6 +9,7 @@ export type Stage1ProbeContext = {
   /** Heuristic: domain tenure text mentions 5+ years or numeric ≥5. */
   domainTenureYears?: number | null;
   domainTenureText?: string | null;
+  techStackText?: string | null;
 };
 
 export type GeneratedProbe = {
@@ -25,10 +26,10 @@ const WARM_LABELS: Record<string, string> = {
   '25_plus': '25+',
 };
 
-const COMMITMENT_LABELS: Record<string, string> = {
-  full_time: 'full-time',
-  part_time: 'part-time',
-  side_hustle: 'side-hustle',
+const COMMITMENT_HOURS: Record<string, string> = {
+  full_time: '40+h/week',
+  part_time: '15–30h/week',
+  side_hustle: '<15h/week',
 };
 
 const SUPERPOWER_LABELS: Record<string, string> = {
@@ -36,6 +37,12 @@ const SUPERPOWER_LABELS: Record<string, string> = {
   enterprise_sales: 'enterprise sales',
   product_ux: 'product / UX',
   domain_ops: 'domain ops',
+};
+
+const FINANCIAL_TARGET_LABELS: Record<string, string> = {
+  venture_scale: 'venture-scale outcomes',
+  bootstrapped_cashflow: '$20k/month MRR',
+  side_hustle: 'side-hustle income',
 };
 
 function interpolate(template: string, vars: Record<string, string>): string {
@@ -61,12 +68,24 @@ function isTechTierHigh(superpower?: string | null): boolean {
 export function generateMindsetProbes(context: Stage1ProbeContext): GeneratedProbe[] {
   const tenureYears =
     context.domainTenureYears ?? inferDomainTenureYears(context.domainTenureText);
+  const domainSignal =
+    context.domainTenureText?.trim() ||
+    (tenureYears
+      ? `you managed operations across roughly ${tenureYears}+ years of domain tenure`
+      : 'you managed operations in a prior employer domain');
+  const techSignal =
+    context.techStackText?.trim() ||
+    'custom AI pipeline architectures and WebSockets engines';
+
   const vars = {
     superpower: SUPERPOWER_LABELS[context.functionalSuperpower || ''] || 'technical',
     warm_network: WARM_LABELS[context.warmNetworkBand || ''] || 'limited',
-    commitment: COMMITMENT_LABELS[context.commitmentLevel || ''] || 'part-time',
-    venture_archetype: (context.ventureArchetype || 'venture').replace(/_/g, ' '),
+    commitment_hours: COMMITMENT_HOURS[context.commitmentLevel || ''] || '15–30h/week',
+    financial_target:
+      FINANCIAL_TARGET_LABELS[context.ventureArchetype || ''] || '$20k/month MRR',
     pushback: context.pushbackIntensity || 'moderate',
+    domain_tenure_signal: domainSignal,
+    tech_stack_signal: techSignal,
   };
 
   const selected: GeneratedProbe[] = [
@@ -78,7 +97,7 @@ export function generateMindsetProbes(context: Stage1ProbeContext): GeneratedPro
     },
   ];
 
-  // Priority: distinctive Stage 1 signals first (max one tech + one tenure), then fillers.
+  // Priority: one tech + one tenure signal first, then commitment/pushback, then secondary audits.
   const candidates: Array<{ id: keyof typeof mindsetProbeTemplates; when: boolean }> = [
     { id: 'solution_first_bias', when: isTechTierHigh(context.functionalSuperpower) },
     { id: 'n1_employer_bias', when: (tenureYears ?? 0) >= 5 },
@@ -110,12 +129,12 @@ export function generateMindsetProbes(context: Stage1ProbeContext): GeneratedPro
     });
   }
 
-  // Fill remaining with distribution_wedge / gatekeeper fallbacks if rules under-fired.
   const fillers: Array<keyof typeof mindsetProbeTemplates> = [
     'distribution_wedge',
     'gatekeeper_receptivity',
     'scope_compression',
     'solution_first_bias',
+    'n1_employer_bias',
   ];
   for (const id of fillers) {
     if (selected.length >= 5) break;

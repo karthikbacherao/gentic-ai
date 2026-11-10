@@ -45,16 +45,13 @@ async function main() {
     },
   });
 
+  // Reset progress to a clean Founder Fit start (upsert+empty update leaves stale steps).
+  await prisma.founderStageProgress.deleteMany({
+    where: { tenantId, userId: user.userId },
+  });
   for (const stageId of DASHBOARD_STAGE_IDS) {
-    await prisma.founderStageProgress.upsert({
-      where: {
-        tenantId_userId_stageId: {
-          tenantId,
-          userId: user.userId,
-          stageId,
-        },
-      },
-      create: {
+    await prisma.founderStageProgress.create({
+      data: {
         tenantId,
         userId: user.userId,
         stageId,
@@ -62,7 +59,6 @@ async function main() {
         currentStep: stageId === 'founder_fit' ? 'profile' : null,
         currentScreen: stageId === 'founder_fit' ? 'explainer' : null,
       },
-      update: {},
     });
   }
 

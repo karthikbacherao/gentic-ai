@@ -41,11 +41,11 @@ function weakStage1() {
 
 const stage2: Stage2MindsetComplete = {
   anchors: {
-    spark: 'build_tech',
-    pivotPersist: 'iterate_narrow',
-    speedPerfection: 'craft_first',
-    allocation50k: 'build_product',
-    defensibilityLocus: 'tech_moat',
+    spark: 'tech_driven',
+    pivotPersist: 'tech_driven',
+    speedPerfection: 'uncomfortable',
+    allocation50k: 'tech_driven',
+    defensibilityLocus: 'tech_driven',
   },
   selectedProbeIds: [
     'zero_income_resilience',
@@ -85,7 +85,7 @@ const stage4Venture: Stage4FmfComplete = {
   anchors: {
     broadIndustry: 'b2b_saas',
     buyerClass: 'enterprise',
-    primaryValueVector: 'speed_automation',
+    primaryValueVector: 'workflow_productivity',
   },
 };
 

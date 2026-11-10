@@ -23,6 +23,8 @@ type Props = {
 
 export function MindsetArchetypeForm({ value, probes, error, onChange }: Props) {
   const ids = founderFitIds.section('mindset');
+  const prompts = mindsetFormCopy.prompts;
+  const titles = mindsetFormCopy.anchorTitles;
 
   function setAnchor<K extends keyof Stage2MindsetDraft['anchors']>(
     key: K,
@@ -56,95 +58,129 @@ export function MindsetArchetypeForm({ value, probes, error, onChange }: Props) 
         </Alert>
       ) : null}
 
-      <Typography variant="h6" fontWeight={700} gutterBottom>
+      <Typography variant="h6" fontWeight={800} gutterBottom>
         {mindsetFormCopy.anchorsTitle}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {mindsetFormCopy.anchorsHelp}
       </Typography>
 
-      <Stack spacing={2} sx={{ mb: 4 }}>
-        <LabeledRadioGroup
-          id={ids.field('spark')}
-          labelId={ids.fieldLabel('spark')}
-          name="spark"
-          label="What sparks you most as a founder?"
-          value={value.anchors.spark || ''}
-          options={mindsetAnchorOptions.spark}
-          onChange={(next) => setAnchor('spark', next as NonNullable<Stage2MindsetDraft['anchors']['spark']>)}
-          required
-        />
-        <LabeledRadioGroup
-          id={ids.field('pivot-persist')}
-          labelId={ids.fieldLabel('pivot-persist')}
-          name="pivotPersist"
-          label="When evidence conflicts with your thesis, you tend to…"
-          value={value.anchors.pivotPersist || ''}
-          options={mindsetAnchorOptions.pivotPersist}
-          onChange={(next) =>
-            setAnchor('pivotPersist', next as NonNullable<Stage2MindsetDraft['anchors']['pivotPersist']>)
-          }
-          required
-        />
-        <LabeledRadioGroup
-          id={ids.field('speed-perfection')}
-          labelId={ids.fieldLabel('speed-perfection')}
-          name="speedPerfection"
-          label="Speed vs perfection default"
-          value={value.anchors.speedPerfection || ''}
-          options={mindsetAnchorOptions.speedPerfection}
-          onChange={(next) =>
-            setAnchor(
-              'speedPerfection',
-              next as NonNullable<Stage2MindsetDraft['anchors']['speedPerfection']>,
-            )
-          }
-          required
-        />
-        <LabeledRadioGroup
-          id={ids.field('allocation-50k')}
-          labelId={ids.fieldLabel('allocation-50k')}
-          name="allocation50k"
-          label="If you had $50k to allocate tomorrow, you would primarily…"
-          value={value.anchors.allocation50k || ''}
-          options={mindsetAnchorOptions.allocation50k}
-          onChange={(next) =>
-            setAnchor('allocation50k', next as NonNullable<Stage2MindsetDraft['anchors']['allocation50k']>)
-          }
-          required
-        />
-        <LabeledRadioGroup
-          id={ids.field('defensibility')}
-          labelId={ids.fieldLabel('defensibility')}
-          name="defensibilityLocus"
-          label="Where do you believe defensibility will come from?"
-          value={value.anchors.defensibilityLocus || ''}
-          options={mindsetAnchorOptions.defensibilityLocus}
-          onChange={(next) =>
-            setAnchor(
-              'defensibilityLocus',
-              next as NonNullable<Stage2MindsetDraft['anchors']['defensibilityLocus']>,
-            )
-          }
-          required
-        />
+      <Stack spacing={3} sx={{ mb: 4 }}>
+        <Box>
+          <Typography variant="overline" color="text.secondary">
+            {titles.spark}
+          </Typography>
+          <LabeledRadioGroup
+            id={ids.field('spark')}
+            labelId={ids.fieldLabel('spark')}
+            name="spark"
+            label={prompts.spark}
+            value={value.anchors.spark || ''}
+            options={mindsetAnchorOptions.spark}
+            onChange={(next) =>
+              setAnchor('spark', next as NonNullable<Stage2MindsetDraft['anchors']['spark']>)
+            }
+            required
+          />
+        </Box>
+        <Box>
+          <Typography variant="overline" color="text.secondary">
+            {titles.pivotPersist}
+          </Typography>
+          <LabeledRadioGroup
+            id={ids.field('pivot-persist')}
+            labelId={ids.fieldLabel('pivot-persist')}
+            name="pivotPersist"
+            label={prompts.pivotPersist}
+            value={value.anchors.pivotPersist || ''}
+            options={mindsetAnchorOptions.pivotPersist}
+            onChange={(next) =>
+              setAnchor(
+                'pivotPersist',
+                next as NonNullable<Stage2MindsetDraft['anchors']['pivotPersist']>,
+              )
+            }
+            required
+          />
+        </Box>
+        <Box>
+          <Typography variant="overline" color="text.secondary">
+            {titles.speedPerfection}
+          </Typography>
+          <LabeledRadioGroup
+            id={ids.field('speed-perfection')}
+            labelId={ids.fieldLabel('speed-perfection')}
+            name="speedPerfection"
+            label={prompts.speedPerfection}
+            value={value.anchors.speedPerfection || ''}
+            options={mindsetAnchorOptions.speedPerfection}
+            onChange={(next) =>
+              setAnchor(
+                'speedPerfection',
+                next as NonNullable<Stage2MindsetDraft['anchors']['speedPerfection']>,
+              )
+            }
+            required
+          />
+        </Box>
+        <Box>
+          <Typography variant="overline" color="text.secondary">
+            {titles.allocation50k}
+          </Typography>
+          <LabeledRadioGroup
+            id={ids.field('allocation-50k')}
+            labelId={ids.fieldLabel('allocation-50k')}
+            name="allocation50k"
+            label={prompts.allocation50k}
+            value={value.anchors.allocation50k || ''}
+            options={mindsetAnchorOptions.allocation50k}
+            onChange={(next) =>
+              setAnchor(
+                'allocation50k',
+                next as NonNullable<Stage2MindsetDraft['anchors']['allocation50k']>,
+              )
+            }
+            required
+          />
+        </Box>
+        <Box>
+          <Typography variant="overline" color="text.secondary">
+            {titles.defensibilityLocus}
+          </Typography>
+          <LabeledRadioGroup
+            id={ids.field('defensibility')}
+            labelId={ids.fieldLabel('defensibility')}
+            name="defensibilityLocus"
+            label={prompts.defensibilityLocus}
+            value={value.anchors.defensibilityLocus || ''}
+            options={mindsetAnchorOptions.defensibilityLocus}
+            onChange={(next) =>
+              setAnchor(
+                'defensibilityLocus',
+                next as NonNullable<Stage2MindsetDraft['anchors']['defensibilityLocus']>,
+              )
+            }
+            required
+          />
+        </Box>
       </Stack>
 
-      <Typography variant="h6" fontWeight={700} gutterBottom>
+      <Typography variant="h6" fontWeight={800} gutterBottom>
         {mindsetFormCopy.probesTitle}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {mindsetFormCopy.probesHelp}
       </Typography>
 
-      <Stack spacing={2}>
+      <Stack spacing={3}>
         {probes.map((probe) => (
           <LabeledTextField
             key={probe.id}
             id={ids.field(`probe-${probe.id}`)}
             name={`probe-${probe.id}`}
-            label={`${probe.theme}`}
-            helperText={probe.prompt}
+            label={probe.prompt}
+            helperText={probe.theme}
+            presentation="question"
             value={answerFor(probe.id)}
             onChange={(next) => setProbeAnswer(probe.id, next)}
             required

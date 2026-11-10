@@ -87,17 +87,11 @@ export const stage1ProfileCompleteSchema = z
   })
   .superRefine((data, ctx) => {
     const hasResume = Boolean(data.uploadId || data.resumeFilename);
-    const hasLink = Boolean(
-      data.links.linkedinUrl ||
-        data.links.githubUrl ||
-        data.links.portfolioUrl ||
-        data.links.twitterUrl,
-    );
-    if (!hasResume && !hasLink) {
+    if (!hasResume) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Upload a resume or add at least one professional link.',
-        path: ['links'],
+        message: 'Upload a Resume/CV or detailed bio document to continue.',
+        path: ['uploadId'],
       });
     }
     if (!data.mirror.verifiedByFounder) {
@@ -114,6 +108,62 @@ export type Stage1ProfileComplete = z.infer<typeof stage1ProfileCompleteSchema>;
 
 export function emptyStage1Draft(): Stage1ProfileDraft {
   return stage1ProfileDraftSchema.parse({});
+}
+
+export const PROFILE_FORM_PAGE_IDS = [
+  'ingestion',
+  'mirror',
+  'baselines',
+  'scope',
+] as const;
+
+export type ProfileFormPageId = (typeof PROFILE_FORM_PAGE_IDS)[number];
+
+export function isProfileFormPageId(value: string | null | undefined): value is ProfileFormPageId {
+  return Boolean(value && (PROFILE_FORM_PAGE_IDS as readonly string[]).includes(value));
+}
+
+/** Page-level validation before advancing within Stage 1. */
+export function validateProfileFormPage(
+  page: ProfileFormPageId,
+  draft: Stage1ProfileDraft,
+): string | null {
+  if (page === 'ingestion') {
+    const hasResume = Boolean(draft.uploadId || draft.resumeFilename);
+    if (!hasResume) {
+      return 'Upload a Resume/CV or detailed bio document to continue.';
+    }
+    return null;
+  }
+
+  if (page === 'mirror') {
+    const mirror = profileMirrorSchema.safeParse(draft.mirror);
+    if (!mirror.success) {
+      return mirror.error.issues[0]?.message || 'Complete all Instant Profile Mirror fields.';
+    }
+    if (!draft.mirror.verifiedByFounder) {
+      return 'Confirm your Instant Profile Mirror before continuing.';
+    }
+    return null;
+  }
+
+  if (page === 'baselines') {
+    const baselines = profileBaselinesSchema.safeParse(draft.baselines);
+    if (!baselines.success) {
+      return baselines.error.issues[0]?.message || 'Complete all five unscrapable baseline inputs.';
+    }
+    return null;
+  }
+
+  const governance = profileGovernanceSchema.safeParse(draft.governance);
+  if (!governance.success) {
+    return governance.error.issues[0]?.message || 'Complete the Venture Scope & HBS questions.';
+  }
+  const agent = profileAgentModeSchema.safeParse(draft.agentMode);
+  if (!agent.success) {
+    return agent.error.issues[0]?.message || 'Select agent superpowers and pushback intensity.';
+  }
+  return null;
 }
 
 export function deriveKingScore(governance: {

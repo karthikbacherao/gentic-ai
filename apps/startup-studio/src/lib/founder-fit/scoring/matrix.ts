@@ -1,7 +1,7 @@
+import { fmfQuadrantCopy } from '@/cms/founder-fit';
 import type { Stage1ProfileDraft } from '@/lib/founder-fit/artifacts/stage1-schema';
 import type { Stage4FmfComplete } from '@/lib/founder-fit/artifacts/stage4-schema';
 import type { NfxScore } from './nfx';
-import { tierFromFmfPercent } from './nfx';
 
 export type FmfQuadrantId =
   | 'venture_sweet_spot'
@@ -17,25 +17,23 @@ export type MatrixPlacement = {
   marketScaleHigh: boolean;
   fmfHigh: boolean;
   quadrantGate: FmfGateColor;
-};
-
-const LABELS: Record<FmfQuadrantId, string> = {
-  venture_sweet_spot: 'Venture Sweet Spot',
-  niche_cash_flow: 'Niche Cash-Flow',
-  outbound_grind: 'Outbound Grind',
-  graveyard_trap: 'Graveyard Trap',
+  protocol: string;
+  strategicProfile: string;
 };
 
 function marketScaleHigh(stage1: Stage1ProfileDraft, anchors: Stage4FmfComplete['anchors']): boolean {
   if (stage1.governance?.ventureArchetype === 'venture_scale') return true;
   if (stage1.governance?.ventureArchetype === 'bootstrapped_cashflow') return false;
   if (stage1.governance?.ventureArchetype === 'side_hustle') return false;
-  // Fallback: enterprise / fintech / healthcare lean higher scale.
-  return ['fintech', 'healthcare', 'b2b_saas'].includes(anchors.broadIndustry);
+  if (anchors.buyerClass === 'enterprise') return true;
+  if (anchors.buyerClass === 'smb' || anchors.buyerClass === 'prosumer_developer') return false;
+  return ['fintech', 'healthtech', 'b2b_saas', 'devtools'].includes(anchors.broadIndustry);
 }
 
 /**
- * Market × FMF 2×2 placement from NFX composite + venture/domain market proxy.
+ * Market × FMF 2×2 placement.
+ * High FMF: NFX composite ≥ 3.8 · Low FMF: NFX composite < 3.5
+ * (3.5–3.79 treated as high-fit side with yellow tier handling).
  */
 export function placeOnFmfMatrix(input: {
   stage1: Stage1ProfileDraft;
@@ -43,8 +41,7 @@ export function placeOnFmfMatrix(input: {
   nfx: NfxScore;
 }): MatrixPlacement {
   const marketHigh = marketScaleHigh(input.stage1, input.anchors);
-  const tier = tierFromFmfPercent(input.nfx.fmfPercent);
-  const fmfHigh = tier !== 'weak';
+  const fmfHigh = input.nfx.composite >= 3.5;
 
   let quadrant: FmfQuadrantId;
   if (marketHigh && fmfHigh) quadrant = 'venture_sweet_spot';
@@ -57,14 +54,20 @@ export function placeOnFmfMatrix(input: {
       ? 'red'
       : quadrant === 'outbound_grind'
         ? 'yellow'
-        : 'green';
+        : quadrant === 'niche_cash_flow'
+          ? 'green'
+          : 'green';
+
+  const copy = fmfQuadrantCopy[quadrant];
 
   return {
     quadrant,
-    quadrantLabel: LABELS[quadrant],
+    quadrantLabel: copy.label,
     marketScaleHigh: marketHigh,
     fmfHigh,
     quadrantGate,
+    protocol: copy.protocol,
+    strategicProfile: copy.profile,
   };
 }
 
@@ -80,8 +83,24 @@ export function resolveGateColor(input: {
 }
 
 export const FMF_MATRIX_QUADRANTS = [
-  { id: 'niche_cash_flow', title: 'Niche Cash-Flow', blurb: 'High fit · lower scale' },
-  { id: 'venture_sweet_spot', title: 'Venture Sweet Spot', blurb: 'High fit · high scale' },
-  { id: 'graveyard_trap', title: 'Graveyard Trap', blurb: 'Low fit · low scale' },
-  { id: 'outbound_grind', title: 'Outbound Grind', blurb: 'Low fit · high scale' },
+  {
+    id: 'niche_cash_flow',
+    title: 'Niche Cash-Flow Zone',
+    blurb: 'Low scale · High FMF',
+  },
+  {
+    id: 'venture_sweet_spot',
+    title: 'Venture Sweet Spot',
+    blurb: 'High scale · High FMF',
+  },
+  {
+    id: 'graveyard_trap',
+    title: 'The Graveyard Trap',
+    blurb: 'Low scale · Low FMF',
+  },
+  {
+    id: 'outbound_grind',
+    title: 'The Outbound Grind',
+    blurb: 'High scale · Low FMF',
+  },
 ] as const;

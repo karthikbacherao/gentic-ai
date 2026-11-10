@@ -6,9 +6,9 @@ import { founderFitIds } from '@/cms/founder-fit';
 import { renderWithProviders, screen, waitFor } from '@/test-utils/render';
 
 const completeDraft = {
-  links: { linkedinUrl: 'https://linkedin.com/in/demo', githubUrl: '', portfolioUrl: '', twitterUrl: '' },
-  uploadId: null,
-  resumeFilename: null,
+  links: { linkedinUrl: '', githubUrl: '', portfolioUrl: '', twitterUrl: '' },
+  uploadId: 'upload_demo_resume',
+  resumeFilename: 'demo-resume.pdf',
   mirror: {
     domainTenure: '8 years B2B SaaS',
     techStack: 'Next.js',
@@ -75,8 +75,25 @@ describe('SectionFlow', () => {
     expect(document.getElementById(dashboardIds.stepper.step('capability'))).toBeTruthy();
     expect(document.getElementById(dashboardIds.stepper.step('fmf'))).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(document.getElementById(`${founderFitIds.section('profile').explainer}-welcome`)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Begin questionnaire/i }));
     expect(document.getElementById(founderFitIds.section('profile').form)).toBeTruthy();
+    expect(screen.getByText('Resume / Bio Ingestion')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => {
+      expect(screen.getByText('Instant Profile Mirror')).toBeTruthy();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => {
+      expect(screen.getByText('The 5 Unscrapable Baseline Inputs')).toBeTruthy();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Venture Scope & HBS Rich vs\. King/i)).toBeTruthy();
+    });
 
     await user.click(screen.getByRole('button', { name: 'Continue to diagnosis' }));
     await waitFor(() => {

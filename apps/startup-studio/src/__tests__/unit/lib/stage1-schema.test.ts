@@ -4,13 +4,14 @@ import {
   emptyStage1Draft,
   stage1ProfileCompleteSchema,
   stage1ProfileDraftSchema,
+  validateProfileFormPage,
 } from '@/lib/founder-fit/artifacts/stage1-schema';
 import { buildStage1LockedPayload } from '@/lib/founder-fit/stage1-project';
 
 const completeDraft = {
-  links: { linkedinUrl: 'https://linkedin.com/in/demo', githubUrl: '', portfolioUrl: '', twitterUrl: '' },
-  uploadId: null,
-  resumeFilename: null,
+  links: { linkedinUrl: '', githubUrl: '', portfolioUrl: '', twitterUrl: '' },
+  uploadId: 'upload_demo_resume',
+  resumeFilename: 'demo-resume.pdf',
   mirror: {
     domainTenure: '8 years B2B SaaS ops',
     techStack: 'Next.js + Postgres',
@@ -52,10 +53,9 @@ describe('stage1ProfileDraftSchema', () => {
 });
 
 describe('stage1ProfileCompleteSchema', () => {
-  it('requires resume or link + verified mirror', () => {
+  it('requires resume/bio upload + verified mirror', () => {
     const missingIngestion = stage1ProfileCompleteSchema.safeParse({
       ...completeDraft,
-      links: {},
       uploadId: null,
       resumeFilename: null,
     });
@@ -68,6 +68,35 @@ describe('stage1ProfileCompleteSchema', () => {
     expect(unverified.success).toBe(false);
 
     expect(stage1ProfileCompleteSchema.safeParse(completeDraft).success).toBe(true);
+  });
+});
+
+describe('validateProfileFormPage', () => {
+  it('gates each Stage 1 page independently', () => {
+    const empty = emptyStage1Draft();
+    expect(validateProfileFormPage('ingestion', empty)).toMatch(/resume|bio/i);
+    expect(
+      validateProfileFormPage('ingestion', {
+        ...empty,
+        links: { ...empty.links, linkedinUrl: 'https://linkedin.com/in/demo' },
+      }),
+    ).toMatch(/resume|bio/i);
+    expect(
+      validateProfileFormPage('ingestion', {
+        ...empty,
+        uploadId: 'upload_demo',
+        resumeFilename: 'bio.pdf',
+      }),
+    ).toBeNull();
+
+    expect(validateProfileFormPage('mirror', empty)).toBeTruthy();
+    expect(validateProfileFormPage('mirror', completeDraft)).toBeNull();
+
+    expect(validateProfileFormPage('baselines', empty)).toBeTruthy();
+    expect(validateProfileFormPage('baselines', completeDraft)).toBeNull();
+
+    expect(validateProfileFormPage('scope', empty)).toBeTruthy();
+    expect(validateProfileFormPage('scope', completeDraft)).toBeNull();
   });
 });
 

@@ -33,5 +33,15 @@ describe('stage 2–4 zod schemas', () => {
         },
       }).success,
     ).toBe(true);
+
+    expect(
+      stage4FmfCompleteSchema.safeParse({
+        anchors: {
+          broadIndustry: 'proptech',
+          buyerClass: 'prosumer_developer',
+          primaryValueVector: 'workflow_productivity',
+        },
+      }).success,
+    ).toBe(true);
   });
 });

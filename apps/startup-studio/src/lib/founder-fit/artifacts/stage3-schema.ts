@@ -51,4 +51,34 @@ export function emptyStage3Draft(): Stage3CapabilityDraft {
   return stage3CapabilityDraftSchema.parse({});
 }
 
+export const CAPABILITY_FORM_PAGE_IDS = ['self_eval', 'ikigai'] as const;
+
+export type CapabilityFormPageId = (typeof CAPABILITY_FORM_PAGE_IDS)[number];
+
+export function isCapabilityFormPageId(
+  value: string | null | undefined,
+): value is CapabilityFormPageId {
+  return Boolean(value && (CAPABILITY_FORM_PAGE_IDS as readonly string[]).includes(value));
+}
+
+/** Page-level validation before advancing within Stage 3. */
+export function validateCapabilityFormPage(
+  page: CapabilityFormPageId,
+  draft: Stage3CapabilityDraft,
+): string | null {
+  if (page === 'self_eval') {
+    const parsed = competencySelfEvalsSchema.safeParse(draft.selfEvals);
+    if (!parsed.success) {
+      return 'Complete all six competency self-evaluations (1–5) to continue.';
+    }
+    return null;
+  }
+
+  const ikigai = ikigaiNarrativesSchema.safeParse(draft.ikigai);
+  if (!ikigai.success) {
+    return 'Complete all three Venture Ikigai reflection prompts to continue.';
+  }
+  return null;
+}
+
 export const STAGE3_ARTIFACT_KEY = 'stage_3_capability_passion' as const;

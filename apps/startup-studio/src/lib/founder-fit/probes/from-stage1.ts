@@ -13,6 +13,7 @@ export function stage1DraftToProbeContext(draft: Stage1ProfileDraft): Stage1Prob
     ventureArchetype: draft.governance?.ventureArchetype ?? null,
     pushbackIntensity: draft.agentMode?.pushbackIntensity ?? null,
     domainTenureText: draft.mirror?.domainTenure ?? null,
+    techStackText: draft.mirror?.techStack ?? null,
   };
 }
 

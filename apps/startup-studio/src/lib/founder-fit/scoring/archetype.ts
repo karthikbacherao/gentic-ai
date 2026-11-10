@@ -19,35 +19,29 @@ export type ArchetypeScoreResult = {
 
 type WeightMap = Partial<Record<ArchetypeVectorKey, number>>;
 
+const VECTOR_WEIGHT: Record<string, WeightMap> = {
+  tech_driven: { tech_driven: 3 },
+  domain_driven: { domain_driven: 3 },
+  gtm_driven: { gtm_driven: 3 },
+  trend_driven: { trend_driven: 3 },
+  mission_driven: { mission_driven: 3 },
+};
+
 const ANCHOR_WEIGHTS: Record<string, Record<string, WeightMap>> = {
-  spark: {
-    build_tech: { tech_driven: 3 },
-    solve_domain: { domain_driven: 3 },
-    win_market: { gtm_driven: 3 },
-    ride_wave: { trend_driven: 3 },
-    mission: { mission_driven: 3 },
-  },
-  pivotPersist: {
-    persist_hard: { mission_driven: 1, domain_driven: 1 },
-    pivot_fast: { gtm_driven: 1, trend_driven: 1 },
-    iterate_narrow: { tech_driven: 0.5, gtm_driven: 0.5 },
-  },
+  spark: VECTOR_WEIGHT,
+  pivotPersist: VECTOR_WEIGHT,
   speedPerfection: {
-    ship_ugly: { gtm_driven: 1.5, trend_driven: 0.5 },
-    craft_first: { tech_driven: 1.5, mission_driven: 0.5 },
-    balanced: { domain_driven: 1, gtm_driven: 0.5 },
+    extremely_comfortable: { gtm_driven: 1.5, trend_driven: 0.5, tech_driven: 0.5 },
+    moderately_comfortable: { domain_driven: 1, tech_driven: 1, gtm_driven: 0.5 },
+    uncomfortable: { tech_driven: 1.5, mission_driven: 0.5 },
   },
-  allocation50k: {
-    build_product: { tech_driven: 2 },
-    buy_distribution: { gtm_driven: 2 },
-    domain_access: { domain_driven: 2 },
-    runway: { mission_driven: 1, trend_driven: 1 },
-  },
+  allocation50k: VECTOR_WEIGHT,
   defensibilityLocus: {
-    tech_moat: { tech_driven: 2 },
-    domain_data: { domain_driven: 2 },
-    brand_network: { gtm_driven: 1.5, mission_driven: 0.5 },
-    speed_ops: { gtm_driven: 1, trend_driven: 1 },
+    tech_driven: { tech_driven: 2 },
+    domain_driven: { domain_driven: 2 },
+    gtm_driven: { gtm_driven: 2 },
+    trend_driven: { trend_driven: 1.5, gtm_driven: 0.5 },
+    mission_driven: { mission_driven: 2 },
   },
 };
 
@@ -89,7 +83,6 @@ function normalize(vectors: Record<ArchetypeVectorKey, number>): Record<Archetyp
   for (const key of Object.keys(next) as ArchetypeVectorKey[]) {
     next[key] = Number((vectors[key] / sum).toFixed(4));
   }
-  // Fix floating remainder on largest key so sum ≈ 1
   const keys = Object.keys(next) as ArchetypeVectorKey[];
   const largest = keys.reduce((a, b) => (next[a] >= next[b] ? a : b));
   const drift = Number(
@@ -111,7 +104,6 @@ export function scoreArchetype(input: Stage2MindsetComplete): ArchetypeScoreResu
   addWeights(raw, ANCHOR_WEIGHTS.defensibilityLocus[a.defensibilityLocus]);
 
   for (const answer of input.probeAnswers) {
-    // Longer reflective answers slightly amplify the probe theme weight.
     const scale = Math.min(1.5, 0.75 + answer.answer.trim().length / 400);
     addWeights(raw, PROBE_WEIGHTS[answer.probeId], scale);
   }
@@ -133,6 +125,6 @@ export function scoreArchetype(input: Stage2MindsetComplete): ArchetypeScoreResu
     secondaryLabel: mindsetArchetypeLabels[secondary],
     biases,
     guardrails,
-    diagnosticSummary: `Primary ${mindsetArchetypeLabels[primary]} (${Math.round(vectors[primary] * 100)}%) with secondary ${mindsetArchetypeLabels[secondary]} (${Math.round(vectors[secondary] * 100)}%). Guardrails attached to counter ${biases.join(', ').toLowerCase()}.`,
+    diagnosticSummary: `Primary ${mindsetArchetypeLabels[primary]} (${Math.round(vectors[primary] * 100)}%) with secondary ${mindsetArchetypeLabels[secondary]} (${Math.round(vectors[secondary] * 100)}%). Guardrails attached to counter identified cognitive biases.`,
   };
 }

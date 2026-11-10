@@ -4,11 +4,11 @@ import type { Stage2MindsetComplete } from '@/lib/founder-fit/artifacts/stage2-s
 
 const techPioneerFixture: Stage2MindsetComplete = {
   anchors: {
-    spark: 'build_tech',
-    pivotPersist: 'iterate_narrow',
-    speedPerfection: 'craft_first',
-    allocation50k: 'build_product',
-    defensibilityLocus: 'tech_moat',
+    spark: 'tech_driven',
+    pivotPersist: 'tech_driven',
+    speedPerfection: 'uncomfortable',
+    allocation50k: 'tech_driven',
+    defensibilityLocus: 'tech_driven',
   },
   selectedProbeIds: [
     'zero_income_resilience',
@@ -31,11 +31,11 @@ const techPioneerFixture: Stage2MindsetComplete = {
 
 const domainInsiderFixture: Stage2MindsetComplete = {
   anchors: {
-    spark: 'solve_domain',
-    pivotPersist: 'persist_hard',
-    speedPerfection: 'balanced',
-    allocation50k: 'domain_access',
-    defensibilityLocus: 'domain_data',
+    spark: 'domain_driven',
+    pivotPersist: 'domain_driven',
+    speedPerfection: 'moderately_comfortable',
+    allocation50k: 'domain_driven',
+    defensibilityLocus: 'domain_driven',
   },
   selectedProbeIds: [
     'zero_income_resilience',
@@ -57,7 +57,7 @@ describe('scoreArchetype', () => {
   it('scores tech pioneer fixture as primary tech_driven with LOCK_IDE_TAB', () => {
     const score = scoreArchetype(techPioneerFixture);
     expect(score.primary).toBe('tech_driven');
-    expect(score.primaryLabel).toBe('Tech Pioneer');
+    expect(score.primaryLabel).toBe('Emerging Tech Pioneer');
     const sum = Object.values(score.vectors).reduce((a, b) => a + b, 0);
     expect(sum).toBeCloseTo(1, 3);
     expect(score.guardrails.map((g) => g.id)).toContain('LOCK_IDE_TAB');

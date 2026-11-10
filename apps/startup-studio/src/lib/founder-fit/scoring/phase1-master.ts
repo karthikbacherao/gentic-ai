@@ -1,3 +1,4 @@
+import { fmfDomainOptions, fmfTierCopy } from '@/cms/founder-fit';
 import type { Stage1ProfileDraft } from '@/lib/founder-fit/artifacts/stage1-schema';
 import type { Stage2MindsetComplete } from '@/lib/founder-fit/artifacts/stage2-schema';
 import type { Stage3CapabilityComplete } from '@/lib/founder-fit/artifacts/stage3-schema';
@@ -16,6 +17,8 @@ export type Phase1MasterResult = {
   gateCopy: string;
   phase2: {
     searchBoundary: string;
+    allowedBusinessModels: string[];
+    recommendedFrameworks: string[];
     disqualifiedPaths: string[];
     maxBuildDays: number;
     mitigationsAttached: boolean;
@@ -28,6 +31,13 @@ const GATE_COPY: Record<FmfGateColor, string> = {
   yellow: 'Yellow light — Ideation unlocks with gap mitigations attached.',
   red: 'Red light — Ideation stays locked. Revisit domain anchors or founder–market fit before continuing.',
 };
+
+function labelOf(
+  group: keyof typeof fmfDomainOptions,
+  value: string,
+): string {
+  return fmfDomainOptions[group].find((row) => row.value === value)?.label || value;
+}
 
 export function buildPhase1Master(input: {
   stage1: Stage1ProfileDraft;
@@ -53,14 +63,24 @@ export function buildPhase1Master(input: {
 
   const disqualifiedPaths: string[] = [];
   if (king || input.stage1.governance?.dilutionOpenness === 'zero') {
-    disqualifiedPaths.push('vc_pitch_track');
+    disqualifiedPaths.push('Institutional VC Pitching Tracks');
   }
   if (mindset.primary === 'tech_driven') {
-    disqualifiedPaths.push('build_before_discovery');
+    disqualifiedPaths.push('Build-before-discovery / custom IDE before transcripts');
   }
   if (matrix.quadrant === 'graveyard_trap') {
-    disqualifiedPaths.push('persist_current_domain');
+    disqualifiedPaths.push('Persist current domain without pivot');
   }
+  if (input.stage4.anchors.buyerClass === 'prosumer_developer') {
+    disqualifiedPaths.push('Consumer B2C Applications');
+  }
+  if (competency.classified.gaps.includes('gtm')) {
+    disqualifiedPaths.push('High-CAC Cold Ad Acquisition Models');
+  }
+
+  const industryLabel = labelOf('broadIndustry', input.stage4.anchors.broadIndustry);
+  const buyerLabel = labelOf('buyerClass', input.stage4.anchors.buyerClass);
+  const valueLabel = labelOf('primaryValueVector', input.stage4.anchors.primaryValueVector);
 
   return {
     nfx,
@@ -68,13 +88,18 @@ export function buildPhase1Master(input: {
     matrix,
     gate,
     unlockIdeation,
-    gateCopy: GATE_COPY[gate],
+    gateCopy: `${GATE_COPY[gate]} ${fmfTierCopy[tier].protocol}`,
     phase2: {
-      searchBoundary: `${input.stage4.anchors.broadIndustry} · ${input.stage4.anchors.buyerClass} · ${input.stage4.anchors.primaryValueVector}`,
+      searchBoundary: `${industryLabel} · ${buyerLabel} · ${valueLabel}`,
+      allowedBusinessModels: ['B2B SaaS', 'Workflow Automation Tools'],
+      recommendedFrameworks:
+        mindset.primary === 'tech_driven'
+          ? ['Tech Shift & Paradigm Arbitrage (Primary)', 'Unbundling & JTBD Workarounds (Secondary)']
+          : ['Unbundling & JTBD Workarounds (Primary)', 'Tech Shift & Paradigm Arbitrage (Secondary)'],
       disqualifiedPaths,
-      maxBuildDays: gate === 'green' ? 30 : gate === 'yellow' ? 21 : 0,
+      maxBuildDays: gate === 'green' ? 45 : gate === 'yellow' ? 30 : 0,
       mitigationsAttached: gate === 'yellow' || competency.classified.gaps.length > 0,
     },
-    diagnosticSummary: `FMF ${nfx.fmfPercent}% (${tier}) · ${matrix.quadrantLabel} · ${GATE_COPY[gate]}`,
+    diagnosticSummary: `FMF ${nfx.fmfPercent}% (${fmfTierCopy[tier].label}) · ${matrix.quadrantLabel} · ${GATE_COPY[gate]}`,
   };
 }

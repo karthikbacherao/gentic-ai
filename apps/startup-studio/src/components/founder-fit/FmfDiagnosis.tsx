@@ -3,16 +3,21 @@
 import { fmfFormCopy, founderFitIds } from '@/cms/founder-fit';
 import { Callout } from '@/components/dashboard/diagnosis/Callout';
 import { DiagnosisLayout } from '@/components/dashboard/diagnosis/DiagnosisLayout';
-import { KeyValueList } from '@/components/dashboard/diagnosis/KeyValueList';
 import { NfxScoreRow } from '@/components/dashboard/diagnosis/NfxScoreRow';
+import { FmfSynthesisReport } from '@/components/founder-fit/FmfSynthesisReport';
 import { FMF_MATRIX_QUADRANTS } from '@/lib/founder-fit/scoring/matrix';
 import type { Phase1MasterResult } from '@/lib/founder-fit/scoring/phase1-master';
 
 type Props = {
   master: Phase1MasterResult;
+  domainAnchors: {
+    broadIndustry?: string;
+    buyerClass?: string;
+    primaryValueVector?: string;
+  };
 };
 
-export function FmfDiagnosis({ master }: Props) {
+export function FmfDiagnosis({ master, domainAnchors }: Props) {
   const ids = founderFitIds.section('fmf');
   const tone =
     master.gate === 'green' ? 'success' : master.gate === 'yellow' ? 'warning' : 'error';
@@ -29,8 +34,8 @@ export function FmfDiagnosis({ master }: Props) {
         caption: `Highlighted: ${master.matrix.quadrantLabel}`,
         highlightQuadrantId: master.matrix.quadrant,
         quadrants: [...FMF_MATRIX_QUADRANTS],
-        xLabel: 'Market scale →',
-        yLabel: 'Founder–Market Fit ↑',
+        xLabel: 'Founder–Market Fit →',
+        yLabel: 'Market opportunity scale ↑',
       }}
       banner={{
         id: `${ids.diagnosis}-banner`,
@@ -41,26 +46,26 @@ export function FmfDiagnosis({ master }: Props) {
     >
       <NfxScoreRow
         id={`${ids.diagnosis}-nfx`}
-        title="NFX 4-vector"
+        title="NFX 4-vector (auto-inherited)"
         items={[
           {
             id: `${ids.diagnosis}-nfx-domain`,
-            label: 'Domain (30%)',
+            label: 'Domain Expertise (30%)',
             value: master.nfx.domainExpertise,
           },
           {
             id: `${ids.diagnosis}-nfx-network`,
-            label: 'Network (25%)',
+            label: 'Network Wedge (25%)',
             value: master.nfx.networkWedge,
           },
           {
             id: `${ids.diagnosis}-nfx-tech`,
-            label: 'Tech (25%)',
+            label: 'Tech Advantage (25%)',
             value: master.nfx.techAdvantage,
           },
           {
             id: `${ids.diagnosis}-nfx-resilience`,
-            label: 'Resilience (20%)',
+            label: 'Resilience & Passion (20%)',
             value: master.nfx.resiliencePassion,
           },
         ]}
@@ -68,31 +73,10 @@ export function FmfDiagnosis({ master }: Props) {
         compositeValue={`${master.nfx.composite} / 5 → ${master.nfx.fmfPercent}%`}
       />
 
-      <KeyValueList
-        id={`${ids.diagnosis}-phase2`}
-        title="Phase 2 Ideation parameters"
-        items={[
-          {
-            id: `${ids.diagnosis}-search`,
-            label: 'Search boundary',
-            value: master.phase2.searchBoundary,
-          },
-          {
-            id: `${ids.diagnosis}-disqualified`,
-            label: 'Disqualified paths',
-            value: master.phase2.disqualifiedPaths.join(', ') || 'None',
-          },
-          {
-            id: `${ids.diagnosis}-max-days`,
-            label: 'Max build days',
-            value: String(master.phase2.maxBuildDays),
-          },
-          {
-            id: `${ids.diagnosis}-mitigations`,
-            label: 'Mitigations attached',
-            value: master.phase2.mitigationsAttached ? 'Yes' : 'No',
-          },
-        ]}
+      <FmfSynthesisReport
+        id={`${ids.diagnosis}-report`}
+        master={master}
+        domainAnchors={domainAnchors}
       />
 
       {master.gate === 'red' ? (

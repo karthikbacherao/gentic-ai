@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { emptyStage1Draft } from '@/lib/founder-fit/artifacts/stage1-schema';
-import type { Stage3CapabilityComplete } from '@/lib/founder-fit/artifacts/stage3-schema';
+import {
+  emptyStage3Draft,
+  validateCapabilityFormPage,
+  type Stage3CapabilityComplete,
+} from '@/lib/founder-fit/artifacts/stage3-schema';
 import {
   bandForVerified,
   computeVerifiedScore,
@@ -54,5 +58,45 @@ describe('deriveResumeSignals + scoreCompetencies', () => {
     expect(tech?.verified).toBeGreaterThan(7);
     expect(score.classified.gaps).toContain('capital');
     expect(score.playbook.some((p) => p.gap === 'capital')).toBe(true);
+    const capitalPlay = score.playbook.find((p) => p.gap === 'capital');
+    expect(capitalPlay?.agent).toMatch(/unit-econ/i);
+    expect(capitalPlay?.fractional).toBeTruthy();
+    expect(capitalPlay?.cofounder).toBeTruthy();
+    expect(capitalPlay?.upskill).toBeTruthy();
+  });
+});
+
+describe('validateCapabilityFormPage', () => {
+  it('gates self-eval and ikigai pages independently', () => {
+    const empty = emptyStage3Draft();
+    expect(validateCapabilityFormPage('self_eval', empty)).toBeTruthy();
+
+    const withSelf: Stage3CapabilityComplete = {
+      selfEvals: {
+        tech: 5,
+        gtm: 2,
+        domain: 3,
+        product_ux: 4,
+        ops: 3,
+        capital: 2,
+      },
+      ikigai: {
+        zeroCapitalProblem: '',
+        zeroIncomeResilience: '',
+        effortlessWork: '',
+      },
+    };
+    expect(validateCapabilityFormPage('self_eval', withSelf)).toBeNull();
+    expect(validateCapabilityFormPage('ikigai', withSelf)).toBeTruthy();
+    expect(
+      validateCapabilityFormPage('ikigai', {
+        ...withSelf,
+        ikigai: {
+          zeroCapitalProblem: 'Lease extraction friction',
+          zeroIncomeResilience: 'PropTech ops automation',
+          effortlessWork: 'AI document pipelines late nights',
+        },
+      }),
+    ).toBeNull();
   });
 });

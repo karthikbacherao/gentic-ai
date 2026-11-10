@@ -20,6 +20,7 @@
     "db:migrate:dev": "APP_ENV=development prisma migrate dev --schema prisma/schema.prisma",
     "db:push": "APP_ENV=${APP_ENV:-development} node scripts/prisma-push.mjs",
     "db:seed": "APP_ENV=${APP_ENV:-development} node scripts/prisma-seed.mjs",
+    "db:wipe-demo": "APP_ENV=${APP_ENV:-development} node scripts/wipe-demo-founder-fit.mjs",
     "deploy": "bash scripts/deploy.sh",
     "deploy:skip-env": "bash scripts/deploy.sh --skip-env",
     "test": "vitest run --config vitest.config.mts",

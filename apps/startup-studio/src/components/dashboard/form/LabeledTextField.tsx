@@ -1,6 +1,8 @@
 'use client';
 
+import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 
 type Props = {
   id: string;
@@ -17,11 +19,18 @@ type Props = {
   describedBy?: string;
   multiline?: boolean;
   minRows?: number;
+  placeholder?: string;
+  /**
+   * `question` — studio intake style: bold prompt above the control (questionnaire).
+   * `floating` — default MUI floating label (login / compact fields).
+   */
+  presentation?: 'floating' | 'question';
 };
 
 /** Shared labeled text field — always pairs label with control id. */
 export function LabeledTextField({
   id,
+  labelId,
   name,
   label,
   value,
@@ -34,7 +43,59 @@ export function LabeledTextField({
   describedBy,
   multiline,
   minRows,
+  placeholder,
+  presentation = 'floating',
 }: Props) {
+  if (presentation === 'question') {
+    const resolvedLabelId = labelId || `${id}-label`;
+    return (
+      <Box sx={{ width: '100%' }}>
+        <Typography
+          id={resolvedLabelId}
+          component="label"
+          htmlFor={id}
+          variant="body1"
+          sx={{
+            display: 'block',
+            width: '100%',
+            fontWeight: 700,
+            color: 'text.primary',
+            mb: 1,
+            lineHeight: 1.45,
+          }}
+        >
+          {label}
+          {required ? (
+            <Typography component="span" color="error.main" aria-hidden>
+              {' '}
+              *
+            </Typography>
+          ) : null}
+        </Typography>
+        <TextField
+          id={id}
+          name={name}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          type={type}
+          required={required}
+          autoComplete={autoComplete}
+          error={error}
+          helperText={helperText}
+          placeholder={placeholder}
+          fullWidth
+          multiline={multiline}
+          minRows={minRows}
+          inputProps={{
+            'aria-labelledby': resolvedLabelId,
+            'aria-describedby': describedBy,
+            'aria-invalid': error || undefined,
+          }}
+        />
+      </Box>
+    );
+  }
+
   return (
     <TextField
       id={id}
@@ -47,6 +108,7 @@ export function LabeledTextField({
       autoComplete={autoComplete}
       error={error}
       helperText={helperText}
+      placeholder={placeholder}
       fullWidth
       multiline={multiline}
       minRows={minRows}

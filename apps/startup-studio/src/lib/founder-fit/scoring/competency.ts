@@ -6,7 +6,7 @@ import {
   type Stage3CapabilityComplete,
 } from '@/lib/founder-fit/artifacts/stage3-schema';
 import { deriveResumeSignals, type ResumeSignals } from './resume-signals';
-import { buildMitigationPlaybook } from './mitigation';
+import { buildMitigationPlaybook, type MitigationPlaybookRow } from './mitigation';
 
 export type CompetencyBand = 'superpower' | 'core' | 'gap';
 
@@ -27,7 +27,7 @@ export type CompetencyScoreResult = {
     gaps: CompetencyId[];
   };
   resumeSignals: ResumeSignals;
-  playbook: Array<{ gap: CompetencyId; channel: string; action: string }>;
+  playbook: MitigationPlaybookRow[];
   diagnosticSummary: string;
 };
 

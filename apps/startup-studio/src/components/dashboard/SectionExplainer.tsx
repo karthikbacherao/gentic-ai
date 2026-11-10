@@ -1,6 +1,7 @@
 'use client';
 
 import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { ExplainerVisual } from './visuals/ExplainerVisual';
@@ -14,6 +15,11 @@ type Props = {
   example: string;
   pitfalls: string[];
   successMetric?: string;
+  welcome?: {
+    eyebrow: string;
+    title: string;
+    paragraphs: readonly string[];
+  };
   visual: {
     type: 'matrix_2x2' | 'radar_5' | 'ikigai' | 'flow_horizontal' | 'none';
     id: string;
@@ -31,10 +37,37 @@ export function SectionExplainer({
   example,
   pitfalls,
   successMetric,
+  welcome,
   visual,
 }: Props) {
   return (
     <Box id={id} component="section">
+      {welcome ? (
+        <Paper
+          id={`${id}-welcome`}
+          variant="outlined"
+          sx={{ p: { xs: 2, sm: 2.5 }, mb: 3, bgcolor: 'rgba(99, 102, 241, 0.04)' }}
+        >
+          <Typography
+            variant="overline"
+            color="primary"
+            sx={{ letterSpacing: '0.06em', display: 'block', mb: 0.5 }}
+          >
+            {welcome.eyebrow}
+          </Typography>
+          <Typography variant="h5" fontWeight={700} gutterBottom>
+            {welcome.title}
+          </Typography>
+          <Stack spacing={1.5}>
+            {welcome.paragraphs.map((paragraph) => (
+              <Typography key={paragraph.slice(0, 48)} variant="body1" color="text.secondary">
+                {paragraph}
+              </Typography>
+            ))}
+          </Stack>
+        </Paper>
+      ) : null}
+
       <Typography variant="h5" fontWeight={700} gutterBottom>
         {title}
       </Typography>
