@@ -1,0 +1,28 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { sessionResponse } from '@/lib/auth/cookies';
+import { signIn } from '@/lib/auth/service';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+export async function POST(request: NextRequest) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Request body must be JSON', code: 'invalid_json' }, { status: 400 });
+  }
+
+  const payload = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  const tenantId = typeof payload.tenantId === 'string' ? payload.tenantId : '';
+  const email = typeof payload.email === 'string' ? payload.email : '';
+  const password = typeof payload.password === 'string' ? payload.password : '';
+
+  const result = await signIn({ tenantId, email, password });
+  if ('error' in result) {
+    const status = result.code === 'invalid_credentials' ? 401 : 400;
+    return NextResponse.json({ error: result.error, code: result.code }, { status });
+  }
+
+  return sessionResponse({ user: result.user }, result.token);
+}

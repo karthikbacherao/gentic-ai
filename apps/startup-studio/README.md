@@ -1,13 +1,14 @@
-# Startup Studio — LaunchOS landing page
+# Startup Studio — LaunchOS
 
-Experimentation landing page for **LaunchOS by Gentic AI**, used to validate founder demand before building the full product.
+Landing page + authenticated **Founder Fit** dashboard for **LaunchOS by Gentic AI**.
 
 ## Stack
 
 - Next.js App Router + TypeScript + MUI
 - Dedicated Postgres schema `gentic_startup_studio` (app-owned Prisma)
-- CMS copy in `src/cms/launchos.ts`
+- CMS copy in `src/cms/launchos.ts` (landing) and `src/cms/dashboard.ts` / `src/cms/founder-fit.ts` (dashboard)
 - Waitlist + anonymous funnel analytics APIs
+- Tenant-scoped dashboard auth (starter-style) + Founder Fit stepper (Profile → Mindset → Capability → FMF)
 
 ## Environment files
 
@@ -28,6 +29,16 @@ npm run env:init          # copies samples → .env.development|production|test
 
 Scripts load via `scripts/load-env.mjs`: `.env` → `.env.{APP_ENV}` → `.env.local` → `.env.{APP_ENV}.local`.
 
+Key dashboard env knobs (see `env/development.env.sample`):
+
+| Variable | Purpose |
+| --- | --- |
+| `STARTUP_STUDIO_DB_MODE` | `memory` (local default) or `prisma` |
+| `STARTUP_STUDIO_DEMO_PASSWORD` | Demo login password (`demo-password`) |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` | Resume uploads (falls back to in-memory blobs) |
+| `GOOGLE_AI_API_KEY` or Vertex (`GOOGLE_GENAI_USE_VERTEXAI`) | Resume quick-extract / structured parse |
+| `LAUNCHOS_EXTRACT_MODEL` | Gemini model override (default `gemini-3.5-flash`) |
+
 ## Commands
 
 ```bash
@@ -38,9 +49,27 @@ npm run db:generate
 # optional when DATABASE_URL is set in .env.development:
 # npm run db:migrate && npm run db:seed
 npm run dev   # http://localhost:3040
+npm run test:unit
 ```
 
-Default DB mode is `memory`. Set `STARTUP_STUDIO_DB_MODE=prisma` plus `DATABASE_URL` / `DIRECT_URL` to persist waitlist/events.
+Default DB mode is `memory`. Set `STARTUP_STUDIO_DB_MODE=prisma` plus `DATABASE_URL` / `DIRECT_URL` to persist waitlist/events and Founder Fit artifacts.
+
+## Dashboard — login → complete Founder Fit (Tab 0)
+
+1. Start the app: `npm run dev` → [http://localhost:3040](http://localhost:3040)
+2. Open `/login` (or click through from a protected route redirect).
+3. Sign in with demo credentials:
+   - **Tenant:** `gentic-startup-studio` (or `NEXT_PUBLIC_APP_TENANT_ID`)
+   - **Email:** `demo@gentic.in`
+   - **Password:** `demo-password` (or `STARTUP_STUDIO_DEMO_PASSWORD`)
+4. You land on `/founder-fit`. Complete each section in order:
+   - **Profile & Ambition** — resume/links + baselines + Rich vs King → diagnosis → lock Stage 1
+   - **Mindset & Archetype** — 5 anchors + 5 dynamic probes → diagnosis → lock Stage 2
+   - **Capability & Passion** — 6 self-evals + Ikigai → diagnosis → lock Stage 3
+   - **FMF Synthesis** — 3 domain anchors → NFX/2×2 diagnosis → **Lock Phase 1**
+5. On Green/Yellow gate, **Ideation** unlocks in the side nav (`/ideation` placeholder). Red light keeps Ideation locked and shows a remediation callout.
+
+Design / build tracker: [`docs/dashboard/Founder-Fit-Assessment-Scope-Build-Plan.md`](./docs/dashboard/Founder-Fit-Assessment-Scope-Build-Plan.md).
 
 If `db:migrate` is blocked by an unrelated failed migration in the shared `_prisma_migrations` table:
 

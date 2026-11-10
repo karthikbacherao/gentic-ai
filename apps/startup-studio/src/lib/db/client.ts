@@ -1,16 +1,19 @@
 import { PrismaClient } from '@/generated/prisma';
-import { getDbConfig } from './config';
+import { getDbConfig, resolvePrismaDatabaseUrl } from './config';
 
 let prisma: PrismaClient | undefined;
 
 export function getPrisma(): PrismaClient {
   if (!prisma) {
     const config = getDbConfig();
-    if (!config.databaseUrl) {
-      throw new Error('DATABASE_URL is not configured');
+    const url = resolvePrismaDatabaseUrl(config.databaseUrl);
+    if (!url) {
+      throw new Error(
+        'DATABASE_URL is not configured. Set STARTUP_STUDIO_DB_MODE=memory or provide DATABASE_URL.',
+      );
     }
     prisma = new PrismaClient({
-      datasources: { db: { url: config.databaseUrl } },
+      datasources: { db: { url } },
     });
   }
   return prisma;

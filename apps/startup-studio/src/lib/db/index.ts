@@ -1,3 +1,6 @@
+import { createMemoryAuthService, resetAuthMemoryStore } from './auth-memory';
+import { createPrismaAuthService } from './auth-prisma';
+import type { AuthDatabaseService } from './auth-types';
 import { getDbConfig } from './config';
 import {
   createMemoryEventsService,
@@ -11,6 +14,7 @@ import type { EventsService, WaitlistService } from './types';
 
 let waitlistService: WaitlistService | undefined;
 let eventsService: EventsService | undefined;
+let authService: AuthDatabaseService | undefined;
 
 export function getWaitlistService(): WaitlistService {
   if (!waitlistService) {
@@ -32,9 +36,19 @@ export function getEventsService(): EventsService {
   return eventsService;
 }
 
+export function getAuthDatabaseService(): AuthDatabaseService {
+  if (!authService) {
+    authService =
+      getDbConfig().mode === 'prisma' ? createPrismaAuthService() : createMemoryAuthService();
+  }
+  return authService;
+}
+
 export function resetDatabaseServiceCache(): void {
   waitlistService = undefined;
   eventsService = undefined;
+  authService = undefined;
+  resetAuthMemoryStore();
 }
 
 export { getDbConfig, getDbMode } from './config';

@@ -1,2 +1,2 @@
-export { ThemeProvider } from './ThemeProvider';
-export { launchOsTheme, launchOsColors } from './theme';
+export { ThemeProvider, DashboardThemeProvider } from './ThemeProvider';
+export { launchOsTheme, launchOsDashboardTheme, launchOsColors } from './theme';

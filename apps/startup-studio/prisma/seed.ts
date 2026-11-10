@@ -1,5 +1,14 @@
 import { PrismaClient } from '../src/generated/prisma';
-import { resolveAppTenantId } from '../src/lib/constants';
+import {
+  APP_DEFAULT_ROLE,
+  DASHBOARD_STAGE_IDS,
+  resolveAppTenantId,
+  resolveDemoPassword,
+  resolveDemoUserEmail,
+  resolveDemoUserId,
+  resolveDemoUserName,
+} from '../src/lib/constants';
+import { hashPassword } from '../src/lib/auth/password';
 
 function seedDatabaseUrl(): string {
   const directUrl = process.env.DIRECT_URL?.trim();
@@ -16,6 +25,46 @@ async function main() {
     datasources: { db: { url: seedDatabaseUrl() } },
   });
   const tenantId = resolveAppTenantId();
+  const email = resolveDemoUserEmail().toLowerCase();
+  const userId = resolveDemoUserId();
+
+  const user = await prisma.startupStudioUser.upsert({
+    where: { tenantId_email: { tenantId, email } },
+    create: {
+      tenantId,
+      userId,
+      email,
+      name: resolveDemoUserName(),
+      passwordHash: hashPassword(resolveDemoPassword()),
+      role: APP_DEFAULT_ROLE,
+    },
+    update: {
+      name: resolveDemoUserName(),
+      passwordHash: hashPassword(resolveDemoPassword()),
+      role: APP_DEFAULT_ROLE,
+    },
+  });
+
+  for (const stageId of DASHBOARD_STAGE_IDS) {
+    await prisma.founderStageProgress.upsert({
+      where: {
+        tenantId_userId_stageId: {
+          tenantId,
+          userId: user.userId,
+          stageId,
+        },
+      },
+      create: {
+        tenantId,
+        userId: user.userId,
+        stageId,
+        status: stageId === 'founder_fit' ? 'active' : 'locked',
+        currentStep: stageId === 'founder_fit' ? 'profile' : null,
+        currentScreen: stageId === 'founder_fit' ? 'explainer' : null,
+      },
+      update: {},
+    });
+  }
 
   const samples = [
     {
@@ -72,45 +121,10 @@ async function main() {
     });
   }
 
-  await prisma.startupStudioEvent.createMany({
-    data: [
-      {
-        tenantId,
-        sessionId: 'seed-session-1',
-        eventType: 'page_view',
-        eventName: 'landing_view',
-        path: '/',
-        properties: { seeded: true },
-      },
-      {
-        tenantId,
-        sessionId: 'seed-session-1',
-        eventType: 'cta_click',
-        eventName: 'nav_priority_access',
-        path: '/',
-        properties: { seeded: true },
-      },
-      {
-        tenantId,
-        sessionId: 'seed-session-1',
-        eventType: 'email_submit',
-        eventName: 'hero_email_submit',
-        path: '/',
-        properties: { seeded: true },
-      },
-      {
-        tenantId,
-        sessionId: 'seed-session-1',
-        eventType: 'survey_complete',
-        eventName: 'qualifier_complete',
-        path: '/',
-        properties: { seeded: true },
-      },
-    ],
-  });
-
   // eslint-disable-next-line no-console
-  console.log(`Seeded ${samples.length} waitlist rows + funnel events for tenant ${tenantId}`);
+  console.log(
+    `Seeded demo user ${email} + stage progress + ${samples.length} waitlist rows for tenant ${tenantId}`,
+  );
   await prisma.$disconnect();
 }
 

@@ -1,13 +1,24 @@
 'use client';
 
 import * as React from 'react';
-import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles';
-import { launchOsTheme } from './theme';
+import { ThemeProvider as MuiThemeProvider, type Theme } from '@mui/material/styles';
+import { launchOsDashboardTheme, launchOsTheme } from './theme';
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+export function ThemeProvider({
+  children,
+  theme = launchOsTheme,
+}: {
+  children: React.ReactNode;
+  theme?: Theme;
+}) {
   return (
-    <MuiThemeProvider theme={launchOsTheme} disableTransitionOnChange>
+    <MuiThemeProvider theme={theme} disableTransitionOnChange>
       {children}
     </MuiThemeProvider>
   );
+}
+
+/** Light studio chrome for /login and authenticated dashboard routes. */
+export function DashboardThemeProvider({ children }: { children: React.ReactNode }) {
+  return <ThemeProvider theme={launchOsDashboardTheme}>{children}</ThemeProvider>;
 }

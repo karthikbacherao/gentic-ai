@@ -1,7 +1,7 @@
 // LaunchOS / Startup Studio Prisma schema.
 // Tables live in dedicated Postgres schema gentic_startup_studio so this
-// experimentation landing page is isolated from Askable/Dashboard/Starter on a shared DB.
-// Multi-tenancy uses tenantId on every record (default: gentic-startup-studio).
+// app is isolated from Askable/Dashboard/Starter on a shared DB.
+// Multi-tenancy uses tenantId (+ userId where authenticated) on every record.
 
 generator client {
   provider = "prisma-client-js"
@@ -67,5 +67,139 @@ model StartupStudioEvent {
   @@index([tenantId, createdAt])
   @@index([eventName])
   @@map("events")
+  @@schema("gentic_startup_studio")
+}
+
+/// Tenant-scoped dashboard login identity (gentic-starter style).
+model StartupStudioUser {
+  id           String                @id @default(cuid())
+  tenantId     String
+  userId       String
+  email        String
+  name         String
+  passwordHash String
+  role         String                @default("founder")
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  sessions     StartupStudioSession[]
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@map("users")
+  @@schema("gentic_startup_studio")
+}
+
+/// Browser session token bound to tenantId + userId.
+model StartupStudioSession {
+  id        String            @id @default(cuid())
+  tenantId  String
+  userId    String
+  userPk    String
+  token     String            @unique
+  expiresAt DateTime
+  createdAt DateTime          @default(now())
+  user      StartupStudioUser @relation(fields: [userPk], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId])
+  @@map("sessions")
+  @@schema("gentic_startup_studio")
+}
+
+/// Per-user stage lock/active/complete progress across the dashboard.
+model FounderStageProgress {
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  /// founder_fit | ideation | validation | hypothesis | pretotyping | mvp
+  stageId     String
+  /// locked | active | complete
+  status      String
+  /// founder_fit: profile | mindset | capability | fmf
+  currentStep String?
+  /// explainer | form | diagnosis
+  currentScreen String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@unique([tenantId, userId, stageId])
+  @@index([tenantId, userId])
+  @@map("founder_stage_progress")
+  @@schema("gentic_startup_studio")
+}
+
+/// Versioned draft/locked JSON artifacts for stage gates.
+model FounderStageArtifact {
+  id          String    @id @default(cuid())
+  tenantId    String
+  userId      String
+  stageId     String
+  artifactKey String
+  version     Int
+  /// draft | locked
+  status      String
+  payload     Json
+  createdAt   DateTime  @default(now())
+  lockedAt    DateTime?
+
+  @@index([tenantId, userId, artifactKey])
+  @@index([tenantId, userId, stageId, status])
+  @@map("founder_stage_artifact")
+  @@schema("gentic_startup_studio")
+}
+
+/// Uploaded resume/CV stored in Supabase; parse status tracked here.
+model FounderUpload {
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  filename    String
+  mimeType    String
+  sizeBytes   Int
+  storageKey  String
+  /// pending | ready | failed
+  parseStatus String   @default("pending")
+  parseJson   Json?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, userId])
+  @@map("founder_upload")
+  @@schema("gentic_startup_studio")
+}
+
+/// Typed agent-readable workspace facts projected from drafts/artifacts.
+model FounderWorkspaceFact {
+  id                  String   @id @default(cuid())
+  tenantId            String
+  userId              String
+  factKey             String
+  namespace            String
+  value               Json
+  /// draft | committed
+  status              String   @default("draft")
+  sourceArtifactKey   String?
+  sourceVersion       Int?
+  updatedAt           DateTime @updatedAt
+  createdAt           DateTime @default(now())
+
+  @@unique([tenantId, userId, factKey])
+  @@index([tenantId, userId, namespace])
+  @@index([tenantId, userId, status])
+  @@map("founder_workspace_fact")
+  @@schema("gentic_startup_studio")
+}
+
+/// Append-only workspace audit/event log for agent writes and gates.
+model FounderWorkspaceEvent {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  eventType String
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, userId, eventType])
+  @@map("founder_workspace_event")
   @@schema("gentic_startup_studio")
 }

@@ -27,8 +27,27 @@ export function getDbMode(): DbMode {
   return readEnv('DATABASE_URL') ? 'prisma' : 'memory';
 }
 
+/**
+ * Prisma + PgBouncer (Supabase transaction pooler :6543) needs `pgbouncer=true`
+ * or prepared statements collide (`42P05 prepared statement "s0" already exists`).
+ * Avoids `new URL()` so passwords with reserved characters stay intact.
+ */
+export function resolvePrismaDatabaseUrl(rawUrl?: string): string | undefined {
+  const url = (rawUrl ?? readEnv('DATABASE_URL'))?.trim();
+  if (!url) return undefined;
+
+  let next = url;
+  if (!/[?&]pgbouncer=/i.test(next)) {
+    next = `${next}${next.includes('?') ? '&' : '?'}pgbouncer=true`;
+  }
+  if (!/[?&]connection_limit=/i.test(next)) {
+    next = `${next}${next.includes('?') ? '&' : '?'}connection_limit=1`;
+  }
+  return next;
+}
+
 export function getDbConfig(): DbConfig {
-  const databaseUrl = readEnv('DATABASE_URL');
+  const databaseUrl = resolvePrismaDatabaseUrl(readEnv('DATABASE_URL'));
   const directUrl = readEnv('DIRECT_URL') || databaseUrl;
 
   return {
