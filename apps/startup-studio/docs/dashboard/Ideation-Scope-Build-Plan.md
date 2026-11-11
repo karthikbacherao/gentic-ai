@@ -79,7 +79,7 @@ Product intent: turn ideation from unconstrained brainstorming into a **boundary
 | --- | --- | --- | --- | --- |
 | **1** | Search Boundary | Tarpit ideas vs boundary-constrained search; ACV floor; 45-day build bound | Ingest Phase 1 → Opportunity Search Grid (confirm) | Locked `Ideation_Boundary_Spec` / `Stage_2_1_Search_Boundary_Artifact` |
 | **2** | Framework Selection | Explainer library for 5 pathways (thesis, mental model, benchmark) | Agent recommendation + rationale → founder pick | Locked `Stage_2_2_Framework_Selection_Artifact` |
-| **3** | Guided Discovery | Dual-track: Field Work + Research Agent | Dynamic probes + field tasks + editable research suite | `Stage_2_3_Raw_Problem_Backlog_Report` |
+| **3** | Guided Discovery | Freeform → Framework questionnaire → Refine/flags → Research → Final | 5-stage discovery with tarpit flags + data-driven finals | `Stage_2_3_Raw_Problem_Backlog_Report` |
 | **4** | Quantitative Triage | Multi-vector triage (public criteria; private weights) | Score backlog → visual rank → shortlist select | Locked `Stage_2_4_Problem_Triage_Artifact` |
 | **5** | Hypothesis Gateway | Problem/solution matrices + falsifiable tests | Fill matrices for shortlisted ideas + TAM sanity | Locked `Phase_2_Master_Memory_Artifact` → unlock Validation |
 

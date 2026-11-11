@@ -12,6 +12,8 @@ export const hypothesisMatrixDraftSchema = z.object({
   proposedMechanism: z.string().optional(),
   uvp: z.string().optional(),
   estimatedAcvUsd: z.number().positive().optional(),
+  /** Explicit quantitative pass/fail threshold before Validation interviews. */
+  falsificationGate: z.string().optional(),
   pricingModelNotes: z.string().optional(),
   tamSanity: z
     .object({
@@ -31,6 +33,7 @@ export const hypothesisMatrixSchema = z.object({
   proposedMechanism: z.string().min(1),
   uvp: z.string().min(1),
   estimatedAcvUsd: z.number().positive(),
+  falsificationGate: z.string().min(1),
   pricingModelNotes: z.string().optional(),
   tamSanity: z
     .object({

@@ -1,8 +1,10 @@
 'use client';
 
 import Box from '@mui/material/Box';
+import InputAdornment from '@mui/material/InputAdornment';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import type { ReactNode } from 'react';
 
 type Props = {
   id: string;
@@ -20,6 +22,7 @@ type Props = {
   multiline?: boolean;
   minRows?: number;
   placeholder?: string;
+  startAdornment?: ReactNode;
   /**
    * `question` — studio intake style: bold prompt above the control (questionnaire).
    * `floating` — default MUI floating label (login / compact fields).
@@ -44,8 +47,12 @@ export function LabeledTextField({
   multiline,
   minRows,
   placeholder,
+  startAdornment,
   presentation = 'floating',
 }: Props) {
+  const adornment = startAdornment ? (
+    <InputAdornment position="start">{startAdornment}</InputAdornment>
+  ) : undefined;
   if (presentation === 'question') {
     const resolvedLabelId = labelId || `${id}-label`;
     return (
@@ -86,6 +93,7 @@ export function LabeledTextField({
           fullWidth
           multiline={multiline}
           minRows={minRows}
+          InputProps={adornment ? { startAdornment: adornment } : undefined}
           inputProps={{
             'aria-labelledby': resolvedLabelId,
             'aria-describedby': describedBy,
@@ -112,6 +120,7 @@ export function LabeledTextField({
       fullWidth
       multiline={multiline}
       minRows={minRows}
+      InputProps={adornment ? { startAdornment: adornment } : undefined}
       inputProps={{
         'aria-describedby': describedBy,
         'aria-invalid': error || undefined,

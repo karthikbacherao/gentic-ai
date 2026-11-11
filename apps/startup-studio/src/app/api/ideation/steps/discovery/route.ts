@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { ideationFrameworkLibrary } from '@/cms/ideation';
 import { getLatestArtifact, lockArtifact, upsertDraftArtifact } from '@/lib/founder-fit/artifacts/store';
 import { updateIdeationCursor } from '@/lib/founder-fit/progress';
 import {
@@ -7,8 +8,16 @@ import {
   backlogDraftSchema,
   backlogLockedSchema,
   defaultResearchConfig,
+  type BacklogDraft,
 } from '@/lib/ideation/artifacts/backlog-schema';
+import { BOUNDARY_ARTIFACT_KEY } from '@/lib/ideation/artifacts/boundary-schema';
+import {
+  FRAMEWORK_ARTIFACT_KEY,
+  type IdeationFrameworkId,
+} from '@/lib/ideation/artifacts/framework-schema';
 import { IDEATION_STAGE_ID } from '@/lib/ideation/artifacts/keys';
+import { finalizeDiscoveryIdeas, countFinalIdeas } from '@/lib/ideation/discovery/finalize-ideas';
+import { refineDiscoveryIdeas } from '@/lib/ideation/discovery/refine-ideas';
 import { projectBacklogFacts } from '@/lib/ideation/project';
 import {
   prereqJson,
@@ -18,6 +27,19 @@ import {
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+
+async function loadBoundaryAndFramework(tenantId: string, userId: string) {
+  const [boundary, framework] = await Promise.all([
+    getLatestArtifact({ tenantId, userId, artifactKey: BOUNDARY_ARTIFACT_KEY }),
+    getLatestArtifact({ tenantId, userId, artifactKey: FRAMEWORK_ARTIFACT_KEY }),
+  ]);
+  const grid = (boundary?.payload as { locked?: { opportunityGridSpec?: Record<string, unknown> } })
+    ?.locked?.opportunityGridSpec;
+  const frameworkLocked = (framework?.payload as {
+    locked?: { selectedFramework?: IdeationFrameworkId };
+  })?.locked;
+  return { grid, frameworkLocked };
+}
 
 export async function PUT(request: NextRequest) {
   const gate = await requireDiscoveryWritable();
@@ -31,27 +53,84 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const parsed = backlogDraftSchema.safeParse(
+  const action =
+    typeof body === 'object' && body && 'action' in body
+      ? String((body as { action?: unknown }).action || '')
+      : '';
+
+  const draftInput =
     typeof body === 'object' && body && 'draft' in body
       ? (body as { draft: unknown }).draft
-      : body,
-  );
-  if (!parsed.success) {
+      : body;
+
+  const parsed = backlogDraftSchema.safeParse(draftInput);
+  if (!parsed.success && action !== 'refine' && action !== 'finalize') {
     return NextResponse.json(
       { error: 'Invalid draft', details: parsed.error.flatten() },
       { status: 400 },
     );
   }
 
-  const freeformError = assertFreeformCap(parsed.data.ideas);
-  if (freeformError) {
-    return NextResponse.json({ error: freeformError }, { status: 400 });
-  }
+  let draft: BacklogDraft = parsed.success
+    ? {
+        ...parsed.data,
+        researchConfig: parsed.data.researchConfig || defaultResearchConfig(),
+      }
+    : backlogDraftSchema.parse({});
 
-  const draft = {
-    ...parsed.data,
-    researchConfig: parsed.data.researchConfig || defaultResearchConfig(),
-  };
+  if (action === 'refine' || action === 'finalize') {
+    const { grid, frameworkLocked } = await loadBoundaryAndFramework(user.tenantId, user.userId);
+    if (!grid || !frameworkLocked?.selectedFramework) {
+      return NextResponse.json(
+        { error: 'Boundary and framework must be locked first' },
+        { status: 403 },
+      );
+    }
+    const frameworkId = frameworkLocked.selectedFramework;
+    const frameworkLabel = ideationFrameworkLibrary[frameworkId].title;
+
+    if (action === 'refine') {
+      if (!(draft.ideas || []).length) {
+        return NextResponse.json({ error: 'Add freeform ideas before refining' }, { status: 400 });
+      }
+      draft = {
+        ...draft,
+        discoveryStage: 'refine',
+        ideas: refineDiscoveryIdeas({
+          ideas: draft.ideas,
+          probes: (draft.probes || []).map((probe) => ({
+            id: probe.id,
+            prompt: probe.prompt,
+            answer: probe.answer,
+          })),
+          frameworkId,
+          frameworkLabel,
+          grid: {
+            acvFloorUsd: Number(grid.acvFloorUsd) || 10_000,
+            disqualifiedCategories: Array.isArray(grid.disqualifiedCategories)
+              ? (grid.disqualifiedCategories as string[])
+              : [],
+            allowedModels: Array.isArray(grid.allowedModels)
+              ? (grid.allowedModels as string[])
+              : [],
+            targetVertical: String(grid.targetVertical || ''),
+            targetBuyerClass: String(grid.targetBuyerClass || ''),
+          },
+        }),
+      };
+    } else {
+      draft = {
+        ...draft,
+        discoveryStage: 'final',
+        ideas: finalizeDiscoveryIdeas(draft.ideas || []),
+      };
+    }
+  } else {
+    const freeformError = assertFreeformCap(draft.ideas);
+    if (freeformError) {
+      return NextResponse.json({ error: freeformError }, { status: 400 });
+    }
+  }
 
   const screen =
     typeof body === 'object' &&
@@ -76,7 +155,7 @@ export async function PUT(request: NextRequest) {
     currentScreen: screen,
   });
 
-  return NextResponse.json({ artifact, draft });
+  return NextResponse.json({ artifact, draft, action: action || 'save' });
 }
 
 export async function POST(request: NextRequest) {
@@ -112,11 +191,23 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const ideas = draftParsed.data.ideas || [];
+  if (!countFinalIdeas(ideas)) {
+    return NextResponse.json(
+      {
+        error:
+          'Complete Discovery through Final ideas (draft final data-driven versions) before locking',
+      },
+      { status: 400 },
+    );
+  }
+
   const lockedParsed = backlogLockedSchema.safeParse({
-    ideas: draftParsed.data.ideas,
+    ideas,
     scrapedReviewCount: draftParsed.data.scrapedReviewCount,
     fieldAuditCount: draftParsed.data.fieldAuditCount,
     researchJobIds: draftParsed.data.researchJobIds,
+    discoveryStage: 'final',
   });
   if (!lockedParsed.success) {
     return NextResponse.json(
@@ -135,7 +226,10 @@ export async function POST(request: NextRequest) {
     userId: user.userId,
     stageId: IDEATION_STAGE_ID,
     artifactKey: BACKLOG_ARTIFACT_KEY,
-    payload: { draft: draftParsed.data, locked: lockedParsed.data },
+    payload: {
+      draft: { ...draftParsed.data, discoveryStage: 'final' },
+      locked: lockedParsed.data,
+    },
   });
 
   await projectBacklogFacts({

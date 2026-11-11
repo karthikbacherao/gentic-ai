@@ -1,6 +1,7 @@
 'use client';
 
 import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Callout } from '@/components/dashboard/diagnosis/Callout';
@@ -17,12 +18,31 @@ type Props = {
   locked: boolean;
   validationUnlocked?: boolean;
   interviewTargetCount?: number;
+  /** Phase 1 / boundary ACV floor for microcopy on Estimated ACV. */
+  acvFloorUsd?: number;
   onChange: (next: HypothesesDraft) => void;
 };
 
-export function HypothesesForm({ value, locked, onChange }: Props) {
+function formatAcvInput(raw: string): string {
+  const digits = raw.replace(/[^\d]/g, '');
+  if (!digits) return '';
+  return Number.parseInt(digits, 10).toLocaleString('en-US');
+}
+
+function parseAcvInput(raw: string): number | undefined {
+  const digits = raw.replace(/[^\d]/g, '');
+  if (!digits) return undefined;
+  const value = Number.parseInt(digits, 10);
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+export function HypothesesForm({ value, locked, acvFloorUsd, onChange }: Props) {
   const ids = ideationIds.section('hypotheses');
   const matrices = value.matrices || [];
+  const acvHelper =
+    acvFloorUsd != null
+      ? `Min threshold: $${acvFloorUsd.toLocaleString('en-US')} based on Phase 1 boundary`
+      : 'Enter estimated annual contract value in USD';
 
   function patchMatrix(index: number, patch: Partial<HypothesisMatrixDraft>) {
     const next = matrices.map((matrix, i) => (i === index ? { ...matrix, ...patch } : matrix));
@@ -47,7 +67,8 @@ export function HypothesesForm({ value, locked, onChange }: Props) {
           Hypothesis matrices
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Complete a falsifiable problem/solution matrix for each shortlisted idea.
+          Matrices are prefilled from your discovery drafts, questionnaire answers, and boundary.
+          Edit any field before locking — including the falsification gate.
         </Typography>
       </Box>
 
@@ -122,14 +143,33 @@ export function HypothesesForm({ value, locked, onChange }: Props) {
             id={ids.field(`${matrix.hypothesisId}-acv`)}
             name={`${matrix.hypothesisId}-acv`}
             label="Estimated ACV (USD)"
-            type="number"
-            value={matrix.estimatedAcvUsd != null ? String(matrix.estimatedAcvUsd) : ''}
+            value={
+              matrix.estimatedAcvUsd != null
+                ? matrix.estimatedAcvUsd.toLocaleString('en-US')
+                : ''
+            }
             onChange={(next) =>
               patchMatrix(index, {
-                estimatedAcvUsd: next ? Number.parseFloat(next) : undefined,
+                estimatedAcvUsd: parseAcvInput(formatAcvInput(next)),
               })
             }
             presentation="question"
+            startAdornment="$"
+            helperText={acvHelper}
+            placeholder="10,000"
+            required
+          />
+          <LabeledTextField
+            id={ids.field(`${matrix.hypothesisId}-falsification`)}
+            name={`${matrix.hypothesisId}-falsification`}
+            label={ideationCopy.falsificationGateLabel}
+            value={matrix.falsificationGate || ''}
+            onChange={(next) => patchMatrix(index, { falsificationGate: next })}
+            presentation="question"
+            multiline
+            minRows={2}
+            helperText={ideationCopy.falsificationGateHint}
+            placeholder={ideationCopy.falsificationGatePlaceholder}
             required
           />
           <LabeledTextField
@@ -164,7 +204,7 @@ export function HypothesesReport({
     <DiagnosisLayout
       id={ids.report}
       title="Phase 2 locked"
-      body="Hypothesis matrices are committed. Validation workspace tools are unlocked."
+      body="Hypothesis matrices are committed. Review the locked hypotheses, then proceed to Validation."
       banner={{
         id: ids.field('unlock-banner'),
         tone: 'success',
@@ -174,16 +214,52 @@ export function HypothesesReport({
           : 'Validation unlock is pending — refresh if the stage still appears locked.',
       }}
     >
+      <Stack spacing={2} sx={{ mb: 2 }}>
+        <Typography variant="subtitle1" fontWeight={700}>
+          Locked hypotheses
+        </Typography>
+        {(value.matrices || []).map((matrix, index) => (
+          <Box
+            key={matrix.hypothesisId}
+            id={ids.field(`summary-${matrix.hypothesisId}`)}
+            sx={{
+              p: 2,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 2,
+              bgcolor: 'background.paper',
+            }}
+          >
+            <Typography variant="subtitle2" fontWeight={700} gutterBottom>
+              {index + 1}. {matrix.title}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              ICP: {matrix.targetIcp || '—'} · ACV:{' '}
+              {matrix.estimatedAcvUsd != null
+                ? `$${matrix.estimatedAcvUsd.toLocaleString('en-US')}`
+                : '—'}
+            </Typography>
+            <Typography variant="body2" sx={{ mb: 1 }}>
+              {matrix.uvp || matrix.quantifiedPain || '—'}
+            </Typography>
+            {matrix.falsificationGate ? (
+              <Chip
+                size="small"
+                color="warning"
+                variant="outlined"
+                label={`Gate: ${matrix.falsificationGate}`}
+                sx={{ maxWidth: '100%', height: 'auto', '& .MuiChip-label': { whiteSpace: 'normal' } }}
+              />
+            ) : null}
+          </Box>
+        ))}
+      </Stack>
       <Callout
         id={ids.field('tools')}
         tone="info"
         title="Unlocked tools"
         body={ideationCopy.unlockedToolsPlaceholder.join(' · ')}
       />
-      <Typography variant="body2" color="text.secondary">
-        Locked {value.matrices.length} hypothesis matrix
-        {value.matrices.length === 1 ? '' : 'es'}.
-      </Typography>
     </DiagnosisLayout>
   );
 }

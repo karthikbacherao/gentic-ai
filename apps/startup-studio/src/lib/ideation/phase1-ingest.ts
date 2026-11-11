@@ -57,6 +57,7 @@ export function buildDiscoveryProbes(input: {
   buyer: string;
   frameworkLabel: string;
 }): Array<{ id: string; prompt: string }> {
+  /** Legacy fallback — prefer `buildFrameworkQuestionnaire` when frameworkId is known. */
   return [
     {
       id: 'probe_workflow',

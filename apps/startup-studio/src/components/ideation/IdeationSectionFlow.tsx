@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -9,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import {
   ideationCopy,
   ideationExplainers,
+  ideationFrameworkLibrary,
   ideationIds,
   ideationSectionIds,
   ideationStepper,
@@ -20,7 +22,11 @@ import {
   countFreeformIdeas,
   defaultResearchConfig,
   emptyBacklogDraft,
+  nextDiscoveryStage,
+  previousDiscoveryStage,
   type BacklogDraft,
+  type DiscoveryStage,
+  type DiscoveryTask,
 } from '@/lib/ideation/artifacts/backlog-schema';
 import {
   emptyBoundaryDraft,
@@ -36,6 +42,13 @@ import {
   type HypothesesDraft,
 } from '@/lib/ideation/artifacts/phase2-master-schema';
 import { emptyTriageDraft, type TriageDraft } from '@/lib/ideation/artifacts/triage-schema';
+import {
+  buildFrameworkQuestionnaire,
+  questionnaireComplete,
+} from '@/lib/ideation/discovery/framework-questionnaire';
+import { countFinalIdeas } from '@/lib/ideation/discovery/finalize-ideas';
+import { buildDiscoveryTasks } from '@/lib/ideation/discovery/build-tasks';
+import { prefillHypothesisMatrices } from '@/lib/ideation/discovery/prefill-hypotheses';
 import { BoundarySection } from './BoundarySection';
 import { DiscoverySection } from './DiscoverySection';
 import { FrameworkSection } from './FrameworkSection';
@@ -86,6 +99,7 @@ export function IdeationSectionFlow({
   initialSectionId = 'boundary',
   initialScreen = 'explainer',
 }: Props) {
+  const router = useRouter();
   const [sectionId, setSectionId] = React.useState<IdeationCmsSectionId>(initialSectionId);
   const [screen, setScreen] = React.useState<IdeationScreen>(initialScreen);
 
@@ -108,7 +122,10 @@ export function IdeationSectionFlow({
   const [saving, setSaving] = React.useState(false);
   const [loadingState, setLoadingState] = React.useState(true);
   const [researching, setResearching] = React.useState(false);
+  const [researchingTaskId, setResearchingTaskId] = React.useState<string | null>(null);
   const [researchStatus, setResearchStatus] = React.useState<string | null>(null);
+  const [refining, setRefining] = React.useState(false);
+  const [finalizing, setFinalizing] = React.useState(false);
   const [scoringTriage, setScoringTriage] = React.useState(false);
   const triageScoredRef = React.useRef(false);
 
@@ -252,19 +269,23 @@ export function IdeationSectionFlow({
     const shortlist = triageDraft.shortlistedIdeaIds || [];
     if (!shortlist.length) return;
 
-    const ideasById = new Map((discoveryDraft.ideas || []).map((idea) => [idea.id, idea]));
-    const matrices = shortlist.map((ideaId, index) => {
-      const idea = ideasById.get(ideaId);
-      return {
-        hypothesisId: `hyp_${ideaId}`,
-        ideaId,
-        title: idea?.title || `Hypothesis ${index + 1}`,
-        targetIcp: '',
-        quantifiedPain: idea?.painSummary || '',
-        statusQuo: '',
-        proposedMechanism: '',
-        uvp: '',
-      };
+    const frameworkId = frameworkDraft.selectedFramework;
+    const matrices = prefillHypothesisMatrices({
+      shortlistedIdeaIds: shortlist,
+      ideas: discoveryDraft.ideas || [],
+      probes: (discoveryDraft.probes || []).map((probe) => ({
+        id: probe.id,
+        prompt: probe.prompt,
+        answer: probe.answer,
+      })),
+      frameworkLabel: frameworkId
+        ? ideationFrameworkLibrary[frameworkId].title
+        : undefined,
+      grid: {
+        acvFloorUsd: boundaryDraft.opportunityGridSpec?.acvFloorUsd,
+        targetBuyerClass: boundaryDraft.opportunityGridSpec?.targetBuyerClass,
+        targetVertical: boundaryDraft.opportunityGridSpec?.targetVertical,
+      },
     });
     setHypothesesDraft({ matrices, activeIndex: 0 });
   }, [
@@ -274,6 +295,9 @@ export function IdeationSectionFlow({
     hypothesesDraft.matrices,
     triageDraft.shortlistedIdeaIds,
     discoveryDraft.ideas,
+    discoveryDraft.probes,
+    frameworkDraft.selectedFramework,
+    boundaryDraft.opportunityGridSpec,
   ]);
 
   function sectionComplete(id: string) {
@@ -402,20 +426,29 @@ export function IdeationSectionFlow({
     }
   }
 
-  async function runResearch() {
+  async function runResearchTask(task: DiscoveryTask) {
     setResearching(true);
+    setResearchingTaskId(task.id);
     setError(null);
     setResearchStatus('queued');
     try {
       const draft = {
         ...discoveryDraft,
         researchConfig: discoveryDraft.researchConfig || defaultResearchConfig(),
+        tasks: (discoveryDraft.tasks || []).map((row) =>
+          row.id === task.id ? { ...row, status: 'in_progress' as const } : row,
+        ),
       };
+      setDiscoveryDraft(draft);
       const response = await fetch('/api/ideation/research/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ draft }),
+        body: JSON.stringify({
+          draft,
+          taskId: task.id,
+          researchTaskId: task.researchTaskId,
+        }),
       });
       const data = (await response.json().catch(() => null)) as {
         error?: string;
@@ -438,6 +471,7 @@ export function IdeationSectionFlow({
       setResearchStatus(null);
     } finally {
       setResearching(false);
+      setResearchingTaskId(null);
     }
   }
 
@@ -477,6 +511,7 @@ export function IdeationSectionFlow({
     const id = `ff_${Date.now()}`;
     setDiscoveryDraft({
       ...discoveryDraft,
+      discoveryStage: discoveryDraft.discoveryStage || 'freeform',
       ideas: [
         ...(discoveryDraft.ideas || []),
         {
@@ -486,10 +521,77 @@ export function IdeationSectionFlow({
           sources: ['founder_freeform'],
           evidenceRefs: [],
           tags: [],
+          maturity: 'seed',
+          flags: [],
         },
       ],
     });
     setError(null);
+  }
+
+  async function runDiscoveryAction(
+    action: 'refine' | 'finalize',
+    draftOverride?: BacklogDraft,
+  ): Promise<BacklogDraft | null> {
+    if (action === 'refine') setRefining(true);
+    else setFinalizing(true);
+    setError(null);
+    try {
+      const payload = draftOverride || discoveryDraft;
+      const response = await fetch('/api/ideation/steps/discovery', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action,
+          draft: payload,
+          screen: 'tasks',
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        draft?: BacklogDraft;
+      } | null;
+      if (!response.ok) {
+        setError(data?.error || `Could not ${action} discovery ideas`);
+        return null;
+      }
+      const next = data?.draft
+        ? { ...emptyBacklogDraft(), ...data.draft }
+        : payload;
+      setDiscoveryDraft(next);
+      return next;
+    } catch {
+      setError(`Network error while running discovery ${action}`);
+      return null;
+    } finally {
+      if (action === 'refine') setRefining(false);
+      else setFinalizing(false);
+    }
+  }
+
+  async function persistDiscoveryDraft(draft: BacklogDraft) {
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch(SECTION_API.discovery, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ draft, screen: 'tasks' }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error || 'Could not save draft');
+        return false;
+      }
+      return true;
+    } catch {
+      setError('Network error while saving draft');
+      return false;
+    } finally {
+      setSaving(false);
+    }
   }
 
   function continueFromExplainer() {
@@ -499,8 +601,150 @@ export function IdeationSectionFlow({
 
   function backFromWorking() {
     setError(null);
+    if (sectionId === 'discovery' && !discoveryLocked) {
+      const prev = previousDiscoveryStage(discoveryDraft.discoveryStage || 'freeform');
+      if (prev) {
+        const nextDraft = { ...discoveryDraft, discoveryStage: prev };
+        setDiscoveryDraft(nextDraft);
+        void saveDraft('discovery', 'tasks', { trackSaving: false });
+        return;
+      }
+    }
     setScreen('explainer');
     void saveDraft(sectionId, 'explainer', { trackSaving: false });
+  }
+
+  async function advanceDiscoveryStage() {
+    const stage = discoveryDraft.discoveryStage || 'freeform';
+
+    if (stage === 'freeform') {
+      if (countFreeformIdeas(discoveryDraft.ideas || []) < 1) {
+        setError('Add at least one freeform founder idea before continuing');
+        return;
+      }
+      const frameworkId = frameworkDraft.selectedFramework;
+      const grid = boundaryDraft.opportunityGridSpec || {};
+      if (!frameworkId) {
+        setError('Lock a framework before generating pathway follow-ups');
+        return;
+      }
+      // Always regenerate prompts from current freeform seeds; keep prior answers by id.
+      const generated = buildFrameworkQuestionnaire({
+        frameworkId,
+        frameworkLabel: ideationFrameworkLibrary[frameworkId].title,
+        vertical: grid.targetVertical || 'your vertical',
+        buyer: grid.targetBuyerClass || 'your buyer',
+        ideas: discoveryDraft.ideas || [],
+      });
+      const probes = generated.map((probe) => {
+        const prior = (discoveryDraft.probes || []).find((p) => p.id === probe.id);
+        return prior?.answer ? { ...probe, answer: prior.answer } : probe;
+      });
+      const researchConfig = discoveryDraft.researchConfig || defaultResearchConfig();
+      const tasks = buildDiscoveryTasks({
+        ideas: discoveryDraft.ideas || [],
+        frameworkId,
+        frameworkLabel: ideationFrameworkLibrary[frameworkId].title,
+        researchConfig,
+        existing: discoveryDraft.tasks,
+        questionnaireComplete: false,
+      });
+      const nextDraft = {
+        ...discoveryDraft,
+        discoveryStage: nextDiscoveryStage(stage)!,
+        probes,
+        researchConfig,
+        tasks,
+      };
+      setDiscoveryDraft(nextDraft);
+      await persistDiscoveryDraft(nextDraft);
+      return;
+    }
+
+    if (stage === 'questionnaire') {
+      if (!questionnaireComplete(discoveryDraft.probes || [])) {
+        setError('Answer every framework questionnaire prompt (at least a short paragraph each)');
+        return;
+      }
+      const frameworkId = frameworkDraft.selectedFramework;
+      const researchConfig = discoveryDraft.researchConfig || defaultResearchConfig();
+      const tasks = frameworkId
+        ? buildDiscoveryTasks({
+            ideas: discoveryDraft.ideas || [],
+            frameworkId,
+            frameworkLabel: ideationFrameworkLibrary[frameworkId].title,
+            researchConfig,
+            existing: discoveryDraft.tasks,
+            questionnaireComplete: true,
+          })
+        : discoveryDraft.tasks || [];
+      const seed = {
+        ...discoveryDraft,
+        discoveryStage: 'refine' as DiscoveryStage,
+        tasks,
+        researchConfig,
+      };
+      const refined = await runDiscoveryAction('refine', seed);
+      if (!refined) {
+        setDiscoveryDraft(seed);
+      }
+      return;
+    }
+
+    if (stage === 'refine') {
+      let current = discoveryDraft;
+      const alreadyRefined = (current.ideas || []).some(
+        (idea) => idea.maturity === 'initial_draft' || idea.draftStatement,
+      );
+      if (!alreadyRefined) {
+        const refined = await runDiscoveryAction('refine', current);
+        if (!refined) return;
+        current = refined;
+      }
+      const nextDraft = { ...current, discoveryStage: 'research' as DiscoveryStage };
+      setDiscoveryDraft(nextDraft);
+      await persistDiscoveryDraft(nextDraft);
+      return;
+    }
+
+    if (stage === 'research') {
+      const seed = { ...discoveryDraft, discoveryStage: 'final' as DiscoveryStage };
+      const finalized = await runDiscoveryAction('finalize', seed);
+      if (!finalized) setDiscoveryDraft(seed);
+      return;
+    }
+
+    if (stage === 'final') {
+      let current = discoveryDraft;
+      if (!countFinalIdeas(current.ideas || [])) {
+        const finalized = await runDiscoveryAction('finalize', current);
+        if (!finalized) return;
+        current = finalized;
+      }
+      // lockSection reads discoveryDraft from state; sync first
+      setDiscoveryDraft(current);
+      setSaving(true);
+      setError(null);
+      try {
+        const response = await fetch(SECTION_API.discovery, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ draft: current }),
+        });
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        if (!response.ok) {
+          setError(data?.error || 'Could not lock discovery');
+          return;
+        }
+        setDiscoveryLocked(true);
+        goNextSection();
+      } catch {
+        setError('Network error while locking discovery');
+      } finally {
+        setSaving(false);
+      }
+    }
   }
 
   async function continueWorking() {
@@ -525,15 +769,11 @@ export function IdeationSectionFlow({
       return;
     }
     if (sectionId === 'discovery') {
-      if (!(discoveryDraft.ideas || []).length) {
-        setError('Add at least one backlog idea before locking');
-        return;
-      }
       if (discoveryLocked) {
         goNextSection();
         return;
       }
-      await lockSection('discovery');
+      await advanceDiscoveryStage();
       return;
     }
     if (sectionId === 'triage') {
@@ -574,17 +814,35 @@ export function IdeationSectionFlow({
       return frameworkLocked ? 'Continue to Discovery' : ideationCopy.frameworkSelect;
     }
     if (sectionId === 'discovery') {
-      return discoveryLocked ? 'Continue to Triage' : 'Lock discovery backlog';
+      if (discoveryLocked) return 'Continue to Triage';
+      const stage = discoveryDraft.discoveryStage || 'freeform';
+      if (stage === 'final') return ideationCopy.discoveryLock;
+      if (stage === 'refine') return 'Continue to research';
+      if (stage === 'research') return 'Continue to final ideas';
+      return ideationCopy.discoveryAdvance;
     }
     if (sectionId === 'triage') {
       return triageLocked ? 'Continue to Hypotheses' : ideationCopy.triageShortlist;
     }
     if (sectionId === 'hypotheses') {
-      if (screen === 'report') return 'Phase 2 locked';
+      if (screen === 'report') return ideationCopy.proceedToValidation;
       return hypothesesLocked ? 'View unlock report' : ideationCopy.hypothesesLock;
     }
     return 'Continue';
   })();
+
+  const stickyActionsSx = {
+    position: 'sticky' as const,
+    bottom: 0,
+    zIndex: 2,
+    mt: 3,
+    py: 2,
+    px: 1,
+    mx: -1,
+    bgcolor: 'background.paper',
+    borderTop: '1px solid',
+    borderColor: 'divider',
+  };
 
   return (
     <Box id={ideationIds.page}>
@@ -720,7 +978,7 @@ export function IdeationSectionFlow({
               setError(null);
             }}
           />
-          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
+          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={stickyActionsSx}>
             <Button id={ids.back} variant="outlined" onClick={backFromWorking}>
               Back
             </Button>
@@ -753,7 +1011,7 @@ export function IdeationSectionFlow({
               setError(null);
             }}
           />
-          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
+          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={stickyActionsSx}>
             <Button id={ids.back} variant="outlined" onClick={backFromWorking}>
               Back
             </Button>
@@ -782,23 +1040,41 @@ export function IdeationSectionFlow({
             value={discoveryDraft}
             locked={discoveryLocked}
             researching={researching}
+            researchingTaskId={researchingTaskId}
             researchStatus={researchStatus}
+            refining={refining}
+            finalizing={finalizing}
+            selectedFramework={frameworkDraft.selectedFramework}
             onChange={(next) => {
               setDiscoveryDraft(next);
               setError(null);
             }}
-            onRunResearch={() => {
-              void runResearch();
+            onRunResearchTask={(task) => {
+              void runResearchTask(task);
+            }}
+            onRefine={() => {
+              void runDiscoveryAction('refine');
+            }}
+            onFinalize={() => {
+              void runDiscoveryAction('finalize');
             }}
             onAddFreeform={addFreeformIdea}
+            onSelectStage={(stage) => {
+              const nextDraft = { ...discoveryDraft, discoveryStage: stage };
+              setDiscoveryDraft(nextDraft);
+              setError(null);
+              if (!discoveryLocked) {
+                void persistDiscoveryDraft(nextDraft);
+              }
+            }}
           />
-          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
+          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={stickyActionsSx}>
             <Button id={ids.back} variant="outlined" onClick={backFromWorking}>
               Back
             </Button>
             <Button
               variant="outlined"
-              disabled={saving || discoveryLocked || researching}
+              disabled={saving || discoveryLocked || researching || refining || finalizing}
               onClick={() => saveDraft('discovery', 'tasks')}
             >
               Save draft
@@ -806,7 +1082,7 @@ export function IdeationSectionFlow({
             <Button
               id={ids.continue}
               variant="contained"
-              disabled={saving || researching}
+              disabled={saving || researching || refining || finalizing}
               onClick={() => continueWorking()}
             >
               {primaryLabel}
@@ -826,7 +1102,7 @@ export function IdeationSectionFlow({
               setError(null);
             }}
           />
-          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
+          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={stickyActionsSx}>
             <Button id={ids.back} variant="outlined" onClick={backFromWorking}>
               Back
             </Button>
@@ -854,12 +1130,13 @@ export function IdeationSectionFlow({
           <HypothesesForm
             value={hypothesesDraft}
             locked={hypothesesLocked}
+            acvFloorUsd={boundaryDraft.opportunityGridSpec?.acvFloorUsd}
             onChange={(next) => {
               setHypothesesDraft(next);
               setError(null);
             }}
           />
-          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
+          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={stickyActionsSx}>
             <Button id={ids.back} variant="outlined" onClick={backFromWorking}>
               Back
             </Button>
@@ -891,7 +1168,7 @@ export function IdeationSectionFlow({
             interviewTargetCount={interviewTargetCount}
             onChange={setHypothesesDraft}
           />
-          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 3 }}>
+          <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={stickyActionsSx}>
             <Button
               id={ids.back}
               variant="outlined"
@@ -902,7 +1179,12 @@ export function IdeationSectionFlow({
             >
               Back
             </Button>
-            <Button id={ids.continue} variant="contained" disabled>
+            <Button
+              id={ids.continue}
+              variant="contained"
+              disabled={!validationUnlocked}
+              onClick={() => router.push('/validation')}
+            >
               {primaryLabel}
             </Button>
           </Stack>

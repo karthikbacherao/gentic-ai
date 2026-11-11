@@ -281,6 +281,8 @@ hypothesisMatrixSchema = z.object({
   proposedMechanism: z.string(),
   uvp: z.string(),
   estimatedAcvUsd: z.number().positive(),
+  /** Quantitative pass/fail threshold required before Validation interviews. */
+  falsificationGate: z.string().min(1),
   pricingModelNotes: z.string().optional(),
   tamSanity: z
     .object({

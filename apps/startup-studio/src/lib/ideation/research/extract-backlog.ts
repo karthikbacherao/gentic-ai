@@ -24,6 +24,8 @@ export function extractIdeasFromReport(report: ResearchReport): ProblemIdea[] {
       sources: ['agent_synthesis'],
       evidenceRefs: report.citations.map((c) => c.url).filter(Boolean) as string[],
       tags: ['research'],
+      maturity: 'research_enriched',
+      flags: [],
     });
     if (parsed.success) ideas.push(parsed.data);
   }
@@ -38,6 +40,8 @@ export function extractIdeasFromReport(report: ResearchReport): ProblemIdea[] {
         sources: ['agent_synthesis'],
         evidenceRefs: report.citations.map((c) => c.url).filter(Boolean) as string[],
         tags: ['needs_review'],
+        maturity: 'research_enriched',
+        flags: [],
       }),
     );
   }

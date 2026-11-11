@@ -102,21 +102,22 @@ export const ideationExplainers: Record<
   discovery: {
     title: 'Guided Discovery',
     whyItMatters:
-      'N=1 employer bias and solution-first pitching kill early signal. Dual-track discovery pairs field work with an automated research agent.',
-    methodName: 'Field tasks + ResearchProvider suite',
+      'N=1 employer bias and solution-first pitching kill early signal. Discovery starts with founder ideas, stress-tests them through the locked pathway, then only then brings in research agents.',
+    methodName: 'Freeform → Framework questionnaire → Refine → Research → Final draft',
     methodBlurb:
-      'Answer kickstart probes, log field audits / peer pain, optionally run market research, and add capped freeform ideas into a raw backlog.',
+      'Capture freeform problem seeds first, answer pathway-specific follow-ups, refine drafts while flagging tarpits and founder pitfalls, run research agents, then lock a data-driven final backlog.',
     example:
-      'Founder logs three spreadsheet pains, runs a standard research job, and merges cited opportunities into the backlog.',
+      'Founder adds two ops-pain seeds, completes JTBD questionnaire, gets a tarpit flag on a marketplace idea, runs research, and publishes final statements with source tags.',
     pitfalls: [
-      'Skipping field notes and trusting only agent output.',
+      'Jumping to research before writing freeform seeds.',
+      'Skipping falsification of tarpit / solution-first language.',
       'Asking leading “would you buy” questions instead of past-behavior probes.',
     ],
-    successMetric: 'Raw Problem Backlog with source provenance.',
+    successMetric: 'Final data-driven backlog with source provenance and tarpit flags.',
     visual: {
       type: 'flow_horizontal',
-      ariaLabel: 'Field work and research agent converging into backlog',
-      caption: 'Field ‖ Agent → Raw Problem Backlog.',
+      ariaLabel: 'Five-stage guided discovery flow',
+      caption: 'Freeform → Questionnaire → Refine → Research → Final ideas.',
     },
   },
   triage: {
@@ -125,30 +126,34 @@ export const ideationExplainers: Record<
       'Not every painful idea is a venture. Multi-vector triage ranks candidates without exposing proprietary weight calibration.',
     methodName: 'Pain · Frequency · WTP/ACV · Founder fit',
     methodBlurb:
-      'Review ranked outcomes and shortlist 1–3 candidates for hypothesis matrices.',
+      'Inspect full-width ranked cards with per-vector score pills (Pain, Frequency, WTP/ACV, Fit) plus composite, then shortlist 1–3 candidates.',
     example: 'Top composite ideas with recurring ops pain and budget signals stay eligible; low-WTP rows disqualify.',
     pitfalls: ['Shortlisting every idea instead of forcing focus.'],
     successMetric: 'Locked triage artifact with 1–3 shortlisted idea ids.',
     visual: {
       type: 'none',
-      ariaLabel: 'Rank chart placeholder',
-      caption: 'Composite rank bars and scored table (no weight %).',
+      ariaLabel: 'Ranked problem cards with vector pills',
+      caption: 'Full-title cards · four vector pills · composite (no weight %).',
     },
   },
   hypotheses: {
     title: 'Hypothesis Gateway',
     whyItMatters:
-      'Vague UVPs fail validation. Each shortlisted idea needs a falsifiable problem/solution matrix before Phase 3 interviews.',
+      'Vague UVPs fail validation. Each shortlisted idea needs a falsifiable problem/solution matrix with an explicit pass/fail gate before Phase 3 interviews.',
     methodName: 'Problem/solution matrices + Phase 2 lock',
     methodBlurb:
-      'Complete ICP, quantified pain, status quo, mechanism, UVP, and ACV for each shortlist item. Lock Phase 2 to unlock Validation.',
-    example: 'Two hypotheses lock with interview target 3 (or higher if Founder Fit bumped it).',
-    pitfalls: ['Writing feature lists instead of falsifiable pain statements.'],
+      'Complete ICP, quantified pain, status quo, mechanism, UVP, ACV, and a quantitative falsification gate for each shortlist item. Lock Phase 2 to unlock Validation.',
+    example:
+      'Two hypotheses lock with Pass Gate ≥ 60% of 10 interviews verifying weekly pain, interview target 3 (or higher if Founder Fit bumped it).',
+    pitfalls: [
+      'Writing feature lists instead of falsifiable pain statements.',
+      'Skipping quantitative pass/fail criteria before interviews.',
+    ],
     successMetric: 'Locked Phase_2_Master_Memory_Artifact + Validation unlock.',
     visual: {
       type: 'none',
       ariaLabel: 'Empty problem solution matrix template',
-      caption: 'Matrix fields per shortlisted candidate → Phase 3 gateway.',
+      caption: 'Matrix fields + falsification gate → Phase 3 gateway.',
     },
   },
 };
@@ -196,16 +201,60 @@ export const ideationFrameworkLibrary = {
   },
 } as const;
 
+export const discoveryStageMeta = {
+  freeform: {
+    id: 'freeform',
+    label: '1. Freeform seeds',
+    title: 'Founder freeform ideas',
+    body: 'Capture raw problem seeds from your experience before any agent influence. Stay in pain language, not product features.',
+  },
+  questionnaire: {
+    id: 'questionnaire',
+    label: '2. Framework questionnaire',
+    title: 'Pathway follow-ups',
+    body: 'Questions are generated from your freeform ideas and the locked pathway — answer with past-behavior evidence, not pitch language.',
+  },
+  refine: {
+    id: 'refine',
+    label: '3. Refine & draft',
+    title: 'Initial drafts + early flags',
+    body: 'We draft an initial problem statement, mark tarpit patterns, and surface founder pitfalls / framework constraint gaps.',
+  },
+  research: {
+    id: 'research',
+    label: '4. Tasks & research',
+    title: 'Task table & research agents',
+    body: 'Complete framework field tasks (interviews, peer logs, audits) and launch each generated research agent from the task table.',
+  },
+  final: {
+    id: 'final',
+    label: '5. Final ideas',
+    title: 'Data-driven final backlog',
+    body: 'Review the final statements with source tags, tarpit markers, and research enrichment — then lock Discovery.',
+  },
+} as const;
+
 export const ideationCopy = {
   boundaryConfirm: 'Confirm & lock search boundary',
   frameworkSelect: 'Lock framework pathway',
   discoveryRunResearch: 'Run research suite',
+  discoveryLaunchResearchTask: 'Launch agent',
   discoveryPlanningSwitch: 'Collaborative planning',
   discoveryAddIdea: 'Add freeform idea',
+  discoveryAdvance: 'Continue discovery',
+  discoveryLock: 'Lock discovery backlog',
+  discoveryRefine: 'Generate initial drafts',
+  discoveryFinalize: 'Draft final ideas',
   triageShortlist: 'Lock shortlist',
   hypothesesLock: 'Lock Phase 2 & unlock Validation',
+  proceedToValidation: 'Proceed to Phase 3: Validation Workspace →',
   researchMayTakeMinutes: 'Research may take several minutes. You can leave this page and return.',
-  freeformCapHint: 'Up to 5 freeform ideas outside field/agent tracks.',
+  freeformCapHint: 'Start here: up to 5 freeform problem seeds from the founder.',
   interviewTargetLabel: 'Validation interview target',
+  falsificationGateLabel: 'Falsification gate metric',
+  falsificationGateHint:
+    'State a quantitative pass/fail threshold before interviews (e.g. Pass Gate: ≥ 60% of 10 interviews verify weekly recurring pain without prompting).',
+  falsificationGatePlaceholder:
+    'Pass Gate: ≥ 60% of 10 interviews verify weekly recurring pain without prompting',
   unlockedToolsPlaceholder: ['Interview planner', 'Insight notebook', 'Evidence locker'],
 } as const;

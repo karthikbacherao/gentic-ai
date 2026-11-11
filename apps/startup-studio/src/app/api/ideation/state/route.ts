@@ -12,12 +12,14 @@ import {
   emptyHypothesesDraft,
 } from '@/lib/ideation/artifacts/phase2-master-schema';
 import { TRIAGE_ARTIFACT_KEY, emptyTriageDraft } from '@/lib/ideation/artifacts/triage-schema';
+import { buildFrameworkQuestionnaire } from '@/lib/ideation/discovery/framework-questionnaire';
 import { loadPhase1Context } from '@/lib/ideation/load-phase1-context';
-import { ingestBoundaryFromPhase1, buildDiscoveryProbes } from '@/lib/ideation/phase1-ingest';
+import { ingestBoundaryFromPhase1 } from '@/lib/ideation/phase1-ingest';
 import { prereqJson, requireIdeationUnlocked } from '@/lib/ideation/prerequisites';
 import { recommendFramework } from '@/lib/ideation/scoring/framework-recommend';
 import { resolveInterviewTargetCount } from '@/lib/ideation/scoring/interview-target';
 import { ideationFrameworkLibrary } from '@/cms/ideation';
+import type { IdeationFrameworkId } from '@/lib/ideation/artifacts/framework-schema';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -97,20 +99,30 @@ export async function GET() {
   }
 
   const backlogState = draftFromArtifact(backlog, emptyBacklogDraft());
-  const frameworkId =
-    frameworkState.draft.selectedFramework || recommendation.primary;
+  const frameworkId = (frameworkState.draft.selectedFramework ||
+    recommendation.primary) as IdeationFrameworkId;
   const frameworkLabel =
-    ideationFrameworkLibrary[frameworkId as keyof typeof ideationFrameworkLibrary]?.title ||
-    frameworkId;
-  if (!backlogState.draft.probes?.length) {
+    ideationFrameworkLibrary[frameworkId]?.title || frameworkId;
+  // Questionnaire is generated from freeform ideas when the founder advances
+  // freeform → questionnaire. Only seed probes early if ideas already exist.
+  if (
+    !backlogState.draft.probes?.length &&
+    (backlogState.draft.ideas || []).length > 0
+  ) {
     backlogState.draft = {
       ...backlogState.draft,
-      probes: buildDiscoveryProbes({
+      discoveryStage: backlogState.draft.discoveryStage || 'freeform',
+      probes: buildFrameworkQuestionnaire({
+        frameworkId,
+        frameworkLabel,
         vertical: ingested.grid.targetVertical,
         buyer: ingested.grid.targetBuyerClass,
-        frameworkLabel,
+        ideas: backlogState.draft.ideas,
       }),
     };
+  }
+  if (!backlogState.draft.discoveryStage) {
+    backlogState.draft = { ...backlogState.draft, discoveryStage: 'freeform' };
   }
 
   return NextResponse.json({

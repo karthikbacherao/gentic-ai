@@ -116,6 +116,8 @@ describe('ideation extract + schemas', () => {
           proposedMechanism: 'Automation connector',
           uvp: 'Cut reconciliation time 70%',
           estimatedAcvUsd: 12000,
+          falsificationGate:
+            'Pass Gate: ≥ 60% of 10 interviews verify weekly recurring pain without prompting',
           phase3Ready: true,
         },
       ],

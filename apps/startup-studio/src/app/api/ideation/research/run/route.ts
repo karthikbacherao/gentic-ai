@@ -38,7 +38,22 @@ export async function POST(request: NextRequest) {
   const draft: BacklogDraft = draftParsed.success
     ? draftParsed.data
     : backlogDraftSchema.parse({});
-  const config = draft.researchConfig || defaultResearchConfig();
+  const taskId =
+    typeof body === 'object' && body && 'taskId' in body
+      ? String((body as { taskId?: unknown }).taskId || '')
+      : '';
+  const researchTaskId =
+    typeof body === 'object' && body && 'researchTaskId' in body
+      ? String((body as { researchTaskId?: unknown }).researchTaskId || '')
+      : '';
+  const baseConfig = draft.researchConfig || defaultResearchConfig();
+  const focusedTasks = researchTaskId
+    ? baseConfig.tasks.map((task) => ({
+        ...task,
+        enabled: task.id === researchTaskId,
+      }))
+    : baseConfig.tasks;
+  const config = { ...baseConfig, tasks: focusedTasks };
 
   const [boundary, framework] = await Promise.all([
     getLatestArtifact({
@@ -77,8 +92,23 @@ export async function POST(request: NextRequest) {
 
   let nextDraft: BacklogDraft = {
     ...draft,
-    researchConfig: config,
+    // Keep original researchConfig enablement; only the run was focused.
+    researchConfig: baseConfig,
     researchJobIds: [...new Set([...(draft.researchJobIds || []), started.jobId])],
+    tasks: (draft.tasks || []).map((task) =>
+      taskId && task.id === taskId
+        ? {
+            ...task,
+            status:
+              started.status === 'succeeded'
+                ? 'done'
+                : started.status === 'failed'
+                  ? 'failed'
+                  : 'in_progress',
+            jobId: started.jobId,
+          }
+        : task,
+    ),
   };
 
   if (started.status === 'succeeded') {
@@ -92,6 +122,9 @@ export async function POST(request: NextRequest) {
       ...nextDraft,
       ideas: mergeIdeas(draft.ideas, refreshed.extractedIdeas),
       scrapedReviewCount: (draft.scrapedReviewCount || 0) + refreshed.extractedIdeas.length,
+      tasks: (nextDraft.tasks || []).map((task) =>
+        taskId && task.id === taskId ? { ...task, status: 'done', jobId: started.jobId } : task,
+      ),
     };
   }
 
