@@ -100,7 +100,7 @@ export function CapabilityMitigationReport({
 
       <ReportSection
         title="1. Verified Superpowers"
-        subtitle="Top unfair advantages (verified ≥ 8.5 / 10)"
+        subtitle="Top unfair advantages from your verified competency profile"
         empty="No superpowers detected yet — keep building evidence in Stage 1 signals and self-eval honesty."
       >
         {superpowers.map((row, index) => (
@@ -112,7 +112,6 @@ export function CapabilityMitigationReport({
             band={row.band}
             lines={[
               `Evaluation focus: ${focusFor(row.id)}`,
-              `Self ${row.self}/5 · Resume signal ${row.resumeSignal}/5 · Framework ${row.frameworkBenchmark}/5`,
               `Venture wedge: Lead with this capability as the early execution edge.`,
             ]}
           />
@@ -121,7 +120,7 @@ export function CapabilityMitigationReport({
 
       <ReportSection
         title="2. Core Strengths"
-        subtitle="Self-sufficient supporting capabilities (6.5–8.4 / 10)"
+        subtitle="Self-sufficient supporting capabilities in your verified profile"
         empty="No core-band strengths yet."
       >
         {core.map((row, index) => (
@@ -131,17 +130,14 @@ export function CapabilityMitigationReport({
             title={labelFor(row.id)}
             score={row.verified}
             band={row.band}
-            lines={[
-              `Evaluation focus: ${focusFor(row.id)}`,
-              `Self ${row.self}/5 · Resume signal ${row.resumeSignal}/5 · Framework ${row.frameworkBenchmark}/5`,
-            ]}
+            lines={[`Evaluation focus: ${focusFor(row.id)}`]}
           />
         ))}
       </ReportSection>
 
       <ReportSection
         title="3. Critical Execution Gaps"
-        subtitle="Primary venture failure risks if unmitigated (verified < 6.5 / 10)"
+        subtitle="Primary venture failure risks if left unmitigated"
         empty="No critical gaps — strong baseline for Stage 4 FMF synthesis."
       >
         {gaps.map((row, index) => {
@@ -153,10 +149,7 @@ export function CapabilityMitigationReport({
               title={labelFor(row.id)}
               score={row.verified}
               band={row.band}
-              lines={[
-                `Risk vector: ${focusFor(row.id)}`,
-                `Self ${row.self}/5 · Resume signal ${row.resumeSignal}/5 · Framework ${row.frameworkBenchmark}/5`,
-              ]}
+              lines={[`Risk vector: ${focusFor(row.id)}`]}
             >
               {play ? (
                 <Box

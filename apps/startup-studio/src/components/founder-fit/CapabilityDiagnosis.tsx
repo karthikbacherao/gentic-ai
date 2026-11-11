@@ -78,8 +78,8 @@ export function CapabilityDiagnosis({
       />
 
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-        Verified Score = [(Self × 0.3) + (Resume & Footprint Signal × 0.4) + (Framework Benchmark ×
-        0.3)] × 2
+        Verified scores blend your self-assessment with Stage 1 profile signals and public competency
+        frameworks.
       </Typography>
 
       <FormControlLabel

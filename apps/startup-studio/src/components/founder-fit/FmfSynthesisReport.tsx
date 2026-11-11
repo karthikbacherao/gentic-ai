@@ -103,14 +103,14 @@ export function FmfSynthesisReport({ id, master, domainAnchors }: Props) {
       </ReportSection>
 
       <ReportSection
-        title="2. Automated NFX 4-Vector Scores"
-        subtitle="Inherited from Stages 1–3 · weighted composite on a 0–5 scale"
+        title="2. NFX 4-Vector Profile"
+        subtitle="Public NFX vectors synthesized from Stages 1–3 into your FMF score"
       >
         <Stack spacing={1}>
-          <VectorLine label="Domain Expertise (30%)" value={master.nfx.domainExpertise} />
-          <VectorLine label="Network Wedge (25%)" value={master.nfx.networkWedge} />
-          <VectorLine label="Tech Advantage (25%)" value={master.nfx.techAdvantage} />
-          <VectorLine label="Resilience & Passion (20%)" value={master.nfx.resiliencePassion} />
+          <VectorLine label="Domain Expertise" value={master.nfx.domainExpertise} />
+          <VectorLine label="Network Wedge" value={master.nfx.networkWedge} />
+          <VectorLine label="Tech Advantage" value={master.nfx.techAdvantage} />
+          <VectorLine label="Resilience & Passion" value={master.nfx.resiliencePassion} />
           <Box
             sx={{
               mt: 1,
@@ -122,11 +122,10 @@ export function FmfSynthesisReport({ id, master, domainAnchors }: Props) {
             }}
           >
             <Typography variant="subtitle2" fontWeight={800}>
-              NFX composite: {master.nfx.composite.toFixed(2)} / 5.0
+              Founder–Market Fit: {master.nfx.fmfPercent}% · {tierCopy.label}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Composite FMF Score = ({master.nfx.composite.toFixed(2)} / 5.0) × 100 ={' '}
-              {master.nfx.fmfPercent}%
+              Individual NFX vectors are shown for review; the overall FMF score drives stage gates.
             </Typography>
           </Box>
         </Stack>

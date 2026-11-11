@@ -47,14 +47,14 @@ export async function signIn(input: {
   const tenantId = input.tenantId.trim();
   const appTenant = resolveAppTenantId();
   if (!tenantId || tenantId.toLowerCase() !== appTenant.toLowerCase()) {
-    return { error: 'Invalid tenant, email, or password', code: 'invalid_credentials' };
+    return { error: 'Invalid email or password', code: 'invalid_credentials' };
   }
 
   await ensureDemoUser();
   const db = getAuthDatabaseService();
   const found = await db.findUserByEmail({ tenantId: appTenant }, input.email.trim().toLowerCase());
   if (!found.success || !found.data || !verifyPassword(input.password, found.data.passwordHash)) {
-    return { error: 'Invalid tenant, email, or password', code: 'invalid_credentials' };
+    return { error: 'Invalid email or password', code: 'invalid_credentials' };
   }
 
   const token = createSessionToken();

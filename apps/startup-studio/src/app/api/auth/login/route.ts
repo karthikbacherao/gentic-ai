@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sessionResponse } from '@/lib/auth/cookies';
 import { signIn } from '@/lib/auth/service';
+import { resolveAppTenantId } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -14,7 +15,10 @@ export async function POST(request: NextRequest) {
   }
 
   const payload = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
-  const tenantId = typeof payload.tenantId === 'string' ? payload.tenantId : '';
+  const tenantId =
+    typeof payload.tenantId === 'string' && payload.tenantId.trim()
+      ? payload.tenantId
+      : resolveAppTenantId();
   const email = typeof payload.email === 'string' ? payload.email : '';
   const password = typeof payload.password === 'string' ? payload.password : '';
 

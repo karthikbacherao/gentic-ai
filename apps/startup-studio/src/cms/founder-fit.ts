@@ -109,7 +109,7 @@ export const founderFitExplainers: Record<
       'Stage 3 transitions from mindset into an objective execution audit—quantifying hard capabilities, running the Venture Ikigai Passion Audit, and generating a Capability & Gap Mitigation Report.',
     methodName: 'Verified competency scores + Venture Ikigai',
     methodBlurb:
-      'Self-rate six Day-0→MVP competencies (1–5). The workspace combines self-scores with Stage 1 resume/footprint signals and framework benchmarks into verified 1–10 scores.',
+      'Self-rate six Day-0→MVP competencies (1–5). The workspace calibrates those ratings against your Stage 1 profile and public competency frameworks into verified scores.',
     example:
       'High Technical Architecture + Domain scores with an Outbound GTM gap routes Agent SDR Mode mitigation.',
     pitfalls: ['Inflating self-scores without evidence from your Stage 1 profile.'],
@@ -126,7 +126,7 @@ export const founderFitExplainers: Record<
       'Stage 4 completes Phase 1 via Agent Auto-Inheritance—synthesizing Stages 1–3 with three domain anchors to compute Founder–Market Fit and lock the Phase 1 Master Artifact for Ideation.',
     methodName: 'NFX 4-Vector + Market Opportunity vs. Founder Fit Matrix',
     methodBlurb:
-      'Lock macro domain parameters (industry, buyer class, value vector). The workspace auto-scores NFX vectors from prior stages and applies Green / Yellow / Red stage gates.',
+      'Lock macro domain parameters (industry, buyer class, value vector). The workspace applies the public NFX 4-vector lens and a Market Opportunity × Founder Fit matrix, then sets Green / Yellow / Red stage gates.',
     example:
       'Moderate FMF in the Niche Cash-Flow Zone unlocks Ideation with Agent SDR and out-of-network mitigations attached.',
     pitfalls: [
@@ -641,7 +641,7 @@ export const mindsetGuardrailMap: Record<
 export const capabilityFormCopy = {
   selfEvalTitle: 'Hard Skill Self-Evaluation',
   selfEvalHelp:
-    'Rate yourself 1–5 across the six competencies required to take a venture from Day 0 to MVP. Verified Score = [(Self × 0.3) + (Resume & Footprint Signal × 0.4) + (Framework Benchmark × 0.3)] × 2.',
+    'Rate yourself 1–5 across the six competencies required to take a venture from Day 0 to MVP. The workspace will verify those ratings against your Stage 1 profile and established public frameworks (for example YC technical velocity, NFX distribution, Gallup EPIC / EP10 themes, and HBS product execution).',
   ikigaiTitle: 'Canonical Passion & Resilience Audit (Venture Ikigai)',
   ikigaiHelp:
     'Three reflection prompts ensure verified execution capability is aimed at a domain of deep intrinsic motivation.',
@@ -651,7 +651,8 @@ export const capabilityFormCopy = {
   lockLabel: 'Complete Capability & Passion',
   acknowledgeLabel: 'I acknowledge this Capability & Gap Mitigation Report',
   reportTitle: 'Stage 3: Capability & Gap Mitigation Report',
-  bandsHelp: 'Superpowers ≥ 8.5 · Core Strengths 6.5–8.4 · Execution Gaps < 6.5 (verified / 10)',
+  bandsHelp:
+    'Scores are grouped into Superpowers, Core Strengths, and Execution Gaps so the workspace can route mitigations.',
 } as const;
 
 /** Stage 3 questionnaire is split into separate pages. */
@@ -837,7 +838,7 @@ export const fmfFormCopy = {
   unlockedIdeationHint: 'Ideation is unlocked. Open the Ideation tab to continue.',
   reportTitle: 'Stage 4: FMF Synthesis & Gateway Report',
   reportBandsHelp:
-    'Strong FMF 85–100% · Moderate FMF 60–84% · Weak FMF < 60% · Matrix uses NFX composite (≥ 3.8 high fit / < 3.5 low fit)',
+    'FMF is summarized as Strong, Moderate, or Weak and placed on a Market Opportunity × Founder Fit matrix to set the Phase 2 stage-gate.',
 } as const;
 
 /** Stage 4 questionnaire is split into separate domain-anchor pages. */
@@ -943,18 +944,18 @@ export const fmfQuadrantCopy = {
 export const fmfTierCopy = {
   strong: {
     label: 'Strong FMF (Unfair Advantage)',
-    range: '85% – 100%',
+    range: 'Strong band',
     protocol: 'Green Light: Proceed to Phase 2 Ideation immediately. Standard stage-gate parameters apply.',
   },
   moderate: {
     label: 'Moderate FMF (Gap Mitigation Needed)',
-    range: '60% – 84%',
+    range: 'Moderate band',
     protocol:
       'Yellow Light: Proceed to Phase 2 with explicit workspace gap mitigations (Agent SDR, mandatory out-of-network interviews).',
   },
   weak: {
     label: 'Weak FMF (High Execution Risk)',
-    range: 'Below 60%',
+    range: 'Weak band',
     protocol:
       'Red Light: Block Phase 2 Ideation in this domain. Mandate domain pivot OR require co-founder recruitment.',
   },

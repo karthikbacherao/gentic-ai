@@ -33,13 +33,12 @@ export const dashboardAppMeta = {
 
 export const dashboardLoginPage = {
   title: 'Sign in to LaunchOS',
-  subtitle: 'Tenant-scoped founder workspace. Use your demo credentials to continue.',
-  tenantLabel: 'Tenant id',
+  subtitle: 'Use your founder workspace credentials to continue.',
   emailLabel: 'Email',
   passwordLabel: 'Password',
   submitLabel: 'Sign in',
-  errorFallback: 'Could not sign in. Check tenant, email, and password.',
-  demoHint: 'Demo: tenant gentic-startup-studio, demo@gentic.in, password demo-password.',
+  errorFallback: 'Could not sign in. Check email and password.',
+  demoHint: 'Demo: demo@gentic.in · password demo-password.',
 } as const;
 
 export const dashboardNav = {

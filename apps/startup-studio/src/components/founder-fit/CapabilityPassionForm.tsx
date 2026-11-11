@@ -82,8 +82,7 @@ export function CapabilityPassionForm({ page, value, error, onChange }: Props) {
                   Focus: {comp.focus}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-                  Resume/footprint signal: {comp.footprintSignal} · Benchmark:{' '}
-                  {comp.frameworkBenchmark}
+                  Calibrated against your Stage 1 profile and {comp.frameworkBenchmark}.
                 </Typography>
                 <LabeledRadioGroup
                   id={ids.field(`self-${comp.id}`)}

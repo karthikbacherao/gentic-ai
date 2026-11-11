@@ -40,31 +40,31 @@ export function FmfDiagnosis({ master }: Props) {
     >
       <NfxScoreRow
         id={`${ids.diagnosis}-nfx`}
-        title="NFX 4-vector (auto-inherited)"
+        title="NFX 4-vector profile"
         items={[
           {
             id: `${ids.diagnosis}-nfx-domain`,
-            label: 'Domain Expertise (30%)',
+            label: 'Domain Expertise',
             value: master.nfx.domainExpertise,
           },
           {
             id: `${ids.diagnosis}-nfx-network`,
-            label: 'Network Wedge (25%)',
+            label: 'Network Wedge',
             value: master.nfx.networkWedge,
           },
           {
             id: `${ids.diagnosis}-nfx-tech`,
-            label: 'Tech Advantage (25%)',
+            label: 'Tech Advantage',
             value: master.nfx.techAdvantage,
           },
           {
             id: `${ids.diagnosis}-nfx-resilience`,
-            label: 'Resilience & Passion (20%)',
+            label: 'Resilience & Passion',
             value: master.nfx.resiliencePassion,
           },
         ]}
-        compositeLabel="Composite"
-        compositeValue={`${master.nfx.composite} / 5 → ${master.nfx.fmfPercent}%`}
+        compositeLabel="FMF score"
+        compositeValue={`${master.nfx.fmfPercent}% · ${master.tier}`}
       />
 
       {master.gate === 'red' ? (

@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LaunchOsLoginPage } from '@/components/dashboard/LaunchOsLoginPage';
 import { dashboardIds, dashboardLoginPage } from '@/cms/dashboard';
+import { resolveAppTenantId } from '@/lib/constants';
 import { renderWithProviders, screen, waitFor } from '@/test-utils/render';
 
 vi.mock('next/navigation', () => ({
@@ -24,16 +25,14 @@ describe('LaunchOsLoginPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders labeled fields with stable ids and submits login', async () => {
+  it('renders email/password with static labels and submits login', async () => {
     const user = userEvent.setup();
     renderWithProviders(<LaunchOsLoginPage />);
 
     expect(document.getElementById(dashboardIds.login.form)).toBeTruthy();
-    // MUI required labels append an asterisk to textContent; match by prefix.
-    const tenant = screen.getByLabelText(new RegExp(dashboardLoginPage.tenantLabel, 'i'));
+    expect(document.getElementById(dashboardIds.login.tenant)).toBeNull();
     const email = screen.getByLabelText(new RegExp(dashboardLoginPage.emailLabel, 'i'));
     const password = screen.getByLabelText(new RegExp(dashboardLoginPage.passwordLabel, 'i'));
-    expect(tenant).toBeTruthy();
     expect(email).toBeTruthy();
     expect(password).toBeTruthy();
 
@@ -49,5 +48,12 @@ describe('LaunchOsLoginPage', () => {
     });
     const call = vi.mocked(fetch).mock.calls[0];
     expect(String(call?.[0])).toContain('/api/auth/login');
+    const body = JSON.parse(String(call?.[1]?.body || '{}')) as {
+      tenantId?: string;
+      email?: string;
+      password?: string;
+    };
+    expect(body.tenantId).toBe(resolveAppTenantId());
+    expect(body.password).toBe('demo-password');
   });
 });

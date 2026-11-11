@@ -20,12 +20,50 @@ type Props = {
 /**
  * Classic four-circle Ikigai map (not a pie): overlaps show how love, skill,
  * need, and pay combine into passion / mission / profession / vocation → ikigai.
+ * Circle labels stay short so they fit inside each exclusive lobe; full wording
+ * lives in the factor table below.
  */
 const CIRCLES = [
-  { id: 'love', label: 'What you\nlove', cx: 150, cy: 118, fill: 'rgba(59,130,246,0.28)', stroke: '#3b82f6' },
-  { id: 'great', label: 'What you are\ngreat at', cx: 230, cy: 118, fill: 'rgba(16,185,129,0.28)', stroke: '#10b981' },
-  { id: 'world', label: 'What the\nworld needs', cx: 150, cy: 198, fill: 'rgba(245,158,11,0.28)', stroke: '#f59e0b' },
-  { id: 'paid', label: 'What you can\nbe paid for', cx: 230, cy: 198, fill: 'rgba(239,68,68,0.22)', stroke: '#ef4444' },
+  {
+    id: 'love',
+    label: ['Love'],
+    cx: 150,
+    cy: 118,
+    labelX: 118,
+    labelY: 92,
+    fill: 'rgba(59,130,246,0.28)',
+    stroke: '#3b82f6',
+  },
+  {
+    id: 'great',
+    label: ['Great at'],
+    cx: 230,
+    cy: 118,
+    labelX: 262,
+    labelY: 92,
+    fill: 'rgba(16,185,129,0.28)',
+    stroke: '#10b981',
+  },
+  {
+    id: 'world',
+    label: ['World', 'needs'],
+    cx: 150,
+    cy: 198,
+    labelX: 118,
+    labelY: 228,
+    fill: 'rgba(245,158,11,0.28)',
+    stroke: '#f59e0b',
+  },
+  {
+    id: 'paid',
+    label: ['Paid for'],
+    cx: 230,
+    cy: 198,
+    labelX: 262,
+    labelY: 228,
+    fill: 'rgba(239,68,68,0.22)',
+    stroke: '#ef4444',
+  },
 ] as const;
 
 const INTERSECTIONS = [
@@ -38,25 +76,25 @@ const INTERSECTIONS = [
 const FACTOR_ROWS = [
   {
     id: 'love',
-    factor: 'Love',
+    factor: 'What you love',
     meaning: 'Problems and work that energize you',
     overlaps: 'Passion · Mission',
   },
   {
     id: 'great',
-    factor: 'Great at',
+    factor: 'What you are great at',
     meaning: 'Skills you can compound into leverage',
     overlaps: 'Passion · Profession',
   },
   {
     id: 'world',
-    factor: 'World needs',
+    factor: 'What the world needs',
     meaning: 'Demand / pull from a real buyer',
     overlaps: 'Mission · Vocation',
   },
   {
     id: 'paid',
-    factor: 'Paid for',
+    factor: 'What you can be paid for',
     meaning: 'Willingness to pay / monetizable wedge',
     overlaps: 'Profession · Vocation',
   },
@@ -92,21 +130,13 @@ export function ExplainerIkigai({ id, ariaLabel, caption }: Props) {
                 stroke={circle.stroke}
                 strokeWidth={2}
               />
-              {circle.label.split('\n').map((line, lineIndex) => (
+              {circle.label.map((line, lineIndex) => (
                 <text
                   key={`${circle.id}-${lineIndex}`}
-                  x={
-                    circle.id === 'love' || circle.id === 'world'
-                      ? circle.cx - 52
-                      : circle.cx + 52
-                  }
-                  y={
-                    circle.id === 'love' || circle.id === 'great'
-                      ? circle.cy - 48 + lineIndex * 14
-                      : circle.cy + 48 + lineIndex * 14
-                  }
+                  x={circle.labelX}
+                  y={circle.labelY + lineIndex * 10}
                   textAnchor="middle"
-                  fontSize="11"
+                  fontSize="8"
                   fontWeight="700"
                   fill="#0f172a"
                 >
@@ -122,7 +152,7 @@ export function ExplainerIkigai({ id, ariaLabel, caption }: Props) {
               x={item.x}
               y={item.y}
               textAnchor="middle"
-              fontSize="10"
+              fontSize="9"
               fontWeight="600"
               fill="#475569"
             >
@@ -135,7 +165,7 @@ export function ExplainerIkigai({ id, ariaLabel, caption }: Props) {
             x="190"
             y="162"
             textAnchor="middle"
-            fontSize="12"
+            fontSize="11"
             fontWeight="800"
             fill="#4338ca"
           >
