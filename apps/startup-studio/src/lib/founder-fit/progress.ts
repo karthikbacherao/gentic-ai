@@ -82,6 +82,25 @@ export async function updateFounderFitCursor(input: {
   currentStep: string;
   currentScreen: string;
 }): Promise<void> {
+  await updateStageCursor({ ...input, stageId: 'founder_fit' });
+}
+
+export async function updateIdeationCursor(input: {
+  tenantId: string;
+  userId: string;
+  currentStep: string;
+  currentScreen: string;
+}): Promise<void> {
+  await updateStageCursor({ ...input, stageId: 'ideation' });
+}
+
+async function updateStageCursor(input: {
+  tenantId: string;
+  userId: string;
+  stageId: string;
+  currentStep: string;
+  currentScreen: string;
+}): Promise<void> {
   await ensureFounderStageProgress(input.tenantId, input.userId);
 
   if (getDbConfig().mode !== 'prisma') {
@@ -89,7 +108,7 @@ export async function updateFounderFitCursor(input: {
     memoryProgress.set(
       memoryKey(input.tenantId, input.userId),
       rows.map((row) =>
-        row.stageId === 'founder_fit'
+        row.stageId === input.stageId
           ? { ...row, currentStep: input.currentStep, currentScreen: input.currentScreen }
           : row,
       ),
@@ -102,7 +121,7 @@ export async function updateFounderFitCursor(input: {
       tenantId_userId_stageId: {
         tenantId: input.tenantId,
         userId: input.userId,
-        stageId: 'founder_fit',
+        stageId: input.stageId,
       },
     },
     data: {

@@ -243,6 +243,8 @@ export async function POST(request: NextRequest) {
       userId: user.userId,
       stageId: 'ideation',
       status: 'active',
+      currentStep: 'boundary',
+      currentScreen: 'explainer',
     });
   }
 

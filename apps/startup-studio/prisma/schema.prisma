@@ -203,3 +203,33 @@ model FounderWorkspaceEvent {
   @@map("founder_workspace_event")
   @@schema("gentic_startup_studio")
 }
+
+/// Long-running Ideation Stage 3 research jobs (provider-agnostic; default Gemini Deep Research).
+model IdeationResearchJob {
+  id                String   @id @default(cuid())
+  tenantId          String
+  userId            String
+  /// queued | planning | awaiting_approval | running | extracting | succeeded | failed | cancelled
+  status            String
+  /// stub | gemini_deep_research | …
+  providerId        String
+  /// Opaque vendor interaction / job id
+  externalId        String?
+  parentExternalId  String?
+  lastEventId       String?
+  taskSnapshot      Json
+  researchBrief     String
+  planText          String?
+  reportText        String?
+  reportCitations   Json?
+  providerMeta      Json?
+  extractedIdeaIds  Json     @default("[]")
+  error             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([tenantId, userId, status])
+  @@index([tenantId, userId, createdAt])
+  @@map("ideation_research_job")
+  @@schema("gentic_startup_studio")
+}

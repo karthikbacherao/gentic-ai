@@ -5,6 +5,7 @@ import { STAGE2_ARTIFACT_KEY } from '@/lib/founder-fit/artifacts/stage2-schema';
 import { STAGE3_ARTIFACT_KEY } from '@/lib/founder-fit/artifacts/stage3-schema';
 import { PHASE1_MASTER_ARTIFACT_KEY } from '@/lib/founder-fit/artifacts/stage4-schema';
 import { getSessionUser } from '@/lib/auth/session';
+import { hasIdeationStarted } from '@/lib/ideation/has-started';
 
 export type PrereqFailure = {
   status: 401 | 403 | 409;
@@ -58,10 +59,25 @@ export function prereqJson(failure: PrereqFailure) {
   return NextResponse.json({ error: failure.error }, { status: failure.status });
 }
 
+async function assertIdeationNotStarted(
+  tenantId: string,
+  userId: string,
+): Promise<PrereqFailure | null> {
+  if (await hasIdeationStarted(tenantId, userId)) {
+    return {
+      status: 409,
+      error: 'Founder Fit is locked after Ideation starts. Reset Ideation later to revise Phase 1.',
+    };
+  }
+  return null;
+}
+
 /** Stage 1 draft/lock: session + Stage 1 not already locked. */
 export async function requireProfileWritable() {
   const session = await requireSessionUser();
   if (!session.ok) return session;
+  const ideationGate = await assertIdeationNotStarted(session.user.tenantId, session.user.userId);
+  if (ideationGate) return { ok: false as const, failure: ideationGate };
   const locked = await assertArtifactWritable({
     tenantId: session.user.tenantId,
     userId: session.user.userId,
@@ -81,6 +97,8 @@ export async function requireProfileUploadWritable() {
 export async function requireMindsetWritable() {
   const session = await requireSessionUser();
   if (!session.ok) return session;
+  const ideationGate = await assertIdeationNotStarted(session.user.tenantId, session.user.userId);
+  if (ideationGate) return { ok: false as const, failure: ideationGate };
   const prior = await assertArtifactsLocked({
     tenantId: session.user.tenantId,
     userId: session.user.userId,
@@ -102,6 +120,8 @@ export async function requireMindsetWritable() {
 export async function requireCapabilityWritable() {
   const session = await requireSessionUser();
   if (!session.ok) return session;
+  const ideationGate = await assertIdeationNotStarted(session.user.tenantId, session.user.userId);
+  if (ideationGate) return { ok: false as const, failure: ideationGate };
   const prior = await assertArtifactsLocked({
     tenantId: session.user.tenantId,
     userId: session.user.userId,
@@ -123,6 +143,8 @@ export async function requireCapabilityWritable() {
 export async function requireFmfWritable() {
   const session = await requireSessionUser();
   if (!session.ok) return session;
+  const ideationGate = await assertIdeationNotStarted(session.user.tenantId, session.user.userId);
+  if (ideationGate) return { ok: false as const, failure: ideationGate };
   const prior = await assertArtifactsLocked({
     tenantId: session.user.tenantId,
     userId: session.user.userId,
