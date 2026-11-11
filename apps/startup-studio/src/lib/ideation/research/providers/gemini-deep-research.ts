@@ -14,24 +14,50 @@ function resolveAgentId(depth: 'standard' | 'deep' = 'standard'): string {
   );
 }
 
-function extractTextFromInteraction(interaction: unknown): string {
+function collectTextParts(parts: unknown): string {
+  if (!Array.isArray(parts)) return '';
+  return parts
+    .map((part) => {
+      if (!part || typeof part !== 'object') return '';
+      const p = part as Record<string, unknown>;
+      if (typeof p.text === 'string') return p.text;
+      if (typeof p.content === 'string') return p.content;
+      return '';
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** Prefer final report fields over dumping the whole interaction JSON. */
+export function extractTextFromInteraction(interaction: unknown): string {
   if (!interaction || typeof interaction !== 'object') return '';
   const record = interaction as Record<string, unknown>;
-  if (typeof record.output === 'string') return record.output;
-  if (Array.isArray(record.outputs)) {
-    return record.outputs
-      .map((part) => {
-        if (!part || typeof part !== 'object') return '';
-        const p = part as Record<string, unknown>;
-        if (typeof p.text === 'string') return p.text;
-        if (typeof p.content === 'string') return p.content;
-        return '';
-      })
-      .filter(Boolean)
-      .join('\n');
+
+  if (typeof record.output_text === 'string' && record.output_text.trim()) {
+    return record.output_text;
   }
-  if (typeof record.text === 'string') return record.text;
-  return JSON.stringify(record);
+  if (typeof record.output === 'string' && record.output.trim()) {
+    return record.output;
+  }
+  if (Array.isArray(record.outputs)) {
+    const joined = collectTextParts(record.outputs);
+    if (joined.trim()) return joined;
+  }
+  if (typeof record.text === 'string' && record.text.trim()) {
+    return record.text;
+  }
+
+  if (Array.isArray(record.steps)) {
+    const modelOutputs = (record.steps as Array<Record<string, unknown>>)
+      .filter((step) => String(step.type || '').toLowerCase().includes('model_output'))
+      .map((step) => collectTextParts(step.content))
+      .filter((text) => text.trim().length > 0);
+    if (modelOutputs.length) {
+      return modelOutputs[modelOutputs.length - 1];
+    }
+  }
+
+  return '';
 }
 
 function toReport(markdown: string, providerMeta?: Record<string, unknown>): ResearchReport {

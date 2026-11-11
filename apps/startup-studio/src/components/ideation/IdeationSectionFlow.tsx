@@ -493,7 +493,25 @@ export function IdeationSectionFlow({
         }
         const status = data?.job?.status || null;
         setResearchStatus(status);
-        if (data?.draft) setDiscoveryDraft({ ...emptyBacklogDraft(), ...data.draft });
+        if (data?.draft) {
+          setDiscoveryDraft({ ...emptyBacklogDraft(), ...data.draft });
+        } else if (
+          (status === 'succeeded' || status === 'failed' || status === 'cancelled') &&
+          researchingTaskId
+        ) {
+          setDiscoveryDraft((prev) => ({
+            ...prev,
+            tasks: (prev.tasks || []).map((task) =>
+              task.id === researchingTaskId
+                ? {
+                    ...task,
+                    status: status === 'succeeded' ? 'done' : 'failed',
+                    jobId: jobId,
+                  }
+                : task,
+            ),
+          }));
+        }
         if (status === 'succeeded' || status === 'failed' || status === 'cancelled') return;
       } catch {
         setError('Network error while polling research');

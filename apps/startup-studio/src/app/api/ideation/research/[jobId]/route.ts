@@ -3,8 +3,10 @@ import { getLatestArtifact, upsertDraftArtifact } from '@/lib/founder-fit/artifa
 import {
   BACKLOG_ARTIFACT_KEY,
   backlogDraftSchema,
+  type BacklogDraft,
 } from '@/lib/ideation/artifacts/backlog-schema';
 import { IDEATION_STAGE_ID } from '@/lib/ideation/artifacts/keys';
+import { syncTasksForJob } from '@/lib/ideation/discovery/sync-research-tasks';
 import { prereqJson, requireDiscoveryWritable } from '@/lib/ideation/prerequisites';
 import { getResearchJob } from '@/lib/ideation/research/job-store';
 import { approveResearchPlan, refreshResearchJob } from '@/lib/ideation/research/run-suite';
@@ -14,11 +16,12 @@ export const runtime = 'nodejs';
 
 type Ctx = { params: Promise<{ jobId: string }> };
 
-export async function GET(_request: NextRequest, context: Ctx) {
+export async function GET(request: NextRequest, context: Ctx) {
   const gate = await requireDiscoveryWritable();
   if (!gate.ok) return prereqJson(gate.failure);
   const user = gate.user;
   const { jobId } = await context.params;
+  const forceExtract = request.nextUrl.searchParams.get('reextract') === '1';
 
   const backlog = await getLatestArtifact({
     tenantId: user.tenantId,
@@ -35,14 +38,35 @@ export async function GET(_request: NextRequest, context: Ctx) {
     userId: user.userId,
     jobId,
     existingIdeas,
+    forceExtract,
   });
 
-  if (refreshed.extractedIdeas.length && draftParsed.success) {
-    const nextDraft = {
-      ...draftParsed.data,
+  if (!draftParsed.success) {
+    return NextResponse.json({
+      job: refreshed.job,
+      extractedIdeas: refreshed.extractedIdeas,
+    });
+  }
+
+  let nextDraft: BacklogDraft = {
+    ...draftParsed.data,
+    researchJobIds: [...new Set([...(draftParsed.data.researchJobIds || []), jobId])],
+  };
+
+  let shouldPersist = false;
+  if (refreshed.extractedIdeas.length) {
+    nextDraft = {
+      ...nextDraft,
       ideas: refreshed.mergedIdeas,
-      researchJobIds: [...new Set([...(draftParsed.data.researchJobIds || []), jobId])],
     };
+    shouldPersist = true;
+  }
+
+  const synced = syncTasksForJob(nextDraft, jobId, refreshed.job.status);
+  nextDraft = synced.draft;
+  if (synced.changed) shouldPersist = true;
+
+  if (shouldPersist) {
     await upsertDraftArtifact({
       tenantId: user.tenantId,
       userId: user.userId,
@@ -50,16 +74,12 @@ export async function GET(_request: NextRequest, context: Ctx) {
       artifactKey: BACKLOG_ARTIFACT_KEY,
       payload: nextDraft,
     });
-    return NextResponse.json({
-      job: refreshed.job,
-      extractedIdeas: refreshed.extractedIdeas,
-      draft: nextDraft,
-    });
   }
 
   return NextResponse.json({
     job: refreshed.job,
     extractedIdeas: refreshed.extractedIdeas,
+    draft: nextDraft,
   });
 }
 

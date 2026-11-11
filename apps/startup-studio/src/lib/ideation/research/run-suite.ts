@@ -1,6 +1,7 @@
 import type { ResearchRunConfig } from '@/lib/ideation/artifacts/backlog-schema';
 import type { OpportunityGridSpec } from '@/lib/ideation/artifacts/boundary-schema';
-import { extractIdeasFromReport, mergeIdeas } from '@/lib/ideation/research/extract-backlog';
+import { mergeIdeas, normalizeReportMarkdown } from '@/lib/ideation/research/extract-backlog';
+import { extractIdeasFromReportWithModel } from '@/lib/ideation/research/extract-ideas-llm';
 import {
   createResearchJob,
   getResearchJob,
@@ -148,23 +149,40 @@ export async function pollAndExtract(input: {
     return { job: job!, extractedIdeas: [] };
   }
 
+  const reportMarkdown = status.report?.markdown
+    ? normalizeReportMarkdown(status.report.markdown)
+    : undefined;
+  const normalizedReport = status.report
+    ? { ...status.report, markdown: reportMarkdown || status.report.markdown }
+    : undefined;
+
   await updateResearchJob({
     ...input,
     patch: {
       status: 'extracting',
-      reportText: status.report?.markdown,
-      reportCitations: status.report?.citations,
-      providerMeta: status.report?.providerMeta,
-      planText: status.planText || undefined,
+      reportText: reportMarkdown,
+      reportCitations: normalizedReport?.citations,
+      providerMeta: normalizedReport?.providerMeta,
+      planText: reportMarkdown || status.planText || undefined,
     },
   });
 
-  const extractedIdeas = status.report ? extractIdeasFromReport(status.report) : [];
+  const extractResult = normalizedReport
+    ? await extractIdeasFromReportWithModel(normalizedReport)
+    : { ideas: [] as ProblemIdea[], method: 'deterministic' as const, model: null };
+  const extractedIdeas = extractResult.ideas;
   const job = await updateResearchJob({
     ...input,
     patch: {
       status: 'succeeded',
       extractedIdeaIds: extractedIdeas.map((i) => i.id),
+      providerMeta: {
+        ...(normalizedReport?.providerMeta || {}),
+        extractMethod: extractResult.method,
+        extractModel: extractResult.model,
+        extractError: extractResult.error || null,
+        opportunityCount: extractResult.rawJson?.opportunities?.length ?? extractedIdeas.length,
+      },
     },
   });
 
@@ -176,6 +194,8 @@ export async function refreshResearchJob(input: {
   userId: string;
   jobId: string;
   existingIdeas?: ProblemIdea[];
+  /** Re-run LLM/deterministic extract even when the job already succeeded. */
+  forceExtract?: boolean;
 }): Promise<IdeationJobPollResult & { mergedIdeas: ProblemIdea[] }> {
   const job = await getResearchJob(input);
   if (!job) throw new Error('Research job not found');
@@ -183,16 +203,65 @@ export async function refreshResearchJob(input: {
     return { job, extractedIdeas: [], mergedIdeas: input.existingIdeas || [] };
   }
   if (job.status === 'succeeded' && job.reportText) {
-    const extractedIdeas = extractIdeasFromReport({
-      markdown: job.reportText,
+    const markdown = normalizeReportMarkdown(job.reportText);
+    if (markdown && markdown !== job.reportText) {
+      await updateResearchJob({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        jobId: input.jobId,
+        patch: { reportText: markdown, planText: markdown },
+      });
+    }
+
+    const alreadyExtracted =
+      Array.isArray(job.extractedIdeaIds) && job.extractedIdeaIds.length > 0;
+    if (alreadyExtracted && !input.forceExtract) {
+      const refreshedJob = (await getResearchJob(input)) || job;
+      return {
+        job: refreshedJob,
+        extractedIdeas: [],
+        mergedIdeas: input.existingIdeas || [],
+      };
+    }
+
+    await updateResearchJob({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      jobId: input.jobId,
+      patch: { status: 'extracting' },
+    });
+
+    const extractResult = await extractIdeasFromReportWithModel({
+      markdown,
       citations: Array.isArray(job.reportCitations)
         ? (job.reportCitations as Array<{ url?: string }>)
         : [],
     });
+    const extractedIdeas = extractResult.ideas;
+    const refreshedJob = await updateResearchJob({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      jobId: input.jobId,
+      patch: {
+        status: 'succeeded',
+        reportText: markdown,
+        extractedIdeaIds: extractedIdeas.map((i) => i.id),
+        providerMeta: {
+          ...((job.providerMeta as Record<string, unknown> | null) || {}),
+          extractMethod: extractResult.method,
+          extractModel: extractResult.model,
+          extractError: extractResult.error || null,
+          opportunityCount: extractResult.rawJson?.opportunities?.length ?? extractedIdeas.length,
+          forceExtract: Boolean(input.forceExtract),
+        },
+      },
+    });
     return {
-      job,
+      job: refreshedJob || job,
       extractedIdeas,
-      mergedIdeas: mergeIdeas(input.existingIdeas || [], extractedIdeas),
+      mergedIdeas: mergeIdeas(input.existingIdeas || [], extractedIdeas, {
+        replaceResearch: Boolean(input.forceExtract),
+      }),
     };
   }
   const polled = await pollAndExtract({

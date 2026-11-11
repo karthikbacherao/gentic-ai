@@ -13,9 +13,11 @@ import {
 } from '@/lib/ideation/artifacts/phase2-master-schema';
 import { TRIAGE_ARTIFACT_KEY, emptyTriageDraft } from '@/lib/ideation/artifacts/triage-schema';
 import { buildFrameworkQuestionnaire } from '@/lib/ideation/discovery/framework-questionnaire';
+import { syncTasksForJob } from '@/lib/ideation/discovery/sync-research-tasks';
 import { loadPhase1Context } from '@/lib/ideation/load-phase1-context';
 import { ingestBoundaryFromPhase1 } from '@/lib/ideation/phase1-ingest';
 import { prereqJson, requireIdeationUnlocked } from '@/lib/ideation/prerequisites';
+import { getResearchJob } from '@/lib/ideation/research/job-store';
 import { recommendFramework } from '@/lib/ideation/scoring/framework-recommend';
 import { resolveInterviewTargetCount } from '@/lib/ideation/scoring/interview-target';
 import { ideationFrameworkLibrary } from '@/cms/ideation';
@@ -123,6 +125,18 @@ export async function GET() {
   }
   if (!backlogState.draft.discoveryStage) {
     backlogState.draft = { ...backlogState.draft, discoveryStage: 'freeform' };
+  }
+
+  // Heal task-table rows stuck in_progress after research jobs complete.
+  for (const jobId of backlogState.draft.researchJobIds || []) {
+    const job = await getResearchJob({
+      tenantId: user.tenantId,
+      userId: user.userId,
+      jobId,
+    });
+    if (!job) continue;
+    const synced = syncTasksForJob(backlogState.draft, jobId, job.status);
+    if (synced.changed) backlogState.draft = synced.draft;
   }
 
   return NextResponse.json({
