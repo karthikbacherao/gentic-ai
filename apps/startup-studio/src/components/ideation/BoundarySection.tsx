@@ -6,6 +6,7 @@ import { KeyValueList } from '@/components/dashboard/diagnosis/KeyValueList';
 import { LabeledTextField } from '@/components/dashboard/form/LabeledTextField';
 import { ideationIds } from '@/cms/ideation';
 import type { BoundaryDraft } from '@/lib/ideation/artifacts/boundary-schema';
+import { PRIMARY_MARKET_REGION_LABELS } from '@/lib/market/primary-market-region';
 
 type Props = {
   value: BoundaryDraft;
@@ -45,6 +46,13 @@ export function BoundarySection({ value, locked, onChange }: Props) {
       id: ids.field('buyer'),
       label: 'Buyer class',
       value: grid.targetBuyerClass || '—',
+    },
+    {
+      id: ids.field('market-region'),
+      label: 'Primary market region',
+      value: grid.primaryMarketRegion
+        ? PRIMARY_MARKET_REGION_LABELS[grid.primaryMarketRegion]
+        : '—',
     },
     {
       id: ids.field('acv'),

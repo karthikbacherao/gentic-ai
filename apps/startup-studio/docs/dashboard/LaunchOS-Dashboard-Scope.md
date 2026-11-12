@@ -3,7 +3,7 @@
 **App:** `apps/startup-studio` (LaunchOS)  
 **Audience:** Founders validating Day 0 → MVP with an agent-native co-founder workspace  
 **Status:** Draft for MVP planning  
-**Related:** [Founder Fit Assessment — Scope & Build Plan](./Founder-Fit-Assessment-Scope-Build-Plan.md) · [MVP Technical Design](./LaunchOS-Dashboard-MVP-Design.md) · [Ideation — Scope & Build Plan](./Ideation-Scope-Build-Plan.md) · [Ideation — Technical Design](./Ideation-Technical-Design.md)
+**Related:** [Founder Fit Assessment — Scope & Build Plan](./Founder-Fit-Assessment-Scope-Build-Plan.md) · [MVP Technical Design](./LaunchOS-Dashboard-MVP-Design.md) · [Ideation — Scope & Build Plan](./Ideation-Scope-Build-Plan.md) · [Ideation — Technical Design](./Ideation-Technical-Design.md) · [Market Research — Scope & Build Plan](./Market-Research-Scope-Build-Plan.md) · [Market Research — Technical Design](./Market-Research-Technical-Design.md)
 
 ---
 
@@ -135,12 +135,13 @@ Stages below are **side-nav tabs**. Unlock order is strict left-to-right (prereq
 | --- | --- | --- | --- | --- |
 | **0** | **Founder Fit Assessment** | Profile, mindset, capability, FMF synthesis | Authenticated workspace | `Phase_1_Master_Artifact` |
 | 1 | Ideation & Problem Discovery | Boundary-constrained search → framework → dual-track discovery → triage → hypotheses | Founder Fit complete (Green/Yellow) | `Phase_2_Master_Memory_Artifact` |
-| 2 | Problem Validation | Mom Test / I-Corps interviews + JTBD | Ideation complete | Interview corpus + JTBD map |
-| 3 | Problem/Solution Hypothesis | Lean Canvas + Value Prop Canvas | Validation complete | Ranked assumptions + VPC matrix |
-| 4 | Prototyping & Pre-GTM | Smoke test + concierge/WoZ | Hypothesis complete | Demand + retention evidence |
-| 5 | MVP Build & Launch | Scope cut + soft launch | Pre-GTM gates passed | MVP ship + activation/retention baseline |
+| 2 | **Market Research & Sizing** | Constrained secondary research → sufficiency gate → TAM/SAM/SOM + MVP decision report | Ideation complete | `Phase_3_Market_Sizing_Artifact` |
+| 3 | Problem Validation | Mom Test / I-Corps interviews + JTBD | Market Research complete | Interview corpus + JTBD map |
+| 4 | Problem/Solution Hypothesis | Lean Canvas + Value Prop Canvas | Validation complete | Ranked assumptions + VPC matrix |
+| 5 | Prototyping & Pre-GTM | Smoke test + concierge/WoZ | Hypothesis complete | Demand + retention evidence |
+| 6 | MVP Build & Launch | Scope cut + soft launch | Pre-GTM gates passed | MVP ship + activation/retention baseline |
 
-> **Build focus:** Tab 0 (Founder Fit) shipped. Tab 1 (Ideation) is next — see [Ideation Scope & Build Plan](./Ideation-Scope-Build-Plan.md). Later tabs remain deferred placeholders.
+> **Build focus:** Tab 0 (Founder Fit) and Tab 1 (Ideation) shipped/MVP. Tab 2 (Market Research) is next — see [Market Research Scope & Build Plan](./Market-Research-Scope-Build-Plan.md). Later tabs remain deferred placeholders.
 
 Agent operating mode, pushback intensity, and stage-gate overrides set in Founder Fit govern all later tabs.
 

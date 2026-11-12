@@ -15,9 +15,14 @@ export const dashboardIds = {
     page: 'launchos-login',
     form: 'launchos-login-form',
     tenant: 'launchos-login-tenant',
+    modeSignIn: 'launchos-login-mode-signin',
+    modeSignUp: 'launchos-login-mode-signup',
+    name: 'launchos-login-name',
     email: 'launchos-login-email',
     password: 'launchos-login-password',
+    confirmPassword: 'launchos-login-confirm-password',
     submit: 'launchos-login-submit',
+    switchMode: 'launchos-login-switch-mode',
     error: 'launchos-login-error',
   },
   stepper: {
@@ -32,13 +37,25 @@ export const dashboardAppMeta = {
 } as const;
 
 export const dashboardLoginPage = {
-  title: 'Sign in to LaunchOS',
-  subtitle: 'Use your founder workspace credentials to continue.',
+  titleSignIn: 'Sign in to LaunchOS',
+  titleSignUp: 'Create your LaunchOS account',
+  subtitleSignIn: 'Use your founder workspace credentials to continue.',
+  subtitleSignUp: 'Create an account to start Founder Fit and unlock your workspace.',
+  modeSignInLabel: 'Sign in',
+  modeSignUpLabel: 'Sign up',
+  nameLabel: 'Name',
   emailLabel: 'Email',
   passwordLabel: 'Password',
-  submitLabel: 'Sign in',
+  confirmPasswordLabel: 'Confirm password',
+  submitSignInLabel: 'Sign in',
+  submitSignUpLabel: 'Create account',
+  switchToSignUp: 'Need an account? Sign up',
+  switchToSignIn: 'Already have an account? Sign in',
   errorFallback: 'Could not sign in. Check email and password.',
-  demoHint: 'Demo: demo@gentic.in · password demo-password.',
+  signupErrorFallback: 'Could not create account. Try again.',
+  passwordMismatchError: 'Passwords do not match.',
+  /** @deprecated Demo credentials are no longer shown on the login page. */
+  demoHint: '',
 } as const;
 
 export const dashboardNav = {
@@ -49,6 +66,12 @@ export const dashboardNav = {
       items: [
         { id: 'founder_fit', label: 'Founder Fit', path: '/founder-fit', stageId: 'founder_fit' },
         { id: 'ideation', label: 'Ideation', path: '/ideation', stageId: 'ideation' },
+        {
+          id: 'market_research',
+          label: 'Market Research',
+          path: '/market-research',
+          stageId: 'market_research',
+        },
         { id: 'validation', label: 'Validation', path: '/validation', stageId: 'validation' },
         { id: 'hypothesis', label: 'Hypothesis', path: '/hypothesis', stageId: 'hypothesis' },
         { id: 'pretotyping', label: 'Pretotyping', path: '/pretotyping', stageId: 'pretotyping' },

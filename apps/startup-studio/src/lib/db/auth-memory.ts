@@ -62,6 +62,17 @@ export function createMemoryAuthService(): AuthDatabaseService {
       return ok(row);
     },
 
+    async updateUserPassword(context, passwordHash) {
+      for (const [key, row] of users.entries()) {
+        if (row.tenantId === context.tenantId && row.userId === context.userId) {
+          const next = { ...row, passwordHash, updatedAt: nowIso() };
+          users.set(key, next);
+          return ok(next);
+        }
+      }
+      return fail('User not found');
+    },
+
     async createSession(context, input) {
       const row: SessionRecord = {
         id: `sess_${crypto.randomUUID()}`,

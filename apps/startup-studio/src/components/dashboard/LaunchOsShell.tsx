@@ -99,6 +99,7 @@ export function LaunchOsShell({
   stageStatusById = {
     founder_fit: 'active',
     ideation: 'locked',
+    market_research: 'locked',
     validation: 'locked',
     hypothesis: 'locked',
     pretotyping: 'locked',

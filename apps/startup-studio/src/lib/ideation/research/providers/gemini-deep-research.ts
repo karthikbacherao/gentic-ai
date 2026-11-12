@@ -60,12 +60,22 @@ export function extractTextFromInteraction(interaction: unknown): string {
   return '';
 }
 
+/**
+ * Provisional citations only (markdown scrape). Authoritative structured citations
+ * come from the post-process extract step (`extractIdeasFromReportWithModel` → `citations`).
+ */
 function toReport(markdown: string, providerMeta?: Record<string, unknown>): ResearchReport {
   const urlMatches = markdown.match(/https?:\/\/[^\s)\]]+/g) || [];
   return {
     markdown,
-    citations: [...new Set(urlMatches)].slice(0, 20).map((url) => ({ url })),
-    providerMeta,
+    citations: [...new Set(urlMatches)].slice(0, 20).map((url) => ({
+      url,
+      note: 'provisional_markdown_regex',
+    })),
+    providerMeta: {
+      ...(providerMeta || {}),
+      citationsProvisional: true,
+    },
   };
 }
 

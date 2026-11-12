@@ -1,5 +1,9 @@
 import type { BoundaryDraft, OpportunityGridSpec } from '@/lib/ideation/artifacts/boundary-schema';
 import { resolveAcvFloor } from '@/lib/ideation/scoring/acv-floor';
+import {
+  primaryMarketRegionSchema,
+  type PrimaryMarketRegion,
+} from '@/lib/market/primary-market-region';
 
 export type Phase1IngestSource = {
   phase1Ref?: string;
@@ -9,12 +13,20 @@ export type Phase1IngestSource = {
   industryLabel?: string;
   valueVector?: string;
   ventureArchetype?: string;
+  primaryMarketRegion?: PrimaryMarketRegion | string;
   allowedBusinessModels?: string[];
   disqualifiedPaths?: string[];
   maxBuildDays?: number;
   mitigationsAttached?: boolean;
   techStackWedge?: string[];
 };
+
+function resolvePrimaryMarketRegion(
+  value: string | undefined,
+): PrimaryMarketRegion | undefined {
+  const parsed = primaryMarketRegionSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
 
 const DEFAULT_DISQUALIFIED = ['Consumer B2C Applications', 'Hardware-first products', 'Ad-supported low-ACV models'];
 
@@ -39,6 +51,9 @@ export function ingestBoundaryFromPhase1(source: Phase1IngestSource): {
     ],
     primaryValueVector: source.valueVector,
     ventureArchetype: source.ventureArchetype,
+    primaryMarketRegion: resolvePrimaryMarketRegion(
+      typeof source.primaryMarketRegion === 'string' ? source.primaryMarketRegion : undefined,
+    ),
     mitigationsAttached: Boolean(source.mitigationsAttached),
   };
 

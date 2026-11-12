@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { primaryMarketRegionSchema } from '@/lib/market/primary-market-region';
 
 export const profileLinksSchema = z.object({
   linkedinUrl: z.string().trim().url().optional().or(z.literal('')),
@@ -25,6 +26,8 @@ export const profileBaselinesSchema = z.object({
   runwayMonths: z.number().int().min(0).max(120),
   commitmentLevel: z.enum(['full_time', 'part_time', 'side_hustle']),
   validationBudget: z.enum(['0_500', '500_2500', '2500_plus']),
+  /** Primary geo for research routing (Ideation + Market Research). */
+  primaryMarketRegion: primaryMarketRegionSchema,
   executionHistory: z.string().trim().min(1).max(2000),
 });
 
@@ -150,7 +153,7 @@ export function validateProfileFormPage(
   if (page === 'baselines') {
     const baselines = profileBaselinesSchema.safeParse(draft.baselines);
     if (!baselines.success) {
-      return baselines.error.issues[0]?.message || 'Complete all five unscrapable baseline inputs.';
+      return baselines.error.issues[0]?.message || 'Complete all baseline inputs.';
     }
     return null;
   }

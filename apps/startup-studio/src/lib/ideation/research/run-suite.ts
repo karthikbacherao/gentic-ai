@@ -169,12 +169,29 @@ export async function pollAndExtract(input: {
 
   const extractResult = normalizedReport
     ? await extractIdeasFromReportWithModel(normalizedReport)
-    : { ideas: [] as ProblemIdea[], method: 'deterministic' as const, model: null };
+    : {
+        ideas: [] as ProblemIdea[],
+        method: 'deterministic' as const,
+        model: null,
+        citations: [] as Array<{
+          title?: string;
+          url?: string;
+          note?: string;
+          institution?: string;
+          fromExtract: boolean;
+        }>,
+      };
   const extractedIdeas = extractResult.ideas;
+  const structuredCitations =
+    'citations' in extractResult && Array.isArray(extractResult.citations)
+      ? extractResult.citations
+      : normalizedReport?.citations || [];
   const job = await updateResearchJob({
     ...input,
     patch: {
       status: 'succeeded',
+      /** Prefer structured extract citations over provisional markdown regex. */
+      reportCitations: structuredCitations,
       extractedIdeaIds: extractedIdeas.map((i) => i.id),
       providerMeta: {
         ...(normalizedReport?.providerMeta || {}),
@@ -182,6 +199,9 @@ export async function pollAndExtract(input: {
         extractModel: extractResult.model,
         extractError: extractResult.error || null,
         opportunityCount: extractResult.rawJson?.opportunities?.length ?? extractedIdeas.length,
+        citationsFromExtract: structuredCitations.some(
+          (c) => 'fromExtract' in c && Boolean((c as { fromExtract?: boolean }).fromExtract),
+        ),
       },
     },
   });
@@ -234,7 +254,7 @@ export async function refreshResearchJob(input: {
     const extractResult = await extractIdeasFromReportWithModel({
       markdown,
       citations: Array.isArray(job.reportCitations)
-        ? (job.reportCitations as Array<{ url?: string }>)
+        ? (job.reportCitations as Array<{ url?: string; title?: string; note?: string }>)
         : [],
     });
     const extractedIdeas = extractResult.ideas;
@@ -245,6 +265,7 @@ export async function refreshResearchJob(input: {
       patch: {
         status: 'succeeded',
         reportText: markdown,
+        reportCitations: extractResult.citations,
         extractedIdeaIds: extractedIdeas.map((i) => i.id),
         providerMeta: {
           ...((job.providerMeta as Record<string, unknown> | null) || {}),
@@ -252,6 +273,7 @@ export async function refreshResearchJob(input: {
           extractModel: extractResult.model,
           extractError: extractResult.error || null,
           opportunityCount: extractResult.rawJson?.opportunities?.length ?? extractedIdeas.length,
+          citationsFromExtract: extractResult.citations.some((c) => c.fromExtract),
           forceExtract: Boolean(input.forceExtract),
         },
       },

@@ -65,9 +65,14 @@ _gentic_cloud_run_update_env_from_file() {
   local project="${GCP_PROJECT_ID:-gentic-451209}"
   local region="${GCP_REGION:-us-central1}"
   local tmp_yaml
-  tmp_yaml="$(mktemp "${TMPDIR:-/tmp}/gentic-env.XXXXXX.yaml")"
+  # macOS/BSD mktemp requires XXXXXX at the end of the template (no .yaml suffix).
+  tmp_yaml="$(mktemp "${TMPDIR:-/tmp}/gentic-env.XXXXXX")" || {
+    echo "ERROR: mktemp failed" >&2
+    return 1
+  }
 
   if [[ ! -f "$env_file" ]]; then
+    rm -f "$tmp_yaml"
     echo "ERROR: missing $env_file" >&2
     return 1
   fi
@@ -83,12 +88,20 @@ _gentic_cloud_run_update_env_from_file() {
     echo "  ${key}: \"${value}\"" >>"$tmp_yaml"
   done
 
+  if ! grep -q '^  ' "$tmp_yaml"; then
+    rm -f "$tmp_yaml"
+    echo "ERROR: no env keys found in $env_file" >&2
+    return 1
+  fi
+
   echo "==> Updating $service from $env_file (project=$project region=$region)"
   gcloud run services update "$service" \
     --project="$project" \
     --region="$region" \
     --flags-file="$tmp_yaml"
+  local status=$?
   rm -f "$tmp_yaml"
+  return "$status"
 }
 
 askable-dash-update-env() {

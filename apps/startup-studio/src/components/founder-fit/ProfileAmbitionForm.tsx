@@ -286,6 +286,24 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               }
               required
             />
+            <LabeledRadioGroup
+              id={ids.field('primary-market-region')}
+              labelId={ids.fieldLabel('primary-market-region')}
+              name="primaryMarketRegion"
+              label={prompts.primaryMarketRegion}
+              value={value.baselines.primaryMarketRegion || ''}
+              options={profileOptions.primaryMarketRegion}
+              onChange={(next) =>
+                patch({
+                  baselines: {
+                    ...value.baselines,
+                    primaryMarketRegion:
+                      next as Stage1ProfileDraft['baselines']['primaryMarketRegion'],
+                  },
+                })
+              }
+              required
+            />
             <LabeledTextField
               id={ids.field('execution-history')}
               name="executionHistory"

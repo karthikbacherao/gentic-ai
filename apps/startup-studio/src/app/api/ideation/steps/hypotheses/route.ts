@@ -163,7 +163,7 @@ export async function POST(request: NextRequest) {
     finalProblemHypotheses: matrices.map((m) => m.data!),
     phase3Gateway: {
       status: 'UNLOCKED',
-      nextPhase: 'Problem Validation',
+      nextPhase: 'market_research',
       interviewTargetCount,
       unlockedWorkspaceTools: [...ideationCopy.unlockedToolsPlaceholder],
     },
@@ -205,8 +205,18 @@ export async function POST(request: NextRequest) {
   await setStageProgressStatus({
     tenantId: user.tenantId,
     userId: user.userId,
-    stageId: 'validation',
+    stageId: 'market_research',
     status: 'active',
+    currentStep: 'scope',
+    currentScreen: 'explainer',
+  });
+
+  // Validation stays locked until Phase 3 Market Research locks.
+  await setStageProgressStatus({
+    tenantId: user.tenantId,
+    userId: user.userId,
+    stageId: 'validation',
+    status: 'locked',
     currentStep: null,
     currentScreen: null,
   });
@@ -215,6 +225,7 @@ export async function POST(request: NextRequest) {
     artifact,
     locked: true,
     payload: parsedMaster.data,
-    unlockValidation: true,
+    unlockMarketResearch: true,
+    unlockValidation: false,
   });
 }

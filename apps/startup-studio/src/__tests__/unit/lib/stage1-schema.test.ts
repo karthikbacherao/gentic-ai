@@ -24,6 +24,7 @@ const completeDraft = {
     runwayMonths: 12,
     commitmentLevel: 'full_time' as const,
     validationBudget: '500_2500' as const,
+    primaryMarketRegion: 'IN' as const,
     executionHistory: 'Shipped two internal tools and one paid pilot.',
   },
   governance: {

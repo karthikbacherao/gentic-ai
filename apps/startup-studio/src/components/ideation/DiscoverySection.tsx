@@ -443,16 +443,26 @@ function DiscoveryTaskTable({
                   {task.kind === 'framework' && task.frameworkTaskType !== 'questionnaire' ? (
                     <LabeledTextField
                       id={ids.field(`task-notes-${task.id}`)}
+                      labelId={ids.fieldLabel(`task-notes-${task.id}`)}
                       name={`task-notes-${task.id}`}
-                      label=""
-                      value={task.notes || ''}
-                      onChange={(next) =>
-                        onPatchTask(task.id, {
-                          notes: next,
-                          status: next.trim() ? 'done' : task.status === 'done' ? 'todo' : task.status,
-                        })
+                      label={
+                        task.frameworkTaskType === 'customer_interview'
+                          ? 'Interview responses'
+                          : 'Task notes'
                       }
-                      presentation="floating"
+                      value={task.notes || ''}
+                      onChange={(next) => {
+                        const trimmed = next.trim();
+                        let nextStatus = task.status;
+                        if (!trimmed) {
+                          nextStatus = 'todo';
+                        } else if (task.status === 'todo' || task.status === 'done') {
+                          // Notes alone never complete the row — Mark done does.
+                          nextStatus = 'in_progress';
+                        }
+                        onPatchTask(task.id, { notes: next, status: nextStatus });
+                      }}
+                      presentation="question"
                       multiline
                       minRows={2}
                       placeholder={
@@ -484,12 +494,13 @@ function DiscoveryTaskTable({
                     </Button>
                   ) : task.frameworkTaskType !== 'questionnaire' ? (
                     <Button
+                      id={ids.field(`mark-done-${task.id}`)}
                       size="small"
-                      variant="outlined"
-                      disabled={locked || !task.notes?.trim()}
+                      variant={task.status === 'done' ? 'contained' : 'outlined'}
+                      disabled={locked || !task.notes?.trim() || task.status === 'done'}
                       onClick={() => onPatchTask(task.id, { status: 'done' })}
                     >
-                      Mark done
+                      {task.status === 'done' ? 'Done' : 'Mark done'}
                     </Button>
                   ) : (
                     <Typography variant="caption" color="text.secondary">

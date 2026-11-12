@@ -34,6 +34,10 @@ export type AuthDatabaseService = {
     context: { tenantId: string; userId: string },
     input: { email: string; name: string; passwordHash: string; role?: string },
   ) => Promise<DatabaseResponse<UserRecord>>;
+  updateUserPassword: (
+    context: { tenantId: string; userId: string },
+    passwordHash: string,
+  ) => Promise<DatabaseResponse<UserRecord>>;
   createSession: (
     context: { tenantId: string; userId: string },
     input: { token: string; expiresAt: Date; userPk: string },

@@ -144,7 +144,7 @@ export async function projectPhase2Facts(input: {
         value: input.locked.phase3Gateway.unlockedWorkspaceTools,
       },
       {
-        factKey: 'gate.validation_unlocked',
+        factKey: 'gate.market_research_unlocked',
         namespace: 'gate',
         value: true,
       },

@@ -34,7 +34,7 @@ Key dashboard env knobs (see `env/development.env.sample`):
 | Variable | Purpose |
 | --- | --- |
 | `STARTUP_STUDIO_DB_MODE` | `memory` (local default) or `prisma` |
-| `STARTUP_STUDIO_DEMO_PASSWORD` | Demo login password (`demo-password`) |
+| `STARTUP_STUDIO_DEMO_PASSWORD` | Demo login password (`demo-password-15234`) |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` | Resume uploads (falls back to in-memory blobs) |
 | `GOOGLE_AI_API_KEY` or Vertex (`GOOGLE_GENAI_USE_VERTEXAI`) | Resume quick-extract / structured parse |
 | `LAUNCHOS_EXTRACT_MODEL` | Gemini model override (default `gemini-3.5-flash`) |
@@ -61,7 +61,7 @@ Default DB mode is `memory`. Set `STARTUP_STUDIO_DB_MODE=prisma` plus `DATABASE_
 3. Sign in with demo credentials:
    - **Tenant:** `gentic-startup-studio` (or `NEXT_PUBLIC_APP_TENANT_ID`)
    - **Email:** `demo@gentic.in`
-   - **Password:** `demo-password` (or `STARTUP_STUDIO_DEMO_PASSWORD`)
+   - **Password:** `demo-password-15234` (or `STARTUP_STUDIO_DEMO_PASSWORD`)
 4. You land on `/founder-fit`. Complete each section in order:
    - **Profile & Ambition** — resume/links + baselines + Rich vs King → diagnosis → lock Stage 1
    - **Mindset & Archetype** — 5 anchors + 5 dynamic probes → diagnosis → lock Stage 2

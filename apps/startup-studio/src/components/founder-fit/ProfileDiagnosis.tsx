@@ -97,6 +97,14 @@ export function ProfileDiagnosis({ draft }: { draft: Stage1ProfileDraft }) {
             label: 'Validation budget',
             value: labelFor(profileOptions.validationBudget, draft.baselines.validationBudget),
           },
+          {
+            id: `${ids.diagnosis}-market-region`,
+            label: 'Primary market region',
+            value: labelFor(
+              profileOptions.primaryMarketRegion,
+              draft.baselines.primaryMarketRegion,
+            ),
+          },
         ]}
       />
       <ChipRow

@@ -204,14 +204,14 @@ export function HypothesesReport({
     <DiagnosisLayout
       id={ids.report}
       title="Phase 2 locked"
-      body="Hypothesis matrices are committed. Review the locked hypotheses, then proceed to Validation."
+      body="Hypothesis matrices are committed. Review the locked hypotheses, then proceed to Market Research."
       banner={{
         id: ids.field('unlock-banner'),
         tone: 'success',
-        title: 'Validation unlocked',
+        title: 'Market Research unlocked',
         body: validationUnlocked
-          ? `Problem Validation is active. ${ideationCopy.interviewTargetLabel}: ${interviewTargetCount ?? '—'}.`
-          : 'Validation unlock is pending — refresh if the stage still appears locked.',
+          ? `Market Research is active. ${ideationCopy.interviewTargetLabel}: ${interviewTargetCount ?? '—'}.`
+          : 'Market Research unlock is pending — refresh if the stage still appears locked.',
       }}
     >
       <Stack spacing={2} sx={{ mb: 2 }}>

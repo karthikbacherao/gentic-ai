@@ -142,14 +142,14 @@ export const ideationExplainers: Record<
       'Vague UVPs fail validation. Each shortlisted idea needs a falsifiable problem/solution matrix with an explicit pass/fail gate before Phase 3 interviews.',
     methodName: 'Problem/solution matrices + Phase 2 lock',
     methodBlurb:
-      'Complete ICP, quantified pain, status quo, mechanism, UVP, ACV, and a quantitative falsification gate for each shortlist item. Lock Phase 2 to unlock Validation.',
+      'Complete ICP, quantified pain, status quo, mechanism, UVP, ACV, and a quantitative falsification gate for each shortlist item. Lock Phase 2 to unlock Market Research.',
     example:
       'Two hypotheses lock with Pass Gate ≥ 60% of 10 interviews verifying weekly pain, interview target 3 (or higher if Founder Fit bumped it).',
     pitfalls: [
       'Writing feature lists instead of falsifiable pain statements.',
       'Skipping quantitative pass/fail criteria before interviews.',
     ],
-    successMetric: 'Locked Phase_2_Master_Memory_Artifact + Validation unlock.',
+    successMetric: 'Locked Phase_2_Master_Memory_Artifact + Market Research unlock.',
     visual: {
       type: 'none',
       ariaLabel: 'Empty problem solution matrix template',
@@ -246,11 +246,12 @@ export const ideationCopy = {
   discoveryRefine: 'Generate initial drafts',
   discoveryFinalize: 'Draft final ideas',
   triageShortlist: 'Lock shortlist',
-  hypothesesLock: 'Lock Phase 2 & unlock Validation',
-  proceedToValidation: 'Proceed to Phase 3: Validation Workspace →',
+  hypothesesLock: 'Lock Phase 2 & unlock Market Research',
+  proceedToValidation: 'Proceed to Phase 3: Market Research →',
+  proceedToMarketResearch: 'Proceed to Phase 3: Market Research →',
   researchMayTakeMinutes: 'Research may take several minutes. You can leave this page and return.',
   freeformCapHint: 'Start here: up to 5 freeform problem seeds from the founder.',
-  interviewTargetLabel: 'Validation interview target',
+  interviewTargetLabel: 'Validation interview target (for Phase 4)',
   falsificationGateLabel: 'Falsification gate metric',
   falsificationGateHint:
     'State a quantitative pass/fail threshold before interviews (e.g. Pass Gate: ≥ 60% of 10 interviews verify weekly recurring pain without prompting).',

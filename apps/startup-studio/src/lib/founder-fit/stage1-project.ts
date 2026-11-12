@@ -66,6 +66,16 @@ export async function projectStage1Facts(input: {
       value: b.runwayMonths ?? null,
     },
     {
+      factKey: 'profile.primary_market_region',
+      namespace: 'profile',
+      value: b.primaryMarketRegion ?? null,
+    },
+    {
+      factKey: 'profile.validation_budget_band',
+      namespace: 'profile',
+      value: b.validationBudget ?? null,
+    },
+    {
       factKey: 'profile.superpower',
       namespace: 'profile',
       value: b.functionalSuperpower ?? null,

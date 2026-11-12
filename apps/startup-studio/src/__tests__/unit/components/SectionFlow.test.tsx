@@ -21,6 +21,7 @@ const completeDraft = {
     runwayMonths: 12,
     commitmentLevel: 'full_time',
     validationBudget: '500_2500',
+    primaryMarketRegion: 'IN',
     executionHistory: 'Shipped two tools.',
   },
   governance: {
@@ -87,7 +88,7 @@ describe('SectionFlow', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => {
-      expect(screen.getByText('The 5 Unscrapable Baseline Inputs')).toBeTruthy();
+      expect(screen.getByText('Baseline Inputs')).toBeTruthy();
     });
 
     await user.click(screen.getByRole('button', { name: 'Continue' }));

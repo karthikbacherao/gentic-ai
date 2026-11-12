@@ -2,7 +2,7 @@ import * as React from 'react';
 import { redirect } from 'next/navigation';
 import { LaunchOsShell } from '@/components/dashboard/LaunchOsShell';
 import { getSessionUser } from '@/lib/auth/session';
-import { getFounderStageProgress } from '@/lib/founder-fit/progress';
+import { syncMarketResearchUnlock } from '@/lib/market-research/sync-unlock';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
@@ -10,7 +10,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect('/login?next=/founder-fit');
   }
 
-  const progress = await getFounderStageProgress(user.tenantId, user.userId);
+  // Repair Ideation → Market Research unlock for sessions locked before the cutover.
+  const progress = await syncMarketResearchUnlock({
+    tenantId: user.tenantId,
+    userId: user.userId,
+  });
   const stageStatusById = Object.fromEntries(
     progress.map((row) => [row.stageId, row.status as 'locked' | 'active' | 'complete']),
   );

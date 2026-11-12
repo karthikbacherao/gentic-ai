@@ -19,8 +19,15 @@ export async function ensureDemoUser(): Promise<void> {
   const db = getAuthDatabaseService();
   const tenantId = resolveAppTenantId();
   const email = resolveDemoUserEmail().toLowerCase();
+  const demoPassword = resolveDemoPassword();
   const existing = await db.findUserByEmail({ tenantId }, email);
   if (existing.success) {
+    if (!verifyPassword(demoPassword, existing.data.passwordHash)) {
+      await db.updateUserPassword(
+        { tenantId, userId: existing.data.userId },
+        hashPassword(demoPassword),
+      );
+    }
     await ensureFounderStageProgress(tenantId, existing.data.userId);
     return;
   }
@@ -30,13 +37,53 @@ export async function ensureDemoUser(): Promise<void> {
     {
       email,
       name: resolveDemoUserName(),
-      passwordHash: hashPassword(resolveDemoPassword()),
+      passwordHash: hashPassword(demoPassword),
       role: APP_DEFAULT_ROLE,
     },
   );
   if (created.success) {
     await ensureFounderStageProgress(tenantId, created.data.userId);
   }
+}
+
+const MIN_PASSWORD_LENGTH = 8;
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function defaultNameFromEmail(email: string): string {
+  const local = email.split('@')[0]?.trim() || 'Founder';
+  return local
+    .replace(/[._-]+/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+    .slice(0, 80);
+}
+
+async function createSessionForUser(user: {
+  id: string;
+  tenantId: string;
+  userId: string;
+  email: string;
+  name: string;
+  role: string;
+}): Promise<{ user: AuthUser; token: string } | { error: string; code: string }> {
+  const db = getAuthDatabaseService();
+  const token = createSessionToken();
+  const session = await db.createSession(
+    { tenantId: user.tenantId, userId: user.userId },
+    { token, expiresAt: new Date(Date.now() + SESSION_TTL_MS), userPk: user.id },
+  );
+  if (!session.success) {
+    return { error: ('error' in session && session.error) || 'Could not create session', code: 'db_error' };
+  }
+
+  await ensureFounderStageProgress(user.tenantId, user.userId);
+  return { user: toAuthUser(user), token };
 }
 
 export async function signIn(input: {
@@ -52,22 +99,62 @@ export async function signIn(input: {
 
   await ensureDemoUser();
   const db = getAuthDatabaseService();
-  const found = await db.findUserByEmail({ tenantId: appTenant }, input.email.trim().toLowerCase());
+  const found = await db.findUserByEmail({ tenantId: appTenant }, normalizeEmail(input.email));
   if (!found.success || !found.data || !verifyPassword(input.password, found.data.passwordHash)) {
     return { error: 'Invalid email or password', code: 'invalid_credentials' };
   }
 
-  const token = createSessionToken();
-  const session = await db.createSession(
-    { tenantId: found.data.tenantId, userId: found.data.userId },
-    { token, expiresAt: new Date(Date.now() + SESSION_TTL_MS), userPk: found.data.id },
-  );
-  if (!session.success) {
-    return { error: ('error' in session && session.error) || 'Could not create session', code: 'db_error' };
+  return createSessionForUser(found.data);
+}
+
+export async function signUp(input: {
+  tenantId: string;
+  email: string;
+  password: string;
+  name?: string;
+}): Promise<{ user: AuthUser; token: string } | { error: string; code: string }> {
+  const tenantId = input.tenantId.trim();
+  const appTenant = resolveAppTenantId();
+  if (!tenantId || tenantId.toLowerCase() !== appTenant.toLowerCase()) {
+    return { error: 'Invalid signup request', code: 'invalid_tenant' };
   }
 
-  await ensureFounderStageProgress(found.data.tenantId, found.data.userId);
-  return { user: toAuthUser(found.data), token };
+  const email = normalizeEmail(input.email);
+  if (!isValidEmail(email)) {
+    return { error: 'Enter a valid email address', code: 'invalid_email' };
+  }
+  if (input.password.length < MIN_PASSWORD_LENGTH) {
+    return {
+      error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+      code: 'weak_password',
+    };
+  }
+
+  const db = getAuthDatabaseService();
+  const existing = await db.findUserByEmail({ tenantId: appTenant }, email);
+  if (existing.success && existing.data) {
+    return { error: 'An account with this email already exists', code: 'email_taken' };
+  }
+
+  const name = input.name?.trim() || defaultNameFromEmail(email);
+  const userId = `user_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  const created = await db.createUser(
+    { tenantId: appTenant, userId },
+    {
+      email,
+      name,
+      passwordHash: hashPassword(input.password),
+      role: APP_DEFAULT_ROLE,
+    },
+  );
+  if (!created.success || !created.data) {
+    return {
+      error: ('error' in created && created.error) || 'Could not create account',
+      code: 'db_error',
+    };
+  }
+
+  return createSessionForUser(created.data);
 }
 
 export async function getUserForToken(token: string): Promise<AuthUser | null> {

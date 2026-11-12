@@ -4,14 +4,17 @@ import { redirect } from 'next/navigation';
 import { LockedStagePage } from '@/components/dashboard/LockedStagePage';
 import { ideationCopy } from '@/cms/ideation';
 import { getSessionUser } from '@/lib/auth/session';
-import { getFounderStageProgress } from '@/lib/founder-fit/progress';
+import { syncMarketResearchUnlock } from '@/lib/market-research/sync-unlock';
 import { getFact } from '@/lib/workspace-memory/facts';
 
 export default async function ValidationPage() {
   const user = await getSessionUser();
   if (!user) redirect('/login?next=/validation');
 
-  const progress = await getFounderStageProgress(user.tenantId, user.userId);
+  const progress = await syncMarketResearchUnlock({
+    tenantId: user.tenantId,
+    userId: user.userId,
+  });
   const validation = progress.find((row) => row.stageId === 'validation');
   if (!validation || validation.status === 'locked') {
     return <LockedStagePage title="Validation" />;
@@ -37,8 +40,8 @@ export default async function ValidationPage() {
         Validation
       </Typography>
       <Alert severity="success" sx={{ mb: 2 }}>
-        Phase 2 Ideation is locked and Validation is {statusLabel}. Interview planning and evidence
-        capture land in a later build.
+        Phase 3 Market Research is locked and Validation is {statusLabel}. Interview planning and
+        evidence capture land in a later build.
       </Alert>
       {interviewTarget != null ? (
         <Typography color="text.secondary">

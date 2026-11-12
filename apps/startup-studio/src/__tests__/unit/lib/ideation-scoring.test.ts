@@ -238,11 +238,12 @@ Prose filler about multi-entity close pain.
       ],
       phase3Gateway: {
         status: 'UNLOCKED',
-        nextPhase: 'Problem Validation',
+        nextPhase: 'market_research',
         interviewTargetCount: 3,
         unlockedWorkspaceTools: ['Interview planner'],
       },
     });
     expect(master.phase3Gateway.interviewTargetCount).toBe(3);
+    expect(master.phase3Gateway.nextPhase).toBe('market_research');
   });
 });

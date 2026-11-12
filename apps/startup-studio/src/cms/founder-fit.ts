@@ -69,7 +69,7 @@ export const founderFitExplainers: Record<
       'Stage 1 initiates the founder’s onboarding flow. It parses uploaded Resume/CV or detailed bio documents, captures un-scrapable baseline metrics, evaluates financial/governance expectations via the HBS Rich vs. King Framework, and calibrates the workspace agent’s operating mode and pushback intensity.',
     methodName: 'Document ingestion + HBS Rich vs. King + agent calibration',
     methodBlurb:
-      'Upload a Resume/CV or detailed bio document. Confirm the Instant Profile Mirror, then complete five unscrapable baselines, Rich vs. King diagnostics, and agent operating mode.',
+      'Upload a Resume/CV or detailed bio document. Confirm the Instant Profile Mirror, then complete baseline inputs, Rich vs. King diagnostics, and agent operating mode.',
     example:
       'A technical founder uploads a resume, confirms the Instant Profile Mirror, selects Bootstrapped Cash-Flow Asset + King orientation, and chooses Technical Architect + Research agent superpowers with High Pushback.',
     pitfalls: [
@@ -168,9 +168,9 @@ export const profileFormCopy = {
     '3-bullet background snapshot for founder verification. Edit freely, then confirm before baselines.',
   mirrorAgentLeadIn:
     'Here is your background snapshot. Does this capture your background accurately, or would you like to adjust any details before we proceed?',
-  baselinesTitle: 'The 5 Unscrapable Baseline Inputs',
+  baselinesTitle: 'Baseline Inputs',
   baselinesHelp:
-    'Operational constraints that documents cannot reveal. If a resume/bio is uploaded, Input 5 is auto-populated for quick verification.',
+    'Operational constraints that documents cannot reveal — including your primary market region for research routing. If a resume/bio is uploaded, execution history is auto-populated for quick verification.',
   prompts: {
     superpower:
       'What is your single highest-leverage execution capability when working under pressure?',
@@ -181,6 +181,8 @@ export const profileFormCopy = {
     commitment: 'Operational commitment',
     validationBudget:
       'What capital budget have you allocated for validation (landing pages, ads, user incentives) prior to revenue?',
+    primaryMarketRegion:
+      'Which geography will you primarily sell into / research first? (Routes Ideation and Market Research source packs.)',
     executionHistory:
       'Review your auto-extracted 24-month execution log (shipped side projects, internal tools, startups).',
     ventureArchetype:
@@ -223,9 +225,9 @@ export const profileFormPages = [
   {
     id: 'baselines',
     label: 'Initial questionnaire',
-    title: 'The 5 Unscrapable Baseline Inputs',
+    title: 'Baseline Inputs',
     blurb:
-      'Capture operational constraints that documents and links cannot reveal.',
+      'Capture operational constraints and primary market region that documents and links cannot reveal.',
   },
   {
     id: 'scope',
@@ -260,6 +262,14 @@ export const profileOptions = {
     { value: '0_500', label: '$0 – $500: Pure organic / bootstrap' },
     { value: '500_2500', label: '$500 – $2,500: Standard validation budget' },
     { value: '2500_plus', label: '$2,500 – $10,000+: Aggressive smoke testing' },
+  ],
+  primaryMarketRegion: [
+    { value: 'IN', label: 'India' },
+    { value: 'US', label: 'United States' },
+    { value: 'EU', label: 'European Union' },
+    { value: 'UK', label: 'United Kingdom' },
+    { value: 'GLOBAL', label: 'Global / multi-region' },
+    { value: 'OTHER', label: 'Other / not listed' },
   ],
   ventureArchetype: [
     {

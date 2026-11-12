@@ -113,6 +113,21 @@ export function createPrismaAuthService(): AuthDatabaseService {
       }
     },
 
+    async updateUserPassword(context, passwordHash) {
+      try {
+        const row = await prisma.startupStudioUser.update({
+          where: {
+            tenantId_userId: { tenantId: context.tenantId, userId: context.userId },
+          },
+          data: { passwordHash },
+        });
+        return ok(mapUser(row));
+      } catch (error) {
+        console.error('updateUserPassword error', error);
+        return fail('Failed to update password');
+      }
+    },
+
     async createSession(context, input) {
       try {
         const row = await prisma.startupStudioSession.create({

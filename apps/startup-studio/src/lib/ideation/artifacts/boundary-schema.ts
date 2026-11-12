@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { primaryMarketRegionSchema } from '@/lib/market/primary-market-region';
 import { IDEATION_ARTIFACT_KEYS } from './keys';
 
 export const opportunityGridSpecSchema = z.object({
@@ -11,6 +12,7 @@ export const opportunityGridSpecSchema = z.object({
   disqualifiedCategories: z.array(z.string()),
   primaryValueVector: z.string().optional(),
   ventureArchetype: z.string().optional(),
+  primaryMarketRegion: primaryMarketRegionSchema.optional(),
   mitigationsAttached: z.boolean().default(false),
 });
 

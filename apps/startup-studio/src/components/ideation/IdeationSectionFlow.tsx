@@ -95,6 +95,17 @@ function workingScreenFor(sectionId: IdeationCmsSectionId): IdeationScreen {
   return 'form';
 }
 
+function landingScreenForSection(
+  id: IdeationCmsSectionId,
+  locked: boolean,
+): IdeationScreen {
+  if (!locked) return 'explainer';
+  if (id === 'hypotheses') return 'report';
+  if (id === 'triage') return 'diagnosis';
+  if (id === 'discovery') return 'tasks';
+  return 'form';
+}
+
 export function IdeationSectionFlow({
   initialSectionId = 'boundary',
   initialScreen = 'explainer',
@@ -191,15 +202,14 @@ export function IdeationSectionFlow({
           else if (nextScreen === 'form' && step === 'triage') setScreen('diagnosis');
           else setScreen(nextScreen);
         } else if (isIdeationSectionId(step)) {
-          setScreen(
-            landingScreenForSection(step, {
-              boundary: Boolean(data.boundary?.locked),
-              framework: Boolean(data.framework?.locked),
-              discovery: Boolean(data.discovery?.locked),
-              triage: Boolean(data.triage?.locked),
-              hypotheses: Boolean(data.hypotheses?.locked),
-            }),
-          );
+          const locks: Record<IdeationCmsSectionId, boolean> = {
+            boundary: Boolean(data.boundary?.locked),
+            framework: Boolean(data.framework?.locked),
+            discovery: Boolean(data.discovery?.locked),
+            triage: Boolean(data.triage?.locked),
+            hypotheses: Boolean(data.hypotheses?.locked),
+          };
+          setScreen(landingScreenForSection(step, locks[step]));
         }
       } finally {
         if (!cancelled) setLoadingState(false);
@@ -316,23 +326,11 @@ export function IdeationSectionFlow({
       .every((section) => sectionComplete(section.id));
   }
 
-  function landingScreenForSection(
-    id: IdeationCmsSectionId,
-    locks?: Record<IdeationCmsSectionId, boolean>,
-  ): IdeationScreen {
-    const locked = locks ? locks[id] : sectionComplete(id);
-    if (!locked) return 'explainer';
-    if (id === 'hypotheses') return 'report';
-    if (id === 'triage') return 'diagnosis';
-    if (id === 'discovery') return 'tasks';
-    return 'form';
-  }
-
   function goToSection(targetId: IdeationCmsSectionId) {
     const targetIndex = ideationStepper.sections.findIndex((s) => s.id === targetId);
     if (targetIndex < 0 || !canVisitSection(targetIndex)) return;
     setSectionId(targetId);
-    setScreen(landingScreenForSection(targetId));
+    setScreen(landingScreenForSection(targetId, sectionComplete(targetId)));
     setError(null);
   }
 
@@ -393,6 +391,7 @@ export function IdeationSectionFlow({
       });
       const data = (await response.json().catch(() => null)) as {
         error?: string;
+        unlockMarketResearch?: boolean;
         unlockValidation?: boolean;
         payload?: { phase3Gateway?: { interviewTargetCount?: number } };
         details?: { formErrors?: string[]; fieldErrors?: Record<string, string[]> };
@@ -410,7 +409,9 @@ export function IdeationSectionFlow({
       if (section === 'triage') setTriageLocked(true);
       if (section === 'hypotheses') {
         setHypothesesLocked(true);
-        setValidationUnlocked(Boolean(data?.unlockValidation));
+        setValidationUnlocked(
+          Boolean(data?.unlockMarketResearch ?? data?.unlockValidation),
+        );
         const target = data?.payload?.phase3Gateway?.interviewTargetCount;
         if (target) setInterviewTargetCount(target);
         setScreen('report');
@@ -843,7 +844,9 @@ export function IdeationSectionFlow({
       return triageLocked ? 'Continue to Hypotheses' : ideationCopy.triageShortlist;
     }
     if (sectionId === 'hypotheses') {
-      if (screen === 'report') return ideationCopy.proceedToValidation;
+      if (screen === 'report') {
+        return ideationCopy.proceedToMarketResearch || ideationCopy.proceedToValidation;
+      }
       return hypothesesLocked ? 'View unlock report' : ideationCopy.hypothesesLock;
     }
     return 'Continue';
@@ -1201,7 +1204,7 @@ export function IdeationSectionFlow({
               id={ids.continue}
               variant="contained"
               disabled={!validationUnlocked}
-              onClick={() => router.push('/validation')}
+              onClick={() => router.push('/market-research')}
             >
               {primaryLabel}
             </Button>

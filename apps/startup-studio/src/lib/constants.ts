@@ -9,6 +9,7 @@ export const SESSION_STORAGE_KEY = 'launchos_session_id' as const;
 export const DASHBOARD_STAGE_IDS = [
   'founder_fit',
   'ideation',
+  'market_research',
   'validation',
   'hypothesis',
   'pretotyping',
@@ -38,5 +39,5 @@ export function resolveDemoUserName(): string {
 }
 
 export function resolveDemoPassword(): string {
-  return process.env.STARTUP_STUDIO_DEMO_PASSWORD?.trim() || 'demo-password';
+  return process.env.STARTUP_STUDIO_DEMO_PASSWORD?.trim() || 'demo-password-15234';
 }

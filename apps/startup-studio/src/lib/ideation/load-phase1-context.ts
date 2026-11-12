@@ -83,6 +83,12 @@ export async function loadPhase1Context(tenantId: string, userId: string) {
       typeof stage1Draft?.governance === 'object' && stage1Draft.governance
         ? String((stage1Draft.governance as { ventureArchetype?: string }).ventureArchetype || '')
         : undefined,
+    primaryMarketRegion:
+      typeof stage1Draft?.baselines === 'object' && stage1Draft.baselines
+        ? String(
+            (stage1Draft.baselines as { primaryMarketRegion?: string }).primaryMarketRegion || '',
+          ) || undefined
+        : undefined,
     allowedBusinessModels: master?.phase2?.allowedBusinessModels,
     disqualifiedPaths: master?.phase2?.disqualifiedPaths,
     maxBuildDays: master?.phase2?.maxBuildDays,
