@@ -2,16 +2,27 @@
 
 import { ExplainerIkigai } from './ExplainerIkigai';
 import { ExplainerMatrix2x2 } from './ExplainerMatrix2x2';
+import { ExplainerMomTestRules } from './ExplainerMomTestRules';
+import { ExplainerProcessSteps } from './ExplainerProcessSteps';
 import { ExplainerRadar } from './ExplainerRadar';
 
 export type ExplainerVisualProps = {
   id: string;
-  type: 'matrix_2x2' | 'radar_5' | 'ikigai' | 'flow_horizontal' | 'none';
+  type:
+    | 'matrix_2x2'
+    | 'radar_5'
+    | 'ikigai'
+    | 'flow_horizontal'
+    | 'process_steps'
+    | 'mom_test_rules'
+    | 'none';
   ariaLabel: string;
   caption?: string;
   highlightQuadrantId?: string;
   values?: number[];
   quadrants?: Array<{ id: string; title: string; blurb?: string }>;
+  steps?: Array<{ id: string; title: string; blurb?: string }>;
+  rules?: Array<{ id: string; title: string; blurb: string }>;
   xLabel?: string;
   yLabel?: string;
 };
@@ -44,12 +55,33 @@ export function ExplainerVisual(props: ExplainerVisualProps) {
   if (props.type === 'ikigai') {
     return <ExplainerIkigai id={props.id} ariaLabel={props.ariaLabel} caption={props.caption} />;
   }
-  // flow_horizontal deferred — fall back to caption-only box via matrix placeholder
+  if (props.type === 'process_steps') {
+    return (
+      <ExplainerProcessSteps
+        id={props.id}
+        ariaLabel={props.ariaLabel}
+        caption={props.caption}
+        steps={props.steps}
+      />
+    );
+  }
+  if (props.type === 'mom_test_rules') {
+    return (
+      <ExplainerMomTestRules
+        id={props.id}
+        ariaLabel={props.ariaLabel}
+        caption={props.caption}
+        rules={props.rules}
+      />
+    );
+  }
+  // flow_horizontal — use process steps as a readable substitute
   return (
-    <ExplainerMatrix2x2
+    <ExplainerProcessSteps
       id={props.id}
       ariaLabel={props.ariaLabel}
-      caption={props.caption || 'Flow diagram coming in a later iteration.'}
+      caption={props.caption}
+      steps={props.steps}
     />
   );
 }

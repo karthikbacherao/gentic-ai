@@ -3,7 +3,7 @@
 **App:** `apps/startup-studio` (LaunchOS)  
 **Audience:** Founders validating Day 0 → MVP with an agent-native co-founder workspace  
 **Status:** Draft for MVP planning  
-**Related:** [Founder Fit Assessment — Scope & Build Plan](./Founder-Fit-Assessment-Scope-Build-Plan.md) · [MVP Technical Design](./LaunchOS-Dashboard-MVP-Design.md) · [Ideation — Scope & Build Plan](./Ideation-Scope-Build-Plan.md) · [Ideation — Technical Design](./Ideation-Technical-Design.md) · [Market Research — Scope & Build Plan](./Market-Research-Scope-Build-Plan.md) · [Market Research — Technical Design](./Market-Research-Technical-Design.md)
+**Related:** [Founder Fit Assessment — Scope & Build Plan](./Founder-Fit-Assessment-Scope-Build-Plan.md) · [MVP Technical Design](./LaunchOS-Dashboard-MVP-Design.md) · [Ideation — Scope & Build Plan](./Ideation-Scope-Build-Plan.md) · [Ideation — Technical Design](./Ideation-Technical-Design.md) · [Market Research — Scope & Build Plan](./Market-Research-Scope-Build-Plan.md) · [Market Research — Technical Design](./Market-Research-Technical-Design.md) · [Problem Validation — Scope & Build Plan](./Problem-Validation-Scope-Build-Plan.md) · [Problem Validation — Technical Design](./Problem-Validation-Technical-Design.md) · [Hypothesis — Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypothesis — Technical Design](./Hypothesis-Technical-Design.md)
 
 ---
 
@@ -136,12 +136,12 @@ Stages below are **side-nav tabs**. Unlock order is strict left-to-right (prereq
 | **0** | **Founder Fit Assessment** | Profile, mindset, capability, FMF synthesis | Authenticated workspace | `Phase_1_Master_Artifact` |
 | 1 | Ideation & Problem Discovery | Boundary-constrained search → framework → dual-track discovery → triage → hypotheses | Founder Fit complete (Green/Yellow) | `Phase_2_Master_Memory_Artifact` |
 | 2 | **Market Research & Sizing** | Constrained secondary research → sufficiency gate → TAM/SAM/SOM + MVP decision report | Ideation complete | `Phase_3_Market_Sizing_Artifact` |
-| 3 | Problem Validation | Mom Test / I-Corps interviews + JTBD | Market Research complete | Interview corpus + JTBD map |
-| 4 | Problem/Solution Hypothesis | Lean Canvas + Value Prop Canvas | Validation complete | Ranked assumptions + VPC matrix |
-| 5 | Prototyping & Pre-GTM | Smoke test + concierge/WoZ | Hypothesis complete | Demand + retention evidence |
+| 3 | **Problem Validation** | ICP experiments → discovery playbook → **Validation Board** (mandatory interview upload + extract) → JTBD exit gate | Market Research complete | `Phase_4_Problem_Validation_Master_Artifact` |
+| 4 | **Problem/Solution Hypothesis** | Lean Canvas → RAT Top 3 → VPC pain↔feature map + exit gate | Problem Validation complete | `Phase_5_Problem_Solution_Hypothesis_Master_Artifact` |
+| 5 | Customer Validation (Landing / Fake Door) | Smoke test + pretotype demand | Hypothesis complete | Demand + retention evidence |
 | 6 | MVP Build & Launch | Scope cut + soft launch | Pre-GTM gates passed | MVP ship + activation/retention baseline |
 
-> **Build focus:** Tab 0 (Founder Fit) and Tab 1 (Ideation) shipped/MVP. Tab 2 (Market Research) is next — see [Market Research Scope & Build Plan](./Market-Research-Scope-Build-Plan.md). Later tabs remain deferred placeholders.
+> **Build focus:** Tabs 0–3 (Founder Fit → Problem Validation) shipped/MVP. Tab 4 (Hypothesis) is next when started — see [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md). Downstream: Phase 6 Customer Validation → Phase 7 MVP.
 
 Agent operating mode, pushback intensity, and stage-gate overrides set in Founder Fit govern all later tabs.
 
@@ -162,35 +162,40 @@ This is the founder methodology the dashboard operationalizes after Founder Fit.
 
 > Note: Tab 0 already computes an FMF score and stage-gate overrides. Tab 1.2 applies that FMF to a **specific problem candidate** surfaced in 1.1 — it does not re-run the onboarding survey.
 
-### Phase B — Problem Validation *(dashboard tab 2)*
+### Phase B — Problem Validation *(dashboard tab 3 / Phase 4)*
 
 | Step | Objective | Framework | Action | Success metric |
 | --- | --- | --- | --- | --- |
-| **2.1 Customer Discovery Interviews** | Prove problem exists without pitching | NSF I-Corps / *The Mom Test* | 30–50 structured interviews; extract pain language | **>60%** organically raise the problem unprompted |
-| **2.2 JTBD Mapping** | Understand functional + emotional job | Christensen JTBD (HBS) | Document current alternatives (incl. spreadsheets / ignore) | **≥3** critical friction points universally hated |
+| **4.1 ICP Hypothesis Builder** | Lock Top 5 falsifiable ICP experiments | Observable-behavior ICPs | Rank 6 candidates; allocate quotas `E1`–`E5` | Top 5 locked with interview quotas |
+| **4.2 Discovery Playbook** | Outreach + Mom Test scripts per segment | *The Mom Test* / I-Corps | Generate copy-paste cadences & interview rubrics | Playbook locked (manual execution) |
+| **4.3 Validation Board** | Log funnel + interviews; mandatory notes/transcript upload; extract → Mom Test rows | Experiment telemetry | Manual funnel (no SaaS sync); upload/paste required; extract + HITL confirm | Passed interviews roll up to gate inputs |
+| **4.4 JTBD + Exit Gate** | Status-quo map + unlock Phase 5 | Christensen JTBD | ≥3 frictions; hard thresholds | Locked `Phase_4_Problem_Validation_Master_Artifact` |
 
-Stage gates from Founder Fit may raise interview minimums (e.g. 15 → 35) or mandate out-of-network share.
+Stage gates from Founder Fit may raise interview minimums (e.g. 15 → 35) or mandate out-of-network share. SaaS tool connectors + diarization auditor remain **future**; interview upload + extract are **MVP** — see Problem Validation scope §6.1.
 
-### Phase C — Problem/Solution Hypothesis *(dashboard tab 3)*
-
-| Step | Objective | Framework | Action | Success metric |
-| --- | --- | --- | --- | --- |
-| **3.1 Lean Canvas** | Expose riskiest assumptions on one page | Ash Maurya Lean Canvas / Techstars | Draft canvas; rank assumptions high→low risk | Strict falsifiable hypothesis for **top 3** risks |
-| **3.2 Value Proposition Design** | Map solution to pains/gains | Strategyzer VPC | Matrix: top 3 pains → 3 lightweight features | **100%** feature traceability to validated pain |
-
-### Phase D — Prototyping & Pre-GTM *(dashboard tab 4)*
+### Phase C — Problem/Solution Hypothesis *(dashboard tab 4 / Phase 5)*
 
 | Step | Objective | Framework | Action | Success metric |
 | --- | --- | --- | --- | --- |
-| **4.1 Painted Door / Smoke Test** | Test demand & WTP before building | Pretotyping (Savoia) / YC fake-it | Landing + pricing/access CTA; ads or warm outbound | **>10%** targeted visitor → waitlist/deposit (or higher-intent gate if GTM archetype) |
-| **4.2 Concierge / Wizard of Oz** | Validate solution mechanics manually | Lean Startup | Manual fulfillment for small cohort | **>80%** retention/satisfaction over 2–4 week trial |
+| **5.1 Lean Canvas** | One-page problem/solution clarity from Phase 4 evidence | Ash Maurya Lean Canvas | Interactive 9-block editor; lock typed canvas | Locked `Stage_5_1_Lean_Canvas_Artifact` |
+| **5.2 RAT Prioritization** | Expose fatal unknowns before build | Riskiest Assumption Test | Rank assumptions; lock Top 3 falsifiable tests | Strict pass/fail for **top 3** risks |
+| **5.3 Value Proposition + Exit Gate** | Map solution to validated pains/gains | Strategyzer VPC | Top 3 pains → ≤3 lightweight features; hard gate | **100%** pain coverage → unlock Pretotyping |
 
-### Phase E — MVP Build & Launch *(dashboard tab 5)*
+See [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md).
+
+### Phase D — Customer Validation (Landing / Fake Door) *(dashboard tab 5 / Phase 6)*
 
 | Step | Objective | Framework | Action | Success metric |
 | --- | --- | --- | --- | --- |
-| **5.1 Scope Reduction** | Absolute minimum to prove core hypothesis | YC “do things that don’t scale” | Ruthlessly cut to single “Aha!” moment | Time-to-launch **30–45 days** from eng start (or tighter runway override) |
-| **5.2 Soft Launch & Iteration** | Measure real engagement | Build–Measure–Learn | Hand-hold first 10–50 users; track DAU/WAU | Baseline activation + **>40% WAU** retention on core feature (14-day) |
+| **6.1 Painted Door / Smoke Test** | Test demand & WTP before building | Pretotyping (Savoia) / YC fake-it | Landing + pricing/access CTA; ads or warm outbound | **>10%** targeted visitor → waitlist/deposit (or higher-intent gate if GTM archetype) |
+| **6.2 Concierge / Wizard of Oz** | Validate solution mechanics manually | Lean Startup | Manual fulfillment for small cohort | **>80%** retention/satisfaction over 2–4 week trial |
+
+### Phase E — MVP Build & Launch *(dashboard tab 6 / Phase 7)*
+
+| Step | Objective | Framework | Action | Success metric |
+| --- | --- | --- | --- | --- |
+| **7.1 Scope Reduction** | Absolute minimum to prove core hypothesis | YC “do things that don’t scale” | Ruthlessly cut to single “Aha!” moment | Time-to-launch **30–45 days** from eng start (or tighter runway override) |
+| **7.2 Soft Launch & Iteration** | Measure real engagement | Build–Measure–Learn | Hand-hold first 10–50 users; track DAU/WAU | Baseline activation + **>40% WAU** retention on core feature (14-day) |
 
 ---
 
@@ -218,7 +223,19 @@ Stage_3_Capability_Passion_Artifact
 Stage_4_FMF_Synthesis  ──►  Phase_1_Master_Artifact  ──► unlocks Ideation tab
         │
         ▼
-… Phase B–E artifacts (deferred) …
+Phase_2_Ideation_Master  ──► unlocks Market Research
+        │
+        ▼
+Phase_3_Market_Sizing_Artifact  ──► unlocks Problem Validation
+        │
+        ▼
+Phase_4_Problem_Validation_Master_Artifact  ──► unlocks Hypothesis (Phase 5)
+        │
+        ▼
+Phase_5_Problem_Solution_Hypothesis_Master_Artifact  ──► unlocks Pretotyping (Phase 6)
+        │
+        ▼
+… Phase 6–7 artifacts (deferred) …
 ```
 
 ### 5.3 Persistence (product view)

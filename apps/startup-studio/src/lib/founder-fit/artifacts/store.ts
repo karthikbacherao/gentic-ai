@@ -209,6 +209,86 @@ export async function lockArtifact(input: {
   };
 }
 
+/**
+ * Update payload on an already-locked artifact (e.g. Validation Board interview appends).
+ * Refuses if missing or not locked.
+ */
+export async function updateLockedArtifactPayload(input: {
+  tenantId: string;
+  userId: string;
+  artifactKey: string;
+  payload: unknown;
+}): Promise<ArtifactRecord> {
+  const existing = await getLatestArtifact(input);
+  if (!existing || existing.status !== 'locked') {
+    throw new Error('Locked artifact required for payload update');
+  }
+
+  if (getDbConfig().mode !== 'prisma') {
+    const k = key(input.tenantId, input.userId, input.artifactKey);
+    const rows = memoryArtifacts.get(k) || [];
+    const next: ArtifactRecord = {
+      ...existing,
+      payload: input.payload,
+    };
+    memoryArtifacts.set(
+      k,
+      rows.map((r) => (r.id === existing.id ? next : r)),
+    );
+    return next;
+  }
+
+  const row = await getPrisma().founderStageArtifact.update({
+    where: { id: existing.id },
+    data: { payload: input.payload as object },
+  });
+
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    userId: row.userId,
+    stageId: row.stageId,
+    artifactKey: row.artifactKey,
+    version: row.version,
+    status: 'locked',
+    payload: row.payload,
+    createdAt: row.createdAt.toISOString(),
+    lockedAt: row.lockedAt?.toISOString() ?? null,
+  };
+}
+
+/**
+ * Delete all versions of the given artifact keys for a user (draft + locked).
+ * Used for intentional phase resets / restarts.
+ */
+export async function deleteArtifactsByKeys(input: {
+  tenantId: string;
+  userId: string;
+  artifactKeys: string[];
+}): Promise<number> {
+  if (!input.artifactKeys.length) return 0;
+
+  if (getDbConfig().mode !== 'prisma') {
+    let removed = 0;
+    for (const artifactKey of input.artifactKeys) {
+      const k = key(input.tenantId, input.userId, artifactKey);
+      const rows = memoryArtifacts.get(k) || [];
+      removed += rows.length;
+      memoryArtifacts.delete(k);
+    }
+    return removed;
+  }
+
+  const result = await getPrisma().founderStageArtifact.deleteMany({
+    where: {
+      tenantId: input.tenantId,
+      userId: input.userId,
+      artifactKey: { in: input.artifactKeys },
+    },
+  });
+  return result.count;
+}
+
 export function resetArtifactMemory() {
   memoryArtifacts.clear();
 }

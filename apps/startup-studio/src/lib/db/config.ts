@@ -40,8 +40,13 @@ export function resolvePrismaDatabaseUrl(rawUrl?: string): string | undefined {
   if (!/[?&]pgbouncer=/i.test(next)) {
     next = `${next}${next.includes('?') ? '&' : '?'}pgbouncer=true`;
   }
+  // Transaction pooler: one client connection. Raise pool_timeout so concurrent
+  // Next.js route handlers wait instead of failing at the default 10s.
   if (!/[?&]connection_limit=/i.test(next)) {
     next = `${next}${next.includes('?') ? '&' : '?'}connection_limit=1`;
+  }
+  if (!/[?&]pool_timeout=/i.test(next)) {
+    next = `${next}${next.includes('?') ? '&' : '?'}pool_timeout=30`;
   }
   return next;
 }

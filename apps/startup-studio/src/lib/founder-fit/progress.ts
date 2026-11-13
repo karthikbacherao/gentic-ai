@@ -103,6 +103,15 @@ export async function updateMarketResearchCursor(input: {
   await updateStageCursor({ ...input, stageId: 'market_research' });
 }
 
+export async function updateValidationCursor(input: {
+  tenantId: string;
+  userId: string;
+  currentStep: string;
+  currentScreen: string;
+}): Promise<void> {
+  await updateStageCursor({ ...input, stageId: 'validation' });
+}
+
 async function updateStageCursor(input: {
   tenantId: string;
   userId: string;

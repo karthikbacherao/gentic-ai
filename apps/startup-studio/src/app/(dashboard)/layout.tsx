@@ -2,7 +2,7 @@ import * as React from 'react';
 import { redirect } from 'next/navigation';
 import { LaunchOsShell } from '@/components/dashboard/LaunchOsShell';
 import { getSessionUser } from '@/lib/auth/session';
-import { syncMarketResearchUnlock } from '@/lib/market-research/sync-unlock';
+import { syncValidationUnlock } from '@/lib/problem-validation/sync-unlock';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
@@ -10,8 +10,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect('/login?next=/founder-fit');
   }
 
-  // Repair Ideation → Market Research unlock for sessions locked before the cutover.
-  const progress = await syncMarketResearchUnlock({
+  // Repair Ideation → MR → Validation → Hypothesis unlocks for sessions locked before cutovers.
+  const progress = await syncValidationUnlock({
     tenantId: user.tenantId,
     userId: user.userId,
   });

@@ -21,10 +21,23 @@ type Props = {
     paragraphs: readonly string[];
   };
   visual: {
-    type: 'matrix_2x2' | 'radar_5' | 'ikigai' | 'flow_horizontal' | 'none';
+    type:
+      | 'matrix_2x2'
+      | 'radar_5'
+      | 'ikigai'
+      | 'flow_horizontal'
+      | 'process_steps'
+      | 'mom_test_rules'
+      | 'none';
     id: string;
     ariaLabel: string;
     caption?: string;
+    steps?: Array<{ id: string; title: string; blurb?: string }>;
+    rules?: Array<{ id: string; title: string; blurb: string }>;
+    quadrants?: Array<{ id: string; title: string; blurb?: string }>;
+    xLabel?: string;
+    yLabel?: string;
+    highlightQuadrantId?: string;
   };
 };
 
@@ -86,6 +99,12 @@ export function SectionExplainer({
           type={visual.type}
           ariaLabel={visual.ariaLabel}
           caption={visual.caption}
+          steps={visual.steps}
+          rules={visual.rules}
+          quadrants={visual.quadrants}
+          xLabel={visual.xLabel}
+          yLabel={visual.yLabel}
+          highlightQuadrantId={visual.highlightQuadrantId}
         />
       </Box>
       <Typography variant="subtitle2" gutterBottom>

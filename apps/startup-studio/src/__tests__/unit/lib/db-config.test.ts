@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { resolvePrismaDatabaseUrl } from '@/lib/db/config';
 
 describe('resolvePrismaDatabaseUrl', () => {
-  it('adds pgbouncer params for Prisma pooler URLs', () => {
+  it('adds pgbouncer + pool params for Prisma pooler URLs', () => {
     expect(resolvePrismaDatabaseUrl('postgresql://u:p@host:6543/db')).toBe(
-      'postgresql://u:p@host:6543/db?pgbouncer=true&connection_limit=1',
+      'postgresql://u:p@host:6543/db?pgbouncer=true&connection_limit=1&pool_timeout=30',
     );
   });
 
@@ -13,7 +13,9 @@ describe('resolvePrismaDatabaseUrl', () => {
       resolvePrismaDatabaseUrl(
         'postgresql://u:p@host:6543/db?pgbouncer=true&connection_limit=5',
       ),
-    ).toBe('postgresql://u:p@host:6543/db?pgbouncer=true&connection_limit=5');
+    ).toBe(
+      'postgresql://u:p@host:6543/db?pgbouncer=true&connection_limit=5&pool_timeout=30',
+    );
   });
 
   it('returns undefined for empty input', () => {

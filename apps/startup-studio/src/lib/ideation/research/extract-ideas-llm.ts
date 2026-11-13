@@ -155,19 +155,18 @@ export function citationsFromExtractJson(
 
   if (fromExtract.length) return fromExtract.slice(0, 40);
 
-  return provisional
-    .map((c) => {
-      const url = c.url ? normalizeHttpUrl(c.url) : null;
-      if (!url) return null;
-      return {
-        url,
-        title: c.title,
-        note: c.note,
-        fromExtract: false,
-      } satisfies StructuredResearchCitation;
-    })
-    .filter((c): c is StructuredResearchCitation => Boolean(c))
-    .slice(0, 40);
+  const fromProvisional: StructuredResearchCitation[] = [];
+  for (const c of provisional) {
+    const url = c.url ? normalizeHttpUrl(c.url) : null;
+    if (!url) continue;
+    fromProvisional.push({
+      url,
+      title: c.title,
+      note: c.note,
+      fromExtract: false,
+    });
+  }
+  return fromProvisional.slice(0, 40);
 }
 
 /** Map validated LLM JSON → ProblemIdea backlog rows. */
