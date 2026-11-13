@@ -1,7 +1,6 @@
 /**
  * Scripted Phase 4 path: stub ICP → playbook → board evidence → JTBD → exit gate
  * with Hypothesis unlock gateway. Pure engine path (no HTTP / DB).
- * Interview floor temporarily 3 for testing.
  */
 import { describe, expect, it } from 'vitest';
 import type { InterviewRecord } from '@/lib/problem-validation/artifacts/board-schema';
@@ -66,16 +65,16 @@ function makePassedInterview(
 }
 
 describe('problem validation scripted path (Phase 3 unlock context → Phase 4 → Hypothesis gateway)', () => {
-  it('locks ICP → playbook → 3 passed interviews → JTBD → exit gate UNLOCKS hypothesis', () => {
+  it('locks ICP → playbook → 15 passed interviews → JTBD → exit gate UNLOCKS hypothesis', () => {
     const candidates = generateStubIcpCandidates({
-      interviewFloor: 3,
+      interviewFloor: 15,
       mandateOutOfNetworkMinRatio: 0.5,
       primaryHypothesisTitle: 'Manual lease abstraction pain',
       targetIcpHint: 'CRE operators',
       jtbdPainThemes: ['PDF to Excel rework'],
     });
     const rankedSegmentIds = candidates.map((c) => c.segmentId);
-    const quotas = defaultQuotasForTop5(3);
+    const quotas = defaultQuotasForTop5(30);
     const quotasBySegmentId: Record<string, number> = {};
     rankedSegmentIds.slice(0, 5).forEach((id, i) => {
       quotasBySegmentId[id] = quotas[i];
@@ -95,7 +94,7 @@ describe('problem validation scripted path (Phase 3 unlock context → Phase 4 �
         reserveSegmentId: rankedSegmentIds[5],
         hypothesesBySegmentId,
       },
-      interviewFloor: 3,
+      interviewFloor: 15,
     });
     expect(icp.ok).toBe(true);
     if (!icp.ok) return;
@@ -115,14 +114,14 @@ describe('problem validation scripted path (Phase 3 unlock context → Phase 4 �
     });
 
     const interviews: InterviewRecord[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 15; i++) {
       const exp = playbook.experiments[i % 5];
       interviews.push(makePassedInterview(i, exp.experimentId, exp.segmentId));
     }
     board.interviews = interviews;
     board.rollups = computeBoardRollups({ interviews, funnelByExperiment: board.funnelByExperiment });
 
-    expect(board.rollups.passedMomTestCount).toBe(3);
+    expect(board.rollups.passedMomTestCount).toBe(15);
     expect(board.rollups.outOfNetworkRatioPercent).toBeGreaterThan(50);
     expect(board.rollups.strongPainPercentAmongPassed).toBeGreaterThan(60);
 
@@ -132,9 +131,9 @@ describe('problem validation scripted path (Phase 3 unlock context → Phase 4 �
     const exit = evaluateExitGate({
       rollups: board.rollups,
       frictions: synthesis.universalFrictionPoints,
-      interviewFloor: 3,
+      interviewFloor: 15,
       targetAcvFloorUsd: 14500,
-      extractedAnnualLossUsd: 18500 * 3,
+      extractedAnnualLossUsd: 18500 * 5,
       founderConfirmedAnnualLossUsd: { min: 18500, max: 45000 },
     });
     expect(exit.passed).toBe(true);
@@ -159,7 +158,7 @@ describe('problem validation scripted path (Phase 3 unlock context → Phase 4 �
         name: s.segmentName,
         painConfirmationPercent: 80,
         quantifiedStatusQuoLoss: '$18.5k+/yr',
-        pilotOptInCount: 3,
+        pilotOptInCount: 5,
       })),
       jtbdStatusQuoSynthesis: {
         primaryAlternatives: synthesis.primaryAlternatives,

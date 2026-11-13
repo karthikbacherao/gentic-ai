@@ -6,21 +6,20 @@ import type {
 } from '@/lib/problem-validation/artifacts/phase4-master-schema';
 
 export const EXIT_GATE_DEFAULTS = {
+  /** Minimum Mom Test–passed interviews; Phase 1 may raise this further. */
+  minPassedInterviews: 15,
   /**
-   * Temporary testing floor.
-   * When `ignorePhase1InterviewFloor` is true, Phase 1 raised floors (e.g. 8/15/35)
-   * are ignored and this value is used. Set `minPassedInterviews` back to 15 and
-   * `ignorePhase1InterviewFloor` to false before production.
+   * When true, ignore Phase 1 raised floors and use `minPassedInterviews` only.
+   * Keep false in production.
    */
-  minPassedInterviews: 3,
-  ignorePhase1InterviewFloor: true,
+  ignorePhase1InterviewFloor: false,
   minOutOfNetworkRatio: 0.5,
   minStrongPainAmongPassed: 0.6,
   minFrictionPoints: 3,
   minArtifacts: 3,
 } as const;
 
-/** Effective interview floor for gates / quotas (honors testing override). */
+/** Effective interview floor for gates / quotas. */
 export function resolveInterviewFloor(phase1Floor?: number): number {
   if (EXIT_GATE_DEFAULTS.ignorePhase1InterviewFloor) {
     return EXIT_GATE_DEFAULTS.minPassedInterviews;

@@ -1,0 +1,575 @@
+# At-Rest Encryption — Technical Design
+
+**App:** `apps/startup-studio` (LaunchOS)  
+**Scope / build plan:** [At-Rest-Encryption-Scope-Build-Plan.md](./At-Rest-Encryption-Scope-Build-Plan.md)  
+**Ops README (keys / rotation):** [At-Rest-Encryption-README.md](./At-Rest-Encryption-README.md)  
+**Parent product scope:** [LaunchOS-Dashboard-Scope.md](./LaunchOS-Dashboard-Scope.md)  
+**Schema:** `apps/startup-studio/prisma/schema.prisma` → `gentic_startup_studio`  
+**Status:** Implemented in code (enable with env + migrate + backfill)  
+**Last status update:** 2026-11-13
+
+---
+
+## 1. Design principles
+
+| Principle | Implication |
+| --- | --- |
+| Encrypt at the edge | Only store adapters / Prisma auth adapters touch ciphertext; routes & agents see plaintext |
+| Fail closed after migrate | Dual-read during backfill; then reject unexpected plaintext |
+| Preserve query shape | Tenancy keys, artifact keys, statuses stay plaintext; searchable PII uses blind indexes |
+| Self-describing ciphertext | Envelope carries key version; no parallel meta column required for MVP |
+| AAD binding | Ciphertext authenticated to table/column/tenant/user/(row or logical key) |
+| Env-driven keys | Staging ≠ prod KEKs; tests can disable encryption |
+| Minimal schema churn | Prefer storing envelope strings in existing `Json`/`String` columns over wholesale renames |
+| Hash sessions | Session cookies stored as hashes, not reversible ciphertext |
+| No SQL over secrets | Never `WHERE payload->>'…'` on encrypted JSON |
+
+---
+
+## 2. System context
+
+```
+┌──────────────────┐
+│ Next.js routes / │  plaintext AuthUser, artifacts, facts
+│ agents / UI      │
+└────────┬─────────┘
+         │
+         ▼
+┌──────────────────────────────────────────────────────────┐
+│ Store layer (sole encrypt/decrypt boundary)              │
+│  artifacts/store · workspace-memory/facts · events       │
+│  auth-prisma / auth-memory · uploads · ideation job-store│
+│  blob-storage (file bytes)                               │
+└────────┬───────────────────────────────────┬─────────────┘
+         │ ciphertext                        │ unwrap KEK
+         ▼                                   ▼
+┌─────────────────────┐           ┌─────────────────────┐
+│ Postgres            │           │ Secret Manager /    │
+│ gentic_startup_studio│          │ Cloud KMS (KEK +    │
+│ + Supabase Storage  │           │ blind-index key)    │
+└─────────────────────┘           └─────────────────────┘
+```
+
+### 2.1 Runtime modes
+
+| Mode | Behavior |
+| --- | --- |
+| `LAUNCHOS_DATA_ENCRYPTION=off` | Stores write/read plaintext (unit tests, emergency) |
+| `on` + dual-read | Encrypt writes; decrypt envelopes; accept legacy plaintext with metric |
+| `on` + fail-closed | Encrypt writes; decrypt envelopes; **reject** legacy plaintext |
+
+`STARTUP_STUDIO_DB_MODE=memory` still runs the same encrypt path when encryption is on (in-process Maps hold envelopes). Persistence across instances still requires `prisma`.
+
+### 2.2 Trust boundary
+
+| Inside boundary (may see plaintext) | Outside boundary (must see ciphertext / hash) |
+| --- | --- |
+| Request handlers after auth | Postgres rows for encrypted columns |
+| In-process LLM / extract agents | Supabase object bodies (when app-side blob encrypt is on) |
+| Server logs **must not** dump payloads | Backups, SQL consoles, BI tools |
+
+---
+
+## 3. Module layout
+
+```
+apps/startup-studio/src/lib/crypto/          # v1 home (lift to packages/lib later)
+  types.ts                                  # Envelope, FieldContext, errors
+  keys.ts                                   # resolveKek(version), blindIndexKey, cache
+  envelope.ts                               # pack / parse / isEnvelope
+  aead.ts                                   # AES-256-GCM encrypt/decrypt Buffer
+  at-rest.ts                                # encryptJson/decryptJson/encryptString/…
+  blind-index.ts                            # HMAC-SHA256 hex
+  config.ts                                 # LAUNCHOS_DATA_* parsing
+  redact.ts                                 # helpers for safe logging
+
+apps/startup-studio/scripts/
+  backfill-at-rest-encryption.ts            # P1→P3 column scanner
+  reencrypt-at-rest-key-version.ts          # optional rotation upgrade
+
+# Call sites (modify, do not fork):
+  lib/founder-fit/artifacts/store.ts
+  lib/workspace-memory/facts.ts
+  lib/workspace-memory/events.ts
+  lib/db/auth-prisma.ts
+  lib/db/auth-memory.ts
+  lib/db/prisma-service.ts                  # waitlist
+  lib/founder-fit/uploads/store.ts
+  lib/founder-fit/storage/blob-storage.ts
+  lib/ideation/research/job-store.ts
+  app/api/health/route.ts
+  prisma/seed.ts
+```
+
+---
+
+## 4. Cryptographic design
+
+### 4.1 MVP algorithm choice
+
+| Item | Choice |
+| --- | --- |
+| AEAD | AES-256-GCM |
+| IV | 96-bit random per encrypt (`crypto.randomBytes(12)`) |
+| Key material (MVP) | Versioned **KEK used directly as AES key** (32 bytes). Simpler ops; envelope still versioned. |
+| Hardening (post-MVP) | True envelope: random DEK per record, DEK wrapped by KMS KEK, store `wrappedDek` in envelope |
+| Blind index | HMAC-SHA256(key=blindIndexKey, msg=normalizedEmail) → hex |
+| Session at-rest | SHA-256 (or HMAC) of raw token → `tokenHash`; cookie still carries raw token |
+
+### 4.2 Envelope wire format
+
+UTF-8 string (also valid as a JSON string scalar when stored in `Json` columns):
+
+```text
+enc:v{version}.{iv_b64url}.{ct_b64url}.{tag_b64url}
+```
+
+| Segment | Meaning |
+| --- | --- |
+| `enc:` | Magic prefix for `isEnvelope` |
+| `v{version}` | Integer key version used to encrypt |
+| `iv` | 12-byte IV, base64url |
+| `ct` | Ciphertext, base64url |
+| `tag` | 16-byte GCM tag, base64url |
+
+**Detection:** `isEnvelope(value)` true iff string matches  
+`/^enc:v\d+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/`.
+
+For `Json` columns that previously stored objects: after encryption the column holds a **JSON string** (Prisma `Json` = string scalar). `decryptJson` parses envelope → UTF-8 → `JSON.parse`. Dual-read: if value is object/array, treat as legacy plaintext JSON.
+
+### 4.3 AAD (additional authenticated data)
+
+```ts
+type FieldContext = {
+  table: string;       // e.g. 'founder_stage_artifact'
+  column: string;      // e.g. 'payload'
+  tenantId: string;
+  userId: string;
+  /** Prefer stable row id; if unavailable at encrypt time use logicalKey */
+  rowId?: string;
+  logicalKey?: string; // e.g. `${artifactKey}:v${version}` or factKey
+};
+
+aad = [
+  'gentic_startup_studio',
+  ctx.table,
+  ctx.column,
+  ctx.tenantId,
+  ctx.userId,
+  ctx.rowId ?? ctx.logicalKey ?? '',
+].join('|');
+```
+
+GCM auth fails if ciphertext is copied across tenants/columns. Create flows that lack `rowId` **must** pass `logicalKey` and keep the same key on update/decrypt.
+
+**Recommended create pattern for artifacts:**
+
+1. Allocate `id` in app (`cuid` / `art_…`) before insert **or**
+2. Encrypt with `logicalKey = artifactKey + ':' + version`, store, never change that binding for the row’s lifetime.
+
+### 4.4 Public API (`at-rest.ts`)
+
+```ts
+export function isDataEncryptionEnabled(): boolean;
+
+export function encryptString(plaintext: string, ctx: FieldContext): string;
+export function decryptString(stored: string, ctx: FieldContext): string;
+
+export function encryptJson(value: unknown, ctx: FieldContext): string;
+export function decryptJson(stored: unknown, ctx: FieldContext): unknown;
+
+export function encryptBytes(buf: Buffer, ctx: FieldContext): Buffer; // binary envelope or length-prefixed
+export function decryptBytes(buf: Buffer, ctx: FieldContext): Buffer;
+
+export function blindIndexEmail(email: string): string;
+export function hashSessionToken(rawToken: string): string;
+
+/** Read path with migration policy */
+export function decodeStoredString(
+  stored: string,
+  ctx: FieldContext,
+  policy: 'dual-read' | 'fail-closed',
+): string;
+
+export function decodeStoredJson(
+  stored: unknown,
+  ctx: FieldContext,
+  policy: 'dual-read' | 'fail-closed',
+): unknown;
+```
+
+Errors:
+
+| Error | When |
+| --- | --- |
+| `EncryptionDisabledError` | Encrypt called but misconfigured keys while flag `on` |
+| `DecryptionFailedError` | Bad tag / wrong AAD / unknown version |
+| `PlaintextForbiddenError` | Fail-closed + non-envelope value |
+| `UnknownKeyVersionError` | Envelope version not in current+prior map |
+
+### 4.5 Key resolution (`keys.ts`)
+
+```ts
+type Keyring = {
+  currentVersion: number;
+  /** version → 32-byte key */
+  keys: Map<number, Buffer>;
+};
+
+function loadKeyring(): Keyring {
+  // LAUNCHOS_DATA_KEK = base64 32 bytes for currentVersion
+  // LAUNCHOS_DATA_KEK_PRIOR = JSON { "1": "<b64>", "2": "<b64>" }
+  // Optional later: LAUNCHOS_DATA_KEK_RESOURCE → KMS decrypt into cache
+}
+```
+
+Encrypt always uses `currentVersion`. Decrypt selects `keys.get(version)` from envelope.
+
+**Blind index key** is independent (`LAUNCHOS_DATA_BLIND_INDEX_KEY`); rotating it requires re-hashing all emails (separate migration) — treat as rare/break-glass.
+
+### 4.6 Config (`config.ts`)
+
+| Env | Type | Notes |
+| --- | --- | --- |
+| `LAUNCHOS_DATA_ENCRYPTION` | `on` \| `off` | Default: `on` when `NODE_ENV=production` && prisma mode; else `off` unless set |
+| `LAUNCHOS_DATA_ENCRYPTION_POLICY` | `dual-read` \| `fail-closed` | Default `dual-read` until backfill done |
+| `LAUNCHOS_DATA_KEK` | base64 | Required if encryption on (MVP) |
+| `LAUNCHOS_DATA_KEK_VERSION` | int | Default `1` |
+| `LAUNCHOS_DATA_KEK_PRIOR` | JSON map | Optional |
+| `LAUNCHOS_DATA_BLIND_INDEX_KEY` | base64 | Required if encryption on and auth PII encrypted |
+| `LAUNCHOS_DATA_KEK_RESOURCE` | string | Future KMS |
+
+Health payload addition:
+
+```json
+{
+  "encryption": "on",
+  "encryptionPolicy": "dual-read",
+  "encryptionKeyVersion": 1
+}
+```
+
+Never echo key material.
+
+---
+
+## 5. Prisma schema changes
+
+### 5.1 Users
+
+```prisma
+model StartupStudioUser {
+  id           String   @id @default(cuid())
+  tenantId     String
+  userId       String
+  /// AES-GCM envelope of normalized email
+  email        String
+  /// HMAC blind index for login + uniqueness
+  emailHash    String
+  /// AES-GCM envelope of display name
+  name         String
+  passwordHash String
+  role         String   @default("founder")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  sessions     StartupStudioSession[]
+
+  @@unique([tenantId, emailHash])
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@map("users")
+  @@schema("gentic_startup_studio")
+}
+```
+
+Migration steps (shared staging caution):
+
+1. Add nullable `emailHash`.
+2. Backfill `emailHash = blindIndex(email)` while email still plaintext.
+3. Encrypt `email` / `name` in place (app backfill).
+4. Alter `emailHash` to `NOT NULL`; drop `@@unique([tenantId, email])`; add `@@unique([tenantId, emailHash])`.
+
+### 5.2 Sessions
+
+```prisma
+model StartupStudioSession {
+  id         String   @id @default(cuid())
+  tenantId   String
+  userId     String
+  userPk     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  // …
+}
+```
+
+- `createSession`: store `hashSessionToken(token)`; return raw token once to cookie setter.
+- `findSessionByToken`: hash cookie → lookup `tokenHash`.
+- Existing sessions: invalidate (logout all) **or** dual-read raw token column during cutover window then drop `token`.
+
+### 5.3 Waitlist
+
+Mirror user pattern: add `emailHash`; encrypt `email`, survey strings, `metadata` (JSON envelope).
+
+### 5.4 Artifact / fact / event / upload / job columns
+
+**No rename required for MVP.** Store envelope string in existing `Json` or `String` columns via store-layer encode.
+
+Optional clarity migration (later):
+
+```prisma
+payload   Json     // documented as envelope string | legacy object during dual-read
+```
+
+### 5.5 Migration discipline
+
+- Schema under `apps/startup-studio/prisma/` (not `packages/database`).
+- Shared staging DB: coordinate with team; run backfill with staging KEK only.
+- Produce `check_this.sql` / notification artifacts per repo prisma-migrations skill conventions adapted to this app’s prisma root.
+
+---
+
+## 6. Store integration contracts
+
+### 6.1 Artifacts (`founder-fit/artifacts/store.ts`)
+
+```ts
+const ctx = {
+  table: 'founder_stage_artifact',
+  column: 'payload',
+  tenantId,
+  userId,
+  rowId: row.id,
+  logicalKey: `${artifactKey}:v${version}`,
+};
+
+// write
+payload: encryptJson(input.payload, ctx)
+
+// read
+payload: decodeStoredJson(row.payload, ctx, policy)
+```
+
+Apply in memory branch and prisma branch identically.
+
+### 6.2 Facts / events
+
+| Store | Column | `logicalKey` |
+| --- | --- | --- |
+| `facts.ts` | `value` | `factKey` |
+| `events.ts` | `payload` | `eventType` + createdAt iso if no id yet; prefer encrypt after create with `rowId` |
+
+### 6.3 Auth adapters
+
+| Method | Change |
+| --- | --- |
+| `findUserByEmail` | Compute `emailHash`; query `tenantId_emailHash`; decrypt email/name for `UserRecord` |
+| `createUser` | Persist `emailHash`, encrypted email/name |
+| `createSession` | Persist `tokenHash` |
+| `findSessionByToken` | Hash then lookup |
+| Memory auth | Same transforms so tests mirror prod |
+
+`UserRecord.email` / `.name` remain **plaintext in memory** after decrypt (API contract unchanged).
+
+### 6.4 Uploads + blobs
+
+**DB (`FounderUpload`):** encrypt `filename`, `parseJson`.
+
+**Blob body:**
+
+```ts
+// put
+const cipher = encryptBytes(body, {
+  table: 'founder_upload_blob',
+  column: 'body',
+  tenantId,
+  userId,
+  logicalKey: storageKey,
+});
+await storage.upload(storageKey, cipher, { contentType: 'application/octet-stream' });
+
+// get
+const raw = await storage.download(storageKey);
+return decryptBytes(raw, { … same ctx … });
+```
+
+Keep original `mimeType` in DB (plaintext) for Content-Type on download response after decrypt.
+
+### 6.5 Ideation research jobs
+
+Encrypt listed text/JSON fields on create/update; decrypt on read in `job-store.ts` only. Status machine fields stay plaintext for indexes.
+
+### 6.6 Bypass prohibition
+
+No route may call `getPrisma().founderStageArtifact.*` with raw payloads except:
+
+- backfill scripts
+- explicitly documented maintenance tools
+
+Add a short codeowner / lint note in PR checklist; optional ESLint restriction later.
+
+---
+
+## 7. Auth & session flows (sequence)
+
+### 7.1 Sign-in
+
+```
+Client → POST /api/auth/login { tenantId, email, password }
+  → blindIndexEmail(normalize(email))
+  → findUnique({ tenantId, emailHash })
+  → verifyPassword(password, passwordHash)
+  → decrypt email/name → AuthUser
+  → rawToken = createSessionToken()
+  → insert session { tokenHash: hash(rawToken), … }
+  → Set-Cookie(rawToken)
+```
+
+### 7.2 Session resume
+
+```
+Cookie rawToken
+  → hash(rawToken) → find session
+  → load user by tenantId+userId
+  → decrypt email/name → AuthUser
+```
+
+### 7.3 Seed / ensureDemoUser
+
+Must write `emailHash` + encrypted fields using the **same** helpers as runtime. Seed scripts load env via existing `scripts/load-env.mjs` patterns.
+
+---
+
+## 8. Backfill & rotation algorithms
+
+### 8.1 Backfill (`backfill-at-rest-encryption.ts`)
+
+```
+for each target in [artifacts.payload, facts.value, events.payload, …]:
+  cursor = null
+  loop:
+    rows = SELECT id, … ORDER BY id ASC LIMIT batch WHERE id > cursor
+    for row:
+      if isEnvelope(row.field): already++
+      else:
+        pt = row.field  // legacy
+        ct = encrypt*(pt, ctx from row)
+        UPDATE … SET field = ct WHERE id = row.id
+        encrypted++
+    cursor = last id
+```
+
+Flags: `--dry-run`, `--table=`, `--batch=100`, `--fail-on-error`.
+
+Exit codes: `0` success; non-zero if `failed > 0`.
+
+### 8.2 Enable fail-closed
+
+1. Backfill counts `plaintext_remaining = 0` for MVP tables.
+2. Set `LAUNCHOS_DATA_ENCRYPTION_POLICY=fail-closed`.
+3. Redeploy.
+4. Spot-check: insert artifact → SQL shows `enc:v…`; API still returns JSON.
+
+### 8.3 Re-encrypt to new key version
+
+```
+for envelope rows with version < current:
+  pt = decrypt(envelope, oldVersion)
+  ct = encrypt(pt, currentVersion)  // same AAD
+  UPDATE
+```
+
+Safe concurrently with dual decrypt keyring.
+
+### 8.4 Blind-index key rotation (rare)
+
+1. Add `emailHashV2` column **or** maintenance window.
+2. Recompute hashes for all users/waitlist.
+3. Swap unique constraint.
+4. Not part of MVP happy path.
+
+---
+
+## 9. Error handling & observability
+
+| Event | Log (redacted) | User-facing |
+| --- | --- | --- |
+| Decrypt fail | `table`, `column`, `tenantId`, `userId`, `keyVersion`, error code | 500 / “Could not load secure data” |
+| Plaintext forbidden | same + `policy=fail-closed` | 500 |
+| Missing KEK at boot | fatal on first encrypt if encryption on | process should fail health checks |
+| Dual-read plaintext hit | counter `encryption_plaintext_read_total{table}` | silent |
+
+**Redaction:** `redact.ts` strips `payload`, `password`, `email`, `token`, envelope strings from structured logs.
+
+---
+
+## 10. Testing strategy
+
+| Layer | Cases |
+| --- | --- |
+| Unit `aead` / `envelope` | Round-trip; tamper tag; wrong AAD; version parse |
+| Unit `blind-index` | Normalization (`Demo@Gentic.in` ≡ `demo@gentic.in`); stability |
+| Unit `decodeStored*` | Dual-read object JSON; fail-closed throws; envelope path |
+| Store integration | Artifact upsert/get with encryption on; memory + prisma test mode |
+| Auth | createUser → findByEmailHash → session hash round-trip |
+| Script | Backfill dry-run on fixture DB |
+| Regression | Existing PV / ideation vitest suites with `LAUNCHOS_DATA_ENCRYPTION=on` and test KEK |
+
+Test KEK fixtures in `src/test-utils/setup-tests.ts` (fixed base64 keys, never production values).
+
+---
+
+## 11. Security checklist (pre-prod)
+
+- [ ] Prod `dbMode=prisma`
+- [ ] Prod KEK ≠ staging KEK
+- [ ] Blind-index key set
+- [ ] No KEK in git / CMS / client bundles (`NEXT_PUBLIC_*` forbidden for secrets)
+- [ ] Backfill complete; policy `fail-closed`
+- [ ] SQL spot-check: artifact payload not readable JSON
+- [ ] Login + demo seed verified
+- [ ] Old sessions invalidated or migrated
+- [ ] Health shows encryption on + key version
+- [ ] Log sampling shows no payload dumps
+
+---
+
+## 12. Resolved build decisions
+
+| Topic | Decision |
+| --- | --- |
+| MVP key model | Versioned KEK-as-AES-key; DEK-per-row deferred |
+| Envelope magic | `enc:v…` prefix |
+| Json storage | Envelope as JSON string scalar |
+| Session | `tokenHash` only |
+| Email lookup | `emailHash` HMAC |
+| Module home v1 | `apps/startup-studio/src/lib/crypto` (extract to `packages/lib` after prove-in) |
+| Blob | App-side `encryptBytes` before Supabase put |
+| Default prod policy after backfill | `fail-closed` |
+
+---
+
+## 13. Open points (resolve during E0–E1)
+
+| # | Question | Default if undecided |
+| --- | --- | --- |
+| 1 | Secret Manager raw key vs Cloud KMS asymmetric wrap for MVP | Raw 32-byte secret in SM |
+| 2 | Invalidate all sessions on `token` → `tokenHash` cutover? | Yes — force re-login |
+| 3 | Encrypt analytics `path` / `referrer`? | No in MVP; only `userAgent` + `properties` |
+| 4 | Randomize storage object names? | Keep `tenantId/userId/uuid/filename` path; encrypt body |
+
+---
+
+## 14. References
+
+- Scope: [At-Rest-Encryption-Scope-Build-Plan.md](./At-Rest-Encryption-Scope-Build-Plan.md)
+- Schema: `apps/startup-studio/prisma/schema.prisma`
+- Artifact store: `apps/startup-studio/src/lib/founder-fit/artifacts/store.ts`
+- Facts: `apps/startup-studio/src/lib/workspace-memory/facts.ts`
+- Events: `apps/startup-studio/src/lib/workspace-memory/events.ts`
+- Auth prisma: `apps/startup-studio/src/lib/db/auth-prisma.ts`
+- Auth service: `apps/startup-studio/src/lib/auth/service.ts`
+- Blob storage: `apps/startup-studio/src/lib/founder-fit/storage/blob-storage.ts`
+- Health: `apps/startup-studio/src/app/api/health/route.ts`
+- Password hashing (pattern reference): `apps/startup-studio/src/lib/auth/password.ts`

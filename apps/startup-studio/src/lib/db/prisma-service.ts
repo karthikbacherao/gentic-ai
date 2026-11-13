@@ -1,4 +1,15 @@
 import { Prisma } from '@/generated/prisma';
+import {
+  decodeNullableString,
+  decodeStoredJson,
+  decodeStoredString,
+  encodeJsonForStorage,
+  encodeNullableStringForStorage,
+  encodeStringForStorage,
+  normalizeEmail,
+} from '@/lib/crypto';
+import { emailHashLookupCandidates, resolveEmailHash } from '@/lib/crypto/email-hash';
+import { eventAnalyticsCtx, waitlistFieldCtx } from '@/lib/crypto/field-contexts';
 import { getPrisma } from './client';
 import type {
   CreateEventInput,
@@ -26,11 +37,20 @@ function asMetadata(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
+function waitlistCtx(
+  tenantId: string,
+  emailHash: string,
+  column: 'email' | 'background' | 'stage' | 'bottleneck' | 'metadata',
+) {
+  return waitlistFieldCtx(tenantId, emailHash, column);
+}
+
 function toWaitlist(row: {
   id: string;
   tenantId: string;
   sessionId: string | null;
   email: string;
+  emailHash: string;
   status: string;
   background: string | null;
   stage: string | null;
@@ -41,18 +61,29 @@ function toWaitlist(row: {
   createdAt: Date;
   updatedAt: Date;
 }): WaitlistRecord {
+  const hash = row.emailHash;
   return {
     id: row.id,
     tenantId: row.tenantId,
     sessionId: row.sessionId,
-    email: row.email,
+    email: decodeStoredString(row.email, waitlistCtx(row.tenantId, hash, 'email')),
     status: row.status,
-    background: row.background,
-    stage: row.stage,
-    bottleneck: row.bottleneck,
+    background: decodeNullableString(
+      row.background,
+      waitlistCtx(row.tenantId, hash, 'background'),
+    ),
+    stage: decodeNullableString(row.stage, waitlistCtx(row.tenantId, hash, 'stage')),
+    bottleneck: decodeNullableString(
+      row.bottleneck,
+      waitlistCtx(row.tenantId, hash, 'bottleneck'),
+    ),
     surveyCompletedAt: row.surveyCompletedAt?.toISOString() ?? null,
     source: row.source,
-    metadata: asMetadata(row.metadata),
+    metadata: asMetadata(
+      row.metadata == null
+        ? null
+        : decodeStoredJson(row.metadata, waitlistCtx(row.tenantId, hash, 'metadata')),
+    ),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -78,39 +109,67 @@ function toEvent(row: {
     eventName: row.eventName,
     path: row.path,
     referrer: row.referrer,
-    userAgent: row.userAgent,
-    properties: asMetadata(row.properties),
+    userAgent: decodeNullableString(
+      row.userAgent,
+      // Bind to sessionId only (row id unknown at encrypt time).
+      eventAnalyticsCtx(row.tenantId, 'userAgent', row.sessionId),
+    ),
+    properties: asMetadata(
+      row.properties == null
+        ? null
+        : decodeStoredJson(
+            row.properties,
+            eventAnalyticsCtx(row.tenantId, 'properties', row.sessionId),
+          ),
+    ),
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+async function findWaitlistByEmail(tenantId: string, email: string) {
+  const prisma = getPrisma();
+  for (const emailHash of emailHashLookupCandidates(email)) {
+    const row = await prisma.startupStudioWaitlist.findUnique({
+      where: { tenantId_emailHash: { tenantId, emailHash } },
+    });
+    if (row) return row;
+  }
+  return null;
 }
 
 export function createPrismaWaitlistService(): WaitlistService {
   return {
     async createOrGet(input: CreateWaitlistInput) {
       try {
-        const email = input.email.trim().toLowerCase();
+        const email = normalizeEmail(input.email);
         if (!email.includes('@')) {
           return fail('Valid email address is required');
         }
 
-        const prisma = getPrisma();
-        const existing = await prisma.startupStudioWaitlist.findUnique({
-          where: {
-            tenantId_email: { tenantId: input.tenantId, email },
-          },
-        });
-
+        const existing = await findWaitlistByEmail(input.tenantId, email);
         if (existing) {
           return ok(toWaitlist(existing));
         }
 
+        const emailHash = resolveEmailHash(email);
+        const prisma = getPrisma();
         const created = await prisma.startupStudioWaitlist.create({
           data: {
             tenantId: input.tenantId,
-            email,
+            email: encodeStringForStorage(
+              email,
+              waitlistCtx(input.tenantId, emailHash, 'email'),
+            ),
+            emailHash,
             sessionId: input.sessionId ?? null,
             source: input.source ?? 'landing',
-            metadata: (input.metadata ?? undefined) as Prisma.InputJsonValue | undefined,
+            metadata:
+              input.metadata == null
+                ? undefined
+                : (encodeJsonForStorage(
+                    input.metadata,
+                    waitlistCtx(input.tenantId, emailHash, 'metadata'),
+                  ) as Prisma.InputJsonValue),
             status: 'pending',
           },
         });
@@ -124,32 +183,47 @@ export function createPrismaWaitlistService(): WaitlistService {
 
     async completeSurvey(input: UpdateWaitlistSurveyInput) {
       try {
-        const email = input.email.trim().toLowerCase();
-        const prisma = getPrisma();
-        const existing = await prisma.startupStudioWaitlist.findUnique({
-          where: {
-            tenantId_email: { tenantId: input.tenantId, email },
-          },
-        });
-
+        const email = normalizeEmail(input.email);
+        const existing = await findWaitlistByEmail(input.tenantId, email);
         if (!existing) {
           return fail('Waitlist entry not found for email');
         }
 
+        const hash = existing.emailHash;
+        const priorMeta = asMetadata(
+          existing.metadata == null
+            ? null
+            : decodeStoredJson(
+                existing.metadata,
+                waitlistCtx(input.tenantId, hash, 'metadata'),
+              ),
+        );
         const mergedMetadata = {
-          ...(asMetadata(existing.metadata) ?? {}),
+          ...(priorMeta ?? {}),
           ...(input.metadata ?? {}),
         };
 
-        const updated = await prisma.startupStudioWaitlist.update({
+        const updated = await getPrisma().startupStudioWaitlist.update({
           where: { id: existing.id },
           data: {
-            background: input.background,
-            stage: input.stage,
-            bottleneck: input.bottleneck,
+            background: encodeNullableStringForStorage(
+              input.background,
+              waitlistCtx(input.tenantId, hash, 'background'),
+            ),
+            stage: encodeNullableStringForStorage(
+              input.stage,
+              waitlistCtx(input.tenantId, hash, 'stage'),
+            ),
+            bottleneck: encodeNullableStringForStorage(
+              input.bottleneck,
+              waitlistCtx(input.tenantId, hash, 'bottleneck'),
+            ),
             status: 'qualified',
             surveyCompletedAt: new Date(),
-            metadata: mergedMetadata as Prisma.InputJsonValue,
+            metadata: encodeJsonForStorage(
+              mergedMetadata,
+              waitlistCtx(input.tenantId, hash, 'metadata'),
+            ) as Prisma.InputJsonValue,
           },
         });
 
@@ -162,15 +236,7 @@ export function createPrismaWaitlistService(): WaitlistService {
 
     async findByEmail(tenantId, email) {
       try {
-        const prisma = getPrisma();
-        const row = await prisma.startupStudioWaitlist.findUnique({
-          where: {
-            tenantId_email: {
-              tenantId,
-              email: email.trim().toLowerCase(),
-            },
-          },
-        });
+        const row = await findWaitlistByEmail(tenantId, normalizeEmail(email));
         return ok(row ? toWaitlist(row) : null);
       } catch (error) {
         console.error('findByEmail waitlist error', error);
@@ -185,16 +251,30 @@ export function createPrismaEventsService(): EventsService {
     async track(input: CreateEventInput) {
       try {
         const prisma = getPrisma();
+        const sessionId = input.sessionId ?? null;
+        // Encrypt with session logical key first; row id unknown pre-insert.
+        const userAgentStored = encodeNullableStringForStorage(
+          input.userAgent ?? null,
+          eventAnalyticsCtx(input.tenantId, 'userAgent', sessionId),
+        );
+        const propertiesStored =
+          input.properties == null
+            ? undefined
+            : (encodeJsonForStorage(
+                input.properties,
+                eventAnalyticsCtx(input.tenantId, 'properties', sessionId),
+              ) as Prisma.InputJsonValue);
+
         const created = await prisma.startupStudioEvent.create({
           data: {
             tenantId: input.tenantId,
-            sessionId: input.sessionId ?? null,
+            sessionId,
             eventType: input.eventType,
             eventName: input.eventName,
             path: input.path ?? null,
             referrer: input.referrer ?? null,
-            userAgent: input.userAgent ?? null,
-            properties: (input.properties ?? undefined) as Prisma.InputJsonValue | undefined,
+            userAgent: userAgentStored,
+            properties: propertiesStored,
           },
         });
         return ok(toEvent(created));

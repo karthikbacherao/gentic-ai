@@ -277,7 +277,7 @@ After Stage 3 board lock (and during Stage 4), founder may **add more interviews
 
 | Criterion | Threshold |
 | --- | --- |
-| Quality-gated interviews | ≥ 3 for testing (restore ≥ 15 for production), or Phase 1 floor if higher |
+| Quality-gated interviews | ≥ 15 (or Phase 1 interview floor if higher), target band 15–30 |
 | Out-of-network among passed | > 50% |
 | Unprompted / strong pain among passed | > 60% |
 | Universal friction points | ≥ 3 with triggers |

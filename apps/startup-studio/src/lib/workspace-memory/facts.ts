@@ -1,3 +1,5 @@
+import { decodeStoredJson, encodeJsonForStorage } from '@/lib/crypto';
+import { factValueCtx } from '@/lib/crypto/field-contexts';
 import { getDbConfig } from '@/lib/db/config';
 import { getPrisma } from '@/lib/db/client';
 import type { FactStatus, WorkspaceFact } from './types';
@@ -16,6 +18,27 @@ function getMemoryStore(tenantId: string, userId: string) {
     memoryFacts.set(key, store);
   }
   return store;
+}
+
+function encodeValue(
+  tenantId: string,
+  userId: string,
+  factKey: string,
+  value: unknown,
+): unknown {
+  return encodeJsonForStorage(
+    value,
+    factValueCtx({ tenantId, userId, factKey }),
+  );
+}
+
+function decodeValue(
+  tenantId: string,
+  userId: string,
+  factKey: string,
+  value: unknown,
+): unknown {
+  return decodeStoredJson(value, factValueCtx({ tenantId, userId, factKey }));
 }
 
 export async function upsertFact(input: {
@@ -39,11 +62,20 @@ export async function upsertFact(input: {
   };
 
   if (getDbConfig().mode !== 'prisma') {
-    getMemoryStore(input.tenantId, input.userId).set(input.factKey, fact);
+    getMemoryStore(input.tenantId, input.userId).set(input.factKey, {
+      ...fact,
+      value: encodeValue(input.tenantId, input.userId, input.factKey, input.value),
+    });
     return fact;
   }
 
   const prisma = getPrisma();
+  const storedValue = encodeValue(
+    input.tenantId,
+    input.userId,
+    input.factKey,
+    input.value,
+  );
   await prisma.founderWorkspaceFact.upsert({
     where: {
       tenantId_userId_factKey: {
@@ -57,14 +89,14 @@ export async function upsertFact(input: {
       userId: input.userId,
       factKey: input.factKey,
       namespace: input.namespace,
-      value: input.value as object,
+      value: storedValue as object,
       status,
       sourceArtifactKey: input.sourceArtifactKey ?? null,
       sourceVersion: input.sourceVersion ?? null,
     },
     update: {
       namespace: input.namespace,
-      value: input.value as object,
+      value: storedValue as object,
       status,
       sourceArtifactKey: input.sourceArtifactKey ?? null,
       sourceVersion: input.sourceVersion ?? null,
@@ -81,7 +113,13 @@ export async function getFacts(input: {
   status?: FactStatus;
 }): Promise<WorkspaceFact[]> {
   if (getDbConfig().mode !== 'prisma') {
-    let facts = Array.from(getMemoryStore(input.tenantId, input.userId).values());
+    let facts = Array.from(getMemoryStore(input.tenantId, input.userId).entries()).map(
+      ([factKey, fact]) => ({
+        ...fact,
+        factKey,
+        value: decodeValue(input.tenantId, input.userId, factKey, fact.value),
+      }),
+    );
     if (input.namespaces?.length) {
       const set = new Set(input.namespaces);
       facts = facts.filter((f) => set.has(f.namespace));
@@ -110,7 +148,7 @@ export async function getFacts(input: {
   return rows.map((row) => ({
     factKey: row.factKey,
     namespace: row.namespace,
-    value: row.value,
+    value: decodeValue(input.tenantId, input.userId, row.factKey, row.value),
     status: row.status as FactStatus,
     sourceArtifactKey: row.sourceArtifactKey,
     sourceVersion: row.sourceVersion,

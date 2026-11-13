@@ -1,3 +1,10 @@
+import {
+  decodeStoredJson,
+  decodeStoredString,
+  encodeJsonForStorage,
+  encodeStringForStorage,
+} from '@/lib/crypto';
+import { uploadFieldCtx } from '@/lib/crypto/field-contexts';
 import { getDbConfig } from '@/lib/db/config';
 import { getPrisma } from '@/lib/db/client';
 
@@ -16,6 +23,64 @@ export type UploadRecord = {
 
 const memoryUploads = new Map<string, UploadRecord>();
 
+function filenameCtx(row: {
+  tenantId: string;
+  userId: string;
+  storageKey: string;
+  id?: string;
+}) {
+  return uploadFieldCtx({
+    tenantId: row.tenantId,
+    userId: row.userId,
+    column: 'filename',
+    storageKey: row.storageKey,
+    rowId: row.id,
+  });
+}
+
+function parseCtx(row: {
+  tenantId: string;
+  userId: string;
+  storageKey: string;
+  id?: string;
+}) {
+  return uploadFieldCtx({
+    tenantId: row.tenantId,
+    userId: row.userId,
+    column: 'parseJson',
+    storageKey: row.storageKey,
+    rowId: row.id,
+  });
+}
+
+function mapUpload(row: {
+  id: string;
+  tenantId: string;
+  userId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+  parseStatus: string;
+  parseJson: unknown;
+  createdAt: Date | string;
+}): UploadRecord {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    userId: row.userId,
+    filename: decodeStoredString(row.filename, filenameCtx(row)),
+    mimeType: row.mimeType,
+    sizeBytes: row.sizeBytes,
+    storageKey: row.storageKey,
+    parseStatus: row.parseStatus,
+    parseJson:
+      row.parseJson == null ? null : decodeStoredJson(row.parseJson, parseCtx(row)),
+    createdAt:
+      typeof row.createdAt === 'string' ? row.createdAt : row.createdAt.toISOString(),
+  };
+}
+
 export async function createUploadRecord(input: {
   tenantId: string;
   userId: string;
@@ -24,12 +89,18 @@ export async function createUploadRecord(input: {
   sizeBytes: number;
   storageKey: string;
 }): Promise<UploadRecord> {
+  const id = `upl_${crypto.randomUUID()}`;
+  const filenameStored = encodeStringForStorage(
+    input.filename,
+    filenameCtx({ ...input, id }),
+  );
+
   if (getDbConfig().mode !== 'prisma') {
     const row: UploadRecord = {
-      id: `upl_${crypto.randomUUID()}`,
+      id,
       tenantId: input.tenantId,
       userId: input.userId,
-      filename: input.filename,
+      filename: filenameStored,
       mimeType: input.mimeType,
       sizeBytes: input.sizeBytes,
       storageKey: input.storageKey,
@@ -38,14 +109,15 @@ export async function createUploadRecord(input: {
       createdAt: new Date().toISOString(),
     };
     memoryUploads.set(row.id, row);
-    return row;
+    return mapUpload(row);
   }
 
   const row = await getPrisma().founderUpload.create({
     data: {
+      id,
       tenantId: input.tenantId,
       userId: input.userId,
-      filename: input.filename,
+      filename: filenameStored,
       mimeType: input.mimeType,
       sizeBytes: input.sizeBytes,
       storageKey: input.storageKey,
@@ -53,18 +125,7 @@ export async function createUploadRecord(input: {
     },
   });
 
-  return {
-    id: row.id,
-    tenantId: row.tenantId,
-    userId: row.userId,
-    filename: row.filename,
-    mimeType: row.mimeType,
-    sizeBytes: row.sizeBytes,
-    storageKey: row.storageKey,
-    parseStatus: row.parseStatus,
-    parseJson: row.parseJson,
-    createdAt: row.createdAt.toISOString(),
-  };
+  return mapUpload(row);
 }
 
 export async function getUploadById(input: {
@@ -75,7 +136,7 @@ export async function getUploadById(input: {
   if (getDbConfig().mode !== 'prisma') {
     const row = memoryUploads.get(input.uploadId);
     if (!row || row.tenantId !== input.tenantId || row.userId !== input.userId) return null;
-    return row;
+    return mapUpload(row);
   }
 
   const row = await getPrisma().founderUpload.findFirst({
@@ -86,18 +147,7 @@ export async function getUploadById(input: {
     },
   });
   if (!row) return null;
-  return {
-    id: row.id,
-    tenantId: row.tenantId,
-    userId: row.userId,
-    filename: row.filename,
-    mimeType: row.mimeType,
-    sizeBytes: row.sizeBytes,
-    storageKey: row.storageKey,
-    parseStatus: row.parseStatus,
-    parseJson: row.parseJson,
-    createdAt: row.createdAt.toISOString(),
-  };
+  return mapUpload(row);
 }
 
 export async function updateUploadParse(input: {
@@ -107,47 +157,40 @@ export async function updateUploadParse(input: {
   parseStatus: string;
   parseJson: unknown;
 }): Promise<UploadRecord | null> {
+  const existing = await getUploadById(input);
+  if (!existing) return null;
+
+  const parseStored = encodeJsonForStorage(
+    input.parseJson,
+    parseCtx({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      storageKey: existing.storageKey,
+      id: existing.id,
+    }),
+  );
+
   if (getDbConfig().mode !== 'prisma') {
     const row = memoryUploads.get(input.uploadId);
-    if (!row || row.tenantId !== input.tenantId || row.userId !== input.userId) return null;
+    if (!row) return null;
     const next: UploadRecord = {
       ...row,
       parseStatus: input.parseStatus,
-      parseJson: input.parseJson,
+      parseJson: parseStored,
     };
     memoryUploads.set(input.uploadId, next);
-    return next;
+    return mapUpload(next);
   }
-
-  const existing = await getPrisma().founderUpload.findFirst({
-    where: {
-      id: input.uploadId,
-      tenantId: input.tenantId,
-      userId: input.userId,
-    },
-  });
-  if (!existing) return null;
 
   const row = await getPrisma().founderUpload.update({
     where: { id: existing.id },
     data: {
       parseStatus: input.parseStatus,
-      parseJson: input.parseJson as object,
+      parseJson: parseStored as object,
     },
   });
 
-  return {
-    id: row.id,
-    tenantId: row.tenantId,
-    userId: row.userId,
-    filename: row.filename,
-    mimeType: row.mimeType,
-    sizeBytes: row.sizeBytes,
-    storageKey: row.storageKey,
-    parseStatus: row.parseStatus,
-    parseJson: row.parseJson,
-    createdAt: row.createdAt.toISOString(),
-  };
+  return mapUpload(row);
 }
 
 export function resetUploadMemory() {

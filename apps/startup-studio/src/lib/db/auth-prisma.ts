@@ -1,3 +1,11 @@
+import {
+  decodeStoredString,
+  encodeStringForStorage,
+  hashSessionToken,
+  normalizeEmail,
+} from '@/lib/crypto';
+import { emailHashLookupCandidates, resolveEmailHash } from '@/lib/crypto/email-hash';
+import { userFieldCtx } from '@/lib/crypto/field-contexts';
 import { getPrisma } from './client';
 import type { AuthDatabaseService, SessionRecord, UserRecord } from './auth-types';
 import type { DatabaseResponse } from './types';
@@ -21,12 +29,15 @@ function mapUser(row: {
   createdAt: Date;
   updatedAt: Date;
 }): UserRecord {
+  // Bind AAD to userId (stable), not row cuid — encrypt before id is known.
+  const emailCtx = userFieldCtx(row.tenantId, row.userId, 'email');
+  const nameCtx = userFieldCtx(row.tenantId, row.userId, 'name');
   return {
     id: row.id,
     tenantId: row.tenantId,
     userId: row.userId,
-    email: row.email,
-    name: row.name,
+    email: decodeStoredString(row.email, emailCtx),
+    name: decodeStoredString(row.name, nameCtx),
     passwordHash: row.passwordHash,
     role: row.role,
     createdAt: row.createdAt.toISOString(),
@@ -39,7 +50,7 @@ function mapSession(row: {
   tenantId: string;
   userId: string;
   userPk: string;
-  token: string;
+  tokenHash: string;
   expiresAt: Date;
   createdAt: Date;
 }): SessionRecord {
@@ -48,7 +59,7 @@ function mapSession(row: {
     tenantId: row.tenantId,
     userId: row.userId,
     userPk: row.userPk,
-    token: row.token,
+    token: row.tokenHash,
     expiresAt: row.expiresAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
   };
@@ -60,16 +71,19 @@ export function createPrismaAuthService(): AuthDatabaseService {
   return {
     async findUserByEmail(context, email) {
       try {
-        const row = await prisma.startupStudioUser.findUnique({
-          where: {
-            tenantId_email: {
-              tenantId: context.tenantId,
-              email: email.trim().toLowerCase(),
+        const normalized = normalizeEmail(email);
+        for (const emailHash of emailHashLookupCandidates(normalized)) {
+          const row = await prisma.startupStudioUser.findUnique({
+            where: {
+              tenantId_emailHash: {
+                tenantId: context.tenantId,
+                emailHash,
+              },
             },
-          },
-        });
-        if (!row) return fail('User not found');
-        return ok(mapUser(row));
+          });
+          if (row) return ok(mapUser(row));
+        }
+        return fail('User not found');
       } catch (error) {
         console.error('findUserByEmail error', error);
         return fail('Failed to look up user');
@@ -96,12 +110,23 @@ export function createPrismaAuthService(): AuthDatabaseService {
 
     async createUser(context, input) {
       try {
+        const normalized = normalizeEmail(input.email);
+        const emailHash = resolveEmailHash(normalized);
+        const emailStored = encodeStringForStorage(
+          normalized,
+          userFieldCtx(context.tenantId, context.userId, 'email'),
+        );
+        const nameStored = encodeStringForStorage(
+          input.name,
+          userFieldCtx(context.tenantId, context.userId, 'name'),
+        );
         const row = await prisma.startupStudioUser.create({
           data: {
             tenantId: context.tenantId,
             userId: context.userId,
-            email: input.email.trim().toLowerCase(),
-            name: input.name,
+            email: emailStored,
+            emailHash,
+            name: nameStored,
             passwordHash: input.passwordHash,
             role: input.role || 'founder',
           },
@@ -130,12 +155,13 @@ export function createPrismaAuthService(): AuthDatabaseService {
 
     async createSession(context, input) {
       try {
+        const tokenHash = hashSessionToken(input.token);
         const row = await prisma.startupStudioSession.create({
           data: {
             tenantId: context.tenantId,
             userId: context.userId,
             userPk: input.userPk,
-            token: input.token,
+            tokenHash,
             expiresAt: input.expiresAt,
           },
         });
@@ -148,10 +174,13 @@ export function createPrismaAuthService(): AuthDatabaseService {
 
     async findSessionByToken(token) {
       try {
-        const row = await prisma.startupStudioSession.findUnique({ where: { token } });
+        const tokenHash = hashSessionToken(token);
+        const row = await prisma.startupStudioSession.findUnique({ where: { tokenHash } });
         if (!row) return fail('Session not found');
         if (row.expiresAt.getTime() < Date.now()) {
-          await prisma.startupStudioSession.delete({ where: { token } }).catch(() => undefined);
+          await prisma.startupStudioSession
+            .delete({ where: { tokenHash } })
+            .catch(() => undefined);
           return fail('Session expired');
         }
         return ok(mapSession(row));
@@ -163,7 +192,8 @@ export function createPrismaAuthService(): AuthDatabaseService {
 
     async deleteSessionByToken(token) {
       try {
-        await prisma.startupStudioSession.deleteMany({ where: { token } });
+        const tokenHash = hashSessionToken(token);
+        await prisma.startupStudioSession.deleteMany({ where: { tokenHash } });
         return ok({ deleted: true });
       } catch (error) {
         console.error('deleteSessionByToken error', error);

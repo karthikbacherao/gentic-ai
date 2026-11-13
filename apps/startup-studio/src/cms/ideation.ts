@@ -56,9 +56,18 @@ export const ideationExplainers: Record<
     pitfalls: string[];
     successMetric?: string;
     visual: {
-      type: 'matrix_2x2' | 'radar_5' | 'ikigai' | 'flow_horizontal' | 'none';
+      type:
+        | 'matrix_2x2'
+        | 'radar_5'
+        | 'ikigai'
+        | 'flow_horizontal'
+        | 'process_steps'
+        | 'mom_test_rules'
+        | 'none';
       ariaLabel: string;
       caption: string;
+      steps?: Array<{ id: string; title: string; blurb?: string }>;
+      rules?: Array<{ id: string; title: string; blurb: string }>;
     };
   }
 > = {
@@ -77,9 +86,15 @@ export const ideationExplainers: Record<
     ],
     successMetric: 'Locked Ideation_Boundary_Spec with search_boundary_unlocked.',
     visual: {
-      type: 'flow_horizontal',
-      ariaLabel: 'Phase 1 inherit into Opportunity Search Grid',
+      type: 'process_steps',
+      ariaLabel: 'Phase 1 inherit into Opportunity Search Grid then lock',
       caption: 'Phase 1 master → Opportunity Search Grid → locked boundary.',
+      steps: [
+        { id: 'inherit', title: 'Inherit Phase 1', blurb: 'Domain · edge · constraints' },
+        { id: 'grid', title: 'Search grid', blurb: 'Vertical · buyer · ACV' },
+        { id: 'models', title: 'Allowed models', blurb: 'Build bound · disqualifiers' },
+        { id: 'lock', title: 'Lock boundary', blurb: 'Non-negotiable search params' },
+      ],
     },
   },
   framework: {
@@ -94,9 +109,15 @@ export const ideationExplainers: Record<
     pitfalls: ['Forcing a trendy framework that ignores your domain tenure.'],
     successMetric: 'Locked framework selection with activated prompt engine.',
     visual: {
-      type: 'none',
-      ariaLabel: 'Framework pathway library',
-      caption: 'Five pathway cards with agent recommendation badge.',
+      type: 'process_steps',
+      ariaLabel: 'Framework pathway selection flow',
+      caption: 'Browse five pathways → agent recommendation → override or lock.',
+      steps: [
+        { id: 'library', title: 'Pathway library', blurb: 'Five thesis options' },
+        { id: 'recommend', title: 'Agent pick', blurb: 'Matched to founder edge' },
+        { id: 'override', title: 'Override OK', blurb: 'You choose the pathway' },
+        { id: 'activate', title: 'Activate', blurb: 'Prompt engine unlocked' },
+      ],
     },
   },
   discovery: {
@@ -115,9 +136,16 @@ export const ideationExplainers: Record<
     ],
     successMetric: 'Final data-driven backlog with source provenance and tarpit flags.',
     visual: {
-      type: 'flow_horizontal',
+      type: 'process_steps',
       ariaLabel: 'Five-stage guided discovery flow',
       caption: 'Freeform → Questionnaire → Refine → Research → Final ideas.',
+      steps: [
+        { id: 'freeform', title: 'Freeform seeds', blurb: 'Founder problem drafts' },
+        { id: 'questionnaire', title: 'Pathway Qs', blurb: 'Framework follow-ups' },
+        { id: 'refine', title: 'Refine', blurb: 'Tarpit / pitfall flags' },
+        { id: 'research', title: 'Research', blurb: 'Agents + sources' },
+        { id: 'final', title: 'Final backlog', blurb: 'Provenance locked' },
+      ],
     },
   },
   triage: {
@@ -131,9 +159,16 @@ export const ideationExplainers: Record<
     pitfalls: ['Shortlisting every idea instead of forcing focus.'],
     successMetric: 'Locked triage artifact with 1–3 shortlisted idea ids.',
     visual: {
-      type: 'none',
-      ariaLabel: 'Ranked problem cards with vector pills',
-      caption: 'Full-title cards · four vector pills · composite (no weight %).',
+      type: 'process_steps',
+      ariaLabel: 'Triage scoring vectors into shortlist',
+      caption: 'Score Pain · Frequency · WTP/ACV · Fit → composite → shortlist 1–3.',
+      steps: [
+        { id: 'pain', title: 'Pain', blurb: 'Severity signal' },
+        { id: 'freq', title: 'Frequency', blurb: 'How often it hits' },
+        { id: 'wtp', title: 'WTP / ACV', blurb: 'Budget realism' },
+        { id: 'fit', title: 'Founder fit', blurb: 'Edge alignment' },
+        { id: 'shortlist', title: 'Shortlist', blurb: 'Lock 1–3 ideas' },
+      ],
     },
   },
   hypotheses: {
@@ -151,9 +186,15 @@ export const ideationExplainers: Record<
     ],
     successMetric: 'Locked Phase_2_Master_Memory_Artifact + Market Research unlock.',
     visual: {
-      type: 'none',
-      ariaLabel: 'Empty problem solution matrix template',
-      caption: 'Matrix fields + falsification gate → Phase 3 gateway.',
+      type: 'process_steps',
+      ariaLabel: 'Hypothesis matrix into Phase 3 unlock',
+      caption: 'Matrix fields → falsification gate → lock Phase 2 → Market Research.',
+      steps: [
+        { id: 'matrix', title: 'Fill matrix', blurb: 'ICP · pain · status quo' },
+        { id: 'uvp', title: 'UVP + ACV', blurb: 'Mechanism · price band' },
+        { id: 'gate', title: 'Pass / fail gate', blurb: 'Falsifiable threshold' },
+        { id: 'unlock', title: 'Phase 3', blurb: 'Market Research unlock' },
+      ],
     },
   },
 };

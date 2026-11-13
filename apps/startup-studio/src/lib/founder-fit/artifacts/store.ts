@@ -1,3 +1,8 @@
+import {
+  decodeStoredJson,
+  encodeJsonForStorage,
+} from '@/lib/crypto';
+import { artifactPayloadCtx } from '@/lib/crypto/field-contexts';
 import { getDbConfig } from '@/lib/db/config';
 import { getPrisma } from '@/lib/db/client';
 
@@ -20,6 +25,82 @@ function key(tenantId: string, userId: string, artifactKey: string) {
   return `${tenantId}::${userId}::${artifactKey}`;
 }
 
+function payloadCtx(row: {
+  tenantId: string;
+  userId: string;
+  artifactKey: string;
+  version: number;
+  id?: string;
+}) {
+  return artifactPayloadCtx({
+    tenantId: row.tenantId,
+    userId: row.userId,
+    artifactKey: row.artifactKey,
+    version: row.version,
+    rowId: row.id,
+  });
+}
+
+function decodePayload(
+  stored: unknown,
+  row: {
+    tenantId: string;
+    userId: string;
+    artifactKey: string;
+    version: number;
+    id?: string;
+  },
+): unknown {
+  return decodeStoredJson(stored, payloadCtx(row));
+}
+
+function encodePayload(
+  payload: unknown,
+  row: {
+    tenantId: string;
+    userId: string;
+    artifactKey: string;
+    version: number;
+    id?: string;
+  },
+): unknown {
+  return encodeJsonForStorage(payload, payloadCtx(row));
+}
+
+function mapRow(row: {
+  id: string;
+  tenantId: string;
+  userId: string;
+  stageId: string;
+  artifactKey: string;
+  version: number;
+  status: string;
+  payload: unknown;
+  createdAt: Date | string;
+  lockedAt: Date | string | null;
+}): ArtifactRecord {
+  const createdAt =
+    typeof row.createdAt === 'string' ? row.createdAt : row.createdAt.toISOString();
+  const lockedAt =
+    row.lockedAt == null
+      ? null
+      : typeof row.lockedAt === 'string'
+        ? row.lockedAt
+        : row.lockedAt.toISOString();
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    userId: row.userId,
+    stageId: row.stageId,
+    artifactKey: row.artifactKey,
+    version: row.version,
+    status: row.status as 'draft' | 'locked',
+    payload: decodePayload(row.payload, row),
+    createdAt,
+    lockedAt,
+  };
+}
+
 export async function getLatestArtifact(input: {
   tenantId: string;
   userId: string;
@@ -27,7 +108,8 @@ export async function getLatestArtifact(input: {
 }): Promise<ArtifactRecord | null> {
   if (getDbConfig().mode !== 'prisma') {
     const rows = memoryArtifacts.get(key(input.tenantId, input.userId, input.artifactKey)) || [];
-    return rows[rows.length - 1] ?? null;
+    const row = rows[rows.length - 1];
+    return row ? mapRow(row) : null;
   }
 
   const row = await getPrisma().founderStageArtifact.findFirst({
@@ -39,18 +121,7 @@ export async function getLatestArtifact(input: {
     orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
   });
   if (!row) return null;
-  return {
-    id: row.id,
-    tenantId: row.tenantId,
-    userId: row.userId,
-    stageId: row.stageId,
-    artifactKey: row.artifactKey,
-    version: row.version,
-    status: row.status as 'draft' | 'locked',
-    payload: row.payload,
-    createdAt: row.createdAt.toISOString(),
-    lockedAt: row.lockedAt?.toISOString() ?? null,
-  };
+  return mapRow(row);
 }
 
 export async function upsertDraftArtifact(input: {
@@ -69,59 +140,71 @@ export async function upsertDraftArtifact(input: {
     const k = key(input.tenantId, input.userId, input.artifactKey);
     const rows = memoryArtifacts.get(k) || [];
     const draft = rows.find((r) => r.status === 'draft');
+    const id = draft?.id || `art_${crypto.randomUUID()}`;
+    const version = draft?.version ?? 1;
+    const storedPayload = encodePayload(input.payload, {
+      tenantId: input.tenantId,
+      userId: input.userId,
+      artifactKey: input.artifactKey,
+      version,
+      id,
+    });
     const next: ArtifactRecord = {
-      id: draft?.id || `art_${crypto.randomUUID()}`,
+      id,
       tenantId: input.tenantId,
       userId: input.userId,
       stageId: input.stageId,
       artifactKey: input.artifactKey,
-      version: draft?.version ?? 1,
+      version,
       status: 'draft',
-      payload: input.payload,
+      payload: storedPayload,
       createdAt: draft?.createdAt || new Date().toISOString(),
       lockedAt: null,
     };
     const others = rows.filter((r) => r.id !== next.id);
     memoryArtifacts.set(k, [...others, next]);
-    return next;
+    return mapRow(next);
   }
 
   const prisma = getPrisma();
   if (existing?.status === 'draft') {
+    const storedPayload = encodePayload(input.payload, {
+      tenantId: input.tenantId,
+      userId: input.userId,
+      artifactKey: input.artifactKey,
+      version: existing.version,
+      id: existing.id,
+    });
     const row = await prisma.founderStageArtifact.update({
       where: { id: existing.id },
-      data: { payload: input.payload as object },
+      data: { payload: storedPayload as object },
     });
-    return {
-      ...existing,
-      payload: row.payload,
-    };
+    return mapRow(row);
   }
 
+  const id = `art_${crypto.randomUUID()}`;
+  const version = 1;
+  const storedPayload = encodePayload(input.payload, {
+    tenantId: input.tenantId,
+    userId: input.userId,
+    artifactKey: input.artifactKey,
+    version,
+    id,
+  });
   const row = await prisma.founderStageArtifact.create({
     data: {
+      id,
       tenantId: input.tenantId,
       userId: input.userId,
       stageId: input.stageId,
       artifactKey: input.artifactKey,
-      version: 1,
+      version,
       status: 'draft',
-      payload: input.payload as object,
+      payload: storedPayload as object,
     },
   });
 
-  return {
-    id: row.id,
-    tenantId: row.tenantId,
-    userId: row.userId,
-    stageId: row.stageId,
-    artifactKey: row.artifactKey,
-    version: row.version,
-    status: 'draft',
-    payload: row.payload,
-    createdAt: row.createdAt.toISOString(),
-    lockedAt: null,
-  };
+  return mapRow(row);
 }
 
 export async function lockArtifact(input: {
@@ -142,71 +225,74 @@ export async function lockArtifact(input: {
   if (getDbConfig().mode !== 'prisma') {
     const k = key(input.tenantId, input.userId, input.artifactKey);
     const rows = (memoryArtifacts.get(k) || []).filter((r) => r.status !== 'draft');
+    const id = existing?.status === 'draft' ? existing.id : `art_${crypto.randomUUID()}`;
+    const nextVersion = existing?.status === 'draft' ? existing.version : version;
+    const storedPayload = encodePayload(input.payload, {
+      tenantId: input.tenantId,
+      userId: input.userId,
+      artifactKey: input.artifactKey,
+      version: nextVersion,
+      id,
+    });
     const next: ArtifactRecord = {
-      id: existing?.status === 'draft' ? existing.id : `art_${crypto.randomUUID()}`,
+      id,
       tenantId: input.tenantId,
       userId: input.userId,
       stageId: input.stageId,
       artifactKey: input.artifactKey,
-      version: existing?.status === 'draft' ? existing.version : version,
+      version: nextVersion,
       status: 'locked',
-      payload: input.payload,
+      payload: storedPayload,
       createdAt: existing?.createdAt || lockedAt.toISOString(),
       lockedAt: lockedAt.toISOString(),
     };
     memoryArtifacts.set(k, [...rows, next]);
-    return next;
+    return mapRow(next);
   }
 
   const prisma = getPrisma();
   if (existing?.status === 'draft') {
+    const storedPayload = encodePayload(input.payload, {
+      tenantId: input.tenantId,
+      userId: input.userId,
+      artifactKey: input.artifactKey,
+      version: existing.version,
+      id: existing.id,
+    });
     const row = await prisma.founderStageArtifact.update({
       where: { id: existing.id },
       data: {
         status: 'locked',
-        payload: input.payload as object,
+        payload: storedPayload as object,
         lockedAt,
       },
     });
-    return {
-      id: row.id,
-      tenantId: row.tenantId,
-      userId: row.userId,
-      stageId: row.stageId,
-      artifactKey: row.artifactKey,
-      version: row.version,
-      status: 'locked',
-      payload: row.payload,
-      createdAt: row.createdAt.toISOString(),
-      lockedAt: row.lockedAt?.toISOString() ?? null,
-    };
+    return mapRow(row);
   }
 
+  const id = `art_${crypto.randomUUID()}`;
+  const storedPayload = encodePayload(input.payload, {
+    tenantId: input.tenantId,
+    userId: input.userId,
+    artifactKey: input.artifactKey,
+    version,
+    id,
+  });
   const row = await prisma.founderStageArtifact.create({
     data: {
+      id,
       tenantId: input.tenantId,
       userId: input.userId,
       stageId: input.stageId,
       artifactKey: input.artifactKey,
       version,
       status: 'locked',
-      payload: input.payload as object,
+      payload: storedPayload as object,
       lockedAt,
     },
   });
 
-  return {
-    id: row.id,
-    tenantId: row.tenantId,
-    userId: row.userId,
-    stageId: row.stageId,
-    artifactKey: row.artifactKey,
-    version: row.version,
-    status: 'locked',
-    payload: row.payload,
-    createdAt: row.createdAt.toISOString(),
-    lockedAt: row.lockedAt?.toISOString() ?? null,
-  };
+  return mapRow(row);
 }
 
 /**
@@ -224,37 +310,34 @@ export async function updateLockedArtifactPayload(input: {
     throw new Error('Locked artifact required for payload update');
   }
 
+  const storedPayload = encodePayload(input.payload, {
+    tenantId: input.tenantId,
+    userId: input.userId,
+    artifactKey: input.artifactKey,
+    version: existing.version,
+    id: existing.id,
+  });
+
   if (getDbConfig().mode !== 'prisma') {
     const k = key(input.tenantId, input.userId, input.artifactKey);
     const rows = memoryArtifacts.get(k) || [];
     const next: ArtifactRecord = {
       ...existing,
-      payload: input.payload,
+      payload: storedPayload,
     };
     memoryArtifacts.set(
       k,
       rows.map((r) => (r.id === existing.id ? next : r)),
     );
-    return next;
+    return mapRow(next);
   }
 
   const row = await getPrisma().founderStageArtifact.update({
     where: { id: existing.id },
-    data: { payload: input.payload as object },
+    data: { payload: storedPayload as object },
   });
 
-  return {
-    id: row.id,
-    tenantId: row.tenantId,
-    userId: row.userId,
-    stageId: row.stageId,
-    artifactKey: row.artifactKey,
-    version: row.version,
-    status: 'locked',
-    payload: row.payload,
-    createdAt: row.createdAt.toISOString(),
-    lockedAt: row.lockedAt?.toISOString() ?? null,
-  };
+  return mapRow(row);
 }
 
 /**

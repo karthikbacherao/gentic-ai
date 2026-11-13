@@ -9,6 +9,14 @@ import {
   resolveDemoUserName,
 } from '../src/lib/constants';
 import { hashPassword } from '../src/lib/auth/password';
+import {
+  encodeJsonForStorage,
+  encodeNullableStringForStorage,
+  encodeStringForStorage,
+  normalizeEmail,
+} from '../src/lib/crypto';
+import { resolveEmailHash } from '../src/lib/crypto/email-hash';
+import { userFieldCtx, waitlistFieldCtx } from '../src/lib/crypto/field-contexts';
 
 function seedDatabaseUrl(): string {
   const directUrl = process.env.DIRECT_URL?.trim();
@@ -25,21 +33,25 @@ async function main() {
     datasources: { db: { url: seedDatabaseUrl() } },
   });
   const tenantId = resolveAppTenantId();
-  const email = resolveDemoUserEmail().toLowerCase();
+  const email = normalizeEmail(resolveDemoUserEmail());
   const userId = resolveDemoUserId();
+  const emailHash = resolveEmailHash(email);
+  const name = resolveDemoUserName();
 
   const user = await prisma.startupStudioUser.upsert({
-    where: { tenantId_email: { tenantId, email } },
+    where: { tenantId_emailHash: { tenantId, emailHash } },
     create: {
       tenantId,
       userId,
-      email,
-      name: resolveDemoUserName(),
+      email: encodeStringForStorage(email, userFieldCtx(tenantId, userId, 'email')),
+      emailHash,
+      name: encodeStringForStorage(name, userFieldCtx(tenantId, userId, 'name')),
       passwordHash: hashPassword(resolveDemoPassword()),
       role: APP_DEFAULT_ROLE,
     },
     update: {
-      name: resolveDemoUserName(),
+      email: encodeStringForStorage(email, userFieldCtx(tenantId, userId, 'email')),
+      name: encodeStringForStorage(name, userFieldCtx(tenantId, userId, 'name')),
       passwordHash: hashPassword(resolveDemoPassword()),
       role: APP_DEFAULT_ROLE,
     },
@@ -90,27 +102,34 @@ async function main() {
   ] as const;
 
   for (const sample of samples) {
+    const sampleEmail = normalizeEmail(sample.email);
+    const sampleHash = resolveEmailHash(sampleEmail);
+    const wctx = (column: 'email' | 'background' | 'stage' | 'bottleneck' | 'metadata') =>
+      waitlistFieldCtx(tenantId, sampleHash, column);
+
     await prisma.startupStudioWaitlist.upsert({
       where: {
-        tenantId_email: { tenantId, email: sample.email },
+        tenantId_emailHash: { tenantId, emailHash: sampleHash },
       },
       create: {
         tenantId,
-        email: sample.email,
+        email: encodeStringForStorage(sampleEmail, wctx('email')),
+        emailHash: sampleHash,
         status: 'qualified',
-        background: sample.background,
-        stage: sample.stage,
-        bottleneck: sample.bottleneck,
+        background: encodeNullableStringForStorage(sample.background, wctx('background')),
+        stage: encodeNullableStringForStorage(sample.stage, wctx('stage')),
+        bottleneck: encodeNullableStringForStorage(sample.bottleneck, wctx('bottleneck')),
         surveyCompletedAt: new Date(),
         source: 'seed',
-        sessionId: `seed-${sample.email.split('@')[0]}`,
-        metadata: { seeded: true },
+        sessionId: `seed-${sampleEmail.split('@')[0]}`,
+        metadata: encodeJsonForStorage({ seeded: true }, wctx('metadata')) as object,
       },
       update: {
         status: 'qualified',
-        background: sample.background,
-        stage: sample.stage,
-        bottleneck: sample.bottleneck,
+        email: encodeStringForStorage(sampleEmail, wctx('email')),
+        background: encodeNullableStringForStorage(sample.background, wctx('background')),
+        stage: encodeNullableStringForStorage(sample.stage, wctx('stage')),
+        bottleneck: encodeNullableStringForStorage(sample.bottleneck, wctx('bottleneck')),
         surveyCompletedAt: new Date(),
         source: 'seed',
       },

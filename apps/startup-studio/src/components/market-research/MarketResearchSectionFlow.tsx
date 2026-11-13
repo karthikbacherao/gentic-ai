@@ -702,6 +702,8 @@ export function MarketResearchSectionFlow({
               id: ids.visual,
               ariaLabel: explainer.visual.ariaLabel,
               caption: explainer.visual.caption,
+              steps: explainer.visual.steps,
+              rules: explainer.visual.rules,
             }}
           />
           <StageStepFooter

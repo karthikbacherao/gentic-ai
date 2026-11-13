@@ -54,9 +54,18 @@ export const marketResearchExplainers: Record<
     pitfalls: string[];
     successMetric?: string;
     visual: {
-      type: 'matrix_2x2' | 'radar_5' | 'ikigai' | 'flow_horizontal' | 'none';
+      type:
+        | 'matrix_2x2'
+        | 'radar_5'
+        | 'ikigai'
+        | 'flow_horizontal'
+        | 'process_steps'
+        | 'mom_test_rules'
+        | 'none';
       ariaLabel: string;
       caption: string;
+      steps?: Array<{ id: string; title: string; blurb?: string }>;
+      rules?: Array<{ id: string; title: string; blurb: string }>;
     };
   }
 > = {
@@ -75,9 +84,15 @@ export const marketResearchExplainers: Record<
     ],
     successMetric: 'Locked Stage_1_Research_Scope_Brief (typed JSON).',
     visual: {
-      type: 'flow_horizontal',
-      ariaLabel: 'Phase 1 and 2 into research scope brief',
-      caption: 'Phase 1 + Phase 2 → Research Scope Brief → queued agent queries.',
+      type: 'process_steps',
+      ariaLabel: 'Research scope steps from inherited context to queued queries',
+      caption: 'Inherit Phase 1–2 → lock geo/ACV/hypothesis → pick open source pack → queue Quant/Qual.',
+      steps: [
+        { id: 'inherit', title: 'Inherit context', blurb: 'Phase 1 + Phase 2 facts' },
+        { id: 'constrain', title: 'Lock constraints', blurb: 'Geo · ACV · runway' },
+        { id: 'sources', title: 'Source pack', blurb: 'Open / geo-first data' },
+        { id: 'queue', title: 'Queue queries', blurb: 'Quant + Qual agents' },
+      ],
     },
   },
   secondary: {

@@ -17,12 +17,17 @@ datasource db {
 
 /// Priority-access waitlist signup for LaunchOS validation.
 /// Captures email + optional 3-question qualifier survey for founder ICP analysis.
+/// When at-rest encryption is on, email/survey/metadata are AES-GCM envelopes;
+/// equality lookup uses emailHash (HMAC blind index).
 model StartupStudioWaitlist {
   id                String    @id @default(cuid())
   tenantId          String
   /// Optional anonymous browser session correlating funnel events to this lead.
   sessionId         String?
+  /// Plaintext email, or AES-GCM envelope when LAUNCHOS_DATA_ENCRYPTION=on.
   email             String
+  /// HMAC blind index of normalized email for uniqueness + lookup.
+  emailHash         String
   /// pending | qualified | confirmed
   status            String    @default("pending")
   /// Survey Q1: Technical | Domain Insider | Growth | Serial Founder
@@ -38,7 +43,7 @@ model StartupStudioWaitlist {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  @@unique([tenantId, email])
+  @@unique([tenantId, emailHash])
   @@index([tenantId])
   @@index([tenantId, status])
   @@index([tenantId, sessionId])
@@ -71,11 +76,17 @@ model StartupStudioEvent {
 }
 
 /// Tenant-scoped dashboard login identity (gentic-starter style).
+/// When at-rest encryption is on, email/name are AES-GCM envelopes;
+/// login uses emailHash (HMAC blind index). passwordHash remains one-way.
 model StartupStudioUser {
   id           String                @id @default(cuid())
   tenantId     String
   userId       String
+  /// Plaintext email, or AES-GCM envelope when LAUNCHOS_DATA_ENCRYPTION=on.
   email        String
+  /// HMAC blind index of normalized email for uniqueness + login lookup.
+  emailHash    String
+  /// Plaintext display name, or AES-GCM envelope when encryption is on.
   name         String
   passwordHash String
   role         String                @default("founder")
@@ -83,20 +94,21 @@ model StartupStudioUser {
   updatedAt    DateTime              @updatedAt
   sessions     StartupStudioSession[]
 
-  @@unique([tenantId, email])
+  @@unique([tenantId, emailHash])
   @@unique([tenantId, userId])
   @@index([tenantId])
   @@map("users")
   @@schema("gentic_startup_studio")
 }
 
-/// Browser session token bound to tenantId + userId.
+/// Browser session bound to tenantId + userId.
+/// Cookie carries the raw token; only tokenHash is stored at rest.
 model StartupStudioSession {
   id        String            @id @default(cuid())
   tenantId  String
   userId    String
   userPk    String
-  token     String            @unique
+  tokenHash String            @unique
   expiresAt DateTime
   createdAt DateTime          @default(now())
   user      StartupStudioUser @relation(fields: [userPk], references: [id], onDelete: Cascade)

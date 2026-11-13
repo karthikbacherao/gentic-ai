@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { decryptBytes, encryptBytes, isDataEncryptionEnabled } from '@/lib/crypto';
+import { uploadFieldCtx } from '@/lib/crypto/field-contexts';
 
 const DEFAULT_BUCKET = 'launchos-founder-uploads';
 
@@ -97,27 +99,67 @@ function localBlobPath(storageKey: string): string {
   return join(localBlobRoot(), digest, safeName);
 }
 
+function blobCtx(storageKey: string, tenantId?: string, userId?: string) {
+  const parts = storageKey.split('/');
+  return uploadFieldCtx({
+    tenantId: tenantId || parts[0] || 'unknown',
+    userId: userId || parts[1] || 'unknown',
+    column: 'body',
+    storageKey,
+  });
+}
+
+function maybeEncryptBody(
+  body: Buffer,
+  storageKey: string,
+  tenantId?: string,
+  userId?: string,
+): Buffer {
+  if (!isDataEncryptionEnabled()) return body;
+  return encryptBytes(body, blobCtx(storageKey, tenantId, userId));
+}
+
+function maybeDecryptBody(
+  body: Buffer,
+  storageKey: string,
+  tenantId?: string,
+  userId?: string,
+): Buffer {
+  if (!isDataEncryptionEnabled()) return body;
+  try {
+    return decryptBytes(body, blobCtx(storageKey, tenantId, userId));
+  } catch {
+    // Dual-read: legacy plaintext blobs remain readable until re-uploaded/backfilled.
+    return body;
+  }
+}
+
 /** Upload founder resume bytes. Uses local disk+memory when Supabase service key is absent. */
 export async function uploadFounderBlob(input: {
   storageKey: string;
   body: Buffer;
   mimeType?: string;
+  tenantId?: string;
+  userId?: string;
 }): Promise<{ bucket: string; storageKey: string; mode: 'supabase' | 'memory' }> {
   const bucket = getFounderUploadBucket();
+  const body = maybeEncryptBody(input.body, input.storageKey, input.tenantId, input.userId);
   if (!canUseSupabaseStorage()) {
     const mimeType = input.mimeType || 'application/octet-stream';
-    memoryBlobs.set(input.storageKey, { body: input.body, mimeType });
+    memoryBlobs.set(input.storageKey, { body, mimeType });
     const path = localBlobPath(input.storageKey);
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, input.body);
+    writeFileSync(path, body);
     writeFileSync(`${path}.meta.json`, JSON.stringify({ mimeType }), 'utf8');
     return { bucket, storageKey: input.storageKey, mode: 'memory' };
   }
 
   const client = getStorageClient();
   await ensureFounderUploadBucket(client, bucket);
-  const { error } = await client.storage.from(bucket).upload(input.storageKey, input.body, {
-    contentType: input.mimeType || 'application/octet-stream',
+  const { error } = await client.storage.from(bucket).upload(input.storageKey, body, {
+    contentType: isDataEncryptionEnabled()
+      ? 'application/octet-stream'
+      : input.mimeType || 'application/octet-stream',
     upsert: false,
   });
   if (error) {
@@ -126,10 +168,15 @@ export async function uploadFounderBlob(input: {
   return { bucket, storageKey: input.storageKey, mode: 'supabase' };
 }
 
-export async function downloadFounderBlob(storageKey: string): Promise<Buffer> {
+export async function downloadFounderBlob(
+  storageKey: string,
+  opts?: { tenantId?: string; userId?: string },
+): Promise<Buffer> {
   if (!canUseSupabaseStorage()) {
     const cached = memoryBlobs.get(storageKey);
-    if (cached) return cached.body;
+    if (cached) {
+      return maybeDecryptBody(cached.body, storageKey, opts?.tenantId, opts?.userId);
+    }
 
     const path = localBlobPath(storageKey);
     try {
@@ -144,7 +191,7 @@ export async function downloadFounderBlob(storageKey: string): Promise<Buffer> {
         // meta is optional
       }
       memoryBlobs.set(storageKey, { body, mimeType });
-      return body;
+      return maybeDecryptBody(body, storageKey, opts?.tenantId, opts?.userId);
     } catch {
       throw new Error(
         `Local founder blob not found: ${storageKey}. Re-upload the file (or set SUPABASE_SERVICE_KEY for durable Supabase storage).`,
@@ -158,7 +205,8 @@ export async function downloadFounderBlob(storageKey: string): Promise<Buffer> {
   if (error || !data) {
     throw new Error(`Failed to download founder blob: ${error?.message ?? 'no data'}`);
   }
-  return Buffer.from(await data.arrayBuffer());
+  const raw = Buffer.from(await data.arrayBuffer());
+  return maybeDecryptBody(raw, storageKey, opts?.tenantId, opts?.userId);
 }
 
 export function resetFounderBlobMemory() {

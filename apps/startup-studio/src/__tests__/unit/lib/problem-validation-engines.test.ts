@@ -214,17 +214,17 @@ describe('reallocateQuotaAfterKill', () => {
 });
 
 describe('evaluateExitGate', () => {
-  it('fails below interview floor (testing floor = 3)', () => {
+  it('fails below interview floor (prod floor = 15)', () => {
     const result = evaluateExitGate({
       rollups: {
-        callsCompleted: 2,
-        passedMomTestCount: 2,
+        callsCompleted: 14,
+        passedMomTestCount: 14,
         rejectedCount: 0,
-        outOfNetworkPassedCount: 2,
-        outOfNetworkRatioPercent: 100,
+        outOfNetworkPassedCount: 10,
+        outOfNetworkRatioPercent: 71.4,
         strongPainPercentAmongPassed: 80,
         artifactsSecuredCount: 3,
-        pilotOptInCount: 2,
+        pilotOptInCount: 10,
         disqualifiedSegmentIds: [],
       },
       frictions: [
@@ -232,7 +232,7 @@ describe('evaluateExitGate', () => {
         { id: '2', title: 'b', detail: 'b', switchingTrigger: 't', jtbdDimensions: [] },
         { id: '3', title: 'c', detail: 'c', switchingTrigger: 't', jtbdDimensions: [] },
       ],
-      interviewFloor: 3,
+      interviewFloor: 15,
       targetAcvFloorUsd: 10000,
       extractedAnnualLossUsd: 20000,
     });
@@ -243,14 +243,14 @@ describe('evaluateExitGate', () => {
   it('fails when fewer than 3 workflow artifacts', () => {
     const result = evaluateExitGate({
       rollups: {
-        callsCompleted: 3,
-        passedMomTestCount: 3,
+        callsCompleted: 15,
+        passedMomTestCount: 15,
         rejectedCount: 0,
-        outOfNetworkPassedCount: 2,
+        outOfNetworkPassedCount: 10,
         outOfNetworkRatioPercent: 66.7,
         strongPainPercentAmongPassed: 80,
         artifactsSecuredCount: 2,
-        pilotOptInCount: 2,
+        pilotOptInCount: 10,
         disqualifiedSegmentIds: [],
       },
       frictions: [
@@ -258,7 +258,7 @@ describe('evaluateExitGate', () => {
         { id: '2', title: 'b', detail: 'b', switchingTrigger: 't', jtbdDimensions: [] },
         { id: '3', title: 'c', detail: 'c', switchingTrigger: 't', jtbdDimensions: [] },
       ],
-      interviewFloor: 3,
+      interviewFloor: 15,
       targetAcvFloorUsd: 10000,
       founderConfirmedAnnualLossUsd: { min: 15000, max: 40000 },
     });
@@ -266,17 +266,17 @@ describe('evaluateExitGate', () => {
     expect(result.criteria.find((c) => c.id === 'artifacts')?.passed).toBe(false);
   });
 
-  it('passes with ≥3 workflow artifacts at testing floor', () => {
+  it('passes with ≥15 interviews and ≥3 workflow artifacts', () => {
     const result = evaluateExitGate({
       rollups: {
-        callsCompleted: 3,
-        passedMomTestCount: 3,
+        callsCompleted: 15,
+        passedMomTestCount: 15,
         rejectedCount: 0,
-        outOfNetworkPassedCount: 2,
+        outOfNetworkPassedCount: 10,
         outOfNetworkRatioPercent: 66.7,
         strongPainPercentAmongPassed: 80,
         artifactsSecuredCount: 3,
-        pilotOptInCount: 2,
+        pilotOptInCount: 10,
         disqualifiedSegmentIds: [],
       },
       frictions: [
@@ -284,7 +284,7 @@ describe('evaluateExitGate', () => {
         { id: '2', title: 'b', detail: 'b', switchingTrigger: 't', jtbdDimensions: [] },
         { id: '3', title: 'c', detail: 'c', switchingTrigger: 't', jtbdDimensions: [] },
       ],
-      interviewFloor: 3,
+      interviewFloor: 15,
       targetAcvFloorUsd: 10000,
       founderConfirmedAnnualLossUsd: { min: 15000, max: 40000 },
     });
