@@ -137,11 +137,11 @@ Stages below are **side-nav tabs**. Unlock order is strict left-to-right (prereq
 | 1 | Ideation & Problem Discovery | Boundary-constrained search → framework → dual-track discovery → triage → hypotheses | Founder Fit complete (Green/Yellow) | `Phase_2_Master_Memory_Artifact` |
 | 2 | **Market Research & Sizing** | Constrained secondary research → sufficiency gate → TAM/SAM/SOM + MVP decision report | Ideation complete | `Phase_3_Market_Sizing_Artifact` |
 | 3 | **Problem Validation** | ICP experiments → discovery playbook → **Validation Board** (mandatory interview upload + extract) → JTBD exit gate | Market Research complete | `Phase_4_Problem_Validation_Master_Artifact` |
-| 4 | **Problem/Solution Hypothesis** | Lean Canvas → RAT Top 3 → VPC pain↔feature map + exit gate | Problem Validation complete | `Phase_5_Problem_Solution_Hypothesis_Master_Artifact` |
+| 4 | **Problem/Solution Hypothesis** | Pathway A* + pain→feature + XYZ → clickable Lean Canvas + moats → RAT Top 3 + exit gate | Problem Validation complete | `Phase_5_Hypothesis_Business_Model_Artifact` |
 | 5 | Customer Validation (Landing / Fake Door) | Smoke test + pretotype demand | Hypothesis complete | Demand + retention evidence |
 | 6 | MVP Build & Launch | Scope cut + soft launch | Pre-GTM gates passed | MVP ship + activation/retention baseline |
 
-> **Build focus:** Tabs 0–3 (Founder Fit → Problem Validation) shipped/MVP. Tab 4 (Hypothesis) is next when started — see [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md). Downstream: Phase 6 Customer Validation → Phase 7 MVP.
+> **Build focus:** Tabs 0–3 (Founder Fit → Problem Validation) shipped/MVP. Tab 4 (Hypothesis) docs ready — see [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypothesis Technical Design](./Hypothesis-Technical-Design.md). Downstream: Phase 6 Customer Validation → Phase 7 MVP.
 
 Agent operating mode, pushback intensity, and stage-gate overrides set in Founder Fit govern all later tabs.
 
@@ -177,11 +177,11 @@ Stage gates from Founder Fit may raise interview minimums (e.g. 15 → 35) or ma
 
 | Step | Objective | Framework | Action | Success metric |
 | --- | --- | --- | --- | --- |
-| **5.1 Lean Canvas** | One-page problem/solution clarity from Phase 4 evidence | Ash Maurya Lean Canvas | Interactive 9-block editor; lock typed canvas | Locked `Stage_5_1_Lean_Canvas_Artifact` |
-| **5.2 RAT Prioritization** | Expose fatal unknowns before build | Riskiest Assumption Test | Rank assumptions; lock Top 3 falsifiable tests | Strict pass/fail for **top 3** risks |
-| **5.3 Value Proposition + Exit Gate** | Map solution to validated pains/gains | Strategyzer VPC | Top 3 pains → ≤3 lightweight features; hard gate | **100%** pain coverage → unlock Pretotyping |
+| **5.1 Hypothesis Formulation** | Falsifiable XYZ + 1:1 pain→feature from Phase 4 | Pathway A* (default **A1** Strategyzer VPC + Savoia XYZ) | Select pathway; lock ≤3 features with friction IDs; lock XYZ + LP variants | Locked `Stage_5_1_Hypothesis_Formulation_Artifact` |
+| **5.2 Lean Canvas + Moats** | Bootstrapped business model + defensibility | Pathway B* (default **B1** Ash Maurya Lean Canvas + NFX moats) | **Clickable** 9-block Maurya canvas (card → detail); immediate/long moats | Locked `Stage_5_2_Lean_Canvas_Business_Model_Artifact` |
+| **5.3 RAT + Exit Gate** | Kill fatal unknowns before Phase 6 | Riskiest Assumption Test (SOL + PRC) | Rank ledger; lock Top 3 with Phase 6 instruments + pass criteria | Locked `Phase_5_Hypothesis_Business_Model_Artifact` → unlock Pretotyping |
 
-See [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md).
+Docs: [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypothesis Technical Design](./Hypothesis-Technical-Design.md).
 
 ### Phase D — Customer Validation (Landing / Fake Door) *(dashboard tab 5 / Phase 6)*
 
@@ -232,7 +232,7 @@ Phase_3_Market_Sizing_Artifact  ──► unlocks Problem Validation
 Phase_4_Problem_Validation_Master_Artifact  ──► unlocks Hypothesis (Phase 5)
         │
         ▼
-Phase_5_Problem_Solution_Hypothesis_Master_Artifact  ──► unlocks Pretotyping (Phase 6)
+Phase_5_Hypothesis_Business_Model_Artifact  ──► unlocks Pretotyping (Phase 6)
         │
         ▼
 … Phase 6–7 artifacts (deferred) …

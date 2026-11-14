@@ -189,14 +189,21 @@ Highlights:
 - Founder-facing “encryption settings” UI
 - Changing Phase product UX or CMS copy (except incidental error strings if decrypt fails)
 
-### 7.1 Future items
+### 7.1 Future items / known gaps
+
+Full residual-risk list: [At-Rest-Encryption-Technical-Design.md §15](./At-Rest-Encryption-Technical-Design.md) · ops summary: [At-Rest-Encryption-README.md §12](./At-Rest-Encryption-README.md).
 
 | Item | Notes |
 | --- | --- |
-| Per-tenant KEKs | Stronger isolation; more KMS IAM complexity |
-| True per-row DEK envelope | If MVP used versioned KEK-as-AES |
+| Fail-closed + prod prisma gate | Ops: flip policy after backfill; keep health green |
+| Fail boot if encryption on without KEK/blind key | Prevent silent misconfig |
+| Extend re-encrypt to all encrypted tables | Script today: artifacts, facts, users only |
+| Log redaction + ban raw Prisma writes | Close bypass / leak paths |
+| Opaque blob object keys | Path still leaks tenant/user/filename |
+| Encrypt analytics `path` / `referrer` | Left plaintext in v1 |
+| Per-tenant KEKs / per-row DEK + KMS | Stronger isolation / compliance |
+| Decrypt audit trail | Counts only — never plaintext |
 | Platform package adoption | Roll `packages/lib` crypto into other apps |
-| Decrypt audit trail | Log principal + reason for sensitive decrypts (no plaintext) |
 | CMEK on Supabase + GCP backups | Defense in depth beside app crypto |
 
 ---

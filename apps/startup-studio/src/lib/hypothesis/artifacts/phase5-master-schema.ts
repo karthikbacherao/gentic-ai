@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { businessPathwayIdSchema, hypothesisPathwayIdSchema } from './pathways';
+import { xyzHypothesisSchema } from './formulation-schema';
+import { ratAssumptionSchema } from './rat-schema';
 import { PHASE5_MASTER_ARTIFACT_KEY } from './keys';
 
 export { PHASE5_MASTER_ARTIFACT_KEY };
@@ -11,45 +14,18 @@ export const exitGateCriterionSchema = z.object({
   passed: z.boolean(),
 });
 
-export const vpcPainSchema = z.object({
-  id: z.string(),
-  label: z.string(),
-  sourceFrictionId: z.string().optional(),
-});
-
-export const vpcFeatureSchema = z.object({
-  id: z.string(),
-  label: z.string(),
-  relievesPainIds: z.array(z.string()).min(1),
-  createsGainIds: z.array(z.string()).default([]),
-});
-
-export const vpcSchema = z.object({
-  jobs: z.array(z.string()).default([]),
-  pains: z.array(vpcPainSchema).default([]),
-  gains: z.array(z.string()).default([]),
-  features: z.array(vpcFeatureSchema).default([]),
-  painRelievers: z.array(z.string()).default([]),
-  gainCreators: z.array(z.string()).default([]),
-  guardrailsAcknowledged: z.boolean().default(false),
-});
-
-export const vpcDraftSchema = vpcSchema;
-
 export const phase5MasterSchema = z.object({
   status: z.literal('COMPLETED & LOCKED'),
   schemaVersion: z.literal('5.1.0'),
-  canvasRef: z.string(),
-  ratRef: z.string(),
-  vpc: z.object({
-    jobs: z.array(z.string()).min(1),
-    pains: z.array(vpcPainSchema).min(3),
-    gains: z.array(z.string()).default([]),
-    features: z.array(vpcFeatureSchema).min(1).max(3),
-    painRelievers: z.array(z.string()).default([]),
-    gainCreators: z.array(z.string()).default([]),
-    guardrailsAcknowledged: z.literal(true),
+  selectedPathways: z.object({
+    hypothesisPathwayId: hypothesisPathwayIdSchema,
+    businessPathwayId: businessPathwayIdSchema,
   }),
+  formulationRef: z.string(),
+  canvasRef: z.string(),
+  assumptions: z.array(ratAssumptionSchema).min(3),
+  top3AssumptionIds: z.array(z.string()).length(3),
+  backlogAssumptionIds: z.array(z.string()).default([]),
   stageGateVerdict: z.object({
     passed: z.literal(true),
     criteria: z.array(exitGateCriterionSchema).min(5),
@@ -57,8 +33,9 @@ export const phase5MasterSchema = z.object({
   phase6Handoff: z.object({
     unlockedPhase: z.literal('PHASE_6_CUSTOMER_VALIDATION_LANDING_FAKE_DOOR'),
     lockIdeTabRemainsActive: z.literal(true),
+    xyz: xyzHypothesisSchema.optional(),
+    primaryVariantId: z.string().optional(),
     top3RatIds: z.array(z.string()).length(3),
-    suggestedInstruments: z.array(z.string()).min(1),
     designPartnerPoolSize: z.number().int().nonnegative(),
   }),
   phase6Gateway: z.object({
@@ -69,18 +46,5 @@ export const phase5MasterSchema = z.object({
   lockedAt: z.string().datetime(),
 });
 
-export type VpcDraft = z.infer<typeof vpcDraftSchema>;
-export type Phase5Master = z.infer<typeof phase5MasterSchema>;
 export type ExitGateCriterion = z.infer<typeof exitGateCriterionSchema>;
-
-export function emptyVpcDraft(): VpcDraft {
-  return {
-    jobs: [],
-    pains: [],
-    gains: [],
-    features: [],
-    painRelievers: [],
-    gainCreators: [],
-    guardrailsAcknowledged: false,
-  };
-}
+export type Phase5Master = z.infer<typeof phase5MasterSchema>;

@@ -81,11 +81,11 @@ apps/startup-studio/src/lib/crypto/          # v1 home (lift to packages/lib lat
   at-rest.ts                                # encryptJson/decryptJson/encryptString/…
   blind-index.ts                            # HMAC-SHA256 hex
   config.ts                                 # LAUNCHOS_DATA_* parsing
-  redact.ts                                 # helpers for safe logging
+  # redact.ts                             # NOT SHIPPED YET — see §15 gaps
 
 apps/startup-studio/scripts/
-  backfill-at-rest-encryption.ts            # P1→P3 column scanner
-  reencrypt-at-rest-key-version.ts          # optional rotation upgrade
+  backfill-at-rest-encryption.ts            # P1→P3 column scanner (+ .mjs env loader)
+  reencrypt-at-rest-key-version.ts          # rotation upgrade (partial table coverage — §15)
 
 # Call sites (modify, do not fork):
   lib/founder-fit/artifacts/store.ts
@@ -550,19 +550,20 @@ Test KEK fixtures in `src/test-utils/setup-tests.ts` (fixed base64 keys, never p
 
 ---
 
-## 13. Open points (resolve during E0–E1)
+## 13. Open points (resolved defaults)
 
-| # | Question | Default if undecided |
+| # | Question | Default |
 | --- | --- | --- |
-| 1 | Secret Manager raw key vs Cloud KMS asymmetric wrap for MVP | Raw 32-byte secret in SM |
-| 2 | Invalidate all sessions on `token` → `tokenHash` cutover? | Yes — force re-login |
-| 3 | Encrypt analytics `path` / `referrer`? | No in MVP; only `userAgent` + `properties` |
-| 4 | Randomize storage object names? | Keep `tenantId/userId/uuid/filename` path; encrypt body |
+| 1 | Secret Manager raw key vs Cloud KMS wrap | Raw 32-byte secret in SM |
+| 2 | Invalidate sessions on `token` → `tokenHash` | Yes — force re-login |
+| 3 | Encrypt analytics `path` / `referrer`? | **No** in v1; only `userAgent` + `properties` |
+| 4 | Randomize storage object names? | **No** — path still has `tenantId/userId/uuid/filename`; body encrypted |
 
 ---
 
 ## 14. References
 
+- Ops README: [At-Rest-Encryption-README.md](./At-Rest-Encryption-README.md)
 - Scope: [At-Rest-Encryption-Scope-Build-Plan.md](./At-Rest-Encryption-Scope-Build-Plan.md)
 - Schema: `apps/startup-studio/prisma/schema.prisma`
 - Artifact store: `apps/startup-studio/src/lib/founder-fit/artifacts/store.ts`
@@ -573,3 +574,61 @@ Test KEK fixtures in `src/test-utils/setup-tests.ts` (fixed base64 keys, never p
 - Blob storage: `apps/startup-studio/src/lib/founder-fit/storage/blob-storage.ts`
 - Health: `apps/startup-studio/src/app/api/health/route.ts`
 - Password hashing (pattern reference): `apps/startup-studio/src/lib/auth/password.ts`
+
+---
+
+## 15. Known security gaps & residual risks (post-MVP check)
+
+Quick review status (2026-11-13): crypto unit tests green; stores encrypt when `LAUNCHOS_DATA_ENCRYPTION=on`; backfill path proven on shared staging. Gaps below are **accepted for v1** unless marked as follow-up.
+
+### 15.1 By design (not fixed by field encryption)
+
+| Gap | Risk | Mitigation / follow-up |
+| --- | --- | --- |
+| Compromised Cloud Run + KEK IAM | Attacker decrypts all tenant data as the app can | Least-privilege SA; no KEK in images; rotate on incident |
+| In-process plaintext | Routes, agents, LLMs see cleartext after decrypt | Threat model is dump/backup, not zero-knowledge |
+| Third-party LLM / research providers | Founder text leaves the trust boundary in plaintext | Vendor DPA; minimize prompts; quarantine later |
+| Shared staging/dev Postgres | One DB for local + staging; wrong KEK or shared KEK leaks across envs | **Never** use prod KEK on staging; separate SM secrets |
+
+### 15.2 Crypto / key design gaps
+
+| Gap | Risk | Follow-up |
+| --- | --- | --- |
+| KEK used directly as AES key (no per-row DEK) | One KEK unwrap decrypts every field | Envelope DEK-per-row + KMS wrap |
+| No Cloud KMS asymmetric wrap | KEK bytes exist as env plaintext in the process | Move to KMS `Encrypt`/`Decrypt` or CMEK |
+| Blind-index fallback `sha256(email)` when HMAC key unset | Weaker lookup token if ops forgets blind key | Fail boot when encryption `on` but blind key missing |
+| Blind index not tenant-scoped in HMAC input | Same email → same hash across tenants (unique is still per-tenant) | Optional `HMAC(tenantId\|email)` |
+| AAD often binds `logicalKey` not row id | Limited ciphertext-swap within same logical key | Prefer `rowId` after insert for all tables |
+
+### 15.3 Coverage gaps (data still readable in DB/storage)
+
+| Gap | Where | Follow-up |
+| --- | --- | --- |
+| Analytics `path` / `referrer` plaintext | `StartupStudioEvent` | Encrypt or drop PII-ish paths |
+| `FounderStageProgress` plaintext | Intentional (enums only) | Keep |
+| Object `storageKey` path leaks `tenantId` / `userId` / original filename | Supabase key | Opaque object names; map in encrypted DB row |
+| Blob decrypt failure → treat as plaintext | `blob-storage.ts` dual-read always | Honor `fail-closed`; metric on fallback |
+| Memory auth adapter never encrypts | `auth-memory.ts` | OK for tests; never use memory mode in prod |
+| Encryption defaults **off** | `config.ts` | Prod checklist; consider fail-fast if `NODE_ENV=production` && prisma && flag unset |
+
+### 15.4 Operational / engineering gaps
+
+| Gap | Risk | Follow-up |
+| --- | --- | --- |
+| `redact.ts` / structured log redaction not shipped | Accidental `console.error` of payloads | Add redact helpers + lint; audit route logs |
+| No ESLint/guard against raw `getPrisma().founderStageArtifact` writes | Bypass encrypt boundary | Codemod + lint rule; PR checklist |
+| `db:reencrypt-key-version` only covers artifacts, facts, users | Waitlist / events / uploads / research jobs can stay on old version after rotation | Extend script to all encrypted tables |
+| Health does not verify KEK present when `encryption=on` | Misconfigured deploy looks “on” until first write | Health probe: attempt dry encrypt or keyring load |
+| `dual-read` may remain after backfill | Leftover plaintext keeps working forever | Flip `fail-closed` as hard gate |
+| Prod historically `dbMode=memory` | Encryption irrelevant | Keep health green for `prisma` |
+| Backfill/reencrypt scripts hold full KEK + plaintext | Laptop compromise during ops | Run from locked CI / bastion; wipe shell history |
+| No decrypt audit trail | Hard to detect bulk exfil via app | Log decrypt counts by table (never plaintext) |
+
+### 15.5 Recommended next hardening (priority)
+
+1. Prod: `dbMode=prisma` + encryption `on` + **`fail-closed`** after backfill verified.  
+2. Fail boot when encryption `on` but KEK / blind-index key missing or invalid.  
+3. Extend re-encrypt script to waitlist, workspace events, uploads, research jobs.  
+4. Ship log redaction + forbid raw Prisma writes to encrypted models.  
+5. Opaque blob object keys; policy-aware blob dual-read.  
+6. Per-row DEK + KMS (compliance path).

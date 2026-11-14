@@ -112,6 +112,15 @@ export async function updateValidationCursor(input: {
   await updateStageCursor({ ...input, stageId: 'validation' });
 }
 
+export async function updateHypothesisCursor(input: {
+  tenantId: string;
+  userId: string;
+  currentStep: string;
+  currentScreen: string;
+}): Promise<void> {
+  await updateStageCursor({ ...input, stageId: 'hypothesis' });
+}
+
 async function updateStageCursor(input: {
   tenantId: string;
   userId: string;

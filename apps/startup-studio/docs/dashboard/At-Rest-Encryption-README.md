@@ -263,3 +263,22 @@ Prefer **not** rotating blind-index on the same cadence as the KEK.
 - [ ] `db:reencrypt-key-version` dry-run then apply  
 - [ ] Spot-check DB for `enc:v{new}.`  
 - [ ] Remove old version from `KEK_PRIOR` only after re-encrypt complete  
+
+---
+
+## 12. Known security gaps (ops-facing)
+
+Full detail: [At-Rest-Encryption-Technical-Design.md §15](./At-Rest-Encryption-Technical-Design.md). Summary for operators:
+
+| Gap | What to do now |
+| --- | --- |
+| App + KEK compromise = full decrypt | Protect Cloud Run SA; rotate KEK on incident |
+| Encryption defaults **off** | Explicitly set `LAUNCHOS_DATA_ENCRYPTION=on` on every prisma env |
+| Staying on `dual-read` after backfill | Set `LAUNCHOS_DATA_ENCRYPTION_POLICY=fail-closed` once backfill is clean |
+| `path` / `referrer` on analytics events still plaintext | Accept for v1 or scrub in product |
+| Blob object paths still show `tenantId/userId/filename` | Body is encrypted; path metadata is not — avoid sensitive filenames |
+| Re-encrypt script incomplete | After KEK rotation, also re-backfill waitlist / events / uploads / research jobs (or extend the script) until all show `enc:v{new}` |
+| No log redaction helper yet | Do not log artifact payloads, emails, or envelopes in route `console.*` |
+| Staging ≠ prod keys | Never paste prod KEK into local `.env` used against shared staging if you also use a different prod key — and never the reverse |
+
+**Healthy post-backfill state:** health reports `dbMode: prisma`, `encryption: on`, policy `fail-closed`; SQL spot-check shows `enc:v…` only; login works with the same KEK used for backfill.

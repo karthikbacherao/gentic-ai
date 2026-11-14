@@ -1,11 +1,11 @@
 export const HYPOTHESIS_STAGE_ID = 'hypothesis' as const;
 
 export const HYPOTHESIS_ARTIFACT_KEYS = {
-  canvas: 'stage_5_1_lean_canvas',
-  rat: 'stage_5_2_rat_prioritization',
-  phase5Master: 'phase_5_problem_solution_hypothesis_master',
+  formulation: 'stage_5_1_hypothesis_formulation',
+  canvas: 'stage_5_2_lean_canvas_business_model',
+  phase5Master: 'phase_5_hypothesis_business_model',
 } as const;
 
+export const FORMULATION_ARTIFACT_KEY = HYPOTHESIS_ARTIFACT_KEYS.formulation;
 export const CANVAS_ARTIFACT_KEY = HYPOTHESIS_ARTIFACT_KEYS.canvas;
-export const RAT_ARTIFACT_KEY = HYPOTHESIS_ARTIFACT_KEYS.rat;
 export const PHASE5_MASTER_ARTIFACT_KEY = HYPOTHESIS_ARTIFACT_KEYS.phase5Master;

@@ -1,17 +1,19 @@
-# Problem/Solution Hypothesis (Phase 5) — Scope & Build Plan
+# Problem/Solution Hypothesis & Business Model (Phase 5) — Scope & Build Plan
 
-**Stage:** Dashboard Tab — Problem/Solution Hypothesis (Lean Canvas + VPC)  
+**Stage:** Dashboard Tab — Problem/Solution Hypothesis + Lean Canvas  
 **App:** `apps/startup-studio`  
 **Parent scope:** [LaunchOS-Dashboard-Scope.md](./LaunchOS-Dashboard-Scope.md)  
 **Technical design:** [Hypothesis-Technical-Design.md](./Hypothesis-Technical-Design.md)  
 **Prerequisite:** Locked `Phase_4_Problem_Validation_Master_Artifact`  
-**Status:** Draft — not started  
-**Last status update:** 2026-11-13  
-**UI pattern:** Same Founder Fit / Ideation / Market Research / Validation sequential stepper; each section = **Explainer → Process → Result**  
-**Charts:** `@mui/x-charts` for RAT risk ranking bars / VPC coverage matrix  
-**Audience:** First-time founders — turn validated pain into falsifiable solution hypotheses without building product
+**Status:** MVP complete — H0–H4 done (incl. H4.1 scripted path tests)  
+**Last status update:** 2026-11-14  
+**UI pattern:** Explainer → Process → Result; **clickable Ash Maurya Lean Canvas** (9 cards → detail drawer)  
+**Tables:** Experimentation / XYZ hypothesis / pain→feature / RAT ledger  
+**Audience:** First-time founders — falsifiable solution + bootstrapped business model before pretotype build
 
 **Status legend:** `Not started` · `In progress` · `Partial` · `Blocked` · `Done`
+
+**Illustrative domain note:** CRE lease-abstraction tables in this doc are **examples** from a sample Phase 4 lock. Runtime drafts must be **domain-agnostic** from the founder’s Phase 1–4 artifacts.
 
 ---
 
@@ -19,61 +21,51 @@
 
 | # | Topic | Decision |
 | --- | --- | --- |
-| 1 | **Pipeline position** | Phase 5 sits **after Problem Validation** and **before** Customer Validation (Landing / Fake Door). Unlock: Phase 4 lock → Hypothesis active; Phase 5 lock → Pretotyping unlocks. |
-| 2 | **Nav** | Existing side-nav item `Hypothesis` → `/hypothesis` (`stageId: hypothesis`). Product title in-app: **Problem/Solution Hypothesis**. Keep short nav label for now. |
-| 3 | **UI shell** | Reuse `LaunchOsShell` + section flow. **3 sections** (Stages 1–3 below). |
-| 4 | **Upstream inheritance** | Ingest Phase 4 beachheads, JTBD frictions, Four Forces, design-partner pool, solution guardrails (`phase5Handoff`); Phase 3 ACV/GTM hints; Phase 2 problem language. No re-run of interviews. |
-| 5 | **Section pattern** | Explainer → Process → Result (typed JSON + optional memo). |
-| 6 | **Lean Canvas** | Interactive **9-block** Ash Maurya Lean Canvas; agent drafts from Phase 4 evidence; founder edits before lock. |
-| 7 | **RAT** | Extract assumptions from canvas; founder ranks risk × uncertainty; lock **top 3** as falsifiable Riskiest Assumption Tests with pass/fail criteria. |
-| 8 | **VPC** | Strategyzer-style Value Proposition Canvas: customer profile (pains/gains/jobs from Phase 4) ↔ value map (pain relievers / gain creators / products). Require **1:1 traceability**: top 3 validated pains → ≤3 lightweight features. |
-| 9 | **IDE lock** | `LOCK_IDE_TAB` remains **active** through Phase 5 (coding still gated until pretotype/MVP stages decide otherwise). |
-| 10 | **Hard exit gate** | Lock Phase 5 only when: Lean Canvas locked, ≥3 RAT items with falsifiable criteria, VPC maps 100% of top-3 pains to features, solution guardrails from Phase 4 acknowledged. |
-| 11 | **Dual-layer outputs** | Typed JSON source of truth; `executiveMemoMarkdown` derived. |
-| 12 | **CMS** | `src/cms/hypothesis.ts` + id maps. |
-| 13 | **Immutability** | Block Validation revise once Hypothesis started (explicit reset later if needed). |
-| 14 | **No build theater** | Phase 5 produces hypotheses + test plan hooks for Phase 6 — **not** production code, landing deploy, or IDE unlock. |
+| 1 | **Pipeline** | After Problem Validation → before Customer Validation (Landing / Fake Door). Phase 4 lock → Hypothesis active; Phase 5 lock → Pretotyping unlocks. |
+| 2 | **Nav** | `Hypothesis` → `/hypothesis` (`stageId: hypothesis`). Product title: **Problem/Solution Hypothesis**. |
+| 3 | **Modules** | Two product modules in **one sequential stepper** (3 sections): (5.1) Hypothesis Formulation → (5.2) Lean Canvas + Moats → (5.3) RAT Ledger + Phase 6 gate. |
+| 4 | **Default hypothesis pathway** | **A1:** Strategyzer VPC pain/gain mapping + Alberto Savoia **XYZ** numerical hypothesis (Techstars / Stanford). Overridable to A2/A3; A4 disqualified for bootstrapped track by default. |
+| 5 | **Default business pathway** | **B1:** Ash Maurya **Lean Canvas** + NFX immediate/long moat stack. Overridable to B2/B3/B4. |
+| 6 | **Lean Canvas UX** | Compact responsive **9-block Maurya cards**; click opens a **questionnaire below** the canvas (not a drawer). Card marks Done when questions complete; prefill from prior phases. |
+| 7 | **Traceability** | Strategyzer VPC 1:1: every top Phase 4 friction **and** validated adoption anxiety gets its own pain-reliever row (typically 3–4); orphan features blocked; explicit v2 exclusions. |
+| 8 | **XYZ handoff** | Master hypothesis + segment variants are structured for Phase 6 landing hero, CTAs, and conversion gates. |
+| 9 | **RAT** | Categorized ledger (Solution vs Pricing/Unit Econ); lock **top 3** with Phase 6 experiment + pass criteria. |
+| 10 | **Exit gate** | Pathways selected; XYZ locked; pain→feature 100% coverage; Lean Canvas locked; ≥3 RATs; Phase 4 guardrails acknowledged; `LOCK_IDE_TAB` remains true. |
+| 11 | **CMS** | `src/cms/hypothesis.ts` + id maps for all founder-visible copy. |
+| 12 | **Dual-layer** | Typed JSON source of truth; `executiveMemoMarkdown` derived. |
+| 13 | **Immutability** | Block Validation revise once Hypothesis started. **Lock-forward only** in MVP (no Phase 5 reset control). |
+| 14 | **No build theater** | No landing deploy, ad spend, or IDE unlock in Phase 5. |
+| 15 | **Scaffold** | **Replace** prior `canvas → rat → vpc` scaffold/CMS/keys. No migration aliases. |
+| 16 | **Pathway UX** | **Founder questionnaires** (plain English, large text boxes) per pathway A1–A3 and B1–B4; framework fields are the locked artifact. A4 disqualified on Bootstrapped track. |
+| 17 | **Generation** | Model-backed, model-agnostic. **Selected pathway is passed** into generate (`?pathway=`). Button: “Prefill from previous phases”. |
+| 18 | **Section screens** | Formulation/Canvas: **explainer → pathway → questionnaire → report**. RAT: **explainer → process → report**. Breadcrumbs under the section stepper. Reports call out master hypothesis; experiments in tables. |
 
 ---
 
 ## 1. Goal
 
-Ship **Phase 5 Problem/Solution Hypothesis** so a founder who locked Problem Validation can:
+Translate Phase 4 empirical evidence into:
 
-1. Open `/hypothesis` (unlocked after Phase 4).
-2. Complete a **3-section** sequential flow:
-   - Interactive Lean Canvas (9 blocks)
-   - Riskiest Assumption Test (RAT) prioritization
-   - Value Proposition Canvas + hard exit gate
-3. Produce a locked **`Phase_5_Problem_Solution_Hypothesis_Master_Artifact`**.
-4. Unlock **Phase 6 Customer Validation (Pretotyping)** with ranked RATs, VPC matrix, and smoke-test handoff parameters.
+1. A **falsifiable Problem/Solution Hypothesis** (XYZ + variants table).  
+2. A **1:1 pain→feature** matrix (VPC discipline without orphan features).  
+3. A **clickable Lean Canvas** with NFX moat breakdown.  
+4. A **RAT ledger** ranked for Phase 6 painted-door / concierge / pricing tests.  
+5. Locked **`Phase_5_Hypothesis_Business_Model_Artifact`** → unlocks Phase 6.
 
 ```
-[PHASE 4 LOCKED ARTIFACT]
-  (Beachheads, JTBD frictions, Four Forces, design partners, solution guardrails)
+[INGESTED PHASE 1–4 LOCKED CONTEXT]
+  Founder track · Validated ICPs · Frictions · Pricing baselines · Design partners
                                       │
+          ┌───────────────────────────┴───────────────────────────┐
+          ▼                                                       ▼
+┌─────────────────────────────┐                 ┌─────────────────────────────┐
+│ MODULE 5.1 HYPOTHESIS       │                 │ MODULE 5.2 BUSINESS MODEL   │
+│ Pathway A* · Pain→Feature   │                 │ Pathway B* · Lean Canvas    │
+│ XYZ Master + LP variants    │                 │ Moats · Key Metrics/Rev/Cost│
+└──────────────┬──────────────┘                 └──────────────┬──────────────┘
+               └──────────────────────┬────────────────────────┘
                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ STAGE 1: INTERACTIVE LEAN CANVAS (9 BLOCKS)                                 │
-│ • Prefills from Phase 4 beachheads + frictions + ACV/GTM hints              │
-│ • Founder edits Problem, Customer Segments, UVP, Solution, Channels, …      │
-│ • Locks typed Lean Canvas artifact                                          │
-└─────────────────────────────────────┬───────────────────────────────────────┘
-                                      │
-                                      ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ STAGE 2: RISKIEST ASSUMPTION TEST (RAT) PRIORITIZATION                      │
-│ • Extracts assumptions from canvas blocks                                   │
-│ • Founder ranks risk × uncertainty; locks Top 3 falsifiable tests           │
-└─────────────────────────────────────┬───────────────────────────────────────┘
-                                      │
-                                      ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ STAGE 3: VALUE PROPOSITION CANVAS + PHASE EXIT GATE                         │
-│ • Maps Jobs / Pains / Gains ↔ Pain Relievers / Gain Creators / Features     │
-│ • Enforces top-3 pain → ≤3 feature traceability                             │
-│ • Hard gate → unlocks Phase 6 Pretotyping                                   │
-└─────────────────────────────────────────────────────────────────────────────┘
+                    RAT Ledger → Phase 5 Lock → Phase 6 Gateway
 ```
 
 ---
@@ -82,173 +74,249 @@ Ship **Phase 5 Problem/Solution Hypothesis** so a founder who locked Problem Val
 
 ### 2.1 Shell
 
-- Same grey nav + AppBar.
-- Hypothesis = `active` when unlocked; Pretotyping+ remain locked until Phase 5 completes.
-- Progress chip: `Problem/Solution Hypothesis · Section N of 3`.
+- Same LaunchOS grey nav + AppBar.  
+- Progress chip: `Problem/Solution Hypothesis · Section N of 3`.  
+- Pretotyping+ locked until Phase 5 complete.
 
 ### 2.2 Sequential stepper
 
 ```
-[ 1 Lean Canvas ] → [ 2 RAT Prioritization ] → [ 3 Value Prop + Exit Gate ]
-        │                      │                           │
-   Explainer→Edit→Lock    Explainer→Rank→Lock        Explainer→Map→Gate→Lock
+[ 1 Hypothesis Formulation ] → [ 2 Lean Canvas + Moats ] → [ 3 RAT + Exit Gate ]
+         │                              │                           │
+   Pathway→Matrix→XYZ            Clickable 9-block canvas     RAT tables→Lock
 ```
 
 | Rule | Behavior |
 | --- | --- |
-| Layout | Single column; max ~960px (canvas grid may use full readable width) |
-| Stage pills | Clickable for completed/prior sections |
-| Ahead lock | Cannot enter Stage N+1 until Stage N artifact locked |
-| CMS ids | Every control labeled + stable id |
+| Layout | Single column; canvas uses full readable width (~960–1100px) |
+| Ahead lock | Section N+1 requires Section N lock |
+| Tables | Dense MUI tables for pathways, pain→feature, XYZ variants, RATs |
+| Canvas | Interactive Maurya grid; click card → side/bottom detail sheet |
+
+### 2.3 Section summary
+
+| # | Section | Explainer focus | Process | Result / artifact |
+| --- | --- | --- | --- | --- |
+| **1** | Hypothesis Formulation | Why XYZ + pathway choice | Select A*; edit pain→feature; lock XYZ + variants | `Stage_5_1_Hypothesis_Formulation_Artifact` |
+| **2** | Lean Canvas + Moats | Maurya blocks + NFX moats | Clickable canvas edit; moat immediate/long; pathway B* | `Stage_5_2_Lean_Canvas_Business_Model_Artifact` |
+| **3** | RAT + Exit Gate | Kill assumptions before build | Rank Solution + Pricing RATs; lock Top 3; gate | `Phase_5_Hypothesis_Business_Model_Artifact` |
 
 ---
 
-## 3. Stage detail
+## 3. Module 5.1 — Hypothesis Formulation
 
-### Stage 1 — Interactive Lean Canvas (9 Blocks)
+### 3.1 Accelerator hypothesis pathways
 
-#### Explainer
+| Pathway | Core method | Best-fit | Default status |
+| --- | --- | --- | --- |
+| **A1: Strategyzer VPC + Savoia XYZ** | 1:1 pain reliever/gain creator + *“At least X% of Y will do Z”* | B2B workflow SaaS → fake-door conversion gates | **SELECTED (default)** |
+| **A2: YC Hair-on-Fire / 10× wedge** | Single acute bottleneck; ≥10× speed/cost | Technical builders, single-loop tools | Override |
+| **A3: HBS JTBD Switching Forces** | Push/pull vs habit + anxiety | Heavy incumbent / ERP replace | Override |
+| **A4: Sequoia Future-Back** | 3–5 yr inflection narrative | Venture / Seed–A fundraising | **Disqualified** on Bootstrapped track |
 
-- A Lean Canvas forces one-page clarity: problem, segments, UVP, solution, channels, revenue, cost, metrics, unfair advantage.
-- Prefer **evidence-backed** cells from Phase 4 over founder wishful thinking.
+**Default rationale (A1):** Phase 6 painted-door + deposit gates need numerical conversion targets and feature discipline under the 45-day build cap.
 
-#### Process
+### 3.2 1:1 Pain-to-Feature Traceability Matrix
 
-- Agent drafts 9 blocks from Phase 4 master (+ Phase 3 pricing/GTM hints).
-- Interactive editor (card grid / stacked on mobile) for:
-  1. Problem  
-  2. Customer Segments (validated beachheads)  
-  3. Unique Value Proposition  
-  4. Solution (lightweight — guardrail-aware)  
-  5. Channels  
-  6. Revenue Streams (ACV anchor)  
-  7. Cost Structure  
-  8. Key Metrics  
-  9. Unfair Advantage  
-- Surfaced Phase 4 guardrails (e.g. source-document citations, export-to-status-quo schema) as non-editable chips the Solution block must respect.
-- Founder edits → Save draft → Lock.
+*(Illustrative CRE sample — replace at runtime from Phase 4 frictions.)*
 
-#### Result
+| Phase 4 Pain / Anxiety ID | Quantified status-quo friction | MVP Pain Reliever / Gain Creator | Explicit v2 exclusion |
+| --- | --- | --- | --- |
+| **FRIC-01** Senior Rework Drag | 8–12 hrs/lease manual escalation/date checks | Automated lease term & clause extractor → structured schedule in **&lt;3 min** | Multi-language; full redlining |
+| **FRIC-02** Legal BPO Cost & Latency | $350–$500/lease; 3–7 day wait | Batch deal-room ingestion (10–50 leases) ~**$25/lease** | Lender legal opinions; title/env reports |
+| **FRIC-03** Legacy ERP Disconnect | 240 hrs/yr; ~$38k/yr CAM leakage | 1-click Yardi/MRI & Excel schema export | Live bi-directional on-prem API |
+| **Anxiety** AI Hallucination | Distrust black-box legal summaries | Clickable PDF bounding-box citations | Autonomous tenant email negotiation |
 
-- Memo: one-paragraph canvas summary.
-- Typed JSON: `Stage_5_1_Lean_Canvas_Artifact`.
+**Product rules (Strategyzer VPC)**
 
----
+- **1:1 mapping:** each locked matrix row is one verified Phase 4 friction **or** adoption anxiety → one MVP pain reliever.  
+- Include validated adoption anxieties (e.g. hallucination fear) as first-class rows, not folded into another feature.  
+- Typical beachhead lock: **3–4** rows (top pains + critical anxiety). Hard cap **5** rows for MVP.  
+- Orphan features (no friction/anxiety ID) blocked at lock.
 
-### Stage 2 — Riskiest Assumption Test (RAT) Prioritization
+### 3.3 Master XYZ Hypothesis (`HYP-MASTER-05`)
 
-#### Explainer
+Structured fields (not free prose only):
 
-- Most canvases hide fatal assumptions. RAT surfaces the **riskiest unknown** before build.
-- Each Top-3 assumption becomes a **falsifiable test** Phase 6 can run (smoke test, concierge, pricing CTA, etc.).
+| Field | Content (illustrative) |
+| --- | --- |
+| Target beachhead ICP | Mid-market U.S. CRE; VP Asset Mgmt / Acquisitions / Controllers; 20+ leases |
+| Trigger event | 10-day diligence batch, refinancing audit, or annual CAM recon |
+| Status-quo problem | Manual Excel / BPO; $18.5k–$38k/yr leakage + fees |
+| Solution mechanism | AI abstraction + citations + Yardi-ready export |
+| Pricing anchor | $1,200/mo base (40 leases) + $25/overage; &gt;6× ROI vs BPO |
+| **XYZ prediction** | ≥**12%** of targeted visitors submit work email + 3-question survey; ≥**20%** of qualified leads **or ≥5 design partners** commit **$1,000** refundable pilot deposit / paid LOI |
 
-#### Process
+### 3.4 Segment variants (Phase 6 A/B table)
 
-- Extract candidate assumptions from Lean Canvas blocks (agent + rules).
-- Founder rates each on **Impact if wrong** and **Current evidence** (or risk × uncertainty sliders).
-- Rank and **lock Top 3** with:
-  - Assumption statement  
-  - Why it is risky  
-  - Falsifiable hypothesis / pass-fail criterion  
-  - Suggested Phase 6 instrument (`smoke_landing` \| `fake_door` \| `concierge` \| `pricing_cta` \| `waitlist`)  
-- Remaining assumptions → backlog.
-
-#### Result
-
-- Memo: Top 3 RATs.
-- Typed JSON: `Stage_5_2_Rat_Prioritization_Artifact`.
+| Variant ID | Persona | Landing hero hook (Phase 4 language) | Primary CTA / gate |
+| --- | --- | --- | --- |
+| **HYP-VAR-A** (Primary) | Acquisitions & Asset Managers | Abstract 50 leases in 15 minutes… citations + Yardi export | Start 10-lease pilot ($1,000 deposit) |
+| **HYP-VAR-B** (Secondary) | Controllers & OpEx | Stop losing $38k/yr in unbilled CAM… | Book 15-min CAM leakage audit |
 
 ---
 
-### Stage 3 — Value Proposition Canvas + Phase Exit Gate
+## 4. Module 5.2 — Business Modeling & Moats
 
-#### Explainer
+### 4.1 Business model pathways
 
-- Strategyzer VPC ensures features are hired for validated jobs/pains — not feature theater.
-- Exit only when top validated pains have explicit lightweight feature mappings.
+| Pathway | Focus | Best-fit | Default status |
+| --- | --- | --- | --- |
+| **B1: Lean Canvas + NFX Moats** | Problem/Solution/Metrics/Unfair Advantage + RATs; early vs late moats | Bootstrapped / pre-PMF software | **SELECTED (default)** |
+| **B2: Osterwalder BMC** | Key Partners/Activities/Resources | Ops-heavy / marketplace | Override |
+| **B3: Sequoia unit economics** | TAM, NDR, CAC payback, $100M ARR path | Venture scale | Override |
+| **B4: YC Default Alive** | Burn, WoW growth, ramen profitability | Ultra-short runway | Override |
 
-#### Process
+**Default rationale (B1):** Vertical AI risks (1) unpaid features and (2) horizontal LLM commoditization — force Unfair Advantage + Pricing/Solution RATs before engineering.
 
-**A. Customer Profile (left)** — Jobs, Pains, Gains prefilled from Phase 4 JTBD / interview evidence; founder confirms top 3 pains.
+### 4.2 Clickable Lean Canvas (Ash Maurya)
 
-**B. Value Map (right)** — Pain Relievers, Gain Creators, Products & Services (≤3 lightweight features).
+**Visual layout (desktop)** — classic Maurya proportions:
 
-**C. Traceability matrix** — each of top 3 pains must map to ≥1 feature; no orphan features without a pain/gain link.
+```
+┌──────────┬──────────┬────────────────────┬──────────┬──────────┐
+│ PROBLEM  │ SOLUTION │ UNIQUE VALUE PROP  │ UNFAIR   │ CUSTOMER │
+│   (1)    │   (4)    │        (3)         │ ADV (9)  │ SEGS (2) │
+├──────────┼──────────┤                    ├──────────┼──────────┤
+│          │          │                    │          │          │
+│ KEY METRICS (8)     │                    │ CHANNELS (5)        │
+├─────────────────────┴────────────────────┴─────────────────────┤
+│ COST STRUCTURE (7)              │ REVENUE STREAMS (6)          │
+└─────────────────────────────────┴──────────────────────────────┘
+```
 
-**D. Exit criteria**
+| Interaction | Behavior |
+| --- | --- |
+| Card face | Title + 2–3 bullet teaser from draft |
+| Click / keyboard | Opens **detail panel** (drawer on desktop, full-screen sheet on mobile) |
+| Detail panel | Editable fields, evidence chips (Phase 4 friction IDs / quotes), “why this block” CMS tip |
+| Selection | Only one card expanded; URL/hash optional `?block=problem` |
+| Empty / weak | Amber “needs evidence” badge if block lacks Phase 4 citation |
+| Lock | All 9 blocks non-empty; Solution respects Phase 4 guardrail chips |
+
+**Block content (illustrative teasers)**
+
+| # | Block | Teaser content |
+| --- | --- | --- |
+| 1 | Problem | Top 3 pains + existing alternatives |
+| 2 | Customer Segments | Beachhead SAM + buying center + trigger |
+| 3 | UVP | Single-sentence UVP + high-level concept |
+| 4 | Solution | ≤3 MVP features from traceability matrix |
+| 5 | Channels | Warm pool, outbound, free-tool wedge; no paid search until CAC payback &lt; 4 mo |
+| 6 | Revenue Streams | $1,200/mo + $25/lease; enterprise v2 |
+| 7 | Cost Structure | Infra ~$350/mo; COGS ~$1.20–$2.50/lease; GTM ~$250/mo |
+| 8 | Key Metrics | AARRR: acquisition/activation/revenue/retention targets |
+| 9 | Unfair Advantage | Immediate moats + long-run compounding moats |
+
+### 4.3 Defensibility (Immediate vs Long-Run)
+
+| Horizon | Moats (illustrative) |
+| --- | --- |
+| **Day 1–Mo 6** | Citation/trust UX; last-mile ERP schema formatting; domain edge-case ontology |
+| **Mo 12–36+** | HITL correction data flywheel; system-of-record switching costs; cross-portfolio benchmarking network effects |
+
+Shown as a two-column panel under the canvas (not inside a single card only).
+
+---
+
+## 5. Module 5.3 — RAT Ledger & Phase 6 Gate
+
+### 5.1 Solution RATs
+
+| ID | Assumption | Risk | Why it matters | Phase 6 experiment & pass |
+| --- | --- | --- | --- | --- |
+| **RAT-SOL-01** | Citations kill hallucination anxiety | CRITICAL | Else 10h savings UVP dies | Concierge with 10 DPs: review time **&lt;25 min**/lease |
+| **RAT-SOL-02** | ≥97% field accuracy on dirty scans | HIGH | Pilot churn | Benchmark 25 redacted leases |
+| **RAT-SOL-03** | CSV export beats live ERP API for v1 | MEDIUM | Live API breaks 45-day cap | ≥80% pilots import CSV into Yardi/MRI |
+
+### 5.2 Pricing / unit-econ RATs
+
+| ID | Assumption | Risk | Why it matters | Phase 6 experiment & pass |
+| --- | --- | --- | --- | --- |
+| **RAT-PRC-01** | $1k pilot deposit before full build | CRITICAL | Verbal WTP ≠ cash | Painted-door: **≥5** $1k deposits/LOIs |
+| **RAT-PRC-02** | $1,200/mo hybrid vs pure per-lease | HIGH | MRR stability | A/B pricing: ≥60% pick $1,200 anchor |
+| **RAT-PRC-03** | $1,200/mo within VP discretionary auth | HIGH | Runway vs procurement | Median close **≤21 days** |
+| **RAT-PRC-04** | COGS ≤$2.50/lease | MEDIUM | Gross margin | P95 cost ≤$2.50 on test corpus |
+
+**Lock rule:** Founder ranks by lethality; **Top 3** (any mix of SOL/PRC) required with instruments + pass criteria. Others → backlog.
+
+### 5.3 Exit criteria
 
 | Criterion | Threshold |
 | --- | --- |
-| Lean Canvas | Locked |
-| RAT Top 3 | Locked with falsifiable pass/fail each |
-| VPC pain coverage | 100% of top-3 pains mapped |
-| Feature budget | ≤3 lightweight features in MVP slice |
-| Phase 4 guardrails | Acknowledged on solution/features |
-| IDE lock | Remains projected `true` |
-
-#### Result
-
-- Exit verdict memo.
-- Locked `Phase_5_Problem_Solution_Hypothesis_Master_Artifact` → unlock Pretotyping (`phase6Gateway`).
+| Hypothesis pathway | Selected (default A1 or override) |
+| XYZ master + ≥1 variant | Locked |
+| Pain→feature coverage | 100% 1:1 for selected top frictions + validated anxieties (3–5 rows) |
+| Business pathway | Selected (default B1 or override) |
+| Lean Canvas | All 9 blocks locked |
+| Moats | Immediate + long-run each ≥1 item |
+| RAT Top 3 | Locked, falsifiable |
+| Phase 4 guardrails | Acknowledged |
+| IDE lock | Remains `true` |
+| Phase 6 gateway | `UNLOCKED` |
 
 ---
 
-## 4. Build plan
+## 6. Build plan
 
-Estimated total: **~10–14 engineering days**.
+Estimated total: **~12–16 engineering days**.
 
 | ID | Work item | Owner area | Depends on | Est. | Status | Exit criteria |
 | --- | --- | --- | --- | --- | --- | --- |
-| **H0.1** | CMS `hypothesis.ts` + ids; replace Hypothesis placeholder | CMS / Nav | Phase 4 unlock | 0.5d | Not started | 3-section copy compiles |
-| **H0.2** | `HypothesisSectionFlow` chrome | UI | H0.1 | 0.5d | Not started | Stepper gates without Phase 4 |
-| **H0.3** | Artifact keys + zod (5.1 / 5.2 / Phase 5 master) | Data | — | 1d | Not started | Fixtures parse |
-| **H0.4** | Progress: Phase 4 → hypothesis active; Phase 5 → pretotyping active | Data | Existing sync | 0.5d | Not started | Sync works |
-| **H0.5** | Ingest Phase 4 (+3) → canvas/VPC context pack | Memory | H0.3 | 1d | Not started | Prefill from locked masters |
-| **H1.1** | Lean Canvas UI + draft/lock API (stub generator) | UI/API | H0.2–H0.5 | 2d | Not started | `Stage_5_1` locked |
-| **H2.1** | RAT extract + rank UI + lock API | UI/API | H1.1 | 1.5–2d | Not started | Top 3 RATs locked |
-| **H3.1** | VPC editor + traceability matrix | UI | H2.1 | 2d | Not started | 100% top-3 pain coverage |
-| **H3.2** | Exit-gate engine + Phase 5 master lock + Pretotyping unlock | Engine | H3.1 | 1d | Not started | Gate server-enforced |
-| **H4.1** | Unit tests (RAT rank, VPC coverage, gate) + scripted path | QA | H1–H3 | 1d | Not started | Tests green |
+| **H0.1** | CMS `hypothesis.ts` + ids; pathways/RAT/canvas copy | CMS | — | 1d | Done | Compiles |
+| **H0.2** | `HypothesisSectionFlow` 3-section chrome | UI | H0.1 | 0.5d | Done | Gates without Phase 4 |
+| **H0.3** | Zod: formulation / canvas / RAT / phase5 master | Data | — | 1–1.5d | Done | Fixtures parse |
+| **H0.4** | Progress sync: Phase 4 → hypothesis; Phase 5 → pretotyping | Data | Existing sync | 0.5d | Done | Unlock works |
+| **H0.5** | Ingest Phase 1–4 → context pack (ICPs, frictions, ACV, DPs, guardrails) | Memory | H0.3 | 1d | Done | Prefill domain-agnostic |
+| **H1.1** | Pathway A* selector + default engine | UI/Engine | H0.5 | 1d | Done | A1 default; full A2/A3 forms |
+| **H1.2** | Pain→feature matrix table + lock API | UI/API | H1.1 | 1.5d | Done | VPC 1:1 enforced |
+| **H1.3** | XYZ master + variants table editor | UI/API | H1.2 | 1d | Done | `Stage_5_1` locked |
+| **H2.1** | **Clickable Lean Canvas** grid + detail drawer | UI | H0.2 | 2–2.5d | Done | 9 cards; click→edit |
+| **H2.2** | Pathway B* + moat panels + canvas draft/lock API | UI/API | H2.1, H1.3 | 1.5d | Done | B1–B4 full forms |
+| **H3.1** | RAT dual tables (SOL/PRC) + Top 3 lock | UI/API | H2.2 | 1.5–2d | Done | Top 3 + instruments |
+| **H3.2** | Exit gate + Phase 5 master + pretotyping unlock | Engine | H3.1 | 1d | Done | Server-enforced |
+| **H4.1** | Unit + scripted path tests | QA | H1–H3 | 1d | Done | 21 green: path + scripted + sync-unlock + LeanCanvasBoard |
 
-**MVP cut if timeboxed:** Stub canvas/RAT/VPC generators; form-first VPC; skip fancy canvas drag layout; charts optional.
+**MVP cut if timeboxed:** Canvas Sheet without fancy motion; charts optional. Do **not** drop alternate pathway forms or model-agnostic generate path.
 
 ---
 
-## 5. Acceptance criteria (Phase 5 MVP)
+## 7. Acceptance criteria
 
 | ID | Criterion | Status |
 | --- | --- | --- |
-| AC1 | Hypothesis unreachable until Phase 4 locked | Not started |
-| AC2 | Stage 1 locks editable 9-block Lean Canvas | Not started |
-| AC3 | Stage 2 locks Top 3 RATs with falsifiable criteria | Not started |
-| AC4 | Stage 3 VPC maps 100% of top-3 pains to ≤3 features | Not started |
-| AC5 | Phase 5 lock unlocks Pretotyping; IDE lock remains true | Not started |
-| AC6 | Dual-layer JSON + memo; CMS ids | Not started |
-| AC7 | Solution/features respect Phase 4 mandatory guardrails chips | Not started |
+| AC1 | Hypothesis unreachable until Phase 4 locked | Done |
+| AC2 | Default pathways A1 + B1; full alternate forms for A2/A3 and B2–B4 | Done |
+| AC3 | Pain→feature matrix locks with VPC 1:1 coverage (frictions + anxieties) | Done |
+| AC4 | XYZ master + ≥1 LP variant locked for Phase 6 handoff | Done |
+| AC5 | Lean Canvas is clickable 9-card Maurya layout with detail editing | Done |
+| AC6 | Moats: immediate + long-run captured | Done |
+| AC7 | Top 3 RATs locked with Phase 6 experiment + pass criteria | Done |
+| AC8 | Phase 5 lock unlocks Pretotyping; IDE lock remains true | Done |
+| AC9 | Runtime drafts use Phase 4 context — not hard-coded CRE copy | Done |
 
 ---
 
-## 6. Out of scope (this MVP)
+## 8. Out of scope
 
-- Production landing page / ad spend (Phase 6)
-- IDE / coding unlock
-- Full Strategyzer SaaS sync
-- Multi-canvas A/B for sibling hypotheses in parallel
-- Investor PDF export (future)
+- Phase 6 landing deploy, ad spend, deposit collection SaaS  
+- IDE / coding unlock  
+- Live Osterwalder partner ecosystem modeling beyond override copy  
+- Investor PDF export (future)  
+- Multi-canvas parallel beachheads (future)
 
-### 6.1 Future items
+### 8.1 Future
 
-| ID | Future item |
+| ID | Item |
 | --- | --- |
-| F1 | Multi-beachhead parallel canvases |
-| F2 | Auto-link RAT instruments to live Phase 6 experiments |
-| F3 | Collaborative canvas with advisors |
-| F4 | Investor-ready Lean Canvas PDF export |
-| F5 | Assumption evidence strength from interview quote citations |
+| F1 | Auto-wire RAT instruments to live Phase 6 experiments |
+| F2 | Multi-beachhead parallel canvases |
+| F3 | Investor Lean Canvas PDF |
+| F4 | Quote-level evidence citations on every canvas bullet |
 
 ---
 
-## 7. References
+## 9. References
 
 - Technical design: [Hypothesis-Technical-Design.md](./Hypothesis-Technical-Design.md)  
 - Upstream: [Problem-Validation-Scope-Build-Plan.md](./Problem-Validation-Scope-Build-Plan.md)  
