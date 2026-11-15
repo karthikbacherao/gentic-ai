@@ -121,6 +121,15 @@ export async function updateHypothesisCursor(input: {
   await updateStageCursor({ ...input, stageId: 'hypothesis' });
 }
 
+export async function updatePretotypingCursor(input: {
+  tenantId: string;
+  userId: string;
+  currentStep: string;
+  currentScreen: string;
+}): Promise<void> {
+  await updateStageCursor({ ...input, stageId: 'pretotyping' });
+}
+
 async function updateStageCursor(input: {
   tenantId: string;
   userId: string;

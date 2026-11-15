@@ -21,6 +21,8 @@
     "db:push": "APP_ENV=${APP_ENV:-development} node scripts/prisma-push.mjs",
     "db:seed": "APP_ENV=${APP_ENV:-development} node scripts/prisma-seed.mjs",
     "db:wipe-demo": "APP_ENV=${APP_ENV:-development} node scripts/wipe-demo-founder-fit.mjs",
+    "db:wipe-demo-hypothesis": "APP_ENV=${APP_ENV:-development} node scripts/wipe-demo-hypothesis.mjs",
+    "db:wipe-demo-pretotyping": "APP_ENV=${APP_ENV:-development} node scripts/wipe-demo-pretotyping.mjs",
     "db:backfill-encryption": "APP_ENV=${APP_ENV:-development} node scripts/backfill-at-rest-encryption.mjs",
     "db:reencrypt-key-version": "APP_ENV=${APP_ENV:-development} node scripts/reencrypt-at-rest-key-version.mjs",
     "deploy": "bash scripts/deploy.sh",

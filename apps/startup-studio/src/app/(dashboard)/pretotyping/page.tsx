@@ -1,15 +1,14 @@
 import { redirect } from 'next/navigation';
-import Alert from '@mui/material/Alert';
-import Typography from '@mui/material/Typography';
 import { LockedStagePage } from '@/components/dashboard/LockedStagePage';
+import { PretotypingSectionFlow } from '@/components/pretotyping/PretotypingSectionFlow';
 import { getSessionUser } from '@/lib/auth/session';
-import { syncHypothesisUnlock } from '@/lib/hypothesis/sync-unlock';
+import { syncPretotypingUnlock } from '@/lib/pretotyping/sync-unlock';
 
 export default async function PretotypingPage() {
   const user = await getSessionUser();
   if (!user) redirect('/login?next=/pretotyping');
 
-  const progress = await syncHypothesisUnlock({
+  const progress = await syncPretotypingUnlock({
     tenantId: user.tenantId,
     userId: user.userId,
   });
@@ -18,18 +17,5 @@ export default async function PretotypingPage() {
     return <LockedStagePage title="Pretotyping" />;
   }
 
-  return (
-    <>
-      <Typography variant="h4" fontWeight={800} gutterBottom>
-        Pretotyping
-      </Typography>
-      <Alert severity="success" sx={{ mb: 2 }}>
-        Phase 5 Hypothesis is locked. Landing page / fake-door workspace lands in Phase 6.
-      </Alert>
-      <Typography color="text.secondary">
-        Your XYZ hypothesis, Lean Canvas (or alternate business pathway), and Top 3 RATs are ready
-        for Customer Validation.
-      </Typography>
-    </>
-  );
+  return <PretotypingSectionFlow />;
 }

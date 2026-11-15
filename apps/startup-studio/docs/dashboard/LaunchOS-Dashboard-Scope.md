@@ -3,7 +3,7 @@
 **App:** `apps/startup-studio` (LaunchOS)  
 **Audience:** Founders validating Day 0 → MVP with an agent-native co-founder workspace  
 **Status:** Draft for MVP planning  
-**Related:** [Founder Fit Assessment — Scope & Build Plan](./Founder-Fit-Assessment-Scope-Build-Plan.md) · [MVP Technical Design](./LaunchOS-Dashboard-MVP-Design.md) · [Ideation — Scope & Build Plan](./Ideation-Scope-Build-Plan.md) · [Ideation — Technical Design](./Ideation-Technical-Design.md) · [Market Research — Scope & Build Plan](./Market-Research-Scope-Build-Plan.md) · [Market Research — Technical Design](./Market-Research-Technical-Design.md) · [Problem Validation — Scope & Build Plan](./Problem-Validation-Scope-Build-Plan.md) · [Problem Validation — Technical Design](./Problem-Validation-Technical-Design.md) · [Hypothesis — Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypothesis — Technical Design](./Hypothesis-Technical-Design.md) · [At-Rest Encryption — Scope & Build Plan](./At-Rest-Encryption-Scope-Build-Plan.md) · [At-Rest Encryption — Technical Design](./At-Rest-Encryption-Technical-Design.md) · [At-Rest Encryption — Ops README](./At-Rest-Encryption-README.md)
+**Related:** [Founder Fit Assessment — Scope & Build Plan](./Founder-Fit-Assessment-Scope-Build-Plan.md) · [MVP Technical Design](./LaunchOS-Dashboard-MVP-Design.md) · [Ideation — Scope & Build Plan](./Ideation-Scope-Build-Plan.md) · [Ideation — Technical Design](./Ideation-Technical-Design.md) · [Market Research — Scope & Build Plan](./Market-Research-Scope-Build-Plan.md) · [Market Research — Technical Design](./Market-Research-Technical-Design.md) · [Problem Validation — Scope & Build Plan](./Problem-Validation-Scope-Build-Plan.md) · [Problem Validation — Technical Design](./Problem-Validation-Technical-Design.md) · [Hypothesis — Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypothesis — Technical Design](./Hypothesis-Technical-Design.md) · [Pretotyping — Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pretotyping — Technical Design](./Pretotyping-Technical-Design.md) · [At-Rest Encryption — Scope & Build Plan](./At-Rest-Encryption-Scope-Build-Plan.md) · [At-Rest Encryption — Technical Design](./At-Rest-Encryption-Technical-Design.md) · [At-Rest Encryption — Ops README](./At-Rest-Encryption-README.md)
 
 ---
 
@@ -138,10 +138,10 @@ Stages below are **side-nav tabs**. Unlock order is strict left-to-right (prereq
 | 2 | **Market Research & Sizing** | Constrained secondary research → sufficiency gate → TAM/SAM/SOM + MVP decision report | Ideation complete | `Phase_3_Market_Sizing_Artifact` |
 | 3 | **Problem Validation** | ICP experiments → discovery playbook → **Validation Board** (mandatory interview upload + extract) → JTBD exit gate | Market Research complete | `Phase_4_Problem_Validation_Master_Artifact` |
 | 4 | **Problem/Solution Hypothesis** | Pathway A* + pain→feature + XYZ → clickable Lean Canvas + moats → RAT Top 3 + exit gate | Problem Validation complete | `Phase_5_Hypothesis_Business_Model_Artifact` |
-| 5 | Customer Validation (Landing / Fake Door) | Smoke test + pretotype demand | Hypothesis complete | Demand + retention evidence |
+| 5 | **Pretotyping** (Customer Validation) | ICP refine (K=2–3) → LP experiment playbook → Painted Door measure | Hypothesis complete | `Phase_6_Pretotyping_Master_Artifact` |
 | 6 | MVP Build & Launch | Scope cut + soft launch | Pre-GTM gates passed | MVP ship + activation/retention baseline |
 
-> **Build focus:** Tabs 0–3 (Founder Fit → Problem Validation) shipped/MVP. Tab 4 (Hypothesis) docs ready — see [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypothesis Technical Design](./Hypothesis-Technical-Design.md). Downstream: Phase 6 Customer Validation → Phase 7 MVP.
+> **Build focus:** Tabs 0–4 shipped/MVP (through Hypothesis). Tab 5 Pretotyping docs ready for **6.1 + 6.2** — see [Pretotyping Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pretotyping Technical Design](./Pretotyping-Technical-Design.md). **6.3 Painted Door** deferred; then Phase 7 MVP.
 
 Agent operating mode, pushback intensity, and stage-gate overrides set in Founder Fit govern all later tabs.
 
@@ -183,12 +183,15 @@ Stage gates from Founder Fit may raise interview minimums (e.g. 15 → 35) or ma
 
 Docs: [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypothesis Technical Design](./Hypothesis-Technical-Design.md).
 
-### Phase D — Customer Validation (Landing / Fake Door) *(dashboard tab 5 / Phase 6)*
+### Phase D — Pretotyping / Customer Validation *(dashboard tab 5 / Phase 6)*
 
 | Step | Objective | Framework | Action | Success metric |
 | --- | --- | --- | --- | --- |
-| **6.1 Painted Door / Smoke Test** | Test demand & WTP before building | Pretotyping (Savoia) / YC fake-it | Landing + pricing/access CTA; ads or warm outbound | **>10%** targeted visitor → waitlist/deposit (or higher-intent gate if GTM archetype) |
-| **6.2 Concierge / Wizard of Oz** | Validate solution mechanics manually | Lean Startup | Manual fulfillment for small cohort | **>80%** retention/satisfaction over 2–4 week trial |
+| **6.1 ICP Refinement & Final Hypothesis** | Converge to 2–3 beachhead ICPs + falsifiable hypotheses | YC / HXC / Aulet / Blank / Mom Test slicing / Savoia XYZ | Interactive Format A → audit → score → Format B (K=2–3) + Final ICP Hypotheses | Locked `Stage_6_1_Final_Icp_Hypothesis_Artifact` |
+| **6.2 Landing Page Experimentation** | Lock testable experiment methodology (no deploy yet) | Dedicated page vs DTR; binomial power; anti-vanity CR_High | Draft → refine → lock playbook per finalist (IV/DV, N, Pass/Iterate/Fail) | Locked `Stage_6_2_Landing_Experiment_Playbook_Artifact` |
+| **6.3 Painted Door Test** *(deferred build)* | Run smoke/fake door + measure + stage gate | Pretotyping (Savoia) / YC fake-it | Copy → generate page → traffic → CR_High + follow-ups | Pass ≥12% signup & ≥7% CR_High → `Phase_6_Pretotyping_Master_Artifact` → unlock MVP |
+
+Docs: [Pretotyping Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pretotyping Technical Design](./Pretotyping-Technical-Design.md).
 
 ### Phase E — MVP Build & Launch *(dashboard tab 6 / Phase 7)*
 
@@ -235,7 +238,13 @@ Phase_4_Problem_Validation_Master_Artifact  ──► unlocks Hypothesis (Phase 
 Phase_5_Hypothesis_Business_Model_Artifact  ──► unlocks Pretotyping (Phase 6)
         │
         ▼
-… Phase 6–7 artifacts (deferred) …
+Stage_6_1_Final_Icp_Hypothesis_Artifact
+        │
+        ▼
+Stage_6_2_Landing_Experiment_Playbook_Artifact
+        │
+        ▼
+Phase_6_Pretotyping_Master_Artifact  ──► unlocks MVP (Phase 7)   *(6.3 deferred)*
 ```
 
 ### 5.3 Persistence (product view)
@@ -303,3 +312,5 @@ Route groups, API map, and Prisma models: [MVP Technical Design](./LaunchOS-Dash
 | **This file** | Full dashboard product scope + all stages |
 | [Founder-Fit-Assessment-Scope-Build-Plan.md](./Founder-Fit-Assessment-Scope-Build-Plan.md) | Tab 0 product scope + tabular build/acceptance tracker |
 | [LaunchOS-Dashboard-MVP-Design.md](./LaunchOS-Dashboard-MVP-Design.md) | Technical design: shared foundation + per-stage/step details |
+| [Pretotyping-Scope-Build-Plan.md](./Pretotyping-Scope-Build-Plan.md) | Phase 6 product scope + build tracker (6.1–6.2 now; 6.3 deferred) |
+| [Pretotyping-Technical-Design.md](./Pretotyping-Technical-Design.md) | Phase 6 APIs, schemas, UI modules for 6.1–6.2 |
