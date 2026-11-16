@@ -34,6 +34,21 @@ export async function trackExperimentEvent(
     return;
   }
 
+  // Never hit localhost/private ingest from a public page — browsers prompt for LAN access.
+  const isLocalIngest = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/i.test(
+    ingestUrl,
+  );
+  const pageIsPublic =
+    typeof window !== 'undefined' &&
+    !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+  if (isLocalIngest && pageIsPublic) {
+    console.warn(
+      '[experiment-event] skipped localhost/private ingest URL on a public host',
+      ingestUrl,
+    );
+    return;
+  }
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };

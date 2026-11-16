@@ -294,12 +294,22 @@ export function PretotypingSectionFlow() {
       const response = await fetch('/api/pretotyping/steps/painted-door/build', {
         method: 'POST',
         credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
       });
-      const data = (await response.json()) as {
+      const raw = await response.text();
+      let data: {
         error?: string;
         deploy?: Stage63DeployDraft;
         draft?: Stage63CopyDraft;
-      };
+        warning?: string | null;
+      } = {};
+      try {
+        data = raw.trim() ? (JSON.parse(raw) as typeof data) : {};
+      } catch {
+        throw new Error(
+          `Publish failed (${response.status}): server returned a non-JSON page. Redeploy LaunchOS with the painted-door build API, or check Cloud Run logs.`,
+        );
+      }
       if (!response.ok) throw new Error(data.error || 'Build failed');
       if (data.deploy) setStage63Deploy({ ...emptyStage63DeployDraft(), ...data.deploy });
       if (data.draft) {
@@ -307,6 +317,7 @@ export function PretotypingSectionFlow() {
       } else {
         setStage63Copy((prev) => ({ ...prev, processStep: 'build_publish' }));
       }
+      if (data.warning) setError(data.warning);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Build failed');
     } finally {

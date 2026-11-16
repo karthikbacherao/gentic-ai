@@ -5,6 +5,7 @@ import { createExperimentLanding } from '@/lib/experiments-landing/service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 180;
 
 export async function POST(request: NextRequest) {
   if (!authorizeExperimentLandingService(request)) {

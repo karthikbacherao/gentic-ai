@@ -12,13 +12,88 @@ import type { LandingCopyPage } from '@/lib/pretotyping/artifacts/painted-door-s
 import type { Phase15IngestPack } from '@/lib/pretotyping/ingest/phase5-ingest';
 import type { PretotypingGenerationProvider, ProviderResult } from './types';
 
-function slugRoute(label: string, idx: number): string {
-  const base = label
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 24);
-  return `/${base || `icp-${idx + 1}`}`;
+function slugRoute(icpId: string, _idx: number): string {
+  // Painted-door arms must live under /e/[armId] for the mvp-app-template routes.
+  const id = (icpId || 'icp').trim() || 'icp';
+  return `/e/${id}`;
+}
+
+
+function stripInternalLabels(label: string): string {
+  return label
+    .replace(/\bICP-\d+[A-Z]?(?:\.\d+)?\b/gi, '')
+    .replace(/\bEXP-\d+[A-Z]?(?:\.\d+)?\b/gi, '')
+    .replace(/\bHYP-\d+[A-Z]?(?:\.\d+)?\b/gi, '')
+    .replace(/\s*—\s*Sub-slice\s*\d+/gi, '')
+    .replace(/\(extra slice \d+\)/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[-–—,:\s]+|[-–—,:\s]+$/g, '')
+    .trim();
+}
+
+function looksLikeInternalLabel(value: string): boolean {
+  const v = value.trim();
+  if (!v) return true;
+  if (/^ICP-\d+/i.test(v)) return true;
+  if (/Sub-slice\s*\d+/i.test(v) && v.length < 48) return true;
+  if (/^EXP-|^HYP-/i.test(v)) return true;
+  return false;
+}
+
+function shortenHero(value: string, max = 88): string {
+  const cleaned = value.replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+  if (cleaned.length <= max) return cleaned;
+  return `${cleaned.slice(0, max - 1).trim()}…`;
+}
+
+/**
+ * Visitor-facing painted-door headline — never an ICP id / "Sub-slice" label.
+ * Prefer concrete pain → outcome; fall back to segment + industry framing.
+ */
+function buildPaintedDoorHero(input: {
+  segmentLabel: string;
+  pain: string;
+  industry?: string;
+  geo?: string;
+}): string {
+  const segment = stripInternalLabels(input.segmentLabel) || 'Operators';
+  const pain = stripInternalLabels(input.pain);
+  const industry = input.industry?.trim();
+
+  if (pain && !looksLikeInternalLabel(pain) && pain.length >= 18) {
+    const painClause = pain.charAt(0).toLowerCase() + pain.slice(1);
+    if (/^(stop|end|cut|kill|replace|automate|eliminate)/i.test(pain)) {
+      return shortenHero(pain);
+    }
+    return shortenHero(`Stop losing time to ${painClause}`);
+  }
+
+  if (industry) {
+    return shortenHero(`${segment}: cut ${industry} busywork before you build the full product`);
+  }
+
+  return shortenHero(`${segment}: validate demand with a Beta Waitlist before you write code`);
+}
+
+function buildPaintedDoorSubhead(input: { pain: string; segmentLabel: string }): string {
+  const pain = stripInternalLabels(input.pain);
+  const segment = stripInternalLabels(input.segmentLabel) || 'your segment';
+  if (pain && !looksLikeInternalLabel(pain)) {
+    return `${pain} — join a Beta Waitlist / Concierge test while we measure real demand (no full product yet).`;
+  }
+  return `Built for ${segment}. Join a Beta Waitlist / Concierge test while we measure real demand (no full product yet).`;
+}
+
+
+
+function industryFromFormatB(row: { modelIndustryGeo?: string } | undefined, fallback?: string): string | undefined {
+  const parts = (row?.modelIndustryGeo || '').split('·').map((p) => p.trim()).filter(Boolean);
+  return parts[1] || fallback;
+}
+
+function geoFromFormatB(row: { modelIndustryGeo?: string } | undefined, fallback?: string): string | undefined {
+  const parts = (row?.modelIndustryGeo || '').split('·').map((p) => p.trim()).filter(Boolean);
+  return parts[2] || fallback;
 }
 
 function buildFormatA(ingest: Phase15IngestPack): IcpFormatARow[] {
@@ -140,7 +215,12 @@ function buildHypotheses(
     return {
       hypothesisId: hypId,
       icpId: f.icpId,
-      segmentHook: f.segmentSubSegment,
+      segmentHook: buildPaintedDoorHero({
+        segmentLabel: f.segmentSubSegment,
+        pain: f.triggerPainQuantifiedLoss,
+        industry: industryFromFormatB(f, ingest.industryHint),
+        geo: geoFromFormatB(f, ingest.geoHint),
+      }),
       assumptionA: `This slice feels the trigger pain intensely enough to act: ${f.triggerPainQuantifiedLoss}`,
       assumptionB:
         rat?.statement ||
@@ -173,10 +253,15 @@ function buildExperiments(
       hypothesisId: hyp?.hypothesisId || f.icpId.replace('ICP-', 'HYP-'),
       routeOrUtmPlan: slugRoute(f.segmentSubSegment, idx),
       messagingOutline: {
-        hook: hyp?.segmentHook || f.segmentSubSegment,
+        hook: buildPaintedDoorHero({
+          segmentLabel: f.segmentSubSegment,
+          pain: f.triggerPainQuantifiedLoss,
+          industry: industryFromFormatB(f, ingest.industryHint),
+          geo: geoFromFormatB(f, ingest.geoHint),
+        }),
         proof: f.triggerPainQuantifiedLoss,
-        cta: 'Join the waitlist',
-        tone: 'Plain language, concrete $/hr pain',
+        cta: 'Join the Beta Waitlist',
+        tone: 'Plain language, concrete $/hr or hours-lost pain — never internal ICP labels',
       },
       independentVariable: 'ICP-specific hook + CTA',
       dependentVariables: ['email_capture_rate', 'cr_high_rate'],
@@ -194,29 +279,51 @@ function buildExperiments(
 }
 
 function buildLandingCopy(
-  _ingest: Phase15IngestPack,
+  ingest: Phase15IngestPack,
   stage61: Stage61Draft,
   stage62: Stage62Draft,
 ): LandingCopyPage[] {
   return stage62.experiments.map((exp) => {
     const hyp = stage61.hypotheses.find((h) => h.icpId === exp.icpId);
-    const path = exp.routeOrUtmPlan.startsWith('/')
+    const formatB = stage61.formatB.find((row) => row.icpId === exp.icpId);
+    const segmentLabel =
+      formatB?.segmentSubSegment ||
+      stripInternalLabels(exp.messagingOutline.hook) ||
+      exp.icpId;
+    const pain =
+      formatB?.triggerPainQuantifiedLoss ||
+      exp.messagingOutline.proof ||
+      ingest.quantifiedPainHint ||
+      '';
+    const hero = buildPaintedDoorHero({
+      segmentLabel,
+      pain,
+      industry: industryFromFormatB(formatB, ingest.industryHint),
+      geo: geoFromFormatB(formatB, ingest.geoHint),
+    });
+    const subhead = buildPaintedDoorSubhead({ pain, segmentLabel });
+    const path = exp.routeOrUtmPlan.startsWith('/e/')
       ? exp.routeOrUtmPlan
-      : `/e/${exp.experimentId}`;
+      : `/e/${exp.icpId || exp.experimentId}`;
     const utmCampaign = `exp-${exp.experimentId}`;
+    const whoFor =
+      stripInternalLabels(formatB?.oneLineStrictDefinition || '') ||
+      stripInternalLabels(hyp?.segmentHook || '') ||
+      segmentLabel;
     return {
       expId: exp.experimentId,
       icpId: exp.icpId,
       hypId: exp.hypothesisId,
       path,
       utmCampaign,
-      hero: exp.messagingOutline.hook,
-      subhead: `${exp.messagingOutline.proof} — join a Beta Waitlist while we validate demand.`,
+      hero,
+      subhead,
       proofBullets: [
-        exp.messagingOutline.proof,
-        hyp?.assumptionA || 'Observable status-quo spend or workaround hours',
-        'Concierge onboarding for early design partners',
-      ],
+        stripInternalLabels(pain) || 'Observable status-quo spend or workaround hours',
+        stripInternalLabels(hyp?.assumptionA || '') ||
+          'Reachable buyers with an active trigger this month',
+        'Concierge onboarding for early design partners (painted-door test)',
+      ].filter(Boolean),
       ctaLabel: exp.messagingOutline.cta || 'Join the Beta Waitlist',
       waitlistFraming:
         'Beta Waitlist / Concierge — this is a painted-door test; no full product yet.',
@@ -232,12 +339,12 @@ function buildLandingCopy(
         },
         {
           q: 'Who is this for?',
-          a: hyp?.segmentHook || exp.messagingOutline.hook,
+          a: whoFor,
         },
       ],
       seo: {
-        title: `${exp.messagingOutline.hook} | Beta Waitlist`,
-        description: exp.messagingOutline.proof.slice(0, 155),
+        title: shortenHero(`${hero} | Beta Waitlist`, 60),
+        description: subhead.slice(0, 155),
       },
       approved: false,
     };

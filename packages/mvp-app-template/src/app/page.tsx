@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { armIdFromPath, loadExperimentBrief } from '@/lib/config';
 
+export const dynamic = 'force-dynamic';
+
 export default function HomePage() {
   const brief = loadExperimentBrief();
 
@@ -20,7 +22,7 @@ export default function HomePage() {
           const armId = armIdFromPath(arm.path);
           return (
             <Link key={arm.path} href={`/e/${encodeURIComponent(armId)}`}>
-              <strong>{arm.copy.hero}</strong>
+              <strong>{arm.copy?.hero || arm.path}</strong>
               <div className="disclosure">
                 {arm.path} · utm_campaign={arm.utmCampaign}
               </div>

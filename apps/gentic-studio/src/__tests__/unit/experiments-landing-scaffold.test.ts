@@ -52,6 +52,11 @@ describe('experiments-landing scaffold + prompt', () => {
     const briefFile = files.find((f) => f.path === 'public/brief.json');
     expect(briefFile?.content).toContain('EXP-01A.1');
     expect(briefFile?.content).toContain('Join the Beta Waitlist');
+    const parsed = JSON.parse(briefFile!.content) as {
+      arms: Array<{ copy?: { hero?: string }; hero?: string }>;
+    };
+    expect(parsed.arms[0]?.copy?.hero).toContain('Validate demand first');
+    expect(parsed.arms[0]?.hero).toBeUndefined();
   });
 
   it('builds an agent prompt with ingest URL and arm paths', () => {
@@ -65,6 +70,7 @@ describe('experiments-landing scaffold + prompt', () => {
 
   it('dry-run create → build → publish returns ready appUrl', async () => {
     process.env.STUDIO_EXPERIMENT_LANDING_DRY_RUN = '1';
+    process.env.STUDIO_FORCE_MEMORY = '1';
     resetExperimentLandingStore();
     const slug = `demo-landing-${Date.now()}`;
     const created = await createExperimentLanding({ ...brief, slug });

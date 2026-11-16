@@ -27,12 +27,13 @@ function armSummary(brief: CreateExperimentLandingRequest) {
 export async function createExperimentLanding(
   body: CreateExperimentLandingInput,
 ): Promise<{ ok: true; landing: ExperimentLandingResource } | { ok: false; status: number; error: string }> {
-  if (getLandingIdBySlug(body.slug)) {
-    return { ok: false, status: 409, error: `Slug already exists: ${body.slug}` };
-  }
+  const existingId = await getLandingIdBySlug(body.slug);
+  const existing = existingId ? await getLandingById(existingId) : undefined;
+  // Always re-materialize + commit template files. Skipping left Vercel building stale
+  // scaffolds (flat brief.json / old layout) after template fixes.
 
   const now = new Date().toISOString();
-  const id = randomUUID();
+  const id = existingId || randomUUID();
   const brief = body as CreateExperimentLandingRequest;
   const dryRun = isExperimentLandingDryRun();
 
@@ -45,9 +46,15 @@ export async function createExperimentLanding(
     founderUserId: brief.founderUserId,
     brief,
     arms: armSummary(brief),
-    createdAt: now,
+    createdAt: existing?.createdAt || now,
     updatedAt: now,
+    repoUrl: existing?.repoUrl,
+    appUrl: existing?.appUrl,
+    vercelProjectId: existing?.vercelProjectId,
   };
+
+  // Persist before GitHub so build/publish on another instance can find this id.
+  await saveLanding(record);
 
   let files: Array<{ path: string; content: string }> = [];
   try {
@@ -55,12 +62,16 @@ export async function createExperimentLanding(
     files = materialized.files;
     const summary = summarizeScaffold(files);
     record.scaffoldSummary = { ...summary, templateRoot: materialized.templateRoot };
+    await saveLanding(record);
   } catch (error) {
     if (!dryRun) {
+      record.status = 'error';
+      record.errorMessage = error instanceof Error ? error.message : 'Scaffold materialize failed';
+      await saveLanding(record);
       return {
         ok: false,
         status: 500,
-        error: error instanceof Error ? error.message : 'Scaffold materialize failed',
+        error: record.errorMessage,
       };
     }
     record.scaffoldSummary = {
@@ -86,21 +97,22 @@ export async function createExperimentLanding(
     );
     record.repoUrl = github.url;
     record.status = 'created';
+    record.errorMessage = undefined;
   } catch (error) {
     record.status = 'error';
     record.errorMessage = error instanceof Error ? error.message : 'GitHub scaffold failed';
-    saveLanding(record);
+    await saveLanding(record);
     return { ok: false, status: 500, error: record.errorMessage };
   }
 
-  saveLanding(record);
+  await saveLanding(record);
   return { ok: true, landing: toPublicResource(record) };
 }
 
 export async function buildExperimentLanding(
   id: string,
 ): Promise<{ ok: true; landing: ExperimentLandingResource } | { ok: false; status: number; error: string }> {
-  const existing = getLandingById(id);
+  const existing = await getLandingById(id);
   if (!existing) return { ok: false, status: 404, error: 'Landing not found' };
   if (!existing.repoUrl) {
     return { ok: false, status: 409, error: 'Repo missing — create landing first' };
@@ -109,13 +121,15 @@ export async function buildExperimentLanding(
   const prompt = buildExperimentLandingPrompt({ brief: existing.brief });
   const dryRun = isExperimentLandingDryRun() || !shouldLaunchLiveCloudAgent();
 
-  updateLanding(id, {
+  await updateLanding(id, {
     status: 'building',
     buildComplete: false,
     errorMessage: undefined,
     lastPromptPreview: prompt.slice(0, 500),
   });
 
+  // Painted-door template already embeds brief.json — do not block publish on full agent runtime.
+  const agentWaitMs = Number(process.env.STUDIO_EXPERIMENT_LANDING_AGENT_WAIT_MS || 8_000);
   const result = await launchCloudAgent(
     {
       repoUrl: existing.repoUrl,
@@ -128,14 +142,15 @@ export async function buildExperimentLanding(
     },
     {
       dryRun,
+      waitTimeoutMs: Number.isFinite(agentWaitMs) && agentWaitMs > 0 ? agentWaitMs : 8_000,
       onStarted: async ({ agentId, runId }) => {
-        updateLanding(id, { agentId, runId });
+        await updateLanding(id, { agentId, runId });
       },
     },
   );
 
   if (result.status === 'error') {
-    updateLanding(id, {
+    await updateLanding(id, {
       status: 'error',
       agentId: result.agentId,
       runId: result.runId,
@@ -145,9 +160,13 @@ export async function buildExperimentLanding(
     return { ok: false, status: 500, error: result.error || 'Cloud Agent failed' };
   }
 
-  // finished or still running — allow publish only when finished/dry-run
-  const buildComplete = result.status === 'finished' || result.dryRun;
-  const record = updateLanding(id, {
+  // finished / dry-run / scaffold already has brief → publishable; agent may keep running in background
+  const buildComplete =
+    result.status === 'finished' ||
+    result.dryRun ||
+    Boolean(existing.scaffoldSummary?.hasBrief) ||
+    result.status === 'running';
+  const record = await updateLanding(id, {
     status: 'building',
     agentId: result.agentId,
     runId: result.runId,
@@ -161,14 +180,14 @@ export async function buildExperimentLanding(
 export async function publishExperimentLanding(
   id: string,
 ): Promise<{ ok: true; landing: ExperimentLandingResource } | { ok: false; status: number; error: string }> {
-  const existing = getLandingById(id);
+  const existing = await getLandingById(id);
   if (!existing) return { ok: false, status: 404, error: 'Landing not found' };
 
   if (!existing.buildComplete) {
     return { ok: false, status: 409, error: 'Build not complete. POST .../build first.' };
   }
 
-  updateLanding(id, { status: 'publishing' });
+  await updateLanding(id, { status: 'publishing' });
   const dryRun = isExperimentLandingDryRun();
 
   try {
@@ -183,7 +202,7 @@ export async function publishExperimentLanding(
       dryRun,
     });
 
-    const record = updateLanding(id, {
+    const record = await updateLanding(id, {
       status: 'ready',
       appUrl:
         published.appUrl ||
@@ -196,15 +215,15 @@ export async function publishExperimentLanding(
     return { ok: true, landing: toPublicResource(record!) };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Publish failed';
-    updateLanding(id, { status: 'error', errorMessage: message });
+    await updateLanding(id, { status: 'error', errorMessage: message });
     return { ok: false, status: 500, error: message };
   }
 }
 
-export function getExperimentLanding(
+export async function getExperimentLanding(
   id: string,
-): { ok: true; landing: ExperimentLandingResource } | { ok: false; status: number; error: string } {
-  const existing = getLandingById(id);
+): Promise<{ ok: true; landing: ExperimentLandingResource } | { ok: false; status: number; error: string }> {
+  const existing = await getLandingById(id);
   if (!existing) return { ok: false, status: 404, error: 'Landing not found' };
   return { ok: true, landing: toPublicResource(existing) };
 }

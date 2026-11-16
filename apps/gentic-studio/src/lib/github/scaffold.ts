@@ -97,20 +97,30 @@ async function commitFiles(
   const baseTreeSha = commitBody.tree?.sha;
   if (!baseTreeSha) throw new Error('GitHub commit missing tree sha');
 
+  const concurrency = Math.max(
+    1,
+    Math.min(12, Number(process.env.GITHUB_BLOB_CONCURRENCY || 10) || 10),
+  );
   const treeItems: Array<{ path: string; mode: '100644'; type: 'blob'; sha: string }> = [];
-  for (const file of files) {
-    const blobRes = await fetch(`https://api.github.com/repos/${org}/${repo}/git/blobs`, {
-      method: 'POST',
-      headers: githubHeaders(token, true),
-      body: JSON.stringify({ content: file.content, encoding: 'utf-8' }),
-    });
-    if (!blobRes.ok) {
-      const text = await blobRes.text();
-      throw new Error(`GitHub blob ${file.path} failed (${blobRes.status}): ${text.slice(0, 400)}`);
-    }
-    const blob = (await blobRes.json()) as { sha?: string };
-    if (!blob.sha) throw new Error(`GitHub blob ${file.path} missing sha`);
-    treeItems.push({ path: file.path, mode: '100644', type: 'blob', sha: blob.sha });
+  for (let i = 0; i < files.length; i += concurrency) {
+    const batch = files.slice(i, i + concurrency);
+    const created = await Promise.all(
+      batch.map(async (file) => {
+        const blobRes = await fetch(`https://api.github.com/repos/${org}/${repo}/git/blobs`, {
+          method: 'POST',
+          headers: githubHeaders(token, true),
+          body: JSON.stringify({ content: file.content, encoding: 'utf-8' }),
+        });
+        if (!blobRes.ok) {
+          const text = await blobRes.text();
+          throw new Error(`GitHub blob ${file.path} failed (${blobRes.status}): ${text.slice(0, 400)}`);
+        }
+        const blob = (await blobRes.json()) as { sha?: string };
+        if (!blob.sha) throw new Error(`GitHub blob ${file.path} missing sha`);
+        return { path: file.path, mode: '100644' as const, type: 'blob' as const, sha: blob.sha };
+      }),
+    );
+    treeItems.push(...created);
   }
 
   const treeRes = await fetch(`https://api.github.com/repos/${org}/${repo}/git/trees`, {
@@ -228,6 +238,71 @@ export async function scaffoldGithubRepo(
   };
 }
 
+
+async function resolveGithubOwnerKind(
+  token: string,
+  owner: string,
+): Promise<'Organization' | 'User'> {
+  const orgRes = await fetch(`https://api.github.com/orgs/${owner}`, {
+    headers: githubHeaders(token),
+  });
+  if (orgRes.ok) return 'Organization';
+
+  const userRes = await fetch(`https://api.github.com/users/${owner}`, {
+    headers: githubHeaders(token),
+  });
+  if (userRes.ok) {
+    const body = (await userRes.json()) as { type?: string; login?: string };
+    if (body.type === 'Organization') return 'Organization';
+    return 'User';
+  }
+
+  throw new Error(
+    `GitHub owner "${owner}" not found for this token (check GITHUB_ORG / GITHUB_TOKEN access).`,
+  );
+}
+
+async function assertTokenCanCreateUnderOwner(token: string, owner: string, kind: 'Organization' | 'User') {
+  if (kind === 'Organization') return;
+  const meRes = await fetch('https://api.github.com/user', { headers: githubHeaders(token) });
+  if (!meRes.ok) {
+    throw new Error(`GitHub token cannot resolve authenticated user (${meRes.status})`);
+  }
+  const me = (await meRes.json()) as { login?: string };
+  if (!me.login || me.login.toLowerCase() !== owner.toLowerCase()) {
+    throw new Error(
+      `GITHUB_ORG="${owner}" is a user account, but GITHUB_TOKEN authenticates as "${me.login || 'unknown'}". ` +
+        `Use an org as GITHUB_ORG, or a token for the "${owner}" user.`,
+    );
+  }
+}
+
+async function createGithubRepository(input: {
+  token: string;
+  owner: string;
+  name: string;
+  description: string;
+}): Promise<Response> {
+  const kind = await resolveGithubOwnerKind(input.token, input.owner);
+  await assertTokenCanCreateUnderOwner(input.token, input.owner, kind);
+
+  const endpoint =
+    kind === 'Organization'
+      ? `https://api.github.com/orgs/${input.owner}/repos`
+      : 'https://api.github.com/user/repos';
+
+  return fetch(endpoint, {
+    method: 'POST',
+    headers: githubHeaders(input.token, true),
+    body: JSON.stringify({
+      name: input.name,
+      description: input.description.slice(0, 350),
+      private: true,
+      auto_init: true,
+    }),
+  });
+}
+
 /**
  * Create an empty (auto-init) GitHub repo and commit a flat file tree —
  * used for painted-door landings scaffolded from packages/mvp-app-template
@@ -258,21 +333,19 @@ export async function scaffoldGithubRepoFromFiles(
 
   const token = readEnv('GITHUB_TOKEN')!;
 
-  const createRes = await fetch(`https://api.github.com/orgs/${org}/repos`, {
-    method: 'POST',
-    headers: githubHeaders(token, true),
-    body: JSON.stringify({
-      name: input.slug,
-      description: input.title.slice(0, 350),
-      private: true,
-      auto_init: true,
-    }),
+  const createRes = await createGithubRepository({
+    token,
+    owner: org,
+    name: input.slug,
+    description: input.title,
   });
 
   // 422 = already exists — continue and overwrite files
   if (!createRes.ok && createRes.status !== 422) {
-    const text = await createRes.text();
-    throw new Error(`GitHub create repo failed (${createRes.status}): ${text.slice(0, 400)}`);
+    const body = await createRes.text();
+    throw new Error(
+      `GitHub create repo failed for ${org}/${input.slug} (${createRes.status}): ${body.slice(0, 400)}`,
+    );
   }
 
   const defaultBranch = await waitForRepo(token, org, input.slug);

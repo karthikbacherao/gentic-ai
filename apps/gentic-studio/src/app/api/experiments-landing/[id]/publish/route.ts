@@ -4,6 +4,7 @@ import { publishExperimentLanding } from '@/lib/experiments-landing/service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 180;
 
 type RouteContext = { params: Promise<{ id: string }> };
 

@@ -13,7 +13,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 
   const { id } = await context.params;
-  const result = getExperimentLanding(id);
+  const result = await getExperimentLanding(id);
   if (result.ok === false) {
     return NextResponse.json({ success: false, error: result.error }, { status: result.status });
   }

@@ -83,6 +83,12 @@ dist
 !apps/askable/src/lib/native/rnnoise/build/Release/
 !apps/askable/src/lib/native/rnnoise/build/Release/**/*.node
 
+# Allow Next.js API route folders named "build" (global `build` ignore above)
+!apps/startup-studio/src/app/api/pretotyping/steps/painted-door/build/
+!apps/startup-studio/src/app/api/pretotyping/steps/painted-door/build/**
+!apps/gentic-studio/src/app/api/experiments-landing/**/build/
+!apps/gentic-studio/src/app/api/experiments-landing/**/build/**
+
 # Prisma generated client
 packages/database/generated/
 

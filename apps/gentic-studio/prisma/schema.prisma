@@ -193,3 +193,35 @@ model StudioRsiRelease {
   @@map("rsi_releases")
   @@schema("gentic_studio")
 }
+
+/// Painted-door / experiment landing resource (LaunchOS → Studio thin API).
+/// Persisted so create/build/publish work across Cloud Run instances.
+model StudioExperimentLanding {
+  id               String   @id @default(uuid())
+  tenantId         String
+  founderUserId    String
+  slug             String
+  title            String
+  status           String   @default("scaffolding")
+  appUrl          String?
+  repoUrl          String?
+  vercelProjectId  String?
+  agentId          String?
+  runId            String?
+  errorMessage     String?
+  buildComplete    Boolean  @default(false)
+  /// Arm summary for public GET responses
+  armsJson         Json     @default("[]")
+  /// Full create brief (includes ingest token — service-only)
+  briefJson        Json
+  scaffoldSummary  Json?
+  lastPromptPreview String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([slug])
+  @@index([tenantId, founderUserId])
+  @@index([tenantId, status])
+  @@map("experiment_landings")
+  @@schema("gentic_studio")
+}
