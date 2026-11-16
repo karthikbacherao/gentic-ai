@@ -227,3 +227,69 @@ export async function scaffoldGithubRepo(
     commitSha,
   };
 }
+
+/**
+ * Create an empty (auto-init) GitHub repo and commit a flat file tree —
+ * used for painted-door landings scaffolded from packages/mvp-app-template
+ * (not gentic-starter).
+ */
+export async function scaffoldGithubRepoFromFiles(
+  input: {
+    slug: string;
+    title: string;
+    files: Array<{ path: string; content: string }>;
+    commitMessage?: string;
+  },
+  options: { dryRun: boolean },
+): Promise<GitHubScaffoldResult> {
+  const org = getGithubOrg();
+  const repo = `${org}/${input.slug}`;
+  const url = `https://github.com/${repo}`;
+
+  if (options.dryRun || !readEnv('GITHUB_TOKEN')) {
+    return {
+      dryRun: true,
+      repo,
+      url,
+      defaultBranch: 'main',
+      commitSha: `dryrun-${Date.now().toString(16)}`,
+    };
+  }
+
+  const token = readEnv('GITHUB_TOKEN')!;
+
+  const createRes = await fetch(`https://api.github.com/orgs/${org}/repos`, {
+    method: 'POST',
+    headers: githubHeaders(token, true),
+    body: JSON.stringify({
+      name: input.slug,
+      description: input.title.slice(0, 350),
+      private: true,
+      auto_init: true,
+    }),
+  });
+
+  // 422 = already exists — continue and overwrite files
+  if (!createRes.ok && createRes.status !== 422) {
+    const text = await createRes.text();
+    throw new Error(`GitHub create repo failed (${createRes.status}): ${text.slice(0, 400)}`);
+  }
+
+  const defaultBranch = await waitForRepo(token, org, input.slug);
+  const commitSha = await commitFiles(
+    token,
+    org,
+    input.slug,
+    defaultBranch,
+    input.files,
+    input.commitMessage || `studio: experiment landing ${input.slug}`,
+  );
+
+  return {
+    dryRun: false,
+    repo,
+    url,
+    defaultBranch,
+    commitSha,
+  };
+}

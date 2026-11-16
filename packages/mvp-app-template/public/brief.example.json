@@ -1,0 +1,45 @@
+{
+  "title": "Acme Painted Door — ICP-01A",
+  "slug": "acme-icp-01a",
+  "locale": "en",
+  "arms": [
+    {
+      "expId": "EXP-001",
+      "icpId": "ICP-01A",
+      "hypId": "HYP-1",
+      "path": "/e/ICP-01A.1",
+      "utmCampaign": "exp-ICP-01A.1",
+      "copy": {
+        "hero": "Ship faster with a concierge beta",
+        "subhead": "Join the waitlist for early access. This is a painted-door test — no product is live yet.",
+        "proofBullets": [
+          "Built for ops teams drowning in spreadsheets",
+          "Human concierge during beta",
+          "Your feedback shapes what we build next"
+        ],
+        "ctaLabel": "Join the beta waitlist",
+        "waitlistFraming": "Beta waitlist — we will email you when a concierge slot opens. Concierge disclosure: a human may follow up for qualitative interviews.",
+        "surveyQuestions": [
+          "What is your biggest ops pain today?",
+          "What would make you switch tools?",
+          "How soon do you need a solution?"
+        ],
+        "faqAeo": [
+          {
+            "q": "Is the product available today?",
+            "a": "No. This landing measures interest only. Join the waitlist for concierge beta access."
+          },
+          {
+            "q": "Will I be charged?",
+            "a": "No payment is collected on this page."
+          }
+        ],
+        "seo": {
+          "title": "Acme — Concierge beta waitlist",
+          "description": "Painted-door waitlist for Acme ops teams. Concierge beta, no live product yet.",
+          "ogImageHint": "/og-default.png"
+        }
+      }
+    }
+  ]
+}

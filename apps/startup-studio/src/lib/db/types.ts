@@ -69,4 +69,10 @@ export type WaitlistService = {
 
 export type EventsService = {
   track: (input: CreateEventInput) => Promise<DatabaseResponse<EventRecord>>;
+  /** List events for a tenant (newest first). Optional eventType filter. */
+  listByTenant: (input: {
+    tenantId: string;
+    eventTypes?: string[];
+    limit?: number;
+  }) => Promise<DatabaseResponse<EventRecord[]>>;
 };

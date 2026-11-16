@@ -283,5 +283,22 @@ export function createPrismaEventsService(): EventsService {
         return fail('Failed to track event');
       }
     },
+    async listByTenant({ tenantId, eventTypes, limit = 5000 }) {
+      try {
+        const prisma = getPrisma();
+        const rows = await prisma.startupStudioEvent.findMany({
+          where: {
+            tenantId,
+            ...(eventTypes?.length ? { eventType: { in: eventTypes } } : {}),
+          },
+          orderBy: { createdAt: 'desc' },
+          take: limit,
+        });
+        return ok(rows.map(toEvent));
+      } catch (error) {
+        console.error('listByTenant events error', error);
+        return fail('Failed to list events');
+      }
+    },
   };
 }

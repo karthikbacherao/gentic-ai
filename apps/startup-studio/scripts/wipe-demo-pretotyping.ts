@@ -53,6 +53,20 @@ async function main() {
         ],
       },
     }),
+    // Public ingest token index (tenant-scoped, system user)
+    ingestIndexFacts: await prisma.founderWorkspaceFact.deleteMany({
+      where: {
+        tenantId,
+        userId: 'ingest-index',
+        factKey: { startsWith: 'pretotyping.ingest.' },
+      },
+    }),
+    paintedDoorEvents: await prisma.startupStudioEvent.deleteMany({
+      where: {
+        tenantId,
+        eventName: { startsWith: 'pretotyping_' },
+      },
+    }),
   };
 
   await prisma.founderStageProgress.updateMany({

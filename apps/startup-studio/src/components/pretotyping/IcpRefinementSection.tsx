@@ -34,7 +34,7 @@ type Props = {
 
 const STEPS: Array<{ id: ProcessStep; label: string }> = [
   { id: 'matrix', label: '1. Matrix' },
-  { id: 'audit', label: '2. Audit' },
+  { id: 'refine', label: '2. Refine' },
   { id: 'scoring', label: '3. Scoring' },
   { id: 'final_select', label: '4. Final K' },
   { id: 'hypotheses', label: '5. Hypotheses' },
@@ -61,8 +61,14 @@ function nextStepGate(draft: Stage61Draft, from: ProcessStep): string | null {
   return null;
 }
 
+function normalizeProcessStep(raw: string | undefined): ProcessStep {
+  if (raw === 'audit') return 'refine';
+  if ((STEP_ORDER as readonly string[]).includes(raw || '')) return raw as ProcessStep;
+  return 'matrix';
+}
+
 export function IcpRefinementSection({ value, locked, onChange }: Props) {
-  const step = value.processStep || 'matrix';
+  const step = normalizeProcessStep(value.processStep);
   const stepIndex = Math.max(0, STEP_ORDER.indexOf(step));
   const selectedCount = value.formatA.filter((r) => r.status === 'SELECTED_FINAL').length;
   const [stepError, setStepError] = React.useState<string | null>(null);
@@ -137,8 +143,8 @@ export function IcpRefinementSection({ value, locked, onChange }: Props) {
 
   const nextLabel =
     step === 'matrix'
-      ? 'Continue to Audit'
-      : step === 'audit'
+      ? 'Continue to Refine'
+      : step === 'refine'
         ? 'Continue to Scoring'
         : step === 'scoring'
           ? 'Continue to Final K'
@@ -178,12 +184,34 @@ export function IcpRefinementSection({ value, locked, onChange }: Props) {
         <FormatATable rows={value.formatA} locked={locked} onUpdate={updateRow} />
       ) : null}
 
-      {step === 'audit' && value.formatA.length ? (
+      {step === 'refine' && value.formatA.length ? (
         <Stack spacing={1.5}>
-          <Alert severity="info">
-            Stress-test each row: 30s SDR one-liner, zero psychographics, buying center split, exact
-            channels, mutually exclusive Include/Exclude.
-          </Alert>
+          <Alert severity="info">{pretotypingCopy.refineStepHelp}</Alert>
+          <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover' }}>
+            <Typography variant="subtitle2" fontWeight={700} gutterBottom>
+              Examples
+            </Typography>
+            <Typography variant="caption" display="block" fontWeight={700}>
+              Selection Criteria
+            </Typography>
+            <ul style={{ margin: '4px 0 8px', paddingLeft: 18 }}>
+              {pretotypingCopy.selectionCriteriaExamples.map((ex) => (
+                <li key={ex}>
+                  <Typography variant="caption">{ex}</Typography>
+                </li>
+              ))}
+            </ul>
+            <Typography variant="caption" display="block" fontWeight={700}>
+              Elimination Criteria
+            </Typography>
+            <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+              {pretotypingCopy.eliminationCriteriaExamples.map((ex) => (
+                <li key={ex}>
+                  <Typography variant="caption">{ex}</Typography>
+                </li>
+              ))}
+            </ul>
+          </Paper>
           {value.formatA.map((row) => (
             <Paper key={row.icpId} variant="outlined" sx={{ p: 2 }}>
               <Stack spacing={1.5}>
@@ -240,7 +268,43 @@ export function IcpRefinementSection({ value, locked, onChange }: Props) {
                   fullWidth
                   multiline
                   minRows={2}
-                  label="Audit notes / founder answers"
+                  label="Selection Criteria (optional — one INCLUDE rule per line)"
+                  helperText="Who an SDR should include. Prefill is editable; aim for ≥3 measurable rules before lock."
+                  value={(row.selectionCriteria || []).join('\n')}
+                  disabled={locked}
+                  onChange={(e) =>
+                    updateRow(row.icpId, {
+                      selectionCriteria: e.target.value
+                        .split('\n')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+                <TextField
+                  size="small"
+                  fullWidth
+                  multiline
+                  minRows={2}
+                  label="Elimination Criteria (optional — one EXCLUDE rule per line)"
+                  helperText="Hard outs that prevent spend on non-buyers. Keep mutually exclusive vs Selection Criteria."
+                  value={(row.eliminationCriteria || []).join('\n')}
+                  disabled={locked}
+                  onChange={(e) =>
+                    updateRow(row.icpId, {
+                      eliminationCriteria: e.target.value
+                        .split('\n')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+                <TextField
+                  size="small"
+                  fullWidth
+                  multiline
+                  minRows={2}
+                  label="Refine notes / founder answers"
                   value={row.auditNotes || ''}
                   disabled={locked}
                   onChange={(e) => updateRow(row.icpId, { auditNotes: e.target.value })}
@@ -528,8 +592,8 @@ export function FinalIcpComparisonTable({
               ['Trigger / loss', (r) => r.triggerPainQuantifiedLoss],
               ['Buying center', (r) => r.buyingCenterMapping],
               ['Channels', (r) => r.channelsAndSourcing],
-              ['INCLUDE', (r) => r.selectionCriteria.join('; ')],
-              ['EXCLUDE', (r) => r.eliminationCriteria.join('; ')],
+              ['Selection Criteria', (r) => r.selectionCriteria.join('; ')],
+              ['Elimination Criteria', (r) => r.eliminationCriteria.join('; ')],
             ] as Array<[string, (r: (typeof rows)[number]) => string]>
           ).map(([label, getter]) => (
             <TableRow key={label}>

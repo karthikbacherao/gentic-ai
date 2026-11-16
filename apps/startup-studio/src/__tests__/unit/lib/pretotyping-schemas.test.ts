@@ -11,6 +11,13 @@ import {
   validateStage62ForLock,
   type LandingExperimentRow,
 } from '@/lib/pretotyping/artifacts/landing-experiment-schema';
+import {
+  allCopyApproved,
+  computeVerdict,
+  emptyStage63CopyDraft,
+  type LandingCopyPage,
+  validateStage63CopyForApprove,
+} from '@/lib/pretotyping/artifacts/painted-door-schemas';
 import { createStubPretotypingProvider } from '@/lib/pretotyping/provider/stub-provider';
 import type { Phase15IngestPack } from '@/lib/pretotyping/ingest/phase5-ingest';
 
@@ -142,6 +149,36 @@ describe('pretotyping schemas', () => {
       powerNotes: 'notes',
     };
     expect(validateStage62ForLock(draft, ['ICP-01A.1', 'ICP-01B.1'])).toMatch(/blocked/i);
+  });
+
+  it('validates Stage 6.3 copy approve and approval flags', () => {
+    const page = (approved: boolean): LandingCopyPage => ({
+      expId: 'EXP-01A.1',
+      icpId: 'ICP-01A.1',
+      hypId: 'HYP-01A.1',
+      path: '/e/ICP-01A.1',
+      utmCampaign: 'utm_a',
+      hero: 'Hero',
+      subhead: 'Subhead',
+      proofBullets: ['proof'],
+      ctaLabel: 'Join beta waitlist',
+      waitlistFraming: 'Beta waitlist — painted door',
+      surveyQuestions: ['Q1', 'Q2', 'Q3'],
+      faqAeo: [{ q: 'What is this?', a: 'A painted-door test.' }],
+      seo: { title: 'T', description: 'D' },
+      approved,
+    });
+    const draft = { ...emptyStage63CopyDraft(), pages: [page(false)] };
+    expect(validateStage63CopyForApprove(draft)).toBeNull();
+    expect(allCopyApproved(draft)).toBe(false);
+    expect(allCopyApproved({ ...draft, pages: [page(true)] })).toBe(true);
+  });
+
+  it('computes painted-door verdict thresholds', () => {
+    expect(computeVerdict({ signupRate: 0, crHigh: 0 })).toBe('pending');
+    expect(computeVerdict({ signupRate: 0.12, crHigh: 0.07 })).toBe('pass');
+    expect(computeVerdict({ signupRate: 0.05, crHigh: 0.02 })).toBe('fail');
+    expect(computeVerdict({ signupRate: 0.08, crHigh: 0.05 })).toBe('iterate');
   });
 
   it('stub provider returns 6–9 Format A rows from ingest', async () => {

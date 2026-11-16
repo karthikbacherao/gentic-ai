@@ -9,13 +9,7 @@ export type PretotypingScreen = 'explainer' | 'process' | 'report';
 
 type Crumb = { id: PretotypingScreen; label: string };
 
-function crumbsForSection(sectionId: PretotypingCmsSectionId): Crumb[] {
-  if (sectionId === 'painted_door') {
-    return [
-      { id: 'explainer', label: 'Explainer' },
-      { id: 'report', label: 'Coming next' },
-    ];
-  }
+function crumbsForSection(_sectionId: PretotypingCmsSectionId): Crumb[] {
   return [
     { id: 'explainer', label: 'Explainer' },
     { id: 'process', label: 'Process' },

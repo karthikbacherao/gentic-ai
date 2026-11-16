@@ -37,10 +37,19 @@ import {
   emptyStage62Draft,
   type Stage62Draft,
 } from '@/lib/pretotyping/artifacts/landing-experiment-schema';
+import {
+  emptyStage63CopyDraft,
+  emptyStage63DeployDraft,
+  type Stage63CopyDraft,
+  type Stage63DeployDraft,
+} from '@/lib/pretotyping/artifacts/painted-door-schemas';
+import type { FunnelArmAggregate } from '@/lib/pretotyping/painted-door/funnel';
 import { IcpRefinementReport } from './IcpRefinementReport';
 import { IcpRefinementSection } from './IcpRefinementSection';
 import { LandingExperimentReport } from './LandingExperimentReport';
 import { LandingExperimentSection } from './LandingExperimentSection';
+import { PaintedDoorReport } from './PaintedDoorReport';
+import { PaintedDoorSection } from './PaintedDoorSection';
 import {
   PretotypingBreadcrumbs,
   type PretotypingScreen,
@@ -61,11 +70,21 @@ export function PretotypingSectionFlow() {
   const [stage62Locked, setStage62Locked] = React.useState(false);
   const [expSavedRevision, setExpSavedRevision] = React.useState(0);
   const [expEditRevision, setExpEditRevision] = React.useState(0);
+  const [stage63Copy, setStage63Copy] =
+    React.useState<Stage63CopyDraft>(emptyStage63CopyDraft());
+  const [stage63Deploy, setStage63Deploy] =
+    React.useState<Stage63DeployDraft>(emptyStage63DeployDraft());
+  const [phase6Locked, setPhase6Locked] = React.useState(false);
+  const [funnelArms, setFunnelArms] = React.useState<FunnelArmAggregate[]>([]);
 
   const [error, setError] = React.useState<string | null>(null);
   const [loadingState, setLoadingState] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
+  const [building, setBuilding] = React.useState(false);
+  const [approving, setApproving] = React.useState(false);
+  const [funnelRefreshing, setFunnelRefreshing] = React.useState(false);
+  const [lockingPhase6, setLockingPhase6] = React.useState(false);
 
   const sectionIndex = pretotypingStepper.sections.findIndex((s) => s.id === sectionId);
   const ids = pretotypingIds.section(sectionId);
@@ -75,10 +94,15 @@ export function PretotypingSectionFlow() {
     (id: PretotypingCmsSectionId) => {
       if (id === 'icp_refinement') return stage61Locked;
       if (id === 'landing_experiment') return stage62Locked;
+      if (id === 'painted_door') return phase6Locked;
       return false;
     },
-    [stage61Locked, stage62Locked],
+    [stage61Locked, stage62Locked, phase6Locked],
   );
+
+  const qualitativeCount = stage63Copy.qualitativeFollowUps.length;
+  const paintedDoorBusy =
+    generating || saving || building || approving || funnelRefreshing || lockingPhase6;
 
   React.useEffect(() => {
     let cancelled = false;
@@ -90,6 +114,12 @@ export function PretotypingSectionFlow() {
           pretotyping?: { currentStep?: string; currentScreen?: string };
           icpRefinement?: { draft?: Stage61Draft; locked?: boolean };
           landingExperiment?: { draft?: Stage62Draft; locked?: boolean };
+          paintedDoor?: {
+            draft?: Stage63CopyDraft;
+            deploy?: Stage63DeployDraft;
+            locked?: boolean;
+            phase6Locked?: boolean;
+          };
         };
         if (cancelled) return;
         if (data.icpRefinement?.draft) {
@@ -100,6 +130,13 @@ export function PretotypingSectionFlow() {
           setStage62({ ...emptyStage62Draft(), ...data.landingExperiment.draft });
         }
         if (data.landingExperiment?.locked) setStage62Locked(true);
+        if (data.paintedDoor?.draft) {
+          setStage63Copy({ ...emptyStage63CopyDraft(), ...data.paintedDoor.draft });
+        }
+        if (data.paintedDoor?.deploy) {
+          setStage63Deploy({ ...emptyStage63DeployDraft(), ...data.paintedDoor.deploy });
+        }
+        if (data.paintedDoor?.phase6Locked) setPhase6Locked(true);
 
         const step = data.pretotyping?.currentStep;
         const scr = data.pretotyping?.currentScreen;
@@ -110,6 +147,8 @@ export function PretotypingSectionFlow() {
           } else if (data.icpRefinement?.locked && step === 'icp_refinement') {
             setScreen('report');
           } else if (data.landingExperiment?.locked && step === 'landing_experiment') {
+            setScreen('report');
+          } else if (data.paintedDoor?.phase6Locked && step === 'painted_door') {
             setScreen('report');
           }
         }
@@ -122,6 +161,60 @@ export function PretotypingSectionFlow() {
     };
   }, []);
 
+  const refreshFunnel = React.useCallback(async () => {
+    setFunnelRefreshing(true);
+    try {
+      const response = await fetch('/api/pretotyping/steps/painted-door/funnel', {
+        credentials: 'same-origin',
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        arms?: FunnelArmAggregate[];
+      };
+      if (!response.ok) throw new Error(data.error || 'Funnel refresh failed');
+      if (data.arms) setFunnelArms(data.arms);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Funnel refresh failed');
+    } finally {
+      setFunnelRefreshing(false);
+    }
+  }, []);
+
+  const refreshDeployStatus = React.useCallback(async () => {
+    try {
+      const response = await fetch('/api/pretotyping/steps/painted-door/deploy-status', {
+        credentials: 'same-origin',
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        deploy?: Stage63DeployDraft;
+      };
+      if (!response.ok) throw new Error(data.error || 'Deploy status failed');
+      if (data.deploy) setStage63Deploy({ ...emptyStage63DeployDraft(), ...data.deploy });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Deploy status failed');
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (loadingState) return;
+    if (stage63Copy.processStep === 'measure') {
+      void refreshFunnel();
+    }
+  }, [loadingState, stage63Copy.processStep, refreshFunnel]);
+
+  React.useEffect(() => {
+    if (sectionId === 'painted_door' && screen === 'process') {
+      void refreshDeployStatus();
+    }
+  }, [sectionId, screen, refreshDeployStatus]);
+
+  React.useEffect(() => {
+    if (sectionId === 'painted_door' && screen === 'report') {
+      void refreshFunnel();
+    }
+  }, [sectionId, screen, refreshFunnel]);
+
   const goSection = (id: PretotypingCmsSectionId) => {
     if (id === 'landing_experiment' && !stage61Locked) return;
     if (id === 'painted_door' && !stage62Locked) return;
@@ -131,11 +224,119 @@ export function PretotypingSectionFlow() {
   };
 
   const goScreen = (next: PretotypingScreen) => {
-    if (sectionId === 'painted_door' && next === 'process') {
-      setScreen('explainer');
-      return;
-    }
     setScreen(next);
+  };
+
+  const saveStage63Copy = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/pretotyping/steps/painted-door/copy', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft: stage63Copy }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        draft?: Stage63CopyDraft;
+      };
+      if (!response.ok) throw new Error(data.error || 'Save failed');
+      if (data.draft) setStage63Copy({ ...emptyStage63CopyDraft(), ...data.draft });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const generatePaintedDoorCopy = async () => {
+    setGenerating(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/pretotyping/steps/painted-door/copy', {
+        credentials: 'same-origin',
+      });
+      const data = (await response.json()) as { error?: string; draft?: Stage63CopyDraft };
+      if (!response.ok) throw new Error(data.error || 'Generate failed');
+      if (data.draft) setStage63Copy({ ...emptyStage63CopyDraft(), ...data.draft });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Generate failed');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const approvePaintedDoorCopy = async () => {
+    setApproving(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/pretotyping/steps/painted-door/copy', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft: stage63Copy }),
+      });
+      const data = (await response.json()) as { error?: string; draft?: Stage63CopyDraft };
+      if (!response.ok) throw new Error(data.error || 'Approve failed');
+      if (data.draft) setStage63Copy({ ...emptyStage63CopyDraft(), ...data.draft });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Approve failed');
+    } finally {
+      setApproving(false);
+    }
+  };
+
+  const buildPaintedDoorLanding = async () => {
+    setBuilding(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/pretotyping/steps/painted-door/build', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const data = (await response.json()) as {
+        error?: string;
+        deploy?: Stage63DeployDraft;
+        draft?: Stage63CopyDraft;
+      };
+      if (!response.ok) throw new Error(data.error || 'Build failed');
+      if (data.deploy) setStage63Deploy({ ...emptyStage63DeployDraft(), ...data.deploy });
+      if (data.draft) {
+        setStage63Copy({ ...emptyStage63CopyDraft(), ...data.draft });
+      } else {
+        setStage63Copy((prev) => ({ ...prev, processStep: 'build_publish' }));
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Build failed');
+    } finally {
+      setBuilding(false);
+    }
+  };
+
+  const lockPhase6 = async () => {
+    setLockingPhase6(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/pretotyping/steps/painted-door/lock', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          draft: stage63Copy,
+          sampleGateBypass: stage63Copy.sampleGateBypass,
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error || 'Lock failed');
+      await refreshFunnel();
+      setPhase6Locked(true);
+      setScreen('report');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Lock failed');
+    } finally {
+      setLockingPhase6(false);
+    }
   };
 
   const saveDraft = async () => {
@@ -276,11 +477,7 @@ export function PretotypingSectionFlow() {
         {pretotypingStepper.sections.map((section) => (
           <Step
             key={section.id}
-            completed={
-              section.id === 'painted_door'
-                ? false
-                : lockedFor(section.id as PretotypingCmsSectionId)
-            }
+            completed={lockedFor(section.id as PretotypingCmsSectionId)}
           >
             <StepButton
               id={pretotypingIds.stepper.step(section.id)}
@@ -396,9 +593,7 @@ export function PretotypingSectionFlow() {
           <StageStepFooter
             primaryId={ids.continue}
             primaryLabel={pretotypingCopy.continueLabel}
-            onPrimary={() =>
-              setScreen(sectionId === 'painted_door' ? 'report' : 'process')
-            }
+            onPrimary={() => setScreen('process')}
           />
         </>
       ) : null}
@@ -483,6 +678,71 @@ export function PretotypingSectionFlow() {
         </Box>
       ) : null}
 
+      {screen === 'process' && sectionId === 'painted_door' ? (
+        <Box id={ids.form}>
+          <PaintedDoorSection
+            value={stage63Copy}
+            deploy={stage63Deploy}
+            funnelArms={funnelArms}
+            qualitativeCount={qualitativeCount}
+            locked={phase6Locked}
+            onChange={setStage63Copy}
+            onGenerateCopy={() => void generatePaintedDoorCopy()}
+            onApproveCopy={() => void approvePaintedDoorCopy()}
+            onBuild={() => void buildPaintedDoorLanding()}
+            onRefreshFunnel={() => void refreshFunnel()}
+            onContinueToOutcome={() => setScreen('report')}
+            busy={paintedDoorBusy}
+          />
+
+          {!phase6Locked ? (
+            <Box
+              component="footer"
+              sx={{
+                position: 'sticky',
+                bottom: 0,
+                mt: 4,
+                pt: 2,
+                pb: 1,
+                bgcolor: 'background.paper',
+                borderTop: '1px solid',
+                borderColor: 'divider',
+              }}
+            >
+              <Stack direction="row" spacing={1.5} justifyContent="flex-end" flexWrap="wrap">
+                <Button id={ids.back} variant="outlined" onClick={() => setScreen('explainer')}>
+                  Back to explainer
+                </Button>
+                <Button
+                  variant="outlined"
+                  onClick={() => void saveStage63Copy()}
+                  disabled={paintedDoorBusy}
+                >
+                  {saving ? 'Saving…' : pretotypingCopy.saveMeasureLabel}
+                </Button>
+                <Button
+                  id={ids.continue}
+                  variant="contained"
+                  onClick={() => void lockPhase6()}
+                  disabled={paintedDoorBusy}
+                >
+                  {lockingPhase6 ? 'Locking…' : pretotypingCopy.lockPhase6Label}
+                </Button>
+              </Stack>
+            </Box>
+          ) : (
+            <StageStepFooter
+              backId={ids.back}
+              primaryId={ids.continue}
+              backLabel="Back"
+              onBack={() => setScreen('explainer')}
+              primaryLabel="View outcome"
+              onPrimary={() => setScreen('report')}
+            />
+          )}
+        </Box>
+      ) : null}
+
       {screen === 'report' ? (
         <Box id={ids.report}>
           {sectionId === 'icp_refinement' ? <IcpRefinementReport draft={stage61} /> : null}
@@ -490,7 +750,12 @@ export function PretotypingSectionFlow() {
             <LandingExperimentReport draft={stage62} />
           ) : null}
           {sectionId === 'painted_door' ? (
-            <Alert severity="info">{pretotypingCopy.paintedDoorStub}</Alert>
+            <PaintedDoorReport
+              copy={stage63Copy}
+              deploy={stage63Deploy}
+              funnelArms={funnelArms}
+              phase6Locked={phase6Locked}
+            />
           ) : null}
 
           <StageStepFooter
@@ -498,20 +763,16 @@ export function PretotypingSectionFlow() {
             primaryId={ids.continue}
             backLabel={lockedFor(sectionId) ? 'Review process' : 'Back'}
             onBack={() =>
-              setScreen(
-                sectionId === 'painted_door'
-                  ? 'explainer'
-                  : lockedFor(sectionId)
-                    ? 'process'
-                    : 'explainer',
-              )
+              setScreen(lockedFor(sectionId) ? 'process' : 'explainer')
             }
             primaryLabel={
               sectionId === 'icp_refinement'
                 ? pretotypingCopy.proceedToLandingExperiment
                 : sectionId === 'landing_experiment'
                   ? pretotypingCopy.proceedToPaintedDoor
-                  : 'Stay on preview'
+                  : phase6Locked
+                    ? 'MVP unlocked — IDE stays locked'
+                    : 'Stay on preview'
             }
             onPrimary={() => {
               if (sectionId === 'icp_refinement') {
@@ -524,7 +785,8 @@ export function PretotypingSectionFlow() {
             }}
             primaryDisabled={
               (sectionId === 'icp_refinement' && !stage61Locked) ||
-              (sectionId === 'landing_experiment' && !stage62Locked)
+              (sectionId === 'landing_experiment' && !stage62Locked) ||
+              sectionId === 'painted_door'
             }
           />
         </Box>

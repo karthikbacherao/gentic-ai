@@ -2,8 +2,13 @@ import type {
   FinalIcpHypothesis,
   IcpFormatARow,
   IcpFormatBRow,
+  Stage61Draft,
 } from '@/lib/pretotyping/artifacts/icp-schemas';
-import type { LandingExperimentRow } from '@/lib/pretotyping/artifacts/landing-experiment-schema';
+import type {
+  LandingExperimentRow,
+  Stage62Draft,
+} from '@/lib/pretotyping/artifacts/landing-experiment-schema';
+import type { LandingCopyPage } from '@/lib/pretotyping/artifacts/painted-door-schemas';
 import type { Phase15IngestPack } from '@/lib/pretotyping/ingest/phase5-ingest';
 import type { PretotypingGenerationProvider, ProviderResult } from './types';
 
@@ -80,14 +85,16 @@ function buildFormatA(ingest: Phase15IngestPack): IcpFormatARow[] {
           'LinkedIn boolean or directory filter matching firmographics',
         ],
         selectionCriteria: [
-          'Matches firmographic bounds above',
-          'Shows observable workaround spend or hours',
-          'Can be reached through listed channels',
+          `Entity / team matches firmographic bounds for ${seed.name} (size, stage, capital)`,
+          `Active observable spend or workaround hours on: ${friction?.title || 'core friction'}`,
+          'Reachable via named channels (community, LinkedIn boolean, or directory) within 14 days',
+          `Trigger context present now: ${friction?.switchingTrigger || 'urgent workflow bottleneck'}`,
         ],
         eliminationCriteria: [
-          'Already has a live in-house replacement',
-          'Outside geo / stage bounds',
-          'No verifiable spend or time on status quo',
+          'Already shipped a live in-house replacement for this workflow',
+          'Outside geo / stage / capital bounds in the one-line definition',
+          'No verifiable status-quo spend, hours, or public workaround footprint',
+          'Buying center cannot be mapped (no Economic Buyer or Daily User identifiable)',
         ],
         auletHxcScore: Math.min(5, Math.max(1, 2.5 + (seed.painConfirmationPercent || 40) / 40)),
         auletRationale: `Scored from Phase 4 pain confirmation (~${seed.painConfirmationPercent || 0}%) and beachhead accessibility.`,
@@ -186,6 +193,57 @@ function buildExperiments(
   });
 }
 
+function buildLandingCopy(
+  _ingest: Phase15IngestPack,
+  stage61: Stage61Draft,
+  stage62: Stage62Draft,
+): LandingCopyPage[] {
+  return stage62.experiments.map((exp) => {
+    const hyp = stage61.hypotheses.find((h) => h.icpId === exp.icpId);
+    const path = exp.routeOrUtmPlan.startsWith('/')
+      ? exp.routeOrUtmPlan
+      : `/e/${exp.experimentId}`;
+    const utmCampaign = `exp-${exp.experimentId}`;
+    return {
+      expId: exp.experimentId,
+      icpId: exp.icpId,
+      hypId: exp.hypothesisId,
+      path,
+      utmCampaign,
+      hero: exp.messagingOutline.hook,
+      subhead: `${exp.messagingOutline.proof} — join a Beta Waitlist while we validate demand.`,
+      proofBullets: [
+        exp.messagingOutline.proof,
+        hyp?.assumptionA || 'Observable status-quo spend or workaround hours',
+        'Concierge onboarding for early design partners',
+      ],
+      ctaLabel: exp.messagingOutline.cta || 'Join the Beta Waitlist',
+      waitlistFraming:
+        'Beta Waitlist / Concierge — this is a painted-door test; no full product yet.',
+      surveyQuestions: [
+        'What workaround do you use today for this problem?',
+        'How urgent is solving this in the next 30 days?',
+        'Would you take a 20-minute concierge call this week?',
+      ],
+      faqAeo: [
+        {
+          q: 'Is the product live?',
+          a: 'Not yet. This page measures demand via a Beta Waitlist and optional Concierge follow-up.',
+        },
+        {
+          q: 'Who is this for?',
+          a: hyp?.segmentHook || exp.messagingOutline.hook,
+        },
+      ],
+      seo: {
+        title: `${exp.messagingOutline.hook} | Beta Waitlist`,
+        description: exp.messagingOutline.proof.slice(0, 155),
+      },
+      approved: false,
+    };
+  });
+}
+
 export function createStubPretotypingProvider(): PretotypingGenerationProvider {
   return {
     async generateFormatA({ ingest }) {
@@ -203,6 +261,9 @@ export function createStubPretotypingProvider(): PretotypingGenerationProvider {
         data: buildExperiments(ingest, stage61.formatB, hyps),
         provider: 'stub',
       };
+    },
+    async generateLandingCopy({ ingest, stage61, stage62 }) {
+      return { data: buildLandingCopy(ingest, stage61, stage62), provider: 'stub' };
     },
   };
 }

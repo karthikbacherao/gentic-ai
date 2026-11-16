@@ -39,8 +39,10 @@ export const icpFormatARowSchema = z.object({
   triggerPainAndEvent: z.string().min(1),
   buyingCenter: buyingCenterSchema,
   primaryChannels: z.array(z.string().min(1)).min(2),
-  selectionCriteria: z.array(z.string().min(1)).min(3),
-  eliminationCriteria: z.array(z.string().min(1)).min(3),
+  /** Optional while refining; lock requires ≥3 measurable INCLUDE rules. */
+  selectionCriteria: z.array(z.string().min(1)).default([]),
+  /** Optional while refining; lock requires ≥3 measurable EXCLUDE gates. */
+  eliminationCriteria: z.array(z.string().min(1)).default([]),
   auletHxcScore: z.number().min(1).max(5),
   auletRationale: z.string().min(1),
   phase4Signal: z
@@ -65,8 +67,8 @@ export const icpFormatBRowSchema = z.object({
   triggerPainQuantifiedLoss: z.string().min(1),
   buyingCenterMapping: z.string().min(1),
   channelsAndSourcing: z.string().min(1),
-  selectionCriteria: z.array(z.string().min(1)).min(3),
-  eliminationCriteria: z.array(z.string().min(1)).min(3),
+  selectionCriteria: z.array(z.string().min(1)).default([]),
+  eliminationCriteria: z.array(z.string().min(1)).default([]),
 });
 
 export const finalIcpHypothesisSchema = z.object({
@@ -84,16 +86,24 @@ export const finalIcpHypothesisSchema = z.object({
   fatalRisksGuardrail: z.string().min(1),
 });
 
-export const processStepSchema = z.enum([
+export const processStepValues = [
   'matrix',
-  'audit',
+  'refine',
   'scoring',
   'final_select',
   'hypotheses',
-]);
+] as const;
+
+export const processStepSchema = z.enum(processStepValues);
+
+/** Accept legacy `audit` drafts as `refine`. */
+export const processStepInputSchema = z.preprocess(
+  (value) => (value === 'audit' ? 'refine' : value),
+  processStepSchema,
+);
 
 export const stage61DraftSchema = z.object({
-  processStep: processStepSchema.default('matrix'),
+  processStep: processStepInputSchema.default('matrix'),
   formatA: z.array(icpFormatARowSchema).default([]),
   formatB: z.array(icpFormatBRowSchema).default([]),
   hypotheses: z.array(finalIcpHypothesisSchema).default([]),
@@ -105,7 +115,7 @@ export type IcpFormatARow = z.infer<typeof icpFormatARowSchema>;
 export type IcpFormatBRow = z.infer<typeof icpFormatBRowSchema>;
 export type FinalIcpHypothesis = z.infer<typeof finalIcpHypothesisSchema>;
 export type Stage61Draft = z.infer<typeof stage61DraftSchema>;
-export type ProcessStep = z.infer<typeof processStepSchema>;
+export type ProcessStep = (typeof processStepValues)[number];
 
 export function emptyStage61Draft(): Stage61Draft {
   return {
@@ -172,6 +182,14 @@ export function validateStage61ForLock(draft: Stage61Draft): string | null {
   }
   if (!draft.trafficAcknowledgement) {
     return 'Acknowledge traffic / sample-size guidance (N ≥ 93–123 per arm)';
+  }
+  for (const row of finals) {
+    if (row.selectionCriteria.length < 3) {
+      return `Finalist ${row.icpId} needs ≥3 Selection Criteria`;
+    }
+    if (row.eliminationCriteria.length < 3) {
+      return `Finalist ${row.icpId} needs ≥3 Elimination Criteria`;
+    }
   }
   return null;
 }

@@ -141,7 +141,7 @@ Stages below are **side-nav tabs**. Unlock order is strict left-to-right (prereq
 | 5 | **Pretotyping** (Customer Validation) | ICP refine (K=2–3) → LP experiment playbook → Painted Door measure | Hypothesis complete | `Phase_6_Pretotyping_Master_Artifact` |
 | 6 | MVP Build & Launch | Scope cut + soft launch | Pre-GTM gates passed | MVP ship + activation/retention baseline |
 
-> **Build focus:** Tabs 0–4 shipped/MVP (through Hypothesis). Tab 5 Pretotyping docs ready for **6.1 + 6.2** — see [Pretotyping Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pretotyping Technical Design](./Pretotyping-Technical-Design.md). **6.3 Painted Door** deferred; then Phase 7 MVP.
+> **Build focus:** Tabs 0–5 shipped/MVP through Pretotyping **6.1–6.3** (copy → Studio `/api/experiments-landing` → measure → Phase 6 lock → MVP unlock). Live GitHub + Cloud Agent + Vercel when Studio credentials + `STUDIO_EXPERIMENT_LANDING_DRY_RUN=0`. Docs: [Pretotyping Scope](./Pretotyping-Scope-Build-Plan.md) · [Tech](./Pretotyping-Technical-Design.md) · [Experiment Landing API](../../../gentic-studio/docs/design-docs/Experiment-Landing-API.md).
 
 Agent operating mode, pushback intensity, and stage-gate overrides set in Founder Fit govern all later tabs.
 
@@ -187,11 +187,11 @@ Docs: [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypo
 
 | Step | Objective | Framework | Action | Success metric |
 | --- | --- | --- | --- | --- |
-| **6.1 ICP Refinement & Final Hypothesis** | Converge to 2–3 beachhead ICPs + falsifiable hypotheses | YC / HXC / Aulet / Blank / Mom Test slicing / Savoia XYZ | Interactive Format A → audit → score → Format B (K=2–3) + Final ICP Hypotheses | Locked `Stage_6_1_Final_Icp_Hypothesis_Artifact` |
+| **6.1 ICP Refinement & Final Hypothesis** | Converge to 2–3 beachhead ICPs + falsifiable hypotheses | YC / HXC / Aulet / Blank / Mom Test slicing / Savoia XYZ | Interactive Format A → refine → score → Format B (K=2–3) + Final ICP Hypotheses | Locked `Stage_6_1_Final_Icp_Hypothesis_Artifact` |
 | **6.2 Landing Page Experimentation** | Lock testable experiment methodology (no deploy yet) | Dedicated page vs DTR; binomial power; anti-vanity CR_High | Draft → refine → lock playbook per finalist (IV/DV, N, Pass/Iterate/Fail) | Locked `Stage_6_2_Landing_Experiment_Playbook_Artifact` |
-| **6.3 Painted Door Test** *(deferred build)* | Run smoke/fake door + measure + stage gate | Pretotyping (Savoia) / YC fake-it | Copy → generate page → traffic → CR_High + follow-ups | Pass ≥12% signup & ≥7% CR_High → `Phase_6_Pretotyping_Master_Artifact` → unlock MVP |
+| **6.3 Painted Door Test** | Run smoke/fake door + measure + stage gate | Pretotyping (Savoia) / YC fake-it | Copy approve → Studio `/api/experiments-landing` (`mvp-app-template`, path/UTM) → ingest-token CR_High | Hard N gate (+ test bypass); ≥3 follow-ups; encrypted emails → Phase 6 lock → MVP |
 
-Docs: [Pretotyping Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pretotyping Technical Design](./Pretotyping-Technical-Design.md).
+Docs: [Pretotyping Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pretotyping Technical Design](./Pretotyping-Technical-Design.md) · Studio [Experiment Landing API](../../../gentic-studio/docs/design-docs/Experiment-Landing-API.md).
 
 ### Phase E — MVP Build & Launch *(dashboard tab 6 / Phase 7)*
 

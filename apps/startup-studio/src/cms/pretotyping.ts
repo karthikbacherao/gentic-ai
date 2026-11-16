@@ -32,7 +32,7 @@ export const pretotypingIds = {
 export const pretotypingStepper = {
   title: 'Pretotyping',
   description:
-    'Phase 6: refine 2–3 Final ICPs, lock landing-page experiment methodology, then (next) run painted-door tests before MVP.',
+    'Phase 6: refine 2–3 Final ICPs, lock landing-page experiment methodology, then run painted-door tests before MVP.',
   sections: [
     { id: 'icp_refinement', label: 'ICP Refinement & Final Hypothesis' },
     { id: 'landing_experiment', label: 'Landing Page Experimentation' },
@@ -131,7 +131,7 @@ export const pretotypingExplainers: Record<
       caption: 'Interactive refine → 2–3 finals → hypotheses',
       steps: [
         { id: 'matrix', title: 'Matrix', blurb: '6–9 Format A rows' },
-        { id: 'audit', title: 'Audit', blurb: 'SDR + observables' },
+        { id: 'refine', title: 'Refine', blurb: 'SDR + selection/elimination' },
         { id: 'score', title: 'Score', blurb: 'Aulet shortlist' },
         { id: 'final', title: 'Final K', blurb: 'Lock 2–3' },
         { id: 'hyp', title: 'Hypotheses', blurb: 'XYZ per finalist' },
@@ -167,20 +167,26 @@ export const pretotypingExplainers: Record<
   painted_door: {
     title: 'Painted Door Test',
     whyItMatters:
-      'Next: generate copy and pages, run smoke/fake-door traffic, measure CR_High, and gate MVP. This section ships after 6.1 and 6.2.',
+      'Approve experiment copy, publish a measurement-ready landing via Studio, track CR_High with charts and tables, then lock Phase 6 to unlock MVP.',
     methodName: 'Savoia pretotyping / YC fake-it',
-    methodBlurb: 'Coming next — measurement and Phase 7 unlock live here.',
-    example: 'Deferred in this build.',
-    pitfalls: ['Skipping experiment lock before deploying pages'],
-    successMetric: 'Deferred — Phase 6 master lock later.',
+    methodBlurb:
+      'Approve messaging first, publish a Beta Waitlist page, then measure real signups and survey completion—not clicks alone. Meet your sample size, log a few follow-ups, then unlock MVP.',
+    example:
+      'Approve headline and CTA → publish the page → share the URL → Pass when signup ≥12% and survey completion (CR_High) ≥7%.',
+    pitfalls: [
+      'Deploying before copy approval',
+      'Treating CTA clicks as demand',
+      'Skipping qualitative follow-ups',
+    ],
+    successMetric: 'Phase 6 master lock → MVP unlock (IDE stays locked).',
     visual: {
       type: 'process_steps',
-      ariaLabel: 'Painted door placeholder',
-      caption: 'Copy → page → measure → gate (next)',
+      ariaLabel: 'Painted door steps',
+      caption: 'Copy → build → measure → gate',
       steps: [
-        { id: 'copy', title: 'Copy', blurb: 'Generate & refine' },
-        { id: 'page', title: 'Page', blurb: 'Smoke / fake door' },
-        { id: 'measure', title: 'Measure', blurb: 'CR_High' },
+        { id: 'copy', title: 'Copy', blurb: 'Generate & approve' },
+        { id: 'page', title: 'Build', blurb: 'Studio publish' },
+        { id: 'measure', title: 'Measure', blurb: 'Charts + CR_High' },
         { id: 'gate', title: 'Gate', blurb: 'Unlock MVP' },
       ],
     },
@@ -196,13 +202,42 @@ export const pretotypingCopy = {
   lockStage61Label: 'Lock Final ICPs & Hypotheses',
   lockStage62Label: 'Lock Landing Experiment Playbook',
   proceedToLandingExperiment: 'Continue to Landing Page Experimentation',
-  proceedToPaintedDoor: 'Continue to Painted Door (preview)',
-  paintedDoorStub:
-    'Painted Door measurement unlocks after this playbook. Section 6.3 is stubbed for the next build.',
+  proceedToPaintedDoor: 'Continue to Painted Door Test',
+  generateCopyLabel: 'Generate landing copy',
+  approveCopyLabel: 'Approve copy',
+  buildLandingLabel: 'Publish landing page',
+  lockPhase6Label: 'Lock Phase 6 & unlock MVP',
+  saveMeasureLabel: 'Save measure draft',
+  viewMeasurementsLabel: 'View measurements',
+  continueToOutcomeLabel: 'Continue to outcome',
+  paintedDoorCopyHelp:
+    'Draft the headline, CTA, waitlist framing, and survey questions for each experiment. Approve when the messaging feels right — publish comes next.',
+  paintedDoorBuildHelp:
+    'Publish your approved copy as a live Beta Waitlist page (one path per ICP). Share the URL to start collecting visitors.',
+  paintedDoorPublishedNext:
+    'Your page is live. Open measurements to track signups and survey completion, or continue to the outcome summary.',
+  paintedDoorMeasureHelp:
+    'Track visitors → signup → survey completion per experiment. Hit your sample size (or use demo bypass), log at least 3 follow-up conversations, then lock Phase 6.',
+  paintedDoorEmptyCopy: 'Generate copy to edit headlines, CTAs, and FAQ for each experiment.',
+  paintedDoorNoDeploy: 'No landing published yet — approve your copy, then publish.',
+  paintedDoorEmptyFunnel: 'No visitors yet — share your landing URL, then refresh.',
+  sampleGateBypassLabel: 'Demo bypass: allow lock without full sample size / 3 follow-ups',
   trafficAckLabel:
     'I understand each Final ICP arm needs roughly 93–123 unique visitors for 80% power on 12% vs 6%, so we keep K ≤ 3.',
   icpHelp:
-    'Use Continue to move through Matrix → Audit → Scoring → Final K → Hypotheses. After lock, all five steps stay clickable for review.',
+    'Use Continue to move through Matrix → Refine → Scoring → Final K → Hypotheses. After lock, all five steps stay clickable for review.',
+  refineStepHelp:
+    'Tighten each row into an SDR-ready definition. Selection Criteria and Elimination Criteria are optional here (prefilled when available)—edit them so Include and Exclude rules stay mutually exclusive and measurable.',
+  selectionCriteriaExamples: [
+    'Entity registered <6 months; bootstrapped / pre-revenue',
+    'Active paid workaround spend (e.g. hosting, agency quote, SaaS tool) in the last 30 days',
+    'Exact channel match (named Slack, subreddit, or LinkedIn boolean) where they can be reached',
+  ],
+  eliminationCriteriaExamples: [
+    'External VC raised or already has paying customers for this workflow',
+    'In-house replacement already live (CTO / ops owner built it)',
+    'Outside geo, tenure, or capital bounds in the one-line definition',
+  ],
   experimentHelp:
     'Prefill a playbook from your Final ICPs and Top 3 RATs, refine routes/messaging/gates, then save to view readable tables. Deploy happens in Painted Door.',
 } as const;

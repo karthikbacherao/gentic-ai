@@ -115,6 +115,15 @@ export function createMemoryEventsService(): EventsService {
       eventStore.push(record);
       return ok(record);
     },
+    async listByTenant({ tenantId, eventTypes, limit = 5000 }) {
+      let rows = eventStore.filter((e) => e.tenantId === tenantId);
+      if (eventTypes?.length) {
+        const set = new Set(eventTypes);
+        rows = rows.filter((e) => set.has(e.eventType));
+      }
+      rows = [...rows].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+      return ok(rows.slice(0, limit));
+    },
   };
 }
 
