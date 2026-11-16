@@ -30,7 +30,9 @@
     "deploy:skip-env": "bash scripts/deploy.sh --skip-env",
     "test": "vitest run --config vitest.config.mts",
     "test:unit": "vitest run --config vitest.config.mts src/__tests__/unit",
-    "test:unit:watch": "vitest --config vitest.config.mts --watch src/__tests__/unit"
+    "test:unit:watch": "vitest --config vitest.config.mts --watch src/__tests__/unit",
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "test:all": "npm run test:unit && npm run test:integration"
   },
   "dependencies": {
     "@emotion/cache": "^11.11.0",

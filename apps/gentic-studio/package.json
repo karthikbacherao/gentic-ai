@@ -14,7 +14,9 @@
     "db:migrate:dev": "prisma migrate dev --schema prisma/schema.prisma",
     "platform:seed-demo": "node scripts/platform-seed-demo.mjs",
     "test": "vitest run --config vitest.config.mts",
-    "test:unit": "vitest run --config vitest.config.mts src/__tests__/unit"
+    "test:unit": "vitest run --config vitest.config.mts src/__tests__/unit",
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "test:all": "npm run test:unit && npm run test:integration"
   },
   "dependencies": {
     "@cursor/sdk": "1.0.28",

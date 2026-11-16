@@ -208,6 +208,13 @@ export async function triggerExperimentLandingPublish(input: {
       target: ['production', 'preview', 'development'],
     },
     {
+      // Client-readable fallback if a page ever tracks without SSR props.
+      key: 'NEXT_PUBLIC_EVENT_INGEST_URL',
+      value: input.eventIngestUrl,
+      type: 'plain',
+      target: ['production', 'preview', 'development'],
+    },
+    {
       key: 'EXPERIMENT_INGEST_TOKEN',
       value: input.ingestToken,
       type: 'encrypted',

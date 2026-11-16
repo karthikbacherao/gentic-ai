@@ -54,7 +54,22 @@ Client sends `POST` to `EVENT_INGEST_URL` with `Authorization: Bearer <EXPERIMEN
 - `survey_start`
 - `survey_complete`
 
-Payload includes `expId`, `icpId`, `hypId`, `armPath`, `utmCampaign`.
+Canonical ingest body (LaunchOS `/api/pretotyping/events`):
+
+```json
+{
+  "event": "email_submit",
+  "expId": "EXP-…",
+  "icpId": "ICP-…",
+  "hypId": "HYP-…",
+  "anonId": "<localStorage uuid>",
+  "path": "/e/…",
+  "utm": { "campaign": "exp-…" },
+  "email": "you@company.com"
+}
+```
+
+The client also sends `armPath` / `utmCampaign` aliases; LaunchOS normalizes them.
 
 ## Scripts
 

@@ -12,6 +12,7 @@ import {
   hashIngestToken,
   verifyIngestToken,
 } from '@/lib/pretotyping/painted-door/ingest-token';
+import { normalizeIngestEventBody } from '@/lib/pretotyping/painted-door/normalize-ingest-event';
 import { getFact } from '@/lib/workspace-memory/facts';
 
 export const dynamic = 'force-dynamic';
@@ -19,24 +20,39 @@ export const runtime = 'nodejs';
 
 const INGEST_INDEX_USER = 'ingest-index';
 
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Max-Age': '86400',
+};
+
+function json(data: unknown, status = 200) {
+  return NextResponse.json(data, { status, headers: CORS_HEADERS });
+}
+
+/** CORS preflight for cross-origin landings on *.vercel.app */
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 /**
  * Public ingest for published painted-door landings.
  * Auth: Authorization: Bearer <ingestToken>
  */
-
 export async function POST(request: NextRequest) {
   const auth = request.headers.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) {
-    return NextResponse.json({ error: 'Missing ingest token' }, { status: 401 });
+    return json({ error: 'Missing ingest token' }, 401);
   }
 
-  const body = await request.json().catch(() => null);
-  const parsed = pretotypingEventSchema.safeParse(body);
+  const raw = await request.json().catch(() => null);
+  const parsed = pretotypingEventSchema.safeParse(normalizeIngestEventBody(raw));
   if (!parsed.success) {
-    return NextResponse.json(
+    return json(
       { error: 'Invalid event', details: parsed.error.flatten() },
-      { status: 400 },
+      400,
     );
   }
 
@@ -73,7 +89,7 @@ export async function POST(request: NextRequest) {
       tenantId = resolveAppTenantId();
       userId = 'unknown';
     } else {
-      return NextResponse.json({ error: 'Invalid ingest token' }, { status: 401 });
+      return json({ error: 'Invalid ingest token' }, 401);
     }
   }
 
@@ -118,8 +134,8 @@ export async function POST(request: NextRequest) {
   });
 
   if (tracked.success === false) {
-    return NextResponse.json({ error: tracked.error }, { status: 500 });
+    return json({ error: tracked.error }, 500);
   }
 
-  return NextResponse.json({ ok: true, id: tracked.data.id }, { status: 201 });
+  return json({ ok: true, id: tracked.data.id }, 201);
 }

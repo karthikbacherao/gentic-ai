@@ -94,12 +94,15 @@ export function ArmLandingClient({ arm, brief, ingestUrl, ingestToken }: Props) 
       expId: arm.expId,
       icpId: arm.icpId,
       hypId: arm.hypId,
+      ctaLabel: arm.copy.ctaLabel,
     });
     document.getElementById('waitlist')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   const onEmailSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed) return;
     void trackExperimentEvent(trackOpts, {
       event: 'email_submit',
       armPath: arm.path,
@@ -107,7 +110,8 @@ export function ArmLandingClient({ arm, brief, ingestUrl, ingestToken }: Props) 
       expId: arm.expId,
       icpId: arm.icpId,
       hypId: arm.hypId,
-      metadata: { emailDomain: email.split('@')[1] || 'unknown' },
+      email: trimmed,
+      metadata: { emailDomain: trimmed.split('@')[1] || 'unknown' },
     });
     setSubmitted(true);
     setSurveyOpen(true);
@@ -130,6 +134,7 @@ export function ArmLandingClient({ arm, brief, ingestUrl, ingestToken }: Props) 
       expId: arm.expId,
       icpId: arm.icpId,
       hypId: arm.hypId,
+      surveyAnswers: answers,
       metadata: {
         q1Len: answers[0].length,
         q2Len: answers[1].length,
