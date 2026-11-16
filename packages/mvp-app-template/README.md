@@ -1,20 +1,35 @@
 # mvp-app-template
 
-Minimal Next.js 15 App Router scaffold for **painted-door** experiment landings (waitlist, concierge disclosure, 3-question survey, event ingest).
+Minimal Next.js 15 App Router scaffold for **painted-door** experiment landings (multi-section waitlist, concierge disclosure, 3-question survey, event ingest).
 
 Self-contained — no `@repo/ui` dependency so Gentic Studio / LaunchOS can copy or scaffold this package as a standalone repo.
+
+## Stack
+
+- **MUI** (`@mui/material`) for UI
+- Root layout uses **`AppRouterCacheProvider`** from `@mui/material-nextjs/v15-appRouter` (same pattern as `gentic-starter`) + `ThemeProvider` + `CssBaseline`
+- Forms use **visible labels** (`InputLabel` + `OutlinedInput` / helper text) — placeholders are hints only
 
 ## Structure
 
 | Path | Purpose |
 | --- | --- |
+| `src/app/layout.tsx` | App Router root + MUI providers |
+| `src/components/AppProviders.tsx` | `AppRouterCacheProvider` + theme |
 | `src/app/page.tsx` | Lists arms or redirects when there is only one |
-| `src/app/e/[armId]/page.tsx` | Per-arm landing (hero, proof, CTA, waitlist, survey, FAQ) |
+| `src/app/e/[armId]/page.tsx` | Per-arm landing |
+| `src/components/ArmLandingClient.tsx` | Up to 5 sections: hero, problem, solution, waitlist+survey, FAQ |
 | `src/lib/config.ts` | Loads brief from env or `public/brief.json` |
+| `src/lib/sections.ts` | Resolves `copy.sections` or derives them from brief fields |
 | `src/lib/events.ts` | Client helper POSTs measurement events |
 | `src/app/robots.ts` / `sitemap.ts` | SEO stubs driven by brief arms |
 
 Copy `public/brief.example.json` → `public/brief.json` for local dev, or inject config at deploy time.
+
+Optional brief fields:
+
+- `productContext` — product name, problem, audience, value props (fed to the Cloud Agent prompt)
+- `arms[].copy.sections` — up to 5 `{ key, title, body?, bullets? }` blocks
 
 ## Environment variables
 
@@ -53,4 +68,4 @@ npm run typecheck
 
 ## Agent rules
 
-Do **not** add product features beyond waitlist / concierge / survey. Use approved copy from the brief only.
+Expand into a full multi-section landing using MUI + App Router cache. Do **not** add product features beyond waitlist / concierge / survey. Use approved copy + `productContext` from the brief. Persist expanded copy in `copy.sections` (max 5).

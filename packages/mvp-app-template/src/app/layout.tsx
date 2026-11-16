@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { AppProviders } from '@/components/AppProviders';
 import { loadExperimentBrief } from '@/lib/config';
 
 // Brief is file/env-injected per deploy; avoid brittle static prerender for /_not-found.
@@ -26,7 +27,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const brief = loadExperimentBrief();
   return (
     <html lang={brief.locale || 'en'}>
-      <body>{children}</body>
+      <body>
+        <AppProviders>{children}</AppProviders>
+      </body>
     </html>
   );
 }

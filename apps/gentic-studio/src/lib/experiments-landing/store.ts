@@ -11,7 +11,7 @@ const idBySlug = new Map<string, string>();
 
 let prisma: PrismaClient | undefined;
 
-function usePrisma(): boolean {
+function shouldUsePrismaDb(): boolean {
   return getDbMode() === 'prisma';
 }
 
@@ -85,7 +85,7 @@ export async function getLandingById(id: string): Promise<StoredExperimentLandin
   const cached = landingsById.get(id);
   if (cached) return cached;
 
-  if (!usePrisma()) return undefined;
+  if (!shouldUsePrismaDb()) return undefined;
 
   const row = await getPrisma().studioExperimentLanding.findUnique({ where: { id } });
   if (!row) return undefined;
@@ -98,7 +98,7 @@ export async function getLandingIdBySlug(slug: string): Promise<string | undefin
   const cached = idBySlug.get(slug);
   if (cached) return cached;
 
-  if (!usePrisma()) return undefined;
+  if (!shouldUsePrismaDb()) return undefined;
 
   const row = await getPrisma().studioExperimentLanding.findUnique({
     where: { slug },
@@ -112,7 +112,7 @@ export async function getLandingIdBySlug(slug: string): Promise<string | undefin
 export async function saveLanding(record: StoredExperimentLanding): Promise<void> {
   cachePut(record);
 
-  if (!usePrisma()) return;
+  if (!shouldUsePrismaDb()) return;
 
   await getPrisma().studioExperimentLanding.upsert({
     where: { id: record.id },

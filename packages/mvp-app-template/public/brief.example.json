@@ -2,6 +2,19 @@
   "title": "Acme Painted Door — ICP-01A",
   "slug": "acme-icp-01a",
   "locale": "en",
+  "productContext": {
+    "productName": "Acme Ops",
+    "oneLiner": "Cut spreadsheet busywork for ops teams before you buy another tool.",
+    "problem": "Ops teams lose hours every week chasing status across spreadsheets and Slack.",
+    "audience": "Ops leads at mid-market companies",
+    "industry": "B2B operations software",
+    "valueProps": [
+      "Observable status-quo spend",
+      "Human concierge during beta",
+      "Feedback shapes what ships next"
+    ],
+    "differentiation": "Beta Waitlist / Concierge painted-door — demand test, not a live product."
+  },
   "arms": [
     {
       "expId": "EXP-001",

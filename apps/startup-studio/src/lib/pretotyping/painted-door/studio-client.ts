@@ -2,6 +2,23 @@
  * LaunchOS → Gentic Studio Experiment Landing API client.
  */
 
+export type StudioLandingSection = {
+  key: string;
+  title: string;
+  body?: string;
+  bullets?: string[];
+};
+
+export type StudioLandingProductContext = {
+  productName?: string;
+  oneLiner?: string;
+  problem?: string;
+  audience?: string;
+  industry?: string;
+  valueProps?: string[];
+  differentiation?: string;
+};
+
 export type StudioLandingArm = {
   expId: string;
   icpId: string;
@@ -17,6 +34,7 @@ export type StudioLandingArm = {
     surveyQuestions: [string, string, string];
     faqAeo: Array<{ q: string; a: string }>;
     seo: { title: string; description: string; ogImageHint?: string };
+    sections?: StudioLandingSection[];
   };
 };
 
@@ -119,6 +137,7 @@ export async function createStudioExperimentLanding(input: {
   arms: StudioLandingArm[];
   eventIngestUrl: string;
   ingestToken: string;
+  productContext?: StudioLandingProductContext;
 }): Promise<StudioLandingResource> {
   const { ok, status, json } = await studioFetch('/api/experiments-landing', {
     method: 'POST',
@@ -196,6 +215,7 @@ export async function publishExperimentLandingViaStudio(input: {
   arms: StudioLandingArm[];
   eventIngestUrl: string;
   ingestToken: string;
+  productContext?: StudioLandingProductContext;
 }): Promise<{ landing: StudioLandingResource; mode: 'live' | 'dry-run'; warning?: string }> {
   if (!shouldCallLiveStudio()) {
     return {
@@ -216,6 +236,7 @@ export async function publishExperimentLandingViaStudio(input: {
       arms: input.arms,
       eventIngestUrl: input.eventIngestUrl,
       ingestToken: input.ingestToken,
+      productContext: input.productContext,
     });
     landing = await buildStudioExperimentLanding(landing.id);
     landing = await publishStudioExperimentLanding(landing.id);

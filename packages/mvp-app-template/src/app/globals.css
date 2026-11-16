@@ -1,131 +1,16 @@
-:root {
-  --bg: #0b0f14;
-  --card: #141a22;
-  --text: #f4f6f8;
-  --muted: #9aa4b2;
-  --accent: #5b9dff;
-  --border: #2a3441;
-  --success: #3dd68c;
-  font-family:
-    system-ui,
-    -apple-system,
-    Segoe UI,
-    Roboto,
-    Ubuntu,
-    Cantarell,
-    Noto Sans,
-    sans-serif;
+@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap');
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
 }
 
 * {
   box-sizing: border-box;
 }
 
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  line-height: 1.5;
-}
-
 a {
-  color: var(--accent);
-}
-
-main {
-  max-width: 42rem;
-  margin: 0 auto;
-  padding: 2rem 1.25rem 4rem;
-}
-
-h1 {
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
-  line-height: 1.15;
-  margin: 0 0 0.75rem;
-}
-
-.lead {
-  color: var(--muted);
-  font-size: 1.1rem;
-  margin-bottom: 1.5rem;
-}
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1.25rem;
-  margin-bottom: 1rem;
-}
-
-ul.proof {
-  padding-left: 1.25rem;
-  color: var(--muted);
-}
-
-label {
-  display: block;
-  font-size: 0.875rem;
-  margin-bottom: 0.35rem;
-}
-
-input,
-textarea,
-button {
-  font: inherit;
-}
-
-input[type='email'],
-textarea {
-  width: 100%;
-  padding: 0.65rem 0.75rem;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: #0e1319;
-  color: var(--text);
-  margin-bottom: 0.75rem;
-}
-
-button.primary {
-  background: var(--accent);
-  color: #081018;
-  border: none;
-  border-radius: 8px;
-  padding: 0.7rem 1.1rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-button.primary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.disclosure {
-  font-size: 0.8rem;
-  color: var(--muted);
-  margin-top: 0.5rem;
-}
-
-.faq dt {
-  font-weight: 600;
-  margin-top: 0.75rem;
-}
-
-.faq dd {
-  margin: 0.25rem 0 0;
-  color: var(--muted);
-}
-
-.arm-list a {
-  text-decoration: none;
-  display: block;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin-bottom: 0.5rem;
-}
-
-.arm-list a:hover {
-  border-color: var(--accent);
+  color: inherit;
 }

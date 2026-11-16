@@ -37,18 +37,11 @@ export default async function ArmLandingPage({ params }: PageProps) {
   const ingest = getEventIngestConfig(brief);
 
   return (
-    <main>
-      <p className="disclosure">
-        Concierge beta · Painted door measurement · utm_campaign={arm.utmCampaign}
-      </p>
-      <h1>{arm.copy.hero}</h1>
-      <p className="lead">{arm.copy.subhead}</p>
-      <ul className="proof">
-        {(arm.copy.proofBullets || []).map((bullet) => (
-          <li key={bullet}>{bullet}</li>
-        ))}
-      </ul>
-      <ArmLandingClient arm={arm} ingestUrl={ingest.url} ingestToken={ingest.token} />
-    </main>
+    <ArmLandingClient
+      arm={arm}
+      brief={brief}
+      ingestUrl={ingest.url}
+      ingestToken={ingest.token}
+    />
   );
 }

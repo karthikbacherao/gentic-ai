@@ -96,6 +96,30 @@ async function linkGithubRepo(projectId: string, gitRepo: string): Promise<boole
   return ok;
 }
 
+
+async function disableDeploymentProtection(projectId: string): Promise<string | null> {
+  // Team defaults often enable Vercel Authentication (SSO), which forces
+  // visitors to log into Vercel. Painted-door landings must be publicly reachable.
+  const { ok, status, json } = await vercelFetch<{ error?: { message?: string } }>(
+    `/v9/projects/${encodeURIComponent(projectId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        ssoProtection: null,
+        passwordProtection: null,
+      }),
+    },
+  );
+  if (!ok) {
+    return (
+      `Could not disable Vercel Deployment Protection (${status}): ${
+        json?.error?.message || JSON.stringify(json).slice(0, 300)
+      }`
+    );
+  }
+  return null;
+}
+
 async function upsertProjectEnv(
   projectId: string,
   envVars: Array<{ key: string; value: string; type: 'encrypted' | 'plain'; target: EnvTarget[] }>,
@@ -244,6 +268,12 @@ export async function triggerExperimentLandingPublish(input: {
   }
 
   if (!project?.id) throw new Error('Vercel project id missing');
+
+  // Public by default for pretotype traffic (overrides team SSO protection defaults).
+  const protectionWarning = await disableDeploymentProtection(project.id);
+  if (protectionWarning) {
+    gitWarning = `${gitWarning ? `${gitWarning} ` : ''}${protectionWarning}`;
+  }
 
   if (!gitLinked && gitRepo) {
     const linked = await linkGithubRepo(project.id, gitRepo);

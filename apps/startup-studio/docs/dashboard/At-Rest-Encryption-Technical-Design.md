@@ -471,23 +471,98 @@ Exit codes: `0` success; non-zero if `failed > 0`.
 3. Redeploy.
 4. Spot-check: insert artifact → SQL shows `enc:v…`; API still returns JSON.
 
-### 8.3 Re-encrypt to new key version
+### 8.3 Key rotation (KEK)
+
+Ops runbook (commands, Secret Manager, checklist): [At-Rest-Encryption-README.md §6–§8 / §11](./At-Rest-Encryption-README.md). This section is the **design contract** the runbook implements.
+
+#### Goals
+
+| Goal | How |
+| --- | --- |
+| No downtime | Deploy dual keyring first: new writes use `v{n+1}`; old envelopes still decrypt via `LAUNCHOS_DATA_KEK_PRIOR` |
+| No plaintext rewrite | Decrypt with old version → encrypt with current version; **same AAD / field context** |
+| Retire old material | After every encrypted column shows `enc:v{current}`, drop prior map entry; then disable old SM versions |
+
+#### Keyring contract
 
 ```
-for envelope rows with version < current:
-  pt = decrypt(envelope, oldVersion)
-  ct = encrypt(pt, currentVersion)  // same AAD
-  UPDATE
+currentVersion = LAUNCHOS_DATA_KEK_VERSION
+keys[currentVersion] = LAUNCHOS_DATA_KEK
+keys[k] = LAUNCHOS_DATA_KEK_PRIOR[k]  for each prior version still needed
 ```
 
-Safe concurrently with dual decrypt keyring.
+- **Encrypt** always uses `currentVersion` + `LAUNCHOS_DATA_KEK`.
+- **Decrypt** reads `v{n}` from the envelope and looks up `keys.get(n)`; missing → `UnknownKeyVersionError`.
+- Prior map may hold multiple historical versions during staggered re-encrypt.
+
+#### Procedure (normal rotation)
+
+```
+1. Generate NEW_KEK (32-byte base64); add as new Secret Manager version.
+2. Deploy dual keyring:
+     LAUNCHOS_DATA_KEK = NEW_KEK
+     LAUNCHOS_DATA_KEK_VERSION = N+1
+     LAUNCHOS_DATA_KEK_PRIOR = { …existing priors…, "N": OLD_KEK }
+3. Smoke: /api/health shows encryptionKeyVersion = N+1; login + load an artifact stage.
+4. Re-encrypt job (below) until upgraded ≈ 0 for covered tables.
+5. Confirm DB: no (or zero) enc:vN. remaining for every encrypted column.
+6. Redeploy with version N removed from PRIOR (clear PRIOR when empty).
+7. Disable/destroy old SM secret versions only after step 6; keep offline break-glass backup.
+```
+
+**Do not** point `LAUNCHOS_DATA_KEK` at the new key without putting the old key in `PRIOR` first — live `enc:vN` rows become undecryptable.
+
+#### Re-encrypt algorithm (`reencrypt-at-rest-key-version.ts`)
+
+```
+current = LAUNCHOS_DATA_KEK_VERSION
+for each covered row/column:
+  if not isEnvelope(value) or parseEnvelope(value).version >= current:
+    skip
+  else:
+    pt = decrypt(value, ctx)          // uses PRIOR or current via keyring
+    ct = encrypt(pt, ctx)             // writes enc:v{current}
+    UPDATE column = ct
+```
+
+Flags: `--dry-run`. Safe to run while the app serves traffic (dual decrypt). Re-run until `upgraded` is 0.
+
+**MVP script coverage (today):**
+
+| Table / columns | Covered by `db:reencrypt-key-version` |
+| --- | --- |
+| `FounderStageArtifact.payload` | Yes |
+| `FounderWorkspaceFact.value` | Yes |
+| `StartupStudioUser.email`, `.name` | Yes |
+| Waitlist / workspace events / uploads / research jobs | **No** — after KEK bump, re-run backfill helpers or extend the script until those columns show `enc:v{current}` (§15.4) |
+
+#### Verification
+
+1. Health: `encryption: on`, `encryptionKeyVersion` = new version.
+2. SQL spot-check: sample artifacts / facts / users show `enc:v{new}.…`.
+3. Login + dashboard read path still works.
+4. Attempt decrypt of a known old envelope only while PRIOR still contains that version (staging drill).
+
+#### Incident / emergency KEK rotation
+
+Treat as normal rotation **plus**:
+
+1. Assume the old KEK is compromised; rotate immediately (do not wait for a maintenance window).
+2. Keep PRIOR only long enough to finish re-encrypt; retire the compromised version from PRIOR as soon as step 5 is green.
+3. Rotate Cloud Run SA credentials / review Secret Manager accessors if the leak path included runtime identity.
+4. Blind-index key: rotate only if email material or the HMAC key itself may have leaked (separate procedure below).
 
 ### 8.4 Blind-index key rotation (rare)
 
-1. Add `emailHashV2` column **or** maintenance window.
-2. Recompute hashes for all users/waitlist.
-3. Swap unique constraint.
-4. Not part of MVP happy path.
+`LAUNCHOS_DATA_BLIND_INDEX_KEY` is independent of the KEK. Changing it invalidates every `emailHash` until rows are rewritten.
+
+1. Prefer a maintenance window (MVP has no dual-hash period).
+2. Add new blind-index secret version.
+3. Recompute `users.emailHash` / `waitlist.emailHash` with the new HMAC for every row (one-off or extended backfill).
+4. Point env at the new key; remove the old.
+5. Do **not** rotate blind-index on the same cadence as the KEK unless required by incident.
+
+Future hardening (not MVP): `emailHashV2` column + dual lookup, then swap unique constraint and drop v1.
 
 ---
 

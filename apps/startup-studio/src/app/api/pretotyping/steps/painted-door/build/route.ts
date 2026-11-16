@@ -59,6 +59,63 @@ function publicIngestUrl(): string {
   return `${normalized}/api/pretotyping/events`;
 }
 
+
+function buildProductContext(copy: Stage63CopyDraft): {
+  productName: string;
+  oneLiner: string;
+  problem: string;
+  audience: string;
+  valueProps: string[];
+  differentiation: string;
+} {
+  const page = copy.pages[0];
+  const audience =
+    page?.faqAeo.find((f) => /who/i.test(f.q))?.a ||
+    'Early design partners validating demand';
+  return {
+    productName: page?.seo?.title?.split('|')[0]?.trim() || page?.hero || 'LaunchOS Painted Door',
+    oneLiner: page?.subhead || '',
+    problem: page?.proofBullets?.[0] || page?.subhead || '',
+    audience,
+    valueProps: page?.proofBullets || [],
+    differentiation:
+      'Beta Waitlist / Concierge painted-door — measures demand before a full product ships.',
+  };
+}
+
+function defaultLandingSections(page: Stage63CopyDraft['pages'][number]): Array<{
+  key: string;
+  title: string;
+  body?: string;
+  bullets?: string[];
+}> {
+  return [
+    { key: 'hero', title: page.hero, body: page.subhead },
+    {
+      key: 'problem',
+      title: 'The problem',
+      body: page.proofBullets[0] || page.subhead,
+      bullets: page.proofBullets.slice(0, 3),
+    },
+    {
+      key: 'solution',
+      title: 'What early partners get',
+      body: page.subhead,
+      bullets: page.proofBullets.slice(0, 4),
+    },
+    {
+      key: 'waitlist',
+      title: 'Join the Beta Waitlist',
+      body: page.waitlistFraming,
+    },
+    {
+      key: 'faq',
+      title: 'FAQ',
+      body: 'Straight answers for buyers evaluating this painted-door test.',
+    },
+  ];
+}
+
 export async function POST() {
   try {
     const gate = await requireStage63Writable();
@@ -76,6 +133,7 @@ export async function POST() {
     }
 
     const { tokenId, token, tokenHash } = mintIngestToken();
+    const productContext = buildProductContext(copy);
     const arms: StudioLandingArm[] = copy.pages.map((p) => ({
       expId: p.expId,
       icpId: p.icpId,
@@ -99,6 +157,7 @@ export async function POST() {
           description: p.seo?.description?.trim() || p.subhead,
           ...(p.seo?.ogImageHint ? { ogImageHint: p.seo.ogImageHint } : {}),
         },
+        sections: defaultLandingSections(p),
       },
     }));
 
@@ -111,10 +170,11 @@ export async function POST() {
       tenantId: user.tenantId || resolveAppTenantId(),
       founderUserId: user.userId,
       slug,
-      title: 'LaunchOS Painted Door',
+      title: productContext.productName || 'LaunchOS Painted Door',
       arms,
       eventIngestUrl,
       ingestToken: token,
+      productContext,
     });
 
     const deploy: Stage63DeployDraft = {

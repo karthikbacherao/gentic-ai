@@ -1,3 +1,20 @@
+export type ExperimentLandingSection = {
+  key: string;
+  title: string;
+  body?: string;
+  bullets?: string[];
+};
+
+export type ExperimentLandingProductContext = {
+  productName?: string;
+  oneLiner?: string;
+  problem?: string;
+  audience?: string;
+  industry?: string;
+  valueProps?: string[];
+  differentiation?: string;
+};
+
 export type ExperimentLandingArm = {
   expId: string;
   icpId: string;
@@ -13,6 +30,8 @@ export type ExperimentLandingArm = {
     surveyQuestions: [string, string, string];
     faqAeo: Array<{ q: string; a: string }>;
     seo: { title: string; description: string; ogImageHint?: string };
+    /** Optional expanded landing sections (max 5). */
+    sections?: ExperimentLandingSection[];
   };
 };
 
@@ -26,6 +45,8 @@ export type CreateExperimentLandingRequest = {
   eventIngestUrl: string;
   ingestToken: string;
   locale?: string;
+  /** Product/app context so the agent can write full multi-section copy. */
+  productContext?: ExperimentLandingProductContext;
 };
 
 export type ExperimentLandingStatus =

@@ -59,6 +59,7 @@ export async function materializeMvpAppTemplate(input: {
       slug: input.brief.slug,
       locale: input.brief.locale || 'en',
       eventIngestUrl: input.brief.eventIngestUrl,
+      ...(input.brief.productContext ? { productContext: input.brief.productContext } : {}),
       arms: input.brief.arms.map((arm) => ({
         expId: arm.expId,
         icpId: arm.icpId,
@@ -74,6 +75,7 @@ export async function materializeMvpAppTemplate(input: {
           surveyQuestions: arm.copy.surveyQuestions,
           faqAeo: arm.copy.faqAeo,
           seo: arm.copy.seo,
+          ...(arm.copy.sections?.length ? { sections: arm.copy.sections } : {}),
         },
       })),
     },

@@ -1,6 +1,23 @@
 import fs from 'fs';
 import path from 'path';
 
+export type LandingSection = {
+  key: string;
+  title: string;
+  body?: string;
+  bullets?: string[];
+};
+
+export type ProductContext = {
+  productName?: string;
+  oneLiner?: string;
+  problem?: string;
+  audience?: string;
+  industry?: string;
+  valueProps?: string[];
+  differentiation?: string;
+};
+
 export type ExperimentArmCopy = {
   hero: string;
   subhead: string;
@@ -10,6 +27,7 @@ export type ExperimentArmCopy = {
   surveyQuestions: [string, string, string];
   faqAeo: Array<{ q: string; a: string }>;
   seo: { title: string; description: string; ogImageHint?: string };
+  sections?: LandingSection[];
 };
 
 export type ExperimentArm = {
@@ -26,6 +44,7 @@ export type ExperimentBrief = {
   slug?: string;
   locale?: string;
   eventIngestUrl?: string;
+  productContext?: ProductContext;
   arms: ExperimentArm[];
 };
 
@@ -76,6 +95,9 @@ function normalizeArm(raw: Record<string, unknown>): ExperimentArm {
           title: (copyRaw as ExperimentArmCopy).hero,
           description: (copyRaw as ExperimentArmCopy).subhead || '',
         },
+        sections: Array.isArray((copyRaw as ExperimentArmCopy).sections)
+          ? (copyRaw as ExperimentArmCopy).sections
+          : undefined,
       }
     : {
         hero: flatHero || 'Join the Beta Waitlist',
@@ -110,6 +132,7 @@ function parseBriefJson(raw: string, source: string): ExperimentBrief {
     slug?: string;
     locale?: string;
     eventIngestUrl?: string;
+    productContext?: ProductContext;
     arms?: unknown[];
   };
   if (!parsed?.title || !Array.isArray(parsed.arms) || parsed.arms.length === 0) {
@@ -120,6 +143,7 @@ function parseBriefJson(raw: string, source: string): ExperimentBrief {
     slug: parsed.slug,
     locale: parsed.locale,
     eventIngestUrl: parsed.eventIngestUrl,
+    productContext: parsed.productContext,
     arms: parsed.arms.map((arm, idx) => {
       if (!arm || typeof arm !== 'object') {
         throw new Error(`Invalid experiment arm at index ${idx} from ${source}`);

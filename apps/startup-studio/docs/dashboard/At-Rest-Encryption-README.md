@@ -169,7 +169,9 @@ Keep every version that still appears in the database until re-encrypt finishes 
 
 ## 7. Rotate the KEK (normal path)
 
-Do this when you want a new encrypting key without downtime.
+Do this when you want a new encrypting key without downtime. Design contract (keyring, algorithm, coverage gaps, incident path): [At-Rest-Encryption-Technical-Design.md §8.3](./At-Rest-Encryption-Technical-Design.md).
+
+**Order matters:** deploy dual keyring (new encrypt + prior decrypt) → re-encrypt → drop prior. Never swap `LAUNCHOS_DATA_KEK` to a new value without putting the old key in `LAUNCHOS_DATA_KEK_PRIOR` first.
 
 ### Step A — Create the new key
 
@@ -190,7 +192,7 @@ LAUNCHOS_DATA_KEK_PRIOR={"1":"<OLD_KEK>"}   # JSON string
 LAUNCHOS_DATA_ENCRYPTION=on
 ```
 
-Deploy / update env. New writes become `enc:v2.…`. Old `enc:v1.…` still decrypt via prior.
+Deploy / update env. New writes become `enc:v2.…`. Old `enc:v1.…` still decrypt via prior. Confirm health: `"encryptionKeyVersion":2`.
 
 ### Step C — Re-encrypt existing rows to the new version
 
@@ -201,17 +203,22 @@ npm run db:reencrypt-key-version -- --dry-run
 npm run db:reencrypt-key-version
 ```
 
-Script upgrades artifact/fact/user envelopes whose version is **&lt; current**. Re-run until `upgraded` is 0 (or only skips remain).
+Script upgrades **artifact / fact / user** envelopes whose version is **&lt; current**. Re-run until `upgraded` is 0 (or only skips remain).
+
+**Coverage caveat:** waitlist, workspace events, uploads, and research jobs are **not** in this script yet. After a KEK bump, either extend the script or re-encrypt those columns with the same decrypt→encrypt pattern until they show `enc:v{current}`.
 
 ### Step D — Retire the old version
 
-1. Confirm no (or acceptable zero) `enc:v1.` rows remain for encrypted columns.
+1. Confirm no (or acceptable zero) `enc:v1.` rows remain for **all** encrypted columns (not only the three tables above).
 2. Remove `1` from `LAUNCHOS_DATA_KEK_PRIOR` (or clear the var).
 3. Redeploy.
 4. Optionally disable old Secret Manager versions (keep a break-glass backup offline).
 
 **Do not** delete the old KEK from SM until step D is done — otherwise v1 ciphertext becomes unreadable.
 
+### Emergency / compromised KEK
+
+Follow Steps A–D immediately. Keep the compromised version in `PRIOR` only until re-encrypt finishes, then remove it from PRIOR and disable that SM version. If the leak may include the blind-index key or email material, also run §8.
 ---
 
 ## 8. Rotate the blind-index key (rare)
@@ -256,13 +263,15 @@ Prefer **not** rotating blind-index on the same cadence as the KEK.
 ## 11. Checklist — rotation day
 
 - [ ] New KEK generated and stored as new SM version  
-- [ ] Old KEK copied into `LAUNCHOS_DATA_KEK_PRIOR`  
+- [ ] Old KEK copied into `LAUNCHOS_DATA_KEK_PRIOR` **before** swapping current KEK  
 - [ ] `LAUNCHOS_DATA_KEK_VERSION` incremented  
 - [ ] Cloud Run updated; health shows new `encryptionKeyVersion`  
 - [ ] Smoke: login + open a stage with artifacts  
 - [ ] `db:reencrypt-key-version` dry-run then apply  
-- [ ] Spot-check DB for `enc:v{new}.`  
-- [ ] Remove old version from `KEK_PRIOR` only after re-encrypt complete  
+- [ ] Spot-check DB for `enc:v{new}.` on artifacts, facts, users  
+- [ ] Confirm waitlist / events / uploads / research jobs also on `enc:v{new}` (script gap — manual or extended job)  
+- [ ] Remove old version from `KEK_PRIOR` only after re-encrypt complete for all encrypted columns  
+- [ ] Disable old SM version; keep offline break-glass backup  
 
 ---
 

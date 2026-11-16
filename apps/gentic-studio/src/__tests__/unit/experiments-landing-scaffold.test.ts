@@ -42,7 +42,10 @@ describe('experiments-landing scaffold + prompt', () => {
   it('materializes mvp-app-template with injected brief.json', async () => {
     const root = path.resolve(__dirname, '../../../../../');
     const { files, templateRoot } = await materializeMvpAppTemplate({
-      brief,
+      brief: {
+        ...brief,
+        productContext: { productName: 'OpsPilot', problem: 'Busywork' },
+      },
       rootDir: root,
     });
     expect(templateRoot).toContain('mvp-app-template');
@@ -57,15 +60,33 @@ describe('experiments-landing scaffold + prompt', () => {
     };
     expect(parsed.arms[0]?.copy?.hero).toContain('Validate demand first');
     expect(parsed.arms[0]?.hero).toBeUndefined();
+    expect((parsed as { productContext?: { productName?: string } }).productContext?.productName).toBe(
+      'OpsPilot',
+    );
   });
 
   it('builds an agent prompt with ingest URL and arm paths', () => {
-    const prompt = buildExperimentLandingPrompt({ brief });
+    const prompt = buildExperimentLandingPrompt({
+      brief: {
+        ...brief,
+        productContext: {
+          productName: 'OpsPilot',
+          oneLiner: 'Cut busywork for operators',
+          problem: 'Manual status chasing',
+          audience: 'Ops leads',
+        },
+      },
+    });
     expect(prompt).toContain('page_view');
     expect(prompt).toContain(brief.eventIngestUrl);
     expect(prompt).toContain('/e/ICP-01A.1');
     expect(prompt).toContain('Beta Waitlist');
     expect(prompt).toContain('npm run build');
+    expect(prompt).toContain('AppRouterCacheProvider');
+    expect(prompt).toContain('@mui/material');
+    expect(prompt).toContain('3–5 sections');
+    expect(prompt).toContain('OpsPilot');
+    expect(prompt).toContain('visible');
   });
 
   it('dry-run create → build → publish returns ready appUrl', async () => {

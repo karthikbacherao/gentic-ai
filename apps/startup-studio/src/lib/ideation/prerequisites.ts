@@ -28,6 +28,12 @@ export async function requireIdeationUnlocked() {
     };
   }
 
+  // Stage progress is the product source of truth for nav unlock. Ops may set
+  // ideation=active for testing even when FMF gate was red — allow that path.
+  if (ideation.status === 'active') {
+    return session;
+  }
+
   const phase1 = await getLatestArtifact({
     tenantId: session.user.tenantId,
     userId: session.user.userId,

@@ -1,5 +1,22 @@
 import { z } from 'zod';
 
+const sectionSchema = z.object({
+  key: z.string().trim().min(1).max(48),
+  title: z.string().trim().min(1).max(120),
+  body: z.string().trim().max(2000).optional(),
+  bullets: z.array(z.string().trim().min(1).max(280)).max(8).optional(),
+});
+
+const productContextSchema = z.object({
+  productName: z.string().trim().max(120).optional(),
+  oneLiner: z.string().trim().max(280).optional(),
+  problem: z.string().trim().max(500).optional(),
+  audience: z.string().trim().max(280).optional(),
+  industry: z.string().trim().max(120).optional(),
+  valueProps: z.array(z.string().trim().min(1).max(200)).max(8).optional(),
+  differentiation: z.string().trim().max(500).optional(),
+});
+
 const armCopySchema = z.object({
   hero: z.string().trim().min(1),
   subhead: z.string().trim().min(1),
@@ -13,6 +30,7 @@ const armCopySchema = z.object({
     description: z.string().trim().min(1),
     ogImageHint: z.string().trim().optional(),
   }),
+  sections: z.array(sectionSchema).max(5).optional(),
 });
 
 const armSchema = z.object({
@@ -39,6 +57,7 @@ export const createExperimentLandingSchema = z.object({
   eventIngestUrl: z.string().url(),
   ingestToken: z.string().trim().min(8),
   locale: z.string().trim().min(2).max(16).optional(),
+  productContext: productContextSchema.optional(),
 });
 
 export type CreateExperimentLandingInput = z.infer<typeof createExperimentLandingSchema>;
