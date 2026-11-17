@@ -92,7 +92,7 @@ export const mvpPathwayCms = {
   S2: {
     label: 'S2 · Kniberg Vertical Slice',
     blurb:
-      'Draft 1–2 happy-path journeys first (5–7 steps), assign a feature per step, fill glue gaps, then prune credits.',
+      'Draft 1–2 happy-path journeys first (5–7 steps), tag the features each journey spans, then prune credits.',
     bestFit: 'Workflow products where orphan engines are the risk',
     recommended: false,
     featurePriorityMode: 'must_nice' as MvpFeaturePriorityMode,
@@ -181,24 +181,24 @@ export const mvpExplainers: Record<
   candidates: {
     title: 'Candidates + Journeys',
     whyItMatters:
-      'Draft the first happy-path journeys first. Features stay in the background as a guide list you shortlist — Pri/Sev/days come later in Refine.',
+      'Draft happy-path journeys first (user-action steps). Tag Must-Have features on each journey with chips — Pri/Sev/days come later in Refine.',
     methodName: 'Journeys first, then shortlist',
     methodBlurb:
-      'Approve 1–4 journeys, then shortlist the features those journeys need. Pathway S1–S4 only changes how Prefill drafts — the pages stay the same.',
-    example: 'Approve UJ-01 + UJ-02, shortlist FEAT-01…FEAT-04 that appear on those steps.',
+      'Approve 1–4 journeys with feature chips covering every Must-Have, then shortlist. Pathway S1–S4 only changes how Prefill drafts.',
+    example: 'Approve UJ-01 + UJ-02 tagged FEAT-01…FEAT-04, then shortlist those features.',
     pitfalls: [
       'More than 4 journeys before Soft Launch',
-      'Shortlisting features that never appear on a journey',
+      'Continuing to shortlist while Must-Haves are missing from journey chips',
       'Spending time on Pri/Sev before Refine',
     ],
-    successMetric: '≥1 approved journey + ≥1 shortlisted feature',
+    successMetric: 'Every Must-Have tagged on a journey + ≥1 shortlisted feature',
     visual: {
       type: 'process_steps',
       ariaLabel: 'Candidates process',
-      caption: 'Prefill → Draft journeys → Shortlist features → Lock',
+      caption: 'Prefill → Draft journeys + chips → Shortlist → Lock',
       steps: [
         { id: 'gen', title: 'Prefill', blurb: 'Pathway-aware draft' },
-        { id: 'uj', title: 'Journeys', blurb: 'Approve happy paths' },
+        { id: 'uj', title: 'Journeys', blurb: 'Steps + feature chips' },
         { id: 'feat', title: 'Shortlist', blurb: 'Keep / drop features' },
       ],
     },
@@ -290,4 +290,8 @@ export const mvpCopy = {
   enableWoz: 'Enable Wizard-of-Oz / Concierge',
   enableWozHint:
     'Show a Mode column so you can mark rows as concierge or hybrid. That cuts eng days on the meter (hybrid 50%, concierge 0) without dropping the customer promise.',
+  bypassLandingPromiseCheck:
+    'Bypass landing-page promise coverage check (temporary)',
+  bypassLandingPromiseCheckHint:
+    'Allows Final PRD lock when Must-Have features are missing landing-claim upstreamIds. Remove once Refine/Candidates keep promise links.',
 } as const;

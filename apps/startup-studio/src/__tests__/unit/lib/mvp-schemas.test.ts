@@ -48,7 +48,8 @@ describe('mvp schemas', () => {
       journeys: [
         {
           ujId: 'UJ-01',
-          steps: [{ stepId: 'S1', label: 'Do thing', featId: 'FEAT-01' }],
+          steps: [{ stepId: 'S1', label: 'Do thing' }],
+          featIds: ['FEAT-01'],
         },
       ],
       ratCoverage: [{ ratId: 'RAT-1', featIds: ['FEAT-01'] }],

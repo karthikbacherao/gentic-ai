@@ -3,13 +3,14 @@ import { createGoogleGenAIClient } from '@/lib/founder-fit/parse/google-genai-cl
 import { resolveExtractModel } from '@/lib/founder-fit/parse/gemini-quick-extract';
 import {
   featureCandidateSchema,
+  normalizeUserJourneys,
+  recomputeFeatureCredits,
   stage711BoundaryDraftSchema,
   userJourneySchema,
   type FeatureCandidate,
   type Stage711BoundaryDraft,
   type UserJourney,
 } from '@/lib/mvp/artifacts/schemas';
-import { recomputeFeatureCredits } from '@/lib/mvp/artifacts/schemas';
 import {
   ensureMustHaveJourneyCoverage,
   normalizeJourneyAhaOutcomes,
@@ -19,7 +20,7 @@ import { selectPathwayOrDefault } from '@/lib/mvp/pathways/select-default-pathwa
 import { buildCrackChecks } from '@/lib/mvp/ruthless/crack-check';
 import { z } from 'zod';
 import { createStubMvpProvider } from './stub-provider';
-import type { MvpScopingProvider, ProviderResult } from './types';
+import type { MvpScopingProvider } from './types';
 
 function stripJsonFence(raw: string): string {
   const trimmed = raw.trim();
@@ -106,7 +107,8 @@ Return ONLY JSON (no fences):
     "icpId": "",
     "buyingCenterRole": "",
     "trigger": "",
-    "steps": [{ "stepId", "label", "featId?", "conciergeHandoff?" }],
+    "steps": [{ "stepId", "label", "conciergeHandoff?" }],
+    "featIds": ["FEAT-01", "FEAT-02"],
     "ahaOutcome": ""
   }],
   "ratCoverage": [{ "ratId", "featIds": [] }] // S3 only
@@ -122,18 +124,18 @@ User journeys (quality is critical — do not dump feature names):
 - A journey is a chronological happy path for ONE persona: trigger → actions → Aha!.
 - step.label MUST be a short imperative user action (verb-first), e.g.
   "Upload last month's close package", "Review mismatch list", "Export audit-ready pack".
-  Do NOT paste feature names, friction blurbs, landing-page copy, or truncated sentences as labels.
-- step.featId links which feature enables that action (coverage), but the label stays a user action.
-- One step ≈ one clear action. Do not invent steps that only restate the trigger pain.
+  Do NOT paste feature names, friction blurbs, or landing-page copy as labels.
+  Bad: "Period-end consolidation exposing mismatches". Good: "Review mismatches from the close pack".
+- Do NOT put featId on steps. Coverage is journey-level: journey.featIds lists the features
+  this happy path spans (chip labels). Spread Must-Haves across journeys via featIds.
+- One step ≈ one clear user action. Do not invent one step per feature (backlog ≠ journey).
 - trigger = what starts the session (situation), not a metric.
 - ahaOutcome = the product win the persona feels when the journey succeeds
   (e.g. "Audit pack ready with zero unexplained variances").
-  NEVER put painted-door / Soft Launch metrics in ahaOutcome (no conversion %, visitor
-  counts, pilot deposits, design-partner quotas — those belong in Phase 6, not journeys).
-- CRITICAL coverage: every Must-Have (moscow=must, targetRelease=v1.0) MUST appear as
-  featId on ≥1 step. Prefer spreading Must-Haves across 2 journeys rather than one
-  laundry-list of feature names. Concierge/WoZ steps are fine when deliveryMode is
-  concierge/hybrid — still write them as human actions ("Walk partner through first close").
+  NEVER put painted-door / Soft Launch metrics in ahaOutcome.
+- CRITICAL coverage: every Must-Have (moscow=must, targetRelease=v1.0) MUST appear in
+  at least one journey.featIds array. Concierge/WoZ steps stay human actions
+  ("Walk partner through first close").
 `.trim();
 
 const candidatesPayloadSchema = z.object({
@@ -207,11 +209,10 @@ export function createGeminiMvpProvider(): MvpScopingProvider {
           features,
           ensureMustHaveJourneyCoverage(
             features,
-            parsed.data.journeys as UserJourney[],
+            normalizeUserJourneys(parsed.data.journeys as UserJourney[]),
             {
               personaHint: input.ingest.finalIcps[0]?.segmentLabel || input.ingest.targetIcpHint,
               triggerHint: input.ingest.frictions[0]?.switchingTrigger,
-              // Prefer product Aha!, not Phase 6 conversion metrics from xyzNarrative.
               ahaHint: 'Persona completes the core job and sees a clear, trustworthy result',
             },
           ),

@@ -5,6 +5,7 @@ import { upsertFact } from '@/lib/workspace-memory/facts';
 import {
   emptyStage711Draft,
   emptyStage712Draft,
+  normalizeUserJourneys,
   recomputeFeatureCredits,
   stage712CandidatesDraftSchema,
   validateStage712ForLock,
@@ -77,7 +78,7 @@ export async function GET(request: NextRequest) {
     processStep: 'draft_journeys',
     pathwayId: boundary.pathwayId,
     features: recomputeFeatureCredits(result.data.features),
-    journeys: result.data.journeys,
+    journeys: normalizeUserJourneys(result.data.journeys),
     ratCoverage: result.data.ratCoverage,
   };
 
@@ -117,6 +118,7 @@ export async function PUT(request: NextRequest) {
   const draft: Stage712CandidatesDraft = {
     ...base,
     features: recomputeFeatureCredits(base.features as FeatureCandidate[]),
+    journeys: normalizeUserJourneys(base.journeys),
   };
 
   await upsertDraftArtifact({

@@ -1,5 +1,6 @@
 'use client';
 
+import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
@@ -61,7 +62,6 @@ export function JourneyReadableList({ journeys, title = 'User journeys' }: Props
                 <TableRow>
                   <TableCell width={56}>#</TableCell>
                   <TableCell>Step</TableCell>
-                  <TableCell width={120}>Feature</TableCell>
                   <TableCell width={100}>Concierge</TableCell>
                 </TableRow>
               </TableHead>
@@ -70,13 +70,23 @@ export function JourneyReadableList({ journeys, title = 'User journeys' }: Props
                   <TableRow key={step.stepId}>
                     <TableCell>{idx + 1}</TableCell>
                     <TableCell>{step.label}</TableCell>
-                    <TableCell>{step.featId || '—'}</TableCell>
                     <TableCell>{step.conciergeHandoff ? 'Yes' : '—'}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </TableContainer>
+          {(uj.featIds || []).length ? (
+            <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+              {(uj.featIds || []).map((id) => (
+                <Chip key={id} size="small" label={id} variant="outlined" />
+              ))}
+            </Stack>
+          ) : (
+            <Typography variant="caption" color="text.secondary">
+              No features tagged on this journey.
+            </Typography>
+          )}
         </Stack>
       ))}
     </Stack>

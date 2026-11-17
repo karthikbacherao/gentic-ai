@@ -121,7 +121,7 @@ export const boundaryPathwayQuestions: Record<
 
 export const candidatesPathwayIntros: Record<ScopingPathwayId, string> = {
   S1: 'Confirm the wedge, seed Must-Haves from landing promises, draft FEATs, attach journeys, then pre-prune toward budget.',
-  S2: 'Draft UJ-01 / UJ-02 first (5–7 steps), assign or create a FEAT per step, fill glue gaps, then credit-prune.',
+  S2: 'Draft UJ-01 / UJ-02 first (5–7 steps), tag the features each journey spans with chips, then credit-prune.',
   S3: 'Build a RAT × feature coverage matrix; keep rows that test Top 3 RATs or activation; then journeys + prune.',
   S4: 'Score candidates 1–5 on Value / Usability / Feasibility / Viability; keep the high-scoring feasible set.',
 };

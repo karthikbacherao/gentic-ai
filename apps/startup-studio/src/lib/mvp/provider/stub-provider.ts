@@ -163,7 +163,7 @@ function attachJourneyIds(
   return features.map((f) => ({
     ...f,
     journeyIds: journeys
-      .filter((j) => j.steps.some((s) => s.featId === f.featId))
+      .filter((j) => (j.featIds || []).includes(f.featId))
       .map((j) => j.ujId),
   }));
 }
@@ -241,30 +241,8 @@ export function createStubMvpProvider(): MvpScopingProvider {
       let journeys = buildJourneys(ingest, features);
 
       if (pathwayId === 'S2') {
-        // Journey-first: rebuild journeys then ensure every step has a FEAT
+        // Journey-first: rebuild covering journeys (featIds on the journey, not steps).
         journeys = buildJourneys(ingest, features);
-        for (const uj of journeys) {
-          for (const step of uj.steps) {
-            if (step.featId && !features.some((f) => f.featId === step.featId)) {
-              features.push(
-                feat({
-                  featId: step.featId,
-                  name: step.label,
-                  upstreamIds: ['journey-glue'],
-                  valueSummary: `Glue for ${uj.ujId}`,
-                  effortDays: 2,
-                  deliveryMode: 'software',
-                  moscow: 'must',
-                  pri: 'P1',
-                  sev: 'Sev-2',
-                  targetRelease: 'v1.0',
-                  journeyIds: [uj.ujId],
-                  scopeSignal: 'keep',
-                }),
-              );
-            }
-          }
-        }
       }
 
       features = attachJourneyIds(features, journeys);

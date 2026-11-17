@@ -70,20 +70,50 @@ export type FeatureCandidate = {
 export const journeyStepSchema = z.object({
   stepId: z.string().min(1),
   label: z.string().min(1),
-  featId: z.string().optional(),
   conciergeHandoff: z.boolean().optional(),
 });
 
-export const userJourneySchema = z.object({
+/** Keep legacy step.featId long enough for journey-level migration. */
+const journeyStepInputSchema = journeyStepSchema.extend({
+  featId: z.string().optional(),
+});
+
+const userJourneyObjectSchema = z.object({
   ujId: z.string().min(1),
   persona: z.string().default(''),
   icpId: z.string().optional(),
   buyingCenterRole: z.string().optional(),
   trigger: z.string().default(''),
-  steps: z.array(journeyStepSchema).min(1).max(10),
+  steps: z.array(journeyStepInputSchema).min(1).max(10),
   ahaOutcome: z.string().default(''),
+  /**
+   * Feature IDs this happy-path spans (coverage). Not per-step —
+   * shown as chips on the journey card.
+   */
+  featIds: z.array(z.string()).default([]),
   /** Founder approved this journey for Refine / Final PRD. */
   approved: z.boolean().default(false),
+});
+
+export const userJourneySchema = userJourneyObjectSchema.transform((j) => {
+  const legacy = j.steps.map((s) => s.featId).filter((id): id is string => Boolean(id));
+  const featIds = Array.from(new Set([...(j.featIds || []), ...legacy]));
+  const steps = j.steps.map(({ stepId, label, conciergeHandoff }) => ({
+    stepId,
+    label,
+    ...(conciergeHandoff ? { conciergeHandoff: true as const } : {}),
+  }));
+  return {
+    ujId: j.ujId,
+    persona: j.persona,
+    icpId: j.icpId,
+    buyingCenterRole: j.buyingCenterRole,
+    trigger: j.trigger,
+    steps,
+    ahaOutcome: j.ahaOutcome,
+    featIds,
+    approved: j.approved,
+  };
 });
 
 export const fourRiskItemSchema = z.object({
@@ -252,6 +282,8 @@ export const prdDraftSchema = z.object({
     .default({ telemetryEvents: [] }),
   executiveMemoMarkdown: z.string().optional(),
   prdMarkdown: z.string().optional(),
+  /** Temporary: skip landing-promise Must-Have parity on Final PRD lock. */
+  bypassLandingPromiseCheck: z.boolean().default(false),
 });
 
 export type UserJourney = {
@@ -263,10 +295,11 @@ export type UserJourney = {
   steps: Array<{
     stepId: string;
     label: string;
-    featId?: string;
     conciergeHandoff?: boolean;
   }>;
   ahaOutcome: string;
+  /** Feature IDs this journey spans (chip labels / Must-Have coverage). */
+  featIds: string[];
   approved?: boolean;
 };
 export type CrackCheckScenario = {
@@ -345,6 +378,8 @@ export type PrdDraft = {
   };
   executiveMemoMarkdown?: string;
   prdMarkdown?: string;
+  /** Temporary: skip landing-promise Must-Have parity on Final PRD lock. */
+  bypassLandingPromiseCheck?: boolean;
 };
 
 /** Shortlist in Candidates = keep for Refine (not cut). */
@@ -358,6 +393,73 @@ export function shortlistedFeatures(features: FeatureCandidate[]): FeatureCandid
 
 export function approvedJourneys(journeys: UserJourney[]): UserJourney[] {
   return journeys.filter((j) => Boolean(j.approved));
+}
+
+/** Collect feature IDs spanned by journeys (journey-level featIds). */
+export function coveredFeatIdsFromJourneys(journeys: UserJourney[]): Set<string> {
+  const covered = new Set<string>();
+  for (const uj of journeys) {
+    for (const id of uj.featIds || []) {
+      if (id) covered.add(id);
+    }
+  }
+  return covered;
+}
+
+type LegacyJourneyStep = {
+  stepId: string;
+  label: string;
+  featId?: string;
+  conciergeHandoff?: boolean;
+};
+
+type LegacyUserJourney = {
+  ujId: string;
+  persona?: string;
+  icpId?: string;
+  buyingCenterRole?: string;
+  trigger?: string;
+  steps?: LegacyJourneyStep[];
+  ahaOutcome?: string;
+  featIds?: string[];
+  approved?: boolean;
+};
+
+/**
+ * Migrate legacy step.featId onto journey.featIds and strip per-step links.
+ * Safe to run on every read / AI payload.
+ */
+export function normalizeUserJourney(raw: LegacyUserJourney): UserJourney {
+  const legacy: string[] = [];
+  const steps = (raw.steps || []).map((s) => {
+    if (s.featId) legacy.push(s.featId);
+    return {
+      stepId: s.stepId,
+      label: s.label,
+      ...(s.conciergeHandoff ? { conciergeHandoff: true as const } : {}),
+    };
+  });
+  const featIds = Array.from(
+    new Set([...(raw.featIds || []), ...legacy].map((id) => String(id || '').trim()).filter(Boolean)),
+  );
+  return {
+    ujId: raw.ujId,
+    persona: raw.persona || '',
+    icpId: raw.icpId,
+    buyingCenterRole: raw.buyingCenterRole,
+    trigger: raw.trigger || '',
+    steps:
+      steps.length > 0
+        ? steps
+        : [{ stepId: `${raw.ujId || 'UJ'}-S1`, label: 'Complete core workflow' }],
+    ahaOutcome: raw.ahaOutcome || '',
+    featIds,
+    approved: Boolean(raw.approved),
+  };
+}
+
+export function normalizeUserJourneys(journeys: LegacyUserJourney[]): UserJourney[] {
+  return (journeys || []).map((j) => normalizeUserJourney(j));
 }
 
 export function toggleFeatureShortlist(f: FeatureCandidate): FeatureCandidate {
@@ -453,28 +555,16 @@ export function validateStage712ForLock(draft: Stage712CandidatesDraft): string 
   const mustIds = new Set(
     kept.filter((f) => f.moscow === 'must' && f.targetRelease === 'v1.0').map((f) => f.featId),
   );
+  const covered = coveredFeatIdsFromJourneys(journeys);
   if (mustIds.size === 0) {
-    // Candidates phase may not have assigned Must yet — require coverage via any shortlisted feat on journeys
-    const anyCovered = new Set<string>();
-    for (const uj of journeys) {
-      for (const step of uj.steps) {
-        if (step.featId) anyCovered.add(step.featId);
-      }
-    }
-    if (![...kept].some((f) => anyCovered.has(f.featId))) {
-      return 'At least one shortlisted feature should appear on an approved journey step';
+    if (![...kept].some((f) => covered.has(f.featId))) {
+      return 'Tag at least one shortlisted feature onto an approved journey (feature chips)';
     }
     return null;
   }
-  const covered = new Set<string>();
-  for (const uj of journeys) {
-    for (const step of uj.steps) {
-      if (step.featId) covered.add(step.featId);
-    }
-  }
   for (const id of mustIds) {
     if (!covered.has(id)) {
-      return `Must-Have ${id} is not covered by any approved journey step`;
+      return `Must-Have ${id} is not tagged on any approved journey`;
     }
   }
   return null;
@@ -529,7 +619,11 @@ export function validatePrdForLock(
   if (!meter.withinCap) {
     return `Over budget: ${meter.mustHaveSoftwareDays}d / ${meter.mustHaveSoftwareCredits} credits`;
   }
-  if (!landingPromisesCovered(draft.features, boundary.landingPromiseClaims)) {
+  // TODO(mvp-parity): remove bypass once Candidates/Refine keep landing claim ids on Must-Have upstreamIds.
+  if (
+    !draft.bypassLandingPromiseCheck &&
+    !landingPromisesCovered(draft.features, boundary.landingPromiseClaims)
+  ) {
     return 'Landing-page promise claims must remain Must-Have (or demote in Refine with coverage)';
   }
   // Final PRD journeys are already the approved set — do not re-require Candidates
@@ -543,15 +637,10 @@ export function validatePrdForLock(
       .map((f) => f.featId),
   );
   if (mustIds.size === 0) return 'At least one Must-Have v1.0 feature is required';
-  const covered = new Set<string>();
-  for (const uj of draft.journeys) {
-    for (const step of uj.steps) {
-      if (step.featId) covered.add(step.featId);
-    }
-  }
+  const covered = coveredFeatIdsFromJourneys(draft.journeys);
   for (const id of mustIds) {
     if (!covered.has(id)) {
-      return `Must-Have ${id} is not covered by any journey step`;
+      return `Must-Have ${id} is not tagged on any journey`;
     }
   }
   return null;

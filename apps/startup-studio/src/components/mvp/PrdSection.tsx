@@ -1,9 +1,11 @@
 'use client';
 
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { pathwayFeaturePriorityMode } from '@/cms/mvp-scoping';
+import { mvpCopy, pathwayFeaturePriorityMode } from '@/cms/mvp-scoping';
 import type { PrdDraft } from '@/lib/mvp/artifacts/schemas';
 import { FeatureCandidateTable } from './FeatureCandidateTable';
 import { JourneyReadableList } from './JourneyReadableList';
@@ -59,6 +61,26 @@ export function PrdSection({ draft, locked, outcomeView, onChange }: Props) {
                 : undefined
             }
           />
+          <Stack spacing={0.5}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={Boolean(draft.bypassLandingPromiseCheck)}
+                  disabled={!canEdit}
+                  onChange={(e) =>
+                    onChange?.({
+                      ...draft,
+                      bypassLandingPromiseCheck: e.target.checked,
+                    })
+                  }
+                />
+              }
+              label={mvpCopy.bypassLandingPromiseCheck}
+            />
+            <Typography variant="caption" color="text.secondary">
+              {mvpCopy.bypassLandingPromiseCheckHint}
+            </Typography>
+          </Stack>
         </MvpActionPage>
       </Stack>
     );

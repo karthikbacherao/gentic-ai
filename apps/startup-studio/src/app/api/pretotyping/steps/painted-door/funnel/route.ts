@@ -71,10 +71,10 @@ export async function GET() {
     ],
     limit: 8000,
   });
-  if (!eventsRes.success) {
+  const events = eventsRes.success ? eventsRes.data : [];
+  if (eventsRes.success === false) {
     console.error('painted-door funnel listByTenant failed', eventsRes.error);
   }
-  const events = eventsRes.success ? eventsRes.data : [];
   // Prefer founder-scoped events when properties.founderUserId present
   const scoped = events.filter((e) => {
     const props = e.properties as Record<string, unknown> | null;
@@ -91,8 +91,8 @@ export async function GET() {
 
   return NextResponse.json({
     ...funnel,
-    ...(eventsRes.success
-      ? {}
-      : { warning: 'Event list failed — funnel counts may be incomplete.' }),
+    ...(eventsRes.success === false
+      ? { warning: 'Event list failed — funnel counts may be incomplete.' }
+      : {}),
   });
 }

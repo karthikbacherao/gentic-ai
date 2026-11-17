@@ -11,48 +11,42 @@ export function buildCrackChecks(input: {
   const checks: CrackCheckScenario[] = [];
 
   for (const uj of input.journeys) {
-    const missing = uj.steps.filter(
-      (s) => s.featId && mustIds.has(s.featId) === false && !s.conciergeHandoff,
-    );
-    const coveredMust = uj.steps.filter((s) => s.featId && mustIds.has(s.featId));
+    const tagged = (uj.featIds || []).filter(Boolean);
+    const coveredMust = tagged.filter((id) => mustIds.has(id));
+    const nonMust = tagged.filter((id) => !mustIds.has(id));
+
     if (coveredMust.length === 0) {
       checks.push({
         id: `crack-${uj.ujId}-empty`,
-        title: `${uj.ujId} has no Must-Have steps`,
+        title: `${uj.ujId} has no Must-Have tags`,
         severity: 'blocker',
-        description: `Happy path ${uj.ujId} does not include any Must-Have v1.0 features — crack the journey or promote steps.`,
+        description: `Happy path ${uj.ujId} does not tag any Must-Have v1.0 features — add feature chips or promote features.`,
         relatedFeatIds: [],
         relatedUjIds: [uj.ujId],
         resolved: false,
       });
     }
-    if (missing.length) {
+    if (nonMust.length) {
       checks.push({
-        id: `crack-${uj.ujId}-orphan-steps`,
-        title: `${uj.ujId} references non-Must features`,
+        id: `crack-${uj.ujId}-orphan-tags`,
+        title: `${uj.ujId} tags non-Must features`,
         severity: 'warn',
-        description: `Steps point at Should/Could/Won’t features: ${missing.map((m) => m.featId).join(', ')}. Confirm Concierge handoffs or demote the journey.`,
-        relatedFeatIds: missing.map((m) => m.featId!).filter(Boolean),
+        description: `Journey chips include Should/Could/Won’t features: ${nonMust.join(', ')}. Confirm Concierge scope or demote the journey.`,
+        relatedFeatIds: nonMust,
         relatedUjIds: [uj.ujId],
         resolved: false,
       });
     }
   }
 
-  const uncoveredMust = must.filter(
-    (f) =>
-      !input.journeys.some((uj) => uj.steps.some((s) => s.featId === f.featId || s.conciergeHandoff)),
-  );
-  for (const f of uncoveredMust) {
-    const inJourney = input.journeys.some((uj) =>
-      uj.steps.some((s) => s.featId === f.featId),
-    );
+  for (const f of must) {
+    const inJourney = input.journeys.some((uj) => (uj.featIds || []).includes(f.featId));
     if (!inJourney) {
       checks.push({
         id: `crack-feat-${f.featId}`,
         title: `${f.featId} orphan Must-Have`,
         severity: 'blocker',
-        description: `${f.name} is Must-Have but not on any journey — attach it or demote.`,
+        description: `${f.name} is Must-Have but not tagged on any journey — add a chip or demote.`,
         relatedFeatIds: [f.featId],
         relatedUjIds: [],
         resolved: false,
@@ -79,11 +73,11 @@ export function buildCrackChecks(input: {
   if (!checks.length) {
     checks.push({
       id: 'crack-ok',
-      title: 'Happy paths intact',
+      title: 'No blockers detected',
       severity: 'info',
-      description: 'Must-Haves are covered by journeys; no blockers detected.',
+      description: 'Journeys tag Must-Haves and budget shape looks coherent.',
       relatedFeatIds: [],
-      relatedUjIds: input.journeys.map((j) => j.ujId),
+      relatedUjIds: [],
       resolved: true,
     });
   }

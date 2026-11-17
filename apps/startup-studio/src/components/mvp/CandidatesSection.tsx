@@ -2,7 +2,7 @@
 
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
-import MenuItem from '@mui/material/MenuItem';
+import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -11,10 +11,15 @@ import { candidatesPathwayIntros } from '@/cms/mvp-scoping-questionnaires';
 import {
   approvedJourneys,
   shortlistedFeatures,
+  type FeatureCandidate,
   type Stage712CandidatesDraft,
   type UserJourney,
 } from '@/lib/mvp/artifacts/schemas';
-import { createBlankJourney } from '@/lib/mvp/journeys/coverage';
+import {
+  createBlankJourney,
+  missingMustHaveFeatIds,
+  validateJourneysBeforeShortlist,
+} from '@/lib/mvp/journeys/coverage';
 import { FeatureGuideTable } from './FeatureGuideTable';
 import { JourneyReadableList } from './JourneyReadableList';
 import { MvpActionPage } from './MvpActionPage';
@@ -36,14 +41,29 @@ function normalizeStep(
 const MAX_JOURNEYS = 4;
 const MAX_STEPS = 10;
 
+function mustHaveList(features: FeatureCandidate[]): FeatureCandidate[] {
+  return features.filter((f) => f.moscow === 'must' && f.targetRelease === 'v1.0');
+}
+
 export function CandidatesSection({ draft, locked, outcomeView, onChange }: Props) {
   const step = normalizeStep(draft.processStep);
   const canEdit = Boolean(onChange) && !locked && !outcomeView;
+  const missingIds = missingMustHaveFeatIds(draft.features, draft.journeys);
+  const mustList = mustHaveList(draft.features);
 
   const updateJourney = (idx: number, patch: Partial<UserJourney>) => {
     if (!onChange) return;
     const journeys = draft.journeys.map((j, i) => (i === idx ? { ...j, ...patch } : j));
     onChange({ ...draft, journeys });
+  };
+
+  const toggleJourneyFeat = (idx: number, featId: string) => {
+    if (!onChange) return;
+    const uj = draft.journeys[idx];
+    const set = new Set(uj.featIds || []);
+    if (set.has(featId)) set.delete(featId);
+    else set.add(featId);
+    updateJourney(idx, { featIds: Array.from(set) });
   };
 
   const addJourney = () => {
@@ -53,8 +73,8 @@ export function CandidatesSection({ draft, locked, outcomeView, onChange }: Prop
       journeys: [
         ...draft.journeys,
         createBlankJourney(draft.journeys, {
-          personaHint: '',
-          featId: draft.features[0]?.featId,
+          personaHint: draft.journeys[0]?.persona || '',
+          featIds: missingIds.slice(0, 3),
         }),
       ],
     });
@@ -109,10 +129,30 @@ export function CandidatesSection({ draft, locked, outcomeView, onChange }: Prop
 
       <MvpActionPage
         title="Draft user journeys"
-        description="This step is about the first version of happy-path journeys (recommend 2, max 4). Every Must-Have feature should appear on at least one approved journey step. Features stay in the background as a guide — you’ll shortlist them on the next page."
-        callToAction="Edit or add journeys, Approve the ones that belong in the Final PRD, then continue."
+        description="Write happy-path journeys (recommend 2, max 4). Steps are user actions — tag the features each journey spans with chips below. Cover every Must-Have before shortlisting."
+        callToAction="Edit or add journeys, tag feature chips, Approve the ones for the Final PRD, then continue."
       >
         <Stack spacing={2}>
+          {missingIds.length ? (
+            <Alert severity="warning">
+              Missing Must-Have coverage:{' '}
+              {missingIds.map((id) => (
+                <Chip
+                  key={id}
+                  size="small"
+                  color="warning"
+                  label={id}
+                  sx={{ mr: 0.5, mb: 0.5 }}
+                />
+              ))}
+              Tag these on a journey&apos;s feature chips, or add another journey.
+            </Alert>
+          ) : (
+            <Alert severity="success">
+              All Must-Have features are tagged on at least one journey.
+            </Alert>
+          )}
+
           {!draft.journeys.length ? (
             <Typography variant="body2" color="text.secondary">
               {mvpCopy.emptyJourneysHint}
@@ -203,28 +243,6 @@ export function CandidatesSection({ draft, locked, outcomeView, onChange }: Prop
                       updateJourney(idx, { steps });
                     }}
                   />
-                  <TextField
-                    select
-                    label="Feature"
-                    sx={{ minWidth: 140 }}
-                    disabled={!canEdit}
-                    value={s.featId || ''}
-                    onChange={(e) => {
-                      const steps = uj.steps.map((row, i) =>
-                        i === stepIdx
-                          ? { ...row, featId: e.target.value || undefined }
-                          : row,
-                      );
-                      updateJourney(idx, { steps });
-                    }}
-                  >
-                    <MenuItem value="">— none —</MenuItem>
-                    {draft.features.map((f) => (
-                      <MenuItem key={f.featId} value={f.featId}>
-                        {f.featId}
-                      </MenuItem>
-                    ))}
-                  </TextField>
                   {canEdit && uj.steps.length > 1 ? (
                     <Button
                       size="small"
@@ -249,8 +267,7 @@ export function CandidatesSection({ draft, locked, outcomeView, onChange }: Prop
                       ...uj.steps,
                       {
                         stepId: `${uj.ujId}-S${uj.steps.length + 1}`,
-                        label: `Step ${uj.steps.length + 1}`,
-                        featId: draft.features[0]?.featId,
+                        label: '',
                       },
                     ];
                     updateJourney(idx, { steps });
@@ -259,6 +276,39 @@ export function CandidatesSection({ draft, locked, outcomeView, onChange }: Prop
                   {mvpCopy.addJourneyStep}
                 </Button>
               ) : null}
+
+              <Stack spacing={0.75} pt={0.5}>
+                <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                  Features this journey spans
+                </Typography>
+                <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                  {(mustList.length ? mustList : draft.features).map((f) => {
+                    const selected = (uj.featIds || []).includes(f.featId);
+                    const isMissingMust =
+                      f.moscow === 'must' &&
+                      f.targetRelease === 'v1.0' &&
+                      missingIds.includes(f.featId);
+                    return (
+                      <Chip
+                        key={f.featId}
+                        size="small"
+                        label={f.featId}
+                        color={selected ? 'primary' : isMissingMust ? 'warning' : 'default'}
+                        variant={selected ? 'filled' : 'outlined'}
+                        onClick={
+                          canEdit ? () => toggleJourneyFeat(idx, f.featId) : undefined
+                        }
+                        title={f.name}
+                      />
+                    );
+                  })}
+                  {!draft.features.length ? (
+                    <Typography variant="caption" color="text.secondary">
+                      Prefill features first to tag journeys.
+                    </Typography>
+                  ) : null}
+                </Stack>
+              </Stack>
             </Stack>
           ))}
 
@@ -289,8 +339,8 @@ export function CandidatesSection({ draft, locked, outcomeView, onChange }: Prop
           Feature guide (background)
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Skim IDs referenced in journey steps. Shortlisting happens on the next page — no Pri/Sev
-          here. Every Must-Have should appear on an approved journey before lock.
+          Skim IDs for journey chips. Shortlisting is next — no Pri/Sev here. Every Must-Have
+          should be tagged on a journey before you continue.
         </Typography>
         <FeatureGuideTable features={draft.features} locked />
       </Stack>
@@ -307,10 +357,17 @@ export function candidatesPrimaryLabel(
   return 'Lock section';
 }
 
+export type AdvanceCandidatesResult =
+  | Stage712CandidatesDraft
+  | 'lock'
+  | { blocked: string };
+
 export function advanceCandidatesStep(
   draft: Stage712CandidatesDraft,
-): Stage712CandidatesDraft | 'lock' {
+): AdvanceCandidatesResult {
   if (normalizeStep(draft.processStep) === 'draft_journeys') {
+    const blocked = validateJourneysBeforeShortlist(draft.features, draft.journeys);
+    if (blocked) return { blocked };
     return { ...draft, processStep: 'shortlist_features' };
   }
   return 'lock';

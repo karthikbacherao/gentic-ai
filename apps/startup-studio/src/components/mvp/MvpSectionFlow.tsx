@@ -637,7 +637,12 @@ export function MvpSectionFlow() {
               }
               if (sectionId === 'candidates') {
                 const next = advanceCandidatesStep(candidates);
-                if (next !== 'lock') {
+                if (next === 'lock') {
+                  // fall through to lock()
+                } else if ('blocked' in next) {
+                  setError(next.blocked);
+                  return;
+                } else {
                   setCandidates(next);
                   void (async () => {
                     setSaving(true);
