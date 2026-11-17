@@ -10,6 +10,11 @@ import {
   type UserJourney,
 } from '@/lib/mvp/artifacts/schemas';
 import { recomputeFeatureCredits } from '@/lib/mvp/artifacts/schemas';
+import {
+  ensureMustHaveJourneyCoverage,
+  normalizeJourneyAhaOutcomes,
+  normalizeJourneyStepLabels,
+} from '@/lib/mvp/journeys/coverage';
 import { selectPathwayOrDefault } from '@/lib/mvp/pathways/select-default-pathway';
 import { buildCrackChecks } from '@/lib/mvp/ruthless/crack-check';
 import { z } from 'zod';
@@ -109,9 +114,26 @@ Return ONLY JSON (no fences):
 Rules:
 - Estimate effortDays (builder days). Do not invent effortCredits.
 - Landing-promise claims → Must-Have v1.0 P0/Sev-1 unless clearly deferred.
-- Recommend 2 journeys (max 4), 5–7 steps each; every Must-Have on a journey.
 - Pathway S1 wedge-first; S2 journey-first; S3 RAT coverage; S4 include riskScores.
 - Domain-agnostic from context only.
+
+User journeys (quality is critical — do not dump feature names):
+- Recommend 2 journeys (max 4), 5–7 steps each (hard max 10 steps / 4 journeys).
+- A journey is a chronological happy path for ONE persona: trigger → actions → Aha!.
+- step.label MUST be a short imperative user action (verb-first), e.g.
+  "Upload last month's close package", "Review mismatch list", "Export audit-ready pack".
+  Do NOT paste feature names, friction blurbs, landing-page copy, or truncated sentences as labels.
+- step.featId links which feature enables that action (coverage), but the label stays a user action.
+- One step ≈ one clear action. Do not invent steps that only restate the trigger pain.
+- trigger = what starts the session (situation), not a metric.
+- ahaOutcome = the product win the persona feels when the journey succeeds
+  (e.g. "Audit pack ready with zero unexplained variances").
+  NEVER put painted-door / Soft Launch metrics in ahaOutcome (no conversion %, visitor
+  counts, pilot deposits, design-partner quotas — those belong in Phase 6, not journeys).
+- CRITICAL coverage: every Must-Have (moscow=must, targetRelease=v1.0) MUST appear as
+  featId on ≥1 step. Prefer spreading Must-Haves across 2 journeys rather than one
+  laundry-list of feature names. Concierge/WoZ steps are fine when deliveryMode is
+  concierge/hybrid — still write them as human actions ("Walk partner through first close").
 `.trim();
 
 const candidatesPayloadSchema = z.object({
@@ -180,7 +202,21 @@ export function createGeminiMvpProvider(): MvpScopingProvider {
       const parsed = candidatesPayloadSchema.safeParse(result.json);
       if (!parsed.success) return fallback;
       const features = recomputeFeatureCredits(parsed.data.features as FeatureCandidate[]);
-      const journeys = parsed.data.journeys as UserJourney[];
+      const journeys = normalizeJourneyAhaOutcomes(
+        normalizeJourneyStepLabels(
+          features,
+          ensureMustHaveJourneyCoverage(
+            features,
+            parsed.data.journeys as UserJourney[],
+            {
+              personaHint: input.ingest.finalIcps[0]?.segmentLabel || input.ingest.targetIcpHint,
+              triggerHint: input.ingest.frictions[0]?.switchingTrigger,
+              // Prefer product Aha!, not Phase 6 conversion metrics from xyzNarrative.
+              ahaHint: 'Persona completes the core job and sees a clear, trustworthy result',
+            },
+          ),
+        ),
+      );
       const ratCoverage = parsed.data.ratCoverage?.map((row) => ({
         ratId: String(row.ratId || ''),
         featIds: Array.isArray(row.featIds) ? row.featIds.map(String) : [],

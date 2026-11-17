@@ -50,8 +50,13 @@ export function aggregatePaintedDoorFunnel(input: {
     const playbook = expById.get(page.expId);
     const playbookN = playbook?.minSampleN ?? 123;
     const armEvents = input.events.filter((e) => {
-      const expId = propString(e.properties as Record<string, unknown> | null, 'expId');
-      return expId === page.expId || (e.path && page.path && e.path.includes(page.path));
+      const props = e.properties as Record<string, unknown> | null;
+      const expId = propString(props, 'expId');
+      const icpId = propString(props, 'icpId');
+      if (expId && expId === page.expId) return true;
+      if (icpId && icpId === page.icpId) return true;
+      if (e.path && page.path && e.path.includes(page.path)) return true;
+      return false;
     });
 
     const uniqueByStage = (eventType: string) => {

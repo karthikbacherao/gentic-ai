@@ -71,6 +71,9 @@ export async function GET() {
     ],
     limit: 8000,
   });
+  if (!eventsRes.success) {
+    console.error('painted-door funnel listByTenant failed', eventsRes.error);
+  }
   const events = eventsRes.success ? eventsRes.data : [];
   // Prefer founder-scoped events when properties.founderUserId present
   const scoped = events.filter((e) => {
@@ -86,5 +89,10 @@ export async function GET() {
     experiments: stage62.experiments,
   });
 
-  return NextResponse.json(funnel);
+  return NextResponse.json({
+    ...funnel,
+    ...(eventsRes.success
+      ? {}
+      : { warning: 'Event list failed — funnel counts may be incomplete.' }),
+  });
 }

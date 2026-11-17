@@ -78,8 +78,14 @@ export async function POST(request: NextRequest) {
         artifactKey: STAGE63_DEPLOY_ARTIFACT_KEY,
       });
       if (art) {
-        const payload = art.payload as { draft?: Stage63DeployDraft };
-        deploy = { ...emptyStage63DeployDraft(), ...(payload.draft || {}) };
+        const payload = art.payload as {
+          draft?: Stage63DeployDraft;
+          locked?: Stage63DeployDraft;
+        };
+        deploy = {
+          ...emptyStage63DeployDraft(),
+          ...(payload.locked || payload.draft || {}),
+        };
       }
     }
   }

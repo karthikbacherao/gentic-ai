@@ -89,6 +89,10 @@ function toWaitlist(row: {
   };
 }
 
+/**
+ * Analytics rows predate at-rest encryption (marketing landing page_view / cta_click).
+ * Always dual-read so fail-closed global policy cannot wipe the whole funnel list.
+ */
 function toEvent(row: {
   id: string;
   tenantId: string;
@@ -101,6 +105,23 @@ function toEvent(row: {
   properties: Prisma.JsonValue | null;
   createdAt: Date;
 }): EventRecord {
+  const uaCtx = eventAnalyticsCtx(row.tenantId, 'userAgent', row.sessionId);
+  const propsCtx = eventAnalyticsCtx(row.tenantId, 'properties', row.sessionId);
+  let userAgent: string | null = null;
+  let properties: Record<string, unknown> | null = null;
+  try {
+    userAgent = decodeNullableString(row.userAgent, uaCtx, 'dual-read');
+  } catch (error) {
+    console.warn('event userAgent decode skipped', row.id, error);
+  }
+  try {
+    properties =
+      row.properties == null
+        ? null
+        : asMetadata(decodeStoredJson(row.properties, propsCtx, 'dual-read'));
+  } catch (error) {
+    console.warn('event properties decode skipped', row.id, error);
+  }
   return {
     id: row.id,
     tenantId: row.tenantId,
@@ -109,19 +130,8 @@ function toEvent(row: {
     eventName: row.eventName,
     path: row.path,
     referrer: row.referrer,
-    userAgent: decodeNullableString(
-      row.userAgent,
-      // Bind to sessionId only (row id unknown at encrypt time).
-      eventAnalyticsCtx(row.tenantId, 'userAgent', row.sessionId),
-    ),
-    properties: asMetadata(
-      row.properties == null
-        ? null
-        : decodeStoredJson(
-            row.properties,
-            eventAnalyticsCtx(row.tenantId, 'properties', row.sessionId),
-          ),
-    ),
+    userAgent,
+    properties,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -294,7 +304,16 @@ export function createPrismaEventsService(): EventsService {
           orderBy: { createdAt: 'desc' },
           take: limit,
         });
-        return ok(rows.map(toEvent));
+        // Per-row decode: one corrupt/legacy row must not zero painted-door Measure.
+        const events: EventRecord[] = [];
+        for (const row of rows) {
+          try {
+            events.push(toEvent(row));
+          } catch (error) {
+            console.warn('listByTenant skipped event row', row.id, error);
+          }
+        }
+        return ok(events);
       } catch (error) {
         console.error('listByTenant events error', error);
         return fail('Failed to list events');

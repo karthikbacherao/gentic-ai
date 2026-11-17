@@ -15,6 +15,7 @@ import { personaGuardrailsFor } from '@/lib/mvp/guardrails/persona-pushback';
 import type { Phase67IngestPack } from '@/lib/mvp/ingest/phase6-ingest';
 import { selectPathwayOrDefault } from '@/lib/mvp/pathways/select-default-pathway';
 import type { ScopingPathwayId } from '@/lib/mvp/pathways/types';
+import { buildCoveringJourneys } from '@/lib/mvp/journeys/coverage';
 import { buildCrackChecks } from '@/lib/mvp/ruthless/crack-check';
 import type { MvpScopingProvider, ProviderResult } from './types';
 
@@ -135,48 +136,24 @@ function buildJourneys(
   ingest: Phase67IngestPack,
   features: FeatureCandidate[],
 ): UserJourney[] {
-  const must = features.filter((f) => f.moscow === 'must' && f.targetRelease === 'v1.0');
-  const icps = ingest.finalIcps.slice(0, 2);
-  const journeys: UserJourney[] = [];
+  const personaHints = [
+    ...ingest.finalIcps.map((i) => i.segmentLabel).filter(Boolean),
+    ingest.targetIcpHint,
+  ].filter(Boolean) as string[];
 
-  for (let i = 0; i < Math.max(icps.length, 1) && i < 2; i += 1) {
-    const icp = icps[i];
-    const slice = must.slice(0, Math.min(5, must.length));
-    const steps = slice.map((f, si) => ({
-      stepId: `S${i + 1}-${si + 1}`,
-      label: f.name,
-      featId: f.featId,
-      conciergeHandoff: f.deliveryMode === 'concierge',
-    }));
-    if (steps.length < 5 && must[0]) {
-      while (steps.length < 5) {
-        steps.push({
-          stepId: `S${i + 1}-${steps.length + 1}`,
-          label: 'Confirm outcome / export',
-          featId: must[0].featId,
-          conciergeHandoff: false,
-        });
-      }
-    }
-    journeys.push({
-      ujId: `UJ-0${i + 1}`,
-      persona: icp?.segmentLabel || ingest.targetIcpHint || 'Beachhead persona',
-      icpId: icp?.icpId,
+  return buildCoveringJourneys(features, {
+    personaHints: personaHints.length ? personaHints : ['Beachhead persona'],
+    triggerHint: ingest.frictions[0]?.switchingTrigger || 'Acute workflow failure',
+    ahaHint: ingest.xyzNarrative || 'Core Aha! delivered end-to-end',
+    preferredJourneyCount: Math.min(2, Math.max(1, personaHints.length || 2)),
+  }).map((j, i) => {
+    const icp = ingest.finalIcps[i];
+    return {
+      ...j,
+      icpId: icp?.icpId || j.icpId,
       buyingCenterRole: icp?.buyingCenterRole || 'Economic Buyer / Daily User',
-      trigger: ingest.frictions[0]?.switchingTrigger || 'Acute workflow failure',
-      steps,
-      ahaOutcome: ingest.xyzNarrative || 'Core Aha! delivered end-to-end',
-      approved: false,
-    });
-  }
-
-  const withJourneyIds = features.map((f) => ({
-    ...f,
-    journeyIds: journeys.filter((j) => j.steps.some((s) => s.featId === f.featId)).map((j) => j.ujId),
-  }));
-  void withJourneyIds;
-
-  return journeys;
+    };
+  });
 }
 
 function attachJourneyIds(
