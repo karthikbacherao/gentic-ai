@@ -30,7 +30,7 @@ export const pretotypingIds = {
 } as const;
 
 export const pretotypingStepper = {
-  title: 'Pretotyping',
+  title: 'Customer Validation',
   description:
     'Phase 6: refine 2–3 Final ICPs, lock landing-page experiment methodology, then run painted-door tests before MVP.',
   sections: [

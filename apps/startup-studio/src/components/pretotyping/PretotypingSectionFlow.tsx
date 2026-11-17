@@ -363,7 +363,7 @@ export function PretotypingSectionFlow() {
       await refreshFunnel();
       setPhase6Locked(true);
       setScreen('report');
-      // Refresh dashboard layout + nav so MVP Launch unlocks immediately.
+      // Refresh dashboard layout + nav so MVP Scoping & PRD unlocks immediately.
       window.dispatchEvent(new Event('launchos:stage-progress-changed'));
       router.refresh();
     } catch (e) {

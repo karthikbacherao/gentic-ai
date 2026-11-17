@@ -14,7 +14,7 @@ export default async function MvpPage() {
   });
   const mvp = progress.find((row) => row.stageId === 'mvp');
   if (!mvp || mvp.status === 'locked') {
-    return <LockedStagePage title="MVP Launch" />;
+    return <LockedStagePage title="MVP Scoping & PRD" />;
   }
 
   return <MvpSectionFlow />;

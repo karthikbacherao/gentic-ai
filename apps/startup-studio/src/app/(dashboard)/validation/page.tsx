@@ -14,7 +14,7 @@ export default async function ValidationPage() {
   });
   const validation = progress.find((row) => row.stageId === 'validation');
   if (!validation || validation.status === 'locked') {
-    return <LockedStagePage title="Validation" />;
+    return <LockedStagePage title="Problem Validation" />;
   }
 
   return <ProblemValidationSectionFlow />;

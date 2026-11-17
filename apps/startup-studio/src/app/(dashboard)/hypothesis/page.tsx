@@ -14,7 +14,7 @@ export default async function HypothesisPage() {
   });
   const hypothesis = progress.find((row) => row.stageId === 'hypothesis');
   if (!hypothesis || hypothesis.status === 'locked') {
-    return <LockedStagePage title="Hypothesis" />;
+    return <LockedStagePage title="Prob/Solution Hypothesis" />;
   }
 
   return <HypothesisSectionFlow />;

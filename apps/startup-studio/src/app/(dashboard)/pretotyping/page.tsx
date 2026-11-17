@@ -14,7 +14,7 @@ export default async function PretotypingPage() {
   });
   const pretotyping = progress.find((row) => row.stageId === 'pretotyping');
   if (!pretotyping || pretotyping.status === 'locked') {
-    return <LockedStagePage title="Pretotyping" />;
+    return <LockedStagePage title="Customer Validation" />;
   }
 
   return <PretotypingSectionFlow />;
