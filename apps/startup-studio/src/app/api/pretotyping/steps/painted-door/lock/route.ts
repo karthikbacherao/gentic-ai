@@ -16,8 +16,11 @@ import {
 import {
   emptyStage63CopyDraft,
   emptyStage63DeployDraft,
+  formatStage63CopyParseError,
+  normalizeStage63CopyDraft,
   stage63CopyDraftSchema,
   validatePhase6Lock,
+  validateQualitativeFollowUpsComplete,
   type Stage63CopyDraft,
   type Stage63DeployDraft,
 } from '@/lib/pretotyping/artifacts/painted-door-schemas';
@@ -56,14 +59,41 @@ export async function POST(request: NextRequest) {
   });
   let copy = unwrap<Stage63CopyDraft>(copyArt, emptyStage63CopyDraft);
   if (body.draft) {
-    const parsed = stage63CopyDraftSchema.safeParse(body.draft);
+    // Prefer client measure edits (follow-ups / bypass) merged onto stored pages so
+    // lock still works if the browser draft drifted from the approved artifact.
+    const incoming = body.draft as Partial<Stage63CopyDraft>;
+    const merged: Stage63CopyDraft = {
+      ...copy,
+      ...incoming,
+      pages:
+        Array.isArray(incoming.pages) && incoming.pages.length > 0
+          ? incoming.pages
+          : copy.pages,
+      qualitativeFollowUps: Array.isArray(incoming.qualitativeFollowUps)
+        ? incoming.qualitativeFollowUps
+        : copy.qualitativeFollowUps,
+      sampleGateBypass:
+        typeof incoming.sampleGateBypass === 'boolean'
+          ? incoming.sampleGateBypass
+          : copy.sampleGateBypass,
+      processStep: incoming.processStep || copy.processStep || 'measure',
+    };
+    const normalized = normalizeStage63CopyDraft(merged);
+    const followUpErr = validateQualitativeFollowUpsComplete(normalized.qualitativeFollowUps);
+    if (followUpErr) {
+      return NextResponse.json({ error: followUpErr }, { status: 400 });
+    }
+    const parsed = stage63CopyDraftSchema.safeParse(normalized);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid copy/measure draft', details: parsed.error.flatten() },
+        {
+          error: formatStage63CopyParseError(parsed.error),
+          details: parsed.error.flatten(),
+        },
         { status: 400 },
       );
     }
-    copy = parsed.data;
+    copy = parsed.data as Stage63CopyDraft;
   }
   if (typeof body.sampleGateBypass === 'boolean') {
     copy = { ...copy, sampleGateBypass: body.sampleGateBypass };

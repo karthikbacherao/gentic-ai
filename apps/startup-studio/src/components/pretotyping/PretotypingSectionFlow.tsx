@@ -17,6 +17,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import { useRouter } from 'next/navigation';
 import {
   acceleratorFrameworkRows,
   powerPortfolioRows,
@@ -60,6 +61,7 @@ function isSectionId(value: string | undefined | null): value is PretotypingCmsS
 }
 
 export function PretotypingSectionFlow() {
+  const router = useRouter();
   const [sectionId, setSectionId] =
     React.useState<PretotypingCmsSectionId>('icp_refinement');
   const [screen, setScreen] = React.useState<PretotypingScreen>('explainer');
@@ -329,20 +331,41 @@ export function PretotypingSectionFlow() {
     setLockingPhase6(true);
     setError(null);
     try {
+      const incomplete = stage63Copy.qualitativeFollowUps.findIndex(
+        (fu) =>
+          !fu.expId?.trim() ||
+          !fu.contactEmail?.trim() ||
+          !fu.contactedAt?.trim() ||
+          !fu.notes?.trim(),
+      );
+      if (incomplete >= 0 && !stage63Copy.sampleGateBypass) {
+        throw new Error(
+          `Follow-up ${incomplete + 1}: fill EXP, contact, date, and notes before locking (or enable demo bypass).`,
+        );
+      }
+      if (stage63Copy.qualitativeFollowUps.length < 3 && !stage63Copy.sampleGateBypass) {
+        throw new Error('Log at least 3 qualitative follow-ups (or enable demo bypass).');
+      }
       const response = await fetch('/api/pretotyping/steps/painted-door/lock', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          draft: stage63Copy,
+          draft: { ...stage63Copy, processStep: 'measure' },
           sampleGateBypass: stage63Copy.sampleGateBypass,
         }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        mvpUnlocked?: boolean;
+      };
       if (!response.ok) throw new Error(data.error || 'Lock failed');
       await refreshFunnel();
       setPhase6Locked(true);
       setScreen('report');
+      // Refresh dashboard layout + nav so MVP Launch unlocks immediately.
+      window.dispatchEvent(new Event('launchos:stage-progress-changed'));
+      router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Lock failed');
     } finally {

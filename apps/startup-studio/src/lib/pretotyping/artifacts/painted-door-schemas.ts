@@ -6,35 +6,43 @@ export const paintedDoorProcessStepSchema = z.enum([
   'measure',
 ]);
 
-export const landingCopyPageSchema = z.object({
-  expId: z.string().min(1),
-  icpId: z.string().min(1),
-  hypId: z.string().min(1),
-  path: z.string().min(1),
-  utmCampaign: z.string().min(1),
-  hero: z.string().min(1),
-  subhead: z.string().min(1),
-  proofBullets: z.array(z.string().min(1)).min(1),
-  ctaLabel: z.string().min(1),
-  waitlistFraming: z.string().min(1),
-  surveyQuestions: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1)]),
-  faqAeo: z
-    .array(z.object({ q: z.string().min(1), a: z.string().min(1) }))
-    .min(1),
-  seo: z.object({
-    title: z.string().min(1),
-    description: z.string().min(1),
-    ogImageHint: z.string().optional(),
-  }),
-  approved: z.boolean().default(false),
-});
+export const landingCopyPageSchema = z
+  .object({
+    expId: z.string().min(1),
+    icpId: z.string().min(1),
+    hypId: z.string().min(1),
+    path: z.string().min(1),
+    utmCampaign: z.string().min(1),
+    hero: z.string().min(1),
+    subhead: z.string().min(1),
+    proofBullets: z.array(z.string().min(1)).min(1),
+    ctaLabel: z.string().min(1),
+    waitlistFraming: z.string().min(1),
+    /** Prefer exactly 3; coerce longer arrays down so edited drafts still lock. */
+    surveyQuestions: z
+      .array(z.string().min(1))
+      .min(3)
+      .transform((qs) => [qs[0], qs[1], qs[2]] as [string, string, string]),
+    faqAeo: z
+      .array(z.object({ q: z.string().min(1), a: z.string().min(1) }))
+      .min(1),
+    seo: z.object({
+      title: z.string().min(1),
+      description: z.string().min(1),
+      ogImageHint: z.string().optional(),
+    }),
+    approved: z.boolean().default(false),
+  })
+  /** Allow Studio extras (sections / productContext) without failing lock. */
+  .passthrough();
 
 export const qualitativeFollowUpSchema = z.object({
   id: z.string().min(1),
   expId: z.string().min(1),
-  contactEmail: z.string().email().or(z.string().min(1)),
-  contactedAt: z.string().min(1),
-  notes: z.string().min(1),
+  /** Name or email — founders often log a contact label before a real address. */
+  contactEmail: z.string().trim().min(1, 'Contact email or name is required'),
+  contactedAt: z.string().trim().min(1, 'Contact date is required'),
+  notes: z.string().trim().min(1, 'Follow-up notes are required'),
 });
 
 export const stage63CopyDraftSchema = z.object({
@@ -174,6 +182,72 @@ export function allCopyApproved(draft: Stage63CopyDraft): boolean {
   return draft.pages.length > 0 && draft.pages.every((p) => p.approved);
 }
 
+/** Strip empty strings that break Zod min(1) arrays after UI edits. */
+export function normalizeStage63CopyDraft(input: Stage63CopyDraft): Stage63CopyDraft {
+  return {
+    ...input,
+    pages: (input.pages || []).map((page) => ({
+      ...page,
+      proofBullets: (page.proofBullets || []).map((b) => b.trim()).filter(Boolean),
+      surveyQuestions: (
+        Array.isArray(page.surveyQuestions)
+          ? page.surveyQuestions
+          : ['', '', '']
+      )
+        .map((q) => String(q || '').trim())
+        .filter(Boolean)
+        .concat(['What workaround do you use today?', 'How urgent is this?', 'Would you take a concierge call?'])
+        .slice(0, 3) as [string, string, string],
+      faqAeo: (page.faqAeo || [])
+        .map((f) => ({ q: (f.q || '').trim(), a: (f.a || '').trim() }))
+        .filter((f) => f.q && f.a),
+      hero: (page.hero || '').trim(),
+      subhead: (page.subhead || '').trim(),
+      ctaLabel: (page.ctaLabel || '').trim(),
+      waitlistFraming: (page.waitlistFraming || '').trim(),
+      seo: {
+        title: (page.seo?.title || '').trim() || 'Beta Waitlist',
+        description: (page.seo?.description || '').trim() || page.subhead || 'Painted-door test',
+        ogImageHint: page.seo?.ogImageHint,
+      },
+    })),
+    qualitativeFollowUps: (input.qualitativeFollowUps || []).map((fu) => ({
+      ...fu,
+      expId: (fu.expId || '').trim(),
+      contactEmail: (fu.contactEmail || '').trim(),
+      contactedAt: (fu.contactedAt || '').trim(),
+      notes: (fu.notes || '').trim(),
+    })),
+  };
+}
+
+/** Human-readable Zod issues for API error responses. */
+export function formatStage63CopyParseError(error: z.ZodError): string {
+  const parts = error.issues.slice(0, 6).map((issue) => {
+    const path = issue.path.length ? issue.path.join('.') : 'draft';
+    return `${path}: ${issue.message}`;
+  });
+  const more = error.issues.length > 6 ? ` (+${error.issues.length - 6} more)` : '';
+  return parts.length
+    ? `Invalid copy/measure draft — ${parts.join('; ')}${more}`
+    : 'Invalid copy/measure draft';
+}
+
+export function validateQualitativeFollowUpsComplete(
+  followUps: QualitativeFollowUp[],
+): string | null {
+  if (!followUps.length) return null;
+  for (let i = 0; i < followUps.length; i += 1) {
+    const fu = followUps[i];
+    const label = `Follow-up ${i + 1}`;
+    if (!fu.expId?.trim()) return `${label}: pick an experiment arm`;
+    if (!fu.contactEmail?.trim()) return `${label}: add contact email or name`;
+    if (!fu.contactedAt?.trim()) return `${label}: add contact date`;
+    if (!fu.notes?.trim()) return `${label}: add interview notes`;
+  }
+  return null;
+}
+
 export function validatePhase6Lock(input: {
   copy: Stage63CopyDraft;
   deploy: Stage63DeployDraft;
@@ -193,6 +267,8 @@ export function validatePhase6Lock(input: {
   if (input.copy.qualitativeFollowUps.length < 3 && !input.copy.sampleGateBypass) {
     return 'Log at least 3 qualitative follow-ups (or enable test bypass)';
   }
+  const followUpErr = validateQualitativeFollowUpsComplete(input.copy.qualitativeFollowUps);
+  if (followUpErr) return followUpErr;
   for (const arm of input.funnelArms) {
     const sampleMet = arm.visitors >= arm.playbookN;
     if (!sampleMet && !input.copy.sampleGateBypass) {

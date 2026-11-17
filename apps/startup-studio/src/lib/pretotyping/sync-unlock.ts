@@ -51,7 +51,7 @@ export async function syncPretotypingUnlock(input: {
         userId: input.userId,
         stageId: 'mvp',
         status: 'active',
-        currentStep: null,
+        currentStep: 'boundary',
         currentScreen: 'explainer',
       });
     }

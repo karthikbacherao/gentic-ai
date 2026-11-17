@@ -93,22 +93,53 @@ function NavList({
   );
 }
 
+const DEFAULT_STAGE_STATUS: Record<string, StageStatus> = {
+  founder_fit: 'active',
+  ideation: 'locked',
+  market_research: 'locked',
+  validation: 'locked',
+  hypothesis: 'locked',
+  pretotyping: 'locked',
+  mvp: 'locked',
+};
+
 export function LaunchOsShell({
   children,
   user,
-  stageStatusById = {
-    founder_fit: 'active',
-    ideation: 'locked',
-    market_research: 'locked',
-    validation: 'locked',
-    hypothesis: 'locked',
-    pretotyping: 'locked',
-    mvp: 'locked',
-  },
+  stageStatusById = DEFAULT_STAGE_STATUS,
 }: Props) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const router = useRouter();
   const [loggingOut, setLoggingOut] = React.useState(false);
+  // Keep nav in sync when layout re-fetches after stage locks (router.refresh),
+  // and when client code asks for a progress re-sync.
+  const [navStatus, setNavStatus] = React.useState(stageStatusById);
+  React.useEffect(() => {
+    setNavStatus(stageStatusById);
+  }, [stageStatusById]);
+
+  const refreshNavStatus = React.useCallback(async () => {
+    try {
+      const response = await fetch('/api/dashboard/progress', { credentials: 'same-origin' });
+      if (!response.ok) return;
+      const data = (await response.json()) as {
+        stageStatusById?: Record<string, StageStatus>;
+      };
+      if (data.stageStatusById) setNavStatus(data.stageStatusById);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  React.useEffect(() => {
+    const onProgressChanged = () => {
+      void refreshNavStatus();
+    };
+    window.addEventListener('launchos:stage-progress-changed', onProgressChanged);
+    return () => {
+      window.removeEventListener('launchos:stage-progress-changed', onProgressChanged);
+    };
+  }, [refreshNavStatus]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -197,7 +228,7 @@ export function LaunchOsShell({
         }}
       >
         <Toolbar sx={{ minHeight: FRAME_HEIGHT }} />
-        <NavList stageStatusById={stageStatusById} onNavigate={() => setMobileOpen(false)} />
+        <NavList stageStatusById={navStatus} onNavigate={() => setMobileOpen(false)} />
       </Drawer>
 
       <Box sx={{ display: 'flex', flex: 1, pt: `${FRAME_HEIGHT}px`, minHeight: 0 }}>
@@ -221,7 +252,7 @@ export function LaunchOsShell({
               NAVIGATION
             </Typography>
           </Box>
-          <NavList stageStatusById={stageStatusById} />
+          <NavList stageStatusById={navStatus} />
         </Box>
 
         <Box

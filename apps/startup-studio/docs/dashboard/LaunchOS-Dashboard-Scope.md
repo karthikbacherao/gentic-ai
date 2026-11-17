@@ -3,7 +3,7 @@
 **App:** `apps/startup-studio` (LaunchOS)  
 **Audience:** Founders validating Day 0 → MVP with an agent-native co-founder workspace  
 **Status:** Draft for MVP planning  
-**Related:** [Founder Fit Assessment — Scope & Build Plan](./Founder-Fit-Assessment-Scope-Build-Plan.md) · [MVP Technical Design](./LaunchOS-Dashboard-MVP-Design.md) · [Ideation — Scope & Build Plan](./Ideation-Scope-Build-Plan.md) · [Ideation — Technical Design](./Ideation-Technical-Design.md) · [Market Research — Scope & Build Plan](./Market-Research-Scope-Build-Plan.md) · [Market Research — Technical Design](./Market-Research-Technical-Design.md) · [Problem Validation — Scope & Build Plan](./Problem-Validation-Scope-Build-Plan.md) · [Problem Validation — Technical Design](./Problem-Validation-Technical-Design.md) · [Hypothesis — Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypothesis — Technical Design](./Hypothesis-Technical-Design.md) · [Pretotyping — Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pretotyping — Technical Design](./Pretotyping-Technical-Design.md) · [At-Rest Encryption — Scope & Build Plan](./At-Rest-Encryption-Scope-Build-Plan.md) · [At-Rest Encryption — Technical Design](./At-Rest-Encryption-Technical-Design.md) · [At-Rest Encryption — Ops README](./At-Rest-Encryption-README.md)
+**Related:** [Founder Fit Assessment — Scope & Build Plan](./Founder-Fit-Assessment-Scope-Build-Plan.md) · [MVP Technical Design](./LaunchOS-Dashboard-MVP-Design.md) · [Ideation — Scope & Build Plan](./Ideation-Scope-Build-Plan.md) · [Ideation — Technical Design](./Ideation-Technical-Design.md) · [Market Research — Scope & Build Plan](./Market-Research-Scope-Build-Plan.md) · [Market Research — Technical Design](./Market-Research-Technical-Design.md) · [Problem Validation — Scope & Build Plan](./Problem-Validation-Scope-Build-Plan.md) · [Problem Validation — Technical Design](./Problem-Validation-Technical-Design.md) · [Hypothesis — Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypothesis — Technical Design](./Hypothesis-Technical-Design.md) · [Pretotyping — Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pretotyping — Technical Design](./Pretotyping-Technical-Design.md) · [MVP Scoping — Scope & Build Plan](./Mvp-Scoping-Scope-Build-Plan.md) · [MVP Scoping — Technical Design](./Mvp-Scoping-Technical-Design.md) · [At-Rest Encryption — Scope & Build Plan](./At-Rest-Encryption-Scope-Build-Plan.md) · [At-Rest Encryption — Technical Design](./At-Rest-Encryption-Technical-Design.md) · [At-Rest Encryption — Ops README](./At-Rest-Encryption-README.md)
 
 ---
 
@@ -197,8 +197,10 @@ Docs: [Pretotyping Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pr
 
 | Step | Objective | Framework | Action | Success metric |
 | --- | --- | --- | --- | --- |
-| **7.1 Scope Reduction** | Absolute minimum to prove core hypothesis | YC “do things that don’t scale” | Ruthlessly cut to single “Aha!” moment | Time-to-launch **30–45 days** from eng start (or tighter runway override) |
+| **7.1 MVP Scoping & Scope Reduction** | Absolute minimum cohesive product for the core “Aha!” | Pathways **S1–S4** (default S1 YC wedge) · Kniberg · Ries · MoSCoW · Cagan | Boundary + pathway → pathway-driven candidates/journeys → ruthless editor → editable MVP PRD | Must-Have ≤ **100 credits ≈ 45 builder days** (estimate in days); PRD locked |
 | **7.2 Soft Launch & Iteration** | Measure real engagement | Build–Measure–Learn | Hand-hold first 10–50 users; track DAU/WAU | Baseline activation + **>40% WAU** retention on core feature (14-day) |
+
+Docs (7.1): [MVP Scoping Scope & Build Plan](./Mvp-Scoping-Scope-Build-Plan.md) · [MVP Scoping Technical Design](./Mvp-Scoping-Technical-Design.md).
 
 ---
 
@@ -244,7 +246,10 @@ Stage_6_1_Final_Icp_Hypothesis_Artifact
 Stage_6_2_Landing_Experiment_Playbook_Artifact
         │
         ▼
-Phase_6_Pretotyping_Master_Artifact  ──► unlocks MVP (Phase 7)   *(6.3 deferred)*
+Phase_6_Pretotyping_Master_Artifact  ──► unlocks MVP (Phase 7)
+        │
+        ▼
+Phase_7_1_Mvp_Scoping_Artifact  ──► Soft Launch gateway (7.2) / eng handoff
 ```
 
 ### 5.3 Persistence (product view)

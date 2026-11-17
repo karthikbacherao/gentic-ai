@@ -24,6 +24,7 @@
     "db:wipe-demo-hypothesis": "APP_ENV=${APP_ENV:-development} node scripts/wipe-demo-hypothesis.mjs",
     "db:wipe-demo-pretotyping": "APP_ENV=${APP_ENV:-development} node scripts/wipe-demo-pretotyping.mjs",
     "db:wipe-demo-painted-door": "APP_ENV=${APP_ENV:-development} node scripts/wipe-demo-painted-door.mjs",
+    "db:wipe-demo-mvp": "APP_ENV=${APP_ENV:-development} node scripts/wipe-demo-mvp.mjs",
     "db:backfill-encryption": "APP_ENV=${APP_ENV:-development} node scripts/backfill-at-rest-encryption.mjs",
     "db:reencrypt-key-version": "APP_ENV=${APP_ENV:-development} node scripts/reencrypt-at-rest-key-version.mjs",
     "deploy": "bash scripts/deploy.sh",

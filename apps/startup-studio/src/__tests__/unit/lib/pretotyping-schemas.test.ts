@@ -15,6 +15,9 @@ import {
   allCopyApproved,
   computeVerdict,
   emptyStage63CopyDraft,
+  normalizeStage63CopyDraft,
+  stage63CopyDraftSchema,
+  validateQualitativeFollowUpsComplete,
   type LandingCopyPage,
   validateStage63CopyForApprove,
 } from '@/lib/pretotyping/artifacts/painted-door-schemas';
@@ -172,6 +175,59 @@ describe('pretotyping schemas', () => {
     expect(validateStage63CopyForApprove(draft)).toBeNull();
     expect(allCopyApproved(draft)).toBe(false);
     expect(allCopyApproved({ ...draft, pages: [page(true)] })).toBe(true);
+  });
+
+  it('parses measure draft with filled follow-ups and Studio extras', () => {
+    const page: LandingCopyPage = {
+      expId: 'EXP-01A.1',
+      icpId: 'ICP-01A.1',
+      hypId: 'HYP-01A.1',
+      path: '/e/ICP-01A.1',
+      utmCampaign: 'utm_a',
+      hero: 'Hero',
+      subhead: 'Subhead',
+      proofBullets: ['proof', ''],
+      ctaLabel: 'Join beta waitlist',
+      waitlistFraming: 'Beta waitlist — painted door',
+      surveyQuestions: ['Q1', 'Q2', 'Q3', 'Q4'],
+      faqAeo: [{ q: 'What is this?', a: 'A painted-door test.' }],
+      seo: { title: 'T', description: 'D' },
+      approved: true,
+    };
+    const draft = normalizeStage63CopyDraft({
+      ...emptyStage63CopyDraft(),
+      processStep: 'measure',
+      pages: [{ ...page, sections: [{ key: 'hero', title: 'Hero' }] } as LandingCopyPage],
+      qualitativeFollowUps: [
+        {
+          id: 'fu1',
+          expId: 'EXP-01A.1',
+          contactEmail: 'a@example.com',
+          contactedAt: '2026-11-17',
+          notes: 'Pain confirmed',
+        },
+        {
+          id: 'fu2',
+          expId: 'EXP-01A.1',
+          contactEmail: 'Founder B',
+          contactedAt: '2026-11-17',
+          notes: 'Would pay for concierge',
+        },
+        {
+          id: 'fu3',
+          expId: 'EXP-01A.1',
+          contactEmail: 'c@example.com',
+          contactedAt: '2026-11-17',
+          notes: 'Anxiety around switching',
+        },
+      ],
+    });
+    expect(validateQualitativeFollowUpsComplete(draft.qualitativeFollowUps)).toBeNull();
+    const parsed = stage63CopyDraftSchema.safeParse(draft);
+    expect(parsed.success).toBe(true);
+    expect(validateQualitativeFollowUpsComplete([
+      { id: 'x', expId: 'EXP-1', contactEmail: '', contactedAt: '2026-11-17', notes: 'n' },
+    ])).toMatch(/contact/i);
   });
 
   it('computes painted-door verdict thresholds', () => {
