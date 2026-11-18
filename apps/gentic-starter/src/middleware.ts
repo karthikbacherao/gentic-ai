@@ -2,10 +2,12 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/auth/constants';
 
-const PUBLIC_PATHS = ['/login', '/api/auth', '/api/health'];
+/** Public marketing homepage at `/`; authenticated product lives under `/app`. */
+const PUBLIC_PATHS = ['/', '/login', '/api/auth', '/api/health'];
 
 function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  if (pathname === '/') return true;
+  return PUBLIC_PATHS.some((path) => path !== '/' && (pathname === path || pathname.startsWith(`${path}/`)));
 }
 
 export function middleware(request: NextRequest) {

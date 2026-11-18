@@ -139,7 +139,8 @@ Stages below are **side-nav tabs**. Unlock order is strict left-to-right (prereq
 | 3 | **Problem Validation** | ICP experiments → discovery playbook → **Validation Board** (mandatory interview upload + extract) → JTBD exit gate | Market Research complete | `Phase_4_Problem_Validation_Master_Artifact` |
 | 4 | **Problem/Solution Hypothesis** | Pathway A* + pain→feature + XYZ → clickable Lean Canvas + moats → RAT Top 3 + exit gate | Problem Validation complete | `Phase_5_Hypothesis_Business_Model_Artifact` |
 | 5 | **Pretotyping** (Customer Validation) | ICP refine (K=2–3) → LP experiment playbook → Painted Door measure | Hypothesis complete | `Phase_6_Pretotyping_Master_Artifact` |
-| 6 | MVP Build & Launch | Scope cut + soft launch | Pre-GTM gates passed | MVP ship + activation/retention baseline |
+| 6 | MVP Scoping & PRD | Scope cut → locked PRD | Phase 6 Pretotyping complete | `Phase_7_1_Mvp_Scoping_Artifact` |
+| 7 | **MVP Launch** | Homepage → agent build → soft launch measure | Phase 7.1 PRD locked | Soft-launch MVP + Day-14/30 retention baseline |
 
 > **Build focus:** Tabs 0–5 shipped/MVP through Pretotyping **6.1–6.3** (copy → Studio `/api/experiments-landing` → measure → Phase 6 lock → MVP unlock). Live GitHub + Cloud Agent + Vercel when Studio credentials + `STUDIO_EXPERIMENT_LANDING_DRY_RUN=0`. Docs: [Pretotyping Scope](./Pretotyping-Scope-Build-Plan.md) · [Tech](./Pretotyping-Technical-Design.md) · [Experiment Landing API](../../../gentic-studio/docs/design-docs/Experiment-Landing-API.md).
 
@@ -193,14 +194,15 @@ Docs: [Hypothesis Scope & Build Plan](./Hypothesis-Scope-Build-Plan.md) · [Hypo
 
 Docs: [Pretotyping Scope & Build Plan](./Pretotyping-Scope-Build-Plan.md) · [Pretotyping Technical Design](./Pretotyping-Technical-Design.md) · Studio [Experiment Landing API](../../../gentic-studio/docs/design-docs/Experiment-Landing-API.md).
 
-### Phase E — MVP Build & Launch *(dashboard tab 6 / Phase 7)*
+### Phase E — MVP Build & Launch *(dashboard tabs 6–7 / Phase 7)*
 
 | Step | Objective | Framework | Action | Success metric |
 | --- | --- | --- | --- | --- |
 | **7.1 MVP Scoping & Scope Reduction** | Absolute minimum cohesive product for the core “Aha!” | Pathways **S1–S4** (default S1 YC wedge) · Kniberg · Ries · MoSCoW · Cagan | Boundary + pathway → pathway-driven candidates/journeys → ruthless editor → editable MVP PRD | Must-Have ≤ **100 credits ≈ 45 builder days** (estimate in days); PRD locked |
-| **7.2 Soft Launch & Iteration** | Measure real engagement | Build–Measure–Learn | Hand-hold first 10–50 users; track DAU/WAU | Baseline activation + **>40% WAU** retention on core feature (14-day) |
+| **7.2 MVP Launch** (Soft Launch & Iteration) | Ship measurable MVP + hand-held cohort | Build–Measure–Learn | Approve homepage (5–9 sections) → Studio `/api/mvp-apps` (skip questionnaire, tenant schema) → founder progress → views/signups/logins + Day-14/30 retention | Live MVP URL; cohort 10–50; **>30–40%** Day-14 retention (stretch 40% WAU / Day-30 ≥30%) |
 
-Docs (7.1): [MVP Scoping Scope & Build Plan](./Mvp-Scoping-Scope-Build-Plan.md) · [MVP Scoping Technical Design](./Mvp-Scoping-Technical-Design.md).
+Docs (7.1): [MVP Scoping Scope & Build Plan](./Mvp-Scoping-Scope-Build-Plan.md) · [MVP Scoping Technical Design](./Mvp-Scoping-Technical-Design.md).  
+Docs (7.2): [MVP Launch Scope & Build Plan](./Mvp-Launch-Scope-Build-Plan.md) · [MVP Launch Technical Design](./Mvp-Launch-Technical-Design.md) · Studio [MVP App Build API](../../../gentic-studio/docs/design-docs/Mvp-App-Build-API.md).
 
 ---
 
@@ -249,7 +251,10 @@ Stage_6_2_Landing_Experiment_Playbook_Artifact
 Phase_6_Pretotyping_Master_Artifact  ──► unlocks MVP (Phase 7)
         │
         ▼
-Phase_7_1_Mvp_Scoping_Artifact  ──► Soft Launch gateway (7.2) / eng handoff
+Phase_7_1_Mvp_Scoping_Artifact  ──► unlocks MVP Launch (7.2)
+        │
+        ▼
+Phase_7_2_Mvp_Launch_Artifact  ──► soft-launch baseline (URLs · cohort · retention)
 ```
 
 ### 5.3 Persistence (product view)
@@ -279,7 +284,7 @@ Workspace memory stores versioned stage artifacts and per-user stage progress (`
 | Login | `/login` |
 | Dashboard home | Redirect to current active stage |
 | Founder Fit | `/founder-fit` (horizontal stepper) |
-| Later stages | `/ideation`, `/validation`, `/hypothesis`, `/pretotyping`, `/mvp` (locked until prerequisites) |
+| Later stages | `/ideation`, `/validation`, `/hypothesis`, `/pretotyping`, `/mvp`, `/mvp-launch` (locked until prerequisites) |
 | Landing waitlist | `/`, `/api/waitlist`, `/api/events` (unchanged) |
 
 Route groups, API map, and Prisma models: [MVP Technical Design](./LaunchOS-Dashboard-MVP-Design.md).
@@ -317,5 +322,9 @@ Route groups, API map, and Prisma models: [MVP Technical Design](./LaunchOS-Dash
 | **This file** | Full dashboard product scope + all stages |
 | [Founder-Fit-Assessment-Scope-Build-Plan.md](./Founder-Fit-Assessment-Scope-Build-Plan.md) | Tab 0 product scope + tabular build/acceptance tracker |
 | [LaunchOS-Dashboard-MVP-Design.md](./LaunchOS-Dashboard-MVP-Design.md) | Technical design: shared foundation + per-stage/step details |
-| [Pretotyping-Scope-Build-Plan.md](./Pretotyping-Scope-Build-Plan.md) | Phase 6 product scope + build tracker (6.1–6.2 now; 6.3 deferred) |
-| [Pretotyping-Technical-Design.md](./Pretotyping-Technical-Design.md) | Phase 6 APIs, schemas, UI modules for 6.1–6.2 |
+| [Pretotyping-Scope-Build-Plan.md](./Pretotyping-Scope-Build-Plan.md) | Phase 6 product scope + build tracker |
+| [Pretotyping-Technical-Design.md](./Pretotyping-Technical-Design.md) | Phase 6 APIs, schemas, UI modules |
+| [Mvp-Scoping-Scope-Build-Plan.md](./Mvp-Scoping-Scope-Build-Plan.md) | Phase 7.1 scope + build tracker |
+| [Mvp-Scoping-Technical-Design.md](./Mvp-Scoping-Technical-Design.md) | Phase 7.1 APIs, schemas, UI modules |
+| [Mvp-Launch-Scope-Build-Plan.md](./Mvp-Launch-Scope-Build-Plan.md) | Phase 7.2 MVP Launch scope + build tracker |
+| [Mvp-Launch-Technical-Design.md](./Mvp-Launch-Technical-Design.md) | Phase 7.2 APIs, Studio bridge, measurement |

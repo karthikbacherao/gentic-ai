@@ -485,7 +485,15 @@ export async function advancePipeline(
       };
     }
 
-    const prd = defaultPrd(project);
+    const existingArtifacts = (await db.listArtifacts(context, projectId)).data || [];
+    const seededPrd = existingArtifacts.find(
+      (a) => a.kind === 'prd' && a.path === 'docs/product/PRD.md' && a.content.trim().length > 40,
+    );
+    const launchOsMeta = existingArtifacts.find(
+      (a) => a.path === 'docs/product/launchos-mvp-meta.json',
+    );
+    const preferSeededPrd = Boolean(seededPrd || launchOsMeta);
+    const prd = preferSeededPrd && seededPrd ? seededPrd.content : defaultPrd(project);
     const agentsSpec = defaultAgentsSpec(project);
     const knowledgeSpec = defaultKnowledgeSpec(project);
     const toolsSpec = defaultToolsSpec();

@@ -12,7 +12,8 @@ import type { LandingCopyPage } from '@/lib/pretotyping/artifacts/painted-door-s
 import type { Phase15IngestPack } from '@/lib/pretotyping/ingest/phase5-ingest';
 import type { PretotypingGenerationProvider, ProviderResult } from './types';
 
-function slugRoute(icpId: string, _idx: number): string {
+function slugRoute(icpId: string, idx: number): string {
+  void idx;
   // Painted-door arms must live under /e/[armId] for the mvp-app-template routes.
   const id = (icpId || 'icp').trim() || 'icp';
   return `/e/${id}`;

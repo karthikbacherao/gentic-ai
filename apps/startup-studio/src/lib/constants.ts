@@ -14,6 +14,7 @@ export const DASHBOARD_STAGE_IDS = [
   'hypothesis',
   'pretotyping',
   'mvp',
+  'mvp_launch',
 ] as const;
 
 export type DashboardStageId = (typeof DASHBOARD_STAGE_IDS)[number];

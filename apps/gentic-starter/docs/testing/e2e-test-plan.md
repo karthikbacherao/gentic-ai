@@ -10,7 +10,7 @@ Selectors must use CMS ids from `src/cms/starter.ts` (same pattern as Dashboard 
 | ST-E2E-002 | `/items` | Submit a unique title; row appears in `#starter-items-table` |
 | ST-E2E-003 | `/api/health` | `request.get` returns `ok` |
 | ST-E2E-004 | `/settings` | Switch dashboard → modern → classic → grayscale |
-| ST-E2E-005 | `/login` | Unauthenticated `/` shows `#starter-login` |
+| ST-E2E-005 | `/`, `/app`, `/login` | Public `/` shows marketing; unauthenticated `/app` redirects to login |
 
 Run: `npm run test:e2e`.
 

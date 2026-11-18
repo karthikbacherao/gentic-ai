@@ -44,8 +44,8 @@ export default function StarterLoginPage() {
         setError(body?.error || starterLoginPage.errorFallback);
         return;
       }
-      const nextPath = searchParams.get('next') || '/';
-      window.location.assign(nextPath.startsWith('/') ? nextPath : '/');
+      const nextPath = searchParams.get('next') || '/app';
+      window.location.assign(nextPath.startsWith('/') ? nextPath : '/app');
     } catch {
       setError(starterLoginPage.errorFallback);
     } finally {

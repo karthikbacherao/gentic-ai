@@ -101,7 +101,8 @@ async function studioFetch(
   const timeoutMs =
     init?.timeoutMs ??
     Number(process.env.LAUNCHOS_STUDIO_FETCH_TIMEOUT_MS || 120000);
-  const { timeoutMs: _ignored, ...fetchInit } = init || {};
+  const { timeoutMs: _timeoutMs, ...fetchInit } = init || {};
+  void _timeoutMs;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 

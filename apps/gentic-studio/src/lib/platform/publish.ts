@@ -104,6 +104,49 @@ function isRepoNotFoundError(error: unknown): boolean {
   return /repo_not_found|couldn't be found|could not be found/i.test(text);
 }
 
+type VercelProjectSummary = {
+  id: string;
+  name?: string;
+  link?: unknown;
+};
+
+/**
+ * Raw GET /v9/projects/:name — avoids @vercel/sdk response validation failures
+ * ("Response validation failed") that block reuse of existing projects.
+ */
+async function getVercelProjectByName(input: {
+  token: string;
+  projectName: string;
+  teamId?: string;
+}): Promise<VercelProjectSummary | null> {
+  const url = new URL(
+    `https://api.vercel.com/v9/projects/${encodeURIComponent(input.projectName)}`,
+  );
+  if (input.teamId) url.searchParams.set('teamId', input.teamId);
+
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${input.token}`,
+      Accept: 'application/json',
+    },
+  });
+  const json = (await response.json().catch(() => ({}))) as
+    | VercelProjectSummary
+    | { error?: { message?: string } };
+
+  if (response.ok && json && typeof json === 'object' && 'id' in json && typeof json.id === 'string') {
+    return json as VercelProjectSummary;
+  }
+  if (response.status === 404) return null;
+  const message =
+    json && typeof json === 'object' && 'error' in json
+      ? (json as { error?: { message?: string } }).error?.message
+      : undefined;
+  throw new Error(
+    `Vercel getProject failed (${response.status}): ${message || JSON.stringify(json).slice(0, 300)}`,
+  );
+}
+
 async function createVercelProject(
   vercel: Vercel,
   teamOpts: { teamId?: string },
@@ -276,13 +319,24 @@ export async function triggerVercelPublish(input: {
   let gitWarning: string | null = null;
 
   try {
-    const existing = await vercel.projects.getProject({
-      idOrName: projectName,
-      ...teamOpts,
+    const existing = await getVercelProjectByName({
+      token,
+      projectName,
+      teamId,
     });
-    projectId = existing.id;
-    gitLinked = projectAlreadyHasGithub(existing as { link?: unknown });
-  } catch {
+    if (existing) {
+      projectId = existing.id;
+      gitLinked = projectAlreadyHasGithub(existing);
+    }
+  } catch (error) {
+    // Fall through to create; conflict path below can still reuse.
+    console.warn(
+      'Vercel getProject failed; will try create',
+      error instanceof Error ? error.message : error,
+    );
+  }
+
+  if (!projectId) {
     try {
       const created = await createVercelProject(vercel, teamOpts, {
         projectName,
@@ -293,6 +347,7 @@ export async function triggerVercelPublish(input: {
       projectCreated = true;
       gitLinked = created.gitLinked;
     } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
       if (gitRepo && isRepoNotFoundError(error)) {
         const created = await createVercelProject(vercel, teamOpts, {
           projectName,
@@ -306,8 +361,23 @@ export async function triggerVercelPublish(input: {
           `Git link skipped on create: Vercel could not access GitHub repo "${gitRepo}". ` +
           `Install/configure the Vercel GitHub App for the gentic-ai org (Account Settings → Login Connections / Git), ` +
           `then republish or connect the repo on the project. Origin alone is not enough — Vercel needs GitHub.`;
+      } else if (/already exists|conflict/i.test(detail)) {
+        const existing = await getVercelProjectByName({
+          token,
+          projectName,
+          teamId,
+        });
+        if (!existing) {
+          throw new Error(
+            `Vercel project "${projectName}" already exists but could not be loaded` +
+              (gitRepo ? ` (git ${gitRepo})` : '') +
+              `: ${detail}`,
+          );
+        }
+        projectId = existing.id;
+        projectCreated = false;
+        gitLinked = projectAlreadyHasGithub(existing);
       } else {
-        const detail = error instanceof Error ? error.message : String(error);
         throw new Error(
           `Vercel createProject failed for "${projectName}"` +
             (gitRepo ? ` (git ${gitRepo})` : '') +

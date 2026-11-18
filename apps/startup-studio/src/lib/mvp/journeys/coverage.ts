@@ -175,7 +175,7 @@ export function ensureMustHaveJourneyCoverage(
   }
 
   const next = journeys.map((j) => normalizeUserJourney(j));
-  let uncovered = must.filter((f) => !coveredFeatIds(next).has(f.featId));
+  const uncovered = must.filter((f) => !coveredFeatIds(next).has(f.featId));
   if (!uncovered.length) return next;
 
   // Spread missing IDs onto existing journeys (round-robin).

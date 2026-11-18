@@ -15,7 +15,7 @@
 
 **Illustrative domain note:** CRE / LeasePulse feature tables in the product brief are **samples**. Runtime drafts must be **domain-agnostic** from the founder’s Phase 1–6 locked artifacts (Final ICPs, frictions, landing hooks, CR_High signals, RATs).
 
-**Phase boundary:** This plan covers **7.1 MVP Scoping & Scope Reduction** only. **7.2 Soft Launch & Iteration** (hand-held pilots, WAU baselines) is a follow-on module after the MVP PRD is locked.
+**Phase boundary:** This plan covers **7.1 MVP Scoping & Scope Reduction** only. **7.2 MVP Launch** (homepage → Studio agent build → soft-launch measurement) is specified in [Mvp-Launch-Scope-Build-Plan.md](./Mvp-Launch-Scope-Build-Plan.md).
 
 ---
 
@@ -46,7 +46,7 @@
 | 21 | **Generation** | Model-backed, model-agnostic. **Selected pathway passed into generate**. Prefill from prior phases; founder edits win. |
 | 22 | **Traceability** | `FEAT-…` ← FRIC / anxiety / ICP / EXP / landing claim. `UJ-…` ↔ Final ICP roles. |
 | 23 | **No build theater in 7.1** | No sprint tickets / schemas / LLM contracts as a hard gate. |
-| 24 | **Soft Launch deferred** | 7.2 out of scope for this plan. |
+| 24 | **MVP Launch follow-on** | 7.2 specified separately — [Mvp-Launch-Scope-Build-Plan.md](./Mvp-Launch-Scope-Build-Plan.md). |
 
 ---
 

@@ -12,7 +12,7 @@ export const starterNav = {
       id: 'workspace',
       label: 'Workspace',
       items: [
-        { id: 'overview', label: 'Overview', path: '/', icon: 'dashboard' },
+        { id: 'overview', label: 'Overview', path: '/app', icon: 'dashboard' },
         { id: 'items', label: 'Items', path: '/items', icon: 'list' },
         { id: 'settings', label: 'Settings', path: '/settings', icon: 'settings' },
       ],
@@ -21,6 +21,11 @@ export const starterNav = {
 } as const;
 
 export const starterIds = {
+  marketing: {
+    page: 'starter-marketing',
+    title: 'starter-marketing-title',
+    cta: 'starter-marketing-cta',
+  },
   overview: {
     page: 'starter-overview',
     title: 'starter-overview-title',
@@ -54,6 +59,40 @@ export const starterIds = {
   shell: {
     logout: 'starter-logout',
   },
+} as const;
+
+/** Public marketing homepage (`/`) — keep outside the authenticated `(app)` shell. */
+export const starterMarketingPage = {
+  productName: 'Gentic Starter',
+  heroTitle: 'Build agent-native products on a proven baseline',
+  heroSubtitle:
+    'Starter is the coding-standard template Cloud Agents extend: CMS-driven copy, tenant-isolated data, and a modular App Router shell.',
+  primaryCtaLabel: 'Sign in to workspace',
+  primaryCtaHref: '/login?next=/app',
+  secondaryCtaLabel: 'View product overview',
+  secondaryCtaHref: '/app',
+  sections: [
+    {
+      id: 'problem',
+      kind: 'problem',
+      headline: 'Ship without reinventing the platform',
+      body: 'Skip re-building auth, tenancy, theming, and agent wiring for every new product.',
+    },
+    {
+      id: 'solution',
+      kind: 'solution',
+      headline: 'A scaffold agents can extend safely',
+      body: 'Clear CMS, design-doc conventions, and platform DB contracts keep generated apps deployable.',
+    },
+    {
+      id: 'final_cta',
+      kind: 'final_cta',
+      headline: 'Ready to open the workspace?',
+      body: 'Sign in with the demo tenant to explore the authenticated product shell.',
+      ctaLabel: 'Sign in',
+      ctaHref: '/login?next=/app',
+    },
+  ],
 } as const;
 
 export const starterOverviewPage = {

@@ -123,7 +123,7 @@ model FounderStageProgress {
   id          String   @id @default(cuid())
   tenantId    String
   userId      String
-  /// founder_fit | ideation | validation | hypothesis | pretotyping | mvp
+  /// founder_fit | ideation | market_research | validation | hypothesis | pretotyping | mvp | mvp_launch
   stageId     String
   /// locked | active | complete
   status      String

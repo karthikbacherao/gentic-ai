@@ -10,7 +10,7 @@ import { PHASE71_MASTER_ARTIFACT_KEY } from '@/lib/mvp/artifacts/keys';
 /**
  * Keep MVP progress aligned with Phase 6 / Phase 7.1 locks.
  * - Phase 6 locked + Phase 7.1 not → mvp active
- * - Phase 7.1 master locked → mvp complete (Soft Launch gateway in artifact)
+ * - Phase 7.1 master locked → mvp complete (MVP Launch tab unlocked via syncMvpLaunchUnlock)
  */
 export async function syncMvpUnlock(input: {
   tenantId: string;

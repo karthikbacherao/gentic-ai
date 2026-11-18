@@ -8,7 +8,7 @@ export async function loginAsDemo(page: Page) {
   await page.locator('#starter-login-form input[name="email"]').fill('demo@gentic.in');
   await page.locator('#starter-login-form input[name="password"]').fill('demo-password');
   await page.locator(`#${starterIds.login.submit}`).click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+  await page.waitForURL((url) => url.pathname.startsWith('/app') || !url.pathname.startsWith('/login'));
   await expect(page.locator(`#${starterIds.overview.page}`)).toBeVisible();
   await expect(page.getByRole('heading', { name: starterLoginPage.title })).toHaveCount(0);
 }

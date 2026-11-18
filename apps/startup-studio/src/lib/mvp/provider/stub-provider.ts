@@ -17,7 +17,7 @@ import { selectPathwayOrDefault } from '@/lib/mvp/pathways/select-default-pathwa
 import type { ScopingPathwayId } from '@/lib/mvp/pathways/types';
 import { buildCoveringJourneys } from '@/lib/mvp/journeys/coverage';
 import { buildCrackChecks } from '@/lib/mvp/ruthless/crack-check';
-import type { MvpScopingProvider, ProviderResult } from './types';
+import type { MvpScopingProvider } from './types';
 
 function feat(
   partial: Omit<FeatureCandidate, 'effortCredits'> & { effortCredits?: number },

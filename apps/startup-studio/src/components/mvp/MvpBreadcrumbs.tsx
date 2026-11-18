@@ -9,10 +9,7 @@ export type MvpScreen = 'explainer' | 'pathway' | 'process' | 'report';
 
 type Crumb = { id: string; label: string; screen: MvpScreen };
 
-function crumbsForSection(
-  sectionId: MvpCmsSectionId,
-  processStep?: string,
-): Crumb[] {
+function crumbsForSection(sectionId: MvpCmsSectionId): Crumb[] {
   if (sectionId === 'boundary') {
     return [
       { id: 'explainer', label: 'Explainer', screen: 'explainer' },
@@ -81,7 +78,7 @@ export function MvpBreadcrumbs({
   processStep,
   onNavigate,
 }: Props) {
-  const crumbs = crumbsForSection(sectionId, processStep);
+  const crumbs = crumbsForSection(sectionId);
   const activeId = activeCrumbId(sectionId, screen, processStep);
   const activeIndex = Math.max(
     0,

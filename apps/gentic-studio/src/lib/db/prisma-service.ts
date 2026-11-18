@@ -18,7 +18,7 @@ import type { AppTier, PipelineStage } from '@/lib/constants';
 
 let prisma: PrismaClient | undefined;
 
-function getPrisma(): PrismaClient {
+export function getPrisma(): PrismaClient {
   if (!prisma) {
     const url = resolvePrismaDatabaseUrl();
     if (!url) {

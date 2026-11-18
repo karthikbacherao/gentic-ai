@@ -9,7 +9,7 @@ export type PretotypingScreen = 'explainer' | 'process' | 'report';
 
 type Crumb = { id: PretotypingScreen; label: string };
 
-function crumbsForSection(_sectionId: PretotypingCmsSectionId): Crumb[] {
+function crumbsForSection(): Crumb[] {
   return [
     { id: 'explainer', label: 'Explainer' },
     { id: 'process', label: 'Process' },
@@ -24,8 +24,8 @@ type Props = {
   onNavigate: (screen: PretotypingScreen) => void;
 };
 
-export function PretotypingBreadcrumbs({ sectionId, screen, locked, onNavigate }: Props) {
-  const crumbs = crumbsForSection(sectionId);
+export function PretotypingBreadcrumbs({ screen, locked, onNavigate }: Props) {
+  const crumbs = crumbsForSection();
   const activeIndex = Math.max(
     0,
     crumbs.findIndex((c) => c.id === screen),

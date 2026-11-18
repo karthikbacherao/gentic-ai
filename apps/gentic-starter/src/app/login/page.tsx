@@ -7,7 +7,7 @@ import { getSessionUser } from '@/lib/auth/session';
 export default async function LoginRoute() {
   const user = await getSessionUser();
   if (user) {
-    redirect('/');
+    redirect('/app');
   }
 
   return (

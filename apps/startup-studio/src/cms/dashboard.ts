@@ -91,6 +91,12 @@ export const dashboardNav = {
           stageId: 'pretotyping',
         },
         { id: 'mvp', label: 'MVP Scoping & PRD', path: '/mvp', stageId: 'mvp' },
+        {
+          id: 'mvp_launch',
+          label: 'MVP Launch',
+          path: '/mvp-launch',
+          stageId: 'mvp_launch',
+        },
       ],
     },
   ],
