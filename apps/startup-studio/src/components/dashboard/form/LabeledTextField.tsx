@@ -4,7 +4,8 @@ import Box from '@mui/material/Box';
 import InputAdornment from '@mui/material/InputAdornment';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import type { ReactNode } from 'react';
+import type { ReactNode, WheelEvent } from 'react';
+import { QuestionHelpIcon } from './QuestionHelpIcon';
 
 type Props = {
   id: string;
@@ -23,6 +24,8 @@ type Props = {
   minRows?: number;
   placeholder?: string;
   startAdornment?: ReactNode;
+  /** Tooltip copy shown via a help icon beside the prompt (question presentation). */
+  help?: string;
   /**
    * `question` — studio intake style: bold prompt above the control (questionnaire).
    * `floating` — default MUI floating label (login / compact fields).
@@ -48,11 +51,22 @@ export function LabeledTextField({
   minRows,
   placeholder,
   startAdornment,
+  help,
   presentation = 'floating',
 }: Props) {
   const adornment = startAdornment ? (
     <InputAdornment position="start">{startAdornment}</InputAdornment>
   ) : undefined;
+  /** Prevent mouse-wheel from accidentally changing number values while scrolling the page. */
+  const numberWheelGuard =
+    type === 'number'
+      ? {
+          onWheel: (event: WheelEvent<HTMLInputElement>) => {
+            event.currentTarget.blur();
+          },
+        }
+      : {};
+
   if (presentation === 'question') {
     const resolvedLabelId = labelId || `${id}-label`;
     return (
@@ -63,7 +77,8 @@ export function LabeledTextField({
           htmlFor={id}
           variant="body1"
           sx={{
-            display: 'block',
+            display: 'flex',
+            alignItems: 'flex-start',
             width: '100%',
             fontWeight: 700,
             color: 'text.primary',
@@ -71,13 +86,16 @@ export function LabeledTextField({
             lineHeight: 1.45,
           }}
         >
-          {label}
-          {required ? (
-            <Typography component="span" color="error.main" aria-hidden>
-              {' '}
-              *
-            </Typography>
-          ) : null}
+          <Box component="span" sx={{ flex: 1 }}>
+            {label}
+            {required ? (
+              <Typography component="span" color="error.main" aria-hidden>
+                {' '}
+                *
+              </Typography>
+            ) : null}
+          </Box>
+          {help ? <QuestionHelpIcon help={help} /> : null}
         </Typography>
         <TextField
           id={id}
@@ -98,6 +116,7 @@ export function LabeledTextField({
             'aria-labelledby': resolvedLabelId,
             'aria-describedby': describedBy,
             'aria-invalid': error || undefined,
+            ...numberWheelGuard,
           }}
         />
       </Box>
@@ -124,6 +143,7 @@ export function LabeledTextField({
       inputProps={{
         'aria-describedby': describedBy,
         'aria-invalid': error || undefined,
+        ...numberWheelGuard,
       }}
     />
   );

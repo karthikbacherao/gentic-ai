@@ -19,6 +19,7 @@ type Props = {
   master: Phase1MasterResult;
   domainAnchors: {
     broadIndustry?: string;
+    broadIndustryOther?: string;
     buyerClass?: string;
     primaryValueVector?: string;
   };
@@ -90,7 +91,11 @@ export function FmfSynthesisReport({ id, master, domainAnchors }: Props) {
       <ReportSection title="1. Domain Anchor Lock" subtitle="Macro parameters for Phase 2 search">
         <KeyLine
           label="Broad industry"
-          value={optionLabel('broadIndustry', domainAnchors.broadIndustry)}
+          value={
+            domainAnchors.broadIndustry === 'other' && domainAnchors.broadIndustryOther?.trim()
+              ? domainAnchors.broadIndustryOther.trim()
+              : optionLabel('broadIndustry', domainAnchors.broadIndustry)
+          }
         />
         <KeyLine
           label="Target buyer class"

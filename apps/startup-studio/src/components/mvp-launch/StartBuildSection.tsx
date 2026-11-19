@@ -1,6 +1,7 @@
 'use client';
 
 import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { mvpLaunchCopy } from '@/cms/mvp-launch';
@@ -11,9 +12,17 @@ type Props = {
   homepage: HomepageCopyDraft;
   build: MvpBuildDraft;
   outcomeView?: boolean;
+  onRestartBuild?: () => void;
+  restarting?: boolean;
 };
 
-export function StartBuildSection({ homepage, build, outcomeView }: Props) {
+export function StartBuildSection({
+  homepage,
+  build,
+  outcomeView,
+  onRestartBuild,
+  restarting,
+}: Props) {
   const started = build.processStep === 'started';
 
   if (outcomeView || started) {
@@ -27,6 +36,18 @@ export function StartBuildSection({ homepage, build, outcomeView }: Props) {
         <Typography variant="body2" color="text.secondary">
           Continue to Build progress to watch milestones and celebrate when the MVP is live.
         </Typography>
+        {onRestartBuild && !outcomeView ? (
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            disabled={restarting}
+            onClick={onRestartBuild}
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            {restarting ? 'Resetting…' : mvpLaunchCopy.restartBuild}
+          </Button>
+        ) : null}
       </Stack>
     );
   }

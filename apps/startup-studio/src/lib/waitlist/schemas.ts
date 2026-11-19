@@ -18,6 +18,9 @@ export const bottleneckOptions = [
   'Customer Interviews',
   'Scope Creep',
   'Finding Initial Users',
+  'Technical Execution',
+  'Fundraising / Capital',
+  'Other',
 ] as const;
 
 export const emailCaptureSchema = z.object({

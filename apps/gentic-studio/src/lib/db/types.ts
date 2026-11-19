@@ -197,6 +197,8 @@ export type DatabaseService = {
         StudioProjectRecord,
         | 'stage'
         | 'status'
+        | 'slug'
+        | 'pgSchema'
         | 'githubRepo'
         | 'githubUrl'
         | 'platformAccessToken'

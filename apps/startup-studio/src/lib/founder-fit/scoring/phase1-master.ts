@@ -78,7 +78,11 @@ export function buildPhase1Master(input: {
     disqualifiedPaths.push('High-CAC Cold Ad Acquisition Models');
   }
 
-  const industryLabel = labelOf('broadIndustry', input.stage4.anchors.broadIndustry);
+  const industryLabel =
+    input.stage4.anchors.broadIndustry === 'other' &&
+    (input.stage4.anchors.broadIndustryOther || '').trim()
+      ? (input.stage4.anchors.broadIndustryOther || '').trim()
+      : labelOf('broadIndustry', input.stage4.anchors.broadIndustry);
   const buyerLabel = labelOf('buyerClass', input.stage4.anchors.buyerClass);
   const valueLabel = labelOf('primaryValueVector', input.stage4.anchors.primaryValueVector);
 

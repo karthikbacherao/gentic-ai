@@ -103,6 +103,18 @@ export function BuildProgressSection({
             ) : null}
           </Alert>
         ) : null}
+        {onRestartBuild && !outcomeView ? (
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            disabled={restarting}
+            onClick={onRestartBuild}
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            {restarting ? 'Resetting…' : mvpLaunchCopy.restartBuild}
+          </Button>
+        ) : null}
       </MvpActionPage>
     </Stack>
   );

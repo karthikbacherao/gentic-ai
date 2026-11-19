@@ -4,6 +4,7 @@ import { validateHomepageForLock } from '@/lib/mvp-launch/homepage/validate';
 import { prefillHomepageFromIngest } from '@/lib/mvp-launch/homepage/prefill';
 import type { Phase71IngestPack } from '@/lib/mvp-launch/ingest/phase71-ingest';
 import { emptyHomepageCopyDraft } from '@/lib/mvp-launch/artifacts/schemas';
+import { buildMvpBriefHash } from '@/lib/mvp-launch/studio/brief';
 
 function ingest(partial?: Partial<Phase71IngestPack>): Phase71IngestPack {
   return {
@@ -73,5 +74,13 @@ describe('mvp-launch homepage', () => {
       body: 'B',
     }));
     expect(validateHomepageForLock(draft)).toMatch(/Final CTA/i);
+  });
+
+  it('rebuildNonce changes briefHash so Reset & restart can create a new Studio app', () => {
+    const pack = ingest();
+    const homepage = prefillHomepageFromIngest(pack);
+    const a = buildMvpBriefHash({ homepage, ingest: pack });
+    const b = buildMvpBriefHash({ homepage, ingest: pack, rebuildNonce: 'run-2' });
+    expect(a).not.toEqual(b);
   });
 });

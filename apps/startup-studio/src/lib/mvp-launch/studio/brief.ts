@@ -5,6 +5,8 @@ import type { Phase71IngestPack } from '@/lib/mvp-launch/ingest/phase71-ingest';
 export function buildMvpBriefHash(input: {
   homepage: HomepageCopyDraft;
   ingest: Phase71IngestPack;
+  /** Bust Studio idempotency on Reset & restart so a new MVP app is created. */
+  rebuildNonce?: string;
 }): string {
   const payload = JSON.stringify({
     releaseName: input.homepage.releaseName,
@@ -17,6 +19,7 @@ export function buildMvpBriefHash(input: {
     features: input.ingest.features.map((f) => f.featId),
     journeys: input.ingest.journeys.map((j) => j.ujId),
     prdLen: input.ingest.prdMarkdown?.length || 0,
+    rebuildNonce: input.rebuildNonce || undefined,
   });
   return createHash('sha256').update(payload).digest('hex').slice(0, 32);
 }

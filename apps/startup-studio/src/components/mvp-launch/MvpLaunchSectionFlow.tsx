@@ -21,6 +21,7 @@ import {
 } from '@/cms/mvp-launch';
 import { SectionExplainer } from '@/components/dashboard/SectionExplainer';
 import { StageStepFooter } from '@/components/dashboard/StageStepFooter';
+import { readJsonResponse } from '@/lib/http/read-json-response';
 import {
   emptyBuildProgressDraft,
   emptyHomepageCopyDraft,
@@ -84,18 +85,26 @@ export function MvpLaunchSectionFlow() {
   );
 
   const refreshProgress = React.useCallback(async () => {
-    const response = await fetch('/api/mvp-launch/steps/progress', {
-      credentials: 'same-origin',
-    });
-    if (!response.ok) return;
-    const data = (await response.json()) as {
-      progress?: BuildProgressDraft;
-      live?: boolean;
-      build?: MvpBuildDraft;
-    };
-    if (data.progress) setProgress(data.progress);
-    if (data.build) setBuild(data.build);
-    setLive(Boolean(data.live));
+    try {
+      const response = await fetch('/api/mvp-launch/steps/progress', {
+        credentials: 'same-origin',
+      });
+      const data = await readJsonResponse<{
+        progress?: BuildProgressDraft;
+        live?: boolean;
+        build?: MvpBuildDraft;
+        error?: string;
+      }>(response);
+      if (!response.ok) {
+        setError(data.error || `Progress refresh failed (${response.status})`);
+        return;
+      }
+      if (data.progress) setProgress(data.progress);
+      if (data.build) setBuild(data.build);
+      setLive(Boolean(data.live));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Progress refresh failed');
+    }
   }, []);
 
   React.useEffect(() => {
@@ -103,15 +112,19 @@ export function MvpLaunchSectionFlow() {
     (async () => {
       try {
         const response = await fetch('/api/mvp-launch/state', { credentials: 'same-origin' });
-        if (!response.ok) return;
-        const data = (await response.json()) as {
+        const data = await readJsonResponse<{
           mvpLaunch?: { currentStep?: string; currentScreen?: string };
           homepage?: { draft?: HomepageCopyDraft; locked?: boolean };
           build?: { draft?: MvpBuildDraft };
           progress?: { draft?: BuildProgressDraft; live?: boolean };
           master?: { locked?: boolean };
-        };
+          error?: string;
+        }>(response);
         if (cancelled) return;
+        if (!response.ok) {
+          setError(data.error || `Failed to load MVP Launch state (${response.status})`);
+          return;
+        }
         if (data.homepage?.draft) setHomepage(data.homepage.draft);
         if (data.homepage?.locked) setHomepageLocked(true);
         if (data.build?.draft) setBuild(data.build.draft);
@@ -120,6 +133,10 @@ export function MvpLaunchSectionFlow() {
         if (data.master?.locked) setMasterLocked(true);
         if (isSectionId(data.mvpLaunch?.currentStep)) setSectionId(data.mvpLaunch!.currentStep!);
         if (isScreen(data.mvpLaunch?.currentScreen)) setScreen(data.mvpLaunch!.currentScreen!);
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : 'Failed to load MVP Launch state');
+        }
       } finally {
         if (!cancelled) setLoadingState(false);
       }
@@ -141,19 +158,28 @@ export function MvpLaunchSectionFlow() {
     if (sectionId !== 'measure') return;
     let cancelled = false;
     (async () => {
-      const response = await fetch('/api/mvp-launch/steps/measure', {
-        credentials: 'same-origin',
-      });
-      if (!response.ok || cancelled) return;
-      const data = (await response.json()) as MeasureSnapshot & { locked?: boolean };
-      if (cancelled) return;
-      setMeasure({
-        urls: data.urls || {},
-        funnelSummary: data.funnelSummary || emptyMeasure.funnelSummary,
-        retention: data.retention || emptyMeasure.retention,
-        locked: data.locked,
-      });
-      if (data.locked) setMasterLocked(true);
+      try {
+        const response = await fetch('/api/mvp-launch/steps/measure', {
+          credentials: 'same-origin',
+        });
+        const data = await readJsonResponse<MeasureSnapshot & { locked?: boolean; error?: string }>(
+          response,
+        );
+        if (cancelled) return;
+        if (!response.ok) {
+          setError(data.error || `Measure load failed (${response.status})`);
+          return;
+        }
+        setMeasure({
+          urls: data.urls || {},
+          funnelSummary: data.funnelSummary || emptyMeasure.funnelSummary,
+          retention: data.retention || emptyMeasure.retention,
+          locked: data.locked,
+        });
+        if (data.locked) setMasterLocked(true);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Measure load failed');
+      }
     })();
     return () => {
       cancelled = true;
@@ -170,7 +196,7 @@ export function MvpLaunchSectionFlow() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ draft: homepage }),
       });
-      const data = (await response.json()) as { draft?: HomepageCopyDraft; error?: string };
+      const data = await readJsonResponse<{ draft?: HomepageCopyDraft; error?: string }>(response);
       if (!response.ok) throw new Error(data.error || 'Save failed');
       if (data.draft) setHomepage(data.draft);
     } catch (e) {
@@ -190,7 +216,7 @@ export function MvpLaunchSectionFlow() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'prefill' }),
       });
-      const data = (await response.json()) as { draft?: HomepageCopyDraft; error?: string };
+      const data = await readJsonResponse<{ draft?: HomepageCopyDraft; error?: string }>(response);
       if (!response.ok) throw new Error(data.error || 'Prefill failed');
       if (data.draft) {
         setHomepage(data.draft);
@@ -214,7 +240,7 @@ export function MvpLaunchSectionFlow() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ draft: homepage }),
       });
-      const data = (await response.json()) as { locked?: HomepageCopyDraft; error?: string };
+      const data = await readJsonResponse<{ locked?: HomepageCopyDraft; error?: string }>(response);
       if (!response.ok) throw new Error(data.error || 'Approve failed');
       if (data.locked) setHomepage(data.locked);
       setHomepageLocked(true);
@@ -236,11 +262,11 @@ export function MvpLaunchSectionFlow() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ draft: build, force: Boolean(options?.force) }),
       });
-      const data = (await response.json()) as {
+      const data = await readJsonResponse<{
         draft?: MvpBuildDraft;
         progress?: BuildProgressDraft;
         error?: string;
-      };
+      }>(response);
       if (!response.ok) throw new Error(data.error || 'Start build failed');
       if (data.draft) setBuild(data.draft);
       if (data.progress) setProgress(data.progress);
@@ -263,11 +289,11 @@ export function MvpLaunchSectionFlow() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reset: true }),
       });
-      const resetData = (await resetResponse.json()) as {
+      const resetData = await readJsonResponse<{
         draft?: MvpBuildDraft;
         progress?: BuildProgressDraft;
         error?: string;
-      };
+      }>(resetResponse);
       if (!resetResponse.ok) throw new Error(resetData.error || 'Reset build failed');
       setBuild(resetData.draft || emptyMvpBuildDraft());
       setProgress(resetData.progress || emptyBuildProgressDraft());
@@ -291,7 +317,7 @@ export function MvpLaunchSectionFlow() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const data = (await response.json()) as { error?: string };
+      const data = await readJsonResponse<{ error?: string }>(response);
       if (!response.ok) throw new Error(data.error || 'Lock failed');
       setMasterLocked(true);
       setMeasure((prev) => ({ ...prev, locked: true }));
@@ -469,6 +495,8 @@ export function MvpLaunchSectionFlow() {
               homepage={homepage}
               build={build}
               outcomeView={screen === 'report'}
+              onRestartBuild={() => void resetAndRestartBuild()}
+              restarting={locking}
             />
           ) : null}
           {sectionId === 'progress' ? (

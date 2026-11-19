@@ -100,13 +100,17 @@ export const ideationExplainers: Record<
   framework: {
     title: 'Framework Selection',
     whyItMatters:
-      'Unconstrained brainstorming produces solution theater. One activated pathway focuses discovery on a thesis that matches your founder edge.',
+      'Unconstrained brainstorming produces solution theater. One activated pathway focuses discovery on a thesis that matches your founder edge, problem space, and business model.',
     methodName: 'Five ideation pathways + agent recommendation',
     methodBlurb:
-      'Review the library (thesis, mental model, benchmark). The workspace recommends a primary pathway from Phase 1 — you may override.',
+      'Match pathway to how demand appears in your industry: workaround jobs (JTBD), unglamorous ops schlep, a capability curve shift, a dated mandate, or multi-party handoff friction. Hover each option’s help icon for “choose this when…”.',
     example:
-      'A Deep Domain Expert with ops pain selects Unbundling & JTBD; a Tech Pioneer leans Tech Shift Arbitrage.',
-    pitfalls: ['Forcing a trendy framework that ignores your domain tenure.'],
+      'A Deep Domain Expert with ops pain in FinTech/CRE selects Unbundling & JTBD; a Tech Pioneer with a model/infra delta leans Tech Shift; compliance calendar pressure → Regulatory Shift.',
+    pitfalls: [
+      'Forcing a trendy framework that ignores your domain tenure.',
+      'Picking Tech Shift without a concrete before/after capability delta for the buyer.',
+      'Using Value-Chain Friction for a single-team internal tool with no multi-party handoff.',
+    ],
     successMetric: 'Locked framework selection with activated prompt engine.',
     visual: {
       type: 'process_steps',
@@ -207,6 +211,10 @@ export const ideationFrameworkLibrary = {
     mentalModel: 'JTBD + unbundling of bloated suites into sharper workflow products.',
     benchmark: 'Evidence of recurring workaround spend or hours/week.',
     promptEngineId: 'engine_unbundling_jtbd',
+    chooseWhen:
+      'Best when buyers already pay (time or cash) for a recurring workflow job inside a bloated suite or spreadsheet stack — common in FinTech ops, PropTech, B2B SaaS admin, and mid-market back-office.',
+    avoidWhen:
+      'Avoid if there is no observable workaround yet and you are inventing a net-new job from a tech demo.',
   },
   schlep_blindness: {
     id: 'schlep_blindness',
@@ -215,6 +223,10 @@ export const ideationFrameworkLibrary = {
     mentalModel: 'Paul Graham schlep blindness — hard unglamorous problems hide WTP.',
     benchmark: 'Manual ops intensity + willingness to pay for removal of schlep.',
     promptEngineId: 'engine_schlep_blindness',
+    chooseWhen:
+      'Best when the pain is unglamorous ops grind (reconcile, chase, file-swap, compliance drudgery) that insiders treat as “just how it is,” especially in regulated or multi-system industries.',
+    avoidWhen:
+      'Avoid for glamorous consumer growth plays or pure UX polish without weekly schlep intensity.',
   },
   tech_shift: {
     id: 'tech_shift',
@@ -223,6 +235,10 @@ export const ideationFrameworkLibrary = {
     mentalModel: 'NFX tech-shift / paradigm arbitrage.',
     benchmark: 'Clear before/after capability delta tied to buyer workflow.',
     promptEngineId: 'engine_tech_shift',
+    chooseWhen:
+      'Best when a new model, automation API, or infra curve makes yesterday’s workaround obsolete — and you can name a concrete speed/cost/accuracy delta for a specific buyer workflow.',
+    avoidWhen:
+      'Avoid if the “AI” story lacks a measurable before/after for a paying workflow owner.',
   },
   regulatory_shift: {
     id: 'regulatory_shift',
@@ -231,6 +247,10 @@ export const ideationFrameworkLibrary = {
     mentalModel: 'Sequoia-style regulatory thesis — calendars create buyers.',
     benchmark: 'Dated mandate + incomplete incumbent compliance tooling.',
     promptEngineId: 'engine_regulatory_shift',
+    chooseWhen:
+      'Best when a dated mandate, exam, or enterprise compliance requirement forces spend on a calendar — FinTech, HealthTech, LegalTech, GovTech, InsurTech.',
+    avoidWhen:
+      'Avoid when “regulation” is vague marketing language without a deadline or audit artifact buyers must produce.',
   },
   value_chain_friction: {
     id: 'value_chain_friction',
@@ -239,6 +259,10 @@ export const ideationFrameworkLibrary = {
     mentalModel: 'Lean value-chain friction mapping.',
     benchmark: 'Handoff latency / dispute rate / reconciliation cost.',
     promptEngineId: 'engine_value_chain_friction',
+    chooseWhen:
+      'Best when pain lives between parties (buyer↔vendor, lender↔borrower, ops↔finance) with disputes, status chasing, or reconciliation breaks — logistics, marketplaces, lending, multi-vendor ops.',
+    avoidWhen:
+      'Avoid for single-team internal tools with no external handoff or counterparty.',
   },
 } as const;
 
@@ -253,7 +277,7 @@ export const discoveryStageMeta = {
     id: 'questionnaire',
     label: '2. Framework questionnaire',
     title: 'Pathway follow-ups',
-    body: 'Questions are generated from your freeform ideas and the locked pathway — answer with past-behavior evidence, not pitch language.',
+    body: 'Answer with past-behavior evidence for your buyer/vertical: who feels the pain weekly, what they already hire as workaround, concrete incidents, and N>1 corroboration — then pathway-specific follow-ups per freeform seed.',
   },
   refine: {
     id: 'refine',

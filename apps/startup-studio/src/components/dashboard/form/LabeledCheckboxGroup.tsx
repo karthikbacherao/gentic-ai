@@ -1,5 +1,6 @@
 'use client';
 
+import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -7,6 +8,7 @@ import FormGroup from '@mui/material/FormGroup';
 import FormHelperText from '@mui/material/FormHelperText';
 import Typography from '@mui/material/Typography';
 import { launchOsColors } from '@/theme';
+import { QuestionHelpIcon } from './QuestionHelpIcon';
 import { optionLabelTextSx, optionRowSx } from './optionRowSx';
 
 type Option = { value: string; label: string };
@@ -21,10 +23,13 @@ type Props = {
   max?: number;
   error?: string;
   required?: boolean;
+  /** Tooltip copy shown via a help icon beside the prompt. */
+  help?: string;
 };
 
 const questionLabelSx = {
-  display: 'block',
+  display: 'flex',
+  alignItems: 'flex-start',
   typography: 'body1',
   fontWeight: 700,
   color: 'text.primary',
@@ -43,6 +48,7 @@ export function LabeledCheckboxGroup({
   max = 2,
   error,
   required,
+  help,
 }: Props) {
   const errorId = `${id}-error`;
 
@@ -66,16 +72,24 @@ export function LabeledCheckboxGroup({
       sx={{ gap: 0 }}
     >
       <Typography id={labelId} component="div" sx={questionLabelSx}>
-        {label}{' '}
-        <Typography component="span" variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
-          (select up to {max})
-        </Typography>
-        {required ? (
-          <Typography component="span" color="error.main" aria-hidden>
-            {' '}
-            *
+        <Box component="span" sx={{ flex: 1 }}>
+          {label}{' '}
+          <Typography
+            component="span"
+            variant="caption"
+            color="text.secondary"
+            sx={{ fontWeight: 500 }}
+          >
+            (select up to {max})
           </Typography>
-        ) : null}
+          {required ? (
+            <Typography component="span" color="error.main" aria-hidden>
+              {' '}
+              *
+            </Typography>
+          ) : null}
+        </Box>
+        {help ? <QuestionHelpIcon help={help} /> : null}
       </Typography>
       <FormGroup
         aria-labelledby={labelId}

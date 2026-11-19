@@ -38,6 +38,7 @@ describe('useWaitlistFlow', () => {
       founderPersona: null,
       stage: null,
       mainBottleneck: null,
+      bottleneckOther: '',
     });
     expect(result.current.flowStep).toBe('capture');
   });

@@ -75,6 +75,7 @@ export function MindsetArchetypeForm({ value, probes, error, onChange }: Props) 
             labelId={ids.fieldLabel('spark')}
             name="spark"
             label={prompts.spark}
+            help={mindsetFormCopy.promptHelp.spark}
             value={value.anchors.spark || ''}
             options={mindsetAnchorOptions.spark}
             onChange={(next) =>
@@ -92,6 +93,7 @@ export function MindsetArchetypeForm({ value, probes, error, onChange }: Props) 
             labelId={ids.fieldLabel('pivot-persist')}
             name="pivotPersist"
             label={prompts.pivotPersist}
+            help={mindsetFormCopy.promptHelp.pivotPersist}
             value={value.anchors.pivotPersist || ''}
             options={mindsetAnchorOptions.pivotPersist}
             onChange={(next) =>
@@ -112,6 +114,7 @@ export function MindsetArchetypeForm({ value, probes, error, onChange }: Props) 
             labelId={ids.fieldLabel('speed-perfection')}
             name="speedPerfection"
             label={prompts.speedPerfection}
+            help={mindsetFormCopy.promptHelp.speedPerfection}
             value={value.anchors.speedPerfection || ''}
             options={mindsetAnchorOptions.speedPerfection}
             onChange={(next) =>
@@ -132,6 +135,7 @@ export function MindsetArchetypeForm({ value, probes, error, onChange }: Props) 
             labelId={ids.fieldLabel('allocation-50k')}
             name="allocation50k"
             label={prompts.allocation50k}
+            help={mindsetFormCopy.promptHelp.allocation50k}
             value={value.anchors.allocation50k || ''}
             options={mindsetAnchorOptions.allocation50k}
             onChange={(next) =>
@@ -152,6 +156,7 @@ export function MindsetArchetypeForm({ value, probes, error, onChange }: Props) 
             labelId={ids.fieldLabel('defensibility')}
             name="defensibilityLocus"
             label={prompts.defensibilityLocus}
+            help={mindsetFormCopy.promptHelp.defensibilityLocus}
             value={value.anchors.defensibilityLocus || ''}
             options={mindsetAnchorOptions.defensibilityLocus}
             onChange={(next) =>

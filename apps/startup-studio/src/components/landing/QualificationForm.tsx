@@ -5,7 +5,12 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { launchOsIds, launchOsWaitlistFlow } from '@/cms/launchos';
@@ -17,6 +22,18 @@ import type {
 } from '@/lib/waitlist/types';
 import { launchOsColors } from '@/theme';
 
+const PRIMARY_BOTTLENECKS = [
+  'Customer Interviews',
+  'Scope Creep',
+  'Finding Initial Users',
+] as const satisfies readonly MainBottleneck[];
+
+const DROPDOWN_BOTTLENECKS = [
+  'Technical Execution',
+  'Fundraising / Capital',
+  'Other',
+] as const satisfies readonly MainBottleneck[];
+
 type QualificationFormProps = {
   formData: WaitlistFormData;
   loading: boolean;
@@ -24,6 +41,7 @@ type QualificationFormProps = {
   onSelectPersona: (value: FounderPersona) => void;
   onSelectStage: (value: FounderStage) => void;
   onSelectBottleneck: (value: MainBottleneck) => void;
+  onBottleneckOtherChange: (value: string) => void;
   onSubmit: () => void;
 };
 
@@ -107,6 +125,15 @@ function ChipQuestion<T extends string>({
   );
 }
 
+const chipSx = {
+  height: 36,
+  px: 0.5,
+  fontWeight: 550,
+  borderWidth: 1,
+  borderStyle: 'solid',
+  transition: 'all 200ms ease',
+} as const;
+
 export function QualificationForm({
   formData,
   loading,
@@ -114,16 +141,30 @@ export function QualificationForm({
   onSelectPersona,
   onSelectStage,
   onSelectBottleneck,
+  onBottleneckOtherChange,
   onSubmit,
 }: QualificationFormProps) {
+  const bottleneckQuestion = launchOsWaitlistFlow.questions[2];
+  const dropdownSelected = DROPDOWN_BOTTLENECKS.includes(
+    formData.mainBottleneck as (typeof DROPDOWN_BOTTLENECKS)[number],
+  )
+    ? formData.mainBottleneck
+    : '';
+
   const allAnswered = Boolean(
-    formData.founderPersona && formData.stage && formData.mainBottleneck,
+    formData.founderPersona &&
+      formData.stage &&
+      formData.mainBottleneck &&
+      (formData.mainBottleneck !== 'Other' || formData.bottleneckOther.trim().length >= 3),
   );
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSubmit();
   };
+
+  const bottleneckSelectId = launchOsIds.flow.option('mainBottleneck', 'select');
+  const bottleneckOtherId = launchOsIds.flow.option('mainBottleneck', 'other-detail');
 
   return (
     <Box
@@ -169,13 +210,104 @@ export function QualificationForm({
           value={formData.stage}
           onSelect={onSelectStage}
         />
-        <ChipQuestion
-          questionId="mainBottleneck"
-          label={launchOsWaitlistFlow.questions[2].label}
-          options={launchOsWaitlistFlow.questions[2].options}
-          value={formData.mainBottleneck}
-          onSelect={onSelectBottleneck}
-        />
+
+        <Box id={launchOsIds.flow.question('mainBottleneck')}>
+          <Typography
+            id={launchOsIds.flow.questionLabel('mainBottleneck')}
+            fontWeight={600}
+            sx={{ mb: 1.25 }}
+          >
+            {bottleneckQuestion.label}
+          </Typography>
+          <Stack
+            role="radiogroup"
+            aria-labelledby={launchOsIds.flow.questionLabel('mainBottleneck')}
+            direction="row"
+            useFlexGap
+            flexWrap="wrap"
+            spacing={1}
+            sx={{ mb: 1.5 }}
+          >
+            {PRIMARY_BOTTLENECKS.map((option) => {
+              const selected = formData.mainBottleneck === option;
+              return (
+                <Chip
+                  key={option}
+                  id={launchOsIds.flow.option('mainBottleneck', option)}
+                  component="button"
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={option}
+                  label={option}
+                  clickable
+                  color={selected ? 'primary' : 'default'}
+                  variant={selected ? 'filled' : 'outlined'}
+                  onClick={() => onSelectBottleneck(option)}
+                  sx={{
+                    ...chipSx,
+                    borderColor: selected ? 'primary.main' : 'rgba(148, 163, 184, 0.28)',
+                    bgcolor: selected ? 'rgba(99, 102, 241, 0.28)' : 'rgba(15, 23, 42, 0.55)',
+                    color: selected ? 'common.white' : 'text.secondary',
+                    '&:hover': {
+                      borderColor: '#6366f1',
+                      bgcolor: selected ? 'rgba(99, 102, 241, 0.36)' : 'rgba(99, 102, 241, 0.1)',
+                      color: 'common.white',
+                    },
+                  }}
+                />
+              );
+            })}
+          </Stack>
+
+          <FormControl fullWidth size="small">
+            <InputLabel id={`${bottleneckSelectId}-label`}>More options or Other</InputLabel>
+            <Select
+              id={bottleneckSelectId}
+              labelId={`${bottleneckSelectId}-label`}
+              label="More options or Other"
+              value={dropdownSelected || ''}
+              onChange={(event) => onSelectBottleneck(event.target.value as MainBottleneck)}
+              sx={{
+                bgcolor: 'rgba(15, 23, 42, 0.55)',
+                color: 'common.white',
+                '.MuiOutlinedInput-notchedOutline': {
+                  borderColor: 'rgba(148, 163, 184, 0.28)',
+                },
+              }}
+            >
+              {DROPDOWN_BOTTLENECKS.map((option) => (
+                <MenuItem key={option} value={option}>
+                  {option === 'Other' ? 'Other (freeform below)' : option}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {formData.mainBottleneck === 'Other' ? (
+            <TextField
+              id={bottleneckOtherId}
+              name="bottleneckOther"
+              label="Describe your bottleneck"
+              placeholder={bottleneckQuestion.otherPlaceholder}
+              value={formData.bottleneckOther}
+              onChange={(event) => onBottleneckOtherChange(event.target.value)}
+              required
+              fullWidth
+              size="small"
+              multiline
+              minRows={2}
+              sx={{
+                mt: 1.5,
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'rgba(15, 23, 42, 0.55)',
+                  color: 'common.white',
+                },
+                '& .MuiInputLabel-root': { color: 'text.secondary' },
+              }}
+            />
+          ) : null}
+        </Box>
 
         {error ? (
           <Typography

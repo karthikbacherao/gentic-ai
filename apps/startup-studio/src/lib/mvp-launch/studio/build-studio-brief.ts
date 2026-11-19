@@ -13,10 +13,13 @@ export function buildStudioMvpCreateBrief(input: {
   ingest: Phase71IngestPack;
   ingestUrl: string;
   ingestToken: string;
+  /** When set (Reset & restart / force), Studio will not reuse a prior live app. */
+  rebuildNonce?: string;
 }): { briefHash: string; brief: CreateMvpAppBrief } {
   const briefHash = buildMvpBriefHash({
     homepage: input.homepage,
     ingest: input.ingest,
+    rebuildNonce: input.rebuildNonce,
   });
   const brief: CreateMvpAppBrief = {
     launchOsProjectId: `${input.tenantId}:${input.userId}`,

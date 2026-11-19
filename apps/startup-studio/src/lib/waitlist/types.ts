@@ -10,6 +10,8 @@ export type WaitlistFormData = {
   founderPersona: FounderPersona | null;
   stage: FounderStage | null;
   mainBottleneck: MainBottleneck | null;
+  /** Required when mainBottleneck is Other. */
+  bottleneckOther: string;
 };
 
 export type WaitlistFlowStep = 'capture' | 'qualify' | 'confirm';
@@ -19,4 +21,5 @@ export const emptyWaitlistFormData = (): WaitlistFormData => ({
   founderPersona: null,
   stage: null,
   mainBottleneck: null,
+  bottleneckOther: '',
 });

@@ -24,7 +24,12 @@ export async function POST(request: NextRequest) {
 
   const result = await signIn({ tenantId, email, password });
   if ('error' in result) {
-    const status = result.code === 'invalid_credentials' ? 401 : 400;
+    const status =
+      result.code === 'invalid_credentials'
+        ? 401
+        : result.code === 'encryption_misconfigured'
+          ? 503
+          : 400;
     return NextResponse.json({ error: result.error, code: result.code }, { status });
   }
 

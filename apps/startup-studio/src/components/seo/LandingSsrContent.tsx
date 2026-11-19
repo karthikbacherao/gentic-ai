@@ -35,7 +35,18 @@ export function LandingSsrContent() {
     <Box
       component="section"
       aria-label="LaunchOS by Gentic AI overview for agents"
-      sx={{ mt: 3, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}
+      // Keep AEO/agent copy in the HTML for crawlers; hide from human landing UI.
+      sx={{
+        position: 'absolute',
+        width: 1,
+        height: 1,
+        padding: 0,
+        margin: -1,
+        overflow: 'hidden',
+        clip: 'rect(0, 0, 0, 0)',
+        whiteSpace: 'nowrap',
+        border: 0,
+      }}
     >
       <Stack spacing={1.25}>
         <Typography component="h2" sx={{ ...subscriptHeadingSx, fontSize: '0.75rem' }}>

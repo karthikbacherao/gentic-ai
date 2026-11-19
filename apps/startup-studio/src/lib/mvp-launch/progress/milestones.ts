@@ -26,8 +26,8 @@ export function initialMilestones(): BuildProgressDraft['milestones'] {
 export function simulateDryRunProgress(build: MvpBuildDraft): BuildProgressDraft {
   const startedAt = build.startedAt ? Date.parse(build.startedAt) : Date.now();
   const elapsedSec = Math.max(0, (Date.now() - startedAt) / 1000);
-  // ~8s per milestone so founders see motion quickly in dry-run.
-  const doneCount = Math.min(ORDER.length, Math.floor(elapsedSec / 8) + 1);
+  // ~20s per milestone (~2 min to live) so dry-run doesn't look "already done".
+  const doneCount = Math.min(ORDER.length, Math.floor(elapsedSec / 20) + 1);
   const live = doneCount >= ORDER.length;
   const milestones = ORDER.map((milestoneId, index) => {
     let status: 'pending' | 'active' | 'done' = 'pending';

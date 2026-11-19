@@ -55,6 +55,18 @@ if [[ "$KEY_COUNT" -lt 1 ]]; then
   exit 1
 fi
 
+# Refuse to push encryption=on with an empty KEK (login/createUser will 503/401 in prod).
+ENC_ON="$(grep -E '^[[:space:]]*LAUNCHOS_DATA_ENCRYPTION:[[:space:]]*"(on|true|1)"' "$TMP_ENV_YAML" || true)"
+KEK_VAL="$(grep -E '^[[:space:]]*LAUNCHOS_DATA_KEK:' "$TMP_ENV_YAML" | sed 's/.*:[[:space:]]*"\(.*\)"/\1/' || true)"
+if [[ -n "$ENC_ON" && -z "$KEK_VAL" ]]; then
+  echo "ERROR: LAUNCHOS_DATA_ENCRYPTION=on but LAUNCHOS_DATA_KEK is empty in $ENV_FILE." >&2
+  echo "Mount the secret instead of pushing a blank KEK, e.g.:" >&2
+  echo "  gcloud run services update $SERVICE --region=$REGION \\" >&2
+  echo "    --update-secrets=LAUNCHOS_DATA_KEK=launchos-data-kek:latest,LAUNCHOS_DATA_BLIND_INDEX_KEY=launchos-data-blind-index-key:latest \\" >&2
+  echo "    --update-env-vars=LAUNCHOS_DATA_ENCRYPTION=on,LAUNCHOS_DATA_ENCRYPTION_POLICY=dual-read,LAUNCHOS_DATA_KEK_VERSION=1" >&2
+  exit 1
+fi
+
 echo "==> Updating Cloud Run service=$SERVICE project=$PROJECT_ID region=$REGION ($KEY_COUNT keys)"
 gcloud run services update "$SERVICE" \
   --project="$PROJECT_ID" \

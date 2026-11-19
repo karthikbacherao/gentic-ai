@@ -12,6 +12,7 @@ import {
   type FmfFormPageId,
 } from '@/cms/founder-fit';
 import { LabeledRadioGroup } from '@/components/dashboard/form/LabeledRadioGroup';
+import { LabeledTextField } from '@/components/dashboard/form/LabeledTextField';
 import type { Stage4FmfDraft } from '@/lib/founder-fit/artifacts/stage4-schema';
 
 type Props = {
@@ -29,10 +30,11 @@ export function FmfSynthesisForm({ page, value, error, onChange }: Props) {
   const ids = founderFitIds.section('fmf');
   const meta = pageMeta(page);
   const prompts = fmfFormCopy.prompts;
+  const promptHelp = fmfFormCopy.promptHelp;
 
   function setAnchor<K extends keyof Stage4FmfDraft['anchors']>(
     key: K,
-    next: NonNullable<Stage4FmfDraft['anchors'][K]>,
+    next: Stage4FmfDraft['anchors'][K],
   ) {
     onChange({
       ...value,
@@ -70,21 +72,45 @@ export function FmfSynthesisForm({ page, value, error, onChange }: Props) {
 
       <Stack spacing={3}>
         {page === 'industry' ? (
-          <LabeledRadioGroup
-            id={ids.field('industry')}
-            labelId={ids.fieldLabel('industry')}
-            name="broadIndustry"
-            label={prompts.broadIndustry}
-            value={value.anchors.broadIndustry || ''}
-            options={fmfDomainOptions.broadIndustry}
-            onChange={(next) =>
-              setAnchor(
-                'broadIndustry',
-                next as NonNullable<Stage4FmfDraft['anchors']['broadIndustry']>,
-              )
-            }
-            required
-          />
+          <>
+            <LabeledRadioGroup
+              id={ids.field('industry')}
+              labelId={ids.fieldLabel('industry')}
+              name="broadIndustry"
+              label={prompts.broadIndustry}
+              help={promptHelp.broadIndustry}
+              value={value.anchors.broadIndustry || ''}
+              options={fmfDomainOptions.broadIndustry}
+              onChange={(next) => {
+                const industry = next as NonNullable<
+                  Stage4FmfDraft['anchors']['broadIndustry']
+                >;
+                onChange({
+                  ...value,
+                  anchors: {
+                    ...(value.anchors || {}),
+                    broadIndustry: industry,
+                    broadIndustryOther:
+                      industry === 'other' ? value.anchors.broadIndustryOther : undefined,
+                  },
+                });
+              }}
+              required
+            />
+            {value.anchors.broadIndustry === 'other' ? (
+              <LabeledTextField
+                id={ids.field('industry-other')}
+                name="broadIndustryOther"
+                label={prompts.broadIndustryOther}
+                help={promptHelp.broadIndustryOther}
+                presentation="question"
+                value={value.anchors.broadIndustryOther || ''}
+                onChange={(next) => setAnchor('broadIndustryOther', next)}
+                placeholder={fmfFormCopy.industryOtherPlaceholder}
+                required
+              />
+            ) : null}
+          </>
         ) : null}
 
         {page === 'buyer' ? (
@@ -93,6 +119,7 @@ export function FmfSynthesisForm({ page, value, error, onChange }: Props) {
             labelId={ids.fieldLabel('buyer')}
             name="buyerClass"
             label={prompts.buyerClass}
+            help={promptHelp.buyerClass}
             value={value.anchors.buyerClass || ''}
             options={fmfDomainOptions.buyerClass}
             onChange={(next) =>
@@ -108,6 +135,7 @@ export function FmfSynthesisForm({ page, value, error, onChange }: Props) {
             labelId={ids.fieldLabel('value-vector')}
             name="primaryValueVector"
             label={prompts.primaryValueVector}
+            help={promptHelp.primaryValueVector}
             value={value.anchors.primaryValueVector || ''}
             options={fmfDomainOptions.primaryValueVector}
             onChange={(next) =>

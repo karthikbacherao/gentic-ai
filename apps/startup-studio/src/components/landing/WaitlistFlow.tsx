@@ -23,6 +23,7 @@ export function WaitlistFlow({ flow }: WaitlistFlowProps) {
     selectPersona,
     selectStage,
     selectBottleneck,
+    setBottleneckOther,
     completeApplication,
   } = flow;
 
@@ -74,6 +75,7 @@ export function WaitlistFlow({ flow }: WaitlistFlowProps) {
                 onSelectPersona={selectPersona}
                 onSelectStage={selectStage}
                 onSelectBottleneck={selectBottleneck}
+                onBottleneckOtherChange={setBottleneckOther}
                 onSubmit={() => {
                   void completeApplication();
                 }}

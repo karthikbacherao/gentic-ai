@@ -11,7 +11,10 @@ const baseFormData: WaitlistFormData = {
   founderPersona: null,
   stage: null,
   mainBottleneck: null,
+  bottleneckOther: '',
 };
+
+const noopOther = vi.fn();
 
 describe('QualificationForm', () => {
   beforeEach(() => {
@@ -27,6 +30,7 @@ describe('QualificationForm', () => {
         onSelectPersona={vi.fn()}
         onSelectStage={vi.fn()}
         onSelectBottleneck={vi.fn()}
+        onBottleneckOtherChange={noopOther}
         onSubmit={vi.fn()}
       />,
     );
@@ -35,7 +39,7 @@ describe('QualificationForm', () => {
     expect(form).toBeTruthy();
     expect(form).toHaveAttribute('name', 'launchos-qualifier-survey');
 
-    for (const question of launchOsWaitlistFlow.questions) {
+    for (const question of launchOsWaitlistFlow.questions.slice(0, 2)) {
       const group = screen.getByRole('radiogroup', { name: question.label });
       expect(document.getElementById(launchOsIds.flow.questionLabel(question.id))).toHaveTextContent(
         question.label,
@@ -47,6 +51,15 @@ describe('QualificationForm', () => {
         expect(chip).toHaveAttribute('aria-checked', 'false');
       }
     }
+
+    const bottleneckGroup = screen.getByRole('radiogroup', {
+      name: launchOsWaitlistFlow.questions[2].label,
+    });
+    for (const option of ['Customer Interviews', 'Scope Creep', 'Finding Initial Users'] as const) {
+      const chip = within(bottleneckGroup).getByRole('radio', { name: option });
+      expect(chip).toHaveAttribute('id', launchOsIds.flow.option('mainBottleneck', option));
+    }
+    expect(screen.getByLabelText(/More options or Other/i)).toBeTruthy();
 
     const submit = screen.getByRole('button', { name: launchOsWaitlistFlow.submitLabel });
     expect(submit).toHaveAttribute('id', launchOsIds.flow.submit);
@@ -68,6 +81,7 @@ describe('QualificationForm', () => {
         onSelectPersona={onSelectPersona}
         onSelectStage={onSelectStage}
         onSelectBottleneck={onSelectBottleneck}
+        onBottleneckOtherChange={noopOther}
         onSubmit={onSubmit}
       />,
     );
@@ -86,6 +100,7 @@ describe('QualificationForm', () => {
       founderPersona: 'Technical',
       stage: 'Ideation',
       mainBottleneck: 'Customer Interviews',
+      bottleneckOther: '',
     };
 
     rerender(
@@ -96,6 +111,7 @@ describe('QualificationForm', () => {
         onSelectPersona={onSelectPersona}
         onSelectStage={onSelectStage}
         onSelectBottleneck={onSelectBottleneck}
+        onBottleneckOtherChange={noopOther}
         onSubmit={onSubmit}
       />,
     );
@@ -115,6 +131,7 @@ describe('QualificationForm', () => {
         onSelectPersona={vi.fn()}
         onSelectStage={vi.fn()}
         onSelectBottleneck={vi.fn()}
+        onBottleneckOtherChange={noopOther}
         onSubmit={vi.fn()}
       />,
     );

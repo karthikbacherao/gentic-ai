@@ -43,5 +43,26 @@ describe('stage 2–4 zod schemas', () => {
         },
       }).success,
     ).toBe(true);
+
+    expect(
+      stage4FmfCompleteSchema.safeParse({
+        anchors: {
+          broadIndustry: 'other',
+          buyerClass: 'smb',
+          primaryValueVector: 'cost_reduction',
+        },
+      }).success,
+    ).toBe(false);
+
+    expect(
+      stage4FmfCompleteSchema.safeParse({
+        anchors: {
+          broadIndustry: 'other',
+          broadIndustryOther: 'Agricultural supply-chain SaaS',
+          buyerClass: 'smb',
+          primaryValueVector: 'cost_reduction',
+        },
+      }).success,
+    ).toBe(true);
   });
 });

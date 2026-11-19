@@ -62,13 +62,14 @@ function frameworkFollowUps(
 ): DiscoveryProbe[] {
   const label = ideaLabel(idea);
   const idBase = `q_${slug(idea.id || idea.title)}`;
+  const market = `${ctx.buyer} buyers in ${ctx.vertical}`;
 
   switch (ctx.frameworkId) {
     case 'unbundling_jtbd':
       return [
         probe({
           id: `${idBase}_jtbd_job`,
-          prompt: `For ${label}: which Job-to-be-Done best matches the pain you described?`,
+          prompt: `For ${label} among ${market}: which Job-to-be-Done best matches the recurring pain you described (not a product feature)?`,
           options: [
             { value: 'packaging_reporting', label: 'Packaging / reporting a recurring ops job' },
             { value: 'exception_clearing', label: 'Clearing exceptions between systems' },
@@ -78,12 +79,12 @@ function frameworkFollowUps(
         }),
         probe({
           id: `${idBase}_jtbd_slice`,
-          prompt: `For ${label}: which slice is over-served by the suite and under-served by point tools?`,
+          prompt: `For ${label}: which workflow slice is over-served by the suite and under-served by point tools today?`,
           options: [
             { value: 'ingest', label: 'Data ingest / export cleanup' },
             { value: 'reconcile', label: 'Reconciliation / matching' },
             { value: 'approval', label: 'Approval / handoff gates' },
-            { value: 'reporting', label: 'Reporting / lender packs' },
+            { value: 'reporting', label: 'Reporting / lender or customer packs' },
           ],
         }),
       ];
@@ -91,7 +92,7 @@ function frameworkFollowUps(
       return [
         probe({
           id: `${idBase}_schlep_mess`,
-          prompt: `For ${label}: what best describes the unglamorous schlep?`,
+          prompt: `For ${label}: what unglamorous schlep do ${market} treat as “normal” that outsiders would refuse to do?`,
           options: [
             { value: 'manual_ops', label: 'Manual ops / data entry' },
             { value: 'reconcile_chase', label: 'Reconciliation + chasing people' },
@@ -101,7 +102,7 @@ function frameworkFollowUps(
         }),
         probe({
           id: `${idBase}_schlep_wtp`,
-          prompt: `For ${label}: strongest willingness-to-pay signal so far?`,
+          prompt: `For ${label}: strongest willingness-to-pay signal you have observed (not a hypothetical)?`,
           options: [
             { value: 'paid_contractor', label: 'Already paying a contractor / agency' },
             { value: 'internal_fte', label: 'Burning internal FTE hours weekly' },
@@ -114,7 +115,7 @@ function frameworkFollowUps(
       return [
         probe({
           id: `${idBase}_tech_delta`,
-          prompt: `For ${label}: which capability curve makes the old workaround obsolete?`,
+          prompt: `For ${label}: which capability curve now makes the old ${ctx.vertical} workaround obsolete?`,
           options: [
             { value: 'llm_extraction', label: 'LLM / document extraction' },
             { value: 'automation_apis', label: 'Automation APIs / agents' },
@@ -124,7 +125,7 @@ function frameworkFollowUps(
         }),
         probe({
           id: `${idBase}_tech_before_after`,
-          prompt: `For ${label}: primary before/after buyer delta?`,
+          prompt: `For ${label}: primary before → after delta a ${ctx.buyer} buyer would pay for?`,
           options: [
             { value: 'speed', label: 'Speed (hours → minutes)' },
             { value: 'cost', label: 'Cost (contractor / FTE)' },
@@ -137,7 +138,7 @@ function frameworkFollowUps(
       return [
         probe({
           id: `${idBase}_reg_mandate`,
-          prompt: `For ${label}: what creates forced demand?`,
+          prompt: `For ${label}: what creates forced demand on a calendar for ${market}?`,
           options: [
             { value: 'dated_mandate', label: 'Dated mandate / law' },
             { value: 'audit_deadline', label: 'Audit / exam deadline' },
@@ -147,7 +148,7 @@ function frameworkFollowUps(
         }),
         probe({
           id: `${idBase}_reg_gap`,
-          prompt: `For ${label}: what are buyers papering over today?`,
+          prompt: `For ${label}: what are buyers papering over today instead of a durable compliance workflow?`,
           options: [
             { value: 'evidence_pack', label: 'Evidence pack assembly' },
             { value: 'policy_tracking', label: 'Policy / control tracking' },
@@ -160,7 +161,7 @@ function frameworkFollowUps(
       return [
         probe({
           id: `${idBase}_chain_parties`,
-          prompt: `For ${label}: where does the multi-party handoff leak?`,
+          prompt: `For ${label}: where does the multi-party handoff leak time, trust, or margin in ${ctx.vertical}?`,
           options: [
             { value: 'buyer_vendor', label: 'Buyer ↔ vendor' },
             { value: 'ops_finance', label: 'Ops ↔ finance' },
@@ -170,7 +171,7 @@ function frameworkFollowUps(
         }),
         probe({
           id: `${idBase}_chain_dispute`,
-          prompt: `For ${label}: what shows up after the handoff?`,
+          prompt: `For ${label}: what shows up after the handoff that ${market} currently eat as cost?`,
           options: [
             { value: 'disputes', label: 'Disputes / chargebacks' },
             { value: 'reconcile', label: 'Reconciliation breaks' },
@@ -191,11 +192,12 @@ function frameworkFollowUps(
 export function buildFrameworkQuestionnaire(ctx: QuestionnaireContext): DiscoveryProbe[] {
   const seeds = founderSeeds(ctx.ideas);
   const titles = seeds.map((idea) => idea.title).join('; ') || 'your freeform seeds';
+  const market = `${ctx.buyer} / ${ctx.vertical}`;
 
   const shared: DiscoveryProbe[] = [
     probe({
       id: 'q_who_feels_pain',
-      prompt: `Across ${titles}: who most often feels this pain weekly in ${ctx.buyer} / ${ctx.vertical}?`,
+      prompt: `Across ${titles}: which role in ${market} most often feels this pain in a normal work week (name the job title, not “users”)?`,
       options: [
         { value: 'ops_lead', label: 'Ops lead / coordinator' },
         { value: 'finance', label: 'Finance / controller' },
@@ -206,7 +208,7 @@ export function buildFrameworkQuestionnaire(ctx: QuestionnaireContext): Discover
     }),
     probe({
       id: 'q_status_quo_spend',
-      prompt: 'What do they already hire as the status-quo workaround?',
+      prompt: `What do those ${market} buyers already hire today as the status-quo workaround (spreadsheet, agency, FTE, suite+duct-tape)?`,
       options: [
         { value: 'spreadsheet', label: 'Spreadsheet / email thread' },
         { value: 'agency', label: 'Agency / BPO' },
@@ -217,7 +219,8 @@ export function buildFrameworkQuestionnaire(ctx: QuestionnaireContext): Discover
     }),
     probe({
       id: 'q_past_behavior',
-      prompt: 'Strongest past-behavior evidence you have (not a hypothetical)?',
+      prompt:
+        'Strongest past-behavior evidence you personally observed (missed deadline, paid workaround, audit exception, escalation) — not a hypothetical “would you buy”?',
       options: [
         { value: 'missed_deadline', label: 'Missed deadline / delayed close' },
         { value: 'paid_workaround', label: 'Paid for a workaround' },
@@ -228,7 +231,7 @@ export function buildFrameworkQuestionnaire(ctx: QuestionnaireContext): Discover
     }),
     probe({
       id: 'q_outside_n1',
-      prompt: 'How much evidence exists outside your current employer (N>1)?',
+      prompt: `How much evidence exists outside your current employer that this pain repeats for other ${ctx.vertical} ${ctx.buyer} orgs (N>1)?`,
       options: [
         { value: 'multiple_peers', label: 'Multiple peers / customers' },
         { value: 'one_peer', label: 'One peer corroboration' },
@@ -243,7 +246,7 @@ export function buildFrameworkQuestionnaire(ctx: QuestionnaireContext): Discover
       ...shared,
       probe({
         id: 'q_framework_generic',
-        prompt: `Using ${ctx.frameworkLabel}, what painful workaround feels “normal” to insiders?`,
+        prompt: `Using ${ctx.frameworkLabel} for ${market}: which painful workaround still feels “normal” to insiders and would shock an outsider?`,
         options: [
           { value: 'spreadsheet_job', label: 'Spreadsheet job nobody questions' },
           { value: 'agency_gap', label: 'Agency filling a product gap' },
@@ -257,7 +260,7 @@ export function buildFrameworkQuestionnaire(ctx: QuestionnaireContext): Discover
   const perIdea = seeds.flatMap((idea) => [
     probe({
       id: `q_${slug(idea.id || idea.title)}_clarify`,
-      prompt: `For ${ideaLabel(idea)} (“${idea.painSummary.slice(0, 120)}${idea.painSummary.length > 120 ? '…' : ''}”), what triggers the pain each cycle?`,
+      prompt: `For ${ideaLabel(idea)} (“${idea.painSummary.slice(0, 120)}${idea.painSummary.length > 120 ? '…' : ''}”), what triggers the pain each cycle for ${market}?`,
       options: [
         { value: 'weekly_ops', label: 'Weekly ops cadence' },
         { value: 'month_end', label: 'Month-end / close' },

@@ -24,6 +24,7 @@ export type UseWaitlistFlowResult = {
   selectPersona: (persona: FounderPersona) => void;
   selectStage: (stage: FounderStage) => void;
   selectBottleneck: (bottleneck: MainBottleneck) => void;
+  setBottleneckOther: (value: string) => void;
   completeApplication: () => Promise<boolean>;
   resetError: () => void;
   focusCapture: () => void;
@@ -92,14 +93,26 @@ export function useWaitlistFlow(): UseWaitlistFlowResult {
   }, []);
 
   const selectBottleneck = React.useCallback((bottleneck: MainBottleneck) => {
-    setFormData((prev) => ({ ...prev, mainBottleneck: bottleneck }));
+    setFormData((prev) => ({
+      ...prev,
+      mainBottleneck: bottleneck,
+      bottleneckOther: bottleneck === 'Other' ? prev.bottleneckOther : '',
+    }));
     void trackEvent('survey_step', 'bottleneck_selected', { mainBottleneck: bottleneck });
   }, []);
 
+  const setBottleneckOther = React.useCallback((value: string) => {
+    setFormData((prev) => ({ ...prev, bottleneckOther: value }));
+  }, []);
+
   const completeApplication = React.useCallback(async () => {
-    const { email, founderPersona, stage, mainBottleneck } = formData;
+    const { email, founderPersona, stage, mainBottleneck, bottleneckOther } = formData;
     if (!email || !founderPersona || !stage || !mainBottleneck) {
       setError('Please answer all three questions.');
+      return false;
+    }
+    if (mainBottleneck === 'Other' && bottleneckOther.trim().length < 3) {
+      setError('Please describe your bottleneck.');
       return false;
     }
 
@@ -117,6 +130,10 @@ export function useWaitlistFlow(): UseWaitlistFlowResult {
           background: founderPersona,
           stage,
           bottleneck: mainBottleneck,
+          metadata:
+            mainBottleneck === 'Other'
+              ? { bottleneckOther: bottleneckOther.trim() }
+              : undefined,
         }),
       });
       const data = (await response.json()) as { error?: string };
@@ -130,6 +147,7 @@ export function useWaitlistFlow(): UseWaitlistFlowResult {
         founderPersona,
         stage,
         mainBottleneck,
+        bottleneckOther: mainBottleneck === 'Other' ? bottleneckOther.trim() : null,
       });
 
       setFlowStep('confirm');
@@ -164,6 +182,7 @@ export function useWaitlistFlow(): UseWaitlistFlowResult {
     selectPersona,
     selectStage,
     selectBottleneck,
+    setBottleneckOther,
     completeApplication,
     resetError,
     focusCapture,

@@ -9,8 +9,18 @@ export const fmfDomainAnchorsSchema = z.object({
     'ecommerce',
     'b2b_saas',
     'climate',
+    'edtech',
+    'hrtech',
+    'legaltech',
+    'insurtech',
+    'logistics',
+    'manufacturing',
+    'media',
+    'govtech',
     'other',
   ]),
+  /** Required when broadIndustry === 'other' — freeform sector label. */
+  broadIndustryOther: z.string().trim().max(160).optional(),
   buyerClass: z.enum(['enterprise', 'mid_market', 'smb', 'prosumer_developer']),
   primaryValueVector: z.enum([
     'cost_reduction',
@@ -24,9 +34,22 @@ export const stage4FmfDraftSchema = z.object({
   anchors: fmfDomainAnchorsSchema.partial().default({}),
 });
 
-export const stage4FmfCompleteSchema = z.object({
-  anchors: fmfDomainAnchorsSchema,
-});
+export const stage4FmfCompleteSchema = z
+  .object({
+    anchors: fmfDomainAnchorsSchema,
+  })
+  .superRefine((value, ctx) => {
+    if (value.anchors.broadIndustry === 'other') {
+      const other = (value.anchors.broadIndustryOther || '').trim();
+      if (other.length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Describe your industry when selecting Other.',
+          path: ['anchors', 'broadIndustryOther'],
+        });
+      }
+    }
+  });
 
 export type Stage4FmfDraft = z.infer<typeof stage4FmfDraftSchema>;
 export type Stage4FmfComplete = z.infer<typeof stage4FmfCompleteSchema>;
@@ -91,6 +114,12 @@ export function validateFmfFormPage(
   if (page === 'industry') {
     if (!draft.anchors.broadIndustry) {
       return 'Select a broad industry or sector to continue.';
+    }
+    if (
+      draft.anchors.broadIndustry === 'other' &&
+      (draft.anchors.broadIndustryOther || '').trim().length < 2
+    ) {
+      return 'Describe your industry or sector to continue.';
     }
     return null;
   }

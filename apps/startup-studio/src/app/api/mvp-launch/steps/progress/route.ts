@@ -116,6 +116,7 @@ async function recreateStudioApp(input: {
 }
 
 export async function GET() {
+  try {
   const gate = await requireMvpLaunchUnlocked();
   if (!gate.ok) return prereqJson(gate.failure);
   const user = gate.user;
@@ -225,4 +226,9 @@ export async function GET() {
     live: isMvpLive(progress) || Boolean(build.appUrl),
     studioLive: shouldCallLiveMvpStudio(),
   });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Build progress failed';
+    console.error('[mvp-launch/progress]', message, error);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }

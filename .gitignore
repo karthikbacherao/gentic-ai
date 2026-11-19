@@ -86,6 +86,8 @@ dist
 # Allow Next.js API route folders named "build" (global `build` ignore above)
 !apps/startup-studio/src/app/api/pretotyping/steps/painted-door/build/
 !apps/startup-studio/src/app/api/pretotyping/steps/painted-door/build/**
+!apps/startup-studio/src/app/api/mvp-launch/steps/build/
+!apps/startup-studio/src/app/api/mvp-launch/steps/build/**
 !apps/gentic-studio/src/app/api/experiments-landing/**/build/
 !apps/gentic-studio/src/app/api/experiments-landing/**/build/**
 

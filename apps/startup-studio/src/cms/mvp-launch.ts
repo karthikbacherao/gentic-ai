@@ -160,9 +160,9 @@ export const mvpLaunchCopy = {
   showTechnicalDetails: 'Show technical details',
   hideTechnicalDetails: 'Hide technical details',
   dryRunHint:
-    'Dry-run mode: no GitHub/Vercel side effects. Set LAUNCHOS_STUDIO_MVP_LIVE=1 (and GENTIC_STUDIO_BASE_URL) when Studio credentials are ready.',
+    'Dry-run mode: milestones advance on a timer (~2 min to live) with no GitHub/Vercel side effects. Set LAUNCHOS_STUDIO_MVP_LIVE=1 (and GENTIC_STUDIO_BASE_URL) for a real Studio/agent build. Use Reset & restart build to re-run from the first milestone.',
   liveStudioHint:
-    'Live Studio mode: Start MVP build will call Gentic Studio /api/mvp-apps (GitHub/Vercel side effects follow Studio’s own dry-run flags).',
+    'Live Studio mode: Start MVP build calls Gentic Studio /api/mvp-apps. Each Start / Reset & restart creates a new Studio run (wipe alone is not enough — Studio keyed the prior live app by brief).',
   emptyHomepageHint: 'No sections yet — Prefill homepage from your locked PRD.',
   founderMilestones: {
     workspace: 'Setting up your app workspace',

@@ -6,6 +6,8 @@ import {
   resolveDemoUserId,
   resolveDemoUserName,
 } from '@/lib/constants';
+import { assertEncryptionReady } from '@/lib/crypto/config';
+import { EncryptionConfigError } from '@/lib/crypto/types';
 import { getAuthDatabaseService } from '@/lib/db';
 import { ensureFounderStageProgress } from '@/lib/founder-fit/progress';
 import { SESSION_TTL_MS } from './constants';
@@ -16,6 +18,7 @@ export type { AuthUser } from './types';
 export { SESSION_COOKIE } from './constants';
 
 export async function ensureDemoUser(): Promise<void> {
+  assertEncryptionReady();
   const db = getAuthDatabaseService();
   const tenantId = resolveAppTenantId();
   const email = resolveDemoUserEmail().toLowerCase();
@@ -97,7 +100,14 @@ export async function signIn(input: {
     return { error: 'Invalid email or password', code: 'invalid_credentials' };
   }
 
-  await ensureDemoUser();
+  try {
+    await ensureDemoUser();
+  } catch (error) {
+    if (error instanceof EncryptionConfigError) {
+      return { error: error.message, code: 'encryption_misconfigured' };
+    }
+    throw error;
+  }
   const db = getAuthDatabaseService();
   const found = await db.findUserByEmail({ tenantId: appTenant }, normalizeEmail(input.email));
   if (!found.success || !found.data || !verifyPassword(input.password, found.data.passwordHash)) {

@@ -92,6 +92,7 @@ const stage4Venture: Stage4FmfComplete = {
 const stage4Niche: Stage4FmfComplete = {
   anchors: {
     broadIndustry: 'other',
+    broadIndustryOther: 'Specialty industrial MRO software',
     buyerClass: 'smb',
     primaryValueVector: 'cost_reduction',
   },

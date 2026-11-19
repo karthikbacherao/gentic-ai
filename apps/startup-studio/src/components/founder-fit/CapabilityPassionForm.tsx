@@ -89,6 +89,7 @@ export function CapabilityPassionForm({ page, value, error, onChange }: Props) {
                   labelId={ids.fieldLabel(`self-${comp.id}`)}
                   name={`self-${comp.id}`}
                   label={`Self-assessment for ${comp.label.replace(/^\d+\.\s*/, '')}`}
+                  help={`${comp.focus} Calibrated against ${comp.frameworkBenchmark}.`}
                   value={value.selfEvals[comp.id as CompetencyId]?.toString() || ''}
                   options={capabilitySelfScoreOptions}
                   onChange={(next) => setSelf(comp.id as CompetencyId, Number(next))}

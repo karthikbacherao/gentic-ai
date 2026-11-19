@@ -9,6 +9,7 @@ const PROTECTED_PREFIXES = [
   '/hypothesis',
   '/pretotyping',
   '/mvp',
+  '/mvp-launch',
 ];
 
 function isProtectedPath(pathname: string): boolean {
@@ -42,5 +43,7 @@ export const config = {
     '/hypothesis/:path*',
     '/pretotyping/:path*',
     '/mvp/:path*',
+    '/mvp-launch',
+    '/mvp-launch/:path*',
   ],
 };

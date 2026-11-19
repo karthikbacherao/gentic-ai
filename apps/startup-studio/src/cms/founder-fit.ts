@@ -159,6 +159,7 @@ export const profileFormCopy = {
   uploadHint:
     'Supports PDF or DOCX (Max 10MB). Resume or detailed bio preferred. Extracts: employment tenure, past ACVs, technical stack, team management scale, and project achievements.',
   parsePending: 'Parsing your document for Instant Profile Mirror suggestions…',
+  parsePendingHint: 'Please wait — the next step unlocks when extraction finishes.',
   parseReady:
     "I've ingested your resume/bio. Review the Instant Profile Mirror below — edit any bullet that needs correction.",
   parseFailed:
@@ -175,7 +176,7 @@ export const profileFormCopy = {
     superpower:
       'What is your single highest-leverage execution capability when working under pressure?',
     warmNetwork:
-      'How many target decision-makers could you get on a 20-minute call by Friday without cold outreach?',
+      'How many decision-makers in your target market could you get on a 20-minute call by Friday without cold outreach?',
     runwayMonths:
       'How many months of personal financial runway do you have committed to this venture?',
     commitment: 'Operational commitment',
@@ -193,6 +194,32 @@ export const profileFormCopy = {
       'How open are you to taking institutional VC money, giving up board seats, or recruiting co-founders to increase growth velocity?',
     agentSuperpowers: 'Primary Agent Superpowers (Select up to 2)',
     pushback: 'Agent Pushback & Accountability Intensity',
+  },
+  promptHelp: {
+    superpower:
+      'Pick the capability you personally execute at a high level — not a team you can hire. This steers pathway recommendations and agent pushback.',
+    warmNetwork:
+      'Count only people in your intended buyer / ICP market (same industry, buyer class, or geo) who would take a warm intro call this week — not friends outside the market.',
+    runwayMonths:
+      'Personal cash you can sustain without salary from this venture. Scroll the page freely — use the field arrows or type; mouse-wheel will not change the number.',
+    commitment:
+      'Hours you can reliably protect each week for discovery and build. Side-hustle hours change interview targets and stage-gate timing.',
+    validationBudget:
+      'Cash reserved for smoke tests before revenue — landing pages, ads, incentives. Not your total runway.',
+    primaryMarketRegion:
+      'Primary sales / research geography. Ideation and market-research source packs route to this region first.',
+    executionHistory:
+      'Evidence of shipping in the last ~24 months. Edit auto-extracted bullets so they match what you actually shipped.',
+    ventureArchetype:
+      'Sets growth vs cash-flow expectations used later in Rich vs. King and dilution diagnostics.',
+    richVsKing:
+      'HBS framing: “Rich” optimizes for financial upside with shared control; “King” optimizes for control and independence.',
+    dilution:
+      'Signals openness to VC, board seats, and co-founders — used when recommending venture vs lifestyle paths.',
+    agentSuperpowers:
+      'Up to two jobs you want the workspace agent to own. Fewer, sharper selections produce better pushback.',
+    pushback:
+      'How hard the agent should challenge assumptions. Higher intensity flags tarpits and N=1 bias more aggressively.',
   },
   governanceTitle: 'Venture Scope & HBS Rich vs. King Diagnostic',
   governanceHelp:
@@ -403,6 +430,18 @@ export const mindsetFormCopy = {
       'If given $50,000 on Day 1 that must be spent in 30 days, where does the majority go?',
     defensibilityLocus:
       'Where do you believe a startup\'s ultimate long-term moat comes from?',
+  },
+  promptHelp: {
+    spark:
+      'Your default opportunity lens — tech primitive, lived domain pain, distribution wedge, or macro trend. It weights Ideation pathway recommendations.',
+    pivotPersist:
+      'Honest default under falsification. High persistence without evidence raises tarpit risk; fast pivots need enough runway to re-test.',
+    speedPerfection:
+      'Bias toward shipping incomplete work vs polishing. Affects MVP scope pressure and agent accountability tone.',
+    allocation50k:
+      'Reveals whether you default to product build, demand tests, talent, or brand. Used when calibrating validation spend advice.',
+    defensibilityLocus:
+      'Where you believe durable advantage comes from (data, workflow lock-in, brand, regulation). Shapes moat language in later phases.',
   },
   anchorTitles: {
     spark: '1. Primary Strategic Spark',
@@ -829,9 +868,21 @@ export const fmfFormCopy = {
     'Three high-level inputs only. NFX vectors and the 2×2 matrix auto-inherit Stages 1–3—no redundant survey questions.',
   prompts: {
     broadIndustry: 'What macro industry or sector do you plan to explore?',
+    broadIndustryOther: 'Describe your industry or sector',
     buyerClass: 'What broad tier of customer do you expect to serve?',
     primaryValueVector: 'What primary outcome are you most energized to deliver?',
   },
+  promptHelp: {
+    broadIndustry:
+      'Macro sector only — not a micro-niche. Used for competitor scraping and Phase 2 discovery routing. Choose Other if your sector is missing, then describe it.',
+    broadIndustryOther:
+      'Name the industry in plain language (e.g. “agricultural supply-chain SaaS for mid-market distributors”).',
+    buyerClass:
+      'Rough ACV tier you expect to sell into. Maps to Rich vs. King targets and acceptable GTM friction.',
+    primaryValueVector:
+      'The outcome you are most energized to sell — cost cut, revenue lift, risk/compliance, or workflow productivity.',
+  },
+  industryOtherPlaceholder: 'e.g. Agricultural supply-chain SaaS, legal ops for mid-market firms…',
   anchorTitles: {
     broadIndustry: '1. Broad Industry Space',
     buyerClass: '2. Target Buyer Class',
@@ -884,7 +935,15 @@ export const fmfDomainOptions = {
     { value: 'ecommerce', label: 'E-Commerce / Marketplace' },
     { value: 'b2b_saas', label: 'B2B SaaS / Horizontal Software' },
     { value: 'climate', label: 'Climate / Energy' },
-    { value: 'other', label: 'Other industry / sector' },
+    { value: 'edtech', label: 'EdTech / Learning' },
+    { value: 'hrtech', label: 'HRTech / Workforce' },
+    { value: 'legaltech', label: 'LegalTech / Compliance Ops' },
+    { value: 'insurtech', label: 'InsurTech' },
+    { value: 'logistics', label: 'Logistics / Supply Chain' },
+    { value: 'manufacturing', label: 'Manufacturing / Industrial' },
+    { value: 'media', label: 'Media / Content / MarTech' },
+    { value: 'govtech', label: 'GovTech / Public Sector' },
+    { value: 'other', label: 'Other industry / sector (describe)' },
   ],
   buyerClass: [
     {

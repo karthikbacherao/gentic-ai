@@ -4,6 +4,7 @@ import * as React from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
+import CircularProgress from '@mui/material/CircularProgress';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -41,6 +42,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
   const [parseStatus, setParseStatus] = React.useState<ParseUiStatus>('idle');
   const [parseError, setParseError] = React.useState<string | null>(null);
   const prompts = profileFormCopy.prompts;
+  const promptHelp = profileFormCopy.promptHelp;
   const meta = pageMeta(page);
 
   React.useEffect(() => {
@@ -119,8 +121,23 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
           <ResumeDropzone filename={value.resumeFilename} onUploaded={handleUploaded} />
 
           {parseStatus === 'parsing' ? (
-            <Alert id={ids.field('parse-status')} severity="info" sx={{ mt: 2 }}>
-              {profileFormCopy.parsePending}
+            <Alert
+              id={ids.field('parse-status')}
+              severity="info"
+              icon={<CircularProgress size={18} color="inherit" aria-hidden />}
+              sx={{ mt: 2 }}
+              role="status"
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <Stack spacing={0.5}>
+                <Typography variant="body2" fontWeight={600}>
+                  {profileFormCopy.parsePending}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {profileFormCopy.parsePendingHint}
+                </Typography>
+              </Stack>
             </Alert>
           ) : null}
           {parseStatus === 'ready' ? (
@@ -205,6 +222,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               labelId={ids.fieldLabel('superpower')}
               name="functionalSuperpower"
               label={prompts.superpower}
+              help={promptHelp.superpower}
               value={value.baselines.functionalSuperpower || ''}
               options={profileOptions.superpowers}
               onChange={(next) =>
@@ -223,6 +241,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               labelId={ids.fieldLabel('warm-network')}
               name="warmNetworkBand"
               label={prompts.warmNetwork}
+              help={promptHelp.warmNetwork}
               value={value.baselines.warmNetworkBand || ''}
               options={profileOptions.warmNetwork}
               onChange={(next) =>
@@ -239,6 +258,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               id={ids.field('runway-months')}
               name="runwayMonths"
               label={prompts.runwayMonths}
+              help={promptHelp.runwayMonths}
               type="number"
               presentation="question"
               value={value.baselines.runwayMonths?.toString() ?? ''}
@@ -257,6 +277,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               labelId={ids.fieldLabel('commitment')}
               name="commitmentLevel"
               label={prompts.commitment}
+              help={promptHelp.commitment}
               value={value.baselines.commitmentLevel || ''}
               options={profileOptions.commitment}
               onChange={(next) =>
@@ -274,6 +295,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               labelId={ids.fieldLabel('validation-budget')}
               name="validationBudget"
               label={prompts.validationBudget}
+              help={promptHelp.validationBudget}
               value={value.baselines.validationBudget || ''}
               options={profileOptions.validationBudget}
               onChange={(next) =>
@@ -291,6 +313,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               labelId={ids.fieldLabel('primary-market-region')}
               name="primaryMarketRegion"
               label={prompts.primaryMarketRegion}
+              help={promptHelp.primaryMarketRegion}
               value={value.baselines.primaryMarketRegion || ''}
               options={profileOptions.primaryMarketRegion}
               onChange={(next) =>
@@ -308,6 +331,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               id={ids.field('execution-history')}
               name="executionHistory"
               label={prompts.executionHistory}
+              help={promptHelp.executionHistory}
               value={value.baselines.executionHistory || ''}
               onChange={(next) =>
                 patch({ baselines: { ...value.baselines, executionHistory: next } })
@@ -332,6 +356,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               labelId={ids.fieldLabel('venture-archetype')}
               name="ventureArchetype"
               label={prompts.ventureArchetype}
+              help={promptHelp.ventureArchetype}
               value={value.governance.ventureArchetype || ''}
               options={profileOptions.ventureArchetype}
               onChange={(next) =>
@@ -349,6 +374,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               labelId={ids.fieldLabel('rich-vs-king')}
               name="richVsKing"
               label={prompts.richVsKing}
+              help={promptHelp.richVsKing}
               value={value.governance.richVsKing || ''}
               options={profileOptions.richVsKing}
               onChange={(next) =>
@@ -366,6 +392,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               labelId={ids.fieldLabel('dilution')}
               name="dilutionOpenness"
               label={prompts.dilution}
+              help={promptHelp.dilution}
               value={value.governance.dilutionOpenness || ''}
               options={profileOptions.dilution}
               onChange={(next) =>
@@ -391,6 +418,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               id={ids.field('agent-superpowers')}
               labelId={ids.fieldLabel('agent-superpowers')}
               label={prompts.agentSuperpowers}
+              help={promptHelp.agentSuperpowers}
               values={value.agentMode.selectedSuperpowers || []}
               options={profileOptions.agentSuperpowers}
               onChange={(next) =>
@@ -410,6 +438,7 @@ export function ProfileAmbitionForm({ page, value, error, onChange }: Props) {
               labelId={ids.fieldLabel('pushback')}
               name="pushbackIntensity"
               label={prompts.pushback}
+              help={promptHelp.pushback}
               value={value.agentMode.pushbackIntensity || ''}
               options={profileOptions.pushback}
               onChange={(next) =>

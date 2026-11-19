@@ -9,7 +9,7 @@ export const launchOsAppMeta = {
   badgeLabel: 'LaunchOS',
   tagline: 'Agent-native workspace for early-stage startup founders',
   description:
-    'From Day 0 to Validated MVP on Autopilot. Stage-gated problem validation, Mom Test discovery, and pretotyping—so you never build what nobody wants.',
+    'Guided 0 to MVP in 30 days. Stage-gated problem validation, Mom Test discovery, and pretotyping—so you never build what nobody wants.',
 } as const;
 
 export const launchOsIds = {
@@ -79,7 +79,7 @@ export const launchOsNav = {
 
 export const launchOsHero = {
   announcementPill: 'Agent-Native Workspace for Founders',
-  headline: 'From Day 0 to Validated MVP on Autopilot.',
+  headline: 'Guided 0 to MVP in 30 days',
   subtitle:
     'LaunchOS guides early-stage founders through stage-gated problem validation, Mom Test customer discovery, and high-intent pretotyping—ensuring you never build what nobody wants.',
   emailLabel: 'Work email',
@@ -215,7 +215,15 @@ export const launchOsWaitlistFlow = {
       id: 'mainBottleneck' as const,
       formKey: 'mainBottleneck' as const,
       label: 'What is your biggest current bottleneck?',
-      options: ['Customer Interviews', 'Scope Creep', 'Finding Initial Users'] as const,
+      options: [
+        'Customer Interviews',
+        'Scope Creep',
+        'Finding Initial Users',
+        'Technical Execution',
+        'Fundraising / Capital',
+        'Other',
+      ] as const,
+      otherPlaceholder: 'Describe your bottleneck in a sentence…',
     },
   ],
 } as const;
