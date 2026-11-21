@@ -180,11 +180,15 @@ git -C "$STAGE" \
   -c user.email="$GIT_USER_EMAIL" \
   commit -q -m "chore: publish standalone gentic-starter template from monorepo ${MONOREPO_SHA:0:12}"
 
-# Optional: ensure remote repo exists (API). Push itself uses SSH host alias.
-if [[ "$have_gh" -eq 1 ]]; then
-  if ! gh repo view "${ORG}/${REPO}" >/dev/null 2>&1; then
-    echo "==> Creating GitHub repo ${ORG}/${REPO}"
-    gh repo create "${ORG}/${REPO}" --private --description "Gentic Starter — Studio MVP template" --confirm >/dev/null
+# Repo create via gh is optional — SSH push is authoritative. Skip create when
+# the remote already answers (gh often can't see org repos under a personal login).
+if git ls-remote --exit-code "$REMOTE_URL" HEAD >/dev/null 2>&1 \
+  || git ls-remote --exit-code "$REMOTE_URL" "refs/heads/${BRANCH}" >/dev/null 2>&1; then
+  echo "==> Remote reachable via SSH — skipping repo create"
+elif [[ "$have_gh" -eq 1 ]]; then
+  echo "==> Remote not reachable; attempting gh repo create (best-effort)"
+  if ! gh repo create "${ORG}/${REPO}" --private --description "Gentic Starter — Studio MVP template" -y >/dev/null 2>/tmp/gentic-starter-gh-create.err; then
+    echo "WARN: gh repo create failed (continuing to push): $(tr '\n' ' ' </tmp/gentic-starter-gh-create.err)" >&2
   fi
 elif [[ -n "$TOKEN" ]]; then
   CREATE_STATUS="$(curl -sS -o /tmp/gentic-starter-create.json -w '%{http_code}' \
@@ -203,22 +207,24 @@ git -C "$STAGE" remote add origin "$REMOTE_URL"
 git -C "$STAGE" push --force -u origin "HEAD:${BRANCH}"
 
 if [[ "$have_gh" -eq 1 ]]; then
-  echo "==> Marking ${ORG}/${REPO} as a GitHub template"
-  gh api \
+  echo "==> Marking ${ORG}/${REPO} as a GitHub template (best-effort)"
+  if ! gh api \
     --method PATCH \
     -H "Accept: application/vnd.github+json" \
     "/repos/${ORG}/${REPO}" \
     -f is_template=true \
-    >/dev/null
+    >/dev/null 2>/tmp/gentic-starter-gh-template.err; then
+    echo "WARN: could not set is_template=true via gh: $(tr '\n' ' ' </tmp/gentic-starter-gh-template.err)" >&2
+  fi
 elif [[ -n "$TOKEN" ]]; then
-  echo "==> Marking ${ORG}/${REPO} as a GitHub template"
+  echo "==> Marking ${ORG}/${REPO} as a GitHub template (best-effort)"
   curl -sS -X PATCH \
     -H "Authorization: Bearer ${TOKEN}" \
     -H "Accept: application/vnd.github+json" \
     -H "X-GitHub-Api-Version: 2022-11-28" \
     "https://api.github.com/repos/${ORG}/${REPO}" \
     -d '{"is_template":true}' \
-    >/dev/null
+    >/dev/null || echo "WARN: could not set is_template=true via API" >&2
 else
   echo "WARN: skipped is_template=true (no gh auth / GITHUB_TOKEN); set manually if needed" >&2
 fi
