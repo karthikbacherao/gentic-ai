@@ -2,6 +2,10 @@
   "name": "knowledge-source",
   "version": "0.1.0",
   "private": true,
+  "author": {
+    "name": "Karthik Bacherao",
+    "email": "karthik.bacherao@gentic.in"
+  },
   "scripts": {
     "dev": "concurrently --raw --kill-others npm:dev:*",
     "dev:trigger": "npx trigger.dev@3.3.12 dev --skip-update-check",

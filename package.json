@@ -34,7 +34,9 @@
     "test:all": "npm run test:integration && npm run test:regression && npm run test:smoke",
     "test:ci": "npm run test:integration && npm run test:smoke",
     "env:audit:all": "node scripts/env-audit.mjs",
-    "env:audit:strict": "node scripts/env-audit.mjs --strict"
+    "env:audit:strict": "node scripts/env-audit.mjs --strict",
+    "publish:template": "npm run publish:template --workspace=gentic-starter",
+    "publish:template:dry": "npm run publish:template:dry --workspace=gentic-starter"
   },
   "prisma": {
     "schema": "packages/database/prisma/schema.prisma",

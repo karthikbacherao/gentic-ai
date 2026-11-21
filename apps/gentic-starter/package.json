@@ -2,6 +2,10 @@
   "name": "gentic-starter",
   "version": "0.2.0",
   "private": true,
+  "author": {
+    "name": "Karthik Bacherao",
+    "email": "karthik.bacherao@gentic.in"
+  },
   "scripts": {
     "dev": "next dev -p 3020",
     "build": "next build",
@@ -20,7 +24,9 @@
     "test:integration:watch": "vitest --config vitest.integration.config.mts --watch",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:all": "npm run test:unit && npm run test:integration && npm run test:e2e"
+    "test:all": "npm run test:unit && npm run test:integration && npm run test:e2e",
+    "publish:template": "bash scripts/publish-gentic-starter-template.sh",
+    "publish:template:dry": "bash scripts/publish-gentic-starter-template.sh --dry-run"
   },
   "dependencies": {
     "@emotion/cache": "^11.11.0",

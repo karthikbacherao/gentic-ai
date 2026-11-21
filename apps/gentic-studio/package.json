@@ -2,6 +2,10 @@
   "name": "gentic-studio",
   "version": "0.1.0",
   "private": true,
+  "author": {
+    "name": "Karthik Bacherao",
+    "email": "karthik.bacherao@gentic.in"
+  },
   "scripts": {
     "dev": "next dev -p 3030",
     "build": "next build",

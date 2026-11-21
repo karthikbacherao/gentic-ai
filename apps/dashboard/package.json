@@ -2,6 +2,10 @@
   "name": "dashboard",
   "version": "7.0.0",
   "private": true,
+  "author": {
+    "name": "Karthik Bacherao",
+    "email": "karthik.bacherao@gentic.in"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

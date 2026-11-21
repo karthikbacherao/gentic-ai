@@ -2,6 +2,10 @@
   "name": "askable",
   "version": "0.1.0",
   "private": true,
+  "author": {
+    "name": "Karthik Bacherao",
+    "email": "karthik.bacherao@gentic.in"
+  },
   "scripts": {
     "dev": "concurrently \"next dev -p 3000\" \"PORT=3001 node ws-server.js\" --names \"next,ws\" --prefix-colors \"blue,green\"",
     "dev:next": "next dev -p 3000",
