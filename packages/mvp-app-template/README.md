@@ -18,7 +18,9 @@ Self-contained — no `@repo/ui` dependency so Gentic Studio / LaunchOS can copy
 | `src/components/AppProviders.tsx` | `AppRouterCacheProvider` + theme |
 | `src/app/page.tsx` | Lists arms or redirects when there is only one |
 | `src/app/e/[armId]/page.tsx` | Per-arm landing |
-| `src/components/ArmLandingClient.tsx` | Up to 5 sections: hero, problem, solution, waitlist+survey, FAQ |
+| `src/components/ArmLandingClient.tsx` | AppBar + gradient hero/visual + flexible middle sections + waitlist CTA + FAQ + footer |
+| `src/components/LandingChrome.tsx` | Sticky AppBar (primary CTA) + footer with Build with Gentic AI |
+| `src/components/HeroVisual.tsx` | Deterministic abstract visual from product name / copy |
 | `src/lib/config.ts` | Loads brief from env or `public/brief.json` |
 | `src/lib/sections.ts` | Resolves `copy.sections` or derives them from brief fields |
 | `src/lib/events.ts` | Client helper POSTs measurement events |
@@ -83,4 +85,4 @@ npm run typecheck
 
 ## Agent rules
 
-Expand into a full multi-section landing using MUI + App Router cache. Do **not** add product features beyond waitlist / concierge / survey. Use approved copy + `productContext` from the brief. Persist expanded copy in `copy.sections` (max 5).
+Expand into a full multi-section landing using MUI + App Router cache. Keep the AppBar primary CTA, gradient hero + `HeroVisual`, a single waitlist CTA block, and the **Build with Gentic AI** footer. Do **not** add product features beyond waitlist / concierge / survey. Use approved copy + `productContext` from the brief. Persist expanded copy in `copy.sections` (hero / problem / solution / features / audience / waitlist / faq as needed).

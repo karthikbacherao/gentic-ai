@@ -422,6 +422,14 @@ export async function advanceMvpApp(
   } catch (error) {
     const err = error instanceof Error ? error.message : 'Advance failed';
     updateMvpApp(id, { status: 'error', errorMessage: err });
+    // Keep Studio project out of perpetual status=running when LaunchOS advance fails.
+    try {
+      await getDatabaseService().updateProject(context, record.studioProjectId, {
+        status: 'failed',
+      });
+    } catch {
+      /* non-fatal — in-memory MVP app already marked error */
+    }
     return { ok: false, status: 502, error: err };
   }
 

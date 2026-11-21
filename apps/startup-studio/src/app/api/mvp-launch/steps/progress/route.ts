@@ -18,7 +18,7 @@ import {
 } from '@/lib/mvp-launch/artifacts/schemas';
 import { loadPhase71Ingest } from '@/lib/mvp-launch/ingest/phase71-ingest';
 import { prereqJson, requireMvpLaunchUnlocked } from '@/lib/mvp-launch/prerequisites';
-import { isMvpLive, simulateDryRunProgress } from '@/lib/mvp-launch/progress/milestones';
+import { initialMilestones, isMvpLive, simulateDryRunProgress } from '@/lib/mvp-launch/progress/milestones';
 import {
   buildStudioMvpCreateBrief,
   isStudioMvpAppMissingError,
@@ -177,13 +177,25 @@ export async function GET() {
         payload: { draft: build },
       });
     } catch (error) {
+      const lastMessage = error instanceof Error ? error.message : 'Studio poll failed';
+      build = { ...build, lastError: lastMessage };
+      const milestones = initialMilestones().map((m, index) =>
+        index === 0 ? { ...m, status: 'error' as const } : m,
+      );
       progress = {
-        milestones: emptyBuildProgressDraft().milestones,
+        milestones,
         technical: {
-          lastMessage: error instanceof Error ? error.message : 'Studio poll failed',
+          lastMessage,
           agentId: build.mvpAppId,
         },
       };
+      await upsertDraftArtifact({
+        tenantId: user.tenantId,
+        userId: user.userId,
+        stageId: 'mvp_launch',
+        artifactKey: STAGE722_BUILD_ARTIFACT_KEY,
+        payload: { draft: build },
+      });
     }
   } else if (build.processStep === 'started' && build.dryRun) {
     progress = simulateDryRunProgress(build);

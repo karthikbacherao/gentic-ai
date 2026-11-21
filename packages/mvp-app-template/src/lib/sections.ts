@@ -1,13 +1,17 @@
 import type { ExperimentArm, ExperimentArmCopy, ExperimentBrief, LandingSection } from '@/lib/config';
 
-/** Build up to 5 landing sections from explicit copy.sections or brief fields. */
+/**
+ * Resolve landing sections from explicit copy.sections or brief fields.
+ * Supported keys agents may emit: hero, problem, solution, proof, features,
+ * audience, waitlist, faq (plus optional extras rendered as content blocks).
+ */
 export function resolveLandingSections(
   arm: ExperimentArm,
   brief: ExperimentBrief,
 ): LandingSection[] {
   const copy = arm.copy;
   if (copy.sections && copy.sections.length > 0) {
-    return copy.sections.slice(0, 5);
+    return copy.sections.slice(0, 8);
   }
 
   const productName = brief.productContext?.productName || brief.title;

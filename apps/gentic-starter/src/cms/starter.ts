@@ -23,8 +23,11 @@ export const starterNav = {
 export const starterIds = {
   marketing: {
     page: 'starter-marketing',
+    appBar: 'starter-marketing-appbar',
     title: 'starter-marketing-title',
     cta: 'starter-marketing-cta',
+    login: 'starter-marketing-login',
+    footer: 'starter-marketing-footer',
   },
   overview: {
     page: 'starter-overview',
@@ -61,28 +64,66 @@ export const starterIds = {
   },
 } as const;
 
+/** Chrome around the public marketing homepage (AppBar / footer). */
+export const starterMarketingChrome = {
+  loginLabel: 'Log in',
+  loginHref: '/login?next=/app',
+  primaryCtaLabel: 'Get started',
+  primaryCtaHref: '/login?next=/app',
+  footerTagline: 'Agent-native products on a deployable Gentic baseline.',
+  footerLinks: [
+    { label: 'Build with Gentic AI', href: 'https://gentic.in', external: true },
+    { label: 'Log in', href: '/login?next=/app', external: false },
+    { label: 'Workspace', href: '/app', external: false },
+  ],
+} as const;
+
 /** Public marketing homepage (`/`) — keep outside the authenticated `(app)` shell. */
 export const starterMarketingPage = {
   productName: 'Gentic Starter',
   heroTitle: 'Build agent-native products on a proven baseline',
   heroSubtitle:
     'Starter is the coding-standard template Cloud Agents extend: CMS-driven copy, tenant-isolated data, and a modular App Router shell.',
-  primaryCtaLabel: 'Sign in to workspace',
-  primaryCtaHref: '/login?next=/app',
+  primaryCtaLabel: starterMarketingChrome.primaryCtaLabel,
+  primaryCtaHref: starterMarketingChrome.primaryCtaHref,
   secondaryCtaLabel: 'View product overview',
   secondaryCtaHref: '/app',
   sections: [
+    {
+      id: 'hero',
+      kind: 'hero',
+      headline: 'Build agent-native products on a proven baseline',
+      body: 'Starter is the coding-standard template Cloud Agents extend: CMS-driven copy, tenant-isolated data, and a modular App Router shell.',
+      ctaLabel: starterMarketingChrome.primaryCtaLabel,
+      ctaHref: starterMarketingChrome.primaryCtaHref,
+    },
     {
       id: 'problem',
       kind: 'problem',
       headline: 'Ship without reinventing the platform',
       body: 'Skip re-building auth, tenancy, theming, and agent wiring for every new product.',
+      bullets: [
+        'Auth and tenant isolation already wired',
+        'CMS-driven copy agents can rewrite safely',
+        'Platform DB contracts stay deployable',
+      ],
     },
     {
       id: 'solution',
       kind: 'solution',
       headline: 'A scaffold agents can extend safely',
       body: 'Clear CMS, design-doc conventions, and platform DB contracts keep generated apps deployable.',
+    },
+    {
+      id: 'features',
+      kind: 'features',
+      headline: 'What ships in the baseline',
+      body: 'Reusable building blocks for the first validated MVP.',
+      bullets: [
+        'Public marketing homepage with section templates',
+        'Authenticated App Router shell at /app',
+        'Tenant-scoped demo data and login',
+      ],
     },
     {
       id: 'final_cta',

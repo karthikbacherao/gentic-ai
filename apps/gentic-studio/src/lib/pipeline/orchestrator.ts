@@ -467,93 +467,106 @@ export async function advancePipeline(
   const stage = project.stage;
 
   if (stage === 'scaffold') {
-    if (!project.platformAccessToken) {
-      const provisioned = await provisionPlatformTenant({
-        slug: project.slug,
-        schemaName: project.pgSchema,
-        ownerUserId: context.userId,
-        dryRun,
-      });
-      await db.updateProject(context, projectId, {
-        platformAccessToken: provisioned.accessToken,
-        platformTenantId: provisioned.tenantId,
-      });
-      project = {
-        ...project,
-        platformAccessToken: provisioned.accessToken,
-        platformTenantId: provisioned.tenantId,
-      };
+    // Retry after a prior sync failure (GitHub/platform) must leave "running" while we work.
+    if (project.status === 'failed') {
+      await db.updateProject(context, projectId, { status: 'running' });
+      project = { ...project, status: 'running' };
     }
 
-    const existingArtifacts = (await db.listArtifacts(context, projectId)).data || [];
-    const seededPrd = existingArtifacts.find(
-      (a) => a.kind === 'prd' && a.path === 'docs/product/PRD.md' && a.content.trim().length > 40,
-    );
-    const launchOsMeta = existingArtifacts.find(
-      (a) => a.path === 'docs/product/launchos-mvp-meta.json',
-    );
-    const preferSeededPrd = Boolean(seededPrd || launchOsMeta);
-    const prd = preferSeededPrd && seededPrd ? seededPrd.content : defaultPrd(project);
-    const agentsSpec = defaultAgentsSpec(project);
-    const knowledgeSpec = defaultKnowledgeSpec(project);
-    const toolsSpec = defaultToolsSpec();
-    const workflowsSpec = defaultWorkflowsSpec(project);
+    try {
+      if (!project.platformAccessToken) {
+        const provisioned = await provisionPlatformTenant({
+          slug: project.slug,
+          schemaName: project.pgSchema,
+          ownerUserId: context.userId,
+          dryRun,
+        });
+        await db.updateProject(context, projectId, {
+          platformAccessToken: provisioned.accessToken,
+          platformTenantId: provisioned.tenantId,
+        });
+        project = {
+          ...project,
+          platformAccessToken: provisioned.accessToken,
+          platformTenantId: provisioned.tenantId,
+        };
+      }
 
-    await db.upsertArtifact(context, projectId, {
-      kind: 'prd',
-      path: 'docs/product/PRD.md',
-      content: prd,
-    });
-    await db.upsertArtifact(context, projectId, {
-      kind: 'agents_spec',
-      path: 'docs/agents/agents.spec.json',
-      content: agentsSpec,
-    });
-    await db.upsertArtifact(context, projectId, {
-      kind: 'knowledge_spec',
-      path: 'docs/knowledge/knowledge.spec.json',
-      content: knowledgeSpec,
-    });
-    await db.upsertArtifact(context, projectId, {
-      kind: 'tools_spec',
-      path: 'docs/tools/tools.spec.json',
-      content: toolsSpec,
-    });
-    await db.upsertArtifact(context, projectId, {
-      kind: 'workflows_spec',
-      path: 'docs/workflows/workflows.spec.json',
-      content: workflowsSpec,
-    });
+      const existingArtifacts = (await db.listArtifacts(context, projectId)).data || [];
+      const seededPrd = existingArtifacts.find(
+        (a) => a.kind === 'prd' && a.path === 'docs/product/PRD.md' && a.content.trim().length > 40,
+      );
+      const launchOsMeta = existingArtifacts.find(
+        (a) => a.path === 'docs/product/launchos-mvp-meta.json',
+      );
+      const preferSeededPrd = Boolean(seededPrd || launchOsMeta);
+      const prd = preferSeededPrd && seededPrd ? seededPrd.content : defaultPrd(project);
+      const agentsSpec = defaultAgentsSpec(project);
+      const knowledgeSpec = defaultKnowledgeSpec(project);
+      const toolsSpec = defaultToolsSpec();
+      const workflowsSpec = defaultWorkflowsSpec(project);
 
-    const scaffolded = await scaffoldGithubRepo(
-      {
-        slug: project.slug,
-        title: project.title,
-        pgSchema: project.pgSchema,
-        prdMarkdown: prd,
-        agentsSpecJson: agentsSpec,
-        knowledgeSpecJson: knowledgeSpec,
-        toolsSpecJson: toolsSpec,
-        workflowsSpecJson: workflowsSpec,
-      },
-      { dryRun },
-    );
-    await db.updateProject(context, projectId, {
-      githubRepo: scaffolded.repo,
-      githubUrl: scaffolded.url,
-      stage: 'research',
-      status: 'running',
-    });
-    return {
-      project: {
-        ...project,
+      await db.upsertArtifact(context, projectId, {
+        kind: 'prd',
+        path: 'docs/product/PRD.md',
+        content: prd,
+      });
+      await db.upsertArtifact(context, projectId, {
+        kind: 'agents_spec',
+        path: 'docs/agents/agents.spec.json',
+        content: agentsSpec,
+      });
+      await db.upsertArtifact(context, projectId, {
+        kind: 'knowledge_spec',
+        path: 'docs/knowledge/knowledge.spec.json',
+        content: knowledgeSpec,
+      });
+      await db.upsertArtifact(context, projectId, {
+        kind: 'tools_spec',
+        path: 'docs/tools/tools.spec.json',
+        content: toolsSpec,
+      });
+      await db.upsertArtifact(context, projectId, {
+        kind: 'workflows_spec',
+        path: 'docs/workflows/workflows.spec.json',
+        content: workflowsSpec,
+      });
+
+      const scaffolded = await scaffoldGithubRepo(
+        {
+          slug: project.slug,
+          title: project.title,
+          pgSchema: project.pgSchema,
+          prdMarkdown: prd,
+          agentsSpecJson: agentsSpec,
+          knowledgeSpecJson: knowledgeSpec,
+          toolsSpecJson: toolsSpec,
+          workflowsSpecJson: workflowsSpec,
+        },
+        { dryRun },
+      );
+      await db.updateProject(context, projectId, {
         githubRepo: scaffolded.repo,
         githubUrl: scaffolded.url,
         stage: 'research',
         status: 'running',
-      },
-      message: `Scaffolded ${scaffolded.repo}${scaffolded.dryRun ? ' (dry-run)' : ''}`,
-    };
+      });
+      return {
+        project: {
+          ...project,
+          githubRepo: scaffolded.repo,
+          githubUrl: scaffolded.url,
+          stage: 'research',
+          status: 'running',
+        },
+        message: `Scaffolded ${scaffolded.repo}${scaffolded.dryRun ? ' (dry-run)' : ''}`,
+      };
+    } catch (error) {
+      // Sync scaffold used to leave status=running forever on GitHub/platform errors,
+      // which made the Studio UI spin on "Scaffold repo…" with no Retry action.
+      await db.updateProject(context, projectId, { status: 'failed' });
+      throw error instanceof Error ? error : new Error('Scaffold failed');
+    }
   }
 
   if (stage === 'research') {

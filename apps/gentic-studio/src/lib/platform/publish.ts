@@ -1,4 +1,3 @@
-import { Vercel } from '@vercel/sdk';
 import { buildCloudAgentEnv } from '@/lib/platform/provision';
 
 function readEnv(name: string): string | undefined {
@@ -147,27 +146,99 @@ async function getVercelProjectByName(input: {
   );
 }
 
-async function createVercelProject(
-  vercel: Vercel,
-  teamOpts: { teamId?: string },
-  input: { projectName: string; gitRepo: string | null; withGit: boolean },
-): Promise<{ id: string; gitLinked: boolean }> {
-  const created = await vercel.projects.createProject({
-    ...teamOpts,
-    requestBody: {
+/**
+ * Raw POST /v11/projects — same reason as getVercelProjectByName: @vercel/sdk
+ * response validation rejects valid createProject payloads ("Response validation failed").
+ */
+async function createVercelProject(input: {
+  token: string;
+  teamId?: string;
+  projectName: string;
+  gitRepo: string | null;
+  withGit: boolean;
+}): Promise<{ id: string; gitLinked: boolean }> {
+  const url = new URL('https://api.vercel.com/v11/projects');
+  if (input.teamId) url.searchParams.set('teamId', input.teamId);
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${input.token}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
       name: input.projectName,
       framework: 'nextjs',
       ...(input.withGit && input.gitRepo
         ? {
             gitRepository: {
-              type: 'github' as const,
+              type: 'github',
               repo: input.gitRepo,
             },
           }
         : {}),
-    },
+    }),
   });
-  return { id: created.id, gitLinked: Boolean(input.withGit && input.gitRepo) };
+
+  const json = (await response.json().catch(() => ({}))) as
+    | VercelProjectSummary
+    | { error?: { code?: string; message?: string } };
+
+  if (response.ok && json && typeof json === 'object' && 'id' in json && typeof json.id === 'string') {
+    return { id: json.id, gitLinked: Boolean(input.withGit && input.gitRepo) };
+  }
+
+  const err =
+    json && typeof json === 'object' && 'error' in json
+      ? (json as { error?: { code?: string; message?: string } }).error
+      : undefined;
+  const detail = err?.message || JSON.stringify(json).slice(0, 300);
+  const code = err?.code ? ` [${err.code}]` : '';
+  throw new Error(`Vercel createProject failed (${response.status})${code}: ${detail}`);
+}
+
+/** Raw POST /v10/projects/:id/env?upsert=true — avoid SDK validation on env upsert. */
+async function upsertVercelProjectEnv(input: {
+  token: string;
+  projectId: string;
+  teamId?: string;
+  envVars: Array<{
+    key: string;
+    value: string;
+    type: 'encrypted' | 'plain';
+    target: EnvTarget[];
+  }>;
+}): Promise<void> {
+  const url = new URL(
+    `https://api.vercel.com/v10/projects/${encodeURIComponent(input.projectId)}/env`,
+  );
+  url.searchParams.set('upsert', 'true');
+  if (input.teamId) url.searchParams.set('teamId', input.teamId);
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${input.token}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(input.envVars),
+  });
+
+  const json = (await response.json().catch(() => ({}))) as {
+    created?: unknown[];
+    failed?: Array<{ error?: { message?: string }; key?: string }>;
+    error?: { message?: string };
+  };
+  const failed = Array.isArray(json.failed) ? json.failed : [];
+  if (!response.ok || failed.length > 0) {
+    throw new Error(
+      `Vercel createProjectEnv failed (${response.status}): ${
+        failed[0]?.error?.message || json.error?.message || JSON.stringify(json).slice(0, 400)
+      }`,
+    );
+  }
 }
 
 /** POST /v9/projects/:id/link — attach GitHub repo to an existing Vercel project. */
@@ -310,9 +381,6 @@ export async function triggerVercelPublish(input: {
     };
   }
 
-  const vercel = new Vercel({ bearerToken: token });
-  const teamOpts = teamId ? { teamId } : {};
-
   let projectId: string | null = null;
   let projectCreated = false;
   let gitLinked = false;
@@ -338,7 +406,9 @@ export async function triggerVercelPublish(input: {
 
   if (!projectId) {
     try {
-      const created = await createVercelProject(vercel, teamOpts, {
+      const created = await createVercelProject({
+        token,
+        teamId,
         projectName,
         gitRepo,
         withGit: Boolean(gitRepo),
@@ -349,7 +419,9 @@ export async function triggerVercelPublish(input: {
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       if (gitRepo && isRepoNotFoundError(error)) {
-        const created = await createVercelProject(vercel, teamOpts, {
+        const created = await createVercelProject({
+          token,
+          teamId,
           projectName,
           gitRepo,
           withGit: false,
@@ -407,16 +479,16 @@ export async function triggerVercelPublish(input: {
       gitWarning =
         `Could not link GitHub "${gitRepo}" to Vercel project "${projectName}": ${detail}. ` +
         `Fix: (1) Install Vercel GitHub App on org gentic-ai with access to this repo. ` +
-        `(2) On the Vercel project → Settings → Git → Disconnect the wrong repo if any → Connect Git Repository → pick gentic-ai/startup-finance-dashboard. ` +
+        `(2) On the Vercel project → Settings → Git → Disconnect the wrong repo if any → Connect Git Repository → pick gentic-ai/${input.slug}. ` +
         `Note: linking Origin is separate from GitHub; deployments from Studio use GitHub.`;
     }
   }
 
-  await vercel.projects.createProjectEnv({
-    idOrName: projectId,
-    upsert: 'true',
-    ...teamOpts,
-    requestBody: envVars,
+  await upsertVercelProjectEnv({
+    token,
+    projectId,
+    teamId,
+    envVars,
   });
 
   let deploymentId: string | null = null;

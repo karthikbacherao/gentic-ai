@@ -598,6 +598,8 @@ describe('mvp-launch build + publish integration', () => {
     const body = await res.json();
     expect(studioMocks.publishStudioMvpApp).not.toHaveBeenCalled();
     expect(body.progress.technical?.lastMessage).toMatch(/Cloud Agent timed out/i);
+    expect(body.progress.milestones?.[0]?.status).toBe('error');
+    expect(body.build?.lastError).toMatch(/Cloud Agent timed out/i);
   });
 
   it('publish failure stays JSON with technical lastMessage', async () => {

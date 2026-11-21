@@ -144,20 +144,29 @@ export default function ProjectDashboard({ projectId }: { projectId: string }) {
   }, [load]);
 
   const advanceOnce = React.useCallback(async (): Promise<ProjectPayload | null> => {
-    const response = await fetch(`/api/projects/${projectId}/advance`, { method: 'POST' });
-    const body = (await response.json()) as {
-      success?: boolean;
-      error?: string;
-      message?: string;
-    };
-    // Always re-fetch so chips match server (e.g. status → failed after agent error).
-    const refreshed = await load();
-    if (!response.ok) {
-      setError(body.error || 'Advance failed');
+    try {
+      const response = await fetch(`/api/projects/${projectId}/advance`, { method: 'POST' });
+      const body = (await response.json()) as {
+        success?: boolean;
+        error?: string;
+        message?: string;
+      };
+      // Always re-fetch so chips match server (e.g. status → failed after agent error).
+      const refreshed = await load();
+      if (!response.ok) {
+        // Allow a later auto/manual retry (timeouts used to leave stage:status keyed forever).
+        autoPipelineKeyRef.current = null;
+        setError(body.error || 'Advance failed');
+        return null;
+      }
+      if (body.message) setPipelineMessage(body.message);
+      return refreshed;
+    } catch (err) {
+      autoPipelineKeyRef.current = null;
+      setError(err instanceof Error ? err.message : 'Advance failed');
+      await load();
       return null;
     }
-    if (body.message) setPipelineMessage(body.message);
-    return refreshed;
   }, [load, projectId]);
 
   const pollPublishStatus = React.useCallback(async (): Promise<ProjectPayload | null> => {
@@ -277,11 +286,17 @@ export default function ProjectDashboard({ projectId }: { projectId: string }) {
         if (i > 0 && current.project.status === 'failed') break;
         if ((current.agentRuns || []).some((r) => r.status === 'running')) break;
         const next = await advanceOnce();
-        if (!next) break;
+        if (!next) {
+          autoPipelineKeyRef.current = null;
+          break;
+        }
         current = next;
         if ((current.agentRuns || []).some((r) => r.status === 'running')) break;
         if (current.project.status === 'completed' || current.project.stage === 'publish') break;
       }
+    } catch (err) {
+      autoPipelineKeyRef.current = null;
+      setError(err instanceof Error ? err.message : 'Pipeline failed');
     } finally {
       setBusy(false);
     }

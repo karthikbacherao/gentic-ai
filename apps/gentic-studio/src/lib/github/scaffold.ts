@@ -203,6 +203,13 @@ export async function scaffoldGithubRepo(
   // 422 = name already exists (retry after a partial scaffold) — continue and overwrite bootstrap files.
   if (!createRes.ok && createRes.status !== 422) {
     const text = await createRes.text();
+    if (createRes.status === 401 || createRes.status === 403) {
+      throw new Error(
+        `GitHub authentication failed (${createRes.status}). ` +
+          `Set a valid GITHUB_TOKEN on Studio (Cloud Run) — expired tokens leave projects stuck in scaffold. ` +
+          text.slice(0, 200),
+      );
+    }
     throw new Error(`GitHub template generate failed (${createRes.status}): ${text.slice(0, 400)}`);
   }
 
