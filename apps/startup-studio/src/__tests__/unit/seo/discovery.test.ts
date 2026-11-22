@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { launchOsHomepageMarkdown, launchOsHomepageSsrContent, launchOsSeoAnswerContent } from '@/cms/launchos-seo';
+import {
+  launchOsHomepageMarkdown,
+  launchOsHomepageSsrContent,
+  launchOsSeoAnswerContent,
+  launchOsSeoMeta,
+} from '@/cms/launchos-seo';
 import { launchOsLlmsFullTxt, launchOsLlmsTxt } from '@/cms/launchos-llms';
 import {
   getLaunchOsFaqSchema,
@@ -21,7 +26,18 @@ describe('LaunchOS SEO / agent discovery content', () => {
   it('llms-full.txt provides long-form citation context', () => {
     expect(launchOsLlmsFullTxt).toContain('LLM Full Context');
     expect(launchOsLlmsFullTxt).toContain('Stage-Gate Assessment Kit');
+    expect(launchOsLlmsFullTxt).toContain('guided MVP');
+    expect(launchOsLlmsFullTxt).toContain('AI agent-native dashboards');
+    expect(launchOsLlmsFullTxt).not.toMatch(/on autopilot/i);
     expect(launchOsLlmsFullTxt.length).toBeGreaterThan(800);
+  });
+
+  it('SEO meta and SSR copy use guided MVP + agent-native dashboard themes', () => {
+    expect(launchOsSeoMeta.title).toMatch(/Guided MVP/i);
+    expect(launchOsSeoMeta.description).toMatch(/AI agent-native dashboards/i);
+    expect(launchOsSeoMeta.description).not.toMatch(/autopilot/i);
+    expect(launchOsHomepageSsrContent.heroSupportingParagraph).toMatch(/guided MVP/i);
+    expect(launchOsHomepageSsrContent.h1).toMatch(/AI Agent-Native Dashboards/i);
   });
 
   it('SSR homepage content exceeds 500 characters with hierarchy', () => {
