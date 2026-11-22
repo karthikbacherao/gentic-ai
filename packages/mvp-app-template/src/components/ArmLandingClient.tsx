@@ -18,7 +18,7 @@ import type { ExperimentArm, ExperimentBrief, LandingSection } from '@/lib/confi
 import { trackExperimentEvent } from '@/lib/events';
 import { resolveLandingSections } from '@/lib/sections';
 import { HeroVisual } from './HeroVisual';
-import { LandingAppBar, LandingFooter } from './LandingChrome';
+import { LandingAppBar, LandingFooter, MARKETING_HERO_GRADIENT } from './LandingChrome';
 
 type Props = {
   arm: ExperimentArm;
@@ -207,9 +207,9 @@ export function ArmLandingClient({ arm, brief, ingestUrl, ingestToken }: Props) 
           component="section"
           sx={{
             py: { xs: 6, md: 9 },
-            background: 'linear-gradient(180deg, #FAFAFA 0%, #F3F4F6 55%, #FAFAFA 100%)',
+            background: MARKETING_HERO_GRADIENT,
             borderBottom: '1px solid',
-            borderColor: 'divider',
+            borderColor: 'rgba(148, 163, 184, 0.35)',
           }}
         >
           <Container maxWidth="md">
@@ -252,7 +252,9 @@ export function ArmLandingClient({ arm, brief, ingestUrl, ingestToken }: Props) 
                   borderRadius: 2,
                   overflow: 'hidden',
                   border: '1px solid',
-                  borderColor: 'divider',
+                  borderColor: 'rgba(255, 255, 255, 0.55)',
+                  bgcolor: '#ffffff',
+                  boxShadow: '0 24px 60px rgba(2, 8, 23, 0.35)',
                 }}
               >
                 <HeroVisual seed={visualSeed} caption={productName} />

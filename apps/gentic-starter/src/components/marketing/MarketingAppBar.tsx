@@ -8,6 +8,7 @@ import Stack from '@mui/material/Stack';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import { starterIds, starterMarketingChrome } from '@/cms/starter';
+import { MARKETING_HERO_GRADIENT } from './marketing-gradient';
 
 type Props = {
   productName: string;
@@ -19,14 +20,16 @@ export function MarketingAppBar({ productName, primaryCtaLabel, primaryCtaHref }
   return (
     <AppBar
       id={starterIds.marketing.appBar}
-      position="sticky"
+      position="static"
+      square
       elevation={0}
       color="transparent"
       sx={{
+        borderRadius: 0,
         borderBottom: '1px solid',
-        borderColor: 'divider',
-        bgcolor: 'rgba(250, 250, 250, 0.86)',
-        backdropFilter: 'blur(10px)',
+        borderColor: 'rgba(148, 163, 184, 0.35)',
+        background: MARKETING_HERO_GRADIENT,
+        color: '#0f172a',
       }}
     >
       <Container maxWidth="lg">
@@ -38,14 +41,14 @@ export function MarketingAppBar({ productName, primaryCtaLabel, primaryCtaHref }
                 width: 28,
                 height: 28,
                 borderRadius: 1.5,
-                background: 'linear-gradient(135deg, #0f172a 0%, #0ea5e9 100%)',
+                background: 'linear-gradient(135deg, #a5f3fc 0%, #93c5fd 55%, #c4b5fd 100%)',
               }}
             />
             <Typography
               variant="subtitle1"
               fontWeight={700}
               noWrap
-              sx={{ letterSpacing: '-0.02em' }}
+              sx={{ letterSpacing: '-0.02em', color: '#0f172a' }}
             >
               {productName}
             </Typography>
@@ -55,7 +58,7 @@ export function MarketingAppBar({ productName, primaryCtaLabel, primaryCtaHref }
               id={starterIds.marketing.login}
               href={starterMarketingChrome.loginHref}
               variant="text"
-              color="inherit"
+              sx={{ color: '#334155' }}
             >
               {starterMarketingChrome.loginLabel}
             </Button>
@@ -64,6 +67,7 @@ export function MarketingAppBar({ productName, primaryCtaLabel, primaryCtaHref }
               href={primaryCtaHref}
               variant="contained"
               size="medium"
+              color="primary"
             >
               {primaryCtaLabel}
             </Button>

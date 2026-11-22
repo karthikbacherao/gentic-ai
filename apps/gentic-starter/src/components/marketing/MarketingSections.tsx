@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import { starterIds, starterMarketingChrome } from '@/cms/starter';
 import type { HomepageSection } from '@/lib/marketing/homepage-types';
 import { HeroVisual } from './HeroVisual';
+import { MARKETING_HERO_GRADIENT } from './marketing-gradient';
 import { SectionShell } from './sectionShell';
 
 type Props = {
@@ -82,15 +83,14 @@ function HeroSection({
         position: 'relative',
         overflow: 'hidden',
         borderBottom: '1px solid',
-        borderColor: 'rgba(148, 163, 184, 0.28)',
-        background:
-          'linear-gradient(135deg, #0f172a 0%, #1e293b 38%, #0c4a6e 72%, #0284c7 100%)',
+        borderColor: 'rgba(148, 163, 184, 0.35)',
+        background: MARKETING_HERO_GRADIENT,
         '&::before': {
           content: '""',
           position: 'absolute',
           inset: 0,
           background:
-            'radial-gradient(ellipse 70% 80% at 85% 20%, rgba(56, 189, 248, 0.28), transparent 55%)',
+            'radial-gradient(ellipse 65% 75% at 88% 18%, rgba(165, 243, 252, 0.55), transparent 58%)',
           pointerEvents: 'none',
         },
       }}
@@ -105,7 +105,7 @@ function HeroSection({
           }}
         >
           <Stack spacing={2.5}>
-            <Typography variant="overline" sx={{ color: 'rgba(186, 230, 253, 0.92)' }}>
+            <Typography variant="overline" sx={{ color: '#0369a1', fontWeight: 650 }}>
               {productName}
             </Typography>
             <Typography
@@ -118,7 +118,7 @@ function HeroSection({
                 letterSpacing: '-0.04em',
                 lineHeight: 1.05,
                 maxWidth: 640,
-                color: '#f8fafc',
+                color: '#0f172a',
               }}
             >
               {section.headline || productName}
@@ -130,14 +130,14 @@ function HeroSection({
                   fontWeight: 430,
                   maxWidth: 560,
                   lineHeight: 1.45,
-                  color: 'rgba(226, 232, 240, 0.9)',
+                  color: '#475569',
                 }}
               >
                 {section.body}
               </Typography>
             ) : null}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} pt={0.5}>
-              <Button href={ctaHref} variant="contained" size="large" color="secondary">
+              <Button href={ctaHref} variant="contained" size="large" color="primary">
                 {ctaLabel}
               </Button>
             </Stack>
@@ -147,8 +147,9 @@ function HeroSection({
               borderRadius: 3,
               overflow: 'hidden',
               border: '1px solid',
-              borderColor: 'rgba(186, 230, 253, 0.28)',
-              boxShadow: '0 24px 60px rgba(2, 8, 23, 0.45)',
+              borderColor: 'rgba(148, 163, 184, 0.35)',
+              bgcolor: '#ffffff',
+              boxShadow: '0 20px 50px rgba(15, 23, 42, 0.12)',
             }}
           >
             <HeroVisual seed={visualSeed} caption={productName} />

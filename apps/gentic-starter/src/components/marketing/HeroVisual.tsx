@@ -9,7 +9,7 @@ type Props = {
   caption?: string;
 };
 
-/** Abstract product visual derived from the app name / pitch — no external assets. */
+/** White product visual panel — sits on the gradient hero section. */
 export function HeroVisual({ seed, caption }: Props) {
   const spec = buildHeroVisualSpec(seed);
 
@@ -22,12 +22,7 @@ export function HeroVisual({ seed, caption }: Props) {
         minHeight: { xs: 240, md: 360 },
         borderRadius: { xs: 0, md: 0 },
         overflow: 'hidden',
-        background: `linear-gradient(145deg, ${spec.gradientFrom} 0%, ${spec.gradientVia} 48%, ${spec.gradientTo} 100%)`,
-        animation: 'marketingHeroShift 14s ease-in-out infinite alternate',
-        '@keyframes marketingHeroShift': {
-          '0%': { filter: 'hue-rotate(0deg) saturate(1)' },
-          '100%': { filter: 'hue-rotate(12deg) saturate(1.08)' },
-        },
+        bgcolor: '#ffffff',
       }}
     >
       <Box
@@ -38,8 +33,8 @@ export function HeroVisual({ seed, caption }: Props) {
           top: '-10%',
           right: '-8%',
           borderRadius: '50%',
-          background: spec.orbA,
-          filter: 'blur(8px)',
+          background: spec.orbA.replace(/[\d.]+\)$/, '0.18)'),
+          filter: 'blur(10px)',
           animation: 'marketingOrbA 9s ease-in-out infinite alternate',
           '@keyframes marketingOrbA': {
             '0%': { transform: 'translate(0, 0) scale(1)' },
@@ -55,7 +50,7 @@ export function HeroVisual({ seed, caption }: Props) {
           bottom: '-16%',
           left: '-6%',
           borderRadius: '42% 58% 60% 40%',
-          background: spec.orbB,
+          background: 'rgba(15, 23, 42, 0.06)',
           filter: 'blur(6px)',
           animation: 'marketingOrbB 11s ease-in-out infinite alternate',
           '@keyframes marketingOrbB': {
@@ -81,7 +76,7 @@ export function HeroVisual({ seed, caption }: Props) {
               letterSpacing: '-0.06em',
               lineHeight: 1,
               color: spec.accent,
-              textShadow: '0 12px 40px rgba(0,0,0,0.35)',
+              textShadow: '0 8px 28px rgba(15, 23, 42, 0.12)',
             }}
           >
             {spec.monogram}
@@ -89,7 +84,7 @@ export function HeroVisual({ seed, caption }: Props) {
           {caption ? (
             <Typography
               variant="body2"
-              sx={{ mt: 1.5, color: 'rgba(248,250,252,0.78)', maxWidth: 280, mx: 'auto' }}
+              sx={{ mt: 1.5, color: 'rgba(71, 85, 105, 0.92)', maxWidth: 280, mx: 'auto' }}
             >
               {caption}
             </Typography>

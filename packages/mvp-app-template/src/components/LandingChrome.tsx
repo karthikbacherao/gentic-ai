@@ -9,6 +9,10 @@ import Stack from '@mui/material/Stack';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 
+/** Shared pastel hero/app-bar wash — bright cyan → sky → soft lilac. */
+export const MARKETING_HERO_GRADIENT =
+  'linear-gradient(135deg, #ecfeff 0%, #e0f2fe 34%, #dbeafe 62%, #ede9fe 100%)';
+
 type AppBarProps = {
   productName: string;
   primaryCtaLabel: string;
@@ -18,22 +22,28 @@ type AppBarProps = {
 export function LandingAppBar({ productName, primaryCtaLabel, onPrimaryCta }: AppBarProps) {
   return (
     <AppBar
-      position="sticky"
+      position="static"
+      square
       elevation={0}
       color="transparent"
       sx={{
+        borderRadius: 0,
         borderBottom: '1px solid',
-        borderColor: 'divider',
-        bgcolor: 'rgba(250, 250, 250, 0.9)',
-        backdropFilter: 'blur(10px)',
+        borderColor: 'rgba(148, 163, 184, 0.35)',
+        background: MARKETING_HERO_GRADIENT,
+        color: '#0f172a',
       }}
     >
       <Container maxWidth="md">
         <Toolbar disableGutters sx={{ minHeight: 60, gap: 2 }}>
-          <Typography variant="subtitle1" fontWeight={750} sx={{ flex: 1, letterSpacing: '-0.02em' }}>
+          <Typography
+            variant="subtitle1"
+            fontWeight={750}
+            sx={{ flex: 1, letterSpacing: '-0.02em', color: '#0f172a' }}
+          >
             {productName}
           </Typography>
-          <Button variant="contained" onClick={onPrimaryCta}>
+          <Button variant="contained" color="primary" onClick={onPrimaryCta}>
             {primaryCtaLabel}
           </Button>
         </Toolbar>
