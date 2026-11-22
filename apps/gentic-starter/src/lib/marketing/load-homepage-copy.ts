@@ -3,9 +3,10 @@ import path from 'path';
 import { starterMarketingPage } from '@/cms/starter';
 import type { HomepageCopy, HomepageSection } from '@/lib/marketing/homepage-types';
 
-const HOMEPAGE_COPY_CANDIDATES = [
-  'docs/product/homepage-copy.json',
+/** Prefer public/ on Vercel (always deployed); docs/ is the agent/source of truth. */
+const HOMEPAGE_COPY_RELATIVE = [
   'public/homepage-copy.json',
+  'docs/product/homepage-copy.json',
 ];
 
 function normalizeSection(raw: Record<string, unknown>, index: number): HomepageSection {
@@ -37,40 +38,64 @@ function fromCmsFallback(): HomepageCopy {
   };
 }
 
+function candidateRoots(): string[] {
+  const cwd = process.cwd();
+  const roots = new Set<string>([cwd]);
+  // Standalone / tracing layouts sometimes nest the app one level down.
+  roots.add(path.join(cwd, '..'));
+  roots.add(path.join(cwd, '../..'));
+  return [...roots];
+}
+
+function parseHomepageFile(filePath: string): HomepageCopy | null {
+  const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
+  const nested =
+    parsed.homepage && typeof parsed.homepage === 'object'
+      ? (parsed.homepage as Record<string, unknown>)
+      : parsed;
+  const sectionsRaw = Array.isArray(nested.sections) ? nested.sections : [];
+  const sections = sectionsRaw
+    .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object')
+    .map((row, index) => normalizeSection(row, index));
+  if (!sections.length) return null;
+  return {
+    productName:
+      typeof nested.productName === 'string'
+        ? nested.productName
+        : typeof nested.releaseName === 'string'
+          ? nested.releaseName
+          : typeof parsed.productName === 'string'
+            ? parsed.productName
+            : typeof parsed.releaseName === 'string'
+              ? parsed.releaseName
+              : starterMarketingPage.productName,
+    releaseName:
+      typeof nested.releaseName === 'string'
+        ? nested.releaseName
+        : typeof parsed.releaseName === 'string'
+          ? parsed.releaseName
+          : starterMarketingPage.productName,
+    sections,
+  };
+}
+
 /**
  * Prefer LaunchOS/Studio `homepage-copy.json` when present; otherwise CMS defaults.
- * Agents should keep writing approved copy to docs/product/homepage-copy.json.
+ * Agents should keep approved copy in both:
+ * - `docs/product/homepage-copy.json` (source of truth)
+ * - `public/homepage-copy.json` (always available on Vercel)
  */
 export function loadHomepageCopy(): HomepageCopy {
-  for (const relative of HOMEPAGE_COPY_CANDIDATES) {
-    try {
-      const filePath = path.join(process.cwd(), relative);
-      if (!fs.existsSync(filePath)) continue;
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
-      const nested =
-        parsed.homepage && typeof parsed.homepage === 'object'
-          ? (parsed.homepage as Record<string, unknown>)
-          : parsed;
-      const sectionsRaw = Array.isArray(nested.sections) ? nested.sections : [];
-      const sections = sectionsRaw
-        .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object')
-        .map((row, index) => normalizeSection(row, index));
-      if (!sections.length) continue;
-      return {
-        productName:
-          typeof nested.productName === 'string'
-            ? nested.productName
-            : typeof nested.releaseName === 'string'
-              ? nested.releaseName
-              : starterMarketingPage.productName,
-        releaseName:
-          typeof nested.releaseName === 'string'
-            ? nested.releaseName
-            : starterMarketingPage.productName,
-        sections,
-      };
-    } catch {
-      // try next candidate
+  for (const root of candidateRoots()) {
+    for (const relative of HOMEPAGE_COPY_RELATIVE) {
+      try {
+        const filePath = path.join(root, relative);
+        if (!fs.existsSync(filePath)) continue;
+        const homepage = parseHomepageFile(filePath);
+        if (homepage) return homepage;
+      } catch {
+        // try next candidate
+      }
     }
   }
   return fromCmsFallback();

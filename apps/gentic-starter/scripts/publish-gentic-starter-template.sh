@@ -17,7 +17,8 @@
 # What it does:
 #   1. Copies this app into a clean temp worktree (no node_modules / .env / .next)
 #   2. Force-pushes that tree over SSH to the template repo (default main)
-#   3. Marks the remote repo as a GitHub template (is_template=true) when gh/token available
+#   3. Assumes the remote is already a GitHub template (is_template). Pass
+#      --mark-template only if you need the API call (requires org-visible gh/token).
 #
 # IMPORTANT: This overwrites the remote template branch history for a clean
 # standalone snapshot. Existing generated apps are unaffected.
@@ -38,6 +39,7 @@ GIT_USER_NAME="${GIT_AUTHOR_NAME:-Karthik Bacherao}"
 GIT_USER_EMAIL="${GIT_AUTHOR_EMAIL:-karthik.bacherao@gentic.in}"
 DRY_RUN=0
 ALLOW_DIRTY=0
+MARK_TEMPLATE=0
 
 usage() {
   cat <<'EOF'
@@ -46,6 +48,7 @@ Usage: publish-gentic-starter-template.sh [options]
 Options:
   --dry-run          Stage the standalone tree and print actions; do not push
   --allow-dirty      Allow monorepo working tree to be dirty
+  --mark-template    Best-effort PATCH is_template=true (needs org-visible gh/token)
   --org NAME         GitHub org/owner (default: gentic-ai or GITHUB_ORG)
   --repo NAME        Template repo name (default: gentic-starter or GITHUB_TEMPLATE_REPO)
   --branch NAME      Branch to push (default: main)
@@ -57,7 +60,7 @@ Env:
                            (default: git@github-gentic:gentic-ai/gentic-starter.git)
   GIT_AUTHOR_NAME / GIT_AUTHOR_EMAIL
                            Commit identity (default: Karthik Bacherao / karthik.bacherao@gentic.in)
-  GITHUB_TOKEN / GH_TOKEN  Optional; used with gh to set is_template / create repo
+  GITHUB_TOKEN / GH_TOKEN  Optional; used with --mark-template / repo create
 EOF
 }
 
@@ -65,6 +68,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
     --allow-dirty) ALLOW_DIRTY=1; shift ;;
+    --mark-template) MARK_TEMPLATE=1; shift ;;
     --org) ORG="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     --branch) BRANCH="$2"; shift 2 ;;
@@ -159,7 +163,7 @@ echo "    staged files: $FILE_COUNT"
 echo "    remote: $REMOTE_URL ($BRANCH)"
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
-  echo "==> Dry-run only — would force-push staged tree and set is_template=true"
+  echo "==> Dry-run only — would force-push staged tree (template flag assumed already set)"
   echo "    preview: ls $STAGE | head"
   ls -la "$STAGE" | head -30
   exit 0
@@ -206,27 +210,31 @@ fi
 git -C "$STAGE" remote add origin "$REMOTE_URL"
 git -C "$STAGE" push --force -u origin "HEAD:${BRANCH}"
 
-if [[ "$have_gh" -eq 1 ]]; then
-  echo "==> Marking ${ORG}/${REPO} as a GitHub template (best-effort)"
-  if ! gh api \
-    --method PATCH \
-    -H "Accept: application/vnd.github+json" \
-    "/repos/${ORG}/${REPO}" \
-    -f is_template=true \
-    >/dev/null 2>/tmp/gentic-starter-gh-template.err; then
-    echo "WARN: could not set is_template=true via gh: $(tr '\n' ' ' </tmp/gentic-starter-gh-template.err)" >&2
+if [[ "$MARK_TEMPLATE" -eq 1 ]]; then
+  if [[ "$have_gh" -eq 1 ]]; then
+    echo "==> Marking ${ORG}/${REPO} as a GitHub template (best-effort)"
+    if ! gh api \
+      --method PATCH \
+      -H "Accept: application/vnd.github+json" \
+      "/repos/${ORG}/${REPO}" \
+      -f is_template=true \
+      >/dev/null 2>/tmp/gentic-starter-gh-template.err; then
+      echo "WARN: could not set is_template=true via gh: $(tr '\n' ' ' </tmp/gentic-starter-gh-template.err)" >&2
+    fi
+  elif [[ -n "$TOKEN" ]]; then
+    echo "==> Marking ${ORG}/${REPO} as a GitHub template (best-effort)"
+    curl -sS -X PATCH \
+      -H "Authorization: Bearer ${TOKEN}" \
+      -H "Accept: application/vnd.github+json" \
+      -H "X-GitHub-Api-Version: 2022-11-28" \
+      "https://api.github.com/repos/${ORG}/${REPO}" \
+      -d '{"is_template":true}' \
+      >/dev/null || echo "WARN: could not set is_template=true via API" >&2
+  else
+    echo "WARN: --mark-template requested but no gh auth / GITHUB_TOKEN" >&2
   fi
-elif [[ -n "$TOKEN" ]]; then
-  echo "==> Marking ${ORG}/${REPO} as a GitHub template (best-effort)"
-  curl -sS -X PATCH \
-    -H "Authorization: Bearer ${TOKEN}" \
-    -H "Accept: application/vnd.github+json" \
-    -H "X-GitHub-Api-Version: 2022-11-28" \
-    "https://api.github.com/repos/${ORG}/${REPO}" \
-    -d '{"is_template":true}' \
-    >/dev/null || echo "WARN: could not set is_template=true via API" >&2
 else
-  echo "WARN: skipped is_template=true (no gh auth / GITHUB_TOKEN); set manually if needed" >&2
+  echo "==> Leaving is_template as-is (already set on remote; pass --mark-template to PATCH)"
 fi
 
 echo "==> Done"

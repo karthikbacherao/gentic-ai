@@ -15,6 +15,10 @@ const isInMonorepo =
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   outputFileTracingRoot: isInMonorepo ? monorepoRoot : __dirname,
+  // Runtime fs reads for LaunchOS homepage copy — include in Vercel/serverless traces.
+  outputFileTracingIncludes: {
+    '/*': ['./docs/product/homepage-copy.json', './public/homepage-copy.json'],
+  },
   serverExternalPackages: ['@prisma/client', 'prisma'],
   webpack: (config) => {
     config.resolve.alias = {

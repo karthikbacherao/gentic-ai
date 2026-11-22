@@ -175,22 +175,31 @@ async function seedLaunchOsArtifacts(
     path: 'docs/product/PRD.md',
     content: brief.prdMarkdown,
   });
+  const homepageCopyJson = JSON.stringify(
+    {
+      source: 'launchos_mvp',
+      skipQuestionnaire: true,
+      productName: brief.title,
+      releaseName: brief.title,
+      homepage: brief.homepage,
+      features: brief.features,
+      journeys: brief.journeys,
+      nfrNotes: brief.nfrNotes,
+      measurement: brief.measurement,
+    },
+    null,
+    2,
+  );
+  // docs/ = agent source of truth; public/ = always present on Vercel (file tracing).
   await db.upsertArtifact(context, projectId, {
     kind: 'design_doc',
     path: 'docs/product/homepage-copy.json',
-    content: JSON.stringify(
-      {
-        source: 'launchos_mvp',
-        skipQuestionnaire: true,
-        homepage: brief.homepage,
-        features: brief.features,
-        journeys: brief.journeys,
-        nfrNotes: brief.nfrNotes,
-        measurement: brief.measurement,
-      },
-      null,
-      2,
-    ),
+    content: homepageCopyJson,
+  });
+  await db.upsertArtifact(context, projectId, {
+    kind: 'design_doc',
+    path: 'public/homepage-copy.json',
+    content: homepageCopyJson,
   });
   await db.upsertArtifact(context, projectId, {
     kind: 'design_doc',

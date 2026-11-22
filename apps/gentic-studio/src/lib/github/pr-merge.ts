@@ -257,12 +257,52 @@ function isConflictMergeError(message: string, status: number): boolean {
   return /merge conflict|not mergeable|dirty|head ref is invalid/i.test(message);
 }
 
+function isMergeInProgressError(message: string, status: number): boolean {
+  if (status !== 405 && status !== 409) return false;
+  return /merge already in progress|already being merged/i.test(message);
+}
+
+/**
+ * GitHub sometimes returns 405 "Merge already in progress" while a squash is
+ * finishing (or after a concurrent merge PUT). Poll until the PR is merged.
+ */
+async function waitForPrMerged(input: {
+  token: string;
+  owner: string;
+  repo: string;
+  prNumber: number;
+  timeoutMs?: number;
+}): Promise<{ merged: boolean; message: string }> {
+  const timeoutMs = input.timeoutMs ?? 90_000;
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const pr = await getPullRequest(input);
+    if (pr?.merged) {
+      return {
+        merged: true,
+        message: `PR #${input.prNumber} merged after in-progress wait`,
+      };
+    }
+    await sleep(2000);
+  }
+  return {
+    merged: false,
+    message: `Timed out waiting for PR #${input.prNumber} merge already in progress to finish`,
+  };
+}
+
 async function putMergeOnce(input: {
   token: string;
   owner: string;
   repo: string;
   prNumber: number;
-}): Promise<{ merged: boolean; message: string; conflict: boolean; status: number }> {
+}): Promise<{
+  merged: boolean;
+  message: string;
+  conflict: boolean;
+  inProgress: boolean;
+  status: number;
+}> {
   const res = await fetch(
     `https://api.github.com/repos/${input.owner}/${input.repo}/pulls/${input.prNumber}/merge`,
     {
@@ -283,7 +323,13 @@ async function putMergeOnce(input: {
 
   // GitHub uses 405 for several non-mergeable states (draft, not mergeable, already merged).
   if (/already merged/i.test(message)) {
-    return { merged: true, message: message || 'PR already merged', conflict: false, status: res.status };
+    return {
+      merged: true,
+      message: message || 'PR already merged',
+      conflict: false,
+      inProgress: false,
+      status: res.status,
+    };
   }
   if (/still a draft/i.test(message)) {
     throw new Error(
@@ -295,6 +341,7 @@ async function putMergeOnce(input: {
       merged: false,
       message: message || JSON.stringify(body).slice(0, 200),
       conflict: isConflictMergeError(message || JSON.stringify(body), res.status),
+      inProgress: isMergeInProgressError(message || JSON.stringify(body), res.status),
       status: res.status,
     };
   }
@@ -302,6 +349,7 @@ async function putMergeOnce(input: {
     merged: Boolean(body.merged ?? true),
     message: message || `Merged PR #${input.prNumber}`,
     conflict: false,
+    inProgress: false,
     status: res.status,
   };
 }
@@ -322,6 +370,19 @@ async function putMerge(input: {
     };
   }
 
+  if (first.inProgress) {
+    const waited = await waitForPrMerged(input);
+    if (waited.merged) {
+      return {
+        merged: true,
+        message: prep.resolved ? `${prep.message}; ${waited.message}` : waited.message,
+      };
+    }
+    throw new Error(
+      `GitHub merge failed for PR #${input.prNumber} (${first.status}): ${waited.message}`,
+    );
+  }
+
   if (first.conflict) {
     const retryPrep = await ensurePrMergeable(input);
     const second = await putMergeOnce(input);
@@ -330,6 +391,15 @@ async function putMerge(input: {
         merged: true,
         message: `${retryPrep.message || prep.message}; ${second.message}`,
       };
+    }
+    if (second.inProgress) {
+      const waited = await waitForPrMerged(input);
+      if (waited.merged) {
+        return {
+          merged: true,
+          message: `${retryPrep.message || prep.message}; ${waited.message}`,
+        };
+      }
     }
     throw new Error(
       `GitHub merge failed for PR #${input.prNumber} (${second.status}) after conflict resolve: ${second.message}`,
