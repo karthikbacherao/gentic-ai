@@ -47,6 +47,12 @@ export type DatabaseService = {
     context: SecurityContext,
     input: { email: string; name: string; passwordHash: string; role?: string },
   ): Promise<DatabaseResponse<StarterUserRecord>>;
+  /** Used to self-heal demo users seeded with a broken custom scrypt hash. */
+  updateUserPasswordHash(
+    context: Pick<SecurityContext, 'tenantId'>,
+    email: string,
+    passwordHash: string,
+  ): Promise<DatabaseResponse<StarterUserRecord>>;
   findUserByEmail(
     context: Pick<SecurityContext, 'tenantId'>,
     email: string,

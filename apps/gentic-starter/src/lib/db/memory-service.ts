@@ -66,6 +66,15 @@ export const memoryDatabaseService: DatabaseService = {
     return ok(row);
   },
 
+  async updateUserPasswordHash(context, email, passwordHash) {
+    const { users } = tables();
+    const row = users.find((item) => item.tenantId === context.tenantId && item.email === email);
+    if (!row) return fail('User not found');
+    row.passwordHash = passwordHash;
+    row.updatedAt = nowIso();
+    return ok(row);
+  },
+
   async findUserByEmail(context, email) {
     const { users } = tables();
     const row = users.find((item) => item.tenantId === context.tenantId && item.email === email);

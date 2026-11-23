@@ -5,8 +5,10 @@ import { POST as signup } from '@/app/api/auth/signup/route';
 import { POST as logout } from '@/app/api/auth/logout/route';
 import { GET as session } from '@/app/api/auth/session/route';
 import { GET as listItems, POST as createItem } from '@/app/api/items/route';
-import { resetMemoryDatabaseForTests } from '@/lib/db';
+import { getDatabaseService, resetMemoryDatabaseForTests } from '@/lib/db';
 import { SESSION_COOKIE } from '@/lib/auth/constants';
+import { hashPasswordWithBufferSaltFootgun } from '@/lib/auth/password';
+import { resolveDemoUserEmail, resolveDemoUserId, resolveDemoUserName } from '@/lib/constants';
 
 function jsonRequest(path: string, init?: RequestInit) {
   return new NextRequest(`http://starter.test${path}`, {
@@ -45,6 +47,39 @@ describe('auth API integration (ST-IT-AUTH)', () => {
     expect(body.user.tenantId).toBe('gentic-starter');
     expect(body.user.email).toBe('demo@gentic.in');
     expect(cookieFrom(response)).toHaveLength(64);
+  });
+
+  it('ST-IT-AUTH-001b: self-heals demo users seeded with Buffer-salt scrypt hashes', async () => {
+    const db = getDatabaseService();
+    const email = resolveDemoUserEmail().toLowerCase();
+    await db.createUser(
+      { tenantId: 'gentic-starter', userId: resolveDemoUserId() },
+      {
+        email,
+        name: resolveDemoUserName(),
+        passwordHash: hashPasswordWithBufferSaltFootgun('demo-password'),
+        role: 'admin',
+      },
+    );
+
+    const response = await login(
+      jsonRequest('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          tenantId: 'gentic-starter',
+          email,
+          password: 'demo-password',
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).user.email).toBe(email);
+
+    const after = await db.findUserByEmail({ tenantId: 'gentic-starter' }, email);
+    expect(after.success).toBe(true);
+    // Hash must have been rewritten to the canonical hashPassword format.
+    const { verifyPassword } = await import('@/lib/auth/password');
+    expect(verifyPassword('demo-password', after.data!.passwordHash)).toBe(true);
   });
 
   it('ST-IT-AUTH-002: rejects reserved tenant ids on login', async () => {

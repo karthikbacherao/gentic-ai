@@ -5,6 +5,7 @@ import { starterIds } from '@/cms/starter';
 import { MarketingAppBar } from '@/components/marketing/MarketingAppBar';
 import { MarketingFooter } from '@/components/marketing/MarketingFooter';
 import { MarketingSections } from '@/components/marketing/MarketingSections';
+import { resolveMarketingAuthHref } from '@/lib/marketing/auth-href';
 import type { HomepageCopy } from '@/lib/marketing/homepage-types';
 import { starterMarketingChrome } from '@/cms/starter';
 
@@ -17,8 +18,9 @@ export default function StarterMarketingHome({ homepage }: Props) {
   const hero = homepage.sections.find((section) => section.kind === 'hero');
   const primaryCtaLabel =
     hero?.ctaLabel || starterMarketingChrome.primaryCtaLabel;
-  const primaryCtaHref =
-    hero?.ctaHrefHint || starterMarketingChrome.primaryCtaHref;
+  const primaryCtaHref = resolveMarketingAuthHref(
+    hero?.ctaHrefHint || starterMarketingChrome.primaryCtaHref,
+  );
   const visualSeed = [productName, hero?.headline, hero?.body].filter(Boolean).join(' · ');
 
   return (

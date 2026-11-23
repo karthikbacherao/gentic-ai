@@ -1,5 +1,5 @@
 import { PrismaClient } from '../src/generated/prisma';
-import { hashPassword } from '../src/lib/auth/password';
+import { hashPassword, verifyPassword } from '../src/lib/auth/password';
 import { assertAppTenantConfig, getAppTenantId } from '../src/lib/db/config';
 import { resolveDemoUserEmail, resolveDemoUserId, resolveDemoUserName, STARTER_DEFAULT_ROLE } from '../src/lib/constants';
 
@@ -22,6 +22,7 @@ async function main() {
   const email = resolveDemoUserEmail().toLowerCase();
   const password = process.env.STARTER_DEMO_PASSWORD?.trim() || 'demo-password';
 
+  const passwordHash = hashPassword(password);
   await prisma.starterUser.upsert({
     where: { tenantId_email: { tenantId, email } },
     create: {
@@ -29,15 +30,25 @@ async function main() {
       userId: resolveDemoUserId(),
       email,
       name: resolveDemoUserName(),
-      passwordHash: hashPassword(password),
+      passwordHash,
       role: STARTER_DEFAULT_ROLE,
     },
     update: {
       name: resolveDemoUserName(),
-      passwordHash: hashPassword(password),
+      passwordHash,
       role: STARTER_DEFAULT_ROLE,
     },
   });
+
+  const stored = await prisma.starterUser.findUnique({
+    where: { tenantId_email: { tenantId, email } },
+  });
+  if (!stored || !verifyPassword(password, stored.passwordHash)) {
+    throw new Error(
+      `Demo seed verification failed for ${email} — stored hash does not verify with hashPassword/verifyPassword. ` +
+        `Do not invent a custom scrypt helper.`,
+    );
+  }
 
   // eslint-disable-next-line no-console
   console.log(`Seeded demo user ${email} for tenant ${tenantId}`);

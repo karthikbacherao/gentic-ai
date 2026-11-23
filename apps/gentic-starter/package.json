@@ -17,6 +17,7 @@
     "db:migrate": "node scripts/prisma-migrate.mjs",
     "db:migrate:dev": "prisma migrate dev --schema prisma/schema.prisma",
     "db:seed": "node scripts/prisma-seed.mjs",
+    "auth:verify-demo": "node scripts/verify-demo-login.mjs",
     "test": "vitest run --config vitest.config.mts",
     "test:unit": "vitest run --config vitest.config.mts src/__tests__/unit",
     "test:unit:watch": "vitest --config vitest.config.mts --watch src/__tests__/unit",

@@ -6,6 +6,7 @@ import Container from '@mui/material/Container';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { starterIds, starterMarketingChrome } from '@/cms/starter';
+import { resolveMarketingAuthHref } from '@/lib/marketing/auth-href';
 import type { HomepageSection } from '@/lib/marketing/homepage-types';
 import { HeroVisual } from './HeroVisual';
 import { MARKETING_HERO_GRADIENT } from './marketing-gradient';
@@ -72,7 +73,9 @@ function HeroSection({
   productName: string;
   visualSeed: string;
 }) {
-  const ctaHref = section.ctaHrefHint || starterMarketingChrome.primaryCtaHref;
+  const ctaHref = resolveMarketingAuthHref(
+    section.ctaHrefHint || starterMarketingChrome.primaryCtaHref,
+  );
   const ctaLabel = section.ctaLabel || starterMarketingChrome.primaryCtaLabel;
 
   return (
@@ -161,7 +164,9 @@ function HeroSection({
 }
 
 function FinalCtaSection({ section }: { section: HomepageSection }) {
-  const href = section.ctaHrefHint || starterMarketingChrome.primaryCtaHref;
+  const href = resolveMarketingAuthHref(
+    section.ctaHrefHint || starterMarketingChrome.primaryCtaHref,
+  );
   const label = section.ctaLabel || starterMarketingChrome.primaryCtaLabel;
 
   return (
@@ -249,7 +254,7 @@ export function MarketingSections({ productName, sections, visualSeed }: Props) 
             <Bullets items={section.bullets} />
             {section.ctaLabel && section.ctaHrefHint ? (
               <Box pt={0.5}>
-                <Button href={section.ctaHrefHint} variant="outlined">
+                <Button href={resolveMarketingAuthHref(section.ctaHrefHint)} variant="outlined">
                   {section.ctaLabel}
                 </Button>
               </Box>

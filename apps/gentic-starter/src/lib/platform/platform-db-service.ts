@@ -65,6 +65,23 @@ export const platformDatabaseService: DatabaseService = {
     }
   },
 
+  async updateUserPasswordHash(context, email, passwordHash) {
+    try {
+      const data = await platformDbOperation<StarterUserRecord>(
+        {
+          operation: 'update',
+          table: 'starter-users',
+          where: { email },
+          updateData: { passwordHash },
+        },
+        operationContext(context),
+      );
+      return ok(asUser(data));
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : 'Failed to update password hash');
+    }
+  },
+
   async findUserByEmail(context, email) {
     try {
       const data = await platformDbOperation<StarterUserRecord>(

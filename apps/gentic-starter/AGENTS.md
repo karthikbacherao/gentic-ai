@@ -12,7 +12,7 @@ Read this file before any task. If a request conflicts with these rules, follow 
 4. Keep app routes thin. Domain logic lives in `src/lib/`. UI building blocks live in `src/components/ui`. Theming lives in `src/theme` (four styles: dashboard, modern, classic, grayscale).
 5. Persist and query data with `tenantId` and `userId`. Use `getDatabaseService()`. Validate tenant ids for reserved-schema and other-app conflicts.
 6. **Platform mode auth tables:** when `STARTER_DB_MODE=platform`, Askable `/api/platform/db/ops` only allows logical names `starter-users` | `starter-sessions` | `starter-items` (aliases `users` | `sessions` | `items`). Keep `src/lib/platform/platform-db-service.ts` on those names — never invent product-prefixed names (`crm-users`, etc.) or login will fail.
-7. **Demo login:** after `db:migrate`, seed tenant demo user `demo@gentic.in` / `demo-password` (platform bootstrap + create on `starter-users`, or ensure `ensureDemoUser()` works). Document credentials in CMS login hint.
+7. **Demo login:** after `db:migrate`, seed tenant demo user `demo@gentic.in` / `demo-password` via **`hashPassword` from `src/lib/auth/password.ts` only** (never a custom Buffer-salt `scryptSync`). Run `npm run auth:verify-demo`. `ensureDemoUser()` self-heals broken hashes on login, but seed must still use the canonical helper. Document credentials in CMS login hint.
 8. Add or update **unit**, **integration**, and **e2e** tests for the behavior you change. Follow [docs/testing/test-guidelines.md](./docs/testing/test-guidelines.md).
 9. Update [docs/progress/progress.md](./docs/progress/progress.md) and [docs/progress/CHANGELOG.md](./docs/progress/CHANGELOG.md).
 

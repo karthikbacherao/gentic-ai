@@ -13,22 +13,55 @@ function demoPassword(): string {
   return process.env.STARTER_DEMO_PASSWORD?.trim() || 'demo-password';
 }
 
-export async function ensureDemoUser(): Promise<void> {
+/**
+ * Ensure the configured demo operator exists and can authenticate with the
+ * known demo password. Self-heals rows seeded with a broken custom scrypt
+ * (Buffer-salt) hash that Cloud Agents sometimes invent.
+ */
+export async function ensureDemoUser(): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = getDatabaseService();
   const tenantId = getAppTenantId();
   const email = resolveDemoUserEmail().toLowerCase();
+  const password = demoPassword();
   const existing = await db.findUserByEmail({ tenantId }, email);
-  if (existing.success) return;
 
-  await db.createUser(
+  if (existing.success && existing.data) {
+    if (verifyPassword(password, existing.data.passwordHash)) {
+      return { ok: true };
+    }
+    const healed = await db.updateUserPasswordHash(
+      { tenantId },
+      email,
+      hashPassword(password),
+    );
+    if (!healed.success) {
+      return { ok: false, error: healed.error || 'Could not repair demo password hash' };
+    }
+    return { ok: true };
+  }
+
+  // Platform token / connectivity failures must surface — not look like "user missing".
+  if (existing.error && isPlatformAuthError(existing.error)) {
+    return { ok: false, error: existing.error };
+  }
+
+  const created = await db.createUser(
     { tenantId, userId: resolveDemoUserId() },
     {
       email,
       name: resolveDemoUserName(),
-      passwordHash: hashPassword(demoPassword()),
+      passwordHash: hashPassword(password),
       role: STARTER_DEFAULT_ROLE,
     },
   );
+  if (!created.success) {
+    return { ok: false, error: created.error || 'Could not ensure demo user' };
+  }
+  return { ok: true };
+}
+
+function isPlatformAuthError(message: string): boolean {
+  return /platform access token|unauthorized|Missing or invalid platform/i.test(message);
 }
 
 export async function signUp(input: {
@@ -82,13 +115,26 @@ export async function signIn(input: {
   const tenant = validateLoginTenant(input.tenantId);
   if (tenant.ok === false) return { error: tenant.error, code: tenant.code };
 
-  await ensureDemoUser();
+  const ensured = await ensureDemoUser();
+  if (ensured.ok === false) {
+    return {
+      error: ensured.error,
+      code: isPlatformAuthError(ensured.error) ? 'platform_error' : 'db_error',
+    };
+  }
+
   const db = getDatabaseService();
   const found = await db.findUserByEmail(
     { tenantId: tenant.tenantId },
     input.email.trim().toLowerCase(),
   );
-  if (!found.success || !found.data || !verifyPassword(input.password, found.data.passwordHash)) {
+  if (!found.success) {
+    if (found.error && isPlatformAuthError(found.error)) {
+      return { error: found.error, code: 'platform_error' };
+    }
+    return { error: 'Invalid tenant, email, or password', code: 'invalid_credentials' };
+  }
+  if (!found.data || !verifyPassword(input.password, found.data.passwordHash)) {
     return { error: 'Invalid tenant, email, or password', code: 'invalid_credentials' };
   }
 

@@ -70,7 +70,7 @@ export function prefillHomepageFromIngest(ingest: Phase71IngestPack): HomepageCo
             journey?.ahaOutcome ||
             'Ship the core Aha! for your beachhead customers.',
           ctaLabel: 'Get started',
-          ctaHrefHint: '/signup',
+          ctaHrefHint: '/login?next=/app',
         };
       case 'problem':
         return {
@@ -143,7 +143,7 @@ export function prefillHomepageFromIngest(ingest: Phase71IngestPack): HomepageCo
           headline: 'Ready to try it?',
           body: 'Join the Soft Launch cohort and get access to the MVP.',
           ctaLabel: 'Request access',
-          ctaHrefHint: '/signup',
+          ctaHrefHint: '/login?next=/app',
         };
       default:
         return { id, kind, headline: kind, body: '' };

@@ -12,6 +12,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Image from 'next/image';
 import { starterIds, starterLoginPage } from '@/cms/starter';
+import { resolvePostLoginPath } from '@/lib/auth/post-login-path';
 import { resolveDemoTenantId, resolveDemoUserEmail } from '@/lib/constants';
 import { ColorSchemeControls } from '@/components/ui';
 
@@ -44,8 +45,7 @@ export default function StarterLoginPage() {
         setError(body?.error || starterLoginPage.errorFallback);
         return;
       }
-      const nextPath = searchParams.get('next') || '/app';
-      window.location.assign(nextPath.startsWith('/') ? nextPath : '/app');
+      window.location.assign(resolvePostLoginPath(searchParams.get('next')));
     } catch {
       setError(starterLoginPage.errorFallback);
     } finally {

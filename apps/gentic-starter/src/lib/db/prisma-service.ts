@@ -100,6 +100,18 @@ export const prismaDatabaseService: DatabaseService = {
     }
   },
 
+  async updateUserPasswordHash(context, email, passwordHash) {
+    try {
+      const row = await getPrisma().starterUser.update({
+        where: { tenantId_email: { tenantId: context.tenantId, email } },
+        data: { passwordHash },
+      });
+      return ok(toUser(row));
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : 'Failed to update password hash');
+    }
+  },
+
   async findUserByEmail(context, email) {
     const row = await getPrisma().starterUser.findUnique({
       where: { tenantId_email: { tenantId: context.tenantId, email } },
