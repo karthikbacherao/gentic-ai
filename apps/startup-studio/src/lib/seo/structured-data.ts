@@ -33,7 +33,7 @@ export function getLaunchOsSoftwareApplicationSchema() {
     operatingSystem: 'Web',
     url: LAUNCHOS_SITE_URL,
     description:
-      'Guided MVP workspace with AI agent-native dashboards for early-stage founders: stage-gated problem validation, Mom Test discovery, and pretotyping before coding.',
+      'Guided MVP workspace with AI agent-native dashboards (AI startup co-pilot) for early-stage founders and accelerator cohorts: Mom Test discovery, pretotyping, and stage-gated validation before coding.',
     offers: {
       '@type': 'Offer',
       price: '0',
@@ -55,7 +55,7 @@ export function getLaunchOsWebSiteSchema() {
     name: LAUNCHOS_SITE_NAME,
     url: LAUNCHOS_SITE_URL,
     description:
-      'From Day 0 to a guided MVP with AI agent-native dashboards. Stage-gated founder validation workspace by Gentic AI.',
+      'Go from idea to paying customers in 30 days with an AI startup co-pilot. Guided MVP workspace with AI agent-native dashboards by Gentic AI.',
     publisher: {
       '@type': 'Organization',
       name: LAUNCHOS_COMPANY,

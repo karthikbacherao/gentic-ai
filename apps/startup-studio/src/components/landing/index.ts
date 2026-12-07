@@ -8,4 +8,5 @@ export { ConfirmationView } from './ConfirmationView';
 export { ProductPreview } from './ProductPreview';
 export { ProblemSolutionSection } from './ProblemSolutionSection';
 export { MethodologySection } from './MethodologySection';
+export { SeoAeoSection } from './SeoAeoSection';
 export { Footer } from './Footer';

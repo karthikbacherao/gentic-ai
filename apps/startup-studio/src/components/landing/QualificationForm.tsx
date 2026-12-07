@@ -5,61 +5,37 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
-import { launchOsIds, launchOsWaitlistFlow } from '@/cms/launchos';
-import type {
-  FounderPersona,
-  FounderStage,
-  MainBottleneck,
-  WaitlistFormData,
-} from '@/lib/waitlist/types';
+import { launchOsIds } from '@/cms/launchos';
+import type { LandingCopy, LandingSurveyQuestion } from '@/cms/launchos-landing';
+import { techFounderLandingCopy } from '@/cms/launchos-landing';
+import type { WaitlistFormData } from '@/lib/waitlist/types';
 import { launchOsColors } from '@/theme';
-
-const PRIMARY_BOTTLENECKS = [
-  'Customer Interviews',
-  'Scope Creep',
-  'Finding Initial Users',
-] as const satisfies readonly MainBottleneck[];
-
-const DROPDOWN_BOTTLENECKS = [
-  'Technical Execution',
-  'Fundraising / Capital',
-  'Other',
-] as const satisfies readonly MainBottleneck[];
 
 type QualificationFormProps = {
   formData: WaitlistFormData;
   loading: boolean;
   error: string | null;
-  onSelectPersona: (value: FounderPersona) => void;
-  onSelectStage: (value: FounderStage) => void;
-  onSelectBottleneck: (value: MainBottleneck) => void;
+  copy?: LandingCopy['waitlist'];
+  onSelectPersona: (value: string) => void;
+  onSelectStage: (value: string) => void;
+  onSelectBottleneck: (value: string) => void;
   onBottleneckOtherChange: (value: string) => void;
   onSubmit: () => void;
 };
 
-type ChipQuestionProps<T extends string> = {
+type ChipQuestionProps = {
   questionId: string;
   label: string;
-  options: readonly T[];
-  value: T | null;
-  onSelect: (value: T) => void;
+  options: readonly string[];
+  value: string | null;
+  onSelect: (value: string) => void;
 };
 
-function ChipQuestion<T extends string>({
-  questionId,
-  label,
-  options,
-  value,
-  onSelect,
-}: ChipQuestionProps<T>) {
+function ChipQuestion({ questionId, label, options, value, onSelect }: ChipQuestionProps) {
   const labelId = launchOsIds.flow.questionLabel(questionId);
 
   return (
@@ -125,46 +101,44 @@ function ChipQuestion<T extends string>({
   );
 }
 
-const chipSx = {
-  height: 36,
-  px: 0.5,
-  fontWeight: 550,
-  borderWidth: 1,
-  borderStyle: 'solid',
-  transition: 'all 200ms ease',
-} as const;
+function valueForQuestion(formData: WaitlistFormData, question: LandingSurveyQuestion): string | null {
+  if (question.formKey === 'founderPersona') return formData.founderPersona;
+  if (question.formKey === 'stage') {
+    return question.freeText ? formData.stage || formData.bottleneckOther || null : formData.stage;
+  }
+  return formData.mainBottleneck;
+}
 
 export function QualificationForm({
   formData,
   loading,
   error,
+  copy = techFounderLandingCopy.waitlist,
   onSelectPersona,
   onSelectStage,
   onSelectBottleneck,
   onBottleneckOtherChange,
   onSubmit,
 }: QualificationFormProps) {
-  const bottleneckQuestion = launchOsWaitlistFlow.questions[2];
-  const dropdownSelected = DROPDOWN_BOTTLENECKS.includes(
-    formData.mainBottleneck as (typeof DROPDOWN_BOTTLENECKS)[number],
-  )
-    ? formData.mainBottleneck
-    : '';
+  const requiredAnswered = copy.questions
+    .filter((q) => !q.optional)
+    .every((q) => {
+      const value = valueForQuestion(formData, q);
+      if (!value) return false;
+      if (value === 'Other' && formData.bottleneckOther.trim().length < 3) return false;
+      return true;
+    });
 
-  const allAnswered = Boolean(
-    formData.founderPersona &&
-      formData.stage &&
-      formData.mainBottleneck &&
-      (formData.mainBottleneck !== 'Other' || formData.bottleneckOther.trim().length >= 3),
-  );
+  const handleSelect = (question: LandingSurveyQuestion, value: string) => {
+    if (question.formKey === 'founderPersona') onSelectPersona(value);
+    else if (question.formKey === 'stage') onSelectStage(value);
+    else onSelectBottleneck(value);
+  };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSubmit();
   };
-
-  const bottleneckSelectId = launchOsIds.flow.option('mainBottleneck', 'select');
-  const bottleneckOtherId = launchOsIds.flow.option('mainBottleneck', 'other-detail');
 
   return (
     <Box
@@ -180,7 +154,7 @@ export function QualificationForm({
         <Stack direction="row" spacing={1} alignItems="center" sx={{ color: '#a5b4fc' }}>
           <ShieldCheck size={18} aria-hidden />
           <Typography variant="body2" fontWeight={600}>
-            {launchOsWaitlistFlow.emailCapturedHint}
+            {copy.emailCapturedHint}
           </Typography>
         </Stack>
 
@@ -190,132 +164,95 @@ export function QualificationForm({
           variant="h3"
           sx={{ fontSize: { xs: '1.25rem', md: '1.45rem' } }}
         >
-          {launchOsWaitlistFlow.titleStepSurvey}
+          {copy.titleStepSurvey}
         </Typography>
         <Typography id={launchOsIds.flow.description} color="text.secondary" sx={{ mt: -1.5 }}>
-          {launchOsWaitlistFlow.bodyStepSurvey}
+          {copy.bodyStepSurvey}
         </Typography>
 
-        <ChipQuestion
-          questionId="founderPersona"
-          label={launchOsWaitlistFlow.questions[0].label}
-          options={launchOsWaitlistFlow.questions[0].options}
-          value={formData.founderPersona}
-          onSelect={onSelectPersona}
-        />
-        <ChipQuestion
-          questionId="stage"
-          label={launchOsWaitlistFlow.questions[1].label}
-          options={launchOsWaitlistFlow.questions[1].options}
-          value={formData.stage}
-          onSelect={onSelectStage}
-        />
-
-        <Box id={launchOsIds.flow.question('mainBottleneck')}>
-          <Typography
-            id={launchOsIds.flow.questionLabel('mainBottleneck')}
-            fontWeight={600}
-            sx={{ mb: 1.25 }}
-          >
-            {bottleneckQuestion.label}
-          </Typography>
-          <Stack
-            role="radiogroup"
-            aria-labelledby={launchOsIds.flow.questionLabel('mainBottleneck')}
-            direction="row"
-            useFlexGap
-            flexWrap="wrap"
-            spacing={1}
-            sx={{ mb: 1.5 }}
-          >
-            {PRIMARY_BOTTLENECKS.map((option) => {
-              const selected = formData.mainBottleneck === option;
-              return (
-                <Chip
-                  key={option}
-                  id={launchOsIds.flow.option('mainBottleneck', option)}
-                  component="button"
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={option}
-                  label={option}
-                  clickable
-                  color={selected ? 'primary' : 'default'}
-                  variant={selected ? 'filled' : 'outlined'}
-                  onClick={() => onSelectBottleneck(option)}
+        {copy.questions.map((question) => {
+          if (question.freeText) {
+            const fieldId = launchOsIds.flow.option(question.id, 'free-text');
+            const value =
+              question.formKey === 'stage'
+                ? formData.stage || formData.bottleneckOther
+                : formData.bottleneckOther;
+            return (
+              <Box key={question.id} id={launchOsIds.flow.question(question.id)}>
+                <Typography
+                  id={launchOsIds.flow.questionLabel(question.id)}
+                  fontWeight={600}
+                  sx={{ mb: 1.25 }}
+                >
+                  {question.label}
+                </Typography>
+                <TextField
+                  id={fieldId}
+                  name={question.id}
+                  label={question.optional ? 'Optional' : 'Your answer'}
+                  placeholder={question.freeTextPlaceholder}
+                  value={value}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    if (question.formKey === 'stage') {
+                      onSelectStage(next);
+                      onBottleneckOtherChange(next);
+                    } else if (question.formKey === 'founderPersona') {
+                      onSelectPersona(next);
+                    } else {
+                      onBottleneckOtherChange(next);
+                      if (!formData.mainBottleneck) onSelectBottleneck('Other');
+                    }
+                  }}
+                  fullWidth
+                  size="small"
                   sx={{
-                    ...chipSx,
-                    borderColor: selected ? 'primary.main' : 'rgba(148, 163, 184, 0.28)',
-                    bgcolor: selected ? 'rgba(99, 102, 241, 0.28)' : 'rgba(15, 23, 42, 0.55)',
-                    color: selected ? 'common.white' : 'text.secondary',
-                    '&:hover': {
-                      borderColor: '#6366f1',
-                      bgcolor: selected ? 'rgba(99, 102, 241, 0.36)' : 'rgba(99, 102, 241, 0.1)',
+                    '& .MuiOutlinedInput-root': {
+                      bgcolor: 'rgba(15, 23, 42, 0.55)',
                       color: 'common.white',
                     },
+                    '& .MuiInputLabel-root': { color: 'text.secondary' },
                   }}
                 />
-              );
-            })}
-          </Stack>
+              </Box>
+            );
+          }
 
-          <FormControl fullWidth size="small">
-            <InputLabel id={`${bottleneckSelectId}-label`}>More options or Other</InputLabel>
-            <Select
-              id={bottleneckSelectId}
-              labelId={`${bottleneckSelectId}-label`}
-              label="More options or Other"
-              value={dropdownSelected || ''}
-              onChange={(event) => onSelectBottleneck(event.target.value as MainBottleneck)}
-              sx={{
-                bgcolor: 'rgba(15, 23, 42, 0.55)',
-                color: 'common.white',
-                '.MuiOutlinedInput-notchedOutline': {
-                  borderColor: 'rgba(148, 163, 184, 0.28)',
-                },
-              }}
-            >
-              {DROPDOWN_BOTTLENECKS.map((option) => (
-                <MenuItem key={option} value={option}>
-                  {option === 'Other' ? 'Other (freeform below)' : option}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-
-          {formData.mainBottleneck === 'Other' ? (
-            <TextField
-              id={bottleneckOtherId}
-              name="bottleneckOther"
-              label="Describe your bottleneck"
-              placeholder={bottleneckQuestion.otherPlaceholder}
-              value={formData.bottleneckOther}
-              onChange={(event) => onBottleneckOtherChange(event.target.value)}
-              required
-              fullWidth
-              size="small"
-              multiline
-              minRows={2}
-              sx={{
-                mt: 1.5,
-                '& .MuiOutlinedInput-root': {
-                  bgcolor: 'rgba(15, 23, 42, 0.55)',
-                  color: 'common.white',
-                },
-                '& .MuiInputLabel-root': { color: 'text.secondary' },
-              }}
-            />
-          ) : null}
-        </Box>
+          return (
+            <Box key={question.id}>
+              <ChipQuestion
+                questionId={question.id}
+                label={question.label}
+                options={question.options}
+                value={valueForQuestion(formData, question)}
+                onSelect={(value) => handleSelect(question, value)}
+              />
+              {question.formKey === 'mainBottleneck' && formData.mainBottleneck === 'Other' ? (
+                <TextField
+                  id={launchOsIds.flow.option(question.id, 'other-detail')}
+                  name="bottleneckOther"
+                  label="Please specify"
+                  value={formData.bottleneckOther}
+                  onChange={(event) => onBottleneckOtherChange(event.target.value)}
+                  required
+                  fullWidth
+                  size="small"
+                  sx={{
+                    mt: 1.5,
+                    '& .MuiOutlinedInput-root': {
+                      bgcolor: 'rgba(15, 23, 42, 0.55)',
+                      color: 'common.white',
+                    },
+                    '& .MuiInputLabel-root': { color: 'text.secondary' },
+                  }}
+                />
+              ) : null}
+            </Box>
+          );
+        })}
 
         {error ? (
-          <Typography
-            id={launchOsIds.flow.surveyError}
-            role="alert"
-            color="error"
-            variant="body2"
-          >
+          <Typography id={launchOsIds.flow.surveyError} role="alert" color="error" variant="body2">
             {error}
           </Typography>
         ) : null}
@@ -325,7 +262,7 @@ export function QualificationForm({
           name="submit"
           type="submit"
           variant="contained"
-          disabled={!allAnswered || loading}
+          disabled={!requiredAnswered || loading}
           aria-busy={loading}
           endIcon={loading ? undefined : <ArrowRight size={18} aria-hidden />}
           sx={{
@@ -345,7 +282,7 @@ export function QualificationForm({
           {loading ? (
             <CircularProgress size={18} color="inherit" aria-label="Submitting" />
           ) : (
-            launchOsWaitlistFlow.submitLabel
+            copy.submitLabel
           )}
         </Button>
       </Stack>

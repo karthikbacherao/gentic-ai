@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -8,30 +7,43 @@ import Container from '@mui/material/Container';
 import Link from '@mui/material/Link';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
-import { launchOsAppMeta, launchOsIds, launchOsNav } from '@/cms/launchos';
-import { launchOsColors } from '@/theme';
+import { launchOsAppMeta, launchOsIds } from '@/cms/launchos';
+import type { LandingCopy } from '@/cms/launchos-landing';
+import { techFounderLandingCopy } from '@/cms/launchos-landing';
 import { trackEvent } from '@/lib/analytics/client';
+import { launchOsColors } from '@/theme';
 
 type NavBarProps = {
   onCtaClick: () => void;
+  copy?: LandingCopy;
 };
 
-export function NavBar({ onCtaClick }: NavBarProps) {
+function scrollToHash(href: string, eventName: string) {
+  trackEvent('cta_click', eventName);
+  const id = href.replace(/^#/, '');
+  const target = document.getElementById(id);
+  if (!target) return;
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  window.history.replaceState(null, '', href);
+}
+
+export function NavBar({ onCtaClick, copy = techFounderLandingCopy }: NavBarProps) {
   return (
     <AppBar
       id={launchOsIds.nav.root}
-      position="sticky"
+      position="static"
+      square
       elevation={0}
       sx={{
-        bgcolor: 'rgba(2, 6, 23, 0.72)',
-        backdropFilter: 'blur(14px)',
+        borderRadius: 0,
+        bgcolor: 'rgba(2, 6, 23, 0.92)',
         borderBottom: '1px solid',
         borderColor: 'divider',
       }}
     >
       <Container maxWidth="lg">
         <Toolbar disableGutters sx={{ minHeight: { xs: 64, md: 72 }, gap: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexGrow: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexGrow: 1, minWidth: 0 }}>
             <Typography
               component="span"
               sx={{
@@ -56,15 +68,16 @@ export function NavBar({ onCtaClick }: NavBarProps) {
                 color: '#041016',
                 background: launchOsColors.gradient,
                 boxShadow: `0 0 20px ${launchOsColors.glow}`,
+                whiteSpace: 'nowrap',
               }}
             >
-              {launchOsAppMeta.badgeLabel}
+              {copy.brandBadge}
             </Box>
           </Box>
 
           <Link
             id={launchOsIds.nav.methodology}
-            href={launchOsNav.methodologyHref}
+            href={copy.nav.secondaryHref}
             underline="none"
             color="text.secondary"
             sx={{
@@ -76,22 +89,39 @@ export function NavBar({ onCtaClick }: NavBarProps) {
               '&:hover': { color: 'text.primary' },
             }}
             onClick={(event) => {
-              trackEvent('cta_click', 'nav_methodology');
-              const target = document.getElementById(launchOsIds.methodology.section);
-              if (!target) return;
               event.preventDefault();
-              target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              window.history.replaceState(null, '', launchOsNav.methodologyHref);
+              scrollToHash(copy.nav.secondaryHref, 'nav_methodology');
             }}
           >
-            {launchOsNav.methodologyLabel}
+            {copy.nav.secondaryLabel}
+          </Link>
+
+          <Link
+            id={launchOsIds.nav.faq}
+            href={copy.nav.faqHref}
+            underline="none"
+            color="text.secondary"
+            sx={{
+              display: { xs: 'none', md: 'inline' },
+              fontSize: '0.92rem',
+              fontWeight: 500,
+              mr: 1,
+              transition: 'color 180ms ease',
+              '&:hover': { color: 'text.primary' },
+            }}
+            onClick={(event) => {
+              event.preventDefault();
+              scrollToHash(copy.nav.faqHref, 'nav_faq');
+            }}
+          >
+            {copy.nav.faqLabel}
           </Link>
 
           <Button
             id={launchOsIds.nav.cta}
             variant="contained"
             onClick={() => {
-              trackEvent('cta_click', 'nav_priority_access');
+              trackEvent('cta_click', 'nav_priority_access', { utm_icp: copy.icp });
               onCtaClick();
             }}
             sx={{
@@ -104,7 +134,7 @@ export function NavBar({ onCtaClick }: NavBarProps) {
               },
             }}
           >
-            {launchOsNav.ctaLabel}
+            {copy.nav.ctaLabel}
           </Button>
         </Toolbar>
       </Container>

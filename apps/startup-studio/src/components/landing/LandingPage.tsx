@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import Box from '@mui/material/Box';
+import { useSearchParams } from 'next/navigation';
+import { getLandingCopy, resolveLandingIcp } from '@/cms/launchos-landing';
 import { logTelemetry, TELEMETRY_EVENTS } from '@/lib/analytics/telemetry';
 import { useWaitlistFlow } from '@/lib/waitlist/useWaitlistFlow';
 import { HeroSection } from './HeroSection';
@@ -9,13 +11,20 @@ import { MethodologySection } from './MethodologySection';
 import { NavBar } from './NavBar';
 import { ProblemSolutionSection } from './ProblemSolutionSection';
 import { ProductPreview } from './ProductPreview';
+import { SeoAeoSection } from './SeoAeoSection';
 
 export function LandingPage() {
-  const flow = useWaitlistFlow();
+  const searchParams = useSearchParams();
+  const icp = React.useMemo(
+    () => resolveLandingIcp(searchParams.get('utm_icp')),
+    [searchParams],
+  );
+  const copy = React.useMemo(() => getLandingCopy(icp), [icp]);
+  const flow = useWaitlistFlow(copy);
 
   React.useEffect(() => {
-    void logTelemetry(TELEMETRY_EVENTS.pageViewed, { path: '/' });
-  }, []);
+    void logTelemetry(TELEMETRY_EVENTS.pageViewed, { path: '/', utmIcp: icp });
+  }, [icp]);
 
   const handleNavCta = () => {
     if (flow.isSubmitted && flow.flowStep === 'qualify') {
@@ -33,11 +42,12 @@ export function LandingPage() {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      <NavBar onCtaClick={handleNavCta} />
-      <HeroSection flow={flow} />
-      <ProductPreview />
-      <ProblemSolutionSection />
-      <MethodologySection />
+      <NavBar onCtaClick={handleNavCta} copy={copy} />
+      <HeroSection flow={flow} copy={copy} />
+      <ProductPreview key={copy.icp} copy={copy} />
+      <ProblemSolutionSection copy={copy} />
+      <MethodologySection copy={copy} />
+      <SeoAeoSection />
     </Box>
   );
 }

@@ -1,17 +1,40 @@
 'use client';
 
+import * as React from 'react';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { CheckCircle2, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
 import { launchOsIds, launchOsWaitlistFlow } from '@/cms/launchos';
+import type { LandingCopy, LandingIcp } from '@/cms/launchos-landing';
+import { trackEvent } from '@/lib/analytics/client';
 import { launchOsColors } from '@/theme';
 
 type ConfirmationViewProps = {
   email: string;
+  copy?: LandingCopy['waitlist'];
+  icp?: LandingIcp;
 };
 
-export function ConfirmationView({ email }: ConfirmationViewProps) {
+export function ConfirmationView({
+  email,
+  copy = launchOsWaitlistFlow,
+  icp = 'tech_founder',
+}: ConfirmationViewProps) {
+  const showLogin =
+    icp === 'tech_founder' && Boolean(copy.confirmationLoginLabel && copy.confirmationLoginHref);
+
+  const loginHref = React.useMemo(() => {
+    if (!copy.confirmationLoginHref) return '/login';
+    const params = new URLSearchParams({
+      mode: 'signup',
+      email,
+    });
+    const base = copy.confirmationLoginHref;
+    return `${base}${base.includes('?') ? '&' : '?'}${params.toString()}`;
+  }, [copy.confirmationLoginHref, email]);
+
   return (
     <Box
       id={launchOsIds.flow.confirmation}
@@ -61,7 +84,7 @@ export function ConfirmationView({ email }: ConfirmationViewProps) {
           }}
         >
           <Sparkles size={14} aria-hidden />
-          {launchOsWaitlistFlow.confirmationBadge}
+          {copy.confirmationBadge}
         </Box>
 
         <Typography
@@ -70,7 +93,7 @@ export function ConfirmationView({ email }: ConfirmationViewProps) {
           variant="h3"
           sx={{ fontSize: { xs: '1.45rem', md: '1.7rem' }, maxWidth: 440 }}
         >
-          {launchOsWaitlistFlow.confirmationTitle}
+          {copy.confirmationTitle}
         </Typography>
 
         <Typography
@@ -78,12 +101,40 @@ export function ConfirmationView({ email }: ConfirmationViewProps) {
           color="text.secondary"
           sx={{ maxWidth: 460, lineHeight: 1.65, fontSize: '1.02rem' }}
         >
-          {launchOsWaitlistFlow.confirmationBody}
+          {copy.confirmationBody}
         </Typography>
 
         <Typography variant="caption" color="text.secondary" sx={{ opacity: 0.8 }}>
           Sent to {email}
         </Typography>
+
+        {showLogin ? (
+          <Button
+            id={launchOsIds.flow.confirmationLogin}
+            href={loginHref}
+            variant="contained"
+            endIcon={<ArrowRight size={18} aria-hidden />}
+            onClick={() => {
+              trackEvent('cta_click', 'waitlist_confirmation_login', {
+                utm_icp: icp,
+              });
+            }}
+            sx={{
+              mt: 0.5,
+              px: 2.5,
+              py: 1.25,
+              background: launchOsColors.gradient,
+              boxShadow: `0 0 24px ${launchOsColors.glow}`,
+              '&:hover': {
+                background: launchOsColors.gradient,
+                filter: 'brightness(1.08)',
+                boxShadow: `0 0 32px ${launchOsColors.glow}`,
+              },
+            }}
+          >
+            {copy.confirmationLoginLabel}
+          </Button>
+        ) : null}
       </Stack>
     </Box>
   );

@@ -69,12 +69,12 @@ describe('useWaitlistFlow', () => {
     const { result } = renderHook(() => useWaitlistFlow());
 
     act(() => {
-      result.current.selectPersona('Technical');
+      result.current.selectPersona('B2B SaaS / DevTool');
     });
 
-    expect(result.current.formData.founderPersona).toBe('Technical');
+    expect(result.current.formData.founderPersona).toBe('B2B SaaS / DevTool');
     expect(logTelemetry).toHaveBeenCalledWith(TELEMETRY_EVENTS.personaSelected, {
-      founderPersona: 'Technical',
+      founderPersona: 'B2B SaaS / DevTool',
     });
   });
 
@@ -91,9 +91,8 @@ describe('useWaitlistFlow', () => {
     });
 
     act(() => {
-      result.current.selectPersona('Growth');
-      result.current.selectStage('Building MVP');
-      result.current.selectBottleneck('Scope Creep');
+      result.current.selectPersona('B2B SaaS / DevTool');
+      result.current.selectBottleneck('Getting buyer interviews');
     });
 
     await act(async () => {
@@ -108,9 +107,9 @@ describe('useWaitlistFlow', () => {
     expect(logTelemetry).toHaveBeenCalledWith(
       TELEMETRY_EVENTS.qualificationSurveyCompleted,
       expect.objectContaining({
-        founderPersona: 'Growth',
-        stage: 'Building MVP',
-        mainBottleneck: 'Scope Creep',
+        founderPersona: 'B2B SaaS / DevTool',
+        mainBottleneck: 'Getting buyer interviews',
+        utmIcp: 'tech_founder',
       }),
     );
 
@@ -120,9 +119,9 @@ describe('useWaitlistFlow', () => {
     expect(patchCall).toBeTruthy();
     expect(JSON.parse((patchCall?.[1] as RequestInit).body as string)).toMatchObject({
       email: 'founder@example.com',
-      background: 'Growth',
-      stage: 'Building MVP',
-      bottleneck: 'Scope Creep',
+      background: 'B2B SaaS / DevTool',
+      bottleneck: 'Getting buyer interviews',
+      metadata: expect.objectContaining({ utm_icp: 'tech_founder' }),
     });
   });
 });

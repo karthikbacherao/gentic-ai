@@ -5,16 +5,19 @@ import Container from '@mui/material/Container';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Sparkles } from 'lucide-react';
-import { launchOsHero, launchOsIds } from '@/cms/launchos';
+import { launchOsIds } from '@/cms/launchos';
+import type { LandingCopy } from '@/cms/launchos-landing';
+import { techFounderLandingCopy } from '@/cms/launchos-landing';
 import type { UseWaitlistFlowResult } from '@/lib/waitlist/useWaitlistFlow';
 import { launchOsColors } from '@/theme';
 import { WaitlistFlow } from './WaitlistFlow';
 
 type HeroSectionProps = {
   flow: UseWaitlistFlowResult;
+  copy?: LandingCopy;
 };
 
-export function HeroSection({ flow }: HeroSectionProps) {
+export function HeroSection({ flow, copy = techFounderLandingCopy }: HeroSectionProps) {
   return (
     <Box
       id={launchOsIds.hero.section}
@@ -51,19 +54,19 @@ export function HeroSection({ flow }: HeroSectionProps) {
             }}
           >
             <Sparkles size={14} aria-hidden />
-            {launchOsHero.announcementPill}
+            {copy.hero.announcementPill}
           </Box>
 
           <Typography
             component="h1"
             variant="h1"
             sx={{
-              fontSize: { xs: '2.35rem', sm: '3.2rem', md: '4rem' },
-              maxWidth: 820,
+              fontSize: { xs: '2.15rem', sm: '2.9rem', md: '3.55rem' },
+              maxWidth: 860,
               animation: 'fadeRise 800ms ease 80ms both',
             }}
           >
-            {launchOsHero.headline}
+            {copy.hero.headline}
           </Typography>
 
           <Typography
@@ -71,11 +74,11 @@ export function HeroSection({ flow }: HeroSectionProps) {
             sx={{
               fontSize: { xs: '1.02rem', md: '1.18rem' },
               lineHeight: 1.65,
-              maxWidth: 680,
+              maxWidth: 720,
               animation: 'fadeRise 850ms ease 140ms both',
             }}
           >
-            {launchOsHero.subtitle}
+            {copy.hero.subtitle}
           </Typography>
 
           <Box
@@ -87,7 +90,7 @@ export function HeroSection({ flow }: HeroSectionProps) {
               animation: 'fadeRise 900ms ease 200ms both',
             }}
           >
-            <WaitlistFlow flow={flow} />
+            <WaitlistFlow flow={flow} copy={copy} />
           </Box>
 
           {flow.flowStep === 'capture' ? (
@@ -97,9 +100,10 @@ export function HeroSection({ flow }: HeroSectionProps) {
               sx={{
                 opacity: 0.85,
                 animation: 'fadeRise 950ms ease 260ms both',
+                maxWidth: 640,
               }}
             >
-              {launchOsHero.trustCopy}
+              {copy.hero.trustCopy}
             </Typography>
           ) : null}
         </Stack>

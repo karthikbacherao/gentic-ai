@@ -3,11 +3,10 @@
 import * as React from 'react';
 import { getOrCreateSessionId, trackEvent } from '@/lib/analytics/client';
 import { logTelemetry, TELEMETRY_EVENTS } from '@/lib/analytics/telemetry';
+import type { LandingCopy } from '@/cms/launchos-landing';
+import { techFounderLandingCopy } from '@/cms/launchos-landing';
 import {
   emptyWaitlistFormData,
-  type FounderPersona,
-  type FounderStage,
-  type MainBottleneck,
   type WaitlistFlowStep,
   type WaitlistFormData,
 } from './types';
@@ -21,16 +20,18 @@ export type UseWaitlistFlowResult = {
   error: string | null;
   setEmailDraft: (email: string) => void;
   submitEmail: (email: string) => Promise<boolean>;
-  selectPersona: (persona: FounderPersona) => void;
-  selectStage: (stage: FounderStage) => void;
-  selectBottleneck: (bottleneck: MainBottleneck) => void;
+  selectPersona: (persona: string) => void;
+  selectStage: (stage: string) => void;
+  selectBottleneck: (bottleneck: string) => void;
   setBottleneckOther: (value: string) => void;
   completeApplication: () => Promise<boolean>;
   resetError: () => void;
   focusCapture: () => void;
 };
 
-export function useWaitlistFlow(): UseWaitlistFlowResult {
+export function useWaitlistFlow(
+  landingCopy: LandingCopy = techFounderLandingCopy,
+): UseWaitlistFlowResult {
   const [isSubmitted, setIsSubmitted] = React.useState(false);
   const [formData, setFormData] = React.useState<WaitlistFormData>(emptyWaitlistFormData);
   const [flowStep, setFlowStep] = React.useState<WaitlistFlowStep>('capture');
@@ -41,58 +42,63 @@ export function useWaitlistFlow(): UseWaitlistFlowResult {
     setFormData((prev) => ({ ...prev, email }));
   }, []);
 
-  const submitEmail = React.useCallback(async (email: string) => {
-    const trimmed = email.trim();
-    setLoading(true);
-    setError(null);
+  const submitEmail = React.useCallback(
+    async (email: string) => {
+      const trimmed = email.trim();
+      setLoading(true);
+      setError(null);
 
-    try {
-      const sessionId = getOrCreateSessionId();
-      await logTelemetry(TELEMETRY_EVENTS.heroEmailSubmitted, {
-        emailDomain: trimmed.split('@')[1] ?? null,
-      });
+      try {
+        const sessionId = getOrCreateSessionId();
+        await logTelemetry(TELEMETRY_EVENTS.heroEmailSubmitted, {
+          emailDomain: trimmed.split('@')[1] ?? null,
+          utmIcp: landingCopy.icp,
+        });
 
-      const response = await fetch('/api/waitlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: trimmed,
-          sessionId,
-          source: 'landing-hero',
-        }),
-      });
-      const data = (await response.json()) as { error?: string };
+        const response = await fetch('/api/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: trimmed,
+            sessionId,
+            source: 'landing-hero',
+            metadata: { utm_icp: landingCopy.icp },
+          }),
+        });
+        const data = (await response.json()) as { error?: string };
 
-      if (!response.ok) {
-        setError(data.error || 'Could not join waitlist. Try again.');
+        if (!response.ok) {
+          setError(data.error || landingCopy.hero.emailGenericError);
+          return false;
+        }
+
+        setFormData((prev) => ({ ...prev, email: trimmed.toLowerCase() }));
+        setIsSubmitted(true);
+        setFlowStep('qualify');
+        return true;
+      } catch {
+        setError(landingCopy.hero.emailNetworkError);
         return false;
+      } finally {
+        setLoading(false);
       }
+    },
+    [landingCopy.hero.emailGenericError, landingCopy.hero.emailNetworkError, landingCopy.icp],
+  );
 
-      setFormData((prev) => ({ ...prev, email: trimmed.toLowerCase() }));
-      setIsSubmitted(true);
-      setFlowStep('qualify');
-      return true;
-    } catch {
-      setError('Network error. Check your connection and try again.');
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const selectPersona = React.useCallback((persona: FounderPersona) => {
+  const selectPersona = React.useCallback((persona: string) => {
     setFormData((prev) => ({ ...prev, founderPersona: persona }));
     void logTelemetry(TELEMETRY_EVENTS.personaSelected, {
       founderPersona: persona,
     });
   }, []);
 
-  const selectStage = React.useCallback((stage: FounderStage) => {
+  const selectStage = React.useCallback((stage: string) => {
     setFormData((prev) => ({ ...prev, stage }));
     void trackEvent('survey_step', 'stage_selected', { stage });
   }, []);
 
-  const selectBottleneck = React.useCallback((bottleneck: MainBottleneck) => {
+  const selectBottleneck = React.useCallback((bottleneck: string) => {
     setFormData((prev) => ({
       ...prev,
       mainBottleneck: bottleneck,
@@ -106,59 +112,94 @@ export function useWaitlistFlow(): UseWaitlistFlowResult {
   }, []);
 
   const completeApplication = React.useCallback(async () => {
-    const { email, founderPersona, stage, mainBottleneck, bottleneckOther } = formData;
-    if (!email || !founderPersona || !stage || !mainBottleneck) {
-      setError('Please answer all three questions.');
+    const questions = landingCopy.waitlist.questions;
+    const required = questions.filter((q) => !q.optional);
+
+    for (const q of required) {
+      const value =
+        q.formKey === 'founderPersona'
+          ? formData.founderPersona
+          : q.formKey === 'stage'
+            ? formData.stage
+            : formData.mainBottleneck;
+      if (!value) {
+        setError(landingCopy.waitlist.incompleteError);
+        return false;
+      }
+      if (value === 'Other' && formData.bottleneckOther.trim().length < 3) {
+        setError('Please add a short detail for Other.');
+        return false;
+      }
+    }
+
+    const background = formData.founderPersona;
+    const bottleneck = formData.mainBottleneck;
+    if (!background || !bottleneck) {
+      setError(landingCopy.waitlist.incompleteError);
       return false;
     }
-    if (mainBottleneck === 'Other' && bottleneckOther.trim().length < 3) {
-      setError('Please describe your bottleneck.');
-      return false;
-    }
+
+    const stageQuestion = questions.find((q) => q.formKey === 'stage');
+    const stage =
+      (stageQuestion?.optional
+        ? formData.stage?.trim() ||
+          formData.bottleneckOther.trim() ||
+          landingCopy.waitlist.defaultStage
+        : formData.stage) ||
+      landingCopy.waitlist.defaultStage ||
+      'Independent / exploring';
 
     setLoading(true);
     setError(null);
 
     try {
       const sessionId = getOrCreateSessionId();
+      const metadata: Record<string, unknown> = {
+        utm_icp: landingCopy.icp,
+      };
+      if (formData.bottleneckOther.trim()) {
+        metadata.bottleneckOther = formData.bottleneckOther.trim();
+        if (landingCopy.icp === 'tech_founder') {
+          metadata.incubatorProgram = formData.bottleneckOther.trim();
+        }
+      }
+
       const response = await fetch('/api/waitlist', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email,
+          email: formData.email,
           sessionId,
-          background: founderPersona,
+          background,
           stage,
-          bottleneck: mainBottleneck,
-          metadata:
-            mainBottleneck === 'Other'
-              ? { bottleneckOther: bottleneckOther.trim() }
-              : undefined,
+          bottleneck,
+          metadata,
         }),
       });
       const data = (await response.json()) as { error?: string };
 
       if (!response.ok) {
-        setError(data.error || 'Something went wrong. Please try again.');
+        setError(data.error || landingCopy.waitlist.errorFallback);
         return false;
       }
 
       await logTelemetry(TELEMETRY_EVENTS.qualificationSurveyCompleted, {
-        founderPersona,
+        founderPersona: background,
         stage,
-        mainBottleneck,
-        bottleneckOther: mainBottleneck === 'Other' ? bottleneckOther.trim() : null,
+        mainBottleneck: bottleneck,
+        utmIcp: landingCopy.icp,
+        bottleneckOther: formData.bottleneckOther.trim() || null,
       });
 
       setFlowStep('confirm');
       return true;
     } catch {
-      setError('Something went wrong. Please try again.');
+      setError(landingCopy.waitlist.errorFallback);
       return false;
     } finally {
       setLoading(false);
     }
-  }, [formData]);
+  }, [formData, landingCopy]);
 
   const resetError = React.useCallback(() => setError(null), []);
 

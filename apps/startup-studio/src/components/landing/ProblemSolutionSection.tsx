@@ -6,16 +6,25 @@ import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Flame, Lock, MessagesSquare, type LucideIcon } from 'lucide-react';
-import { launchOsIds, launchOsProblems } from '@/cms/launchos';
+import { launchOsIds } from '@/cms/launchos';
+import type { LandingCopy } from '@/cms/launchos-landing';
+import { techFounderLandingCopy } from '@/cms/launchos-landing';
 import { launchOsColors } from '@/theme';
 
-const PROBLEM_ICONS: Record<(typeof launchOsProblems.cards)[number]['icon'], LucideIcon> = {
+const PROBLEM_ICONS: Record<LandingCopy['problems']['cards'][number]['icon'], LucideIcon> = {
   flame: Flame,
   messages: MessagesSquare,
   lock: Lock,
 };
 
-export function ProblemSolutionSection() {
+type ProblemSolutionSectionProps = {
+  copy?: LandingCopy;
+};
+
+export function ProblemSolutionSection({
+  copy = techFounderLandingCopy,
+}: ProblemSolutionSectionProps) {
+  const problems = copy.problems;
   return (
     <Box
       id={launchOsIds.problems.section}
@@ -32,18 +41,18 @@ export function ProblemSolutionSection() {
             variant="overline"
             sx={{ color: '#a5b4fc', letterSpacing: '0.14em', fontWeight: 700 }}
           >
-            {launchOsProblems.eyebrow}
+            {problems.eyebrow}
           </Typography>
           <Typography variant="h2" sx={{ fontSize: { xs: '1.8rem', md: '2.4rem' } }}>
-            {launchOsProblems.title}
+            {problems.title}
           </Typography>
           <Typography color="text.secondary" sx={{ fontSize: '1.05rem', lineHeight: 1.6 }}>
-            {launchOsProblems.subtitle}
+            {problems.subtitle}
           </Typography>
         </Stack>
 
         <Grid container spacing={2.5}>
-          {launchOsProblems.cards.map((card, index) => {
+          {problems.cards.map((card, index) => {
             const Icon = PROBLEM_ICONS[card.icon];
             return (
               <Grid key={card.id} size={{ xs: 12, md: 4 }}>

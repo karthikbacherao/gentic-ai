@@ -15,6 +15,7 @@ const baseFormData: WaitlistFormData = {
 };
 
 const noopOther = vi.fn();
+const chipQuestions = launchOsWaitlistFlow.questions.filter((q) => !q.freeText && q.options.length);
 
 describe('QualificationForm', () => {
   beforeEach(() => {
@@ -39,7 +40,7 @@ describe('QualificationForm', () => {
     expect(form).toBeTruthy();
     expect(form).toHaveAttribute('name', 'launchos-qualifier-survey');
 
-    for (const question of launchOsWaitlistFlow.questions.slice(0, 2)) {
+    for (const question of chipQuestions) {
       const group = screen.getByRole('radiogroup', { name: question.label });
       expect(document.getElementById(launchOsIds.flow.questionLabel(question.id))).toHaveTextContent(
         question.label,
@@ -52,21 +53,12 @@ describe('QualificationForm', () => {
       }
     }
 
-    const bottleneckGroup = screen.getByRole('radiogroup', {
-      name: launchOsWaitlistFlow.questions[2].label,
-    });
-    for (const option of ['Customer Interviews', 'Scope Creep', 'Finding Initial Users'] as const) {
-      const chip = within(bottleneckGroup).getByRole('radio', { name: option });
-      expect(chip).toHaveAttribute('id', launchOsIds.flow.option('mainBottleneck', option));
-    }
-    expect(screen.getByLabelText(/More options or Other/i)).toBeTruthy();
-
     const submit = screen.getByRole('button', { name: launchOsWaitlistFlow.submitLabel });
     expect(submit).toHaveAttribute('id', launchOsIds.flow.submit);
     expect(submit).toBeDisabled();
   });
 
-  it('selects chips and enables Complete Application when all answers are set', async () => {
+  it('selects chips and enables submit when required answers are set', async () => {
     const user = userEvent.setup();
     const onSelectPersona = vi.fn();
     const onSelectStage = vi.fn();
@@ -86,20 +78,17 @@ describe('QualificationForm', () => {
       />,
     );
 
-    await user.click(screen.getByRole('radio', { name: 'Technical' }));
-    expect(onSelectPersona).toHaveBeenCalledWith('Technical');
+    await user.click(screen.getByRole('radio', { name: 'B2B SaaS / DevTool' }));
+    expect(onSelectPersona).toHaveBeenCalledWith('B2B SaaS / DevTool');
 
-    await user.click(screen.getByRole('radio', { name: 'Ideation' }));
-    expect(onSelectStage).toHaveBeenCalledWith('Ideation');
-
-    await user.click(screen.getByRole('radio', { name: 'Customer Interviews' }));
-    expect(onSelectBottleneck).toHaveBeenCalledWith('Customer Interviews');
+    await user.click(screen.getByRole('radio', { name: 'Getting buyer interviews' }));
+    expect(onSelectBottleneck).toHaveBeenCalledWith('Getting buyer interviews');
 
     const filled: WaitlistFormData = {
       email: 'founder@example.com',
-      founderPersona: 'Technical',
-      stage: 'Ideation',
-      mainBottleneck: 'Customer Interviews',
+      founderPersona: 'B2B SaaS / DevTool',
+      stage: null,
+      mainBottleneck: 'Getting buyer interviews',
       bottleneckOther: '',
     };
 

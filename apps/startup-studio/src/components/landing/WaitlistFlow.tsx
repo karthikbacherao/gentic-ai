@@ -3,6 +3,8 @@
 import Box from '@mui/material/Box';
 import Collapse from '@mui/material/Collapse';
 import { launchOsIds } from '@/cms/launchos';
+import type { LandingCopy } from '@/cms/launchos-landing';
+import { techFounderLandingCopy } from '@/cms/launchos-landing';
 import type { UseWaitlistFlowResult } from '@/lib/waitlist/useWaitlistFlow';
 import { ConfirmationView } from './ConfirmationView';
 import { EmailCaptureForm } from './EmailCaptureForm';
@@ -10,9 +12,10 @@ import { QualificationForm } from './QualificationForm';
 
 type WaitlistFlowProps = {
   flow: UseWaitlistFlowResult;
+  copy?: LandingCopy;
 };
 
-export function WaitlistFlow({ flow }: WaitlistFlowProps) {
+export function WaitlistFlow({ flow, copy = techFounderLandingCopy }: WaitlistFlowProps) {
   const {
     isSubmitted,
     formData,
@@ -47,6 +50,7 @@ export function WaitlistFlow({ flow }: WaitlistFlowProps) {
               onEmailSubmit={submitEmail}
               loading={loading}
               error={error}
+              heroCopy={copy.hero}
             />
           </Box>
         ) : null}
@@ -72,6 +76,7 @@ export function WaitlistFlow({ flow }: WaitlistFlowProps) {
                 formData={formData}
                 loading={loading}
                 error={error}
+                copy={copy.waitlist}
                 onSelectPersona={selectPersona}
                 onSelectStage={selectStage}
                 onSelectBottleneck={selectBottleneck}
@@ -82,7 +87,9 @@ export function WaitlistFlow({ flow }: WaitlistFlowProps) {
               />
             ) : null}
 
-            {flowStep === 'confirm' ? <ConfirmationView email={formData.email} /> : null}
+            {flowStep === 'confirm' ? (
+              <ConfirmationView email={formData.email} copy={copy.waitlist} icp={copy.icp} />
+            ) : null}
           </Box>
         ) : null}
       </Collapse>

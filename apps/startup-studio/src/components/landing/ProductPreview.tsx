@@ -7,21 +7,29 @@ import Container from '@mui/material/Container';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { launchOsIds, launchOsPreview } from '@/cms/launchos';
+import { launchOsIds } from '@/cms/launchos';
+import type { LandingCopy } from '@/cms/launchos-landing';
+import { techFounderLandingCopy } from '@/cms/launchos-landing';
 import { trackEvent } from '@/lib/analytics/client';
 import { launchOsColors } from '@/theme';
 
-type Stage = (typeof launchOsPreview.stages)[number];
+type Stage = LandingCopy['preview']['stages'][number];
 
 function statusColor(status: string): 'success' | 'warning' | 'default' {
-  if (status === 'Complete') return 'success';
-  if (status === 'In progress') return 'warning';
+  const normalized = status.toLowerCase();
+  if (normalized.includes('complete')) return 'success';
+  if (normalized.includes('progress') || normalized.includes('waiting')) return 'warning';
   return 'default';
 }
 
-export function ProductPreview() {
-  const [activeId, setActiveId] = React.useState<string>(launchOsPreview.stages[1].id);
-  const activeStage = launchOsPreview.stages.find((s) => s.id === activeId) ?? launchOsPreview.stages[0];
+type ProductPreviewProps = {
+  copy?: LandingCopy;
+};
+
+export function ProductPreview({ copy = techFounderLandingCopy }: ProductPreviewProps) {
+  const preview = copy.preview;
+  const [activeId, setActiveId] = React.useState<string>(preview.stages[1]?.id ?? preview.stages[0].id);
+  const activeStage = preview.stages.find((s) => s.id === activeId) ?? preview.stages[0];
 
   const handleSelect = (stage: Stage) => {
     setActiveId(stage.id);
@@ -40,13 +48,13 @@ export function ProductPreview() {
             variant="overline"
             sx={{ color: '#a5b4fc', letterSpacing: '0.14em', fontWeight: 700 }}
           >
-            {launchOsPreview.eyebrow}
+            {preview.eyebrow}
           </Typography>
           <Typography variant="h2" sx={{ fontSize: { xs: '1.8rem', md: '2.4rem' } }}>
-            {launchOsPreview.title}
+            {preview.title}
           </Typography>
           <Typography color="text.secondary" sx={{ fontSize: '1.05rem', lineHeight: 1.6 }}>
-            {launchOsPreview.subtitle}
+            {preview.subtitle}
           </Typography>
         </Stack>
 
@@ -78,7 +86,7 @@ export function ProductPreview() {
             <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#fbbf24' }} />
             <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#34d399' }} />
             <Typography variant="caption" color="text.secondary" sx={{ ml: 1.5 }}>
-              {launchOsPreview.windowTitle}
+              {preview.windowTitle}
             </Typography>
           </Box>
 
@@ -86,7 +94,7 @@ export function ProductPreview() {
             <Grid size={{ xs: 12, md: 7 }}>
               <Box sx={{ p: { xs: 2, md: 3 } }}>
                 <Grid container spacing={1.5}>
-                  {launchOsPreview.stages.map((stage) => {
+                  {preview.stages.map((stage) => {
                     const selected = stage.id === activeId;
                     return (
                       <Grid key={stage.id} size={{ xs: 12, sm: 6 }}>
@@ -178,9 +186,9 @@ export function ProductPreview() {
                   gap: 1.5,
                 }}
               >
-                <Typography fontWeight={650}>{launchOsPreview.chatTitle}</Typography>
+                <Typography fontWeight={650}>{preview.chatTitle}</Typography>
                 <Stack spacing={1.25} sx={{ flex: 1 }}>
-                  {launchOsPreview.chatMessages.map((message, index) => {
+                  {preview.chatMessages.map((message, index) => {
                     const isAgent = message.role === 'agent';
                     return (
                       <Box
@@ -205,7 +213,7 @@ export function ProductPreview() {
                           variant="caption"
                           sx={{ display: 'block', mb: 0.35, color: isAgent ? '#c7d2fe' : 'text.secondary' }}
                         >
-                          {isAgent ? 'Agent' : 'Founder'}
+                          {isAgent ? preview.chatTitle : copy.icp === 'program_head' ? 'Director' : 'Founder'}
                         </Typography>
                         <Typography variant="body2" sx={{ lineHeight: 1.55 }}>
                           {message.text}

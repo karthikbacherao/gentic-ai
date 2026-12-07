@@ -11,6 +11,7 @@ import Typography from '@mui/material/Typography';
 import { visuallyHidden } from '@mui/utils';
 import { ArrowRight } from 'lucide-react';
 import { launchOsHero, launchOsIds } from '@/cms/launchos';
+import type { LandingCopy } from '@/cms/launchos-landing';
 import { launchOsColors } from '@/theme';
 
 type EmailCaptureFormProps = {
@@ -20,6 +21,7 @@ type EmailCaptureFormProps = {
   error?: string | null;
   autoFocus?: boolean;
   compact?: boolean;
+  heroCopy?: LandingCopy['hero'];
 };
 
 export function EmailCaptureForm({
@@ -28,6 +30,7 @@ export function EmailCaptureForm({
   error = null,
   autoFocus = false,
   compact = false,
+  heroCopy = launchOsHero,
 }: EmailCaptureFormProps) {
   const [email, setEmail] = React.useState('');
   const [localError, setLocalError] = React.useState<string | null>(null);
@@ -42,7 +45,7 @@ export function EmailCaptureForm({
 
     const trimmed = email.trim();
     if (!trimmed.includes('@')) {
-      setLocalError(launchOsHero.emailInvalidError);
+      setLocalError(heroCopy.emailInvalidError);
       return;
     }
 
@@ -72,7 +75,7 @@ export function EmailCaptureForm({
         htmlFor={launchOsIds.hero.emailInput}
         sx={visuallyHidden}
       >
-        {launchOsHero.emailLabel}
+        {heroCopy.emailLabel}
       </InputLabel>
 
       <Stack
@@ -92,7 +95,7 @@ export function EmailCaptureForm({
           name="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder={launchOsHero.emailPlaceholder}
+          placeholder={heroCopy.emailPlaceholder}
           type="email"
           autoComplete="email"
           inputMode="email"
@@ -145,7 +148,7 @@ export function EmailCaptureForm({
           {busy ? (
             <CircularProgress size={18} color="inherit" aria-label="Submitting" />
           ) : (
-            launchOsHero.ctaLabel
+            heroCopy.ctaLabel
           )}
         </Button>
       </Stack>

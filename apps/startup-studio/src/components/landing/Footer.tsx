@@ -10,13 +10,15 @@ export function Footer() {
       id={launchOsIds.footer.root}
       component="footer"
       sx={{
+        position: 'relative',
+        overflow: 'hidden',
         py: 4,
         borderTop: '1px solid',
         borderColor: 'divider',
         bgcolor: 'rgba(2, 6, 23, 0.9)',
       }}
     >
-      <Container maxWidth="lg">
+      <Container maxWidth="lg" sx={{ position: 'relative' }}>
         <Typography variant="body2" color="text.secondary" textAlign="center">
           {launchOsFooter.copyright}
         </Typography>

@@ -5,9 +5,16 @@ import Container from '@mui/material/Container';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { launchOsIds, launchOsMethodology } from '@/cms/launchos';
+import { launchOsIds } from '@/cms/launchos';
+import type { LandingCopy } from '@/cms/launchos-landing';
+import { techFounderLandingCopy } from '@/cms/launchos-landing';
 
-export function MethodologySection() {
+type MethodologySectionProps = {
+  copy?: LandingCopy;
+};
+
+export function MethodologySection({ copy = techFounderLandingCopy }: MethodologySectionProps) {
+  const methodology = copy.methodology;
   return (
     <Box
       id={launchOsIds.methodology.section}
@@ -16,8 +23,7 @@ export function MethodologySection() {
         py: { xs: 8, md: 10 },
         borderTop: '1px solid',
         borderColor: 'divider',
-        // Offset sticky nav so the section title isn't hidden under the header.
-        scrollMarginTop: { xs: 80, md: 96 },
+        scrollMarginTop: { xs: 24, md: 32 },
       }}
     >
       <Container maxWidth="lg">
@@ -26,18 +32,18 @@ export function MethodologySection() {
             variant="overline"
             sx={{ color: '#a5b4fc', letterSpacing: '0.14em', fontWeight: 700 }}
           >
-            {launchOsMethodology.eyebrow}
+            {methodology.eyebrow}
           </Typography>
           <Typography variant="h2" sx={{ fontSize: { xs: '1.8rem', md: '2.35rem' } }}>
-            {launchOsMethodology.title}
+            {methodology.title}
           </Typography>
           <Typography color="text.secondary" sx={{ fontSize: '1.05rem', lineHeight: 1.6 }}>
-            {launchOsMethodology.subtitle}
+            {methodology.subtitle}
           </Typography>
         </Stack>
 
         <Grid container spacing={2}>
-          {launchOsMethodology.pillars.map((pillar) => (
+          {methodology.pillars.map((pillar) => (
             <Grid key={pillar.title} size={{ xs: 12, md: 4 }}>
               <Box
                 sx={{

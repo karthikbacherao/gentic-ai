@@ -1,27 +1,7 @@
 import { z } from 'zod';
 
-export const backgroundOptions = [
-  'Technical',
-  'Domain Insider',
-  'Growth',
-  'Serial Founder',
-] as const;
-
-export const stageOptions = [
-  'Ideation',
-  'Validating Problem',
-  'Building MVP',
-  'Post-Launch',
-] as const;
-
-export const bottleneckOptions = [
-  'Customer Interviews',
-  'Scope Creep',
-  'Finding Initial Users',
-  'Technical Execution',
-  'Fundraising / Capital',
-  'Other',
-] as const;
+/** Loose string answers — ICP-specific option lists are enforced in CMS + client UI. */
+const surveyAnswer = z.string().trim().min(1).max(160);
 
 export const emailCaptureSchema = z.object({
   email: z.string().trim().email(),
@@ -32,9 +12,9 @@ export const emailCaptureSchema = z.object({
 
 export const surveySchema = z.object({
   email: z.string().trim().email(),
-  background: z.enum(backgroundOptions),
-  stage: z.enum(stageOptions),
-  bottleneck: z.enum(bottleneckOptions),
+  background: surveyAnswer,
+  stage: surveyAnswer,
+  bottleneck: surveyAnswer,
   sessionId: z.string().trim().min(8).max(128).optional().nullable(),
   metadata: z.record(z.unknown()).optional().nullable(),
 });

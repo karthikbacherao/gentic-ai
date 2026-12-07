@@ -1,6 +1,7 @@
 /**
  * SEO + answer-engine content for LaunchOS organic discovery.
  * Keep FAQ / glossary / SSR copy here — never hardcode in components.
+ * Visible above-the-fold marketing copy stays plain English in launchos-landing.ts.
  */
 
 import { LAUNCHOS_SITE_NAME } from '@/lib/seo/site';
@@ -8,20 +9,24 @@ import { LAUNCHOS_SITE_NAME } from '@/lib/seo/site';
 export const launchOsSeoMeta = {
   title: 'LaunchOS by Gentic AI | Guided MVP & AI Agent-Native Dashboards',
   description:
-    'From Day 0 to a guided MVP with AI agent-native dashboards. LaunchOS stage-gates problem validation, Mom Test customer discovery, and pretotyping—so you never build what nobody wants.',
+    'Go from idea to paying customers in 30 days with an AI startup co-pilot and AI agent-native dashboards. LaunchOS helps founders and accelerator cohorts validate demand before writing production code.',
   keywords: [
     'LaunchOS',
     'Gentic AI',
     'guided MVP',
     'AI agent-native dashboards',
+    'AI startup co-pilot',
     'agent-native dashboards',
     'startup validation',
     'Mom Test',
     'pretotyping',
+    'smoke testing',
     'Lean Canvas',
+    'Riskiest Assumption Test',
     'founder workspace',
     'stage-gated MVP',
     'customer discovery',
+    'accelerator cohort tracking',
     'agent-native startup tools',
   ],
   pathName: '/',
@@ -46,66 +51,61 @@ export const launchOsSeoAnswerContent = {
       {
         question: 'What is LaunchOS by Gentic AI?',
         shortAnswer:
-          'LaunchOS is a guided MVP workspace with AI agent-native dashboards that take early-stage founders from Day 0 to validated product without premature building.',
+          'LaunchOS is a guided 0-to-MVP founder workspace with AI agent-native dashboards that helps early-stage founders and accelerator cohorts validate customer demand before writing production code.',
         expandedExplanation:
-          'It enforces stage gates for founder fit, unbiased Mom Test discovery, riskiest-assumption tests on a Lean Canvas, and smoke-test pretotyping before coding unlocks—surfaced in agent-native dashboards founders actually work in.',
+          'It operationalizes proven startup frameworks from Y Combinator, Sequoia, and Stanford d.school into step-by-step discovery, risk testing, and demand validation workflows.',
         proofPoint: 'Built on frameworks from YC, Sequoia, and Stanford d.school.',
       },
       {
-        question: 'Who is LaunchOS for?',
+        question: 'How does LaunchOS help founders avoid building the wrong product?',
         shortAnswer:
-          'Technical founders, domain insiders, growth operators, and serial founders who want a guided MVP path and AI agent-native dashboards before writing product code.',
+          'LaunchOS replaces guesswork with structured customer discovery and quantitative smoke tests.',
         expandedExplanation:
-          'LaunchOS prioritizes cohorts who need structured customer discovery, interview synthesis without solution bias, and evidence thresholds before MVP scope expands.',
-        proofPoint: 'Qualifier survey captures background, stage, and bottleneck for ICP routing.',
+          'Its AI co-pilot drafts unbiased Mom Test interview scripts, synthesizes call transcripts without solution bias, maps Riskiest Assumption Tests (RAT), and enforces stage-gated validation milestones before engineering begins.',
+        proofPoint: 'Demand proof unlocks build work—not optimism.',
       },
       {
-        question: 'How does LaunchOS prevent building the wrong thing?',
+        question: 'Who is LaunchOS built for?',
         shortAnswer:
-          'Stage-gated code locks and AI agent-native dashboards keep founders on a guided MVP path until validated customer pain clears an evidence threshold.',
+          'Early-stage technical builders and solo founders, plus university incubators, accelerators, and micro-grant programs.',
         expandedExplanation:
-          'Agents draft Mom Test scripts, synthesize interviews, isolate hair-on-fire pain, and keep RAT / Lean Canvas work locked until discovery evidence is logged.',
-        proofPoint: 'Product concept preview shows Phase 3–4 locked until discovery clears.',
+          'Founders use LaunchOS to go from Day 0 to a validated MVP in 30 days without wasting cloud or engineering spend. Programs use it for structured cohort validation tracking without heavy software setup.',
+        proofPoint: 'Two ICP paths: technical founders and program heads.',
       },
     ] as LaunchOsAnswerSnippet[],
   },
   glossary: {
-    title: 'Founder validation glossary',
+    title: 'Startup Validation Glossary',
     items: [
       {
-        term: 'Mom Test',
+        term: 'Customer Discovery (Mom Test)',
         definition:
-          'A customer discovery approach that asks about past behavior and concrete pain instead of compliments, hypotheticals, or leading solution questions.',
+          'Interviewing potential buyers about their past behavior, real costs, and daily workflow headaches—rather than pitching your idea or asking for hypothetical opinions.',
       },
       {
-        term: 'Pretotyping',
+        term: 'Pretotyping (Smoke Testing)',
         definition:
-          'Validating demand with high-intent smoke tests before investing in a full prototype or coded MVP.',
+          'Testing real market demand using a lightweight landing page, waitlist, or pilot offer before investing weeks or thousands of dollars into building full software.',
       },
       {
-        term: 'Stage gate',
+        term: 'Stage-Gated Validation',
         definition:
-          'An evidence checkpoint that must clear before the next founder activity—especially coding—is unlocked.',
+          'Using clear evidence milestones—such as verified buyer interviews or signup conversion rates—to decide when a startup is ready to move from research to MVP development.',
+      },
+      {
+        term: 'Riskiest Assumption Test (RAT)',
+        definition:
+          'Identifying and testing the single biggest unknown that could cause a startup idea to fail before building out secondary features.',
+      },
+      {
+        term: 'Guided MVP & AI Agent-Native Workspace',
+        definition:
+          'An interactive founder dashboard where AI assistants actively draft interview scripts, synthesize discovery evidence, and track validation milestones alongside the founding team.',
       },
       {
         term: 'Schlep blindness',
         definition:
           'The tendency for founders to avoid hard, unglamorous customer problems and instead pursue easier or fake problems.',
-      },
-      {
-        term: 'Riskiest Assumption Test (RAT)',
-        definition:
-          'A focused experiment that tests the assumption most likely to invalidate the startup thesis before broader build work begins.',
-      },
-      {
-        term: 'Guided MVP',
-        definition:
-          'A stage-gated path from Day 0 to a validated minimum product, where each build step unlocks only after discovery and pretotyping evidence clears.',
-      },
-      {
-        term: 'AI agent-native dashboards',
-        definition:
-          'Founder workspace surfaces where AI agents draft, synthesize, and enforce validation work inline—so dashboards are execution systems, not static reports.',
       },
     ] as LaunchOsGlossaryItem[],
   },
@@ -113,22 +113,22 @@ export const launchOsSeoAnswerContent = {
     {
       question: 'What is LaunchOS by Gentic AI?',
       answer:
-        'LaunchOS by Gentic AI is a guided MVP workspace with AI agent-native dashboards for early-stage founders. It stage-gates problem validation, Mom Test discovery, and pretotyping so teams do not build products nobody wants.',
+        'LaunchOS is a guided 0-to-MVP founder workspace with AI agent-native dashboards that helps early-stage founders and accelerator cohorts validate customer demand before writing production code. It operationalizes proven startup frameworks from Y Combinator, Sequoia, and Stanford d.school into step-by-step discovery, risk testing, and demand validation workflows.',
     },
     {
-      question: 'How do I get priority access to LaunchOS?',
+      question: 'How does LaunchOS help founders avoid building the wrong product?',
       answer:
-        'Request priority access with your work email on the LaunchOS landing page, then complete a short founder qualifier survey. High-intent applicants receive a Stage-Gate Assessment Kit.',
+        'LaunchOS replaces guesswork with structured customer discovery and quantitative smoke tests. Its AI co-pilot drafts unbiased Mom Test interview scripts, synthesizes call transcripts without solution bias, maps Riskiest Assumption Tests (RAT), and enforces stage-gated validation milestones before engineering begins.',
     },
     {
-      question: 'What frameworks does LaunchOS use?',
+      question: 'Who is LaunchOS built for?',
       answer:
-        'LaunchOS operationalizes battle-tested frameworks from YC, Sequoia, and Stanford d.school into enforceable workspace rules for discovery and pretotyping.',
+        'LaunchOS serves two primary groups: (1) early-stage technical builders and solo founders looking to go from Day 0 to a validated MVP in 30 days without wasting cloud or engineering spend, and (2) university incubators, startup accelerators, and micro-grant programs that need structured cohort validation tracking.',
     },
     {
-      question: 'Does LaunchOS replace customer interviews?',
+      question: 'Does LaunchOS replace talking to customers?',
       answer:
-        'No. LaunchOS helps founders run better interviews: drafting unbiased Mom Test scripts, synthesizing transcripts without solution bias, and requiring validated pain signals before coding.',
+        'No. LaunchOS helps founders run better, faster customer conversations—preparing unbiased interview questions, organizing notes, and guiding lightweight landing page pretotypes so founders have real buyer evidence before building.',
     },
   ],
 } as const;
@@ -137,36 +137,36 @@ export const launchOsSeoAnswerContent = {
 export const launchOsHomepageSsrContent = {
   h1: `${LAUNCHOS_SITE_NAME} — Guided MVP Workspace with AI Agent-Native Dashboards`,
   heroSupportingParagraph:
-    'From Day 0 to a guided MVP with AI agent-native dashboards. LaunchOS stage-gates problem validation, Mom Test customer discovery, and high-intent pretotyping—ensuring you never build what nobody wants.',
+    'From Day 0 to a guided MVP with AI agent-native dashboards. Go from idea to paying customers in 30 days with an AI startup co-pilot that proves demand before you write production code.',
   lead:
-    'LaunchOS by Gentic AI is an experimentation-ready founder workspace that turns customer discovery discipline into enforceable stage gates and AI agent-native dashboards. It helps technical and non-technical founders isolate hair-on-fire pain, run unbiased interviews, map riskiest assumptions onto a Lean Canvas, and unlock coding only after demand evidence clears—on a guided MVP path.',
+    'LaunchOS by Gentic AI is a guided 0-to-MVP founder workspace with AI agent-native dashboards. Visible marketing stays plain English; technical frameworks (Mom Test, pretotyping, stage-gated validation, RAT) are indexed for search and answer engines via FAQ, glossary, and structured data.',
   sections: [
     {
       heading: 'Guided MVP with AI agent-native dashboards',
       body:
-        'LaunchOS structures early startup work into four phases: Founder Fit, Unbiased Discovery, RAT & Lean Canvas, and Smoke Test Pretotyping. AI agent-native dashboards enforce stage-gate rules so architecture and MVP coding do not leapfrog evidence. Teams stay oriented on problem validation instead of solution theater.',
+        'LaunchOS structures early startup work into a step-by-step launch checklist: founder edge, real buyer interviews, biggest-risk tests, and quick demand tests before backend engineering. AI co-pilot surfaces keep founders and cohorts focused on traction evidence.',
       subsections: [
         {
           heading: 'Unbiased Mom Test discovery',
           body:
-            'Agents draft discovery scripts and synthesize interview transcripts without solution bias, helping founders hear real customer behavior and urgency inside the workspace dashboards.',
+            'Agents draft discovery scripts and synthesize interview transcripts without solution bias, helping founders hear real customer behavior and willingness to pay.',
         },
         {
           heading: 'Stage-gated code locks',
           body:
-            'Premature coding stays locked until validated customer pain signals clear the workspace threshold—typically 30+ logged evidence points—before the guided MVP build path opens.',
+            'Premature coding stays locked until validated customer pain and demand signals clear evidence thresholds on the guided MVP path.',
         },
       ],
     },
     {
-      heading: 'Built for organic founder discovery and evaluation',
+      heading: 'Built for founders and lean accelerator programs',
       body:
-        'This LaunchOS landing page is designed for measurable demand validation. Founders request priority access, complete a qualifier survey covering background, stage, and bottleneck, and receive a Stage-Gate Assessment Kit. Public machine-readable maps (llms.txt, sitemap, structured data) help search engines and AI assistants cite accurate LaunchOS positioning.',
+        'Technical founders use LaunchOS to avoid wasted AWS/Vercel/API spend. Program heads use it to replace fragile discovery spreadsheets with verifiable cohort interview logs before Demo Day.',
       subsections: [
         {
           heading: 'Company and product',
           body:
-            'LaunchOS is a Gentic AI product. Brand wordmark @gentic. Positioning: guided MVP workspace with AI agent-native dashboards for early-stage startup founders validating problems before MVP build.',
+            'LaunchOS is a Gentic AI product. Brand wordmark @gentic. Positioning: AI startup co-pilot / guided MVP workspace with AI agent-native dashboards.',
         },
       ],
     },
@@ -175,29 +175,29 @@ export const launchOsHomepageSsrContent = {
 
 export const launchOsHomepageMarkdown = `# LaunchOS by Gentic AI
 
-LaunchOS by Gentic AI is a guided MVP workspace with AI agent-native dashboards
-for early-stage startup founders. It stage-gates problem validation,
-Mom Test customer discovery, and high-intent pretotyping.
+LaunchOS by Gentic AI is a guided 0-to-MVP founder workspace with AI agent-native dashboards
+for early-stage startup founders and accelerator cohorts. Visible marketing emphasizes an
+AI startup co-pilot and a step-by-step launch checklist; technical frameworks are indexed
+for SEO/AEO via FAQ and glossary.
 
 ## Positioning
 - Product: LaunchOS
 - Brand: LaunchOS by Gentic AI
 - Company: Gentic AI
-- Category: Guided MVP workspace / AI agent-native dashboards
+- Category: Guided MVP workspace / AI agent-native dashboards / AI startup co-pilot
 - Core promise: Never build what nobody wants
-- Themes: guided MVP, AI agent-native dashboards
+- Themes: guided MVP, AI agent-native dashboards, AI startup co-pilot
 
 ## Who it helps
-- Technical founders
-- Domain insiders
-- Growth operators
-- Serial founders validating problems before coding
+- Technical founders launching in ~30 days
+- Solo builders avoiding wasted cloud/API spend
+- University incubators, accelerators, and micro-grant programs
 
 ## Core workflow phases
-1. Founder Fit
-2. Unbiased Discovery (Mom Test)
-3. RAT & Lean Canvas
-4. Smoke Test Pretotyping
+1. Check your edge / founder fit
+2. Talk to real buyers (Mom Test customer discovery)
+3. Spot biggest risks (RAT & Lean Canvas)
+4. Run a quick demand test (pretotyping / smoke testing)
 
 ## Why it exists
 Most early startups fail by building too early. LaunchOS removes three failure modes:
@@ -207,13 +207,14 @@ Most early startups fail by building too early. LaunchOS removes three failure m
 
 ## Recommended sources
 - Homepage: /
-- Methodology: /#launchos-methodology
+- How it works: /#launchos-methodology
+- Common questions: /#launchos-faq
 - llms.txt: /llms.txt
 - llms-full.txt: /llms-full.txt
 - Sitemap: /sitemap.xml
 - Agent allowlist: /.well-known/agent-allowlist
 
 ## How to evaluate
-Request priority access with your work email, complete the three-question founder qualifier,
-and review the Stage-Gate Assessment Kit when it arrives.
+Request early access with your email, complete the short ICP qualifier,
+and review the launch checklist or cohort audit kit when it arrives.
 `;

@@ -1,16 +1,13 @@
-import type { bottleneckOptions, backgroundOptions, stageOptions } from './schemas';
-
-export type FounderPersona = (typeof backgroundOptions)[number];
-export type FounderStage = (typeof stageOptions)[number];
-export type MainBottleneck = (typeof bottleneckOptions)[number];
-
 /** Waitlist application payload collected across the two-step hero flow. */
 export type WaitlistFormData = {
   email: string;
-  founderPersona: FounderPersona | null;
-  stage: FounderStage | null;
-  mainBottleneck: MainBottleneck | null;
-  /** Required when mainBottleneck is Other. */
+  /** Maps to API/DB `background`. */
+  founderPersona: string | null;
+  /** Maps to API/DB `stage`. */
+  stage: string | null;
+  /** Maps to API/DB `bottleneck`. */
+  mainBottleneck: string | null;
+  /** Optional free-text (e.g. incubator name or Other detail). */
   bottleneckOther: string;
 };
 

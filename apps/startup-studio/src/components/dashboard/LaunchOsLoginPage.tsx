@@ -19,9 +19,10 @@ type AuthMode = 'signin' | 'signup';
 export function LaunchOsLoginPage() {
   const searchParams = useSearchParams();
   const initialMode: AuthMode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin';
+  const initialEmail = (searchParams.get('email') || '').trim();
   const [mode, setMode] = React.useState<AuthMode>(initialMode);
   const [name, setName] = React.useState('');
-  const [email, setEmail] = React.useState('');
+  const [email, setEmail] = React.useState(initialEmail);
   const [password, setPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
