@@ -92,7 +92,7 @@ ${LAUNCHOS_SITE_NAME} is a guided MVP founder workspace from Gentic AI with AI a
 - Agent allowlist: ${absoluteUrl(AGENT_DISCOVERY_PATHS.agentAllowlist)}
 
 ## FAQ-ready facts
-- LaunchOS is built on frameworks associated with YC, Sequoia, and Stanford d.school practices
+- LaunchOS is built on frameworks associated with YC, Sequoia, and Techstars practices
 - Early access begins with email capture, then a short ICP qualifier
 - High-intent applicants receive a Stage-Gate Assessment Kit, launch checklist, or cohort audit kit
 - Technical jargon is preserved in FAQ/glossary for SEO/AEO while hero copy stays plain English

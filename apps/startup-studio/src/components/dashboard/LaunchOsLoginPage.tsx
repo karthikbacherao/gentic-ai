@@ -10,6 +10,7 @@ import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { dashboardIds, dashboardLoginPage } from '@/cms/dashboard';
+import { reportSignupConversion } from '@/lib/analytics/ads-conversions';
 import { resolveAppTenantId } from '@/lib/constants';
 import { DashboardThemeProvider } from '@/theme';
 import { LabeledTextField } from './form/LabeledTextField';
@@ -70,7 +71,16 @@ export function LaunchOsLoginPage() {
         return;
       }
       const nextPath = searchParams.get('next') || '/founder-fit';
-      window.location.assign(nextPath.startsWith('/') ? nextPath : '/founder-fit');
+      const safeNext = nextPath.startsWith('/') ? nextPath : '/founder-fit';
+      if (mode === 'signup') {
+        reportSignupConversion({ email_domain: email.split('@')[1] ?? null }, () => {
+          window.location.assign(safeNext);
+        });
+        // Fallback if Ads callback never fires (blocked cookies / missing gtag).
+        window.setTimeout(() => window.location.assign(safeNext), 1500);
+        return;
+      }
+      window.location.assign(safeNext);
     } catch {
       setError(
         mode === 'signup'

@@ -14,6 +14,7 @@
     "dev:status": "node scripts/dev-services-status.mjs",
     "dev:status:once": "node scripts/dev-services-status.mjs --once",
     "env:audit": "node scripts/env-audit.mjs",
+    "stats:users": "node scripts/user-session-stats.mjs",
     "dev:queues": "npm run dev:queues --prefix ../agent-runtime",
     "dev:queues:once": "npm run dev:queues:once --prefix ../agent-runtime",
     "pre-build": "cd ../../packages/database;PRISMA_CLIENT_ENGINE_TYPE='library' npx prisma generate; cd ../../apps/askable;",

@@ -6,6 +6,15 @@
 export const LANDING_ICP_VALUES = ['tech_founder', 'program_head'] as const;
 export type LandingIcp = (typeof LANDING_ICP_VALUES)[number];
 
+export const launchOsProductVideo = {
+  id: 'launchos-product-video',
+  eyebrow: 'Product Walkthrough',
+  title: 'See LaunchOS in Action',
+  subtitle: 'Watch how technical founders go from Day 0 to a validated MVP in 30 days.',
+  youtubeVideoId: 'mdO0NmTpTLo',
+  iframeTitle: 'LaunchOS product walkthrough video',
+} as const;
+
 export type LandingSurveyQuestion = {
   id: string;
   formKey: 'founderPersona' | 'stage' | 'mainBottleneck';
@@ -108,7 +117,7 @@ export const techFounderLandingCopy: LandingCopy = {
   },
   hero: {
     announcementPill: 'AI Co-Pilot for Technical Founders',
-    headline: 'Go From Idea to Paying Customers in 30 Days—Without Building Something Nobody Wants.',
+    headline: 'Guided 0 to MVP in 30 days for Technical Founders',
     subtitle:
       'Stop burning $200/month on AWS, Vercel, and API credits for a product with $0 in revenue. LaunchOS gives you a clear, step-by-step checklist to talk to real buyers, test willingness to pay, and launch a profitable MVP fast.',
     emailLabel: 'Work or personal email',
@@ -118,7 +127,7 @@ export const techFounderLandingCopy: LandingCopy = {
     emailNetworkError: 'Network error. Check your connection and try again.',
     ctaLabel: 'Get Early Access',
     trustCopy:
-      'Built on proven launch playbooks from Y Combinator, Sequoia, and Stanford • Free 30-day pilot access',
+      'Built on proven launch playbooks from Y Combinator, Sequoia, and Techstars • Free Founder Fit Assessment',
   },
   preview: {
     eyebrow: 'Interactive workspace',

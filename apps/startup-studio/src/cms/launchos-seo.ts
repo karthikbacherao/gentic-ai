@@ -53,8 +53,8 @@ export const launchOsSeoAnswerContent = {
         shortAnswer:
           'LaunchOS is a guided 0-to-MVP founder workspace with AI agent-native dashboards that helps early-stage founders and accelerator cohorts validate customer demand before writing production code.',
         expandedExplanation:
-          'It operationalizes proven startup frameworks from Y Combinator, Sequoia, and Stanford d.school into step-by-step discovery, risk testing, and demand validation workflows.',
-        proofPoint: 'Built on frameworks from YC, Sequoia, and Stanford d.school.',
+          'It operationalizes proven startup frameworks from Y Combinator, Sequoia, and Techstars into step-by-step discovery, risk testing, and demand validation workflows.',
+        proofPoint: 'Built on frameworks from YC, Sequoia, and Techstars.',
       },
       {
         question: 'How does LaunchOS help founders avoid building the wrong product?',
@@ -113,7 +113,7 @@ export const launchOsSeoAnswerContent = {
     {
       question: 'What is LaunchOS by Gentic AI?',
       answer:
-        'LaunchOS is a guided 0-to-MVP founder workspace with AI agent-native dashboards that helps early-stage founders and accelerator cohorts validate customer demand before writing production code. It operationalizes proven startup frameworks from Y Combinator, Sequoia, and Stanford d.school into step-by-step discovery, risk testing, and demand validation workflows.',
+        'LaunchOS is a guided 0-to-MVP founder workspace with AI agent-native dashboards that helps early-stage founders and accelerator cohorts validate customer demand before writing production code. It operationalizes proven startup frameworks from Y Combinator, Sequoia, and Techstars into step-by-step discovery, risk testing, and demand validation workflows.',
     },
     {
       question: 'How does LaunchOS help founders avoid building the wrong product?',

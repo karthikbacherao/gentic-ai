@@ -6,6 +6,8 @@ import { useWaitlistFlow } from '@/lib/waitlist/useWaitlistFlow';
 
 const logTelemetry = vi.fn(async () => undefined);
 const trackEvent = vi.fn(async () => undefined);
+const reportLeadFormConversion = vi.fn();
+const reportSurveyConversion = vi.fn();
 
 vi.mock('@/lib/analytics/telemetry', async () => {
   const actual = await vi.importActual<typeof import('@/lib/analytics/telemetry')>(
@@ -20,6 +22,19 @@ vi.mock('@/lib/analytics/telemetry', async () => {
 vi.mock('@/lib/analytics/client', () => ({
   getOrCreateSessionId: vi.fn(() => 'test-session-id'),
   trackEvent: (...args: unknown[]) => trackEvent(...args),
+}));
+
+vi.mock('@/lib/analytics/ads-conversions', () => ({
+  reportLeadFormConversion: (...args: unknown[]) => reportLeadFormConversion(...args),
+  reportSurveyConversion: (...args: unknown[]) => reportSurveyConversion(...args),
+}));
+
+vi.mock('@/lib/analytics/campaign-attribution', () => ({
+  getStoredCampaignAttribution: vi.fn(() => ({
+    utm_source: 'google',
+    gclid: 'test-gclid',
+  })),
+  campaignAttributionAsMetadata: vi.fn((attribution: Record<string, string>) => attribution),
 }));
 
 describe('useWaitlistFlow', () => {
@@ -63,6 +78,18 @@ describe('useWaitlistFlow', () => {
       TELEMETRY_EVENTS.heroEmailSubmitted,
       expect.objectContaining({ emailDomain: 'example.com' }),
     );
+    expect(reportLeadFormConversion).toHaveBeenCalledWith(
+      expect.objectContaining({ utm_icp: 'tech_founder', email_domain: 'example.com' }),
+    );
+
+    const postCall = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(JSON.parse((postCall[1] as RequestInit).body as string)).toMatchObject({
+      metadata: expect.objectContaining({
+        utm_icp: 'tech_founder',
+        utm_source: 'google',
+        gclid: 'test-gclid',
+      }),
+    });
   });
 
   it('logs persona_selected when founder persona chip is chosen', () => {
@@ -121,7 +148,18 @@ describe('useWaitlistFlow', () => {
       email: 'founder@example.com',
       background: 'B2B SaaS / DevTool',
       bottleneck: 'Getting buyer interviews',
-      metadata: expect.objectContaining({ utm_icp: 'tech_founder' }),
+      metadata: expect.objectContaining({
+        utm_icp: 'tech_founder',
+        utm_source: 'google',
+        gclid: 'test-gclid',
+      }),
     });
+    expect(reportSurveyConversion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        utm_icp: 'tech_founder',
+        founder_persona: 'B2B SaaS / DevTool',
+        main_bottleneck: 'Getting buyer interviews',
+      }),
+    );
   });
 });

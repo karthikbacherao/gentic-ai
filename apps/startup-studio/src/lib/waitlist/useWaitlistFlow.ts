@@ -1,7 +1,15 @@
 'use client';
 
 import * as React from 'react';
+import {
+  reportLeadFormConversion,
+  reportSurveyConversion,
+} from '@/lib/analytics/ads-conversions';
 import { getOrCreateSessionId, trackEvent } from '@/lib/analytics/client';
+import {
+  campaignAttributionAsMetadata,
+  getStoredCampaignAttribution,
+} from '@/lib/analytics/campaign-attribution';
 import { logTelemetry, TELEMETRY_EVENTS } from '@/lib/analytics/telemetry';
 import type { LandingCopy } from '@/cms/launchos-landing';
 import { techFounderLandingCopy } from '@/cms/launchos-landing';
@@ -55,6 +63,11 @@ export function useWaitlistFlow(
           utmIcp: landingCopy.icp,
         });
 
+        const attribution = {
+          utm_icp: landingCopy.icp,
+          ...campaignAttributionAsMetadata(getStoredCampaignAttribution()),
+        };
+
         const response = await fetch('/api/waitlist', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -62,7 +75,7 @@ export function useWaitlistFlow(
             email: trimmed,
             sessionId,
             source: 'landing-hero',
-            metadata: { utm_icp: landingCopy.icp },
+            metadata: attribution,
           }),
         });
         const data = (await response.json()) as { error?: string };
@@ -71,6 +84,11 @@ export function useWaitlistFlow(
           setError(data.error || landingCopy.hero.emailGenericError);
           return false;
         }
+
+        reportLeadFormConversion({
+          utm_icp: landingCopy.icp,
+          email_domain: trimmed.split('@')[1] ?? null,
+        });
 
         setFormData((prev) => ({ ...prev, email: trimmed.toLowerCase() }));
         setIsSubmitted(true);
@@ -156,6 +174,7 @@ export function useWaitlistFlow(
       const sessionId = getOrCreateSessionId();
       const metadata: Record<string, unknown> = {
         utm_icp: landingCopy.icp,
+        ...campaignAttributionAsMetadata(getStoredCampaignAttribution()),
       };
       if (formData.bottleneckOther.trim()) {
         metadata.bottleneckOther = formData.bottleneckOther.trim();
@@ -189,6 +208,13 @@ export function useWaitlistFlow(
         mainBottleneck: bottleneck,
         utmIcp: landingCopy.icp,
         bottleneckOther: formData.bottleneckOther.trim() || null,
+      });
+
+      reportSurveyConversion({
+        utm_icp: landingCopy.icp,
+        founder_persona: background,
+        stage,
+        main_bottleneck: bottleneck,
       });
 
       setFlowStep('confirm');

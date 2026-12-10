@@ -35,6 +35,7 @@
     "test:ci": "npm run test:integration && npm run test:smoke",
     "env:audit:all": "node scripts/env-audit.mjs",
     "env:audit:strict": "node scripts/env-audit.mjs --strict",
+    "stats:all": "node scripts/stats-all.mjs",
     "publish:template": "npm run publish:template --workspace=gentic-starter",
     "publish:template:dry": "npm run publish:template:dry --workspace=gentic-starter"
   },

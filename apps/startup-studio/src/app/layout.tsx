@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import CssBaseline from '@mui/material/CssBaseline';
 import localFont from 'next/font/local';
+import { GoogleMeasurementTags } from '@/components/analytics/GoogleMeasurementTags';
 import { StructuredData } from '@/components/seo/StructuredData';
 import { createLaunchOsMetadata } from '@/lib/seo/metadata';
 import { ThemeProvider } from '@/theme';
@@ -34,6 +35,10 @@ export const metadata: Metadata = createLaunchOsMetadata();
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sora.variable} ${dmSans.variable}`}>
+      <head>
+        {/* beforeInteractive gtag must live under <head> for Ads tag diagnostics / view-source */}
+        <GoogleMeasurementTags />
+      </head>
       <body>
         <StructuredData />
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>

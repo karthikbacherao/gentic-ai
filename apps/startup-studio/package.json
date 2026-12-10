@@ -38,7 +38,9 @@
     "test:unit": "vitest run --config vitest.config.mts src/__tests__/unit",
     "test:unit:watch": "vitest --config vitest.config.mts --watch src/__tests__/unit",
     "test:integration": "vitest run --config vitest.integration.config.mts",
-    "test:all": "npm run test:unit && npm run test:integration"
+    "test:all": "npm run test:unit && npm run test:integration",
+    "stats:users": "node scripts/user-session-stats.mjs",
+    "stats:funnel": "node scripts/visitor-conversion-stats.mjs"
   },
   "dependencies": {
     "@emotion/cache": "^11.11.0",
