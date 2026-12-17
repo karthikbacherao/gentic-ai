@@ -1,367 +1,390 @@
 "use client";
+
+/**
+ * Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+ * All rights reserved.
+ *
+ * This file is proprietary and confidential. Unauthorized copying,
+ * modification, distribution, or use of this file, via any medium, is
+ * strictly prohibited without prior written permission from
+ * Cogentic Cognitive Solutions Pvt Ltd.
+ *
+ * @module hooks/useGeminiLive
+ *
+ * Gemini Live (audio replies plus a text transcript) enriched with the
+ * ContraMinds knowledge base.
+ *
+ *   caller --connect()--> token route --> Gemini Live session
+ *   Live message --> text transcript | audio playback | knowledge injection
+ *
+ * The long-lived API key never reaches the browser: `connect()` obtains a
+ * single-use ephemeral token from `/api/gemini/live-token`
+ * (see `../gemini/live-token-client`).
+ *
+ * Audio output, knowledge enrichment and per-turn injection live in
+ * `./gemini-live/*` so this file only orchestrates the session.
+ */
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GoogleGenAI, Modality } from '@google/genai';
-import { knowledgeService, type Episode, type KnowledgeBase } from '../services/knowledgeService';
+import type { LiveServerMessage, Session } from '@google/genai';
+import {
+  buildLiveGenAIOptions,
+  fetchGeminiLiveToken,
+} from '../gemini/live-token-client';
+import {
+  LIVE_INPUT_PCM_MIME_TYPE,
+  blobToBase64,
+} from '../gemini/live-audio';
+import { createLiveLogger } from '../gemini/live-logger';
+import type { KnowledgeBase } from '../services/knowledgeService';
+import { useKnowledgeEnrichment } from './gemini-live/useKnowledgeEnrichment';
+import {
+  useKnowledgeTurnInjection,
+} from './gemini-live/useKnowledgeTurnInjection';
+import { useLiveAudioPlayback } from './gemini-live/useLiveAudioPlayback';
 
-type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
+// ---------------------------------------------------------------------------
+// Configuration
+// ---------------------------------------------------------------------------
 
-export function useGeminiLiveText(modelId: string = 'gemini-2.0-flash-live-001') {
-  const [status, setStatus] = useState<LiveStatus>('idle');
-  const [responseText, setResponseText] = useState<string>('');
-  const [error, setError] = useState<string | null>(null);
-  const [knowledgeBase, setKnowledgeBase] = useState<any>(null);
-  const sessionRef = useRef<any>(null);
-  const outputAudioContextRef = useRef<AudioContext | null>(null);
-  const outputNodeRef = useRef<GainNode | null>(null);
-  const nextStartTimeRef = useRef<number>(0);
-  const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
-  const pendingTranscriptRef = useRef<string>('');
-  const hasInjectedKnowledgeRef = useRef<boolean>(false);
-  const injectTimerRef = useRef<number | null>(null);
+export type LiveStatus = `idle` | `connecting` | `open` | `closed` | `error`;
 
-  // Load knowledge base on mount
-  useEffect(() => {
-    const loadKnowledge = async () => {
-      try {
-        const kb = await knowledgeService.loadKnowledgeBase();
-        setKnowledgeBase(kb);
-        // eslint-disable-next-line no-console
-        console.debug('[useGeminiLiveText] Knowledge base loaded', { episodes: kb.episodes.length });
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('[useGeminiLiveText] Failed to load knowledge base', error);
-      }
-    };
-    
-    loadKnowledge();
-  }, []);
+export const DEFAULT_GEMINI_LIVE_TEXT_MODEL_ID = `gemini-2.0-flash-live-001`;
 
-  // Function to enhance text with knowledge context
-  const enhanceTextWithKnowledge = useCallback(async (text: string) => {
-    if (!text) return text;
-    
-    try {
-      const searchResult = await knowledgeService.searchKnowledge(text);
-      
-      if (searchResult.episodes.length === 0) {
-        return text;
-      }
-      
-      let context = `\n\nBased on the ContraMinds Podcast knowledge base, here are relevant insights:\n\n`;
-      context += searchResult.episodes.slice(0, 3).map(ep => knowledgeService.formatEpisodeForContext(ep)).join('\n---\n');
-      context += `\n\nPlease use this information to provide factual, detailed answers. If the question is about topics covered in these episodes, reference specific insights, quotes, or timestamps when relevant.`;
-      
-      return `You are an AI coach with access to the ContraMinds Podcast knowledge base. Respond as an expert coach would by understanding the user's query and responding knoweledgeably but use the knowledge base from the podcasts to enhance your responses. Provide relevant tidbits and insights from the podcasts to keep the user engaged. This podcast features conversations with successful professionals, entrepreneurs, and leaders about personal growth, professional excellence, marketing, and business strategies.
+const LOG_PREFIX = `[useGeminiLiveText]`;
+const VOICE_NAME = `Orus`;
+const USER_LINE_PREFIX = `You: `;
+const LIVE_ERROR_FALLBACK = `Live error`;
+const CONNECT_ERROR_FALLBACK = `Failed to open live session`;
 
-${context}
+/** Audio replies with a text transcript of the user's speech. */
+const LIVE_CONNECT_CONFIG = {
+  responseModalities: [Modality.AUDIO],
+  inputAudioTranscription: {},
+  speechConfig: {
+    voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE_NAME } },
+  },
+};
 
-User Question: ${text}
+const log = createLiveLogger(LOG_PREFIX);
 
-Please provide a helpful, detailed response. If the question relates to topics covered in the podcast episodes, reference specific insights, quotes, or examples from the relevant episodes. Be factual and cite specific episodes when appropriate.`;
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('[useGeminiLiveText] Error enhancing text with knowledge', error);
-      return text;
+// ---------------------------------------------------------------------------
+// Public types
+// ---------------------------------------------------------------------------
+
+export interface UseGeminiLiveTextResult {
+  status: LiveStatus;
+  responseText: string;
+  error: string | null;
+  knowledgeBase: KnowledgeBase | null;
+  connect: () => Promise<void>;
+  disconnect: () => Promise<void>;
+  sendText: (text: string) => Promise<void>;
+  sendRealtimeAudioBase64: (base64: string, mimeType: string) => Promise<void>;
+  sendRealtimeMedia: (blob: Blob) => Promise<void>;
+  sendAudioStreamEnd: () => Promise<void>;
+  getKnowledgeBasedFollowUps: (query: string) => Promise<string[]>;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Appends a line to a newline-separated transcript.
+ *
+ * @param previous - Existing transcript; empty when nothing was said yet.
+ * @param line - Line to add.
+ * @returns The transcript with `line` on a new row (no leading newline).
+ */
+function appendLine(previous: string, line: string): string {
+  return (previous ? `${previous}\n` : ``) + line;
+}
+
+/**
+ * Extracts text produced by the model from one Live server message.
+ *
+ * @param message - Message received from the Live session.
+ * @returns Zero, one or two chunks: the joined `modelTurn` text parts and the
+ *   SDK's direct `text` convenience value when present.
+ */
+function extractModelTextChunks(message: LiveServerMessage): string[] {
+
+  const chunks: string[] = [];
+
+  const parts = message.serverContent?.modelTurn?.parts;
+  if (parts) {
+    const joined = parts
+      .filter((part) => part.text)
+      .map((part) => part.text)
+      .join(``);
+    if (joined) {
+      chunks.push(joined);
     }
+  }
+
+  if (message.text) {
+    chunks.push(message.text);
+  }
+  return chunks;
+}
+
+/**
+ * Creates a Live client authenticated with a fresh ephemeral token.
+ *
+ * @returns A `GoogleGenAI` client (v1alpha for ephemeral tokens).
+ * @throws When the token route is unreachable or returns no token.
+ */
+async function createLiveClient(): Promise<GoogleGenAI> {
+
+  const liveToken = await fetchGeminiLiveToken();
+  return new GoogleGenAI(buildLiveGenAIOptions(liveToken));
+}
+
+// ---------------------------------------------------------------------------
+// Hook
+// ---------------------------------------------------------------------------
+
+/**
+ * Hook for a Gemini Live conversation with knowledge-base enrichment.
+ *
+ * @param modelId - Live model id; defaults to
+ *   `DEFAULT_GEMINI_LIVE_TEXT_MODEL_ID`.
+ * @returns Status, transcript, error and the session controls.
+ *
+ * Side effects: opens a Live WebSocket session, plays audio through Web Audio
+ * and closes the session on unmount.
+ *
+ * Invariants:
+ *
+ * - Browser only; `connect()` is a no-op during server rendering.
+ * - `sendText` and `sendRealtime*` do nothing until a session is open.
+ * - Errors surface through `error` / `status`; handlers never throw.
+ */
+export function useGeminiLiveText(
+  modelId: string = DEFAULT_GEMINI_LIVE_TEXT_MODEL_ID,
+): UseGeminiLiveTextResult {
+
+  const [status, setStatus] = useState<LiveStatus>(`idle`);
+  const [responseText, setResponseText] = useState<string>(``);
+  const [error, setError] = useState<string | null>(null);
+  const sessionRef = useRef<Session | null>(null);
+
+  const playback = useLiveAudioPlayback();
+  const {
+    knowledgeBase,
+    enhanceTextWithKnowledge,
+    getKnowledgeBasedFollowUps,
+  } = useKnowledgeEnrichment();
+  const injection = useKnowledgeTurnInjection(
+    sessionRef,
+    enhanceTextWithKnowledge,
+  );
+
+  const appendResponse = useCallback((line: string): void => {
+    setResponseText((previous) => appendLine(previous, line));
   }, []);
 
-  const connect = useCallback(async () => {
-    if (typeof window === 'undefined') return;
-    if (!process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY) {
-      setError('Missing NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY');
-      // eslint-disable-next-line no-console
-      console.error('[useGeminiLiveText] Missing NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY');
+  /**
+   * Routes one Live message: transcript text, audio, interruption, user
+   * transcription (-> knowledge injection) and turn completion.
+   */
+  const handleServerMessage = useCallback(
+    (message: LiveServerMessage): void => {
+
+      log.debug(`Message received`, message);
+
+      for (const chunk of extractModelTextChunks(message)) {
+        log.debug(`Received text response`, chunk);
+        appendResponse(chunk);
+      }
+
+      if (message.data) {
+        playback.playChunk(message.data);
+      }
+
+      if (message.serverContent?.interrupted) {
+        playback.interrupt();
+      }
+
+      const inputText = message.serverContent?.inputTranscription?.text;
+      if (inputText) {
+        log.debug(`Input transcription`, inputText);
+        appendResponse(`${USER_LINE_PREFIX}${inputText}`);
+        injection.schedule(inputText);
+      }
+
+      if (message.serverContent?.turnComplete) {
+        log.debug(`Turn complete`);
+        injection.resetTurn();
+      }
+    },
+    [appendResponse, injection, playback],
+  );
+
+  /**
+   * Opens the Live session. Order matters: audio output is prepared first
+   * (it needs a user gesture), then the token is fetched, then the session
+   * connects. Any failure is reported through `error` and `status`.
+   */
+  const connect = useCallback(async (): Promise<void> => {
+
+    if (typeof window === `undefined`) {
       return;
     }
-    try {
-      setStatus('connecting');
-      // eslint-disable-next-line no-console
-      console.debug('[useGeminiLiveText] Connecting to Gemini Live...', { modelId });
-      
-      // Initialize audio context for playback
-      const outputAudioContext = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
-      outputAudioContextRef.current = outputAudioContext;
-      const outputNode = outputAudioContext.createGain();
-      outputNodeRef.current = outputNode;
-      outputNode.connect(outputAudioContext.destination);
-      nextStartTimeRef.current = outputAudioContext.currentTime;
 
-      const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY });
-      const session = await ai.live.connect({
+    try {
+      setStatus(`connecting`);
+      log.debug(`Connecting to Gemini Live...`, { modelId });
+      playback.initialize();
+
+      const ai = await createLiveClient();
+
+      sessionRef.current = await ai.live.connect({
         model: modelId,
-        config: {
-          responseModalities: [Modality.AUDIO],
-          inputAudioTranscription: {},
-          speechConfig: {
-            voiceConfig: {prebuiltVoiceConfig: {voiceName: 'Orus'}},
-            // languageCode: 'en-GB'
-          },
-        },
+        config: LIVE_CONNECT_CONFIG,
         callbacks: {
           onopen: () => {
-            // eslint-disable-next-line no-console
-            console.debug('[useGeminiLiveText] Session opened');
-            setStatus('open');
+            log.debug(`Session opened`);
+            setStatus(`open`);
           },
-          onclose: (e: any) => {
-            // eslint-disable-next-line no-console
-            console.debug('[useGeminiLiveText] Session closed', e || '');
-            setStatus('closed');
+          onclose: (closeEvent: unknown) => {
+            log.debug(`Session closed`, closeEvent || ``);
+            setStatus(`closed`);
           },
-          onerror: (e: any) => {
-            // eslint-disable-next-line no-console
-            console.error('[useGeminiLiveText] Session error', e);
-            setError(e?.message || 'Live error');
-            setStatus('error');
+          onerror: (liveError: { message?: string }) => {
+            log.error(`Session error`, liveError);
+            setError(liveError?.message || LIVE_ERROR_FALLBACK);
+            setStatus(`error`);
           },
-          onmessage: async (message: any) => {
-            // eslint-disable-next-line no-console
-            console.debug('[useGeminiLiveText] Message received', message);
-            
-                // Handle text response - extract text from modelTurn parts
-                if (message.serverContent?.modelTurn?.parts) {
-                  const textParts = message.serverContent.modelTurn.parts
-                    .filter((part: any) => part.text)
-                    .map((part: any) => part.text)
-                    .join('');
-                  
-                  if (textParts) {
-                    // eslint-disable-next-line no-console
-                    console.debug('[useGeminiLiveText] Received text response', textParts);
-                    setResponseText((prev) => (prev ? prev + "\n" : '') + textParts);
-                  }
-                }
-                
-                // Also handle direct text property if available
-                if (message.text) {
-                  // eslint-disable-next-line no-console
-                  console.debug('[useGeminiLiveText] Received direct text response', message.text);
-                  setResponseText((prev) => (prev ? prev + "\n" : '') + message.text);
-                }
-            
-                // Handle audio response - check for turn.data (base64 audio string)
-                if (message.data && outputAudioContextRef.current && outputNodeRef.current) {
-                  try {
-                    const outputContext = outputAudioContextRef.current;
-                    const outputNode = outputNodeRef.current;
-                    
-                    nextStartTimeRef.current = Math.max(
-                      nextStartTimeRef.current,
-                      outputContext.currentTime,
-                    );
-
-                    // Decode base64 audio data - following official documentation format
-                    const buffer = Buffer.from(message.data, 'base64');
-                    const intArray = new Int16Array(buffer.buffer, buffer.byteOffset, buffer.byteLength / Int16Array.BYTES_PER_ELEMENT);
-                    
-                    // Create audio buffer for 24kHz playback (as per docs: "Audio output always uses a sample rate of 24kHz")
-                    const audioBuffer = outputContext.createBuffer(1, intArray.length, 24000);
-                    const channelData = audioBuffer.getChannelData(0);
-                    
-                    // Convert 16-bit PCM to float32 (-1.0 to 1.0)
-                    for (let i = 0; i < intArray.length; i++) {
-                      channelData[i] = intArray[i] / 32768.0;
-                    }
-                    
-                    const source = outputContext.createBufferSource();
-                    source.buffer = audioBuffer;
-                    source.connect(outputNode);
-                    source.addEventListener('ended', () => {
-                      sourcesRef.current.delete(source);
-                    });
-
-                    source.start(nextStartTimeRef.current);
-                    nextStartTimeRef.current = nextStartTimeRef.current + audioBuffer.duration;
-                    sourcesRef.current.add(source);
-                    
-                    // eslint-disable-next-line no-console
-                    console.debug('[useGeminiLiveText] Playing audio response', { 
-                      dataLength: message.data.length, 
-                      intArrayLength: intArray.length,
-                      sampleRate: 24000 
-                    });
-                  } catch (e) {
-                    // eslint-disable-next-line no-console
-                    console.error('[useGeminiLiveText] Audio playback error', e);
-                  }
-                }
-
-            // Handle interruption - stop all playing audio
-            const interrupted = message.serverContent?.interrupted;
-            if (interrupted) {
-              for (const source of sourcesRef.current.values()) {
-                source.stop();
-                sourcesRef.current.delete(source);
-              }
-              nextStartTimeRef.current = 0;
-            }
-
-            // Handle input transcription
-            if (message.serverContent?.inputTranscription?.text) {
-              const text = message.serverContent.inputTranscription.text;
-              // eslint-disable-next-line no-console
-              console.debug('[useGeminiLiveText] Input transcription', text);
-              setResponseText((prev) => (prev ? prev + "\n" : '') + `You: ${text}`);
-
-              // Stash latest transcript and schedule knowledge injection once per turn
-              pendingTranscriptRef.current = text;
-              if (!hasInjectedKnowledgeRef.current && sessionRef.current) {
-                if (injectTimerRef.current) {
-                  window.clearTimeout(injectTimerRef.current);
-                }
-                injectTimerRef.current = window.setTimeout(async () => {
-                  try {
-                    const enhanced = await enhanceTextWithKnowledge(pendingTranscriptRef.current);
-                    if (enhanced && enhanced !== pendingTranscriptRef.current && sessionRef.current) {
-                      // eslint-disable-next-line no-console
-                      console.debug('[useGeminiLiveText] Injecting knowledge context for voice turn');
-                      await sessionRef.current.sendClientContent({ turns: enhanced });
-                      hasInjectedKnowledgeRef.current = true;
-                    }
-                  } catch (e) {
-                    // eslint-disable-next-line no-console
-                    console.error('[useGeminiLiveText] Failed injecting knowledge context for voice turn', e);
-                  }
-                }, 300);
-              }
-            }
-
-            // Handle turn complete
-            if (message.serverContent?.turnComplete) {
-              // eslint-disable-next-line no-console
-              console.debug('[useGeminiLiveText] Turn complete');
-              // Reset per-turn flags/timers
-              hasInjectedKnowledgeRef.current = false;
-              pendingTranscriptRef.current = '';
-              if (injectTimerRef.current) {
-                window.clearTimeout(injectTimerRef.current);
-                injectTimerRef.current = null;
-              }
-            }
-          },
+          onmessage: handleServerMessage,
         },
       });
-      sessionRef.current = session;
-      // eslint-disable-next-line no-console
-      console.debug('[useGeminiLiveText] Session ref set');
-    } catch (e: any) {
-      // eslint-disable-next-line no-console
-      console.error('[useGeminiLiveText] Failed to connect', e);
-      setError(e?.message || 'Failed to open live session');
-      setStatus('error');
-    }
-  }, [modelId]);
+      log.debug(`Session ref set`);
 
-  const disconnect = useCallback(async () => {
+    } catch (connectError) {
+      log.error(`Failed to connect`, connectError);
+      setError(
+        connectError instanceof Error
+          ? connectError.message
+          : CONNECT_ERROR_FALLBACK,
+      );
+      setStatus(`error`);
+    }
+  }, [handleServerMessage, modelId, playback]);
+
+  const disconnect = useCallback(async (): Promise<void> => {
+
     try {
-      // eslint-disable-next-line no-console
-      console.debug('[useGeminiLiveText] Disconnecting...');
+      log.debug(`Disconnecting...`);
       await sessionRef.current?.close?.();
     } finally {
       sessionRef.current = null;
-      setStatus('closed');
-      // eslint-disable-next-line no-console
-      console.debug('[useGeminiLiveText] Disconnected');
+      setStatus(`closed`);
+      log.debug(`Disconnected`);
     }
   }, []);
 
-  const sendText = useCallback(async (text: string) => {
-    if (!sessionRef.current) return;
-    
-    // Enhance text with knowledge context
-    const enhancedText = await enhanceTextWithKnowledge(text);
-    
-    // eslint-disable-next-line no-console
-    console.debug('[useGeminiLiveText] Sending text', { original: text, enhanced: enhancedText !== text });
-    setResponseText('');
-    await sessionRef.current.sendClientContent({
-      turns: enhancedText,
-    });
-  }, [enhanceTextWithKnowledge]);
+  const sendText = useCallback(
+    async (text: string): Promise<void> => {
 
-  useEffect(() => {
-    return () => {
-      sessionRef.current?.close?.();
-    };
-  }, []);
+      if (!sessionRef.current) {
+        return;
+      }
 
-  const sendRealtimeAudioBase64 = useCallback(async (base64: string, mimeType: string) => {
-    if (!sessionRef.current) return;
-    // eslint-disable-next-line no-console
-    console.debug('[useGeminiLiveText] Sending audio base64', { mimeType, size: base64?.length || 0 });
-    await sessionRef.current.sendRealtimeInput({ audio: { data: base64, mimeType } });
-  }, []);
+      const enhancedText = await enhanceTextWithKnowledge(text);
+      log.debug(`Sending text`, {
+        original: text,
+        enhanced: enhancedText !== text,
+      });
 
-      const sendRealtimeMedia = useCallback(async (blob: Blob) => {
-        if (!sessionRef.current) {
-          // eslint-disable-next-line no-console
-          console.warn('[useGeminiLiveText] No session available, cannot send media');
-          return;
-        }
-        if (status !== 'open') {
-          // eslint-disable-next-line no-console
-          console.warn('[useGeminiLiveText] Session not open, cannot send media', { status });
-          return;
-        }
-        
-        // eslint-disable-next-line no-console
-        console.debug('[useGeminiLiveText] Sending media blob', { type: blob?.type, size: blob?.size, status });
-        
-        try {
-          // Convert Blob to base64 for sendRealtimeInput
-          const arrayBuffer = await blob.arrayBuffer();
-          const base64Audio = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
-          
-          // eslint-disable-next-line no-console
-          console.debug('[useGeminiLiveText] Converted to base64', { base64Length: base64Audio.length });
-          
-          await sessionRef.current.sendRealtimeInput({
-            media: {
-              data: base64Audio,
-              mimeType: "audio/pcm;rate=16000"
-            }
-          });
-          
-          // eslint-disable-next-line no-console
-          console.debug('[useGeminiLiveText] Successfully sent audio chunk');
-        } catch (error) {
-          // eslint-disable-next-line no-console
-          console.error('[useGeminiLiveText] Error sending audio chunk', error);
-        }
-      }, [status]);
+      setResponseText(``);
+      await sessionRef.current.sendClientContent({ turns: enhancedText });
+    },
+    [enhanceTextWithKnowledge],
+  );
 
-  const sendAudioStreamEnd = useCallback(async () => {
-    if (!sessionRef.current) return;
-    // eslint-disable-next-line no-console
-    console.debug('[useGeminiLiveText] Sending audioStreamEnd');
+  const sendRealtimeAudioBase64 = useCallback(
+    async (base64: string, mimeType: string): Promise<void> => {
+
+      if (!sessionRef.current) {
+        return;
+      }
+
+      log.debug(`Sending audio base64`, {
+        mimeType,
+        size: base64?.length || 0,
+      });
+
+      await sessionRef.current.sendRealtimeInput({
+        audio: { data: base64, mimeType },
+      });
+    },
+    [],
+  );
+
+  const sendRealtimeMedia = useCallback(
+    async (blob: Blob): Promise<void> => {
+
+      if (!sessionRef.current) {
+        log.warn(`No session available, cannot send media`);
+        return;
+      }
+
+      if (status !== `open`) {
+        log.warn(`Session not open, cannot send media`, { status });
+        return;
+      }
+
+      try {
+        const base64Audio = await blobToBase64(blob);
+        log.debug(`Sending media blob`, {
+          type: blob?.type,
+          size: blob?.size,
+          base64Length: base64Audio.length,
+        });
+        await sessionRef.current.sendRealtimeInput({
+          media: { data: base64Audio, mimeType: LIVE_INPUT_PCM_MIME_TYPE },
+        });
+      } catch (sendError) {
+        log.error(`Error sending audio chunk`, sendError);
+      }
+    },
+    [status],
+  );
+
+  const sendAudioStreamEnd = useCallback(async (): Promise<void> => {
+
+    if (!sessionRef.current) {
+      return;
+    }
+
+    log.debug(`Sending audioStreamEnd`);
     await sessionRef.current.sendRealtimeInput({ audioStreamEnd: true });
   }, []);
 
-  // Function to generate knowledge-based follow-up questions
-  const getKnowledgeBasedFollowUps = useCallback(async (query: string) => {
-    try {
-      const searchResult = await knowledgeService.searchKnowledge(query);
-      return knowledgeService.generateFollowUpQuestions(query, searchResult.episodes);
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('[useGeminiLiveText] Error generating follow-ups', error);
-      return [];
-    }
-  }, []);
+  // Close the live session and drop any pending injection when unmounting.
+  // `cancelInjection` has a stable identity, so this only runs on unmount.
+  const cancelInjection = injection.cancel;
+  useEffect(() => {
+    return () => {
+      cancelInjection();
+      void sessionRef.current?.close?.();
+    };
+  }, [cancelInjection]);
 
-  return { 
-    status, 
-    responseText, 
-    error, 
+  return {
+    status,
+    responseText,
+    error,
     knowledgeBase,
-    connect, 
-    disconnect, 
-    sendText, 
-    sendRealtimeAudioBase64, 
-    sendRealtimeMedia, 
+    connect,
+    disconnect,
+    sendText,
+    sendRealtimeAudioBase64,
+    sendRealtimeMedia,
     sendAudioStreamEnd,
-    getKnowledgeBasedFollowUps
+    getKnowledgeBasedFollowUps,
   };
 }
-
-
