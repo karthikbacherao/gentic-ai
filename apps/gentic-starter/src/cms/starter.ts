@@ -174,7 +174,8 @@ export const starterLoginPage = {
   passwordLabel: 'Password',
   submitLabel: 'Sign in',
   errorFallback: 'Could not sign in. Check tenant, email, and password.',
-  demoHint: 'Demo: tenant gentic-starter, demo@gentic.in, password demo-password.',
+  /** Prefer `formatDemoLoginHint()` from `@/lib/constants` at render time. */
+  demoHint: 'Demo credentials come from env — see .env.example (NEXT_PUBLIC_DEMO_* / STARTER_DEMO_PASSWORD).',
 } as const;
 
 export const starterShellCopy = {
@@ -244,8 +245,9 @@ export const starterAppMeta = {
   tagline: 'Base template for Gentic apps operated by Cursor Cloud Agents',
 } as const;
 
+/** Static placeholders only — runtime profile uses resolveDemoUser* from `@/lib/constants`. */
 export const starterUserProfile = {
   name: 'Starter Demo',
-  email: 'demo@gentic.in',
+  email: 'demo@example.com',
   role: 'admin',
 } as const;

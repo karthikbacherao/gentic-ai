@@ -22,19 +22,63 @@ apps/askable/src/lib/native/rnnoise/vendor/rnnoise/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+perf-run.log
+**/perf-run.log
 
 # OS/system files
 .DS_Store
 Thumbs.db
 
-# Environment files (optional, handle secrets separately)
-#.env
-#.env.local
-#.env.*.local
+# Environment files — never bake secrets into images (inject at runtime)
+.env
+.env.*
+**/.env
+**/.env.*
+*.env
+*.env.*
+!.env.example
+!**/.env.example
+!**/*.env.example
+!.env.sample
+!**/.env.sample
+!*.env.sample
+!**/*.env.sample
 
-# Coding agent/editor config and skills - ignore for Cursor, Claude, Gemini, Antigravity, etc.
+# Secrets, keys, certs, service accounts
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+service-account*.json
+**/service-account*.json
+credentials*.json
+**/credentials*.json
+*.keystore
+*.jks
 
-# Cursor configs
+# Trigger.dev / local automation caches
+.trigger/
+**/.trigger/
+
+# Sensitive DB dumps
+**/gentic_data.sql
+**/gentic_prod.sql
+*.sql.dump
+*.dump
+
+# Test / coverage / playwright artifacts
+coverage
+.nyc_output/
+**/.nyc_output/
+test-results/
+**/test-results/
+playwright-report*/
+**/playwright-report*/
+
+# Coding agent/editor config and skills
 .cursor
 .cursor/
 .cursor-rules/
@@ -42,65 +86,13 @@ Thumbs.db
 .cursor_settings.json
 cursor-settings.json
 /.cursor/skills/
-~/.cursor/
-~/.cursor/skills/
-~/.cursor/skills-cursor/
-~/.cursor-agent/
-~/.cursor-rules/
-~/.cursor-commands/
-
-# Claude configs
 .claude/
 .claude-config/
 claude-config.json
-
-# Gemini configs
 .gemini/
 gemini-config.json
-
-# Antigravity configs
 .antigravity/
 antigravity.config.json
-
-# General agent/AI/LLM config patterns
-*.agentconfig
-*.skillconfig
-!packages/lib/src/gentic/registry/skills/
-agent_configs/
-agent-config.json
-ai-config.json
-llm-config.json
-# Coding agent/editor config and skills - ignore for Cursor, Claude, Gemini, Antigravity, etc.
-
-# Cursor configs
-.cursor
-.cursor/
-.cursor-rules/
-.cursor-commands/
-.cursor_settings.json
-cursor-settings.json
-/.cursor/skills/
-~/.cursor/
-~/.cursor/skills/
-~/.cursor/skills-cursor/
-~/.cursor-agent/
-~/.cursor-rules/
-~/.cursor-commands/
-
-# Claude configs
-.claude/
-.claude-config/
-claude-config.json
-
-# Gemini configs
-.gemini/
-gemini-config.json
-
-# Antigravity configs
-.antigravity/
-antigravity.config.json
-
-# General agent/AI/LLM config patterns
 *.agentconfig
 *.skillconfig
 !packages/lib/src/gentic/registry/skills/
@@ -114,13 +106,7 @@ llm-config.json
 !Dockerfile
 **/Dockerfile-*
 
-# Optional: ignore IDE/editor files
+# IDE/editor files
 .vscode
 .idea
 *.swp
-
-# Optional: ignore test coverage outputs
-coverage
-
-apps/askable/test-results/staging-perf/
-apps/askable/test-results/playwright/

@@ -37,7 +37,7 @@ describe('auth API integration (ST-IT-AUTH)', () => {
         method: 'POST',
         body: JSON.stringify({
           tenantId: 'gentic-starter',
-          email: 'demo@gentic.in',
+          email: 'demo@example.com',
           password: 'demo-password',
         }),
       }),
@@ -45,7 +45,7 @@ describe('auth API integration (ST-IT-AUTH)', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.user.tenantId).toBe('gentic-starter');
-    expect(body.user.email).toBe('demo@gentic.in');
+    expect(body.user.email).toBe('demo@example.com');
     expect(cookieFrom(response)).toHaveLength(64);
   });
 
@@ -88,7 +88,7 @@ describe('auth API integration (ST-IT-AUTH)', () => {
         method: 'POST',
         body: JSON.stringify({
           tenantId: 'askable',
-          email: 'demo@gentic.in',
+          email: 'demo@example.com',
           password: 'demo-password',
         }),
       }),
@@ -104,7 +104,7 @@ describe('auth API integration (ST-IT-AUTH)', () => {
         method: 'POST',
         body: JSON.stringify({
           tenantId: 'gentic-starter',
-          email: 'demo@gentic.in',
+          email: 'demo@example.com',
           password: 'demo-password',
         }),
       }),

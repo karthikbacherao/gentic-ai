@@ -76,6 +76,15 @@ DATABASE_URL=... DIRECT_URL=... npm run db:migrate
 
 In-memory mode does not survive multi-instance / restarts — project pages will 404 after load balancing.
 
+## Optional integration: `@cursor/sdk`
+
+`@cursor/sdk` is an **optional**, proprietary Cursor package used only for **Cursor Cloud Agents** (implement / RSI stages).
+
+- **Not required** to install, run, or develop gentic-studio core (dashboard, intake, GitHub scaffold, Vercel publish).
+- Without the SDK or `CURSOR_API_KEY`, Cloud Agent launches fail soft (or use `STUDIO_DRY_RUN=true` to simulate). Other Studio flows keep working.
+- To enable Cloud Agents: install `@cursor/sdk` (already listed in this app’s `package.json` when using the full monorepo install), set `CURSOR_API_KEY`, and turn off dry-run as needed. See `src/lib/cursor/client.ts`.
+- OSS consumers who do not use Cursor can ignore this package and the Cloud Agent features.
+
 ## Env
 
 See `.env.example` for `CURSOR_API_KEY`, `GITHUB_TOKEN`, `GENTIC_PLATFORM_BASE_URL`, `PLATFORM_PROVISION_SECRET`.

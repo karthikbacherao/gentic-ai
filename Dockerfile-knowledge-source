@@ -7,13 +7,11 @@ ARG SUPABASE_URL
 ARG SUPABASE_ANON_KEY
 ARG SUPABASE_SERVICE_KEY
 
-# Set the environment variable for the build stage
-ENV DATABASE_URL=${DATABASE_URL:-postgres://postgres.ghhdcwtankrxyyiqvcot:QJDr6b*B8nU!mcJ@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1}
+# Build/runtime secrets must be passed via --build-arg / Cloud Run env — no credential defaults.
+ENV DATABASE_URL=${DATABASE_URL}
 ENV SUPABASE_URL=${SUPABASE_URL}
 ENV SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
 ENV SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
-
-# The above line provides a default dummy URL if none is passed via --build-arg
 
 # Set the working directory in the container
 WORKDIR /app

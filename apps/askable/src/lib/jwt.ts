@@ -11,7 +11,14 @@ const JWT_ALGORITHM: jwt.Algorithm = 'HS256';
 const DEFAULT_JWT_EXPIRATION = '1h'; // 1 hour, matches session TTL
 
 function getJwtSecret(): string {
-  return process.env.JWT_SECRET || process.env.WEBSOCKET_JWT_SECRET || 'change-me-in-production';
+  const secret =
+    process.env.JWT_SECRET?.trim() || process.env.WEBSOCKET_JWT_SECRET?.trim() || '';
+  if (!secret) {
+    throw new Error(
+      'JWT_SECRET (or WEBSOCKET_JWT_SECRET) is required — refusing insecure default',
+    );
+  }
+  return secret;
 }
 
 function getJwtExpiration(): string {

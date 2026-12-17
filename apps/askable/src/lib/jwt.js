@@ -7,9 +7,21 @@
 
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || process.env.WEBSOCKET_JWT_SECRET || 'change-me-in-production';
 const JWT_ALGORITHM = 'HS256';
 const JWT_EXPIRATION = '1h'; // 1 hour, matches session TTL
+
+function getJwtSecret() {
+  const secret =
+    (process.env.JWT_SECRET && process.env.JWT_SECRET.trim()) ||
+    (process.env.WEBSOCKET_JWT_SECRET && process.env.WEBSOCKET_JWT_SECRET.trim()) ||
+    '';
+  if (!secret) {
+    throw new Error(
+      'JWT_SECRET (or WEBSOCKET_JWT_SECRET) is required — refusing insecure default',
+    );
+  }
+  return secret;
+}
 
 /**
  * Generate JWT token for WebSocket authentication
@@ -29,7 +41,7 @@ function generateWebSocketToken(sessionId, siteId, fingerprint) {
     fingerprint: hashedFingerprint,
   };
 
-  const token = jwt.sign(payload, JWT_SECRET, {
+  const token = jwt.sign(payload, getJwtSecret(), {
     algorithm: JWT_ALGORITHM,
     expiresIn: JWT_EXPIRATION,
   });
@@ -45,12 +57,15 @@ function generateWebSocketToken(sessionId, siteId, fingerprint) {
  */
 function verifyWebSocketToken(token) {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET, {
+    const decoded = jwt.verify(token, getJwtSecret(), {
       algorithms: [JWT_ALGORITHM],
     });
 
     return decoded;
   } catch (error) {
+    if (error instanceof Error && error.message.includes('JWT_SECRET')) {
+      throw error;
+    }
     if (error instanceof jwt.JsonWebTokenError) {
       console.error('[JWT] Token verification failed:', error.message);
     } else if (error instanceof jwt.TokenExpiredError) {

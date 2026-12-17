@@ -67,7 +67,7 @@ See [F4](../design-docs/F4-Local-Theming-and-Shell-UI.md).
 
 - `STARTER_DB_MODE=memory` for tests, Cloud Agents, and local work without Postgres.
 - `STARTER_DB_MODE=prisma` (or a set `DATABASE_URL`) uses this app’s Prisma client, not `@repo/database`.
-- Demo login: tenant `gentic-starter`, `demo@gentic.in` / `demo-password`.
+- Demo login: env-driven (`NEXT_PUBLIC_DEMO_USER_*` / `STARTER_DEMO_PASSWORD`; defaults in `.env.example`).
 - Do not apply starter migrations to `public`. Do not run migrate against shared staging unless an operator asks.
 
 See [F5](../design-docs/F5-Database-and-Tenant-Login.md).

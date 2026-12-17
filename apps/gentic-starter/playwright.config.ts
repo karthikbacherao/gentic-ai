@@ -28,6 +28,8 @@ export default defineConfig({
       STARTER_DB_MODE: 'memory',
       NEXT_PUBLIC_APP_TENANT_ID: process.env.NEXT_PUBLIC_APP_TENANT_ID || 'gentic-starter',
       STARTER_PG_SCHEMA: process.env.STARTER_PG_SCHEMA || 'gentic_starter',
+      NEXT_PUBLIC_DEMO_USER_EMAIL:
+        process.env.NEXT_PUBLIC_DEMO_USER_EMAIL || 'demo@example.com',
       STARTER_DEMO_PASSWORD: process.env.STARTER_DEMO_PASSWORD || 'demo-password',
     },
   },

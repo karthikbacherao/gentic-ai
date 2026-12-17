@@ -1,7 +1,13 @@
 import { PrismaClient } from '../src/generated/prisma';
 import { hashPassword, verifyPassword } from '../src/lib/auth/password';
 import { assertAppTenantConfig, getAppTenantId } from '../src/lib/db/config';
-import { resolveDemoUserEmail, resolveDemoUserId, resolveDemoUserName, STARTER_DEFAULT_ROLE } from '../src/lib/constants';
+import {
+  resolveDemoUserEmail,
+  resolveDemoUserId,
+  resolveDemoUserName,
+  resolveDemoUserPassword,
+  STARTER_DEFAULT_ROLE,
+} from '../src/lib/constants';
 
 function seedDatabaseUrl(): string {
   const directUrl = process.env.DIRECT_URL?.trim();
@@ -20,7 +26,7 @@ async function main() {
   });
   const tenantId = getAppTenantId();
   const email = resolveDemoUserEmail().toLowerCase();
-  const password = process.env.STARTER_DEMO_PASSWORD?.trim() || 'demo-password';
+  const password = resolveDemoUserPassword();
 
   const passwordHash = hashPassword(password);
   await prisma.starterUser.upsert({

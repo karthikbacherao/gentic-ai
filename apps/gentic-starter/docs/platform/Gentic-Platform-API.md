@@ -269,7 +269,7 @@ Extracted apps (e.g. gentic-starter) only need:
 
 | Variable | Purpose |
 |----------|---------|
-| `GENTIC_PLATFORM_BASE_URL` | Askable origin, e.g. `https://askable.gentic.in` |
+| `GENTIC_PLATFORM_BASE_URL` | Platform origin, e.g. `https://your-platform.example.com` |
 | `GENTIC_PLATFORM_ACCESS_TOKEN` | `gpt_*` from tenant provision |
 
 Client calls should send scope headers on every request:

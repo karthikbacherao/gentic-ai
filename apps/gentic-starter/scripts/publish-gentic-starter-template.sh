@@ -8,9 +8,9 @@
 #   npm run publish:template:dry
 #   GITHUB_ORG=gentic-ai GITHUB_TEMPLATE_REPO=gentic-starter npm run publish:template
 #
-# Auth / identity (defaults match gentic SSH host alias):
-#   remote: git@github-gentic:gentic-ai/gentic-starter.git
-#   committer: Karthik Bacherao <karthik.bacherao@gentic.in>
+# Auth / identity (override with env):
+#   remote: GITHUB_TEMPLATE_REMOTE (default git@github.com:ORG/REPO.git)
+#   committer: GIT_AUTHOR_NAME / GIT_AUTHOR_EMAIL (default Karthik Bacherao)
 # Optional for marking is_template / creating missing repo:
 #   - gh auth session, or GITHUB_TOKEN / GH_TOKEN
 #
@@ -34,9 +34,9 @@ fi
 ORG="${GITHUB_ORG:-gentic-ai}"
 REPO="${GITHUB_TEMPLATE_REPO:-gentic-starter}"
 BRANCH="${GITHUB_TEMPLATE_BRANCH:-main}"
-REMOTE_URL="${GITHUB_TEMPLATE_REMOTE:-git@github-gentic:gentic-ai/gentic-starter.git}"
-GIT_USER_NAME="${GIT_AUTHOR_NAME:-Karthik Bacherao}"
-GIT_USER_EMAIL="${GIT_AUTHOR_EMAIL:-karthik.bacherao@gentic.in}"
+REMOTE_URL="${GITHUB_TEMPLATE_REMOTE:-}"
+GIT_USER_NAME="${GIT_AUTHOR_NAME:-}"
+GIT_USER_EMAIL="${GIT_AUTHOR_EMAIL:-}"
 DRY_RUN=0
 ALLOW_DIRTY=0
 MARK_TEMPLATE=0
@@ -57,12 +57,22 @@ Options:
 Env:
   GITHUB_ORG, GITHUB_TEMPLATE_REPO, GITHUB_TEMPLATE_BRANCH
   GITHUB_TEMPLATE_REMOTE   Override git remote URL
-                           (default: git@github-gentic:gentic-ai/gentic-starter.git)
+                           (default: git@github.com:ORG/REPO.git)
   GIT_AUTHOR_NAME / GIT_AUTHOR_EMAIL
                            Commit identity (default: Karthik Bacherao / karthik.bacherao@gentic.in)
   GITHUB_TOKEN / GH_TOKEN  Optional; used with --mark-template / repo create
 EOF
 }
+
+if [[ -z "$REMOTE_URL" ]]; then
+  REMOTE_URL="git@github.com:${ORG}/${REPO}.git"
+fi
+if [[ -z "$GIT_USER_NAME" ]]; then
+  GIT_USER_NAME="Karthik Bacherao"
+fi
+if [[ -z "$GIT_USER_EMAIL" ]]; then
+  GIT_USER_EMAIL="karthik.bacherao@gentic.in"
+fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

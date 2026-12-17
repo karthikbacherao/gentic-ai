@@ -24,7 +24,10 @@ export function getDbMode(): DbMode {
   if (explicit === 'memory' || explicit === 'prisma') {
     return explicit;
   }
-  return readEnv('DATABASE_URL') ? 'prisma' : 'memory';
+  // Default to prisma so a missing/misconfigured env fails loudly (500s) instead of
+  // silently falling back to non-persistent in-memory storage. Opt in to memory
+  // explicitly with STARTUP_STUDIO_DB_MODE=memory (local dev / tests).
+  return 'prisma';
 }
 
 /**

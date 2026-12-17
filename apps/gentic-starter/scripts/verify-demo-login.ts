@@ -8,10 +8,10 @@ import { ensureDemoUser } from '../src/lib/auth/service';
 import { verifyPassword } from '../src/lib/auth/password';
 import { getDatabaseService } from '../src/lib/db';
 import { getAppTenantId } from '../src/lib/db/config';
-import { resolveDemoUserEmail } from '../src/lib/constants';
+import { resolveDemoUserEmail, resolveDemoUserPassword } from '../src/lib/constants';
 
 async function main() {
-  const password = process.env.STARTER_DEMO_PASSWORD?.trim() || 'demo-password';
+  const password = resolveDemoUserPassword();
   const ensured = await ensureDemoUser();
   if (ensured.ok === false) {
     console.error('ensureDemoUser failed:', ensured.error);

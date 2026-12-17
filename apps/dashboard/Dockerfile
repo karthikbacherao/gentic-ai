@@ -13,8 +13,8 @@ ARG NEXT_PUBLIC_ASKABLE_PLAYGROUND_URL
 ARG NEXT_PUBLIC_ASKABLE_WIDGET_BASE_URL
 ARG NEXT_PUBLIC_ASKABLE_BASE_URL
 
-# Set the environment variable for the build stage
-ENV DATABASE_URL=${DATABASE_URL:-postgres://postgres.ghhdcwtankrxyyiqvcot:QJDr6b*B8nU!mcJ@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true}
+# Build/runtime secrets must be passed via --build-arg / Cloud Run env — no credential defaults.
+ENV DATABASE_URL=${DATABASE_URL}
 ENV SUPABASE_URL=${SUPABASE_URL}
 ENV SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
 ENV SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}

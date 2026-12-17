@@ -66,9 +66,9 @@ Each major feature has its own design doc. Copy [the template](./docs/templates/
 - Vitest unit + integration tests, Playwright e2e
 - `.cursor/rules/` and `.cursor/environment.json` so Cloud Agents inherit the contract
 
-Demo tenant: `gentic-starter`. Demo login: `demo@gentic.in` / `demo-password`. Tests use `STARTER_DB_MODE=memory` and do not need Postgres.
+Local-first default: `STARTER_DB_MODE=memory` (see `.env.example`). Demo tenant / email / password come from `NEXT_PUBLIC_APP_TENANT_ID`, `NEXT_PUBLIC_DEMO_USER_*`, and `STARTER_DEMO_PASSWORD` (defaults: `gentic-starter` / `demo@example.com` / `demo-password`). Tests use memory mode and do not need Postgres.
 
-**Production path:** extracted apps call the [Gentic platform API](./docs/platform/Gentic-Platform-API.md) on Askable with a tenant access token (`gpt_*`) — not a local `DATABASE_URL`.
+**Optional production path:** extracted apps can call the [Gentic platform API](./docs/platform/Gentic-Platform-API.md) with a tenant access token (`gpt_*`) instead of a local `DATABASE_URL` — not required for first run.
 
 ---
 

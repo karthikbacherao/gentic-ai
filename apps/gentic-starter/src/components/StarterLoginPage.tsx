@@ -13,7 +13,11 @@ import Typography from '@mui/material/Typography';
 import Image from 'next/image';
 import { starterIds, starterLoginPage } from '@/cms/starter';
 import { resolvePostLoginPath } from '@/lib/auth/post-login-path';
-import { resolveDemoTenantId, resolveDemoUserEmail } from '@/lib/constants';
+import {
+  formatDemoLoginHint,
+  resolveDemoTenantId,
+  resolveDemoUserEmail,
+} from '@/lib/constants';
 import { ColorSchemeControls } from '@/components/ui';
 
 export default function StarterLoginPage() {
@@ -122,7 +126,7 @@ export default function StarterLoginPage() {
               {starterLoginPage.submitLabel}
             </Button>
             <Typography variant="caption" color="text.secondary">
-              {starterLoginPage.demoHint}
+              {formatDemoLoginHint()}
             </Typography>
           </Stack>
         </CardContent>

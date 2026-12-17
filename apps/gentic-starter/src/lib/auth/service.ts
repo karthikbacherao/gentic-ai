@@ -2,7 +2,13 @@ import { getDatabaseService } from '@/lib/db';
 import { createSessionToken, hashPassword, verifyPassword } from './password';
 import { validateTenantId } from '@/lib/db/tenant-id';
 import { getAppTenantId, getConfiguredSchemaName } from '@/lib/db/config';
-import { resolveDemoUserEmail, resolveDemoUserId, resolveDemoUserName, STARTER_DEFAULT_ROLE } from '@/lib/constants';
+import {
+  resolveDemoUserEmail,
+  resolveDemoUserId,
+  resolveDemoUserName,
+  resolveDemoUserPassword,
+  STARTER_DEFAULT_ROLE,
+} from '@/lib/constants';
 import type { AuthUser } from './types';
 import { SESSION_COOKIE, SESSION_TTL_MS } from './constants';
 
@@ -10,7 +16,7 @@ export type { AuthUser } from './types';
 export { SESSION_COOKIE } from './constants';
 
 function demoPassword(): string {
-  return process.env.STARTER_DEMO_PASSWORD?.trim() || 'demo-password';
+  return resolveDemoUserPassword();
 }
 
 /**

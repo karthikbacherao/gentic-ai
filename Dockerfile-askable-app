@@ -42,10 +42,8 @@ COPY --from=pruner /app/out/full/ ./
 COPY packages/database/prisma ./packages/database/prisma
 RUN ls -la /app/packages/database/prisma
 
-RUN ls -la /app/apps/askable/
-COPY apps/askable/.env.production ./apps/askable/.env.production
-RUN ls -la apps/askable/
-#COPY /app/apps/askable/.env.production ./apps/askable/.env.production
+# Do not COPY .env* into the image — inject secrets at runtime (Cloud Run env / Secret Manager).
+# Pass build-time public/config via ARG if needed (see apps/askable/Dockerfile).
 
 WORKDIR /app/packages/database
 # Generate prisma client

@@ -83,7 +83,7 @@ Cookies are not spoofable from the browser the way headers are. Header fallback 
 | `StarterSession` | `tenantId` + `userId`; FK to user pk | HttpOnly cookie, 7-day TTL |
 | `StarterItem` | `tenantId` + `userId` | No FK to users so memory/prisma stay aligned |
 
-Demo user: tenant `gentic-starter`, email `demo@gentic.in`, password `STARTER_DEMO_PASSWORD` (default `demo-password`), `userId` `starter-demo-user`.
+Demo user: tenant from `NEXT_PUBLIC_APP_TENANT_ID` (default `gentic-starter`), email/password/userId from `NEXT_PUBLIC_DEMO_USER_*` and `STARTER_DEMO_PASSWORD` (defaults in `.env.example`: `demo@example.com` / `demo-password` / `starter-demo-user`).
 
 ### D2. APIs
 

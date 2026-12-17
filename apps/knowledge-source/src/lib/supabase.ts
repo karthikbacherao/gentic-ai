@@ -1,16 +1,30 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { db } from '@/lib/db'
 
-const supabaseUrl = process.env.SUPABASE_URL || "https://ghhdcwtankrxyyiqvcot.supabase.co";
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdoaGRjd3RhbmtyeHl5aXF2Y290Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MTkzMTM4NjcsImV4cCI6MjAzNDg4OTg2N30.f46FmolqsVd2WhcDaZ530XcZXYhDuh1DSZ4Y41MdjUA";
-
-export const supabase = createClient(supabaseUrl, supabaseServiceKey, {
-  auth: {
-    autoRefreshToken: false,
-    persistSession: false
+function resolveSupabaseConfig(): { url: string; serviceKey: string } | null {
+  const url = process.env.SUPABASE_URL?.trim() || ''
+  const serviceKey =
+    process.env.SUPABASE_SERVICE_KEY?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    ''
+  if (!url || !serviceKey) {
+    return null
   }
-})
+  return { url, serviceKey }
+}
+
+const config = resolveSupabaseConfig()
+
+/** Null when SUPABASE_URL / service key env are unset — no hardcoded production fallbacks. */
+export const supabase: SupabaseClient | null = config
+  ? createClient(config.url, config.serviceKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    })
+  : null
 
 // Helper function to upsert documents with embeddings
 export async function upsertDocuments(
@@ -31,7 +45,7 @@ export async function upsertDocuments(
   console.log('📄 Sample embedding first 5 values:', documents[0]?.embedding?.slice(0, 5))
   try {
     if (!supabase) {
-      throw new Error('Supabase not configured')
+      throw new Error('Supabase not configured: set SUPABASE_URL and SUPABASE_SERVICE_KEY (or SUPABASE_SERVICE_ROLE_KEY)')
     }
     const { data, error } = await supabase.rpc('upsert_documents', {
       documents: documents.map(doc => ({
@@ -51,7 +65,7 @@ export async function upsertDocuments(
     // Fallback 1: Direct insert into Supabase table when RPC missing
     if (message.includes('could not find function') || message.includes('not find the function')) {
       if (!supabase) {
-        throw new Error('Supabase not configured')
+        throw new Error('Supabase not configured: set SUPABASE_URL and SUPABASE_SERVICE_KEY (or SUPABASE_SERVICE_ROLE_KEY)')
       }
       const { error: insertError } = await supabase
         .from('AskbDocument')
@@ -91,7 +105,7 @@ export async function deleteDocumentsByWebsite(websiteId: string, tenantId: stri
   // Try Supabase first
   try {
     if (!supabase) {
-      throw new Error('Supabase not configured')
+      throw new Error('Supabase not configured: set SUPABASE_URL and SUPABASE_SERVICE_KEY (or SUPABASE_SERVICE_ROLE_KEY)')
     }
     const { error } = await supabase
       .from('AskbDocument')

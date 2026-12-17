@@ -11,6 +11,11 @@ node_modules
 **/.env
 **/.env.*
 !.env.example
+!**/.env.example
+!.env.sample
+!**/.env.sample
+!*.env.sample
+!**/*.env.sample
 *.env
 *.env.local
 *.env.development.local
@@ -21,8 +26,16 @@ node_modules
 *.env.production
 *.env.staging
 
-# Testing
+# Testing / reports / coverage artifacts
 coverage
+.nyc_output/
+**/.nyc_output/
+test-results/
+**/test-results/
+playwright-report*/
+**/playwright-report*/
+perf-run.log
+**/perf-run.log
 apps/askable/scripts/fixtures/latest-workflow-voice-fixture.json
 apps/askable/scripts/fixtures/latest-onboarding-fixture.json
 
@@ -102,15 +115,36 @@ yarn-error.log*
 
 # Misc
 .DS_Store
-*.pem
 *~
 *.swp
 *.swo
 node_modules
 
+# Secrets, keys, certs, service accounts (never commit)
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+service-account*.json
+**/service-account*.json
+credentials*.json
+**/credentials*.json
+*.keystore
+*.jks
+
+# Trigger.dev / local automation caches
+.trigger/
+**/.trigger/
+
+# Sensitive DB dumps (PII / production extracts — never commit)
+**/gentic_data.sql
+**/gentic_prod.sql
+*.sql.dump
+*.dump
+
 # Vendored RNNoise sources (optional / build-time dependency)
 apps/askable/vendor/rnnoise/
 apps/askable/vendor/rnnoise_data*.tar.gz
-
-apps/askable/test-results/staging-perf/
-apps/askable/test-results/playwright/

@@ -33,7 +33,7 @@ Key dashboard env knobs (see `env/development.env.sample`):
 
 | Variable | Purpose |
 | --- | --- |
-| `STARTUP_STUDIO_DB_MODE` | `memory` (local default) or `prisma` |
+| `STARTUP_STUDIO_DB_MODE` | `prisma` (default) or `memory` (local dev/tests only) |
 | `STARTUP_STUDIO_DEMO_PASSWORD` | Demo login password (`demo-password-15234`) |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` | Resume uploads (falls back to in-memory blobs) |
 | `GOOGLE_AI_API_KEY` or Vertex (`GOOGLE_GENAI_USE_VERTEXAI`) | Resume quick-extract / structured parse |
@@ -52,7 +52,7 @@ npm run dev   # http://localhost:3040
 npm run test:unit
 ```
 
-Default DB mode is `memory`. Set `STARTUP_STUDIO_DB_MODE=prisma` plus `DATABASE_URL` / `DIRECT_URL` to persist waitlist/events and Founder Fit artifacts.
+Default DB mode is `prisma`, which requires `DATABASE_URL` / `DIRECT_URL` to persist waitlist/events and Founder Fit artifacts. Set `STARTUP_STUDIO_DB_MODE=memory` explicitly for local dev without a database (data is not persisted).
 
 ## Dashboard — login → complete Founder Fit (Tab 0)
 
