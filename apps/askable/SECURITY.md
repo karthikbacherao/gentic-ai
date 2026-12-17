@@ -916,13 +916,18 @@ All inputs and data structures MUST have size limits to prevent memory exhaustio
   - Never exposed to client
   - Retrieved from `GOOGLE_GENERATIVE_AI_API_KEY` environment variable
 
-**Ephemeral Token Support**
-- **Location**: `apps/askable/src/app/api/askable/widget-session/route.ts`
+**Ephemeral Token Support (T12)**
+- **Locations**: `packages/lib/src/gemini/ephemeral-token.ts` (shared minting),
+  `apps/askable/src/app/api/askable/widget-session/{route,v1/route}.ts` (widget sessions),
+  `apps/*/src/app/api/gemini/live-token/route.ts` (first-party chat / demo / onboarding pages)
 - **Implementation**:
-  - Creates ephemeral tokens via Google's `authTokens:create` API
-  - Tokens are single-use or time-limited
-  - Includes system prompt in token constraints
-  - Falls back to API key if token creation fails
+  - Creates ephemeral tokens via Google's `authTokens:create` API (single-use, short-lived)
+  - Widget tokens embed the system prompt and model in token constraints (server-side)
+  - **No API-key fallback**: if a token cannot be minted the route returns `503`; the long-lived
+    `GOOGLE_GENERATIVE_AI_API_KEY` is never returned to a browser
+  - `NEXT_PUBLIC_*` variables must never hold provider keys; enforced in CI by
+    `scripts/check-no-public-secrets.mjs`
+- **Operational requirement**: `GCP_PROJECT_ID` must be set wherever these routes run
 - **Code Reference**:
   ```typescript
   const tokenResponse = await fetch(

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GoogleGenAI, Modality } from '@google/genai';
+import { buildLiveGenAIOptions, fetchGeminiLiveToken } from '../gemini/live-token-client';
 import { knowledgeServiceV2, type KnowledgeBaseV2, type KnowledgeSearchResultV2 } from '../services/knowledgeServiceV2';
 import { dbOperation } from '../services/dbOperations';
 
@@ -126,12 +127,6 @@ Please provide a helpful, detailed response. If the question relates to topics c
 
   const connect = useCallback(async () => {
     if (typeof window === 'undefined') return;
-    if (!process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY) {
-      setError('Missing NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY');
-      // eslint-disable-next-line no-console
-      console.error('[useGeminiLiveTextV2] Missing NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY');
-      return;
-    }
     try {
       setStatus('connecting');
       // eslint-disable-next-line no-console
@@ -145,7 +140,8 @@ Please provide a helpful, detailed response. If the question relates to topics c
       outputNode.connect(outputAudioContext.destination);
       nextStartTimeRef.current = outputAudioContext.currentTime;
 
-      const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY });
+      const liveToken = await fetchGeminiLiveToken();
+      const ai = new GoogleGenAI(buildLiveGenAIOptions(liveToken));
       const session = await ai.live.connect({
         model: modelId,
         config: {

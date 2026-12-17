@@ -75,7 +75,8 @@ describe('useGeminiLiveNative (TC-U-03–U-06, TC-U-10)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     createBufferSourceCallCount = 0;
-    process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY = 'test-api-key';
+    // T12: the browser never reads a long-lived key from NEXT_PUBLIC_*; tokens come from the host or the server route.
+    delete process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY;
     handleLiveAudioFunctionCallsMock.mockResolvedValue([]);
 
     class MockAudioContext {
@@ -125,6 +126,34 @@ describe('useGeminiLiveNative (TC-U-03–U-06, TC-U-10)', () => {
     await waitFor(() => expect(hook.result.current.status).toBe('open'));
     return hook;
   }
+
+  describe('T12: ephemeral token sourcing', () => {
+    it('fetches a token from /api/gemini/live-token when no apiKey is provided', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ token: 'auth_tokens/minted', expiresIn: 300 }),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const hook = renderHook(() => useGeminiLiveNative({ enableConversationTracking: false }));
+      await act(async () => {
+        await hook.result.current.connect();
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/gemini/live-token',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      await waitFor(() => expect(hook.result.current.status).toBe('open'));
+    });
+
+    it('does not call the token route when the host provides an apiKey', async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      await connectOpenHook();
+      expect(fetchMock).not.toHaveBeenCalledWith('/api/gemini/live-token', expect.anything());
+    });
+  });
 
   describe('TC-U-03: multi-part audio playback', () => {
     it('plays audio from all inlineData parts in one server message', async () => {

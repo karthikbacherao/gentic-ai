@@ -6,6 +6,7 @@
 "use client";
 import { useCallback, useRef, useState } from 'react';
 import { GoogleGenAI, LiveServerMessage, Session } from '@google/genai';
+import { buildLiveGenAIOptions, fetchGeminiLiveToken } from '@repo/lib/gemini/live-token-client';
 import { ASKABLE_AGENT_SYSTEM_PROMPT, getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import {
   buildLiveAudioConnectConfig,
@@ -35,7 +36,7 @@ export type UseGeminiLiveNativeOptions = {
   buildContext?: (languageShort?: string) => string; // Optional custom context builder
   /** Greeting nudge sent via sendRealtimeInput after connect (defaults to demo greeting). */
   initialGreetingText?: string;
-  apiKey?: string; // Optional API key override (for ephemeral tokens). Falls back to NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY
+  apiKey?: string; // Optional ephemeral token override. Falls back to POST /api/gemini/live-token
   agentId?: string; // Agent ID for conversation tracking
   tenantId?: string; // Tenant ID for conversation tracking
   sessionId?: string; // Optional: provide custom session ID
@@ -655,11 +656,9 @@ IMPORTANT: When the user provides their email address, you MUST use the postUser
 
   const connect = useCallback(async () => {
     try {
-      // Use provided apiKey or fall back to env var (backward compatible)
-      const effectiveApiKey = apiKey || process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY;
-      if (!effectiveApiKey) {
-        throw new Error('Missing GEMINI_API_KEY');
-      }
+      // Use the host-provided ephemeral token (widget) or mint one from this app's server route.
+      // The long-lived API key is never read in the browser (T12).
+      const effectiveApiKey = apiKey || (await fetchGeminiLiveToken());
       logger.debug('Setting status to connecting', { language, languageCode });
       logger.debug('🔌 Connecting with language config:', {
         language,
@@ -671,7 +670,7 @@ IMPORTANT: When the user provides their email address, you MUST use the postUser
       setError(null);
       ensureOutputContext();
 
-      const client = new GoogleGenAI({ apiKey: effectiveApiKey });
+      const client = new GoogleGenAI(buildLiveGenAIOptions(effectiveApiKey));
 
       // Map short language to BCP-47 like in useGeminiLive
       const languageMap: Record<string, string> = {

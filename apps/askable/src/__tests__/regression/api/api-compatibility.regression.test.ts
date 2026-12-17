@@ -131,7 +131,7 @@ describe('API Compatibility Regression Tests (v0.1)', () => {
       const data = await response.json();
 
       // Verify response structure (200 success, or documented error statuses)
-      expect([200, 400, 403, 404]).toContain(response.status);
+      expect([200, 400, 403, 404, 503]).toContain(response.status);
       if (response.status === 200) {
         expect(data).toHaveProperty('token');
         expect(typeof data.token).toBe('string');

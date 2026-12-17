@@ -3,6 +3,7 @@ import { checkQuota, incrementQuota } from '@/lib/redis';
 import { validateOrigin } from '@/lib/db/agentConfig';
 import { getWidgetSessionAgentConfig } from '@/lib/db/widget-session-agent-config';
 import { ASKABLE_AGENT_SYSTEM_PROMPT, getNativeAudioLiveModelResource } from '@/lib/config/ai';
+import { createGeminiEphemeralToken } from '@repo/lib/gemini/ephemeral-token';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -495,11 +496,9 @@ export async function POST(request: NextRequest) {
      * with the session instance, including system prompt and ws instance). The client side connect
      * call uses the ephemeral token to connect with the ws instance.
      */
-    const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-    const projectId = process.env.GCP_PROJECT_ID;
-    const googleCredentials = process.env.GOOGLE_CREDENTIALS; // Service account token (optional)
-
-    if (!apiKey) {
+    // T12: the long-lived GOOGLE_GENERATIVE_AI_API_KEY must never reach the browser.
+    // Mint a single-use ephemeral token (model + system prompt locked server-side) or fail closed.
+    if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
       console.error('[widget-session] GOOGLE_GENERATIVE_AI_API_KEY is not set');
       return NextResponse.json(
         { error: 'Server configuration error: API key not set' },
@@ -507,151 +506,43 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Try to create ephemeral token if project ID is available
-    if (!projectId) {
-      console.log(
-        '[widget-session] Skipping ephemeral token creation (GCP_PROJECT_ID not set); using API key fallback',
-      );
-    }
-    if (projectId) {
-      try {
-        // Use Bearer token if available (service account), otherwise use API key
-        const authToken = googleCredentials || apiKey;
-        console.log('[widget-session] Using auth token for authTokens:create', {
-          hasGoogleCredentials: !!googleCredentials,
-          hasApiKeyFallback: !!apiKey,
-          // Do not log full secrets; just lengths/sources
-          googleCredentialsLength: googleCredentials ? googleCredentials.length : 0,
-          apiKeyLength: apiKey.length,
-        });
-        // Choose the model for the auth token based on the widget mode:
-        // - Default: Live model (gemini-2.0-flash-exp) for askable-live
-        // - Native audio: ASKABLE_NATIVE_AUDIO_MODEL_ID for askable-native
-        const useNativeAudio = mode === 'native-audio';
-        const liveModelId = useNativeAudio
-          ? getNativeAudioLiveModelResource()
-          : 'models/gemini-2.0-flash-exp';
-        
-        console.log('[widget-session] 🔑 Creating ephemeral token via authTokens:create', {
-          projectId,
-          mode,
-          model: liveModelId,
-          language: language || 'en',
-        });
+    // Choose the model for the auth token based on the widget mode:
+    // - Default: Live model (gemini-2.0-flash-exp) for askable-live
+    // - Native audio: ASKABLE_NATIVE_AUDIO_MODEL_ID for askable-native
+    const liveModelId =
+      mode === 'native-audio'
+        ? getNativeAudioLiveModelResource()
+        : 'models/gemini-2.0-flash-exp';
 
-        const tokenResponse = await fetch(
-          `https://generativelanguage.googleapis.com/v1alpha/projects/${projectId}/locations/global/authTokens:create`,
-          {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${authToken}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                config: {
-                  uses: 1,
-                  liveConnectConstraints: {
-                    model: liveModelId,
-                    system_instruction: {
-                      parts: [
-                        {
-                          text: enhancedSystemPrompt,
-                        },
-                      ],
-                    },
-                    generation_config: {
-                      response_modalities: ['AUDIO'],
-                      // NOTE: We intentionally do NOT set speech_config.language_code
-                      // here. Instead, we rely on the enhanced system prompt
-                      // (with language instructions) and client-side settings
-                      // to control the response language. This keeps behavior
-                      // consistent between native audio and live widgets and
-                      // avoids conflicts between server-side and client-side
-                      // language control.
-                    },
-                  },
-                },
-            }),
-          }
-        );
-
-        if (tokenResponse.ok) {
-          const raw = await tokenResponse.text();
-          let tokenData: any = {};
-          try {
-            tokenData = raw ? JSON.parse(raw) : {};
-          } catch {
-            console.error('[widget-session] Ephemeral token JSON parse failed', {
-              raw,
-            });
-          }
-
-          const token =
-            tokenData.token || tokenData.accessToken || tokenData.access_token;
-
-          if (token) {
-            console.log('[widget-session] ✅ Ephemeral token created', {
-              hasToken: true,
-              tokenType: tokenData.token
-                ? 'token'
-                : tokenData.accessToken
-                ? 'accessToken'
-                : 'access_token',
-              expiresIn: tokenData.expiresIn ?? 300,
-            });
-            return NextResponse.json({
-              token,
-              expiresIn: tokenData.expiresIn ?? 300, // seconds (5 minutes)
-            });
-          } else {
-            console.error(
-              '[widget-session] Ephemeral token response missing token field',
-              {
-                tokenData,
-              },
-            );
-          }
-        } else {
-          const rawError = await tokenResponse.text();
-          let parsedError: any = null;
-          try {
-            parsedError = rawError ? JSON.parse(rawError) : null;
-          } catch {
-            // not JSON, keep as raw text
-          }
-          console.error('[widget-session] Ephemeral token creation failed', {
-            status: tokenResponse.status,
-            statusText: tokenResponse.statusText,
-            rawError,
-            parsedError,
-            model: liveModelId,
-            mode,
-            language,
-          });
-          // Fall through to API key fallback
-        }
-      } catch (fetchError: any) {
-        console.error('[widget-session] Error creating ephemeral token', {
-          message: fetchError.message,
-          stack: fetchError.stack,
-          mode,
-          language,
-        });
-        // Fall through to API key fallback
-      }
-    }
-
-    // Fallback: Return API key and system prompt if ephemeral token creation fails
-    // The widget will use the API key and pass systemInstruction in the config
-    // Note: enhancedSystemPrompt is already created above with language instructions
-    console.log('[widget-session] Using API key fallback (ephemeral token not available or failed)');
-    return NextResponse.json({
-      token: apiKey,
-      systemPrompt: enhancedSystemPrompt,
-      expiresIn: null,
-      note: 'Using API key directly. System prompt will be set in live.connect() config.',
+    // NOTE: speech_config.language_code is intentionally NOT set; language is controlled by the
+    // enhanced system prompt (with language instructions) and client-side settings.
+    const tokenResult = await createGeminiEphemeralToken({
+      constraints: {
+        model: liveModelId,
+        systemInstruction: enhancedSystemPrompt,
+        responseModalities: ['AUDIO'],
+      },
     });
 
+    if (tokenResult.ok) {
+      return NextResponse.json({
+        token: tokenResult.token,
+        expiresIn: tokenResult.expiresIn, // seconds
+      });
+    }
+
+    console.error('[widget-session] Ephemeral token creation failed (no API-key fallback)', {
+      reason: tokenResult.reason,
+      status: tokenResult.status,
+      message: tokenResult.message,
+      model: liveModelId,
+      mode,
+      language,
+    });
+    return NextResponse.json(
+      { error: 'Voice session unavailable. Please try again later.' },
+      { status: 503 }
+    );
   } catch (error: any) {
     console.error('[widget-session] Unexpected error:', {
       message: error?.message,

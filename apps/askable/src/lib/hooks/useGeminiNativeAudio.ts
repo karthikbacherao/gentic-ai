@@ -8,6 +8,7 @@ import {
   StartSensitivity,
   EndSensitivity,
 } from '@google/genai';
+import { buildLiveGenAIOptions, fetchGeminiLiveToken } from '@repo/lib/gemini/live-token-client';
 import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import { sendLiveTextInput } from '@/lib/gemini-live/live-audio';
 // note: avoid Node-only imports; this hook runs in the browser
@@ -266,16 +267,13 @@ export function useGeminiNativeAudio(options?: UseGeminiNativeAudioOptions) {
   const connect = useCallback(
     async (turns?: string | string[], modelOverride?: string) => {
       try {
-        if (!process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY) {
-          throw new Error('Missing GEMINI_API_KEY');
-        }
-
         setStatus('connecting');
         setError(null);
         audioPartsRef.current = [];
         responseQueueRef.current = [];
 
-        const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY });
+        const liveToken = await fetchGeminiLiveToken();
+        const ai = new GoogleGenAI(buildLiveGenAIOptions(liveToken));
         const model = modelOverride || defaultModel;
 
         const config = {

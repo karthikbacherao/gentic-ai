@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GoogleGenAI, Modality } from '@google/genai';
+import { buildLiveGenAIOptions, fetchGeminiLiveToken } from '@repo/lib/gemini/live-token-client';
 import { ASKABLE_DEMO_MODEL_ID, ASKABLE_AGENT_SYSTEM_PROMPT } from '@/lib/config/ai';
 import { useConversationTracker, generateSessionId, getVisitorInfo } from '@/lib/conversation-tracker';
 
@@ -83,11 +84,6 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
 
   const connect = useCallback(async () => {
     if (typeof window === 'undefined') return;
-    if (!process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY) {
-      setError('Missing NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY');
-      console.error('[useGeminiLiveTextV2] Missing NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY');
-      return;
-    }
     try {
       setStatus('connecting');
       console.debug('[useGeminiLiveTextV2] Connecting to Gemini Live...', { modelId: resolvedModelId });
@@ -100,7 +96,8 @@ Please provide a helpful, engaging response that demonstrates Askable's capabili
       outputNode.connect(outputAudioContext.destination);
       nextStartTimeRef.current = outputAudioContext.currentTime;
 
-      const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY });
+      const liveToken = await fetchGeminiLiveToken();
+      const ai = new GoogleGenAI(buildLiveGenAIOptions(liveToken));
       const session = await ai.live.connect({
         model: resolvedModelId,
         config: {

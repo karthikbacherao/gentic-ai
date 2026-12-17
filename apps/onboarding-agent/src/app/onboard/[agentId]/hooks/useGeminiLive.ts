@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GoogleGenAI, Modality, Type } from '@google/genai';
+import { buildLiveGenAIOptions, fetchGeminiLiveToken } from '@repo/lib/gemini/live-token-client';
 
 type LiveStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
@@ -28,13 +29,6 @@ export function useGeminiLive(
 
   const connect = useCallback(async () => {
     if (typeof window === 'undefined') return;
-    if (!process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY) {
-      const errorMsg = 'Missing NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY';
-      setError(errorMsg);
-      onError?.(errorMsg);
-      console.error('[useGeminiLive] Missing NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY');
-      return;
-    }
 
     try {
       setStatus('connecting');
@@ -47,7 +41,8 @@ export function useGeminiLive(
       outputNode.connect(outputAudioContext.destination);
       nextStartTimeRef.current = outputAudioContext.currentTime;
 
-      const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY });
+      const liveToken = await fetchGeminiLiveToken();
+      const ai = new GoogleGenAI(buildLiveGenAIOptions(liveToken));
       const session = await ai.live.connect({
         model: modelId,
         config: {

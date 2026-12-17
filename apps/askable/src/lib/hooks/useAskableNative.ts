@@ -11,6 +11,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { GoogleGenAI, LiveServerMessage, Session } from '@google/genai';
+import { buildLiveGenAIOptions, fetchGeminiLiveToken } from '@repo/lib/gemini/live-token-client';
 import { getNativeAudioLiveModelResource } from '@/lib/config/ai';
 import {
   buildLiveAudioConnectConfig,
@@ -193,11 +194,8 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
 
   const connect = useCallback(async () => {
     try {
-      const effectiveApiKey =
-        apiKey || process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY;
-      if (!effectiveApiKey) {
-        throw new Error('Missing GEMINI_API_KEY');
-      }
+      // Host-provided ephemeral token, else mint one from this app's server route (T12).
+      const effectiveApiKey = apiKey || (await fetchGeminiLiveToken());
       logger.debug('useAskableNative: setting status to connecting', {
         language,
       });
@@ -205,7 +203,7 @@ export function useAskableNative(options: UseAskableNativeOptions = {}) {
       setError(null);
       ensureOutputContext();
 
-      const client = new GoogleGenAI({ apiKey: effectiveApiKey });
+      const client = new GoogleGenAI(buildLiveGenAIOptions(effectiveApiKey));
 
       // Choose voice based on language:
       // - Default: "Orus" for English

@@ -58,7 +58,7 @@ describe('POST /api/askable/widget-session', () => {
       ...originalEnv,
       NODE_ENV: 'test',
       GOOGLE_GENERATIVE_AI_API_KEY: 'test-api-key',
-      GCP_PROJECT_ID: '', // force API-key fallback path
+      GCP_PROJECT_ID: 'project-123',
     };
 
     getAgentConfigMock.mockResolvedValue({
@@ -74,7 +74,12 @@ describe('POST /api/askable/widget-session', () => {
     incrementQuotaMock.mockResolvedValue(undefined);
     buildVoiceSessionSystemPromptMock.mockResolvedValue('ENHANCED_PROMPT');
 
-    global.fetch = originalFetch!;
+    // Default: Google authTokens:create succeeds. Individual tests override via vi.spyOn(global, 'fetch').
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ token: 'ephemeral-default', expiresIn: 300 }),
+    }) as unknown as typeof fetch;
   });
 
   afterEach(() => {
@@ -236,7 +241,7 @@ describe('POST /api/askable/widget-session', () => {
     expect(data.systemPrompt).toBeUndefined();
   });
 
-  it('falls back to API key when ephemeral token creation fails', async () => {
+  it('fails closed (503) and never returns the API key when ephemeral token creation fails (T12)', async () => {
     process.env.GCP_PROJECT_ID = 'project-123';
     const fetchMock = vi
       .spyOn(global, 'fetch')
@@ -255,13 +260,31 @@ describe('POST /api/askable/widget-session', () => {
     });
 
     const res = await POST(req);
-    const data = await res.json();
+    const raw = await res.text();
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
     expect(fetchMock).toHaveBeenCalled();
-    expect(data.token).toBe('test-api-key');
-    expect(data.systemPrompt).toBe('ENHANCED_PROMPT');
-    expect(data.note).toContain('Using API key directly');
+    expect(raw).not.toContain('test-api-key');
+    expect(JSON.parse(raw).token).toBeUndefined();
+  });
+
+  it('fails closed (503) when GCP_PROJECT_ID is not configured instead of returning the API key (T12)', async () => {
+    process.env.GCP_PROJECT_ID = '';
+    const fetchMock = vi.spyOn(global, 'fetch');
+
+    const req = buildRequest({
+      siteId: 'site-1',
+      fingerprint: 'fp-no-project',
+      language: 'en',
+      mode: 'live',
+    });
+
+    const res = await POST(req);
+    const raw = await res.text();
+
+    expect(res.status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(raw).not.toContain('test-api-key');
   });
 
   it('prefers presalesContext over sqlContext when both are provided', async () => {

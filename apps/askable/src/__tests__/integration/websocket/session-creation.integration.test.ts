@@ -87,82 +87,87 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
     }
   });
 
+  /**
+   * T12: widget-session never returns the long-lived API key. Mock Google's authTokens:create and
+   * capture the (server-side) system prompt that is embedded into the ephemeral token.
+   */
+  function stubEphemeralTokenEndpoint() {
+    const original = {
+      projectId: process.env.GCP_PROJECT_ID,
+      credentials: process.env.GOOGLE_CREDENTIALS,
+    };
+    process.env.GCP_PROJECT_ID = 'integration-test-project';
+    delete process.env.GOOGLE_CREDENTIALS;
+
+    const prompts: string[] = [];
+    const underlyingFetch = globalThis.fetch.bind(globalThis);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('authTokens:create')) {
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        prompts.push(body?.config?.liveConnectConstraints?.system_instruction?.parts?.[0]?.text ?? '');
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ token: 'ephemeral-it-token', expiresIn: 600 }),
+        } as Response;
+      }
+      return underlyingFetch(input, init);
+    });
+
+    return {
+      fetchMock,
+      prompts,
+      restore: () => {
+        fetchMock.mockRestore();
+        if (original.projectId === undefined) delete process.env.GCP_PROJECT_ID;
+        else process.env.GCP_PROJECT_ID = original.projectId;
+        if (original.credentials !== undefined) process.env.GOOGLE_CREDENTIALS = original.credentials;
+      },
+    };
+  }
+
   describe('IT-WS-001: Widget session creation (valid siteId)', () => {
-    it('should return 200 with token and systemPrompt for valid siteId', async () => {
-      const requestBody = {
-        siteId: testSiteId,
-        fingerprint: testFingerprint,
-        language: 'en',
-      };
+    it('should return 200 with an ephemeral token (never the API key) for valid siteId', async () => {
+      const stub = stubEphemeralTokenEndpoint();
+      try {
+        const request = new NextRequest('http://localhost:3000/api/askable/widget-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: testOrigin },
+          body: JSON.stringify({ siteId: testSiteId, fingerprint: testFingerprint, language: 'en' }),
+        });
 
-      const request = new NextRequest('http://localhost:3000/api/askable/widget-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: testOrigin,
-        },
-        body: JSON.stringify(requestBody),
-      });
+        const response = await widgetSessionPOST(request);
+        const raw = await response.text();
+        const data = JSON.parse(raw);
 
-      const response = await widgetSessionPOST(request);
-      const data = await response.json();
-
-      expect(response.status).toBe(200);
-      expect(data).toHaveProperty('token');
-      expect(data).toHaveProperty('systemPrompt');
-      // sessionId may or may not be present depending on response format
-      expect(typeof data.token).toBe('string');
-      expect(typeof data.systemPrompt).toBe('string');
-      expect(data.systemPrompt.length).toBeGreaterThan(0);
+        expect(response.status).toBe(200);
+        expect(data.token).toBe('ephemeral-it-token');
+        expect(raw).not.toContain(process.env.GOOGLE_GENERATIVE_AI_API_KEY as string);
+        // System prompt is embedded server-side in the token, not returned to the client.
+        expect(data.systemPrompt).toBeUndefined();
+        expect(stub.prompts[0].length).toBeGreaterThan(0);
+      } finally {
+        stub.restore();
+      }
     });
 
-    it('should return token and systemPrompt in response', async () => {
-      const requestBody = {
-        siteId: testSiteId,
-        fingerprint: testFingerprint,
-        language: 'en',
-      };
+    it('should include language instructions in the server-side system prompt', async () => {
+      const stub = stubEphemeralTokenEndpoint();
+      try {
+        const request = new NextRequest('http://localhost:3000/api/askable/widget-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: testOrigin },
+          body: JSON.stringify({ siteId: testSiteId, fingerprint: testFingerprint, language: 'hi' }),
+        });
 
-      const request = new NextRequest('http://localhost:3000/api/askable/widget-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: testOrigin,
-        },
-        body: JSON.stringify(requestBody),
-      });
+        const response = await widgetSessionPOST(request);
 
-      const response = await widgetSessionPOST(request);
-      const data = await response.json();
-
-      // Token can be either ephemeral token or API key (fallback)
-      expect(data.token).toBeDefined();
-      expect(typeof data.token).toBe('string');
-      expect(data.systemPrompt).toBeDefined();
-      expect(typeof data.systemPrompt).toBe('string');
-    });
-
-    it('should include language in systemPrompt when language is provided', async () => {
-      const requestBody = {
-        siteId: testSiteId,
-        fingerprint: testFingerprint,
-        language: 'hi',
-      };
-
-      const request = new NextRequest('http://localhost:3000/api/askable/widget-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: testOrigin,
-        },
-        body: JSON.stringify(requestBody),
-      });
-
-      const response = await widgetSessionPOST(request);
-      const data = await response.json();
-
-      expect(response.status).toBe(200);
-      expect(data.systemPrompt.toLowerCase()).toContain('hindi');
+        expect(response.status).toBe(200);
+        expect(stub.prompts[0].toLowerCase()).toContain('hindi');
+      } finally {
+        stub.restore();
+      }
     });
 
     it('should return ephemeral token when GCP project is configured', async () => {
@@ -222,7 +227,7 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
       }
     });
 
-    it('falls back to API key when ephemeral token creation fails', async () => {
+    it('fails closed with 503 and never returns the API key when ephemeral token creation fails (T12)', async () => {
       const originalProjectId = process.env.GCP_PROJECT_ID;
       const originalApiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
       const originalGoogleCredentials = process.env.GOOGLE_CREDENTIALS;
@@ -245,33 +250,23 @@ describe('WebSocket Session Creation Integration Tests (IT-2)', () => {
         return underlyingFetch(input, init);
       });
 
-      const requestBody = {
-        siteId: testSiteId,
-        fingerprint: `${testFingerprint}-fallback`,
-        language: 'en',
-        mode: 'live',
-      };
-
-      const request = new NextRequest(
-        'http://localhost:3000/api/askable/widget-session',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Origin: testOrigin,
-          },
-          body: JSON.stringify(requestBody),
-        },
-      );
+      const request = new NextRequest('http://localhost:3000/api/askable/widget-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: testOrigin },
+        body: JSON.stringify({
+          siteId: testSiteId,
+          fingerprint: `${testFingerprint}-fallback`,
+          language: 'en',
+          mode: 'live',
+        }),
+      });
 
       const response = await widgetSessionPOST(request);
-      const data = await response.json();
+      const raw = await response.text();
 
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(503);
       expect(fetchMock).toHaveBeenCalled();
-      expect(data.token).toBe('integration-test-api-key');
-      expect(typeof data.systemPrompt).toBe('string');
-      expect(data.note).toContain('Using API key directly');
+      expect(raw).not.toContain('integration-test-api-key');
 
       fetchMock.mockRestore();
       process.env.GCP_PROJECT_ID = originalProjectId;
