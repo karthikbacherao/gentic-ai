@@ -17,14 +17,15 @@ import {
   GridActionsCellItem,
   GridRowEditStopReasons,
 } from '@mui/x-data-grid';
-import {
-  randomCreatedDate,
-  randomTraderName,
-  randomId,
-  randomArrayItem,
-} from '@mui/x-data-grid-generator';
 import { Typography, Button, Select, Collapse, MenuItem, Chip, Box } from '@mui/material';
 
+/** Local id helper — avoids @mui/x-data-grid-generator (pulls commercial Pro/Premium). */
+function randomId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `id-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+}
 
 function CustomToolbar(props) {
 
