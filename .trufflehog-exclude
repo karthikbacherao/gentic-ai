@@ -1,0 +1,11 @@
+# Regexes (one per line) excluded from trufflehog CI scans.
+node_modules/
+\.next/
+/dist/
+/coverage/
+package-lock\.json$
+playwright-report
+test-results/
+\.nyc_output/
+rnnoise/build/
+rnnoise/vendor/.*\.o$

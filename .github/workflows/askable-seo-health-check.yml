@@ -16,6 +16,8 @@ jobs:
   seo-health-check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Fork-safe (T23): never hit production Askable from a fork.
+    if: github.event.repository.fork == false
     env:
       SEO_BASE_URL: https://askable.gentic.in
 

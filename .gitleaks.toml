@@ -1,0 +1,16 @@
+# Gitleaks config for monorepo OSS CI (T23).
+# Allowlist placeholder env examples only — never allow real secret files.
+
+title = "gentic-app-base-2"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholder env templates and samples"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/).*\.env\.sample$''',
+  '''(^|/)env/.*\.env\.sample$''',
+  '''(^|/)wm\.development\.env\.sample$''',
+]

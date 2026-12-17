@@ -1,0 +1,62 @@
+# T23 — PR / main CI (lint surface deferred; typecheck + unit tests).
+# Fork-safe: pull_request (not pull_request_target); contents:read only; no org secrets;
+# does not call production URLs.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-and-test:
+    name: Typecheck and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Guard - no secrets in NEXT_PUBLIC_* (T12)
+        run: node scripts/check-no-public-secrets.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run generate --workspace=@repo/database
+
+      - name: Typecheck starter + mvp-app-template
+        run: |
+          npm run typecheck --workspace=gentic-starter
+          npm run typecheck --workspace=mvp-app-template
+
+      - name: Unit tests — gentic-starter
+        run: npm test --workspace=gentic-starter
+
+      - name: Unit tests — @repo/integrations
+        run: npm test --workspace=@repo/integrations
+
+      - name: Unit tests — workflow-manager
+        run: npm test --workspace=workflow-manager
+
+      - name: Unit tests — @repo/lib (wm)
+        run: npm run test --workspace=@repo/lib -- --run src/gentic/wm/
+
+      - name: Unit tests — @repo/lib (gemini live tokens, T12)
+        run: npm run test --workspace=@repo/lib -- --run src/gemini/
