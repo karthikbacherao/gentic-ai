@@ -166,7 +166,19 @@ rlse/                      Release docs, PRDs, and feature design docs
 
 ## Getting started
 
-**Requirements:** Node.js 20+ and npm 9+.
+**Requirements:** Node.js 20+, npm 9+, and PostgreSQL for Prisma apps.
+Redis is required only for features that use it.
+
+Production Gentic and Askable services (`*.gentic.in`) are out of scope for
+a local clone. Do not point a development checkout at production credentials.
+
+Copy placeholder env files and fill them locally (never commit real values):
+
+```bash
+cp packages/database/.env.example packages/database/.env.development
+cp apps/askable/.env.example apps/askable/.env.development
+# repeat for other apps you run; see each app README
+```
 
 ```bash
 npm install
@@ -174,6 +186,12 @@ npm run db:migrate:dev
 npm run db:seed:dev
 npm run tmux:dev    # or: npm run dev
 ```
+
+`apps/gentic-starter` can start with `STARTER_DB_MODE=memory` and does not
+need Postgres for a first run.
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md),
+and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
 
 Useful scripts from the repo root:
 

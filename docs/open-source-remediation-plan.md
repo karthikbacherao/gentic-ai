@@ -39,7 +39,7 @@ Master checklist. Use **Status** as you execute (`Todo` → `In progress` → `D
 | T19 | Strip private / customer / infra content | Execute [§2.3 decisions](#23-t19-exclude-inventory-private--customer--infra): exclude `.cursor`/PRD/prompts/auth PDF/binaries/historical dumps; keep customers/rlse/internal/artifacts/infra; redact emails/GCP/DB/ILB + customer e2e via env | Public tree matches recorded keep/exclude/redact decisions; no live secrets/IDs | Todo |
 | T20 | Ship complete `.env.example` files | Placeholders/empty values only for every public app; document required vars | Contributors know every required secret name without seeing real values | Done |
 | T21 | Create public repository (keep history) | **Chosen: include commit history** — `git filter-repo` purge/rewrite per [§3.4 inventory table](#34-history-rewrite-inventory-known-secrets--pii--sensitive-paths); new remote; never push unrewritten history | Public remote retains rewritten history with zero known secret blobs | Done |
-| T22 | Add contributor docs | Public README quickstart, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY.md, issue/PR templates | External contributors can onboard and report vulns safely | Todo |
+| T22 | Add contributor docs | Public README quickstart, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY.md, issue/PR templates | External contributors can onboard and report vulns safely | Done |
 | T23 | Add CI with secret scanning | PR CI: typecheck + unit tests (`.github/workflows/ci.yml`); gitleaks + trufflehog (`.github/workflows/secret-scan.yml`); fork-safe (no prod secrets on `pull_request`) | Secrets and broken builds caught before merge | Done |
 | T24 | Run pre-publish gate | gitleaks + trufflehog + pattern greps; blank-machine clone/install/test; manual file-list review | Gate checklist signed off; repo may go public | Todo |
 | T25 | Post-publish hygiene | Keep scanners in CI; prefer ephemeral tokens; rotate high-value keys periodically | Ongoing safe open-source maintenance | Todo |
@@ -524,7 +524,12 @@ After rewrite: verify dumps/envs gone (`git log --all -- …` empty); gitleaks +
 
 ## Phase 4 — Contributor and CI readiness
 
-### 4.1 Docs to add in the public repo
+### 4.1 Docs to add in the public repo — **Done (T22)**
+
+Added `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, root `SECURITY.md`,
+`.github/ISSUE_TEMPLATE/*`, and `.github/pull_request_template.md`.
+Root `README.md` now includes the local quickstart, env-copy steps,
+and the note that production `*.gentic.in` services are out of scope.
 
 | Doc | Purpose |
 |---|---|
