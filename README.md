@@ -5,7 +5,7 @@
 <h1 align="center">Gentic AI</h1>
 
 <p align="center">
-  <strong>Voice-led agentic platform for sales, support, and operations.</strong>
+  <strong>Agentic platform for sales, support, and operations.</strong>
   <br />
   <em>@gentic</em> — agents that converse, retrieve, remember, and act under guardrails.
 </p>
@@ -25,7 +25,28 @@
 
 **Gentic AI** builds agentic systems that hold structured conversations, retrieve grounded knowledge, execute durable workflows, and coordinate with one another under explicit policy. The name is a play on **agentic** — `@gentic`.
 
-This repository is the Gentic platform monorepo. It ships **Askable by Gentic**, the customer-facing voice AI product, together with the operator dashboard, agent runtime, memory, knowledge, and workflow services that power it.
+Gentic AI has launched a core agentic platform and solutions built on that platform.
+
+### Core platform
+
+The platform gives agents conversation, retrieval, memory, durable workflows, and operator control under explicit policy.
+
+| Component | Description | Links |
+|-----------|-------------|-------|
+| **Knowledge Graph** | Graph schema, policy gates, hybrid retrieval, authorization, and reconstruction so agents answer from grounded organizational knowledge. | [Platform arch spec](./apps/askable/docs/architecture-voice-led-agents/Askable-Gentic-AI-Platform-Architecture-Spec.md) · [KG README](./packages/lib/src/gentic/kg/README.md) · [Knowledge service](./apps/knowledge-source/README.md) |
+| **Agent Memory** | Redis-backed memory nodes and links: retrieval, embeddings, reinforcement, and recency sweeps for multi-turn context. | [Platform arch spec](./apps/askable/docs/architecture-voice-led-agents/Askable-Gentic-AI-Platform-Architecture-Spec.md) · [README](./apps/agent-mem/README.md) |
+| **Workflow Manager** | Durable workflow definitions, instances, human-in-the-loop steps, and Workflow-as-a-Service APIs. | [Platform arch spec](./apps/askable/docs/architecture-voice-led-agents/Askable-Gentic-AI-Platform-Architecture-Spec.md) · [README](./apps/workflow-manager/README.md) |
+| **Agent Runtime** | Super / system / worker job runtime on NATS JetStream for queued agent and workflow work. | [Platform arch spec](./apps/askable/docs/architecture-voice-led-agents/Askable-Gentic-AI-Platform-Architecture-Spec.md) · [README](./apps/agent-runtime/README.md) |
+| **Operator dashboard** | Console for auth, tenancy, agents, knowledge, and workflows. | [Platform arch spec](./apps/askable/docs/architecture-voice-led-agents/Askable-Gentic-AI-Platform-Architecture-Spec.md) · [README](./apps/dashboard/README.md) · [Build plan](./apps/dashboard/docs/Gentic-Dashboard-Build-Plan.md) |
+
+### Solutions built with the platform
+
+| Solution | Description | Links |
+|----------|-------------|-------|
+| **Askable** | Voice and text agents for websites and telephony: support, lead qualification, scheduling, and catalog-grounded journeys, with human handoff. | [README](./apps/askable/README.md) · [Live product](https://askable.gentic.in/) |
+| **LaunchOS** | AI startup co-pilot that takes early-stage founders from idea to paying customers with a step-by-step launch checklist and Founder Fit workspace. | [README](./apps/startup-studio/README.md) · [Live product](https://launchos.gentic.in/) |
+
+This repository is the Gentic platform monorepo. It ships the core platform services and the solutions that run on them.
 
 Askable deploys voice and text agents on websites and telephony for:
 
