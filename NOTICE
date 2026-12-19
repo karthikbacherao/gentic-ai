@@ -1,0 +1,29 @@
+Gentic AI
+Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
+
+This product is licensed under the MIT License (see LICENSE).
+
+Third-party software
+--------------------
+
+This repository vendors or depends on software that is not covered by the
+project MIT license. Those components keep their original licenses.
+
+RNNoise (BSD-3-Clause)
+  Vendored source and license texts:
+    apps/askable/vendor/rnnoise/LICENSE
+    apps/askable/vendor/rnnoise/COPYING
+    apps/askable/src/lib/native/rnnoise/vendor/rnnoise/src/LICENSE
+    apps/askable/src/lib/native/rnnoise/build/LICENSE
+  Copyright holders include Jean-Marc Valin, Amazon, Mozilla,
+  Xiph.Org Foundation, and Mark Borgerding.
+
+@cursor/sdk (proprietary, optional)
+  Used only by apps/gentic-studio for Cursor Cloud Agents. Studio core
+  runs without it. See apps/gentic-studio/README.md. Do not redistribute
+  @cursor/sdk under this repository's MIT license.
+
+npm dependencies
+  Other third-party packages are installed from npm and retain the
+  licenses declared by their publishers. Review package metadata and
+  node_modules license files before redistribution.

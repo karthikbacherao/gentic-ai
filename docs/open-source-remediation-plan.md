@@ -6,7 +6,7 @@
 
 **Publish scope decision (T15 — Done):** **Option C — complete monorepo**, including **gentic-studio** and all other apps/packages in this tree.
 
-Still required before public: scrub secrets/PII/customer/infra content (**T19**) and OSS license (**T16**) — do **not** push this repo’s existing git history as-is without the **T21** / §3.4 rewrite. (**T14**, **T15**, **T17**, and **T21** are Done.)
+Still required before public: scrub secrets/PII/customer/infra content (**T19**) — do **not** push this repo’s existing git history as-is without the **T21** / §3.4 rewrite. (**T14**, **T15**, **T16**, **T17**, and **T21** are Done.)
 
 **Publish history decision (T21 — Done):** **Include commit history** — rewrite with `git filter-repo` (purge secret/PII blobs per [§3.4](#34-history-rewrite-inventory-known-secrets--pii--sensitive-paths)), then publish the rewritten history to a new remote. Fresh history-free extract is not the chosen path.
 
@@ -22,7 +22,7 @@ Master checklist. Use **Status** as you execute (`Todo` → `In progress` → `D
 | T02 | Rotate Upstash Redis credentials | Rotate token for `divine-robin-25580` (and any other Upstash keys in history); update local env | Hardcoded/historical Redis tokens unusable | Done |
 | T03 | Rotate AI provider keys | Rotate OpenAI, Anthropic, Gemini/Google API keys; disable long-lived browser-exposed Gemini keys | Provider keys rotated; no long-lived key in client bundles | Done |
 | T04 | Rotate Stripe / OAuth / NEXTAUTH secrets | Rotate Stripe secret + webhook secret; Google/GitHub OAuth secrets; `NEXTAUTH_SECRET` | Payment and login secrets rotated; webhooks reconfigured | Done |
-| T05 | Rotate SaaS / CRM / telephony keys | Rotate Twilio, Exotel, HubSpot, Lemlist, MailerLite, SendGrid, Resend, Calendly, Cal.com, Salesforce, Zoho, Firecrawl, Trigger.dev, LangSmith, Hume, SerpAPI, Loggly | All third-party integrations use new credentials | In progress |
+| T05 | Rotate SaaS / CRM / telephony keys | Rotate Twilio, Exotel, HubSpot, Lemlist, MailerLite, SendGrid, Resend, Calendly, Cal.com, Salesforce, Zoho, Firecrawl, Trigger.dev, LangSmith, Hume, SerpAPI, Loggly | All third-party integrations use new credentials | Done |
 | T06 | Rotate internal service tokens | Rotate `PLATFORM_PROVISION_SECRET`, `STUDIO_SERVICE_TOKEN`, Askable/WM/agent-mem tokens, JWT signing secrets; invalidate sessions | Service-to-service auth uses new secrets; old tokens rejected | Done |
 | T07 | Remove DB password from Dockerfiles | Delete `DATABASE_URL=${…:-postgres://…password…}` defaults in knowledge-source and dashboard Dockerfiles; require ARG/runtime env | Dockerfiles contain no credentials; builds fail closed without secrets | Done |
 | T08 | Remove hardcoded Upstash client | Change `packages/lib/src/redis/index.js` to read URL/token from env and throw if missing | No Redis credentials in source | Done |
@@ -33,7 +33,7 @@ Master checklist. Use **Status** as you execute (`Todo` → `In progress` → `D
 | T13 | Tighten ignore rules | Extend `.gitignore` / `.dockerignore` for keys, certs, service accounts, dumps, test reports, `.trigger/` | Accidental commits/builds of secrets and junk blocked | Done |
 | T14 | Decide PII dump / GDPR-DPDP response | Legal review of historical `gentic_data.sql`; document notify decision; purge dumps from git history via `filter-repo` (required — T21 keeps rewritten history) | Documented legal decision; dumps absent from any public history | Done |
 | T15 | Choose publish scope | **Chosen: complete monorepo (incl. gentic-studio)** — scrub customer/infra secrets; publish with rewritten commit history (T21) | Written scope decision; full tree intended for public after scrub | Done |
-| T16 | Replace proprietary license | Pick MIT or Apache-2.0; replace `LICENSE`/`COPYRIGHT`; set `package.json` `license`; add `NOTICE` | Public repo is legally open-source | Todo |
+| T16 | Replace proprietary license | Pick MIT or Apache-2.0; replace `LICENSE`/`COPYRIGHT`; set `package.json` `license`; add `NOTICE` | Public repo is legally open-source | Done |
 | T17 | Resolve commercial dependencies | Remove `@mui/x-data-grid-generator` (pulls Pro/Premium); drop Pro theme type imports; replace `randomId` helpers; `@cursor/sdk` optional; keep RNNoise LICENSE | Public consumers are not forced into unlicensed commercial deps | Done |
 | T18 | Scrub starter for local-first OSS | Local DB default; optional hosted platform; env-driven demo creds; sanitize remotes/brand/personal paths | Fresh clone runs without production Gentic credentials | Done |
 | T19 | Strip private / customer / infra content | Execute [§2.3 decisions](#23-t19-exclude-inventory-private--customer--infra): exclude `.cursor`/PRD/prompts/auth PDF/binaries/historical dumps; keep customers/rlse/internal/artifacts/infra; redact emails/GCP/DB/ILB + customer e2e via env | Public tree matches recorded keep/exclude/redact decisions; no live secrets/IDs | Todo |
@@ -199,16 +199,17 @@ Unauthenticated “internal”, “dev”, playground, debug, or admin routes on
 4. **T14 / T21:** must `filter-repo` rewrite (keep history; purge SQL dumps + historical secrets); never push current history raw. (**Done**)
 5. **T20:** `.env.example` for every runnable app in the monorepo. (**Done**)
 
-### 1.2 License
+### 1.2 License — **Done (T16)**
 
-Current `LICENSE` / `COPYRIGHT` are proprietary (“All rights reserved”).
+**Chosen: MIT.** Applied at the repository root:
 
-1. Choose **MIT** or **Apache-2.0** for the public extract.
-2. Replace `LICENSE` (and `COPYRIGHT` if shipped).
-3. Set `"license"` on each published `package.json`.
-4. Add `NOTICE` for third-party attributions (e.g. RNNoise BSD-3 if included).
-5. Update README badge / License section; remove “Proprietary / confidential” language.
-6. Strip or rewrite per-file proprietary copyright headers on files that ship publicly.
+1. Replaced `LICENSE` with the MIT License.
+2. Rewrote `COPYRIGHT` to point at MIT + `NOTICE`.
+3. Set `"license": "MIT"` on the root `package.json`.
+4. Added `NOTICE` for third-party attributions (RNNoise BSD-3, optional `@cursor/sdk`).
+5. Updated the root README badge / License section.
+
+Workspace `package.json` `license` fields and per-file proprietary headers were left unchanged.
 
 ### 1.3 Dependency license blockers
 
@@ -451,7 +452,7 @@ Canonical list for T21 `git filter-repo`. **Action:** `purge` = drop path from a
 | Historical blobs in `packages/lib/src/redis/index.js` | Secrets in source | Hardcoded Upstash URL + token (`divine-robin-25580`) | replace-text (URL/token) | HEAD fixed (T08) |
 | Historical blobs in `apps/knowledge-source/src/lib/supabase.ts` | Secrets in source | Hardcoded Supabase URL + JWT | replace-text | HEAD fixed (T09) |
 | Historical blobs in `apps/askable/src/lib/jwt.ts` / `jwt.js` | Weak secret | `'change-me-in-production'` fallback (and any real JWT values if present) | replace-text | HEAD fixed (T10) |
-| Any historical `NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY=…` / `AIza…` / `sk-…` / `sk_live_…` / `postgres://…:…@` | Secrets in source | Provider keys & DB URLs committed in code or configs | replace-text (gitleaks findings) | Ongoing (T05; T03, T04, T06, T12 Done) |
+| Any historical `NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY=…` / `AIza…` / `sk-…` / `sk_live_…` / `postgres://…:…@` | Secrets in source | Provider keys & DB URLs committed in code or configs | replace-text (gitleaks findings) | Ongoing (Phase 0 rotations Done for T01–T06; remaining replace-text via T19/T21) |
 | Strings: GCP project `gentic-451209`, host `db.gentic.in`, internal IPs | Infra identifiers | Live infra map in docs/scripts/k8s | replace-text → placeholders | Present in tree (T19) |
 | Employee / personal emails hardcoded in SEO/workflow docs | PII | Personal contact data | replace-text or purge file | Audit at T19 |
 

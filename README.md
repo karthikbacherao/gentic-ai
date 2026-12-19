@@ -16,7 +16,7 @@
   <img alt="Node.js" src="https://img.shields.io/badge/node-%3E%3D20-22C55E" />
   <img alt="Turbo" src="https://img.shields.io/badge/monorepo-Turbo-0EA5E9" />
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-15-14B8A6" />
-  <img alt="License" src="https://img.shields.io/badge/license-Proprietary-64748B" />
+  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22C55E" /></a>
 </p>
 
 ---
@@ -192,6 +192,7 @@ App-specific setup, env vars, and deploy notes are in each app README.
 
 ## License
 
-Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd. All rights reserved.
+Copyright (c) 2026 Cogentic Cognitive Solutions Pvt Ltd.
 
-This repository is proprietary and confidential. See [LICENSE](./LICENSE) and [COPYRIGHT](./COPYRIGHT).
+This repository is licensed under the [MIT License](./LICENSE). See also
+[COPYRIGHT](./COPYRIGHT) and [NOTICE](./NOTICE) for third-party attributions.

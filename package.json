@@ -1,6 +1,7 @@
 {
   "name": "gentic-app-base-2",
   "version": "0.2",
+  "license": "MIT",
   "private": true,
   "workspaces": [
     "apps/*",
