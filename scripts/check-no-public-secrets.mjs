@@ -27,7 +27,7 @@ const ALLOWED = new Map([
 const FORBIDDEN_PROVIDER = /NEXT_PUBLIC_[A-Z0-9_]*(GEMINI|GOOGLE_GENERATIVE|GOOGLE_GENAI|GOOGLE_AI|OPENAI|ANTHROPIC|GROQ|MISTRAL|XAI|PERPLEXITY|FIRECRAWL|ELEVEN|DEEPGRAM|STRIPE_SECRET|DATABASE|SERVICE_ROLE)[A-Z0-9_]*/g;
 const SECRET_SUFFIX = /NEXT_PUBLIC_[A-Z0-9_]*(API_KEY|SECRET|TOKEN|PASSWORD|PRIVATE)[A-Z0-9_]*/g;
 
-/** Paths not scanned (docs describe the rule; tests assert it; committed widget bundles are rebuilt at release). */
+/** Paths not scanned (docs describe the rule; tests assert it). Committed widget bundles are scanned. */
 const SKIP = [
   /^docs\//,
   /^rlse\//,
@@ -37,8 +37,6 @@ const SKIP = [
   /(^|\/)package-lock\.json$/,
   /\.lock$/,
   /^scripts\/check-no-public-secrets\.mjs$/,
-  // TODO(T12 follow-up): remove once apps/askable/public/*.js widget bundles are rebuilt.
-  /^apps\/askable\/public\/.*\.js$/,
 ];
 
 const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 1 << 28 })

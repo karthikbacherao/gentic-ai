@@ -20,10 +20,10 @@ Master checklist. Use **Status** as you execute (`Todo` → `In progress` → `D
 |---|---|---|---|---|
 | T01 | Rotate Supabase / Postgres credentials | Rotate DB passwords for every project that appeared in Dockerfiles or historical `.env*`; rotate service-role keys; re-check RLS | Old passwords/keys revoked; apps use new secrets from env/secret manager only | Done |
 | T02 | Rotate Upstash Redis credentials | Rotate token for `divine-robin-25580` (and any other Upstash keys in history); update local env | Hardcoded/historical Redis tokens unusable | Done |
-| T03 | Rotate AI provider keys | Rotate OpenAI, Anthropic, Gemini/Google API keys; disable long-lived browser-exposed Gemini keys | Provider keys rotated; no long-lived key in client bundles | In progress |
+| T03 | Rotate AI provider keys | Rotate OpenAI, Anthropic, Gemini/Google API keys; disable long-lived browser-exposed Gemini keys | Provider keys rotated; no long-lived key in client bundles | Done |
 | T04 | Rotate Stripe / OAuth / NEXTAUTH secrets | Rotate Stripe secret + webhook secret; Google/GitHub OAuth secrets; `NEXTAUTH_SECRET` | Payment and login secrets rotated; webhooks reconfigured | Done |
-| T05 | Rotate SaaS / CRM / telephony keys | Rotate Twilio, Exotel, HubSpot, Lemlist, MailerLite, SendGrid, Resend, Calendly, Cal.com, Salesforce, Zoho, Firecrawl, Trigger.dev, LangSmith, Hume, SerpAPI, Loggly | All third-party integrations use new credentials | Todo |
-| T06 | Rotate internal service tokens | Rotate `PLATFORM_PROVISION_SECRET`, `STUDIO_SERVICE_TOKEN`, Askable/WM/agent-mem tokens, JWT signing secrets; invalidate sessions | Service-to-service auth uses new secrets; old tokens rejected | Todo |
+| T05 | Rotate SaaS / CRM / telephony keys | Rotate Twilio, Exotel, HubSpot, Lemlist, MailerLite, SendGrid, Resend, Calendly, Cal.com, Salesforce, Zoho, Firecrawl, Trigger.dev, LangSmith, Hume, SerpAPI, Loggly | All third-party integrations use new credentials | In progress |
+| T06 | Rotate internal service tokens | Rotate `PLATFORM_PROVISION_SECRET`, `STUDIO_SERVICE_TOKEN`, Askable/WM/agent-mem tokens, JWT signing secrets; invalidate sessions | Service-to-service auth uses new secrets; old tokens rejected | Done |
 | T07 | Remove DB password from Dockerfiles | Delete `DATABASE_URL=${…:-postgres://…password…}` defaults in knowledge-source and dashboard Dockerfiles; require ARG/runtime env | Dockerfiles contain no credentials; builds fail closed without secrets | Done |
 | T08 | Remove hardcoded Upstash client | Change `packages/lib/src/redis/index.js` to read URL/token from env and throw if missing | No Redis credentials in source | Done |
 | T09 | Remove Supabase URL/JWT code fallbacks | Require env in `apps/knowledge-source/src/lib/supabase.ts`; no production string defaults | Supabase client cannot start without explicit env | Done |
@@ -112,8 +112,8 @@ After rotation, update only **local ignored** `.env*` / secret managers — neve
 
 **Follow-ups (not blocking publish):**
 
-- Committed widget bundles `apps/askable/public/{askable,askable-native,askable-live,widget}.js` still contain the literal `process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY` reference (no key value; no `AIza…` string is tracked). Rebuild at release; then remove the `apps/askable/public` exclusion in the guard.
-- After deploy, verify the live widget and `/chat` pages work with ephemeral tokens (`v1alpha`), then revoke the old public Gemini key (T03).
+- ~~Committed widget bundles still referenced `process.env.NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY`~~ — **Done:** `askable.js` and `askable-native.js` were rebuilt (`npm run widget-build:askable` / `widget-build:askable-native`, SRI hashes regenerated); `askable-live.js` and `widget.js` never contained it. The `apps/askable/public` exclusion was removed from the guard, so bundles are now scanned. Redeploy askable so the new bundles (and SRI hashes) are served.
+- ~~After deploy, verify the live widget and `/chat` pages work with ephemeral tokens (`v1alpha`), then revoke the old public Gemini key~~ — **Done (T03)**.
 
 ### 0.4 Working-tree hygiene — **Done (T13)**
 
@@ -451,7 +451,7 @@ Canonical list for T21 `git filter-repo`. **Action:** `purge` = drop path from a
 | Historical blobs in `packages/lib/src/redis/index.js` | Secrets in source | Hardcoded Upstash URL + token (`divine-robin-25580`) | replace-text (URL/token) | HEAD fixed (T08) |
 | Historical blobs in `apps/knowledge-source/src/lib/supabase.ts` | Secrets in source | Hardcoded Supabase URL + JWT | replace-text | HEAD fixed (T09) |
 | Historical blobs in `apps/askable/src/lib/jwt.ts` / `jwt.js` | Weak secret | `'change-me-in-production'` fallback (and any real JWT values if present) | replace-text | HEAD fixed (T10) |
-| Any historical `NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY=…` / `AIza…` / `sk-…` / `sk_live_…` / `postgres://…:…@` | Secrets in source | Provider keys & DB URLs committed in code or configs | replace-text (gitleaks findings) | Ongoing (T03–T06, T12) |
+| Any historical `NEXT_PUBLIC_GOOGLE_GENERATIVE_AI_API_KEY=…` / `AIza…` / `sk-…` / `sk_live_…` / `postgres://…:…@` | Secrets in source | Provider keys & DB URLs committed in code or configs | replace-text (gitleaks findings) | Ongoing (T05; T03, T04, T06, T12 Done) |
 | Strings: GCP project `gentic-451209`, host `db.gentic.in`, internal IPs | Infra identifiers | Live infra map in docs/scripts/k8s | replace-text → placeholders | Present in tree (T19) |
 | Employee / personal emails hardcoded in SEO/workflow docs | PII | Personal contact data | replace-text or purge file | Audit at T19 |
 

@@ -14,18 +14,18 @@
     "generatedAt": "2026-06-22T04:45:27.940Z"
   },
   "askable.js": {
-    "hash": "sha384-R7vj67Kh/JqjRWfBCTitF9uaY0ytc/rSKmp7aKvwTCYs0i/oHl7eA5fWQnpbISRL",
+    "hash": "sha384-WlOkQbYQXFAe1PByHleOm6f1BIQZbc8svqF+V6JuEotzF/m1JCyFFf3wy1BvpIct",
     "algorithm": "sha384",
-    "size": 591661,
-    "lastModified": "2026-06-22T04:45:29.141Z",
-    "generatedAt": "2026-06-22T04:45:29.179Z"
+    "size": 611234,
+    "lastModified": "2026-12-17T08:02:40.034Z",
+    "generatedAt": "2026-12-17T08:02:40.078Z"
   },
   "askable-native.js": {
-    "hash": "sha384-HgzlNej8UxBNtlXaJKTNFEWGILMjaUG/bAXRN1s3459/SPT5d/xPIF7fL26w0nG9",
+    "hash": "sha384-ZiK/ADsWEnYXwyhXCMYUuHH6BMwA9Md9e1MsLlo6kze3C1Wvkyb3c7VhMpWT7Mo1",
     "algorithm": "sha384",
-    "size": 590594,
-    "lastModified": "2026-06-22T04:45:30.265Z",
-    "generatedAt": "2026-06-22T04:45:30.303Z"
+    "size": 610167,
+    "lastModified": "2026-12-17T08:02:41.178Z",
+    "generatedAt": "2026-12-17T08:02:41.233Z"
   },
   "askable-live.js": {
     "hash": "sha384-tQlLM+kcuvqTczC3fR6kh2yFiyK0tLH5ptNUw487I70/teahKctlYUbZ+9rwXb/I",
