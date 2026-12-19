@@ -4,16 +4,31 @@ import { resetWmHttpMetricsForTests, getWmHttpMetricsSnapshot } from './wm-metri
 vi.mock('@/lib/env', () => ({
   getWorkflowManagerHitlNotifyWebhookUrl: vi.fn(),
   getWorkflowManagerHitlNotifyWebhookBearer: vi.fn(),
+  getWorkflowManagerHitlNotifyIncludeResumeToken: vi.fn(() => false),
 }));
 
-import { getWorkflowManagerHitlNotifyWebhookBearer, getWorkflowManagerHitlNotifyWebhookUrl } from '@/lib/env';
-import { notifyHitlIfAwaitingFromAdvance, notifyHitlRequestedWebhook } from './wm-hitl-notify';
+import {
+  getWorkflowManagerHitlNotifyIncludeResumeToken,
+  getWorkflowManagerHitlNotifyWebhookBearer,
+  getWorkflowManagerHitlNotifyWebhookUrl,
+} from '@/lib/env';
+import {
+  notifyHitlIfAwaitingFromAdvance,
+  notifyHitlRequestedWebhook,
+} from './wm-hitl-notify';
 
 describe('wm-hitl-notify (W10)', () => {
   beforeEach(() => {
     resetWmHttpMetricsForTests();
-    vi.mocked(getWorkflowManagerHitlNotifyWebhookUrl).mockReset().mockReturnValue(undefined);
-    vi.mocked(getWorkflowManagerHitlNotifyWebhookBearer).mockReset().mockReturnValue(undefined);
+    vi.mocked(getWorkflowManagerHitlNotifyWebhookUrl)
+      .mockReset()
+      .mockReturnValue(undefined);
+    vi.mocked(getWorkflowManagerHitlNotifyWebhookBearer)
+      .mockReset()
+      .mockReturnValue(undefined);
+    vi.mocked(getWorkflowManagerHitlNotifyIncludeResumeToken)
+      .mockReset()
+      .mockReturnValue(false);
     vi.unstubAllEnvs();
   });
 
@@ -72,8 +87,15 @@ describe('wm-hitl-notify (W10)', () => {
 describe('notifyHitlIfAwaitingFromAdvance', () => {
   beforeEach(() => {
     resetWmHttpMetricsForTests();
-    vi.mocked(getWorkflowManagerHitlNotifyWebhookUrl).mockReset().mockReturnValue(undefined);
-    vi.mocked(getWorkflowManagerHitlNotifyWebhookBearer).mockReset().mockReturnValue(undefined);
+    vi.mocked(getWorkflowManagerHitlNotifyWebhookUrl)
+      .mockReset()
+      .mockReturnValue(undefined);
+    vi.mocked(getWorkflowManagerHitlNotifyWebhookBearer)
+      .mockReset()
+      .mockReturnValue(undefined);
+    vi.mocked(getWorkflowManagerHitlNotifyIncludeResumeToken)
+      .mockReset()
+      .mockReturnValue(false);
   });
 
   it('no-ops when advance has no hitlAwaiting', async () => {
@@ -107,8 +129,12 @@ describe('notifyHitlIfAwaitingFromAdvance', () => {
         },
       },
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)).toContain('"resumeTokenSha256":"deadbeef"');
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body),
+    ).toContain('"resumeTokenSha256":"deadbeef"');
     expect(getWmHttpMetricsSnapshot().hitlNotifyWebhookAttempt).toBe(1);
   });
 });

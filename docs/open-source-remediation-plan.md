@@ -41,7 +41,7 @@ Master checklist. Use **Status** as you execute (`Todo` → `In progress` → `D
 | T21 | Create public repository (keep history) | **Chosen: include commit history** — `git filter-repo` purge/rewrite per [§3.4 inventory table](#34-history-rewrite-inventory-known-secrets--pii--sensitive-paths); new remote; never push unrewritten history | Public remote retains rewritten history with zero known secret blobs | Done |
 | T22 | Add contributor docs | Public README quickstart, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY.md, issue/PR templates | External contributors can onboard and report vulns safely | Done |
 | T23 | Add CI with secret scanning | PR CI: typecheck + unit tests (`.github/workflows/ci.yml`); gitleaks + trufflehog (`.github/workflows/secret-scan.yml`); fork-safe (no prod secrets on `pull_request`) | Secrets and broken builds caught before merge | Done |
-| T24 | Run pre-publish gate | gitleaks + trufflehog + pattern greps; blank-machine clone/install/test; manual file-list review | Gate checklist signed off; repo may go public | Todo |
+| T24 | Run pre-publish gate | gitleaks + trufflehog + pattern greps; blank-machine clone/install/test; manual file-list review | Gate checklist signed off; repo may go public | In progress |
 | T25 | Post-publish hygiene | Keep scanners in CI; prefer ephemeral tokens; rotate high-value keys periodically | Ongoing safe open-source maintenance | Todo |
 | T26 | Audit public exposure of dev/internal pages & APIs | Inventory `/internal`, `/dev`, playground, debug, perf-admin, demo, and unauthenticated API routes on production hosts; require auth or disable in prod; block unauthorized API / AI / telephony usage | No unauthenticated internal/dev surface can burn paid APIs or mutate data from the public internet | Todo |
 

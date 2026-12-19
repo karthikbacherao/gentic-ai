@@ -26,10 +26,15 @@ const wmMocks = vi.hoisted(() => ({
   hasCompileErrors: vi.fn(() => false),
 }));
 
-vi.mock('@repo/lib/gentic/wm', () => ({
-  compileWorkflowWithLlm: wmMocks.compileWorkflowWithLlm,
-  hasCompileErrors: wmMocks.hasCompileErrors,
-}));
+vi.mock('@repo/lib/gentic/wm', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@repo/lib/gentic/wm')>();
+  return {
+    ...actual,
+    compileWorkflowWithLlm: wmMocks.compileWorkflowWithLlm,
+    hasCompileErrors: wmMocks.hasCompileErrors,
+  };
+});
 
 import { POST } from './route';
 
