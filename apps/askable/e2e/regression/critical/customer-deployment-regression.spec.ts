@@ -25,7 +25,10 @@ import {
 } from '../../helpers/askable-homepage-voice';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
-import { CUSTOMER_DEPLOYMENTS, CustomerDeployment } from './customer-deployments.config';
+import {
+  CustomerDeployment,
+  getCustomerDeployments,
+} from './customer-deployments.config';
 
 // Load environment variables from .env files
 const envPaths = [
@@ -755,8 +758,25 @@ Provide a brief summary (2-3 sentences) of the conversation and whether the agen
 }
 
 test.describe.serial('REG-CUST-001: Customer Deployment Regression Test', () => {
-  // Run test for each customer deployment (serially to avoid parallel timeouts and interleaved logs)
-  for (const deployment of CUSTOMER_DEPLOYMENTS) {
+  // Load after dotenv so customer URLs come from env, not source.
+  const deployments = getCustomerDeployments();
+
+  if (deployments.length === 0) {
+    test(
+      'skips when customer deployment env is unset',
+      () => {
+        test.skip(
+          true,
+          'Set ASKABLE_CUSTOMER_DEPLOYMENTS or ' +
+            'ASKABLE_CUSTOMER_E2E_URLS',
+        );
+      },
+    );
+  }
+
+  // Run test for each customer deployment (serially to avoid
+  // parallel timeouts and interleaved logs)
+  for (const deployment of deployments) {
     test(`should validate widget for ${deployment.name || deployment.url}`, async ({ page, context, browserName }, testInfo) => {
       test.setTimeout(420_000); // 7 minutes per customer (voice + AI validation)
       

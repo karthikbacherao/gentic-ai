@@ -1,57 +1,171 @@
 /**
- * Customer Deployment Configuration
- * 
- * This file contains a list of customer deployments to test.
- * Each deployment includes:
- * - url: The customer website URL where the Askable widget is deployed
- * - description: Description of the website/business for generating relevant questions
- * - siteId: Optional site ID if different from default
+ * Customer deployment configuration for regression tests.
+ *
+ * Live customer URLs and site IDs come from env so public clones
+ * do not hardcode production customer sites.
+ *
+ * ASKABLE_CUSTOMER_DEPLOYMENTS — JSON array of deployments:
+ *   [{"url":"https://example.com","name":"Example",
+ *     "description":"Demo site","siteId":"optional"}]
+ *
+ * ASKABLE_CUSTOMER_E2E_URLS — comma-separated URLs, used when the
+ * JSON env var is unset.
  */
+
+import * as dotenv from 'dotenv';
+import * as path from 'path';
 
 export interface CustomerDeployment {
   url: string;
   description: string;
   siteId?: string;
-  name?: string; // Customer/website name for logging
-  /** If true, do not fail the test when connection fails due to recording unsupported (e.g. NotSupportedError in iframe/cross-origin). */
+  name?: string;
+  /**
+   * If true, do not fail the test when connection fails due to
+   * recording unsupported (e.g. NotSupportedError in iframe).
+   */
   skipIfRecordingUnsupported?: boolean;
 }
 
-/* {
-    url: 'https://thementorsweb.com',
-    description: `Discover the World Through Language. Join over 40,000 students who have transformed their lives by learning new languages with India's premier language education platform.`,
-    name: 'The Mentors Web',
-  }, */
-export const CUSTOMER_DEPLOYMENTS: CustomerDeployment[] = [ 
-  {
-    url: 'https://www.gentic.in',
-    description: 'Gentic provides workforce automation and management software solutions for businesses, enhancing productivity and operational efficiency through smart scheduling, reporting, and analytics tools.',
-    name: 'Gentic Website',
-    skipIfRecordingUnsupported: true, // Widget can hit NotSupportedError when starting recording (e.g. context/iframe)
-  },
-/*
-  {
-    url: 'https://www.gentic.in',
-    description: 'Askable is an AI-powered customer support and sales assistant platform. It helps businesses provide instant, intelligent responses to customer inquiries 24/7 using voice AI technology.',
-    name: 'Askable Homepage',
-  },
- {
-    url: 'https://vvgc.org',
-    description: 'vvgc.org serves as the digital home for the Vaidica Vidhya Ganapathi Center, a spiritual hub with locations in San Martin and San Jose, California, dedicated to preserving Vedic traditions and Sanatana Dharma. The site provides devotees with essential information regarding daily temple timings, pooja services, and community initiatives like their Goshala and the Maha Prasadam (Anna Dhanam) program.',
-    name: 'Vaidica Vidhya Ganapathi Center',
-  },
-	{
-    url: 'https://www.gentic.in',
-    description: 'Gentic provides workforce automation and management software solutions for businesses, enhancing productivity and operational efficiency through smart scheduling, reporting, and analytics tools.',
-    name: 'Gentic Homepage',
-    skipIfRecordingUnsupported: true, // Widget can hit NotSupportedError when starting recording (e.g. context/iframe)
-  },
-*/
-  // Add more customer deployments here
-  // Example:
-  // {
-  //   url: 'https://example-customer.com',
-  //   description: 'E-commerce website selling electronics and gadgets. Focuses on customer support, product recommendations, and order tracking.',
-  //   name: 'Example Electronics Store',
-  // },
-];
+function loadAskableEnv(): void {
+  const roots = [
+    process.cwd(),
+    path.resolve(process.cwd(), 'apps/askable'),
+  ];
+
+  for (const root of roots) {
+    dotenv.config({
+      path: path.join(root, '.env.development'),
+    });
+    dotenv.config({
+      path: path.join(root, '.env'),
+    });
+  }
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === 'http:' ||
+      parsed.protocol === 'https:'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function optionalString(
+  value: unknown,
+): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+function parseDeployment(
+  raw: unknown,
+  index: number,
+): CustomerDeployment {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error(
+      `ASKABLE_CUSTOMER_DEPLOYMENTS[${index}] must be an object`,
+    );
+  }
+
+  const item = raw as Record<string, unknown>;
+  const url = optionalString(item.url) ?? '';
+  if (!url || !isHttpUrl(url)) {
+    throw new Error(
+      `ASKABLE_CUSTOMER_DEPLOYMENTS[${index}].url ` +
+        'must be an http(s) URL',
+    );
+  }
+
+  const description =
+    optionalString(item.description) ??
+    `Customer deployment ${url}`;
+  const name =
+    optionalString(item.name) ?? new URL(url).hostname;
+  const siteId = optionalString(item.siteId);
+  const skipIfRecordingUnsupported =
+    item.skipIfRecordingUnsupported === true;
+
+  return {
+    url,
+    description,
+    name,
+    siteId,
+    skipIfRecordingUnsupported,
+  };
+}
+
+function parseDeploymentsJson(
+  json: string,
+): CustomerDeployment[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    throw new Error(
+      'ASKABLE_CUSTOMER_DEPLOYMENTS must be valid JSON',
+    );
+  }
+
+  if (!Array.isArray(parsed)) {
+    throw new Error(
+      'ASKABLE_CUSTOMER_DEPLOYMENTS must be a JSON array',
+    );
+  }
+
+  return parsed.map(parseDeployment);
+}
+
+function parseUrlList(value: string): CustomerDeployment[] {
+  return value
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .map((url, index) => {
+      if (!isHttpUrl(url)) {
+        throw new Error(
+          `ASKABLE_CUSTOMER_E2E_URLS[${index}] ` +
+            'must be an http(s) URL',
+        );
+      }
+      return {
+        url,
+        description: `Customer deployment ${url}`,
+        name: new URL(url).hostname,
+      };
+    });
+}
+
+/**
+ * Load customer deployments from env.
+ * Returns an empty list when neither env var is set.
+ */
+export function getCustomerDeployments(): CustomerDeployment[] {
+  loadAskableEnv();
+
+  const json =
+    process.env.ASKABLE_CUSTOMER_DEPLOYMENTS?.trim();
+  if (json) {
+    return parseDeploymentsJson(json);
+  }
+
+  const urls = process.env.ASKABLE_CUSTOMER_E2E_URLS?.trim();
+  if (urls) {
+    return parseUrlList(urls);
+  }
+
+  return [];
+}
+
+export const CUSTOMER_DEPLOYMENTS: CustomerDeployment[] =
+  getCustomerDeployments();

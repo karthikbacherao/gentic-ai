@@ -333,7 +333,7 @@ Canonical list for **T19** HEAD scrub. **Decision** is recorded below (keep / ex
 - [ ] `#1` Remove tracked `.cursor` symlink
 - [ ] `#4–#6` Remove `prd.csv`, `coding-prompt.md`, `startup-auth.pdf`
 - [ ] `#17` Remove RNNoise `.o` / `.node` binaries (keep source + LICENSE)
-- [ ] `#12–#13` Redact customer e2e URLs via env
+- [x] `#12–#13` Redact customer e2e URLs via env
 - [x] `#15` Replace `knowledge.md` scrape bodies with retrieve URL + id
 - [ ] `#22–#24` Redact SEO / seed / CMS emails and `/Users/…` paths (env or placeholders)
 - [ ] `#25–#27` Redact GCP project, `db.gentic.in`, ILB / Cloud Run / internal IPs via env
