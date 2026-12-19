@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
 	if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
 		// Load knowledge base for demo response
-		const knowledgeBase = loadKnowledgeBase();
+		const knowledgeBase = await loadKnowledgeBase();
 		const relevantEpisodes = searchKnowledge(userPrompt, knowledgeBase);
 		
 		let demoResponse = 'Demo: Set GOOGLE_GENERATIVE_AI_API_KEY to get real Gemini responses.\n\n';
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
 
 	try {
 		// Load knowledge base
-		const knowledgeBase = loadKnowledgeBase();
+		const knowledgeBase = await loadKnowledgeBase();
 		
 		// Search for relevant episodes
 		const relevantEpisodes = searchKnowledge(userPrompt, knowledgeBase);

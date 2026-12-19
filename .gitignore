@@ -139,6 +139,11 @@ credentials*.json
 .trigger/
 **/.trigger/
 
+# Local knowledge-base transcripts (retrieved by URL; never commit)
+data/knowledge-bases/*
+!data/knowledge-bases/.gitkeep
+!data/knowledge-bases/README.md
+
 # Sensitive DB dumps (PII / production extracts — never commit)
 **/gentic_data.sql
 **/gentic_prod.sql

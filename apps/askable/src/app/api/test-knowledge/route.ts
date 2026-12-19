@@ -3,7 +3,7 @@ import { loadKnowledgeBase, searchKnowledge, formatEpisodeForContext } from '@re
 
 export async function GET(req: NextRequest) {
   try {
-    const knowledgeBase = loadKnowledgeBase();
+    const knowledgeBase = await loadKnowledgeBase();
     
     return Response.json({
       podcastInfo: knowledgeBase.podcastInfo,

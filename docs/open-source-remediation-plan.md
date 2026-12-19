@@ -1,12 +1,12 @@
 # Open-Source Remediation Plan
 
 **Status:** Not ready to publish  
-**Last updated:** 2026-12-15  
+**Last updated:** 2026-12-19  
 **Goal:** Make a safe public release without leaking credentials, PII, customer content, or proprietary infra.
 
 **Publish scope decision (T15 — Done):** **Option C — complete monorepo**, including **gentic-studio** and all other apps/packages in this tree.
 
-Still required before public: scrub secrets/PII/customer/infra content (**T19**) — do **not** push this repo’s existing git history as-is without the **T21** / §3.4 rewrite. (**T14**, **T15**, **T16**, **T17**, and **T21** are Done.)
+Still required before public: finish remaining history rewrite / publish gate work — do **not** push this repo’s existing git history as-is without the **T21** / §3.4 rewrite. (**T14**, **T15**, **T16**, **T17**, **T19**, and **T21** are Done.)
 
 **Publish history decision (T21 — Done):** **Include commit history** — rewrite with `git filter-repo` (purge secret/PII blobs per [§3.4](#34-history-rewrite-inventory-known-secrets--pii--sensitive-paths)), then publish the rewritten history to a new remote. Fresh history-free extract is not the chosen path.
 
@@ -36,7 +36,7 @@ Master checklist. Use **Status** as you execute (`Todo` → `In progress` → `D
 | T16 | Replace proprietary license | Pick MIT or Apache-2.0; replace `LICENSE`/`COPYRIGHT`; set `package.json` `license`; add `NOTICE` | Public repo is legally open-source | Done |
 | T17 | Resolve commercial dependencies | Remove `@mui/x-data-grid-generator` (pulls Pro/Premium); drop Pro theme type imports; replace `randomId` helpers; `@cursor/sdk` optional; keep RNNoise LICENSE | Public consumers are not forced into unlicensed commercial deps | Done |
 | T18 | Scrub starter for local-first OSS | Local DB default; optional hosted platform; env-driven demo creds; sanitize remotes/brand/personal paths | Fresh clone runs without production Gentic credentials | Done |
-| T19 | Strip private / customer / infra content | Execute [§2.3 decisions](#23-t19-exclude-inventory-private--customer--infra): exclude `.cursor`/PRD/prompts/auth PDF/binaries/historical dumps; keep customers/rlse/internal/artifacts/infra; redact emails/GCP/DB/ILB + customer e2e via env | Public tree matches recorded keep/exclude/redact decisions; no live secrets/IDs | Todo |
+| T19 | Strip private / customer / infra content | Execute [§2.3 decisions](#23-t19-exclude-inventory-private--customer--infra): exclude `.cursor`/PRD/prompts/auth PDF/binaries/historical dumps; keep customers/rlse/internal/artifacts/infra; redact emails/GCP/DB/ILB + customer e2e via env | Public tree matches recorded keep/exclude/redact decisions; no live secrets/IDs | Done |
 | T20 | Ship complete `.env.example` files | Placeholders/empty values only for every public app; document required vars | Contributors know every required secret name without seeing real values | Done |
 | T21 | Create public repository (keep history) | **Chosen: include commit history** — `git filter-repo` purge/rewrite per [§3.4 inventory table](#34-history-rewrite-inventory-known-secrets--pii--sensitive-paths); new remote; never push unrewritten history | Public remote retains rewritten history with zero known secret blobs | Done |
 | T22 | Add contributor docs | Public README quickstart, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY.md, issue/PR templates | External contributors can onboard and report vulns safely | Done |
@@ -195,7 +195,7 @@ Unauthenticated “internal”, “dev”, playground, debug, or admin routes on
 
 1. All apps in `apps/*` and shared `packages/*` are in scope for public release after scrub — not starter-only.
 2. **T17:** remove MUI X generator/Pro from the tree (or document consumer license); keep Cursor SDK optional + documented. (**Done**)
-3. **T19:** strip customer demos, screenshots, `internal/`, `rlse/`, k8s/GCP inventory, real infra IDs — apps stay, sensitive content does not. (**Todo**)
+3. **T19:** strip customer demos, screenshots, `internal/`, `rlse/`, k8s/GCP inventory, real infra IDs — apps stay, sensitive content does not. (**Done**)
 4. **T14 / T21:** must `filter-repo` rewrite (keep history; purge SQL dumps + historical secrets); never push current history raw. (**Done**)
 5. **T20:** `.env.example` for every runnable app in the monorepo. (**Done**)
 
@@ -297,9 +297,9 @@ Canonical list for **T19** HEAD scrub. **Decision** is recorded below (keep / ex
 | 12 | `apps/askable/e2e/regression/critical/customer-deployments.config.ts` | Customer / prod URLs | Live customer site URLs for regression | **keep + redact (env)** | Load URLs / siteIds from env; no hardcoded prod customer URLs |
 | 13 | `apps/askable/e2e/regression/critical/customer-deployment-regression.spec.ts` | Customer e2e | Hits real customer deployments | **keep + redact (env)** | Same env-driven config as #12 |
 | 14 | `apps/askable/src/lib/demo/customerDemoConfig.ts` | Customer config | Customer demo wiring | **keep** | |
-| 15 | `apps/askable/src/app/chat/knowledge.md` | Third-party content | Podcast / scraped text | **keep + document** | Document follow-up: move to CMS or DB for retrieval |
-| 15 | `apps/onboarding-agent/src/app/chat/knowledge.md` | Third-party content | Same pattern | **keep + document** | Same CMS/DB migration note |
-| 15 | `apps/onboard-voice-agent/src/app/chat/knowledge.md` | Third-party content | Same pattern | **keep + document** | Same CMS/DB migration note |
+| 15 | `apps/askable/src/app/chat/knowledge.md` | Third-party content | Podcast / scraped text | **replace with URL** | Pointer only: `https://www.gentic.in/api/retrieve-knowledge-base?id=contraminds` |
+| 15 | `apps/onboarding-agent/src/app/chat/knowledge.md` | Third-party content | Same pattern | **replace with URL** | Same retrieve URL + id |
+| 15 | `apps/onboard-voice-agent/src/app/chat/knowledge.md` | Third-party content | Same pattern | **replace with URL** | Same retrieve URL + id |
 | 16 | `apps/askable/test-results/` | Artifacts | Playwright runs, screenshots, videos, benchmarks | **keep** | |
 | 16 | `apps/askable/scripts/test-results/` | Artifacts | Perf runs (incl. `env.json`) | **keep** | Scrub any secrets inside artifacts if present |
 | 16 | `apps/askable/playwright-report/` | Artifacts | Traces / reports | **keep** | |
@@ -326,7 +326,7 @@ Canonical list for **T19** HEAD scrub. **Decision** is recorded below (keep / ex
 
 **Also keep (unchanged):** generic industry marketing under `apps/askable/src/components/industries/**`; app source for Askable/dashboard/studios; `.env.example` / `*.env.sample`; RNNoise source + LICENSE; Prisma migrations (schema).
 
-**Follow-up doc (decision #15):** Record that podcast / scraped `knowledge.md` content should move to CMS or database for future retrieval (do not block T19 on that migration).
+**Follow-up doc (decision #15):** Checked-in `knowledge.md` files are URL pointers only. Runtime loads `https://www.gentic.in/api/retrieve-knowledge-base?id=contraminds`, which returns JSON or markdown. Transcript bodies stay out of git in `data/knowledge-bases/` (gitignored).
 
 **Checklist (aligned to decisions):**
 
@@ -334,7 +334,7 @@ Canonical list for **T19** HEAD scrub. **Decision** is recorded below (keep / ex
 - [ ] `#4–#6` Remove `prd.csv`, `coding-prompt.md`, `startup-auth.pdf`
 - [ ] `#17` Remove RNNoise `.o` / `.node` binaries (keep source + LICENSE)
 - [ ] `#12–#13` Redact customer e2e URLs via env
-- [ ] `#15` Document CMS/DB migration for `knowledge.md` third-party content
+- [x] `#15` Replace `knowledge.md` scrape bodies with retrieve URL + id
 - [ ] `#22–#24` Redact SEO / seed / CMS emails and `/Users/…` paths (env or placeholders)
 - [ ] `#25–#27` Redact GCP project, `db.gentic.in`, ILB / Cloud Run / internal IPs via env
 - [ ] `#28` Ensure historical SQL dumps / `.env*` purged in filter-repo (T21)

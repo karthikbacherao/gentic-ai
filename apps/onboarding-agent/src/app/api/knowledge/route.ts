@@ -3,7 +3,7 @@ import { loadKnowledgeBase, searchKnowledge, formatEpisodeForContext } from '@re
 
 export async function GET(req: NextRequest) {
   try {
-    const knowledgeBase = loadKnowledgeBase();
+    const knowledgeBase = await loadKnowledgeBase();
     
     return Response.json({
       podcastInfo: knowledgeBase.podcastInfo,
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Query is required' }, { status: 400 });
     }
 
-    const knowledgeBase = loadKnowledgeBase();
+    const knowledgeBase = await loadKnowledgeBase();
     const relevantEpisodes = searchKnowledge(query, knowledgeBase);
     
     return Response.json({

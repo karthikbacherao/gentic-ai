@@ -1,6 +1,3 @@
-import fs from 'fs';
-import path from 'path';
-
 export interface Episode {
   title: string;
   episodeNumber: string;
@@ -169,44 +166,7 @@ export function parseKnowledgeMarkdown(content: string): KnowledgeBase {
   };
 }
 
-export function loadKnowledgeBase(): KnowledgeBase {
-  try {
-    // Try multiple possible paths
-    const possiblePaths = [
-      path.join(process.cwd(), 'apps/askable/src/app/chat/knowledge.md'),
-      path.join(process.cwd(), 'src/app/chat/knowledge.md'),
-      path.join(__dirname, '../../../../apps/askable/src/app/chat/knowledge.md'),
-      path.join(__dirname, '../../../../../apps/askable/src/app/chat/knowledge.md')
-    ];
-    
-    let content = '';
-    for (const knowledgePath of possiblePaths) {
-      try {
-        content = fs.readFileSync(knowledgePath, 'utf-8');
-        console.log('Successfully loaded knowledge from:', knowledgePath);
-        break;
-      } catch (e) {
-        console.log('Failed to load from:', knowledgePath);
-      }
-    }
-    
-    if (!content) {
-      throw new Error('Could not find knowledge.md file');
-    }
-    
-    return parseKnowledgeMarkdown(content);
-  } catch (error) {
-    console.error('Error loading knowledge base:', error);
-    return {
-      podcastInfo: {
-        name: 'ContraMinds Podcast',
-        host: 'Sivaraman Swaminathan (Swami)',
-        description: 'Unlocking Personal Growth and Professional Excellence'
-      },
-      episodes: []
-    };
-  }
-}
+export { loadKnowledgeBase } from './knowledge-retrieve';
 
 export function searchKnowledge(query: string, knowledgeBase: KnowledgeBase): Episode[] {
   const searchTerms = query.toLowerCase().split(' ').filter(term => term.length > 2);
