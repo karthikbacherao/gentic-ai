@@ -12,7 +12,7 @@ Example: `contraminds.md`
 
 The apps fetch:
 
-`https://www.gentic.in/api/retrieve-knowledge-base?id=contraminds`
+`https://www.gentic.in/api/retrieve-knowledge-base?id={companyId}`
 
 Override with `ASKABLE_KNOWLEDGE_RETRIEVE_URL` and
 `ASKABLE_KNOWLEDGE_BASE_ID`.
