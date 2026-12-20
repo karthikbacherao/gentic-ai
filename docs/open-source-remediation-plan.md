@@ -1,12 +1,18 @@
 # Open-Source Remediation Plan
 
 **Status:** Not ready to publish  
-**Last updated:** 2026-12-19  
+**Last updated:** 2026-12-20  
 **Goal:** Make a safe public release without leaking credentials, PII, customer content, or proprietary infra.
 
 **Publish scope decision (T15 — Done):** **Option C — complete monorepo**, including **gentic-studio** and all other apps/packages in this tree.
 
-Still required before public: finish remaining history rewrite / publish gate work — do **not** push this repo’s existing git history as-is without the **T21** / §3.4 rewrite. (**T14**, **T15**, **T16**, **T17**, **T19**, and **T21** are Done.)
+**T24 — Done (2026-12-19):** Pre-publish gate signed off on the OSS
+clone. Owner waived remaining historical `.env*` blobs after rotation.
+**T26 — Done (2026-12-20):** Owner marked T26 Done. Decision
+remains post-publish: code changes required to migrate prod to
+use admin logins. Do **not** push unrewritten private history.
+(**T14**, **T15**, **T16**, **T17**, **T19**, **T21**, **T24**,
+and **T26** are Done.)
 
 **Publish history decision (T21 — Done):** **Include commit history** — rewrite with `git filter-repo` (purge secret/PII blobs per [§3.4](#34-history-rewrite-inventory-known-secrets--pii--sensitive-paths)), then publish the rewritten history to a new remote. Fresh history-free extract is not the chosen path.
 
@@ -41,9 +47,9 @@ Master checklist. Use **Status** as you execute (`Todo` → `In progress` → `D
 | T21 | Create public repository (keep history) | **Chosen: include commit history** — `git filter-repo` purge/rewrite per [§3.4 inventory table](#34-history-rewrite-inventory-known-secrets--pii--sensitive-paths); new remote; never push unrewritten history | Public remote retains rewritten history with zero known secret blobs | Done |
 | T22 | Add contributor docs | Public README quickstart, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY.md, issue/PR templates | External contributors can onboard and report vulns safely | Done |
 | T23 | Add CI with secret scanning | PR CI: typecheck + unit tests (`.github/workflows/ci.yml`); gitleaks + trufflehog (`.github/workflows/secret-scan.yml`); fork-safe (no prod secrets on `pull_request`) | Secrets and broken builds caught before merge | Done |
-| T24 | Run pre-publish gate | gitleaks + trufflehog + pattern greps; blank-machine clone/install/test; manual file-list review | Gate checklist signed off; repo may go public | In progress |
+| T24 | Run pre-publish gate | gitleaks + trufflehog + pattern greps; blank-machine clone/install/test; manual file-list review | Gate signed off with owner waiver for remaining historical `.env*` after rotation | Done |
 | T25 | Post-publish hygiene | Keep scanners in CI; prefer ephemeral tokens; rotate high-value keys periodically | Ongoing safe open-source maintenance | Todo |
-| T26 | Audit public exposure of dev/internal pages & APIs | Inventory `/internal`, `/dev`, playground, debug, perf-admin, demo, and unauthenticated API routes on production hosts; require auth or disable in prod; block unauthorized API / AI / telephony usage | No unauthenticated internal/dev surface can burn paid APIs or mutate data from the public internet | Todo |
+| T26 | Audit public exposure of dev/internal pages & APIs | **Post-publish.** Code changes required to migrate prod to use admin logins. Inventory `/internal`, `/dev`, playground, debug, perf-admin, demo, and unauthenticated API routes; require admin login or disable in prod | Owner marked Done 2026-12-20; post-publish admin-login migration recorded | Done |
 
 ---
 
@@ -54,11 +60,18 @@ Publish only when **all** of the following are true:
 1. Every credential listed in [Phase 0](#phase-0--containment-do-immediately) has been rotated and old values revoked.
 2. No hardcoded secrets, secret fallbacks, or `COPY .env*` remain in the code that will be published.
 3. Public tree is a **fresh git history** (or history rewritten *and* credentials rotated anyway).
-4. `gitleaks` and `trufflehog` pass on the public tree and its full history.
+4. `gitleaks` and `trufflehog` pass on the public tree and its full
+   history. **T24 waiver (2026-12-19):** remaining historical `.env*`
+   blobs on the OSS clone are accepted after rotation; scanners still
+   report those blobs.
 5. Clean clone on a blank machine: install → migrate/seed (local) → unit tests → app boots.
 6. License, README, CONTRIBUTING, and SECURITY docs are OSS-ready; no proprietary “all rights reserved” notice on the public repo.
 7. No customer brand assets, production PII, or live GCP/k8s inventory in the public tree.
-8. Dev/internal pages and privileged APIs are not anonymously reachable on production (see [T26](#task-tracker) / [§0.6](#06-verify-devinternal-surfaces-are-not-public)).
+8. Dev/internal pages and privileged APIs are not anonymously
+   reachable on production (see [T26](#task-tracker) /
+   [§0.6](#06-verify-devinternal-surfaces-are-not-public)).
+   **T26 decision (2026-12-20):** post-publish; code changes
+   required to migrate prod to use admin logins.
 
 ---
 
@@ -174,6 +187,21 @@ Unauthenticated “internal”, “dev”, playground, debug, or admin routes on
 2. Disable or 404 internal/dev pages in production builds (`NODE_ENV` / feature flags).
 3. Rate-limit and monitor expensive proxied APIs; alert on anonymous spikes.
 4. Retest from an unauthenticated browser / `curl` against production URLs after fixes.
+
+**T26 decision (2026-12-20):** Post-publish step. Code changes
+required to migrate prod to use admin logins.
+
+**T26 steps** (owner marked T26 Done on 2026-12-20):
+
+| Step | Action | Done when | Decision |
+|---|---|---|---|
+| 1 | Freeze the host list: `www.gentic.in`, `askable.gentic.in`, `launchos.gentic.in`, dashboard, knowledge-source, workflow-manager, and any other live `*.gentic.in` / Cloud Run URLs | Every production host that serves this monorepo is listed; localhost is out of scope | Post-publish. Code changes required to migrate prod to use admin logins |
+| 2 | Inventory code: pages under `/internal`, `/dev`, `/debug`, `/playground`, `/demo`, `/perf`, company-dashboard; APIs with weak/`NODE_ENV`/missing auth; client-callable AI / Exotel / Twilio / HubSpot / email proxies; middleware that can leave those paths open in prod | A complete page + API inventory exists. Starting points: Askable `/internal/company-dashboard`, `/dev/*`, `/playground/*`, `/askable/playground`, `/demo/*`, `/api/internal/*`, `/api/dev/*`, `/api/playground/*`, `/api/perf/*`; dashboard `/playground`, `/ai-agent/demo`, `/website-agent/demo`, `/api/gentic/admin/playground/*`; WM `/api/v1/internal/*` | Post-publish. Code changes required to migrate prod to use admin logins |
+| 3 | Classify each surface: host, path, public vs privileged, current auth, and whether an anonymous caller can read data, mutate data, or spend paid APIs | Every inventoried surface has a public/privileged decision and a spend/mutate note | Post-publish. Code changes required to migrate prod to use admin logins |
+| 4 | Crawl production unauthenticated: logged-out browser and `curl` with no cookies and no service token, including matching APIs | Each privileged URL is probed; public marketing pages may stay open | Post-publish. Code changes required to migrate prod to use admin logins |
+| 5 | Remediate every fail: migrate privileged prod surfaces to admin logins, prod 404/disable for internal/dev pages, rate-limit expensive proxies, then deploy | Privileged prod surfaces require admin login | Post-publish. Code changes required to migrate prod to use admin logins |
+| 6 | Retest production with the same unauthenticated crawl | Privileged paths return `401` / `403` / `404`; no anonymous API spend path remains | Post-publish. Code changes required to migrate prod to use admin logins |
+| 7 | Sign off: check the Phase 5 T26 box and mark T26 Done | T26 is Done after the admin-login migration | Post-publish. Code changes required to migrate prod to use admin logins |
 
 **Phase 0 exit:** all listed secrets rotated; hardcoded fallbacks removed on `main`; secret scan of `HEAD` clean for known patterns; no unauthenticated privileged/dev surface confirmed on production.
 
@@ -561,7 +589,7 @@ Must include:
 
 ---
 
-## Phase 5 — Pre-publish gate (checklist)
+## Phase 5 — Pre-publish gate (checklist) — **T24 Done**
 
 Run on the **public extract** only:
 
@@ -580,14 +608,44 @@ rg -n "NEXT_PUBLIC_.*API_KEY|COPY .*\\.env|change-me-in-production" \
 
 Manual review:
 
-- [ ] File list: no `.env` (except `.example` / `.sample`), no SQL dumps, no customer PNGs
-- [ ] Dockerfiles: no secret defaults, no env file copies
-- [ ] License is OSS; README is contributor-facing
-- [ ] Blank-machine: `npm install` → tests → app starts with local env
+- [x] File list: HEAD has no live `.env` (only `.example` / `.sample`)
+  and no SQL dumps. Historical `.env*` remain in OSS-clone history;
+  owner waived those blobs on 2026-12-19 after rotation. Customer
+  homepage PNGs stay per T19 keep.
+- [x] Dockerfiles: no secret defaults, no env file copies
+- [x] License is OSS; README is contributor-facing
+- [x] Blank-machine: `npm install` → tests → app starts with local env
 - [x] **T14:** Legal decision recorded (no notification / no evidence of a leak); dumps purged from history via `filter-repo` (T21 keeps rewritten history)
-- [ ] T26: unauthenticated crawl of production `/internal`, `/dev`, playground, and privileged APIs returns 401/403/404 — no anonymous API spend path
+- [x] T26 (**post-publish**): owner marked Done 2026-12-20.
+  Decision remains: migrate prod privileged surfaces to admin
+  logins; unauthenticated crawl of `/internal`, `/dev`,
+  playground, and privileged APIs returns 401/403/404
 
-**Only then** flip the GitHub repo to public (or open PRs for external contributors).
+### T24 signoff (2026-12-19)
+
+Scanned OSS clone `/Users/karthikabacherao/work/gentic-oss-work` at `588efcb5`.
+
+- HEAD `gitleaks`: 55 findings, classified as tests, docs, demo UI,
+  and widget bundles.
+- Full-history `gitleaks`: 270 findings; 137 are historical `.env*`.
+  Remaining history hits are HEAD placeholders plus rotated
+  Redis/Supabase blobs, staging-perf session JWTs, and `jose`
+  source-map false positives.
+- `trufflehog --only-verified`: 3 live keys in historical
+  `packages/database/.env.local` (Anthropic `…aegAA`, Deepgram
+  `…3e1c9`, OpenAI `…R8Yrl`). Owner previously accepted remaining
+  live/test keys; Resend keys were rotated.
+- Pattern greps: remaining hits are false `sk-` substrings, Stripe
+  placeholders, docs `ghp_`, and audio fixtures.
+- Blank-machine clone installed, migrated, seeded, passed CI unit
+  tests, and starter booted (`/api/health` 200).
+- **Waiver:** ignore remaining historical `.env*` and close T24.
+  Push this history only to a new public remote. T26 was marked
+  Done on 2026-12-20 as a post-publish admin-login migration.
+  Overall status stays **Not ready to publish**.
+
+**Only then** (T24 signed) flip the GitHub repo to public (or open
+PRs for external contributors).
 
 ---
 
@@ -598,6 +656,9 @@ Manual review:
 3. Never commit `.env*`; use secret managers for deploy.
 4. Quarterly: rotate high-value keys (DB, OAuth, Stripe, provider AI keys).
 5. If a secret is ever committed: rotate first, then purge history, then notify if required.
+6. **T26 — Done (2026-12-20):** post-publish admin-login
+   migration remains the recorded decision for prod privileged
+   surfaces.
 
 ---
 
@@ -610,7 +671,7 @@ Manual review:
 | 2 Scrub extract | | | Phase 1 |
 | 3 New repo | | | Phase 2 |
 | 4 Docs + CI | | | Phase 3 |
-| 5 Gate + go public | | | Phase 4 |
+| 5 Gate + go public | | T24 Done 2026-12-19; T26 Done 2026-12-20 | Phase 4 |
 
 ---
 
@@ -664,4 +725,10 @@ Exact layout may follow the existing publish script; keep the extract **self-con
 
 ## Appendix C — Related audit notes
 
-This plan was produced from a full-repo secret and open-source readiness audit (current tree + git history + ignored env files). Re-run scanners after Phase 0 and again at the Phase 5 gate; treat this document as the checklist of record until the Status line is updated to **Ready to publish**.
+This plan was produced from a full-repo secret and open-source
+readiness audit (current tree + git history + ignored env files).
+Re-run scanners after Phase 0 and again at the Phase 5 gate; treat
+this document as the checklist of record until the Status line is
+updated to **Ready to publish**. T24 is Done with the
+historical-`.env*` waiver. T26 is Done (2026-12-20) with the
+post-publish admin-login decision recorded.

@@ -399,7 +399,7 @@ When a new customer is created on CRM
 
 ## Steps
 1. **Draft report** — Draft a short summary about the customer.
-2. **Email** — Send an email to sales@gentic.in with details
+2. **Email** — Send an email to business@gentic.in with details
 `,
 } as const;
 

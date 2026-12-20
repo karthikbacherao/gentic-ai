@@ -926,7 +926,7 @@ Date: _________________________
 ### Data Protection Officer (DPO)
 
 **Name**: [Name]  
-**Email**: dpo@gentic.in  
+**Email**: admin@gentic.in  
 **Phone**: [Phone]  
 **Address**: [Address]
 
@@ -937,7 +937,7 @@ Date: _________________________
 
 ### Legal/Compliance
 
-**Email**: legal@gentic.in  
+**Email**: admin@gentic.in  
 **Phone**: [Phone]
 
 ---
