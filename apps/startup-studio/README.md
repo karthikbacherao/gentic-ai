@@ -1,6 +1,56 @@
 # Startup Studio — LaunchOS
 
-Landing page + authenticated **Founder Fit** dashboard for **LaunchOS by Gentic AI**.
+LaunchOS is the Gentic AI founder workspace. The dashboard guides a founder from Founder Fit through a locked Day 0 → MVP journey.
+
+**Live product:** [launchos.gentic.in](https://launchos.gentic.in/)
+
+Local app: [http://localhost:3040](http://localhost:3040)
+
+## What LaunchOS does
+
+Founders use LaunchOS to validate buyer demand before writing production code. Programs use it to track cohort discovery and stage-gate progress. Copy lives in `src/cms/*`. Every dashboard row is keyed by `tenantId` and `userId`.
+
+The journey is a side-nav of stage gates. A tab unlocks only after the previous stage is complete and its artifact is locked.
+
+| Order | Stage | Route | Output |
+|------:|-------|-------|--------|
+| 0 | Founder Fit | `/founder-fit` | `Phase_1_Master_Artifact` |
+| 1 | Ideation | `/ideation` | `Phase_2_Master_Memory_Artifact` |
+| 2 | Market Research | `/market-research` | `Phase_3_Market_Sizing_Artifact` |
+| 3 | Problem Validation | `/validation` | `Phase_4_Problem_Validation_Master_Artifact` |
+| 4 | Prob/Solution Hypothesis | `/hypothesis` | `Phase_5_Hypothesis_Business_Model_Artifact` |
+| 5 | Customer Validation | `/pretotyping` | `Phase_6_Pretotyping_Master_Artifact` |
+| 6 | MVP Scoping & PRD | `/mvp` | `Phase_7_1_Mvp_Scoping_Artifact` |
+| 7 | MVP Launch | `/mvp-launch` | Soft-launch MVP + retention baseline |
+
+### Current state
+
+The public landing page is live. Tabs 0–5 are MVP-complete through Customer Validation. MVP Scoping is in the app with stub-first generate. MVP Launch has homepage and dry-run build paths; live publish, retention, and the Phase 7.2 lock are still open. Later tabs stay locked until the prior stage unlocks.
+
+| Area | Status | Current state |
+|------|--------|---------------|
+| Live product | Complete | Public site and login are live at [launchos.gentic.in](https://launchos.gentic.in/). |
+| Landing + waitlist | Complete | ICP landing variants, waitlist capture, funnel events, SEO/JSON-LD, `llms.txt`, and sitemap. |
+| Auth + shell | Complete | Tenant login, session cookie, dashboard chrome, and locked-stage nav. |
+| Founder Fit | Complete | Profile, Mindset, Capability, and FMF synthesis with diagnosis and Phase 1 lock. |
+| Ideation | Complete | Boundary, pathway, problem backlog, triage, and hypothesis convergence. |
+| Market Research | Complete | Constrained research, sufficiency gate, and TAM/SAM/SOM report. |
+| Problem Validation | Complete | ICP experiments, interview board, and JTBD exit gate. |
+| Hypothesis | Complete | Pain-to-feature, Lean Canvas, moats, and RAT top 3. |
+| Customer Validation | Complete | Pretotype playbook, painted-door measure, and Phase 6 lock. |
+| MVP Scoping & PRD | Partial | Four-section scope cut and PRD lock are in the app. Default generate is stub-first; Gemini is optional. |
+| MVP Launch | Partial | Homepage approve and dry-run build exist. Live Studio pipeline, measure charts, Day-14/30 retention, and Phase 7.2 lock are unfinished. |
+| Workspace memory | Complete | Drafts and locked artifacts persist in Postgres schema `gentic_startup_studio`. |
+| At-rest encryption | Partial | Crypto and stores are implemented. Prod key mount, rotation, and full log redaction remain ops work. |
+
+### Related docs
+
+- [Dashboard scope](./docs/dashboard/LaunchOS-Dashboard-Scope.md)
+- [Dashboard MVP design](./docs/dashboard/LaunchOS-Dashboard-MVP-Design.md)
+- [Founder Fit build plan](./docs/dashboard/Founder-Fit-Assessment-Scope-Build-Plan.md)
+- [MVP Scoping build plan](./docs/dashboard/Mvp-Scoping-Scope-Build-Plan.md)
+- [MVP Launch build plan](./docs/dashboard/Mvp-Launch-Scope-Build-Plan.md)
+- [At-rest encryption](./docs/dashboard/At-Rest-Encryption-README.md)
 
 ## Stack
 
@@ -8,7 +58,7 @@ Landing page + authenticated **Founder Fit** dashboard for **LaunchOS by Gentic 
 - Dedicated Postgres schema `gentic_startup_studio` (app-owned Prisma)
 - CMS copy in `src/cms/launchos.ts` (landing) and `src/cms/dashboard.ts` / `src/cms/founder-fit.ts` (dashboard)
 - Waitlist + anonymous funnel analytics APIs
-- Tenant-scoped dashboard auth (starter-style) + Founder Fit stepper (Profile → Mindset → Capability → FMF)
+- Tenant-scoped dashboard auth and an 8-stage locked journey from Founder Fit through MVP Launch
 
 ## Environment files
 
@@ -67,7 +117,7 @@ Default DB mode is `prisma`, which requires `DATABASE_URL` / `DIRECT_URL` to per
    - **Mindset & Archetype** — 5 anchors + 5 dynamic probes → diagnosis → lock Stage 2
    - **Capability & Passion** — 6 self-evals + Ikigai → diagnosis → lock Stage 3
    - **FMF Synthesis** — 3 domain anchors → NFX/2×2 diagnosis → **Lock Phase 1**
-5. On Green/Yellow gate, **Ideation** unlocks in the side nav (`/ideation` placeholder). Red light keeps Ideation locked and shows a remediation callout.
+5. On Green/Yellow gate, **Ideation** unlocks in the side nav (`/ideation`). Red light keeps Ideation locked and shows a remediation callout. Later stages unlock in order through Market Research, Problem Validation, Hypothesis, Customer Validation, MVP Scoping, and MVP Launch.
 
 Design / build tracker: [`docs/dashboard/Founder-Fit-Assessment-Scope-Build-Plan.md`](./docs/dashboard/Founder-Fit-Assessment-Scope-Build-Plan.md).
 

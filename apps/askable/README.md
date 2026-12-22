@@ -1,13 +1,56 @@
 # Askable Voice AI Application
 
-A comprehensive voice AI platform supporting web widgets and telephony integration.
+Askable is the Gentic AI voice platform for websites and telephony. Teams deploy agents that answer, qualify leads, book time, and hand off to a human with conversation context.
 
-## Overview
+**Live product:** [askable.gentic.in](https://askable.gentic.in/)
 
-Askable provides multiple ways to integrate voice AI into your applications:
+Local app: [http://localhost:3000](http://localhost:3000) (WebSocket server on port `3001`)
 
-1. **Web Widgets** - Browser-based voice interactions
-2. **Telephony Integration** - Phone call support via Exotel
+## What Askable does
+
+Askable runs multilingual voice and text agents on customer sites and phone lines. The public site is the product and developer front door. The tenant console at `/askable` creates agents, attaches knowledge, compiles workflows, and tests sessions before deploy.
+
+Copy lives in `src/cms/*`. Tenant data is keyed by `tenantId`.
+
+| Surface | Route | Output |
+|---------|-------|--------|
+| Marketing site | `/` | Demo, pricing, industries, waitlist |
+| Website widget | widget scripts | Embedded voice/text session |
+| Telephony | Exotel / Twilio APIs | Inbound and outbound AI calls |
+| Operator console | `/askable` | Agents, knowledge, workflows |
+| Playground | `/askable/playground` | Live session test before deploy |
+| Developer portal | `/developers` | Platform API, OpenAPI, MCP |
+
+### Current state
+
+The public site, widgets, telephony paths, and Phase 1 operator console are live. Knowledge graph grounding and a few session runtime pieces are still partial. Wave 4 polish has not started.
+
+| Area | Status | Current state |
+|------|--------|---------------|
+| Live product | Complete | Public site and login are live at [askable.gentic.in](https://askable.gentic.in/). |
+| Website + widget | Complete | Homepage voice demo, industry pages, and widget variants (`askable-ws`, native, live). |
+| WebSocket runtime | Complete | JWT session proxy, Gemini Live bridge, and Redis session state. |
+| Telephony | Complete | Exotel and Twilio call setup, summaries, and human handoff. |
+| Operator console | Complete | `/askable` covers agents, knowledge ingest, workflows, playground, schedules, and settings. |
+| Integrations | Partial | CRM, email, calendar, and telephony runners are in Phase 1. The integrations page is list/detail, not tile-first. |
+| Knowledge ingest | Complete | Website crawl, file upload, and single-URL ingest with job status and re-ingest. |
+| Knowledge graph | Partial | Hybrid retrieval and session-init queries work. Community detection, regional digests, and crawl-vs-enrichment status are pending. |
+| Session context | Partial | AgentMem session-init and hierarchical prompts are wired. Conversation and query context builders are not started. |
+| Workflows | Partial | Compile, register, run, and voice `start_workflow` tools work. Time and event triggers are not started. |
+| Platform API | Complete | `/developers`, `/openapi.json`, and `/api/platform/*` serve extracted Gentic apps. |
+| Wave 4 polish | Pending | Optional Phase 1 polish, including fuller regional digests, is not started. |
+
+### Related docs
+
+- [Platform overview](./Askable.md)
+- [Architecture spec](./docs/architecture-voice-led-agents/Askable-Gentic-AI-Platform-Architecture-Spec.md)
+- [Phase 1 build plan](./docs/architecture-voice-led-agents/Askable-Platform-Phase-1-Build-Plan.md)
+- [Live API multimodal](./docs/architecture-voice-led-agents/Live-API-Multimodal-README.md)
+- [Knowledge graph status](./docs/architecture-voice-led-agents/design-docs/Askable-Knowledge-Graph-Implementation-Status.md)
+- [Knowledge service](../knowledge-source/README.md)
+- [Widget README](./src/widget/README.md)
+- [Telephony WebSocket integration](./TELEPHONY-WSS-README.md)
+- [Platform API](./docs/platform/Gentic-Platform-API.md)
 
 ## Documentation
 

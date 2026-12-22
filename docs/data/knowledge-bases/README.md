@@ -8,8 +8,6 @@ Place retrieved source files here for
 - `<id>.md` markdown
 - `<id>.json` JSON knowledge base
 
-Example: `contraminds.md`
-
 The apps fetch:
 
 `https://www.gentic.in/api/retrieve-knowledge-base?id={companyId}`
