@@ -1,6 +1,57 @@
 # Knowledge Service
 
-A comprehensive AI-powered knowledge indexing and search service built with Next.js, Trigger.dev, Firecrawl, and Supabase. This service automatically discovers, scrapes, and indexes website content into a vector database for semantic search capabilities.
+A comprehensive AI-powered knowledge indexing and search service
+built with Next.js, Trigger.dev, Firecrawl, and Supabase. This
+service discovers, scrapes, and indexes website and file content,
+then projects that corpus into a tenant-scoped knowledge graph for
+grounded retrieval.
+
+**Live product:** [ks.gentic.in/knowledge-graph](https://ks.gentic.in/knowledge-graph)
+
+## Knowledge Graph
+
+The knowledge graph is the organizational memory layer for Gentic
+agents. Knowledge Source ingests documents and website pages into
+Supabase chunks and vectors, then Workflow Manager processors
+project a Redis graph of nodes and edges. Query paths combine
+vector seeds with graph activation so agents can answer from
+authorized tenant knowledge.
+
+Shared graph logic lives in
+[`packages/lib/src/gentic/kg`](../../packages/lib/src/gentic/kg/README.md).
+Runtime processors, reconstruct, and query APIs live in this app.
+The operator dashboard is at `/knowledge-graph`, with region and
+node detail pages at `/region/[id]` and `/node/[id]`.
+
+Local dashboard: `http://localhost:3050/knowledge-graph`
+
+### Current state
+
+Phase 1 path is live: ingest handoff, post-ingest processors,
+Redis graph, hybrid KaaS query, and reconstruct. The table below
+is the current product state. The living spec matrix is in
+[§E.2.1](../askable/docs/architecture-voice-led-agents/Askable-Platform-Phase-1-Build-Plan.md#e2-knowledge-graph-implementation-status).
+
+| Area | Status | Current state |
+|------|--------|---------------|
+| Live dashboard | Partial | Overview, query, region, and node pages are live at [ks.gentic.in/knowledge-graph](https://ks.gentic.in/knowledge-graph). Curator tools, HITL review, and schema editor are pending. |
+| Graph store | Complete | Tenant-scoped Redis `KnowledgeNode` / `KnowledgeEdge` store, separate from Agent Memory. |
+| Ingest projection | Complete | `knowledge.graph.project` mints `source_document` and `source_chunk` nodes after corpus ingest. |
+| Post-ingest processors | Partial | Tag, NER/RE, regions, and link inference run on ingest. Derivations cover summary, fact, insight, and community summary. Learnings, application, Q&A, and gap nodes are pending. |
+| Regions | Partial | One region per source document, with `community_summary`. Community detection and regional digests are pending. |
+| Hybrid retrieval | Complete | `/api/kaas/query` and `/api/knowledge-graph/query` combine pgvector seeds with graph activation. |
+| Query authorization | Partial | Collection and document-class scope is enforced at query time. Per-region and node-level policy is pending. |
+| Reconstruct | Complete | Tenant graph can be rebuilt from Supabase corpus, vectors, and schema. |
+| Publication gates | Complete | Quality gates block publication when required processors are incomplete. |
+| Explainability | Partial | Query plan stores classification and profile. Full seed, expansion, and provenance traces are pending. |
+| Advanced GraphRAG | Pending | Knowledge triggers, HNSW/ANN indexes, schema sweeps, and Mem-to-knowledge promotion are not implemented. |
+
+### Related docs
+
+- [KG module guide](../../packages/lib/src/gentic/kg/README.md)
+- [Ingestion + KG runbook](./README-INGESTION-KG-RUNBOOK.md)
+- [B4 organizational knowledge design](../askable/docs/architecture-voice-led-agents/design-docs/B4-Organizational-Knowledge-Architecture-Design.md)
+- [Phase 1 build plan](../askable/docs/architecture-voice-led-agents/Askable-Platform-Phase-1-Build-Plan.md)
 
 ## 🚀 Features
 
